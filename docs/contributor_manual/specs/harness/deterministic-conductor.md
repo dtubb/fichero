@@ -352,13 +352,16 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   and `diff-bound` rungs over the same range, by calling `spec_tool.spec_touched` and `check_tool.diff_bound` (no copy), and is
   NOT READY with each red rung's message (#8560: four READY steps bounced at spec-touched in one night); the ladder's own ready
   rung sets `FICHERO_LADDER_RUNGS`, since it runs both itself, and the script then skips them. Tests
-  `fichero-builder/tests/test_ready_rungs.py`.
+  `fichero-builder/tests/test_ready_rungs.py`. Built: (#8560) a rung that cannot load (no Python 3.11+, no `fichero_builder`)
+  is NOT READY, never skipped; callers pass `FICHERO_PYTHON_BIN` (the queue, a worker's session) or `FICHERO_LADDER_RUNGS`
+  (`check_tool.ready`), as `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_ready_check_skips_its_guard_copy_with_no_guards_because_the_guards_rung_runs_them` does.
 - `pipeline.ready-trailers` [OK] — the ready check judges trailers and empty commits itself, in seconds, so the review does
   not spend a full ladder on them: each commit has exactly one `Written-By: <model> using <harness> using Fichero Builder`,
   the model not an alias id that `[models.display]` in `harness.toml` maps to a display name (a name not listed, such as
   `Qwen3-Coder-Next`, still passes through, as `agent-profiles.trailer.one-line` says), at most one `Spec-change:` line (the
   check does not refuse other trailer lines), and changes at least one file. Evidence (manager's throughput review 2026-11-24): 24 refusals for
-  trailer text or an empty commit, each after a full ladder. Test: `fichero-builder/tests/test_ready_trailers.py`.
+  trailer text or an empty commit, each after a full ladder. Test: `fichero-builder/tests/test_ready_trailers.py`. Built: (#8560) its
+  runs pass `FICHERO_PYTHON_BIN` as the builder does, since the ready check's spec-touched and diff-bound rungs need Python 3.11+.
 - `pipeline.ready-requirements-fix` [OK] (#6589; 2026-12-13: a base-reds round spent three fix rounds hand-editing two `ultralytics` lines) —
   `fichero-server/pyproject.toml` is the single source of truth for `fichero-server/requirements.txt`.
   `scripts/check_requirements_matches_pyproject.py --fix` rewrites the requirement lines of `requirements.txt` to the
