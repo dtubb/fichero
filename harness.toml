@@ -198,7 +198,9 @@ daily_tests = [
   "fichero-server/tests/unit/recipes/test_topic_registry.py",
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
+  "fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/scripts/test_check_undo_coverage.py",
   "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_db_access_guardrail.py",
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
@@ -334,6 +336,10 @@ daily_tests = [
   "fichero-server/tests/unit/scripts/test_no_unrunnable_tests.py",
   "fichero-server/tests/unit/scripts/test_scan_files_skips_nested_worktrees.py",
   "fichero-server/tests/unit/seams/test_retired_geometry_field_seam.py",
+]
+"fichero/fichero-core/" = [  # both scan fichero-core Sources through scan_rglob (#8071)
+  "fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py",
+  "fichero-server/tests/unit/scripts/test_check_undo_coverage.py",
 ]
 "fichero/fichero/" = [
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
