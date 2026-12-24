@@ -35,6 +35,8 @@ from _engine_harness import EngineProcess, _install_hooks
 
 HERE = Path(__file__).resolve()
 SERVER = HERE.parents[1]
+# The release interpreter runs this file with no PYTHONPATH (#8495): the engine is imported from its own checkout.
+sys.path.insert(0, str(SERVER / "src"))
 sys.path.insert(0, str(SERVER / "tests" / "fixtures" / "upgrade_launch"))
 import build_fixture  # noqa: E402
 
