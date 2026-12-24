@@ -1131,7 +1131,7 @@ def test_a_done_the_land_tree_refuses_cancels_nothing_and_leaves_the_running_che
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="checking", head=old, approvals=["approve_red"])
     queue.save(lanes)
-    monkeypatch.setattr(queue, "land_tree", lambda lane_, sha: ("", "the land tree could not be made"))
+    monkeypatch.setattr(queue, "land_tree", lambda lane_, sha, n="": ("", "the land tree could not be made"))
     assert "land tree" in queue.done("ext", child)
     assert not (journal.STATE / f"cancel-{old[:9]}").exists() and steps()["batch-1"]["head"] == old and steps()["batch-1"]["state"] == "checking"
     assert not any(r.get("state") == "superseded" for r in journal.read() if r["event"] == "queue")

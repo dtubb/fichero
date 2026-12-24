@@ -2105,7 +2105,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
             s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
-            path, why = land_tree(lane, sha, *filter(None, [pieces.tree_n(lane, s)])) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
+            path, why = land_tree(lane, sha, pieces.tree_n(lane, s)) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
             old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool
