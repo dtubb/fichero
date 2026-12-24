@@ -937,7 +937,8 @@ def test_run_cmd_puts_the_workroot_bin_first(scratch):
     root = w._jail(scratch.a).workroot
     cmd = work.run_cmd(scratch.a, "sonnet")
     path = cmd.split("PATH=", 1)[1].split(" ", 1)[0].strip("'")
-    assert not root or path.startswith(f"{root}/bin:"), cmd
+    assert not root or path.startswith(f"{root}/.bin:{root}/bin:"), cmd  # #8262: the test-slot wrapper's dir, then the workroot bin
+    assert not root or (Path(root) / ".bin" / "pytest").is_file(), cmd
 
 
 def test_ensure_worktree_bases_a_managed_tree_on_a_bundle_of_the_steps_head(scratch, tmp_path):

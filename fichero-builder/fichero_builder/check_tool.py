@@ -1392,10 +1392,10 @@ def runner_trouble(res: dict) -> bool:
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
-    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
-    env = _env(root, cfg, extra)
+    from . import test_slots
+    prep, env = _materialize(root), _env(root, cfg, extra)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     try:
-        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
+        return {**test_slots.held_local(_JAIL, name, lambda: run_command(name, argv, cwd or root, timeout_s, env, log=log)), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
@@ -5556,7 +5556,7 @@ def unpinned_rows(cfg: Config) -> list[dict]:
 def run_tests(root, head: str, pinned, paths: list[str], jail_required: bool = True) -> dict:
     """`builder test` (the console's Run tests, owner 2026-11-02): the pinned pytest over `paths` (test files or dirs) in a
     scratch tree of `head`, as the jail user, on [check].remote when one is set; one pytest per top-level package."""
-    from . import jail as _jailmod, test_slots
+    from . import jail as _jailmod
     cfg = load(pinned)
     j = _jailmod.load(pinned)
     if j is None and jail_required:
@@ -5567,7 +5567,7 @@ def run_tests(root, head: str, pinned, paths: list[str], jail_required: bool = T
     _jailmod.note_unjailed(j, "tests", head=str(head))
     tree = _scratch_tree(root, head, pinned, cfg, overlay=False)  # tests run on head as it is (manager 2026-11-02)
     try:
-        return test_slots.held(pinned, "check tests", lambda: {**green_runs(tree, list(paths), (), cfg, 3600), "name": "tests"})  # #8262
+        return {**green_runs(tree, list(paths), (), cfg, 3600), "name": "tests"}
     finally:
         _jail_exit()
         _git(root, "worktree", "remove", "--force", "--force", tree)

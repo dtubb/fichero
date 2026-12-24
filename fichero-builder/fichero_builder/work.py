@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models
+from fichero_builder import check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models, test_slots
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -86,6 +86,8 @@ def run_cmd(a, model: str, *extra) -> str:
     pkg = pinned_package(a.pinned)
     # the workroot bin first: a runner Mac with no Homebrew of the builder account (the iMac) keeps tmux and claude there (2026-12-04 move)
     path = ":".join([*([str(Path(_jail(a).workroot) / "bin")] if _jail(a).workroot else []), "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"])
+    if _jail(a).workroot:  # #8262: the worker's `pytest` is the test-slot wrapper, first on its PATH
+        path = ":".join(p for p in (test_slots.install_wrapper(_jail(a).workroot, _jail(a).test_slots), path) if p)
     return codemap.index_prefix(a.pinned, a.worktree) + " ".join(["PATH=" + shlex.quote(path), "PYTHONPATH=" + shlex.quote(str(pkg)), shlex.quote(py), "-m fichero_builder run",
                      *(f"{k} {shlex.quote(str(v))}" for k, v in (
                          ("--worktree", a.worktree), ("--brief", a.brief), ("--root", a.root), ("--pinned", a.pinned), ("--name", a.name), ("--model", model),
