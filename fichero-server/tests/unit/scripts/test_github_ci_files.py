@@ -505,3 +505,14 @@ def test_hosted_swift_jobs_upload_a_verdict_whatever_happened():
         ups = [s for s in steps if s.get("uses", "").startswith("actions/upload-artifact") and s["with"]["name"].startswith(names[name])]
         assert ups and ups[0]["if"] == "always()" and "verdict/verdict.json" in ups[0]["with"]["path"], f"{name}: the verdict artifact"
         assert not ups[0]["with"]["name"].startswith("result-"), "never a result-* name: the builder downloads those as shard results"
+
+
+def test_issue_milestone_workflow_adds_no_milestone_when_opened_or_demilestoned_and_removes_it_when_milestoned():
+    doc = _workflow("issue-milestone.yml")
+    assert set(doc["on"]["issues"]["types"]) >= {"opened", "milestoned", "demilestoned"}
+    steps = {s["name"]: s for s in doc["jobs"]["label"]["steps"]}
+    add = [s for s in doc["jobs"]["label"]["steps"] if "--add-label no-milestone" in s.get("run", "")]
+    rem = [s for s in doc["jobs"]["label"]["steps"] if "--remove-label no-milestone" in s.get("run", "")]
+    assert len(add) == 1 and len(rem) == 1, "one add and one remove, one code path"
+    assert "milestone == null" in add[0]["if"] and "milestone != null" in rem[0]["if"]
+    assert "from-user" in steps and "opened" in steps["from-user"]["if"], "from-user labels only a newly opened issue"
