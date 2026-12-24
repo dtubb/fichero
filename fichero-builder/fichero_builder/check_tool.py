@@ -1415,7 +1415,7 @@ def ready(root, cfg: Config, timeout_s: float = 600) -> dict:
         return not_configured("ready", "[check].ready is empty: no ready check is declared")
     argv = [str(Path(root) / cfg.ready[0]) if "/" in cfg.ready[0] and not cfg.ready[0].startswith("/") else cfg.ready[0],
             *cfg.ready[1:]]
-    return _run("ready", argv, root, timeout_s, cfg)
+    return _run("ready", argv, root, timeout_s, cfg, extra={"FICHERO_LADDER_RUNGS": "1"})  # #8560: spec-touched and diff-bound are its own rungs
 
 
 def _top_package(root, f: str) -> bool:

@@ -108,7 +108,7 @@ def scratch(tmp_path, monkeypatch):
     cfg = {
         "name": "scratch",
         "repo": {"path": str(repo), "base": "origin/integration", "main": "main", "worktrees": ".worktrees/pipeline",
-                 "specs": "specs", "check_paths": ["scripts/", "pipeline/", "fichero-builder/fichero_builder/lint.py"], "python_path": ".", "test_env": {},
+                 "specs": "specs", "check_paths": ["scripts/", "pipeline/", "fichero-builder/fichero_builder/lint.py"], "python_path": ".", "test_env": {"FICHERO_LADDER_RUNGS": "1"},  # #8560: the ladder runs spec-touched and diff-bound itself
                  "scratch_base_env": "", "pinned": str(repo)},
         "labels": {"bug": "type:bug", "urgent": "urgent", "claimed": "claimed", "from_user": "from-user", "residue": "residue"},
         "github": {"maintainer": "dtubb", "allowed_authors": ["dtubb"], "agent_email": "noreply@anthropic.com", "trailer_tool": "Fichero Builder"},

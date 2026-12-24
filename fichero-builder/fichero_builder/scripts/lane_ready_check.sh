@@ -7,6 +7,7 @@
 #        scripts/lane_ready_check.sh --self-test   # proves each check can fail
 # exit 0 = READY, 1 = not ready (each failing check is printed)
 set -uo pipefail
+PKG=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)  # the fichero-builder dir this script ships in: its rungs are imported from there
 cd "$(git rev-parse --show-toplevel)"
 
 run_lint() {  # $1 = ruff|swiftlint, file names on stdin: the ratchet runs from a fresh empty dir, so nothing the batch can write is importable by it
@@ -14,6 +15,31 @@ run_lint() {  # $1 = ruff|swiftlint, file names on stdin: the ratchet runs from 
   cp "$(git rev-parse --show-toplevel)/fichero-builder/fichero_builder/lint.py" "$d/lint.py" || { rm -rf "$d"; return 1; }
   tr '\n' '\0' | xargs -0 python3 -I "$d/lint.py" --tool "$1" --base "$base"; rc=$?
   rm -rf "$d"; return $rc
+}
+
+pick_py() {  # tomllib is Python 3.11+: the system python3 may be older, so take the first interpreter that has it (run_fast_guards keeps
+  # its own copy of this loop: a test cuts that function out of this file and runs it alone)
+  local py
+  for py in "${FICHERO_PYTHON_BIN:-}" python3.13 python3.12 python3.11 python3; do
+    [ -n "$py" ] && command -v "$py" >/dev/null && "$py" -c 'import tomllib' 2>/dev/null && { echo "$py"; return 0; }; done
+  return 1
+}
+
+run_builder_rungs() {  # $1 base, $2 rev: the builder's own spec-touched and diff-bound rungs, its functions (#8560), not a copy
+  local py; py=$(pick_py) || { echo "FAIL: no python with tomllib (3.11+) to run the builder's spec-touched and diff-bound rungs"; return 1; }
+  PYTHONPATH="$PKG" "$py" - "$1" "$2" <<'PYEOF'
+import sys
+from pathlib import Path
+try:
+    from fichero_builder import check_tool, spec_tool
+except Exception as e:  # noqa: BLE001 - a rung that cannot run is NOT READY, never skipped
+    sys.exit(f"FAIL: the builder's rungs could not load: {type(e).__name__}: {e}")
+base, rev = sys.argv[1:3]
+bad = [r for r in (spec_tool.spec_touched(".", base, rev), check_tool.diff_bound(".", base, rev, check_tool.load(Path(".")))) if not r.get("ok")]
+for r in bad:
+    print(f"FAIL: {r['name']}: " + "\n".join(((r.get("stderr_tail") or r.get("stdout_tail") or "red, no message").strip()).splitlines()[:40]))
+sys.exit(1 if bad else 0)
+PYEOF
 }
 
 run_fast_guards() {  # prints each red guard with its output tail; returns 1 if any is red
@@ -107,6 +133,10 @@ check() {  # check <rev> -> prints FAIL lines, returns count
   src=$(git diff --name-only "$base" "$rev" -- 'fichero-server/src/*.py' 'fichero/fichero/*.swift' | head -1)
   tst=$(git diff --name-only "$base" "$rev" -- '*test*' '*Tests*' | head -1)
   [ -z "$src" ] || [ -n "$tst" ] || { echo "FAIL: source changed with no test change"; fails=$((fails+1)); }
+  # 6. the builder's spec-touched and diff-bound rungs over the same range (#8560: READY steps bounced there); the ladder's own ready
+  # rung sets FICHERO_LADDER_RUNGS, since it runs both itself (and there a maintainer batch is not size-bound)
+  if [ -z "${FICHERO_LADDER_RUNGS:-}" ]; then
+    out=$(run_builder_rungs "$base" "$rev") || { echo "$out"; fails=$((fails+1)); }; fi
   return $fails
 }
 

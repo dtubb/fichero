@@ -1,5 +1,7 @@
 """lane_ready_check.sh judges trailers and empty commits itself (deterministic-conductor.md pipeline.ready-trailers), so the LLM review does not."""
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 SCRIPT = next(p for p in Path(__file__).resolve().parents if (p / "scripts" / "lane_ready_check.sh").exists()) / "fichero-builder" / "fichero_builder" / "scripts" / "lane_ready_check.sh"
@@ -25,7 +27,8 @@ def _ready(tmp_path, message, empty=False, extra=""):
         _git(repo, "add", "-A")
     (repo / "msg").write_text(message)
     _git(repo, "commit", "-q", "--allow-empty", "-F", "msg")
-    r = subprocess.run(["/bin/bash", str(SCRIPT), "--no-guards", "HEAD"], cwd=repo, capture_output=True, text=True)
+    r = subprocess.run(["/bin/bash", str(SCRIPT), "--no-guards", "HEAD"], cwd=repo, capture_output=True, text=True,
+                       env={**os.environ, "FICHERO_PYTHON_BIN": sys.executable})  # as the builder passes it (queue.py): #8560's rung needs 3.11+
     return r.returncode, r.stdout
 
 
