@@ -147,7 +147,10 @@ struct SegmentMappingTests {
             // What the import file said made the text (#8394): on the wire, not yet carried on SegmentPassValue.
             "import_made", "import_description",
             // The working pass has no shape and another is drawn in its stead (#4955): carried on the value.
-            "shapeless"
+            "shapeless",
+            // Why a page's conversion failed, on its provisional pass (#8185): on the wire, not yet carried on
+            // SegmentPassValue (`source.store.one-resolver`'s app half).
+            "conversion_problem"
         ]
         #expect(declared == accounted, "PassRead's fields changed. Unaccounted: \(declared.subtracting(accounted).sorted()).")
     }
