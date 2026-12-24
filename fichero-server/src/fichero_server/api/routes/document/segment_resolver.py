@@ -44,24 +44,26 @@ class PageRow(BaseModel):
 
 def page_segments(
     db: Database, doc_id: str, pass_id: str, *, kind: str = "transcription", level: str | None = None,
-    only: set[str] | None = None,
+    rows: list[Segment] | None = None,
 ) -> list[PageRow]:
     """A pass's live segments in box order (`segment_order_key`), each with its readings and the one that counts
     (`counting_by_kind`): the engine's one resolver, which the segments route and the page export (and through it the
-    training set) read (`source.store.one-resolver`, #8185). `kind` and `level` name the readings asked for; `only`
-    keeps those segment ids (a caller's area or kind filter) before any reading is read. A reading is left out when
-    retracted or retired by its line's edit (#5190). Only stored readings are read: a converted row's words are its
-    readings, never its artifact's box (`source.store.authoritative-record`)."""
-    rows = sorted((r for r in db.query(Segment, pass_id=pass_id, document_id=doc_id)
-                   if r.deleted_at is None and (only is None or r.id in only)), key=segment_order_key)
+    training set) read (`source.store.one-resolver`, #8185). `kind` and `level` name the readings asked for; `rows`
+    are the pass's live rows a caller already picked (an area or kind filter on the indexed columns), in place of
+    all. A reading is left out when retracted or retired by its line's edit (#5190). Only stored readings are read: a
+    converted row's words are its readings, never its artifact's box (`source.store.authoritative-record`)."""
+    if rows is None:
+        rows = [r for r in db.query(Segment, pass_id=pass_id, document_id=doc_id) if r.deleted_at is None]
+    rows = sorted(rows, key=segment_order_key)
     ids = [row.id for row in rows]
     want_kind, want_level = reading_kind_filter(kind)
     want_level = canonical_reading_level(level) if level is not None else want_level
-    rule = project_record_rule(db)
-    stored = db.query_in(ContentRepresentation, "segment_id", ids)
     rep_rows: dict[str, list[ContentRepresentation]] = {}
-    for rep_row in stored:
+    for rep_row in db.query_in(ContentRepresentation, "segment_id", ids):
         rep_rows.setdefault(rep_row.segment_id, []).append(rep_row)
+    if not rep_rows:   # nothing read yet: no rule, choice or measure to look up (a pass of bare shapes)
+        return [PageRow(row=row, readings=[], counted=None) for row in rows]
+    rule = project_record_rule(db)
     retired_memo = _retired_memo(db, {row.id: row for row in rows}, rows, want_kind, rule, rep_rows)
     choices_by_row: dict[str, list[ReadingChoice]] = {}
     for choice in db.query_in(ReadingChoice, "segment_id", ids):
