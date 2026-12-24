@@ -7110,6 +7110,10 @@ The builder's own tests:
   `fichero-builder/tests/test_selftest.py`, case
   `test_the_suite_has_no_assertionless_test_no_duplicate_name_and_no_sleep_ordered_threads`: a scan of the test tree;
   today it names `fichero-builder/tests/test_model_config.py`, two duplicate names and the sleeps in six files.
+  Its tests pass in any order: each starts with the process's runner marks (`check_tool._DEAD`, `_DOWN`, `_ALERTED`,
+  `runner_wait.WHY`) and ladder slot clear, from one autouse fixture in the builder's `conftest.py` (#8561: test_route failed
+  after test_remote_list, and three test_remote_list tests after test_runner_fallback_8091). Test
+  `fichero-builder/tests/test_runner_state_isolation.py`.
 - `local.reliable.ok-names-a-test-that-exists` [BROKEN] (#6589; test review J1 to J3 and J5) — an [OK] behaviour of this
   spec names a test under the builder's tests that exists and reaches `fichero_builder`. The five `pipeline.*`
   behaviours that are [OK] on tests of the old `pipeline/` package, and the six tested only in the engine's tree, get a
