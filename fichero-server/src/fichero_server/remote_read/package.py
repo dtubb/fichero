@@ -196,7 +196,7 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
             continue
         try:
             scaled = _downscaled(local, longest, out / "images")
-        except (UnidentifiedImageError, OSError):  # a README or a PDF in the folder is not a page (#8391)
+        except UnidentifiedImageError:  # a README or a PDF in the folder is not a page (#8391)
             skipped.append({"id": page.id, "name": page.name, "why": "not read: no image"})
             continue
         sha = _sha256(scaled)

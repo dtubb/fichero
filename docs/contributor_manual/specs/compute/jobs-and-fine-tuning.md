@@ -523,7 +523,7 @@ All [GAP]: designed, not built.
   piece for each shard of a fixed number of sources; the number is a setting on the job with a
   default that amortises start-up. Built as a pure rule for one piece for each *file*
   (`api/routes/ai/hpc.py` `dry_run_submit`); this changes the unit to a shard. *Test:* 1,000
-  sources at 50 to a shard yields `--array=0-19`.
+  sources at 50 to a shard yields `--array=0-19`. Built (#8391): a Hugging Face read is refused at start under a $0 or unset cap (`fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`).
 - `compute.job.sparse-resubmit` — **[PARTIAL]** (#5240; built for reading at scale (#5398): `remote_read/job.py` `resend_failed` re-sends only the failed shards, on a cluster as one sparse array; `describe_slurm_read(shards=[3, 7])` gives `--array=3,7`; tested in `fichero-server/tests/unit/remote_read/test_read_on_slurm.py` and `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`; not yet for a `workflow` job) when some pieces fail, "Send the failed pieces again" submits
   only those indices. Built as a pure rule (`workflows/remote_jobs.py` `build_array_directive`, `_compress_indices`). *Test:* fixture:
   pieces 3 and 7 of 10 fail; the re-submit names `3,7`; the other eight are not re-run and
