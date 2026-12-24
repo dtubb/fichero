@@ -139,6 +139,7 @@ class DocumentSource(BaseModel):
     char_start: Optional[int] = None  # the passage a page is opened at
     char_end: Optional[int] = None
     claim_id: Optional[str] = None  # the statement a "statement" source is
+    page_number: Optional[int] = None  # 1-based; set for a page source whose document is a page
 
 
 class ChatRequest(BaseModel):
@@ -945,7 +946,6 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     else:
         response = await _ask(llm, messages, config=config, ctx=ctx)
         from fichero_server.llm import message_text  # lazily, with the other llm imports of this module (see above)
-
         response_text = message_text(response.content)
 
     # Add assistant message

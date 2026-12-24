@@ -305,8 +305,12 @@ For the graph find bar, the path chain and the graph List toggle.
   pages", which opens the chat on the result set (built: `openChatWithSearchResults`).
 - `kg.render.answer-cites-pages` — **[GAP]** (→ #1828, #6778) each claim in an answer carries
   a numbered citation; the Sources list under it names, for each, the document, the page and
-  the quoted passage. Today `DocumentSource` holds a document id, a name, an excerpt and a
-  score, with no page, segment or span, and the list shows the name and a percentage.
+  the quoted passage. `DocumentSource` (`api/routes/system/chat.py`) carries `kind` ("page" or
+  "statement"), `char_start`/`char_end` (the span in the page text), `claim_id` and `page_number`
+  (1-based, set for a page source whose document is a page, null for a statement source, which
+  opens through `claim_id`). Not built: `segment_id` (the segment the span starts in, when
+  segmented), and the app's list still shows the name and a percentage.
+  Tests: `fichero-server/tests/unit/api/test_chat_sources_carry_page_and_span.py`.
 - `kg.render.citation-opens-the-passage` — **[GAP]** (#1828, #6778) choosing a citation opens the
   page with the passage lit in the text and on the image, through the same request a statement
   uses (`ClaimSourceNavigationRequest`). Today a source row is not a control; the Cited ledger
