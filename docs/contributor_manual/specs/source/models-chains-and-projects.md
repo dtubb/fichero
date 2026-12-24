@@ -4104,9 +4104,12 @@ Setup
   person accepted it: `cloud.accept_unpriced`, which also covers a Hugging Face model) are refused before any paid call.
   A rate limit backs off, then falls back to the next candidate, the reason recorded (#8572). Open-weight vision models
   are in the OpenRouter candidate list and one can be added by its address, with cheap defaults, not Pro (#8572).
-  *Built (piece 3a): the choice of candidates and the refusal before any call, `recipes/material_test.py`
-  (`pick_candidates`, `plan_run`), pinned by `fichero-server/tests/unit/recipes/test_material_test_plan.py`. Left: the
-  scoring, the stored measurement, the readers (HF Jobs, OpenRouter), the rate-limit fallback, the route and job.*
+  *Built 2026-12-24: the choice of candidates and the refusal before any call, `recipes/material_test.py`
+  (`pick_candidates`, `plan_run`), pinned by `fichero-server/tests/unit/recipes/test_material_test_plan.py`; the scoring
+  (`run_test`, `make_reference`): CER against a corrected reading, else against two readers with a third reviewing only
+  their disagreements, cost and seconds per page, the script-sanity penalty added with its reason, the reading kept as
+  read, pinned by `test_material_test_scoring.py`. Left: the stored measurement, the readers (HF Jobs, OpenRouter), the
+  rate-limit fallback, the route and job.*
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a

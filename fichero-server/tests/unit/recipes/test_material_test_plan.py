@@ -61,3 +61,11 @@ def test_a_paid_model_with_no_listed_price_is_refused_unless_accepted_and_a_free
             plan_run([card], pages=3, cap_usd=1.0)
         assert plan_run([card], pages=3, cap_usd=1.0, accept_unpriced={card.id}).candidates == (card,)
     assert plan_run([_card("local")], pages=3, cap_usd=0.0).cost_usd == 0.0
+
+
+def test_the_reference_readers_and_the_reviewer_cost_counts_against_the_cap():
+    cheap = _card("cheap", runs_on="cloud:openrouter", cost_per_page=0.01)
+    ref = _card("ref", runs_on="cloud:openrouter", cost_per_page=0.05)
+    assert plan_run([cheap], pages=2, cap_usd=1.0, also=[ref, ref]).cost_usd == pytest.approx(0.22)
+    with pytest.raises(OverCap):
+        plan_run([cheap], pages=2, cap_usd=0.2, also=[ref, ref])
