@@ -427,7 +427,7 @@ async def _ask(llm: Any, messages: list, *, config: Any, ctx: ActionContext) -> 
     async def _once():  # one try: its lane slot and cap hold are taken again on every retry
         async with llm_module.model_call_slot(config, library=ctx.library_path, subject="Chat"):
             response = await llm.ainvoke(messages)
-            llm_module.record_call_usage(config, response)  # inside the slot: the cap books what the answer cost
+            await asyncio.to_thread(llm_module.record_call_usage, config, response)  # off the loop (#8436); inside the slot: the cap books what the answer cost
             return response
 
     return await llm_module._resilient(_once, config)  # the one retry layer (`ai.where.one-retry-policy`, #5944)
@@ -953,7 +953,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     conv.updated_at = utc_now()
 
     # Save conversation to database
-    db.save(conv)
+    await asyncio.to_thread(db.save, conv)  # off the loop: the write waits on the database's gate (#8436)
     emit_change(
         ctx.library_path or "",
         type="conversation.created" if created else "conversation.updated",
