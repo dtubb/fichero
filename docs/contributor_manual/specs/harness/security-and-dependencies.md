@@ -14,7 +14,7 @@
 
 The track works by risk, in this order: remote code execution and secret exposure; authentication and authorisation;
 transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates
-(`build-order.md`, track security-deps). A weakness is cheapest the week it is found.
+(the retired build order, track security-deps). A weakness is cheapest the week it is found.
 
 ## Behaviours
 
@@ -109,3 +109,7 @@ transport; update path and signing; dependency vulnerabilities; algorithm agilit
 - Behaviours: `secdeps.scan.false-positives-waived`, `secdeps.scan.gitleaks-allowlist`
 - Tests: fichero-builder/tests (the security rung's baseline tests)
 - Size: M
+
+## Decisions
+
+- undated owner: Phase `security-deps` (beside every phase, 1 lane) exit: no open issue in the milestone older than 30 days; no known vulnerability open more than 1 day. (moved from the old roadmap data, §phase security-deps, #8514)

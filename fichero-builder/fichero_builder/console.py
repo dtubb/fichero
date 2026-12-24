@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page
+from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page, triage
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -506,9 +506,10 @@ def progress(worktree: str, step: str = "", milestone: str = "") -> dict:
     if beh:
         spec = next(iter(_git_text(worktree, "grep", "-l", "-F", f"`{beh.group(1)}`", "--", "docs/contributor_manual/specs").split()), "")
     if not spec and milestone:
-        from fichero_builder import triage
-        spec = next((str(triage.SPECS / sp) for name, sp in triage.ORDER_LINE.findall((Path(worktree) / triage.BUILD_ORDER).read_text())
-                     if queue.slug(name) == milestone and sp), "") if (Path(worktree) / triage.BUILD_ORDER).is_file() else ""
+        try:
+            spec = next((str(triage.SPECS / sp) for name, sp in triage.build_order(worktree)[0] if queue.slug(name) == milestone and sp), "")
+        except triage.Refused:
+            spec = ""
     st = step or (m.group(1) if (m := re.search(r"\bStep (\d+\.\d+)", msg)) else "")
     if spec:
         try:
@@ -758,7 +759,7 @@ def lane_usage(lanes: list[dict], day: str = "", base: Path | None = None, price
     return out
 
 
-SECTIONS = ("In order", "Then", "Parked")  # Then: an older file; the owner's list is In order + Parked
+SECTIONS = ("In order", "Parked")  # milestones.txt: its names in build order, then its `# parked:` lines
 NOT_LANDED = "done, not landed yet"  # closed or finished, but its commit is not on origin/<land branch> (owner 2026-11-03: 'landed' means on origin/integration only)
 RANK = ("open", "in progress", "built, waiting to land", NOT_LANDED, "landed", "released")
 
@@ -921,7 +922,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
     from fichero_builder import milestone as ms
     from fichero_builder import triage
 
-    text = (Path(root) / triage.BUILD_ORDER).read_text()
+    ordered, parked = triage.build_order(root)  # the one plan's milestones.txt (#8514)
     r = subprocess.run([gh, "api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate"], capture_output=True, text=True,
                        timeout=120, cwd=str(root))
     counts = {m["title"]: (m["open_issues"], m["closed_issues"]) for m in json.loads(r.stdout or "[]")} if r.returncode == 0 else {}
@@ -934,9 +935,8 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
     url = repo_url(root)  # builder-console.milestones.issue-links: "" with no origin remote, and then no link
     out = []
     for sec in SECTIONS:
-        body = next((part.split("\n", 1)[1] for part in text.split("\n## ")[1:] if part.startswith(sec)), "")
-        specs = dict(triage.ORDER_LINE.findall(body)) if sec == "In order" else {}
-        for name in dict.fromkeys(re.findall(r"`([^`]+)`", body)):
+        specs = dict(ordered) if sec == "In order" else {}
+        for name in (list(specs) if sec == "In order" else sorted(parked) if sec == "Parked" else []):
             o, c = counts.get(name, (None, None))
             m = {"name": name, "section": sec, "open": o, "closed": c, "spec": specs.get(name, ""), "steps": [], "questions": [], "issues": [],
                  "lane": queue.slug(name) if queue.slug(name) in held else "", "owner": queue.external_owner(specs.get(name, ""), name) if specs.get(name) else ""}
@@ -1040,7 +1040,7 @@ def roadmap_refresh() -> None:
     try:
         today = time.strftime("%Y-%m-%d")
         rows = journal.roadmap_rows()  # the full 90 days, not the row cap (#8550)
-        try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
+        try:  # builder-console.roadmap.eta: each milestone too, once milestones.txt can be read
             from fichero_builder import roadmap
             groups = roadmap.groups(roadmap.load(ROOT))
         except roadmap.Missing:

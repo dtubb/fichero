@@ -1,8 +1,9 @@
-# The research pipeline: Fichero's roadmap
+# The research pipeline, from an image to a published edition
 
-The maintainer's plan for what Fichero does, end to end, from an image to a published edition
-(2026-10-03). It is the map the specs are written against: `master-plan-2026-11-28.md`, section 16 (was `specs/SPEC-PLAN.md`), says, stage by
-stage, which spec covers each part, what is built, and which specs are still to write. The tools
+What Fichero does, end to end, from an image to a published edition, as the maintainer set it out
+(2026-10-03). It is the map the specs are written against; which spec covers each stage is each spec's own
+`> Milestone:` line, and the order the work is done in is the GitHub Project "Fichero 1.0" (one plan, owner
+2026-12-23, #8514). The tools
 and models named here are the candidates the field offers today; the specs decide what Fichero
 actually uses, cheapest and local first (`../specs/source/models-chains-and-projects.md`).
 

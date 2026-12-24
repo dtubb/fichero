@@ -232,6 +232,11 @@ step the milestone `Security and dependencies` asks for is written here (`transp
 - Tests: fichero-server/tests/unit/security/test_migrate_device_tokens_to_spec.py, fichero/Tests/Unit/general/Services/OwnerKeyStoreFallbackTests.swift
 - Size: M
 
+## Decisions
+
+- 2026-11-28 owner: q.27 Sharing between two Macs: out of 1.0? Answer: it's close; ship sharing between two Macs in 1.0 as Beta. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Sharing is always on with no enable toggle; whole libraries only; 'Share this library' is one action that does its own setup; an empty share set refuses connections; the two owner rows merge (from a deleted 2026-07-14 design, 7bb7f4de76). Owner resolution is in the spec; 'whole libraries only' and the one action are not. After 1.0. (moved from the master plan of 2026-11-28, §15.1 row 1, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

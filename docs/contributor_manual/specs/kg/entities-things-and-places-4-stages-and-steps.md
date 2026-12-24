@@ -1,7 +1,7 @@
 # Entities, things and places, part 4: the Alpha order, the stages and the steps — Design Spec (#7819)
 
 > Milestone: entities-things-and-places
-> Spec: kg/entities-things-and-places-4-build-order.md
+> Spec: kg/entities-things-and-places-4-stages-and-steps.md
 > Manual: TBD — the same part of the manual as the index names (`kg/entities-things-and-places.md`).
 >
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-15.** This is **part 4 of 4** of the umbrella spec for
@@ -9,10 +9,10 @@
 > direction, the list of parts, the acceptance and the matrices. The parts are one spec in four files, split on
 > 2026-12-15 so that no file is longer than a step may change; "here" and "this spec" in any part mean the whole
 > umbrella, a section named in quotation marks is found through the index's list, and "Step N.M here" is a step
-> of part 4 (`kg/entities-things-and-places-4-build-order.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
+> of part 4 (`kg/entities-things-and-places-4-stages-and-steps.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
 > **[GAP]** · **[PROPOSED]**; every line that is not [OK] cites an issue.
 
-## Build order
+## The stages and the steps
 
 ### The statements lane: the plan (#8183, audited 2026-12-20)
 
@@ -95,7 +95,8 @@ under 2,500; no step is L.
 
 ### The Alpha order, by step, across the child specs (#7819)
 
-This is the order the builder takes. It is a **dependency order**: the column "Waits for" names the rows a row
+The order of work is the milestone's issue order in the GitHub Project (one plan, owner 2026-12-23, #8514);
+this table records the dependencies: the column "Waits for" names the rows a row
 needs, every one of them above it, and a check walks the column (the manager's; this pass ran it by hand). Steps
 owned by a child keep their issue and are built from the child's text; steps of this spec are marked "here". With
 two lanes (R1), the engine lane and the app lane each take the next row whose waits are met.

@@ -1056,6 +1056,11 @@ After each slice: `ruff`, the slice's pytest with `PYTHONPATH` on the worktree's
 | `prepareImages.chain.<role>` | the rendition's name and figure | "Find Lines reads this one" where it does | `prepare.chain.<role>` | [MISSING] |
 | `setup.step.noModel.<job>.showUntied` | Show the lines it could not tie | — | `setup.noModel.showUntied` | [MISSING] |
 
+## Decisions
+
+- 2026-10-06 owner: Onboarding is the user manual: each setup step explains itself from the job registry and the same text is the manual's page for that step (source.onboard.*); the maintainer's step document sets the order. Build next. (moved from the master plan of 2026-11-28, §16, #8514)
+- 2026-12-13 manager: The recipe phases R1 to R5 go into wide onboarding's build order first, after the processing model's steps (the processing model first, then wide onboarding). (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 3. **Ruled** (manager 2026-11-30; the owner may change it): the default stands (owner 2026-10-31); no second method is built until the owner asks for one to be tried beside it. **The tie's method** (section G): the alignment stays anchored on the chosen line reader's rough

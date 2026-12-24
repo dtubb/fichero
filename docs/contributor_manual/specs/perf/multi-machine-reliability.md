@@ -390,3 +390,7 @@ Not rungs, not read by the builder yet:
 | Dependabot | its pull requests and alerts live on GitHub |
 | Builder's own tests, contract tier | the Macs; the `builder` and `contracts` jobs of `tests.yml` are not read yet (`ci.python-tiers`) |
 | Nightly verify, DMG, notarize, smoke, publish | the Macs, never Actions |
+
+## Decisions
+
+- 2026-12-19 owner: Swift compiles and tests run on GitHub's runners. (moved from the master plan of 2026-11-28, §0.3 (2), #8514)

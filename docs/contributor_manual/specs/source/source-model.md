@@ -1316,7 +1316,7 @@ that day). How to read it:
   `segments-bar-and-display.md`, `segment-editor-crud.md`) keeps it for the detail inside one of these steps.
 - The open issues with no step are under "For the owner" and "To the manager" at the end of this file.
 
-### Stage 0 — Risk to data, first (question 34 of `roadmap/questions.yaml`: #5906 comes first)
+### Stage 0 — Risk to data, first (question 34 of the retired questions list: #5906 comes first)
 
 #### Step 0.1 — Copy into a project leaves its source alone (#5906)
 - Behaviours: `source.copy.source-is-read-only`, `source.copy.copy-into-project-is-not-a-copy-between-projects`
@@ -1744,6 +1744,12 @@ that day). How to read it:
 | `source.store.authoritative-record` | fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py |
 | `source.store.one-resolver` | fichero-server/tests/unit/api/test_one_resolver_engine_8185.py |
 | `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
+
+## Decisions
+
+- 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
+- 2026-12-01 owner (#4830): The NLP draft is off until the purge UI exists. (moved from the master plan of 2026-11-28, §0.1 (Q48), #8514)
 
 ## Test matrix
 

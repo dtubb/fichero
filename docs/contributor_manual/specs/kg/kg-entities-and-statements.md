@@ -1290,6 +1290,11 @@ words to count as a thing's mention.
 Fixtures: ten corrected test-box pages (names and statements confirmed by the owner) as the check
 set; the test-box one-folder Sonnet run as the before picture; a synthetic box for load.
 
+## Decisions
+
+- 2026-12-20 owner: The statements Opus lane is resumed (0.3, row 7). (moved from the master plan of 2026-11-28, §0.4 (8), #8514)
+- 2026-12-19 owner: Superseded in section 7: the knowledge graph has been worked from Alpha since 2026-12-15 (#7819) in two lanes of its own, and since 2026-12-19 the source model and statements each have a long-context Opus lane (0.3, row 7). Builder speed comes before every milestone (1.0a). Alpha 1 no longer has a date. (moved from the master plan of 2026-11-28, §7, #8514)
+
 ## Open questions for the owner
 
 Every question this spec raised before 2026-11-28 was answered on 2026-10-29; the answers are in

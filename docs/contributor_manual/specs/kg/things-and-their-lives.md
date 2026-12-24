@@ -21,7 +21,7 @@
 > contradicting the line. Every non-[OK] line cites an issue; the number after "→" is the issue of its build-order
 > step, on the milestone `things-and-their-lives` (filed 2026-12-09).
 >
-> **Reviewed 2026-12-09** (owner's direction on predictions and kinds): placed in tier 6 of `build-order.md` after
+> **Reviewed 2026-12-09** (owner's direction on predictions and kinds): placed in tier 6 of the retired build order after
 > `ontological-layer`; the section "One life, hybrids, maps and suggestions" was added; no behaviour changed.
 >
 > **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,

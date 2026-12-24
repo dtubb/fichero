@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Swift visual-language guardrail.
 
-Rule: Swift source must use SF Symbols and system text styles; see agents/ROADMAP.md.
+Rule: Swift source must use SF Symbols and system text styles; see AGENTS.md.
 
 Flags emoji codepoints in Swift code and hardcoded custom fonts such as
 `.font(.custom(...))` or `Font(name: ...)`. The current backlog lives in
@@ -26,7 +26,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_DIR = ROOT / "fichero" / "fichero"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 KNOWN_VIOLATIONS: dict[str, str] = {
     # Per-kind annotation MARKS drawn over the page image (2026-08-30): the

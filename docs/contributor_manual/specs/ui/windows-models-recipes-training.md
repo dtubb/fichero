@@ -53,8 +53,8 @@ Each has a recommended answer; the specs are written to the recommendation and c
 10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Providers and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
     *Revised 2026-12-10 (owner, paraphrased): there is no Training window; teaching a step is drawn in Recipes.*
-11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in `build-order.md`. **Order and milestone.** Recommended: Models & Providers first (its lane is running), then Recipes as a new milestone
-    `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in `build-order.md` is the
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in the retired build order. **Order and milestone.** Recommended: Models & Providers first (its lane is running), then Recipes as a new milestone
+    `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in the retired build order is the
     owner's to place. *Revised 2026-12-10: `training-window` is no milestone of its own; its lines are built by
     `recipes-window`.*
 
@@ -269,3 +269,10 @@ drawn in becomes one. A third, the Training window's split view, was specified a
 - Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6 and `recipes-window.md` Stages 1 to 6.
+
+## Decisions
+
+- 2026-11-28 owner: q.1 Is a Tool allowed to be made of Tools (a compound tool), with a Step using exactly one Tool? Answer: Recipe › Step › Tool. A Step is the graph of Tools (today's workflow, edited visually; the Tools are the editor sidebar's palette). Each Tool has its own instructions (prompt, settings) and takes typed inputs: a segment, line, word, page, flow or document, joined on the canvas. 'Workflow', 'chain' and 'node' leave the screen. 'Action' stays the engine's undoable edit, never a run's unit. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.2 On screen, do we say "compound tool", or only "Tool" with "made of 3 tools" under it? Answer: only "Tool"; a tool made of others says "made of 3 tools" as secondary text. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.4 Does Set Up keep "Stage" for a page that groups steps? Answer: drop "Stage"; Set Up pages are pages of steps. (moved from the questions list, #8514)
+- 2026-11-28 owner: Whether a Step may hold more than one Tool in parallel: the recommendation was no (that is a compound tool); the owner's answer made a Step the graph of Tools, so a Step may hold several Tools wired together. (moved from the master plan of 2026-11-28, §3.8, #8514)

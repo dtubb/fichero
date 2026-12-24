@@ -353,6 +353,10 @@ fichero/Tests/Unit/general/Views/Library/. Engine before app.
 - Depends on: 1.4
 - Size: S
 
+## Decisions
+
+- 2026-10-06 owner: Graph embeddings as proposals are folded into explore/networks.md. (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions for the creative director
 
 Not blocking: the default rule for a network's edges.

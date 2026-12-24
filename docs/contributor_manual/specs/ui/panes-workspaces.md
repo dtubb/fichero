@@ -1549,7 +1549,7 @@ questions are closed and folded into the entries):**
 > and **translation**. The review, with the inventory at `path:line`, three options with sketches, the ten questions and the
 > build plan, is `docs/contributor_manual/reviews/2026-11-28-view-choosers.md`. These entries are its recommended answers
 > (option A: chips in the bottom bar; one page view per window). **None is ruled.** The pane head is the owner's own work
-> (`roadmap/master-plan-2026-11-28.md`, section 3.8 item 15), so no step is filed from this section until the questions are
+> (the retired master plan of 2026-11-28, section 3.8 item 15), so no step is filed from this section until the questions are
 > answered. Where an entry would move a control that `panes.chrome.head-keeps-only-what-moves` or
 > `panes.head.one-menu-button` places in the head, those two entries stand as written until question 10 is answered.
 
@@ -2217,6 +2217,14 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
 - **2026-10-04 (#4886):** any Entities pane drives the Claims pane directly below it; with no entity
   selected, the Claims pane shows every claim in its scope. Owned by `kg/kg-tables.md`
   (`kg.tables.entities-master-claims-detail`).
+
+## Decisions
+
+- 2026-11-28 owner: q.22 Is the pane head wholly the owner's, with no builder lane on those files until the owner says? Answer: evening: the owner quit the Xcode polish session and handed the owner-polish branch and the pane head to the builder (lane owner-polish). (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Navigation: one serialisable Location (document, page, box, statement, entity, surface), one resolve route, the MCP reveal tool (deleted 2026-07-12 design, 836cfbfcbc); the code exists (LocationService.swift, the MCP tool) with no spec for its contract. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 6, #8514)
+- undated: Decision with no spec home or a partial one: Rule: a window's views read the window's library, never the reserved global one (a bug met four times; deleted ontology-owning-library-plan and global-library-scope-sweep, b6e91e7476). No such rule found in the specs. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 8, #8514)
+- 2026-12-10 manager: The UX review of the 27 capabilities the server has and whose home in the app is unclear: the homes that decide windows are placed first. (moved from the old build order, §In order, #8514)
+- 2026-06-11 owner (#2031): Persistent shell: route every mode's detail through ONE shared inspector; modes become views (Search, KG and Mind Palace collapse into views, not modes). Design approved. (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
 
 ## Open questions (for the design lead)
 

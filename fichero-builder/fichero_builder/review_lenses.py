@@ -105,7 +105,7 @@ def paths_of(name_status: str) -> list[str]:
 
 def skips_model(name_status: str, build_paths: tuple, guard_inputs: dict) -> bool:
     """#8219: a diff the guards judge alone: train.area_of says docs AND every path is prose (.md, .mdx, .rst). A JSON or YAML
-    file under docs/ (an allowlist, openapi.json, roadmap.yaml) is config, so it still gets the model."""
+    file under docs/ (an allowlist, openapi.json, milestones.txt) is config, so it still gets the model."""
     from fichero_builder import train
     paths = paths_of(name_status)
     return train.area_of(paths, build_paths, guard_inputs) == "docs" and all(p.lower().endswith((".md", ".mdx", ".rst")) for p in paths)

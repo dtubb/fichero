@@ -335,7 +335,7 @@ The worker that wrote this list has no GitHub access; these are for the manager 
 
 ## Build order
 
-The milestone holds three kinds of work, in the risk order `build-order.md` gives the track: the open security
+The milestone holds three kinds of work, in the risk order the retired build order gives the track: the open security
 issues filed before this spec, each placed by the build order of the spec that owns its line ("Security build order"
 above lists them; there is no Stage 0 here), this spec's own behaviours (Stages 1 to 5), and the dependency
 behaviours of `harness/dependencies.md` (Stages 6 and 8) with the scanner baselines between them (Stage 7). The
@@ -504,6 +504,10 @@ lines name, in the spec given.
 | AI / agent | MCP tool description | n | — |
 | Scripter | CLI `--help` | y | the CLI's pairing commands, when Step 3.4 lands |
 | Reference | capability reference | n | — |
+
+## Decisions
+
+- undated manager: Standing track security-deps always has a lane: a weakness or an outdated package is cheapest the week it is found. Inside it, by risk: remote code execution and secret exposure; authentication and authorisation; transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates. (moved from the old build order, §Tiers, #8514)
 
 ## Open questions for the owner (collected, not waited on)
 

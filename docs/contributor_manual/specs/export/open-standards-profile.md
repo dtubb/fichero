@@ -432,6 +432,10 @@ Each step is about one day. The vault itself is built by `../source/synced-folde
 
 Fixture (Step 1.5): a library of three pages with regions and lines, a machine reading corrected by a person, two reading levels, one order, two entities and a claim, a catalogued folder on a prototype with a declared mapping, a rights record restricting one page. Every Part's test exports it.
 
+## Decisions
+
+- 2026-12-01 owner: IIIF and the W3C annotation model are the first interchange. (moved from the master plan of 2026-11-28, §0.1 (Q49), #8514)
+
 ## Open questions
 
 Both questions of the first draft were answered by the owner on 2026-11-08 and are recorded as ruling 9: one root `Dataset` with `isPartOf` per folder; `fichero:` ids only until Publish gives a base URL.

@@ -6,8 +6,9 @@ issues-and-labels spec's). `--dry` reads, prints and journals rows marked dry, w
 The milestone is the spec: an issue sits in the milestone of the spec that cites it; a `spec:*` label is a temporary hint
 (the labels table maps an old area label onto one) that goes once the issue sits in its spec's milestone. The label set is
 closed: step:N.M, type:bug|feature|task, priority:P0-P3, phase:R0-R6 (kept until the recipe phases are in a build order),
-needs-spec, needs-your-decision, needs-your-test, status:blocked. `docs/contributor_manual/specs/build-order.md` is the
-owner's: `--order` reads it and proposes lines for milestones it lacks, never writes it."""
+needs-spec, needs-your-decision, needs-your-test, status:blocked. The order of milestones is the one plan's
+(`docs/contributor_manual/specs/milestones.txt`, read only through fichero_builder.target_milestones; owner 2026-12-23,
+#8513/#8514): `--order` reads it and proposes lines for milestones it lacks, never writes it."""
 from __future__ import annotations
 
 import fnmatch
@@ -18,12 +19,12 @@ from collections import Counter
 import tomllib
 from pathlib import Path
 
-from fichero_builder import closure, journal
+from fichero_builder import closure, journal, target_milestones
 
 KEPT = re.compile(r"^(step:\d+\.\d+|type:(bug|feature|task)|priority:P[0-3]|phase:R[0-6]|needs-spec|needs-your-decision|needs-your-test|status:blocked)$")
 OWNER_LABELS = ("needs-your-decision", "needs-your-test")
 SPECS = Path("docs/contributor_manual/specs")
-BUILD_ORDER = SPECS / "build-order.md"
+ORDER = Path(target_milestones.PATH)                        # the milestones in build order, and the parked ones
 OPS_BUCKETS = ("Bugs - ", "Lint - ", "Performance - ")       # worked by bug and priority, never as a lane: no spec is owed
 GRAB_BAGS = ("Next release", "cand 16")
 NOTES = "build-notes-"                                       # engineering notes behind a spec: never a milestone of their own                     # triage files their issues into spec milestones; they empty out
@@ -79,38 +80,47 @@ def is_ops(title: str) -> bool:
     return title.startswith(OPS_BUCKETS) or title in GRAB_BAGS
 
 
-ORDER_LINE = re.compile(r"^\d+\.\s+`([^`]+)`(?:.*?\bSpec:\s*(\S+))?", re.M)
+def spec_of_milestone(root) -> dict[str, str]:
+    """{milestone: its spec path under specs/}, from each spec's `> Milestone:` line. Where several specs name one milestone, the
+    one whose file stem is the milestone's slug wins, else the first by path."""
+    out: dict[str, str] = {}
+    for p in spec_files(root):
+        m = spec_milestone(p.read_text())
+        rel = p.relative_to(Path(root) / SPECS).as_posix()
+        if m and (m not in out or p.stem == re.sub(r"[^a-z0-9]+", "-", m.lower()).strip("-")):
+            out[m] = rel
+    return out
 
 
 def build_order(root) -> tuple[list[tuple[str, str]], set[str]]:
-    """([(milestone, spec path or '')] under `## In order`, {parked milestones}); Refused when the file is missing."""
-    p = Path(root) / BUILD_ORDER
-    if not p.is_file():
-        raise Refused(f"no build-order file at {BUILD_ORDER}")
-    text = p.read_text()
-    ordered = text.split("## In order", 1)[1].split("\n## ", 1)[0] if "## In order" in text else ""
-    parked = text.split("## Parked", 1)[1] if "## Parked" in text else ""
-    return [(m.group(1), m.group(2) or "") for m in ORDER_LINE.finditer(ordered)], set(re.findall(r"`([^`]+)`", parked))
+    """([(milestone, spec path or '')] in build order, {parked milestones}) from milestones.txt; Refused when it is missing."""
+    try:
+        names, parked = target_milestones.names(root), set(target_milestones.parked(root))
+    except OSError:
+        raise Refused(f"no milestones file at {ORDER}") from None
+    specs = spec_of_milestone(root)
+    folded = {k.casefold(): v for k, v in specs.items()}  # GitHub's titles do not differ by case alone
+    return [(m, specs.get(m) or folded.get(m.casefold(), "")) for m in names], parked
 
 
 def matches(title: str, names: set[str]) -> bool:
-    """A build-order line names a milestone exactly or by pattern (`UX - *`, fnmatch)."""
+    """A milestones.txt line names a milestone exactly or by pattern (`UX - *`, fnmatch)."""
     return any(fnmatch.fnmatchcase(title, n) for n in names)
 
 
 def listed(root) -> set[str]:
-    """Every milestone the file names anywhere below `## In order`: ordered or parked (an older file's `## Then` counts too)."""
-    text = (Path(root) / BUILD_ORDER).read_text()
-    return set(re.findall(r"`([^`]+)`", text.split("## In order", 1)[-1]))
+    """Every milestone milestones.txt names: ordered or parked."""
+    ordered, parked = build_order(root)
+    return {m for m, _ in ordered} | parked
 
 
 def first_open(root, gh: str = "gh") -> tuple[str, Path]:
-    """The first milestone under `## In order` that still has open issues, with its spec file (rule 5: `builder milestone`
+    """The first milestone in build order that still has open issues, with its spec file (rule 5: `builder milestone`
     and the queue take it when no milestone is named)."""
     for title, spec in build_order(root)[0]:
         if json.loads(_gh(gh, "issue", "list", "--milestone", title, "--state", "open", "--limit", "1", "--json", "number") or "[]"):
             return title, Path(root) / SPECS / spec
-    raise Refused("every ordered milestone in the build-order file is finished")
+    raise Refused("every ordered milestone in milestones.txt is finished")
 
 
 class Triage:
@@ -192,7 +202,7 @@ class Triage:
         names; the hint goes once the issue sits there; a spec with no `> Milestone:` line gets the milestone most of its
         cited issues carry, only when that milestone's own spec names the file or it is the file's stem (a build-notes file
         gets none and places no issue); a spec-less bug with no milestone goes to Next release; an empty milestone closes; a milestone
-        no spec names (not an ops bucket, a grab-bag or one parked in the build-order file, by name or pattern) gets one
+        no spec names (not an ops bucket, a grab-bag or one parked in milestones.txt, by name or pattern) gets one
         `spec: write <milestone> spec` issue (needs-spec)."""
         issues = self.issues("--state", "all")
         by_num = {i["number"]: i for i in issues}
@@ -284,7 +294,7 @@ class Triage:
                 self.counts["assignees changed"] += 1
 
     def order(self) -> None:
-        """Rule 5: the build-order file is read; an open milestone with open issues it neither orders nor parks is printed as a
+        """Rule 5: milestones.txt is read; an open milestone with open issues it neither orders nor parks is printed as a
         proposed line (and one row); the file is never written."""
         try:
             build_order(self.root)  # says so when the file is missing
@@ -295,7 +305,7 @@ class Triage:
         specs = {spec_milestone(p.read_text()): p.relative_to(self.root / SPECS).as_posix() for p in spec_files(self.root)}
         missing = [m for m in json.loads(_gh(self.gh, "api", f"{API}?state=open&per_page=100", "--paginate") or "[]") if m["open_issues"] and not matches(m["title"], placed)]
         if missing:
-            self.say(f"proposed for {BUILD_ORDER} (appended to `## In order`; the owner orders the list in the console):")
+            self.say(f"proposed for {ORDER} (a new line in a reviewed commit; the owner orders the list in the console):")
         for m in sorted(missing, key=lambda m: m["title"]):
             spec = specs.get(m["title"], "")
             self.say(f"+ `{m['title']}` — {m['open_issues']} open. Spec: {spec or '(none: an ops bucket, or a spec to write)'}")

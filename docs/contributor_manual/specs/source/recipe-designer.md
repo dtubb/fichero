@@ -1682,6 +1682,12 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
    for a large cloud model) is what makes the table right. *Recommend:* rule row by row on approval; the
    table is data, so a changed row is a one-line change and a test.
 
+## Decisions
+
+- 2026-11-28 owner: q.7 Without corrected lines, may Compare show "agreement between readers"? Answer: as recommended: shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor. (moved from the questions list, #8514)
+- 2026-12-20 owner (#8276): Recipes build on the source model and speak to it; nothing is hardcoded. A recipe's steps read the source's languages, scripts and signs from the source model: any language, any Glottolog languoid, any script, any sign list. Each writing tradition has a reading guide; 'Look at the material' detects them, and a source may hold several languages. (moved from the master plan of 2026-11-28, §0.4 (1), #8514)
+- 2026-11-28 manager: Three 'compare' features with one name (4.2): one spec section should name them: Compare tools on a step (with ground truth: a measure; without: agreement, labelled so), Compare prompts, Compare two runs. (moved from the master plan of 2026-11-28, §6, #8514)
+
 ## Open questions for the owner (the 2026-12-10 design review)
 
 Each has a recommendation; the lines of "The names a person sees" and section 6b are written to it.

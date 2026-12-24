@@ -778,6 +778,10 @@ Step that fills it). Engine only; the app draws both under `kg.lang.shown-togeth
 | App unit (Swift Testing) | a clause's offsets hit-test to its statement ids; the app composes no sentence |
 | Click-around (XCUITest, a person's session) | select a name, read, click a clause, see the statement and the page |
 
+## Decisions
+
+- undated manager: The buildable steps of kg-readable-representation sit in the realisation spec; the rulings stay in kg/kg-readable-representation.md. (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 Answered by the owner on 2026-11-21 (rulings G1 to G7) except question 3; the behaviours above

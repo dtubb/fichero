@@ -251,3 +251,7 @@ Out of this cluster from #6031: reader tiers, HTR-United hidden, `RecipeCard` re
 10. **The app caps are audited, not on the undo stack, same as places** (manager ruling 2026-11-04, delegated by the owner):
     `app.set_cloud_cap` writes its audit row in the account chain and a person undoes it by setting the cap back to the
     row's `from` figure, as `PUT /api/recipes/places` does. Undo for app-chain audits is a later line, not this release.
+
+## Decisions
+
+- 2026-06-11 owner: Cross-cutting GUARANTEE, privacy: nothing goes online without consent. No information is sent to any online or cloud service unless the user explicitly allows it: default-private posture; a global local-only / no-cloud setting (#2063) that refuses cloud providers; a clear indicator whenever a path would send data online; local engines (MLX, Apple on-device, #2066) first-class so the app is fully usable with zero cloud. Enforced at the LLM/vision/API dispatch layer and surfaced in the UI. A product principle. (moved from the June 2026 agents roadmap, Privacy guarantee, #8514)
