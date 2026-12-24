@@ -201,24 +201,15 @@ _HISTORY = ("CHANGELOG.md", "RELEASE_NOTES.md", "docs/_releases.md")
 
 
 def test_the_old_plan_files_are_gone_and_no_file_names_them():
-    import re
     import subprocess
 
     for rel in _DELETED:
         assert not (_REPO / rel).exists(), rel
     assert [p.name for p in (_REPO / "docs/contributor_manual/roadmap").iterdir()] == ["README.md"]
     names = sorted({Path(rel).name for rel in _DELETED})
-    pattern = re.compile("|".join(re.escape(n) for n in names))
-    files = subprocess.run(["git", "-C", str(_REPO), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.split("\0")
     me = Path(__file__).resolve().relative_to(_REPO).as_posix()
-    hits = []
-    for rel in files:
-        if not rel or rel in _HISTORY or rel == me or rel.endswith(".jsonl") or not (_REPO / rel).is_file():
-            continue
-        try:
-            text = (_REPO / rel).read_text(encoding="utf-8")
-        except (UnicodeDecodeError, OSError):
-            continue
-        if pattern.search(text):
-            hits.append(rel)
+    found = subprocess.run(["git", "-C", str(_REPO), "grep", "-l", "-I", "-F", *sum((["-e", n] for n in names), []), "--", ".",
+                            *(f":!{p}" for p in (*_HISTORY, me, "*.jsonl"))], capture_output=True, text=True)
+    assert found.returncode in (0, 1), found.stderr  # 1: no file names one
+    hits = found.stdout.split()
     assert hits == [], hits
