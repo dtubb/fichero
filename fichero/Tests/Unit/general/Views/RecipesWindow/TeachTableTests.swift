@@ -6,7 +6,8 @@ import Testing
 /// `.switch.offered-within-the-margin` (#7715).
 @MainActor
 struct TeachTableTests {
-    private func facts(unit: String = "lines", measure: String = "Error per character", worst: [[String: Any]] = []) throws -> TeachViewFacts {
+    private func facts(unit: String = "lines", measure: String = "Error per character",
+                       worst: [[String: Any]] = []) throws -> TeachViewFacts {
         let tree: [String: Any] = [
             "rows": [["kind": "step", "id": "s1", "name": "Read Each Line", "unit": unit,
                       "state": ["code": "enough", "text": "Enough"], "contract": ["measure": measure]]],
