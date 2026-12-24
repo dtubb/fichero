@@ -305,6 +305,16 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   single or multi-select, the table filters by state, and a machine actor is refused by
   `claim.transition`. Built: the routes and batch routes; not built: the table's verbs and
   filter, the refusal.
+- `kg.statement.a-rerun-replaces-its-predecessor` — **[PARTIAL]** (#8575; manager ruling 2026-12-24 (a)) each
+  statement records the run, the step and the recipe that wrote it (`metadata.run_id`, `step`, `recipe_id`); when
+  another run of the same step writes a page, that page's statements from the step's earlier runs are marked
+  `metadata.superseded_by_run`, kept as history and never deleted, and no read shows them: the claims list, the
+  review queues, the graph, the entity and document inspectors. A statement a person confirmed, edited or rejected
+  is never superseded, and one the re-run reproduces stays live under the new run. The page shows one live set per
+  step. *Built:* (#8575; `curation_guard.supersede_earlier_runs`, `trash_visibility.visible_claims`;
+  `fichero-server/tests/unit/kg/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
+  versions a recipe step yet, #6278); a step that finds nothing on a page on its re-run leaves the earlier
+  statements live; statements written before runs were recorded are not superseded.
 - `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
   timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
   is never a volume year; only a declared date or a name whose year stands alone or in a

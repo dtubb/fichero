@@ -1182,7 +1182,9 @@ def global_kg_view(
     claim_count = db.count(KnowledgeClaim)
     entities = db.query_page(KnowledgeEntity, limit=_GLOBAL_KG_LIMIT)
     entities_by_id = {entity.id: entity for entity in entities}
-    claims = db.query_page(KnowledgeClaim, limit=_GLOBAL_KG_LIMIT)
+    from fichero_server.knowledge.trash_visibility import live_claims
+
+    claims = live_claims(db.query_page(KnowledgeClaim, limit=_GLOBAL_KG_LIMIT))  # a superseded statement is out (#8575)
 
     document_payload = {
         "id": "__kg_global__",

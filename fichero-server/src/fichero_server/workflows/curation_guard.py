@@ -381,6 +381,58 @@ def sweep_replaceable(
     return deleted, preserved
 
 
+def run_stamp(run_id: str | None, step: str | None, recipe_id: str | None) -> dict:
+    """What a statement records about the run that wrote it (`kg.statement.a-rerun-replaces-its-predecessor`).
+
+    ponytail: no recipe version yet; nothing gives a recipe step a version (#6278).
+    """
+    return {"run_id": run_id, "step": step, "recipe_id": recipe_id} if run_id else {}
+
+
+def adopt_run(db, claim: Any, stamp: dict) -> Any:
+    """A statement this run wrote or reproduced carries this run, and a superseded one is live again."""
+    from fichero_server.knowledge.trash_visibility import SUPERSEDED_BY_RUN_KEY
+
+    metadata = {key: value for key, value in (claim.metadata or {}).items() if key != SUPERSEDED_BY_RUN_KEY}
+    metadata.update(stamp)
+    if stamp and metadata != claim.metadata:
+        claim.metadata, claim.updated_at = metadata, utc_now()
+        db.save(claim)
+    return claim
+
+
+def supersede_earlier_runs(db, *, document_id: str, page_label: str | None, step: str | None,
+                           run_id: str | None) -> list[str]:
+    """Mark the page's statements from earlier runs of `step` as superseded by `run_id`; returns their ids.
+
+    Kept, never deleted, and left out of every read (`trash_visibility.visible_claims`). Only a statement
+    nobody reviewed or touched is replaced: one a person confirmed, edited or rejected stays live. A
+    statement that records no run (written before runs were recorded) is left as it is.
+    """
+    from fichero_server.knowledge.trash_visibility import SUPERSEDED_BY_RUN_KEY
+    from fichero_server.models.knowledge import ClaimCurationState, KnowledgeClaim
+
+    if not run_id:
+        return []
+    earlier = [
+        claim for claim in db.query(KnowledgeClaim, source_document_id=document_id)
+        if (claim.source_page_label or None) == (page_label or None)
+        and claim.curation_state == ClaimCurationState.unreviewed
+        and (claim.metadata or {}).get("step") == step
+        and (claim.metadata or {}).get("run_id") not in (None, run_id)
+        and not (claim.metadata or {}).get(SUPERSEDED_BY_RUN_KEY)
+    ]
+    audited_ids = audited_row_ids(db, {claim.id for claim in earlier})
+    superseded: list[str] = []
+    for claim in earlier:
+        if resolve_curation(claim, audited_ids=audited_ids).is_protected:
+            continue
+        claim.metadata, claim.updated_at = {**claim.metadata, SUPERSEDED_BY_RUN_KEY: run_id}, utc_now()
+        db.save(claim)
+        superseded.append(claim.id)
+    return superseded
+
+
 def _next_metadata(row: Any) -> dict:
     """Copy the row's metadata so callers can compare before/after.
 
