@@ -257,3 +257,26 @@ def test_an_antigravity_only_rotation_has_gemini_md_agents_md_and_dot_agent_remo
     assert review().returncode == 0
     seen = (tmp_path / "agy-ls").read_text().split()
     assert "a.py" in seen and not {"GEMINI.md", "AGENTS.md", ".agent"} & set(seen)
+
+
+def test_the_prompt_agy_gets_names_the_copy_as_the_tree_not_the_review_checkout(tmp_path):
+    args = tmp_path / "agy-args"
+    r = rotation_world(tmp_path, agy_body="echo READY", rotation='["reviewer-agy"]')()
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = args.read_text()
+    assert "TREE: " in text and "agy-review-" in text.split("TREE: ", 1)[1].split()[0]
+    assert "review-tree-" not in text.split("TREE: ", 1)[1].split()[0]
+
+
+def test_a_failed_copy_is_removed_and_not_kept_for_the_next_group(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(codex.shutil, "copytree", boom)
+    with pytest.raises(OSError):
+        codex.read_only_copy(str(tree))
+    assert not list(tmp_path.glob("agy-review-*")) and not codex._COPIES
