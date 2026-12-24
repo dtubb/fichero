@@ -758,16 +758,8 @@ class FicheroClient:
                     f"{method} {path} failed after retrying a dropped "
                     f"keep-alive connection: {retry_exc}"
                 ) from retry_exc
-        except httpx.TimeoutException as exc:
-            if method.upper() == "GET":
-                raise FicheroError(f"{method} {path} failed: {exc}") from exc
-            # The engine may have taken the request before the wait ran out (#8505): never send it again blind.
-            raise FicheroError(
-                f"{method} {path} failed: {exc}. The engine may have accepted it and be working on it; "
-                "look in Activity for the run before sending it again."
-            ) from exc
-        except httpx.HTTPError as exc:
-            raise FicheroError(f"{method} {path} failed: {exc}") from exc
+        except httpx.HTTPError as exc:  # a timed-out write may have been taken: never sent again blind (#8505)
+            raise FicheroError(f"{method} {path} failed: {exc}" + (". The engine may have accepted it: look in Activity before sending it again" if method.upper() != "GET" and isinstance(exc, httpx.TimeoutException) else "")) from exc
 
         if response.status_code in {401, 403} and self._refresh_auth_context(refused=response.status_code == 401):
             try:
