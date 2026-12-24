@@ -394,3 +394,7 @@ behaviors, since #4069/#2181/#1806 share one); 2 stay as verify-close (#470, #16
 waiting on the maintainer's web-client decision (#3123, #2899); 1 stays in triage (#1441).
 #14 retains 5. From #212: nothing moves — 1 stays verify-close (#2180), 9 stay waiting on the
 not-yet-written publish spec, 1 stays in triage (#2163). #212 retains all 11. Neither closed.
+
+## Decisions
+
+- 2026-12-10 manager: Of the 23 operations counted in the tree (the surface review counted 19), ten stay, seven go and six move to links (citations). (moved from the old build order, §In order, #8514)

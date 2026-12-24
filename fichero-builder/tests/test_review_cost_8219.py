@@ -58,7 +58,7 @@ def test_a_pip_manifest_or_other_text_file_is_not_prose():
 def test_a_config_file_under_docs_is_not_skipped():
     bp, gi = ("fichero/",), {}
     assert review_lenses.skips_model(DOC, bp, gi)
-    for f in ("specs/transport/crypto-policy-allowlist.json", "api-reference/openapi.json", "roadmap.yaml"):
+    for f in ("specs/transport/crypto-policy-allowlist.json", "api-reference/openapi.json", "specs/code-areas.yaml", "specs/milestones.txt"):
         assert not review_lenses.skips_model(f"M\tdocs/contributor_manual/{f}", bp, gi)
         assert not review_lenses.skips_model(DOC + f"\nM\tdocs/contributor_manual/{f}", bp, gi)
     assert not review_lenses.skips_model("", bp, gi)

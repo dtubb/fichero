@@ -6,10 +6,11 @@ cadence:
 
 ## Pick + dispatch
 
-1. `python3 scripts/choose_next.py` — walks the `## Tier` spine in `agents/ROADMAP.md`
-   (foundations-first, milestones by due-date), returns the top ready milestone/batch.
-   The **board organizer** owns this script + the spine; if it returns the wrong
-   milestone, file a bug and hand it to the board — do NOT hand-edit ROADMAP order.
+1. `python3 scripts/choose_next.py` — walks the milestones in build order (the GitHub
+   Project, snapshot in `milestones.txt`) and the Project's issue order, returns the top
+   ready milestone/batch. The **board organizer** owns this script and the milestone
+   order on GitHub; if it returns the wrong milestone, file a bug and hand it to the
+   board — do NOT hand-edit the order.
 2. `python3 scripts/dispatch_advisor.py <issue#>` → `mini | regular | frontier`.
    `needs-design` / `frontier` keystones are NOT for free-model workers — escalate.
 3. Dispatch the **whole milestone** to one worker by lane label (`backend`→codex,

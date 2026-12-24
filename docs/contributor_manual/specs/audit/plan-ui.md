@@ -1,10 +1,10 @@
 # Plan decisions for the ui specs (lane milestone-audit-ui, 2026-12-03)
 
-This file is the ui lane's half of the 2026-12-03 audit. `build-order.md` and `roadmap.yaml` are edited by the
+This file is the ui lane's half of the 2026-12-03 audit. the retired build order and the retired roadmap data are edited by the
 milestone-audit lane alone; it merges the decisions below into them. Nothing here changes either file.
 
 Counts are `issue_reconcile.parse_bullets` over each spec on this branch, the bullet's first tag. Open issues are from
-the manager's export of 2026-12-03. Phase and target are what `roadmap.yaml` says today.
+the manager's export of 2026-12-03. Phase and target are what the retired roadmap data says today.
 
 ## Every ui spec
 
@@ -12,7 +12,7 @@ Decision is one of **in plan** (named in a milestone line's Spec or Also), **fol
 pointer left behind), **old** (superseded) or **reference**. Format is the builder's: behaviours tagged with an id, and a
 `## Build order` that `scripts/check_spec_build_order_shape.py` reads; "warnings" is that guard's count for the spec.
 
-| Spec | Decision | Milestone (open) | Tier | Phase · target | In build-order.md | GAP · BROKEN | Format |
+| Spec | Decision | Milestone (open) | Tier | Phase · target | In the retired build order | GAP · BROKEN | Format |
 |---|---|---|---|---|---|---|---|
 | about.md | in plan, Spec | about (4) | 7 the shell | – · shell | no | 9 · 0 | no Build order |
 | activity-pane.md | in plan, Spec | activity (54) | 2 | phase-1 · run-and-watch | yes | 35 · 0 | Build order, 25 warnings |
@@ -53,8 +53,8 @@ No ui spec is old or reference: each owns behaviours no other spec holds, and th
 
 ## Tier changes this lane proposes
 
-- **The Preview and Reader family to tier 4, reading.** `build-order.md` puts `preview-surface` and `reader-view` in tier
-  7 as "the shell", but `roadmap.yaml` has them in phase-2 under the target segments-and-the-page, ahead of the shell's
+- **The Preview and Reader family to tier 4, reading.** the retired build order puts `preview-surface` and `reader-view` in tier
+  7 as "the shell", but the retired roadmap data has them in phase-2 under the target segments-and-the-page, ahead of the shell's
   phase-4. They are how a page is read, so they sit with tier 4; `preview-image-editing`, `preview-magnifier` and
   `reading-markup-annotations` go with them.
 - **`reader-overlay-frame-identity` to tier 3.** It keeps a highlight or box on the same ink through a crop or rotation,
@@ -74,7 +74,7 @@ No ui spec is old or reference: each owns behaviours no other spec holds, and th
 - **`iPhone` stays parked** (lead ruling 2026-11-02), with `ui/iphone-ipad.md` as its Spec so the line exists when it is
   taken up. The iOS shell lines in `modes-to-panes.md` (Stage 3 of its Build order) are the part worked now.
 
-## In-order lines for build-order.md
+## In-order lines for the retired build order
 
 In the file's format, for the milestone-audit lane to merge. Tier 7 lines go in their tier by GAP + BROKEN, as the
 format says; these are the counts above.

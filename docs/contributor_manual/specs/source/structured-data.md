@@ -1004,6 +1004,12 @@ selection) are built in `maps-and-georeference.md`'s Build order, Stage 5, which
 Fixtures: a synthetic set with a known answer first; then a real box the maintainer names, broken down
 by a person.
 
+## Decisions
+
+- undated: Decision with no spec home or a partial one: Structured data through prototypes and attributes; a first draft with new record types was rejected (deleted datasets-and-records-spec.md, b6e91e7476). Not verified that the rejection is recorded. After 1.0. (moved from the master plan of 2026-11-28, §15.1 row 10, #8514)
+- 2026-12-11 manager (#7493): Entity-taxonomy holds structured-data.md Steps 2.1, 2.2, 2.5 and 2.6 early (all Fichero Server work on the resolver of attributes-and-prototypes.md Steps 1.1 to 1.3). Kept later: Stage 1 and Steps 2.3, 2.4, 2.7 (need entries cut from lines by a model run as a recipe step) and Stages 3 and 4 (need those entries and Step 2.4). (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-15 owner: The four early steps of structured-data.md (2.1, 2.2, 2.5, 2.6) are rows 13 to 16 of the umbrella's Alpha order; all four stay early, beside the taxonomy, as the owner ruled on 2026-12-10 (#7493) and again on 2026-12-15 (R29 of that spec). No In order line moved. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Open questions (with recommendations)
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: nodes with typed attributes (`source.extract.one-fact-one-home`). **Rows as nodes, or a table store of their own?** Recommendation: nodes (documents and entry nodes)

@@ -99,14 +99,13 @@ the system works" → `docs/`.
 
 Anything under `docs/` becomes a **public page** — mkdocs builds every `.md` in
 `docs_dir` whether or not it appears in `nav`. Agent/manager planning does not
-belong there; that is why the roadmap lives at `agents/ROADMAP.md`.
+belong there; the plan itself is the public GitHub Project "Fichero 1.0" (owner 2026-12-23, #8514), not a file.
 
 **Protected paths** — do not move or rename without fixing every caller:
 
-- `agents/ROADMAP.md` — read by path in `scripts/choose_next.py`
-  (`DEFAULT_ROADMAP`) and `scripts/gardener.py` (`ROADMAP_PATH`), and named in
-  `AGENTS.md`, `agents/prompts/manager-loop.md`, and nine `scripts/check_*.py`
-  `RULE_DOC` strings.
+- `docs/contributor_manual/specs/milestones.txt` — the snapshot of GitHub's milestone
+  order, read only through `fichero_builder.target_milestones` (the guards,
+  `scripts/choose_next.py`, `scripts/gardener.py`, the builder); generated, never hand-edited.
 - `AGENTS.md` — every agent reads it every session; it is not in docs/.
 
 ## Ponytail

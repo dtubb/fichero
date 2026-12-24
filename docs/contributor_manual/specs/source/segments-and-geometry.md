@@ -1319,6 +1319,13 @@ image and picture from the engine, MCP, the command line and the app.
   words with integer coordinates, not one row per word (about 2 MB a photo is too much). See
   `source.words.packed-per-line`.
 
+## Decisions
+
+- 2026-12-01 owner: q.39 #6749: region fields? Answer: Free key/value fields on a region. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.41 #5115: what may the Inspector do? Answer: It may offer actions; it never edits shapes or text. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.42 #5067: the pass reading? Answer: A design note first; the owner picks from it. (moved from the questions list, #8514)
+- 2026-11-28 manager: Segment levels placement: regions and lines are Phase 1 (region Release; line Release untrained, no line-finder trainer); Find Words becomes a real step with a tier in Phase 2 after the vocabulary (Beta); characters stay an action until after 1.0 (Alpha); strokes need a spec first and are not in 1.0. (moved from the master plan of 2026-11-28, §3.7, #8514)
+
 ## Open questions
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in

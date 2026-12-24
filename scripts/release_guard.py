@@ -572,7 +572,7 @@ _GH_QUERY = ("query($owner:String!,$name:String!){repository(owner:$owner,name:$
 _GH_ISSUE = "i%d:issue(number:%d){title state milestone{title} labels(first:30){nodes{name}}}"
 ISSUE_CACHE_MAX = 500
 ISSUE_CACHE = ROOT / "build" / "releases" / "issue-cache.json"
-BUILD_ORDER = ROOT / "docs" / "contributor_manual" / "specs" / "build-order.md"
+MILESTONES = ROOT / "docs" / "contributor_manual" / "specs" / "milestones.txt"  # the one plan's order (#8514)
 SPECS_DIR = "docs/contributor_manual/specs"
 
 
@@ -618,8 +618,10 @@ def read_issues(numbers: list[int], *, run=Run, cache_file: Path = ISSUE_CACHE
 
 
 def milestone_order(text: str) -> list[str]:
-    """Milestone names from build-order.md's numbered list, top to bottom."""
-    return re.findall(r"^\d+\.\s+`([^`]+)`", text, re.MULTILINE)
+    """Milestone names from milestones.txt, top to bottom (fichero_builder.target_milestones, the one reader)."""
+    sys.path.insert(0, str(ROOT / "fichero-builder"))
+    from fichero_builder import target_milestones
+    return target_milestones.parse(text)
 
 
 def commit_range(version: str, run=Run) -> tuple[list[dict], str, list[str]]:
@@ -919,7 +921,7 @@ def main(argv: list[str] | None = None) -> int:
             if issues is None:
                 print("  issues not read: GitHub was not reachable", file=sys.stderr)
             specs = [(p, (ROOT / p).read_text()) for p in spec_paths if (ROOT / p).exists()]
-            order = milestone_order(BUILD_ORDER.read_text()) if BUILD_ORDER.exists() else []
+            order = milestone_order(MILESTONES.read_text()) if MILESTONES.exists() else []
             body = build_notes(commits, issues, specs, order)
         else:
             body = ""

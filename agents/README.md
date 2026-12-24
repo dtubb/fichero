@@ -33,10 +33,10 @@ operational tooling, not product code or user documentation.
   (the manager's cadence). They stay here rather than under `skills/` because
   `../AGENTS.md` dispatches by pasting them, and a skill is something an agent
   *loads*, not something a human pastes.
-- **`ROADMAP.md`** — the `## Tier` priority spine. Read by path by
-  `scripts/choose_next.py` (`DEFAULT_ROADMAP`) and `scripts/gardener.py`
-  (`ROADMAP_PATH`). It lives here, not in `docs/`, because it is agent/manager
-  planning: every `.md` under `docs/` is published as a public page.
+- There is no plan file here: the plan is the public GitHub Project "Fichero 1.0",
+  one milestone per spec in build order (owner 2026-12-23, #8514).
+  `scripts/choose_next.py` and `scripts/gardener.py` read the order through
+  `fichero_builder.target_milestones` (the snapshot `docs/contributor_manual/specs/milestones.txt`).
 
 ## Where the coding standards live
 

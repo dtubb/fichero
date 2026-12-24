@@ -455,6 +455,11 @@ for tier 6's attributes.
 `cite.look-up.allow` · `cite.import-sheet` · `cite.import-sheet.matched` · `cite.import-sheet.new` ·
 `cite.import-sheet.unmatched` · `cite.import-sheet.import` · `cite.library.column`.
 
+## Decisions
+
+- 2026-12-11 manager: citations-and-bibliography is planned in tier 7 after export-roundtrip; spec written 2026-12-11. (moved from the old build order, §Tiers, #8514)
+- 2026-12-10 owner: The owner ruled on 2026-12-10 that bibliography and its extraction need a review and a spec; the milestone citations-and-bibliography is planned in tier 7 after export-roundtrip, takes the line after it once on GitHub. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Open questions for the owner
 
 Each is written above as the spec's position, with the place a ruling would edit.
@@ -467,3 +472,7 @@ Each is written above as the spec's position, with the place a ruling would edit
    yes.
 4. **May a look-up by DOI or ISBN call the network, once allowed per project?** Position: yes, off until a person
    allows it, with the three services named in the question.
+
+## Open questions
+
+- The spec's four questions are not ruled yet; the spec is a draft the owner approves. (asked 2026-12-11 in the old build order, §Milestone audit (2026-12-03); moved #8514)

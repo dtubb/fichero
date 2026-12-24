@@ -1549,6 +1549,13 @@ follows (paraphrased; each is a rule, not a proposal):
    per-page embed and no names draft at import; the recipe does them once at the end of each batch
    (`recipes-run.order.search-entities-once-at-the-end`, #6186).
 
+## Decisions
+
+- 2026-12-20 owner (#8273 #8267): Every step is audited, and pages are split properly: a step audit and the page splitter. (moved from the master plan of 2026-11-28, §0.4 (2), #8514)
+- 2026-12-20 owner (#8268 #8269 #8270): The PDF refusal and the setup and Start bugs are fixed. (moved from the master plan of 2026-11-28, §0.4 (3), #8514)
+- 2026-12-08 owner: Tier 2 (recipes-run and activity) is worked beside tier 1 from 2026-12-08, not after it, so Alpha 1 (Find Regions, Find Lines and Read on 200 pages) can be met; tier 1 keeps its lanes; source-model stays in tier 1 and does not hold Alpha 1; tiers 3 to 7 keep the one-finished-before-the-next rule. (moved from the old build order, §Header, #8514)
+- undated manager: recipes-run: speed first in its lane (pages flow, Kraken in batches on one model, cloud calls in flight; #7335, #7336, #7329, #7334); Run Step's list of steps (#7327) after audited-action-layer. (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 None open.

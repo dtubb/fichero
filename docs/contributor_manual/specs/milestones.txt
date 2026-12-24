@@ -1,0 +1,116 @@
+# Generated from the GitHub milestones' Build order; never hand-edit. GitHub is the plan (owner 2026-12-23, #8513/#8514):
+# each milestone's description starts "Build order: N of M" and the Project "Fichero 1.0" mirrors it. This file is a snapshot
+# of that order, kept so the guards run offline; the builder regenerates it when it walks GitHub.
+# One name per line, in build order. Read only through fichero_builder.target_milestones (scripts/check_spec_milestones.py,
+# `builder file`, scripts/file_issue.sh, scripts/choose_next.py, the builder's triage, roadmap, order and console).
+# Parked (moved from the old build order's Parked list, #8514): grab-bags, ops buckets worked by bug and priority, and
+# buckets not worked now (lead ruling 2026-11-02). Never a lane, owed no spec. Patterns are fnmatch.
+# parked: Next release
+# parked: cand 16
+# parked: Bugs - *
+# parked: Performance - *
+# parked: Lint - Structural Debt - *
+# parked: UX - *
+# parked: Engine - *
+# parked: App - *
+# parked: Developer - *
+# parked: Hygiene & Structure - *
+# parked: SwiftUI/Engine - *
+# parked: Mac App Store — *
+# parked: Testing Overhaul — *
+# parked: Inspector View
+# parked: Library View
+# parked: Keyboard Navigation
+# parked: Search View - *
+# parked: Sidebar & Launch Performance
+# parked: cand 14
+# parked: Later (post-release)
+# parked: iPhone
+# parked: HF
+# parked: ACENet
+observable-data-layer
+transport-http-uds
+audited-action-layer
+engine-startup-lifecycle
+importer
+undo-trash-rollback
+code-organization
+source-model
+recipes-run
+activity
+segment-representations
+image-enhancement
+read-any-hand
+remote-compute
+recipe-designer
+workflow-node-config
+recipes-window
+automation
+workflows
+kg-readable-representation
+kg-store-and-query
+reconstruct-the-record
+kg-rendering
+kg-confidence-and-provenance
+people-and-lives
+ontological-layer
+things-and-their-lives
+kg-tables
+kg-entity-inspector
+kg-enrichment
+kg-predictions
+cloud-permission-and-spend
+export-roundtrip
+settings-window
+research-operations
+concepts-and-terms
+hermeneutic-layer
+search-correct-and-fast
+panes-workspaces
+modes-to-panes
+library-view-modes
+sidebar-crud
+menus-and-commands
+preview-surface
+reader-view
+search
+explore
+research
+ai-settings
+export-pipeline
+historical-text-normalization
+ui-testing-strategy
+ui-test-harness
+release-and-versioning
+test-environment-contract
+Builder
+Security and dependencies
+about
+affordances-and-commands
+applescript
+capture
+citations-and-bibliography
+data-layer
+docs-citations-bibliography
+editable-reader
+entities-things-and-places
+iiif
+iphone-ipad
+languages-scripts-signs
+later
+models-and-compute-window
+preview-image-editing
+preview-magnifier
+project-agent
+quality
+reader-overlay-frame-identity
+reading-markup-annotations
+release-channels
+segment-editor
+segments-and-geometry
+sharing-two-macs
+structured-data
+test-corpus
+version-and-contract-integrity
+write-layer
+xcode-build-configs

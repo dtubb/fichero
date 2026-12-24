@@ -5,7 +5,7 @@
 
 **Status: APPROVED - 2026-12-06, reviewed by Fable, approved by the manager on the owner's delegation**
 
-Tier 1 in `docs/contributor_manual/specs/build-order.md`. This is the one spec for getting files into a
+Tier 1 in the retired build order. This is the one spec for getting files into a
 project: a dropped file, a set of files, a folder, a spreadsheet, and what the engine does to each page once it
 has landed (thumbnail and text; the embedding and the draft entities are in the audit of `importer.nothing-automatic-audit`), how an import survives a quit, and how a linked
 original is found again. Capture and clipping (camera, share sheet, a page by its address) is its own feature
@@ -14,7 +14,7 @@ with its own milestone and spec, `docs/contributor_manual/specs/importer/capture
 Review of 2026-12-06: kept and shrunk. The subject is live and tier 1, so the spec stays; the history that had
 grown around it (standing rulings, measured narratives, the legacy milestone fold, the issue map, the triage
 lists and the answered owner questions) is cut, because each is now either a behaviour below, a closed issue,
-or an answer in `docs/contributor_manual/roadmap/questions.yaml`. Every behaviour was checked against the code
+or an answer in the retired questions list. Every behaviour was checked against the code
 on that date.
 
 ## Intent (the design)
@@ -172,7 +172,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 - `importer.pdf.pages-render-through-pdfium` — **[OK]** (#7243) every place that turns a PDF page into a picture
   uses pypdfium2. Why: PyMuPDF's licence is the one hard block on any build that is not AGPL, and the owner ruled
-  it replaced now (`roadmap/questions.yaml`, question 33).
+  it replaced now (the retired questions list, question 33).
   *Built:* the page renders go through `PdfPages` in `fichero-server/src/fichero_server/media/pdf_render.py`, at
   the size and orientation PyMuPDF gave, a rotated page and an encrypted one included, and with PyMuPDF
   unimportable (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`). PDF text and metadata are
@@ -301,7 +301,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
   *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
   `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
-  from the app; the owner ruled that order (`roadmap/questions.yaml`, question 48).
+  from the app; the owner ruled that order (the retired questions list, question 48).
 - `importer.nlp-rows-marked-unreviewed` — **[OK]** every draft row is marked as a draft and unreviewed
   (`fichero-server/tests/unit/api/test_nlp_draft_import.py`).
 - `importer.nlp-never-overwrites-curated-rows` — **[OK]** the draft pass never changes a row a person made or
@@ -319,7 +319,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.bilingual-content-does-not-duplicate-kg-rows` — **[GAP]** (#1798) a page that holds a text and its
   translation gives one set of entities and claims, each tagged with its language, not two. No library to hand
   shows the fault, so the step builds a two-language fixture first. Kept and tagged by the owner's answer
-  (`roadmap/questions.yaml`, question 47).
+  (the retired questions list, question 47).
 - `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
   (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Built:* a re-embed that replaces a row
@@ -350,7 +350,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.archive-scale-and-remote-storage` — **[GAP]** (#5544) an import of 80,000 to 400,000 images finishes
   within the 5,000-page budget scaled up, with the window usable throughout. This is the import half; the
   storage half (originals on a network share or an object store) was split off by the owner's answer
-  (`roadmap/questions.yaml`, question 50) to #7248 and belongs to
+  (the retired questions list, question 50) to #7248 and belongs to
   `docs/contributor_manual/specs/source/synced-folder.md`.
 
 ### An import survives a quit
@@ -444,7 +444,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 
 - `importer.folder-jsonl-corpus-manifest` — **[OK]** (#1632) a folder that holds a JSONL manifest imports its
   records with their fields. Still wanted for research corpora that come as a manifest and files. It waits for
-  IIIF and the W3C annotation model, which the owner put first (`roadmap/questions.yaml`, question 49). *Built:* a dropped folder that holds `manifest.jsonl` runs the manifest importer
+  IIIF and the W3C annotation model, which the owner put first (the retired questions list, question 49). *Built:* a dropped folder that holds `manifest.jsonl` runs the manifest importer
   instead of the plain ingest: pages with their text, names, dates and entities, the drop target as the corpus
   parent, images referenced and not copied, a refused entity a warning, a re-drop repairing a pathless earlier import
   (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`). A folder tree with one manifest per
@@ -683,7 +683,15 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 - A drop onto a sidebar row: the sidebar's own spec and milestone (#4520).
 - Embedding a page once per version of its text: #5954.
 
+## Decisions
+
+- 2026-12-01 owner: q.33 #4609: replace PyMuPDF with pypdfium2 and pypdf now or later? Answer: Now: an early importer step. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.47 #1798: bilingual text? Answer: Kept, and tagged. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.48 #4830: the NLP draft? Answer: Off until the purge UI exists. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.50 #5544: one issue or several? Answer: Split. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Importing an old archive in place without copying it (deleted legacy-10-import-review.md, 772a64cbb2; the file names private research material: path only). The in-place case is not verified in the spec. Phase 4. (moved from the master plan of 2026-11-28, §15.1 row 14, #8514)
+
 ## Open questions for the creative director
 
-None. The eight questions the draft carried are answered in `docs/contributor_manual/roadmap/questions.yaml`
+None. The eight questions the draft carried are answered in the retired questions list
 (questions 32, 33 and 47 to 50) and applied above.
