@@ -1551,6 +1551,10 @@ Each is filed on the sharing milestone; the spec's `#NEW-n` becomes its number i
 - NEW-23 — Step 8.4: the ids whose only issue is the umbrella #5049: `sharing.ios-end-to-end`.
 - NEW-24 — Step 9.3: the ids whose only issue is the umbrella #5049: `sharing.two-macs-end-to-end`.
 
+## Decisions
+
+- undated owner: Spec APPROVED with 27 steps; rename the milestone Sharing & Pairing - Dead-Simple UX to sharing-two-macs when triage runs. (moved from the old build order, §In order, #8514)
+
 ## Open questions: decided, defaulted, or for the owner
 
 Fifteen questions. Each says what the code or the 2026-10-30 probe already decides, the lean this spec builds on, and

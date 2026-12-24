@@ -425,7 +425,7 @@ its acceptance test. The rules it rests on are the `training.ab.*` and `training
 look of the Set Up stage page is `designer.compare.*` (`source/recipe-designer.md`); the kinds of reader that take
 part are `readers.kinds.*` (`source/readers.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
 section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/readers.md`, in tier 4 of
-`build-order.md`. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
+the retired build order. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
 candidates for one step's tool.
 
 **The flow, the same wherever it starts.**
@@ -941,6 +941,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 | App (Swift Testing) | y | the sheet from the plan; place table greyed with why; Activity phases; the node's buttons | `fichero/Tests/Unit/general/Models/` (new beside `BakeoffStoreTests.swift`, `TrainedModelsStoreTests.swift`) |
 | Named machine | y | a tiny Kraken set trains on this Mac and on Hugging Face and lands with the same card shape; a YOLO fine-tune on corrected regions; a Core ML conversion scored against its original | the maintainer's run; recorded on the recipe (`compute.tune.proven-on-huggingface-first`) |
 | MCP / CLI | y | start, status, bake-off, Use this, evaluation, through the generated tools | `fichero-mcp/tests/` |
+
+## Decisions
+
+- 2026-12-18 owner: Owner 2026-12-18 (master plan 0.2): every step that runs a model gets a specialised local model, entities and modernization first; the work order is the plan's 4.7 (the privacy fix for Hugging Face Jobs uploads, a measure for every step, the loop as a recipe step, students step by step, beat Kraken), and an item may start before the phase for a step whose measure exists. (moved from the old roadmap data, §phase-4 student, #8514)
+- 2026-12-19 owner: Owner answered 2026-12-19 (plan 0.2): every step gets a specialised model, none tied to a release, worked in the order of the plan's 4.7.1; one milestone per step that runs a model, `student-<job id>` (recipes/jobs.py), none yet on GitHub or in the build order (the GitHub Project's milestones; snapshot `milestones.txt`). (moved from the old roadmap data, §phase-4 student, #8514)
+- 2026-12-19 owner: Planned student-* order (entities and statements first, then the steps whose measure is computed, then by how often the step runs): student-find-names-tag-words (Names / Entities; the measure's first failing case is #8183), student-find-statements (#8183), student-read-a-line, student-read-a-page, student-find-regions, student-find-lines, student-make-a-vector, student-correct, student-translate-transliterate-normalise, student-check, student-tie-text-to-lines, student-find-the-script, student-refine-shapes, student-describe-for-the-catalogue, student-split-into-entries, student-extract-to-a-table, student-find-a-tables-cells, student-transcribe-speech, student-find-signs, student-identify-signs, student-trace-a-drawing. (moved from the old roadmap data, §phase-4 student, #8514)
 
 ## Open questions (each with a recommendation)
 

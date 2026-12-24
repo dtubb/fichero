@@ -3,7 +3,7 @@
 # Fichero UI Reform — Master Plan (2026-06-15)
 
 > **Historical (marked 2026-12-01).** Superseded by the master plan
-> (`../../roadmap/master-plan-2026-11-28.md`, section 1.0, for the order) and by the specs that own each part: the
+> (the retired master plan of 2026-11-28, section 1.0, for the order) and by the specs that own each part: the
 > observable stores, `../../specs/harness/observable-data-layer.md`; the typed client and no hand-rolled URLs,
 > `../../specs/harness/surfaces-from-openapi.md`; the sidebar, content and inspector shell,
 > `../../specs/ui/panes-workspaces.md`; iPhone and iPad, `../../specs/ui/iphone-ipad.md`. Kept at this path because

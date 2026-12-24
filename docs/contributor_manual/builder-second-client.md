@@ -83,7 +83,7 @@ These are about 60 lines. No hook needs a new subsystem.
 
 These regexes are not shared. Each module has its own copy, so a new field needs the same edit in four or five places.
 
-The templates (`docs/contributor_manual/specs/_TEMPLATE.md`, `_MILESTONE_TEMPLATE.md`) are prose with Fichero content (milestone = spec stem, Manual path, three anchors, `gh api repos/dtubb/fichero`). They are plain Markdown, so a second client can ship its own copies. Nothing in the engine reads the templates.
+The template (`docs/contributor_manual/specs/_TEMPLATE.md`, the one spec template since #8514) is prose with Fichero content (milestone = spec stem, Manual path, three anchors, `gh api repos/dtubb/fichero`). It is plain Markdown, so a second client can ship its own copy. Nothing in the engine reads the template.
 
 **Pluggability: low for tags, medium for sinks.**
 

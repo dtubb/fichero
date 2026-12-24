@@ -441,6 +441,10 @@ screenshots.
 Settings asks for no decision, so it shows no alert of its own; a pane's failure (a switch the server refused) is one
 orange line under the control, as Run automatically does today.
 
+## Decisions
+
+- 2026-12-09 manager: settings-window is placed in tier 7 after export-roundtrip, with the Settings window's first spec. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Open questions for the creative director
 
 None open. The eight asked on 2026-12-09 are ruled:

@@ -9,7 +9,7 @@
 > `kg/entities-things-and-places.md`, section "Behaviours: places", when part 3 of that spec lands; until then they are
 > defined here, with the four additions of that move already in.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of the spec plan, `../../roadmap/master-plan-2026-11-28.md` section 16.
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of the spec plan, the retired master plan of 2026-11-28 section 16.
 > Builds on `kg-enrichment.md` (authority links, geocoding, the imported-versus-extracted layers),
 > `kg-tables.md` (merge), `kg-readable-representation.md` (resolution that avoids bad merges),
 > `../source/maps-and-georeference.md`, and the code in `knowledge/places.py` (a place's geometries
@@ -94,6 +94,10 @@ authority URIs; and the static site's place and name pages.
 
 To be filled at approval. Fixtures: places and people from the archive and the 1740 sale
 records with known variant spellings, and their Wikidata and WHG matches.
+
+## Decisions
+
+- 2026-10-03 owner (#5380): Spec to write 4: one project-level gazetteer and one canonical name list, enriched from Wikidata and the gazetteers in kg/kg-enrichment.md, every enrichment a claim with its source, kept apart from what the pages say. (moved from the master plan of 2026-11-28, §16, #8514)
 
 ## Open questions
 

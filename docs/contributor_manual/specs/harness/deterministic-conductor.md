@@ -109,7 +109,8 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   `- Size: S | M | L`. Acceptance: `scripts/check_spec_build_order_shape.py` fails an APPROVED spec when a non-[OK]
   behaviour is in no step or in two, a step has no Behaviours or no Tests, a step is Size L or has more than five
   behaviours, or Depends-on points forward; a DRAFT spec only warns. The cut into stages and steps is Opus's
-  judgement with the maintainer, by the rules in `specs/_TEMPLATE.md` ("Build order"). Existing specs are not
+  judgement with the maintainer, by the rules above (the spec template has had no
+  Build order since #8514; new steps are filed on the GitHub Project). Existing specs are not
   rewritten; the self-test parses `source/source-model.md`'s slices and reports the distance. Tests:
   `pipeline/tests/test_specs.py::test_build_order_parses`,
   `pipeline/tests/test_specs.py::test_build_order_guard_fails_on_orphan_behaviour`,
@@ -176,7 +177,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   answer its own question. Tests: `pipeline/tests/test_faces.py::test_cli_mcp_and_page_call_the_same_function`,
   `pipeline/tests/test_faces.py::test_mcp_has_no_approve_or_answer_tool`.
 - `pipeline.feeder-picks-the-milestone` [PARTIAL] (#6116) — the milestone the maintainer pointed at, else the first
-  milestone with an open step whose dependencies are closed (`choose_next.py` is retired with `agents/ROADMAP.md`);
+  milestone with an open step whose dependencies are closed (`choose_next.py` is retired with the retired June 2026 agents roadmap);
   within it urgent bugs, bugs, then steps in build order, then priority label, then number. Test:
   `pipeline/tests/test_feeder.py::test_pointed_milestone_wins_then_build_order`.
 - `pipeline.one-coder-per-milestone` [PARTIAL] (#6116) — one Pi context takes several issues in a row (a stage's

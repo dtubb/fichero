@@ -1133,8 +1133,19 @@ Section G. App only; after Stage 1, which builds the window these steps change.
 `recipes-window.toolbar.run`. The Teach tab's and view's controls keep the `training-window.*` identifiers listed in
 `training-window.md`.
 
+## Decisions
+
+- 2026-12-19 manager (#8125): Part 6 (one Compare) comes after the Models window's search is fixed (models-and-compute-window.md:575, BROKEN) and 'runs on' is honoured (ai.where.runs-on-is-honoured). (moved from the old build order, §Recipes consolidation order (#8125), #8514)
+- 2026-12-10 owner: recipes-window is placed in tier 5 at line 18 before workflows, no longer planned (owner's rulings of 2026-12-10 and the Recipes window and training proposal); written 2026-12-11. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-10 owner: One Recipes window: the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there; Models and Providers keeps the models; tools also run from the run bar and the context menu, which waits on Fichero Server running one tool alone (a run names a saved step; checked 2026-12-11). (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 The six Recipes questions of 2026-12-10 are listed once, with the positions above, in
 `windows-models-recipes-training.md`. Answered earlier by the owner (2026-11-28): the word Tool, "workflow" off the
 screen, Step everywhere with "Stage" dropped, and the bar's name, "Run steps…".
+
+## Open questions
+
+- Q1 makes a Step the graph of Tools and Q2 lets a Tool be made of tools. What Compare and Teach take as the unit when a step's graph holds several tools is not answered (the measure belongs to the Step either way). (asked 2026-11-28 in the master plan of 2026-11-28, §0 (note); moved #8514)
+- The spec is a draft the owner approves; the review's six open questions are written as positions pending the owner. (asked 2026-12-11 in the old build order, §In order; moved #8514)
