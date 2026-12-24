@@ -47,6 +47,8 @@ def test_every_record_reads_back_from_the_parquet_bundle(db, tmp_path):
         written = [r for r in records if r["record_type"] == record_type]
         read = _read_back(tmp_path / "bundle", record_type)
         assert len(read) == len(written), record_type
+        if not written:
+            continue
         id_column = f"{record_type}_id" if f"{record_type}_id" in read[0] else "id"
         # One entity or claim is written once per scope, so a row is told apart by its scope too.
         by_id = {(row[id_column], row["scope_id"]): row for row in read}
