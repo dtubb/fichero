@@ -621,7 +621,7 @@ async def list_available_models(
 
 
 @router.get("/language-fit", response_model=LanguageFitResponse)
-async def get_language_fit(
+def get_language_fit(
     language: str,
     provider: str | None = None,
     model: str | None = None,

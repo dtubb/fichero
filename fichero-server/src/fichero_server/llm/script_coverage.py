@@ -445,7 +445,7 @@ def andy_coverage_filename(model_id: str) -> str:
     return f"{model_id.replace('/', '__')}.json"
 
 
-def _http_get_bytes(url: str, timeout: float = 30.0) -> bytes:
+def _http_get_bytes(url: str, timeout: float = 8.0) -> bytes:
     """GET raw bytes. Module-level so tests can stub it (kept dependency-free)."""
     import urllib.request  # noqa: PLC0415 (lazy: importing this module stays cheap)
 
