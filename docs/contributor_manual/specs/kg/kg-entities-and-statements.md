@@ -243,6 +243,14 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   written. *Built:* a statement whose subject is not a page entity is recorded with its reason and counted per page in the
   run's summary (`dropped_subjects`), never dropped silently. *Not built:* `subject_kind` and the
   verbatim-subject gate in `extract_svo_only`. *Test:* `fichero-server/tests/unit/workflows/test_kg_subjects_a.py`.
+- `kg.statement.source-language` — **[PARTIAL]** (#8584) a statement on a Latin page is stored in Latin: the
+  verb and object are the page's own words in its language and script, the relation comes from the shared
+  vocabulary, and a translation goes only into the separate display fields (`predicate_verb_en`,
+  `object_phrase_en`), never as the statement. The claims prompt is given the page's language and script
+  from the source model. *Built:* the prompt carries the language and script; a verb or object that is not
+  on the page (a translation) is not stored and is recorded with its reason, per page, in the run's summary
+  (`dropped_subjects`). *Not built:* the relation vocabulary (#8579) and the translation field's
+  "machine, from <language>" label. *Test:* `fichero-server/tests/unit/workflows/test_kg_language_8584.py`.
 - `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*
