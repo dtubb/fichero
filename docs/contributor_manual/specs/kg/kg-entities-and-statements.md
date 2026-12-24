@@ -240,8 +240,9 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   `subject_kind: impersonal`; a date is a field of the statement, never its content; a statement with
   neither is not written. *Built:* a dated row's text is the date as the page words it, with no verb or
   object composed onto it and the date only in its date fields; a statement with no subject is not
-  written. *Not built:* `subject_kind`, the verbatim-subject gate in `extract_svo_only`, and the counted
-  per-page record of a dropped subject. *Test:* `fichero-server/tests/unit/workflows/test_kg_subjects_a.py`.
+  written. *Built:* a statement whose subject is not a page entity is recorded with its reason and counted per page in the
+  run's summary (`dropped_subjects`), never dropped silently. *Not built:* `subject_kind` and the
+  verbatim-subject gate in `extract_svo_only`. *Test:* `fichero-server/tests/unit/workflows/test_kg_subjects_a.py`.
 - `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*
