@@ -192,3 +192,12 @@ def test_a_reviewer_that_fails_hands_the_group_to_the_next_in_the_rotation_and_n
 def test_when_every_reviewer_of_the_rotation_fails_the_group_is_not_ready(tmp_path):
     r = rotation_world(tmp_path, agy_body="echo over its limit; exit 3", login=False)()
     assert r.returncode == 1 and "over its limit" in r.stdout
+
+
+def test_an_antigravity_review_runs_in_a_read_only_copy_without_git_not_in_the_review_checkout(tmp_path):
+    body = f"pwd -P > {tmp_path}/agy-cwd\nls -A > {tmp_path}/agy-ls\n(touch ./w 2>/dev/null && echo yes || echo no) > {tmp_path}/agy-wrote\necho READY"
+    r = rotation_world(tmp_path, agy_body=body, rotation='["reviewer-agy"]')()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "a.py" in (tmp_path / "agy-ls").read_text().split() and ".git" not in (tmp_path / "agy-ls").read_text().split()
+    assert (tmp_path / "agy-wrote").read_text().strip() == "no"
+    assert not Path((tmp_path / "agy-cwd").read_text().strip()).exists()  # the copy is gone after the run
