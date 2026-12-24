@@ -469,7 +469,7 @@ what the loss report named), one for each format that goes both ways:
   wrong when it was written: `fichero_page_export` landed in the same commit as the CLI's export
   (`6a458b251`, whose subject says "the route, the CLI and MCP"). The tag was written from what the
   spec's prose expected rather than from the MCP server, which is the error this programme keeps
-  making in different costumes.
+  making in different costumes. Built note (#8119): the MCP tests build their clients on https, as plain http is refused; behaviour unchanged.
 
 Measured on a library (review of 2026-11-20). Ten real page images in a scratch library: six
 15th-century French manuscript pages, one early-modern Spanish notarial page and three Colombian
