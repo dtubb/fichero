@@ -3006,11 +3006,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   branch is landed with no manager step. Trigger: `builder done <lane> [--sha S]` (S = the lane's HEAD when it runs; later commits
   go in the next batch), or the loop by itself when an external lane has `[loop].intake_commits` commits (default 8) or
   `[loop].intake_hours` (default 3) since its last landed batch and its HEAD subject is a finished step (`(Step ` or a
-  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. The loop never takes a head that was
-  set aside: a parked step's head, or the head of the lane's last dropped step (`set_aside` on the lane); the writer's tree still holds
-  it, and re-taken it blocked the next step and every auto-made batch the same way (#8564; test
-  `fichero-builder/tests/test_loop.py::test_a_dropped_or_parked_steps_head_is_never_taken_again_by_the_intake_and_the_writers_next_head_is`);
-  the writer's next head, or its own `builder done`, is taken as before. One batch per lane in the ladder
+  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. One batch per lane in the ladder
   at a time. Take: the lane's own worktree and branch are never touched (an agent works there): the loop makes or refreshes
   `land-<lane>` beside it at S and the chain rebases that onto origin/<land branch> as the owner; a conflict is a send-back.
   Check and review as for any lane, never `--maintainer` for a product lane; a rerun after a send-back is a delta review. Any red
@@ -3026,6 +3022,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   waiting in the console. Tests `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes`,
   `::test_the_intake_takes_a_finished_step_past_its_thresholds_and_never_a_held_lane`. Not yet: Sonnet/Opus review by path
   (speed item 6a); the first real run (lane-sharing, lane-onboard).
+  **Built** 2026-12-24 (#8564): the loop's intake never takes a head that was set aside, a parked step's head or the head of the
+  lane's last dropped step (`set_aside` on the lane): the writer's tree still held it, and re-taken it blocked the next step and every
+  auto-made batch the same way; the writer's next head, or its own `builder done`, is taken as before. Test
+  `fichero-builder/tests/test_loop.py::test_a_dropped_or_parked_steps_head_is_never_taken_again_by_the_intake_and_the_writers_next_head_is`.
 - `dev-workflows.run.measure` [PARTIAL] (#6116; manager 2026-11-02: a measurement run on a test machine was a hand step) —
   `builder measure --lane <lane> --machine <name> [--sha S] -- <script> [args]`: the lane's commit (default its HEAD) ships its engine
   source and the script (`git archive`, never the worktree) to `<dir>/wt/<sha12>` on the `[machines].<name>` host over ssh, runs
