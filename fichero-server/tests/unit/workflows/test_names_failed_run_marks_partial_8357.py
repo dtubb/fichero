@@ -7,7 +7,10 @@ report the coverage per folder.
 # ruff: noqa: F811  (the imported `library` fixture is used by name)
 from __future__ import annotations
 
+import pytest
+
 import fichero_server.workflows.tools.extract_all as extract_all_module
+from fichero_server.db import Database
 from fichero_server.models import KnowledgeEntity
 from tests.unit.workflows.test_entities_read_the_working_pass import (  # noqa: F401
     _page,
@@ -15,6 +18,13 @@ from tests.unit.workflows.test_entities_read_the_working_pass import (  # noqa: 
     library,
     module,
 )
+
+
+@pytest.fixture(autouse=True)
+def _no_background_embedding(monkeypatch):
+    """The step embeds what it stored on a background thread; these tests are about the run record, so that thread
+    must not try to load the embedding model (it errored a later test when the machine holds none)."""
+    monkeypatch.setattr(Database, "flush_deferred_embeddings", lambda self: None)
 
 
 def _fail_the_second_page(monkeypatch):
