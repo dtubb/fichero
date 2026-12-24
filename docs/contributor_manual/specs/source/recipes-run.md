@@ -1184,6 +1184,17 @@ figures (`ui/models-and-compute-window.md`, section I).
   and a failed shard costs at most half an hour. Acceptance: with pilots of 40 and 800 pages an hour, shards are 20
   and 400 pages. *Tests (to write):* `test_shards_sized_from_pilot_speed` in the engine's remote-read unit tests.
 
+### 18. Two readers read; a third reviews only where they disagree (issue #8434)
+
+- `recipes.two-readers-review-disagreements` — **[PARTIAL]** (#8434) a recipe that reads with two readers and
+  reviews with a third does so end to end on PDF and image pages: the two readers each write their own reading of a
+  page; the disagree step compares those stored readings and never re-reads a page; the review runs only on the lines
+  where the two readings differ; a long page whose reader output is cut off is detected and continued, with the output
+  limit derived from the page's length; resuming a paused job does not re-queue the steps it already finished.
+  Acceptance: a run on one PDF page and one image page reaches the review, and the review step does not fail with
+  `'NoneType' object has no attribute 'read'`. *Tests:* the engine's recipes unit tests for #8434 (node ids to be
+  recorded here when they land); the Recipes window's app half is not yet built.
+
 ## Changes to existing behaviours
 
 1. **Resume after a crash resumes in place.** `activity.durable.lease-not-fail` (P) and
