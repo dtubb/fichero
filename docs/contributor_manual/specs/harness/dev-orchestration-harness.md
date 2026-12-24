@@ -119,7 +119,10 @@ it token-efficiently with fabel/opus?
   this Mac too and is dropped likewise); the first runner that answers builds and runs the tests.
   *Test:* `fichero-builder/tests/test_runner_failover_swift.py`, `fichero-builder/tests/test_selftest.py`.
 - `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
-  *Test:* `fichero-builder/tests/test_runner_failover.py`.
+  Built: (#8558) a name the calling account cannot resolve never reached a host, so it marks nothing (the marks sit in the state dir
+  every account shares; a writer account with no gate alias marked the loop's gates down and its try scans said unreachable).
+  *Test:* `fichero-builder/tests/test_runner_failover.py`,
+  `fichero-builder/tests/test_runner_failover.py::test_a_name_this_account_cannot_resolve_marks_nothing_so_the_loops_try_scan_still_reaches_the_gate`.
 - `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per
   tick), and the train ends cancelled with every step waiting again, never red. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.night-order` — **[OK]** between `[check].night_hours` the runners are `[check].night_build_remotes`. A busy runner is not

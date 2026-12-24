@@ -1040,7 +1040,7 @@ def run_routed(argv, root, cfg: Config) -> int:
 
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
 SSH_TIMEOUT = 124  # _ssh's code when the command outran its budget (the host connected); ssh's own failure is 255. 124 is timeout(1)'s
-SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
+SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|no route|network is unreachable|operation timed out|marked down", re.I)  # #8558: not "could not resolve": the caller's own config (a writer has no gate alias), instant, and the mark is shared
 
 
 def _hosts_down() -> Path:

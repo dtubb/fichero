@@ -66,3 +66,19 @@ def test_a_command_timeout_or_a_failed_job_does_not_mark_the_host(state, monkeyp
     monkeypatch.setattr(subprocess, "run", lambda argv, **k: (_ for _ in ()).throw(OSError("no ssh")))
     check_tool._ssh("imac", "true", 30)
     assert check_tool._host_marked("imac") is True
+
+
+def test_a_name_this_account_cannot_resolve_marks_nothing_so_the_loops_try_scan_still_reaches_the_gate(state, monkeypatch):
+    """#8558: the marks are on disk in the state dir every account shares; a writer account has no `imac` ssh alias ("Could not
+    resolve hostname"), and its failed ssh marked the loop's gates down for ten minutes, so the loop's try scan said "(unreachable)"
+    without connecting. A resolve failure is instant (a mark saves no wait) and is the caller's own config: it marks nothing."""
+    calls = []
+
+    def run(argv, **k):
+        calls.append(argv[-2])
+        return subprocess.CompletedProcess(argv, 255, b"", b"ssh: Could not resolve hostname imac: nodename nor servname provided, or not known")
+    monkeypatch.setattr(subprocess, "run", run)
+    assert check_tool._ssh("imac", "true", 30).returncode == 255
+    assert check_tool._host_marked("imac") is False, "the writer's missing alias is not the gate being down"
+    _fake_run(monkeypatch, set(), calls)
+    assert check_tool._ssh("imac", "git init --bare", 60).returncode == 0 and calls == ["imac", "imac"], "the loop's next ssh reaches the gate"
