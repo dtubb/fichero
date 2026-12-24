@@ -3991,6 +3991,19 @@ Setup
   smaller, and the card id, so a tie is always broken the same way. *Built: `assemble._choose`, `_refusal`,
   `_rank_key` (`source.recipe.script-reader-first`, #5516). Pinned by
   `fichero-server/tests/unit/recipes/test_candidates_filtered_then_ranked_4950.py`.*
+- `source.recipe.candidates-by-script.not-read` — **[OK]** (#8373) a card that states scripts and not the asked one
+  is refused as "its card does not cover the project's script", and gets `script_fit: not-read`, never a rule rank.
+  *Pinned by `fichero-server/tests/unit/recipes/test_script_fit_8373.py::test_a_card_that_lists_only_other_scripts_is_refused_for_yiii`.*
+- `source.recipe.candidates-by-script.unstated` — **[OK]** (#8373) a card that names no script (a generic vision model)
+  is listed `script_fit: unstated`, unmeasured for the script, never as covering it.
+  *Pinned by `fichero-server/tests/unit/recipes/test_script_fit_8373.py::test_a_generic_vision_model_with_no_scripts_is_unmeasured_not_an_equal_for_yiii`.*
+- `source.recipe.candidates-by-script.no-reader-on-file` — **[OK]** (#8373) a script no card states or measures answers
+  `coverage: none`, the sentence "no reader on file reads <script> script; general vision models may: measure them on
+  5 pages" and a `bakeoff_offer`. *Pinned by `fichero-server/tests/unit/recipes/test_script_fit_8373.py::test_a_script_no_card_lists_gets_the_empty_coverage_message_and_a_bake_off_offer`.*
+- `source.recipe.candidates-by-script.measured-moves-rank` — **[PARTIAL]** (#8373) a measurement recorded on a Hub card
+  (`bakeoff.record_measurement`, the path a bake-off uses) gives `script_fit: measured`, ranks it first, and survives
+  the next search. *Pinned by `test_a_measured_result_for_the_script_changes_the_ranking_for_that_script`.* Not yet: the
+  bake-off writing every run's results back to the cards, and the Recipes window and setup reading `script_fit`.
 - `source.recipe.cheapest-local-first` — **[PARTIAL]** (#4950, #4951; RETIRED 2026-10-17, the code changed in 4ffd86b01 and `assemble._choose` now ranks every passing candidate best first; replaced by `source.recipe.candidates-fallback-chain` and
   `source.recipe.placement-by-scale` below, ruled by the maintainer) the bulk reader is the BEST MEASURED candidate, not the cheapest local one.
   What stood here (pinned by `fichero-server/tests/unit/recipes/test_assemble_by_rule.py`, `assemble._choose` choosing the best LOCAL candidate and a remote
