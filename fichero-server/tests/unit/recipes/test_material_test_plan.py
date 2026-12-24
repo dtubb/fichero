@@ -69,3 +69,8 @@ def test_the_reference_readers_and_the_reviewer_cost_counts_against_the_cap():
     assert plan_run([cheap], pages=2, cap_usd=1.0, also=[ref, ref]).cost_usd == pytest.approx(0.22)
     with pytest.raises(OverCap):
         plan_run([cheap], pages=2, cap_usd=0.2, also=[ref, ref])
+
+
+def test_a_card_the_finder_only_offers_is_still_a_candidate_to_test():
+    offered = _card("offered", offered_only=True, coverage="covered")
+    assert [c.id for c in pick_candidates([offered, _card("plain")], A, "read-a-page", 5)] == ["offered", "plain"]

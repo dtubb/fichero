@@ -1,0 +1,11 @@
+# Model-id prefixes (after the provider's own) whose models are open weight, so a provider such as OpenRouter lists them as
+# open-weight vision candidates (#8572). Data: add a line for another family; nothing in the code names one.
+qwen/
+meta-llama/
+google/gemma
+mistralai/ministral
+mistralai/pixtral
+z-ai/
+opengvlab/
+microsoft/phi
+nvidia/

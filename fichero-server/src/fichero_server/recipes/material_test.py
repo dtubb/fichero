@@ -50,10 +50,11 @@ def paid(card: Card) -> bool:
 
 
 def pick_candidates(cards: Iterable[Card], a: Answers, job: str, n: int, material: str | None = None) -> list[Card]:
-    """The top `n` cards that can do `job` for the project, in the rules' order (measurement, then coverage band)."""
+    """The top `n` cards that can do `job` for the project, in the rules' order (measurement, then coverage band). Cards the finder
+only offers (a cloud model the rules never choose) are included: the test is what measures them."""
     material = material or a.material
     kept = [c for c in cards
-            if c.runs_here and not c.offered_only and job in c.jobs and _refusal(job, c, a, material) is None
+            if c.runs_here and job in c.jobs and _refusal(job, c, a, material) is None
             and not (_through_openrouter(c) and never_on_openrouter(str((c.pin or {}).get("model") or c.id)))]
     return sorted(kept, key=lambda c: rank_key(job, c, material, a))[:n]
 
