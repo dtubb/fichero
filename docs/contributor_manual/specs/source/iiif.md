@@ -664,7 +664,7 @@ Seeing a remote page:
   the fetched size to the canvas on landing; pinned by
   `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` and
   `fichero-server/tests/unit/remote_read/test_reading_at_scale.py`. Not built: pinned for
-  segments drawn in the app on a remote page.*
+  segments drawn in the app on a remote page. Same file (#8391): a file Pillow cannot identify is skipped as not an image while a real read error shows.*
 
 Steps on a remote page:
 - `iiif.run.local-step-fetches-its-size` — **[PARTIAL]** (#5671) a step run on this Mac fetches only the remote pages it
