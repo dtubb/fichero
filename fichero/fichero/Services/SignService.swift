@@ -22,6 +22,8 @@ struct SignService {
                     )
                 }
             }
+        case .unprocessableContent(let invalid):
+            throw await SegmentServiceError.refused(422, invalid)
         case .undocumented(let statusCode, let payload):
             throw await SegmentServiceError.refused(statusCode, payload)
         }
