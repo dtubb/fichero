@@ -3052,6 +3052,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   row; a piece passed over is one `piece-waits` row naming the bounced piece and the files; the writer's next done that
   descends from the bounced piece re-takes it. Test
   `fichero-builder/tests/test_loop.py::test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it`.
+  `go_on` works under the queue lock on the file's copy of the lane, and only while its cursor piece is still the bounced one at
+  the head the tick saw, so a concurrent `builder done` (a re-take, a reset snapshot) stands (#8553 review). Test
+  `fichero-builder/tests/test_loop.py::test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_dones_head`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.
