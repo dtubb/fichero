@@ -1043,13 +1043,19 @@ pass. Everything else is in the slices.
   addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
   migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
   `test_anchor_migration_8185.py`.
-- `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
+- `source.store.authoritative-record` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
   converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
   why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
   artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
-  *Test (to write):* `test_one_store_authoritative_record_8185.py`.
+  *Test:* `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py`.
+  **Built 2026-12-23:** a page whose conversion fails at its last write (the box origins) has no pass or segment
+  records, its artifact is unchanged, the run names the page and the reason, and the page reads as before from its
+  result; a converted page reads the same through the segments route after its artifact's boxes are changed.
+  **Not yet:** the route still reads a converted row's words from the artifact's block where no reading counts
+  (rows converted before readings were written on conversion, and a combined segment's joined words), so the
+  artifact is still a second home for those words.
 - `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
@@ -1322,7 +1328,7 @@ that day). How to read it:
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
 - Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.one-resolver`
-- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Tests: fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py, test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
 - Lines in: `source-model.md` (the engine's persistence and its one resolver; the app's fallback removal and the cross-surface acceptance are Step 7.1)
 - Size: S
 
@@ -1717,7 +1723,7 @@ that day). How to read it:
 | `source.one-store` | fichero-server/tests/unit/api/test_segments_route.py (engine); fichero/Tests/Unit/general/Models/SegmentMappingTests.swift (app) |
 | `source.builds-on-the-anchor` | fichero-server/tests/unit/api/test_readings_across_split_and_merge.py |
 | `source.model.one-line-pass` | fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py |
-| `source.store.authoritative-record` | test_one_store_authoritative_record_8185.py (to write) |
+| `source.store.authoritative-record` | fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py |
 | `source.store.one-resolver` | test_one_resolver_engine_8185.py (to write) |
 | `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
 
@@ -1730,7 +1736,7 @@ The foundation's own six behaviours; the legs of every other behaviour are in it
 | `source.one-store` | `test_segments_route.py` (engine), `SegmentMappingTests.swift` (app) | not needed | A second store is a source-level fact, not a screen one. |
 | `source.builds-on-the-anchor` | `test_readings_across_split_and_merge.py` | not needed | The anchor is an engine fact; screens only draw from it. |
 | `source.model.one-line-pass` | `test_one_line_pass_read_many.py` | needed | Only a page shows that a second reader adds readings to the same lines and never a second line pass. |
-| `source.store.authoritative-record` | `test_one_store_authoritative_record_8185.py` (to write) | not needed | Where a segment is kept is an engine fact. |
+| `source.store.authoritative-record` | `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py` | not needed | Where a segment is kept is an engine fact. |
 | `source.store.one-resolver` | `test_one_resolver_engine_8185.py` (to write) | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
 | `source.store.read-through-one-resolver` | `test_one_resolver_every_consumer_8185.py` (to write) | needed | The Source view, the Reader and the Inspector are screens; only they show the app keeps no fallback. |
 
