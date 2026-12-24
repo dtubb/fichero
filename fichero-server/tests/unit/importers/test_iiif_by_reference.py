@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from fichero_server.importers.iiif_import import import_iiif_url, parse_iiif_url
 from fichero_server.media.iiif_fetch import PoliteFetcher
 from fichero_server.models import Document
@@ -258,3 +260,45 @@ def test_a_by_reference_page_is_served_by_the_image_routes_through_the_paced_fet
     assert direct.headers["content-type"] == "image/jpeg"
     assert info.status_code == 200, info.text
     assert len(asked) == 1 and asked[0].startswith(f"{HOST}/img/vol3/1/full/!")  # fetched once, kept
+
+
+@pytest.mark.asyncio
+async def test_the_event_loop_stays_responsive_while_a_slow_iiif_fetch_is_in_flight(client, db, tmp_path, monkeypatch):
+    """WHY: the image, info, lines and manifest routes are async; the paced, retrying fetch of a by-reference page is
+    blocking. Run on the loop it stalls the whole engine (the same class as the engine freezes), so it runs in a thread."""
+    import asyncio
+    import time
+
+    from fichero_server.api.routes.ingest import iiif as iiif_routes
+    from fichero_server.media import iiif_engine
+
+    manifest = _manifest3("vol4", 1)
+    server = FakeIIIFServer({manifest["id"]: manifest})
+    import_iiif_url(_TestClientAdapter(client), manifest["id"], str(tmp_path / "Lib.fichero"), fetcher=PoliteFetcher(get=server.get))
+    page = next(d for d in db.query(Document) if (d.metadata or {}).get("iiif_id") == f"{HOST}/vol4/canvas/1")
+    info = b'{"width": 800, "height": 1200, "profile": ["http://iiif.io/api/image/2/level1.json"]}'
+
+    def slow(url, timeout):
+        time.sleep(0.6)  # the archive is slow; a blocking fetch holds whoever called it for this long
+        return 200, {}, info if url.endswith("/info.json") else _jpeg_bytes()
+
+    monkeypatch.setattr(iiif_engine, "_FETCHER", PoliteFetcher(get=slow, sleep=lambda s: None, min_gap=0.0))
+    gaps: list[float] = []
+
+    async def heartbeat():
+        last = time.monotonic()
+        while True:
+            await asyncio.sleep(0.01)
+            now = time.monotonic()
+            gaps.append(now - last)
+            last = now
+
+    beat = asyncio.create_task(heartbeat())
+    await asyncio.sleep(0.05)
+    try:
+        response = await iiif_routes.get_document_image(page.id, width=None, height=None, db=db)
+    finally:
+        await asyncio.sleep(0.03)  # one more tick, so a stall the fetch caused is recorded before the heartbeat stops
+        beat.cancel()
+    assert response.status_code == 200
+    assert len(gaps) > 5 and max(gaps) < 0.25, f"the loop was blocked for {max(gaps):.2f} s"

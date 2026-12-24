@@ -6,6 +6,7 @@ References: https://iiif.io/api/image/2.1/
 
 from __future__ import annotations
 
+import asyncio
 import io
 import logging
 from pathlib import Path
@@ -631,7 +632,7 @@ async def get_image_info(
     """Get IIIF image information."""
     doc = _document_or_404(db, identifier)
 
-    image_path = _get_image_path(doc, db.path.parent)
+    image_path = await asyncio.to_thread(_get_image_path, doc, db.path.parent)
     if not image_path:
         raise HTTPException(
             status_code=404, detail=f"No image available for document: {identifier}"
@@ -684,7 +685,7 @@ async def serve_iiif_image(
     """Serve IIIF image tile/region."""
     doc = _document_or_404(db, identifier)
 
-    image_path = _get_image_path(doc, db.path.parent)
+    image_path = await asyncio.to_thread(_get_image_path, doc, db.path.parent)
     if not image_path:
         raise HTTPException(
             status_code=404, detail=f"No image available for document: {identifier}"
@@ -714,7 +715,7 @@ async def get_lines_annotation_page(
         canvas_id, width, height = (meta.get("iiif_id") or _iiif_canvas_id(doc.id, base=base),
                                     meta.get("width"), meta.get("height"))
     else:
-        image_path = _get_image_path(doc, db.path.parent)
+        image_path = await asyncio.to_thread(_get_image_path, doc, db.path.parent)
         if not image_path:
             raise HTTPException(status_code=404, detail=f"No image available for document: {doc.id}")
         (width, height), canvas_id = _get_image_dimensions(image_path), _iiif_canvas_id(doc.id, base=base)
@@ -735,7 +736,7 @@ async def get_iiif_manifest(
 ) -> dict[str, Any]:
     """Get IIIF manifest for document."""
     doc = _document_or_404(db, document_id)
-    return build_iiif_manifest(db, doc, str(request.base_url).rstrip("/"))
+    return await asyncio.to_thread(build_iiif_manifest, db, doc, str(request.base_url).rstrip("/"))  # may fetch a page's image
 
 
 @router.get(
@@ -752,7 +753,7 @@ async def get_document_image(
     """Get document image with optional resize."""
     doc = _document_or_404(db, document_id)
 
-    image_path = _get_image_path(doc, db.path.parent)
+    image_path = await asyncio.to_thread(_get_image_path, doc, db.path.parent)
     if not image_path:
         raise HTTPException(
             status_code=404, detail=f"No image available for document: {document_id}"
