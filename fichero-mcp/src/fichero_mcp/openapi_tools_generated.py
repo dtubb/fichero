@@ -8850,9 +8850,12 @@ def fichero_settings_set_sparql_endpoints(
 
 
 def fichero_signs_list(
+    *,
+    authority: Annotated[Optional[str], Field(description='Only signs listed by this authority (a catalogue, MUFI), whatever its case.')] = None,
+    number: Annotated[Optional[str], Field(description="Only signs with this number in a list; with `authority`, in that authority's list.")] = None,
 ) -> Any:
-    'List Signs\n\nRoute: GET /api/signs (toolset `signs`; reads).'
-    return _rt.call("GET", "/api/signs")
+    "List Signs\n\nThe project's sign list, or the signs in it found by an authority and a catalogue number\n(`source.sign.list-authority`).\n\nRoute: GET /api/signs (toolset `signs`; reads)."
+    return _rt.call("GET", "/api/signs", params={"authority": authority, "number": number})
 
 
 def fichero_signs_declare(

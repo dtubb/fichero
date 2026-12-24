@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
@@ -203,10 +203,27 @@ class SignListResponse(BaseModel):
     items: list[DeclaredSign]
 
 
+def _listed_as(sign: DeclaredSign, authority: str | None, number: str | None) -> bool:
+    """Whether one of the sign's list references is the authority and the number asked for. An
+    authority's name is matched whatever its case; a catalogue number is matched whole."""
+    return any(
+        (authority is None or str(ref.get("authority", "")).casefold() == authority.casefold())
+        and (number is None or ref.get("number") == number)
+        for ref in sign.list_references
+    )
+
+
 @router.get("", response_model=SignListResponse)
-async def list_signs(db: Database = Depends(get_library_database)) -> SignListResponse:
+async def list_signs(
+    authority: Optional[str] = Query(None, description="Only signs listed by this authority (a catalogue, MUFI), whatever its case."),
+    number: Optional[str] = Query(None, description="Only signs with this number in a list; with `authority`, in that authority's list."),
+    db: Database = Depends(get_library_database),
+) -> SignListResponse:
+    """The project's sign list, or the signs in it found by an authority and a catalogue number
+    (`source.sign.list-authority`)."""
     items = sorted(
-        (s for s in db.all(DeclaredSign) if s.deleted_at is None),
+        (s for s in db.all(DeclaredSign) if s.deleted_at is None
+         and ((authority is None and number is None) or _listed_as(s, authority, number))),
         key=lambda s: (s.code_point or "", s.name),
     )
     return SignListResponse(items=items)

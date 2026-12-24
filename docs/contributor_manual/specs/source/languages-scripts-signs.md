@@ -447,7 +447,10 @@ Signs
   surface to declare one from; that waits for its wireframes.
 - `source.sign.list-authority` — **[PARTIAL]** (#4939) a sign can be identified by an authority and a number in its
   list, with no code point (`fichero-server/tests/unit/api/test_declared_signs.py::TestDeclaringASign::test_a_sign_known_only_by_its_list_number_needs_no_code_point`).
-  **Not built:** search by catalogue number.
+  **Built 2026-12-21, engine side:** `GET /api/signs` takes `authority` and `number` and answers the signs one of whose
+  list references matches both, the authority's name whatever its case and the number whole
+  (`::TestTheSignListAndItsInstances::test_the_sign_list_is_searched_by_authority_and_catalogue_number`).
+  **Not built:** a surface in the app to look a sign up by its catalogue number.
 - `source.sign.project-list` — **[PARTIAL]** (#4939) declared signs live in a project's sign list, which can be
   exported and shared. `GET /api/signs` returns the list as the record itself
   (`fichero-server/tests/unit/api/test_declared_signs.py::TestTheSignListAndItsInstances::test_the_project_sign_list_is_the_exportable_record`). One live sign per
