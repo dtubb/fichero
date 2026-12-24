@@ -44,6 +44,7 @@ from fichero_server.llm.language_policy import (
     configured_policy,
     prompt_language,
     resolve_language,
+    resolve_script,
 )
 from fichero_server.models import Document
 from fichero_server.workflows.registry import register_tool
@@ -448,6 +449,8 @@ async def extract_svo_only(
                     if section_key in requested_sections
                 },
                 document_context or None,
+                source_language=resolution.language if resolution.is_known else None,
+                source_script=resolve_script(document=document, text=record["text"] or "").language,
             )
             if parser:
                 # On a worker thread: the parse waits for the spaCy turn (`runtime.spacy.never-blocks`).
@@ -533,7 +536,11 @@ async def extract_svo_only(
                 )
                 # Same per-claim gate the per-entity path used: grounded against
                 # the page text, then the deterministic grammar gate.
-                if claim_rejection(entity.name, verb, obj, record["text"]) is not None:
+                if (why := claim_rejection(entity.name, verb, obj, record["text"])) is not None:
+                    # A verb or object not on the page (a translation into another language, above all) is not
+                    # stored as the statement; it is recorded with the reason, per page.
+                    dropped_subjects.append({"document_id": doc_id, "page": _page_label(documents[record["index"]]) or "",
+                                             "subject": entity.name, "reason": str(why)})
                     continue
                 if await asyncio.to_thread(predicate_problem, entity.name, verb, record["text"], speaker=speaker):
                     continue
