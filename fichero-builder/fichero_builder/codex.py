@@ -84,9 +84,9 @@ def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIM
     an empty answer is a failed run the rotation hands to the next reviewer. One cost row. ponytail: the prompt is an argument, so a
     diff over the OS argument limit fails the run loudly (E2BIG) and the rotation moves on."""
     started = time.time()
-    argv = cli_worker.argv("antigravity", model, prompt, cfg)
     try:
-        copy = read_only_copy(tree)
+        copy = read_only_copy(tree)  # in the try: a failed copy is a failed run (127) the rotation hands on
+        argv = cli_worker.argv("antigravity", model, prompt.replace(f"TREE: {tree}\n", f"TREE: {copy}\n"), cfg)  # the reviewer is told the copy is the TREE
         r = _run(argv, None, copy, timeout)
         res = subprocess.CompletedProcess(["agy"], r.returncode, r.stdout, r.stderr)
         if not r.stdout.strip() and not r.returncode:

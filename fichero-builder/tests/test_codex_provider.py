@@ -280,3 +280,19 @@ def test_a_failed_copy_is_removed_and_not_kept_for_the_next_group(tmp_path, monk
     with pytest.raises(OSError):
         codex.read_only_copy(str(tree))
     assert not list(tmp_path.glob("agy-review-*")) and not codex._COPIES
+
+
+def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(journal, "STATE", tmp_path / "st")
+    (tmp_path / "st").mkdir()
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(codex.shutil, "copytree", boom)
+    r = codex.agy_review("default", str(tree), f"TREE: {tree}\nx", "t")
+    assert r.returncode == 127 and "disk full" in r.stdout
+    assert [x["provider"] for x in rows(tmp_path) if x["event"] == "cost"] == ["antigravity"]
