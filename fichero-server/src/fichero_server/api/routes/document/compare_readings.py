@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
+from fichero_server.llm.read_guard import read_flag_of
+from fichero_server.llm.script_guard import WRONG_SCRIPT_MARK
 from fichero_server.models import Artifact, Document
 from fichero_server.workflows.run_comparison import RunComparisonError
 from fichero_server.workflows.transcription_accuracy import (
@@ -375,6 +377,13 @@ def _placed_words(by_segment: dict, words: list, count: int, width: Optional[int
     return [[w.bbox_x * width, w.bbox_y * height, w.bbox_w * width, w.bbox_h * height] for w in read]
 
 
+def _script_marked(row: Any, artifacts: dict[str, Any]) -> bool:
+    """True when the artifact a reading came from carries the wrong_script mark (#8430)."""
+    artifact = artifacts.get(row.derived_from_artifact_id)
+    flag = read_flag_of(artifact) if artifact is not None else None
+    return flag is not None and flag.get("kind") == WRONG_SCRIPT_MARK
+
+
 def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
     """`GET /api/documents/{page_id}/disagreement`'s answer (`source.disagree.route`). LookupError: no such page."""
     from fichero_server.api.routes.document.segment_readings import is_unconverted_pass, ordered_lines, working_pass
@@ -408,6 +417,9 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
                  and r.producer_tool not in _DERIVED_TOOLS and getattr(r.provenance_kind, "value", r.provenance_kind) != "human"]
     artifact_ids = sorted({r.derived_from_artifact_id for r in [*rows, *page_rows] if r.derived_from_artifact_id})
     artifacts = {a.id: a for a in db.query_in(Artifact, "id", artifact_ids)} if artifact_ids else {}
+    # A reading marked wrong_script (#8430) is shown for review; it is not one of the readers agreeing or differing.
+    rows = [r for r in rows if not _script_marked(r, artifacts)]
+    page_rows = [r for r in page_rows if not _script_marked(r, artifacts)]
     # Each reader (a model and its run) in the order first met, with its newest reading of each segment.
     readers: dict[tuple[str, str], str] = {}
     newest: dict[tuple[str, str], dict[str, Any]] = {}
