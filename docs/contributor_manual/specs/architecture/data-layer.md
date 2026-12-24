@@ -149,6 +149,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   the rest carry the `slow` and `nightly` markers. Not built: the cases for `sessions`, `mcp_servers` and `invites` are
   `xfail(strict)` because the setup's DROP COLUMN fails with DuckDB's DependencyException (a new finding, no issue
   number yet).
+  Each shape test asserts what reopens means: the database opens, the committed rows are present, `extra` is there only after an ALTER, and every id is distinct (#8048).
 - `data.durability.release-gate-runs-the-built-engine` [GAP] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
