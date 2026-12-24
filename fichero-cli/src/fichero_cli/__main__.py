@@ -68,6 +68,7 @@ app.add_typer(providers_app, name="providers")
 app.add_typer(devices_app, name="devices")
 app.add_typer(compare_app, name="compare")
 app.add_typer(auth_app, name="auth")
+app.add_typer(evaluation_app, name="evaluation")
 # `fichero export <format> -o PATH` (#4471). The GENERATED surface also
 # mounts commands onto this same group (as `<format>-route`, raw endpoint
 # form) via existing_apps below — one group, two spellings, one server-side
@@ -616,8 +617,7 @@ register_generated_openapi_commands(
     _invoke,
     existing_apps={
         "evaluation": evaluation_app, "claims": claim_app,
-        "documents": docs_app,
-        "entities": entity_app,
+        "documents": docs_app, "entities": entity_app,
         "hermeneutics": interpretation_app,
         "auth": auth_app,
         "artifacts": artifacts_app,
