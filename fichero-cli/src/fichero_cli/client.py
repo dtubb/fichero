@@ -1024,7 +1024,7 @@ class FicheroClient:
         file_type: str | None = None,
         status: str | None = None,
         limit: int | None = None,
-        offset: int = 0,
+        offset: int = 0, summary: bool = False,
     ) -> list[Document]:
         raw = self.request(
             "GET",
@@ -1035,7 +1035,7 @@ class FicheroClient:
                 "file_type": file_type,
                 "status": status,
                 "limit": limit,
-                "offset": offset,
+                "offset": offset, "summary": summary or None,
             },
         )
         # Extract items from envelope format

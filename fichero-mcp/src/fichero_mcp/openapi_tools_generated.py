@@ -411,8 +411,8 @@ def fichero_activity_get_run_failed_pages(
 def fichero_activity_get_job_log(
     *,
     job_id: Annotated[str, Field(description='Job Id')],
-    detail: Annotated[Optional[str], Field(description='developer adds the debug lines')] = None,
-    level: Annotated[Optional[str], Field(description='problems: warnings and errors only, newest last')] = None,
+    detail: Annotated[Optional[str], Field(description='developer adds the debug lines. One of: person, developer.')] = None,
+    level: Annotated[Optional[str], Field(description='problems: warnings and errors only, newest last. One of: all, problems.')] = None,
 ) -> Any:
     "Get Job Log\n\nThe log of one row of Activity and the rows under it, newest last (#5561): what the engine wrote for\na run (its activity events), for a step (the events of its node), and what each job's own row says (it\nstarted, it failed and why, it waits and for what). Nothing about another row.\n\nRoute: GET /api/activity/jobs/{job_id}/log (toolset `activity`; reads)."
     return _rt.call("GET", f"/api/activity/jobs/{job_id}/log", params={"detail": detail, "level": level})
@@ -645,7 +645,7 @@ def fichero_orchestration_get_agent_write_audit(
     entity_type: Annotated[Optional[str], Field(description='Filter by entity type')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
-    state: Annotated[Optional[str], Field(description='Filter by approval state')] = None,
+    state: Annotated[Optional[str], Field(description='Filter by approval state. One of: pending, approved, rejected, auto_approved, auto_rejected.')] = None,
 ) -> Any:
     'Get agent write audit history\n\nGet audit history of agent write requests with filtering.\n\nRoute: GET /api/agents/write/audit (toolset `orchestration`; reads).'
     return _rt.call("GET", "/api/agents/write/audit", params={"agent_id": agent_id, "artifact_id": artifact_id, "document_id": document_id, "entity_type": entity_type, "limit": limit, "offset": offset, "state": state})
@@ -679,7 +679,7 @@ def fichero_annotations_list(
     document_id: Annotated[Optional[str], Field(description='Document Id')] = None,
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
     ids: Annotated[Optional[list[str]], Field(description="only these row ids (a change event's annotation_ids)")] = None,
-    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    kind: Annotated[Optional[str], Field(description='User annotation kinds (#914). Each kind has slightly different rendering + payload conventions: - highlight: coloured tint over a span; ``color`` + ``rating`` carry weight - note: margin/sticky note; ``text`` is the body - rating: 1-5 importance flag; ``rating`` carries weight - bookmark: navigation marker; ``text`` optional label - comment: threaded discussion (future); ``text`` is the body. One of: highlight, note, rating, bookmark, comment, line, underline, strikethrough.')] = None,
     min_rating: Annotated[Optional[int], Field(description='Min Rating')] = None,
     page_id: Annotated[Optional[str], Field(description='Page Id')] = None,
     tag: Annotated[Optional[str], Field(description='Tag')] = None,
@@ -1404,7 +1404,7 @@ def fichero_canvas_arrange_folder_layout(
 def fichero_canvas_list_folder_items(
     *,
     folder_id: Annotated[str, Field(description='Folder Id')],
-    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    kind: Annotated[Optional[str], Field(description='What a standalone (non-document) canvas item IS. One of: note, quote, work_note, link, text, set.')] = None,
 ) -> Any:
     'List Folder Canvas Items\n\nRoute: GET /api/canvas/folders/{folder_id}/canvas-items (toolset `canvas`; reads).'
     return _rt.call("GET", f"/api/canvas/folders/{folder_id}/canvas-items", params={"kind": kind})
@@ -1771,7 +1771,7 @@ def fichero_citation_usages_list(
 def fichero_citation_rendering_cite_document(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
-    style: Annotated[Optional[str], Field(description='Citation style: bibtex | chicago | apa | mla')] = None,
+    style: Annotated[Optional[str], Field(description='Citation style: bibtex | chicago | apa | mla. One of: bibtex, chicago, apa, mla.')] = None,
 ) -> Any:
     "Render a document's citation in one of the supported styles\n\nRoute: GET /api/citations/document/{document_id} (toolset `citation-rendering`; reads)."
     return _rt.call("GET", f"/api/citations/document/{document_id}", params={"style": style})
@@ -1890,11 +1890,11 @@ def fichero_claim_links_update(
 
 def fichero_claims_list(
     *,
-    claim_type: Annotated[Optional[str], Field(description='Claim Type')] = None,
+    claim_type: Annotated[Optional[str], Field(description='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.')] = None,
     curated_only: Annotated[Optional[bool], Field(description='Curated Only')] = None,
-    curation_state: Annotated[Optional[str], Field(description='Curation State')] = None,
+    curation_state: Annotated[Optional[str], Field(description='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.')] = None,
     entity_id: Annotated[Optional[str], Field(description='Entity Id')] = None,
-    epistemic_status: Annotated[Optional[str], Field(description='Epistemic Status')] = None,
+    epistemic_status: Annotated[Optional[str], Field(description='EpistemicStatus. One of: tentative, confirmed, rejected.')] = None,
     ids: Annotated[Optional[list[str]], Field(description="Only these claim ids (a change event's claim_ids)")] = None,
     include_descendants: Annotated[Optional[bool], Field(description='Include Descendants')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -1902,7 +1902,7 @@ def fichero_claims_list(
     q: Annotated[Optional[str], Field(description='Q')] = None,
     source_document_id: Annotated[Optional[str], Field(description='Source Document Id')] = None,
     source_language: Annotated[Optional[str], Field(description='Source Language')] = None,
-    source_type: Annotated[Optional[str], Field(description='Source Type')] = None,
+    source_type: Annotated[Optional[str], Field(description='SourceType. One of: document, claim, multiple, synthesis.')] = None,
 ) -> Any:
     'List Claims\n\nList knowledge claims with optional filtering.\n\n``source_document_id=<folder_id>`` returns the claims of the folder AND\nevery descendant document by default (``include_descendants=true``): a\nfolder query means everything under it, and extract_all writes claims to\nPAGE docs, not the container (#826). Pass ``include_descendants=false`` for\nthe document alone. The default was ``false`` until #5065; it is now the\nsame answer as the entity list and the knowledge-graph route.\n\nRoute: GET /api/claims (toolset `claims`; reads).'
     return _rt.call("GET", "/api/claims", params={"claim_type": claim_type, "curated_only": curated_only, "curation_state": curation_state, "entity_id": entity_id, "epistemic_status": epistemic_status, "ids": ids, "include_descendants": include_descendants, "limit": limit, "offset": offset, "q": q, "source_document_id": source_document_id, "source_language": source_language, "source_type": source_type})
@@ -2151,7 +2151,7 @@ def fichero_claim_links_create(
 def fichero_claim_links_get_related_claims(
     *,
     claim_id: Annotated[str, Field(description='Claim Id')],
-    relation_type: Annotated[Optional[str], Field(description='Relation Type')] = None,
+    relation_type: Annotated[Optional[str], Field(description="Typed relationship kinds for KnowledgeClaimLink (#1123 Phase B). Originally four kinds (supports / contradicts / refines / duplicate_of). #1123 extends with five new dimensions plus ``related_to`` (the generic fallback used by ``kg_predictions._record_predictions`` when a model surfaces a relation outside the curated set): - ``corroborates`` — independent evidence agreeing with the source claim. Distinct from ``supports`` (which just reinforces with additional evidence drawn from the same line of reasoning). - ``derives_from`` — claim B is inferred from / built on claim A; removing A invalidates B. Stronger than ``cites``. - ``cites`` — B references A as a source. Bibliographic / citation graph use. - ``follows`` — temporal sequence (A then B). Doesn't imply causation; ``caused_by`` is the explicit causal claim. - ``caused_by`` — A is the cause of B. Strong claim; reviewers should treat with corroboration. - ``related_to`` — generic fallback when the typed kinds don't fit. Closes the latent crash in ``kg_predictions.py:269`` where the relation_map fallback referenced this value before it existed. Note: ``contests`` was considered as a synonym for ``contradicts`` but excluded — same semantic, different word, doesn't earn a separate enum slot. Writers should keep using ``contradicts``. One of: supports, contradicts, refines, duplicate_of, corroborates, derives_from, cites, follows, caused_by, related_to.")] = None,
 ) -> Any:
     'Get Related Claims\n\nGet all claims related to a given claim.\n\nRoute: GET /api/claims/{claim_id}/related (toolset `claim-links`; reads).'
     return _rt.call("GET", f"/api/claims/{claim_id}/related", params={"relation_type": relation_type})
@@ -2170,7 +2170,7 @@ def fichero_claim_curation_transition(
 
 def fichero_classifications_list_values(
     *,
-    dimension: Annotated[Optional[str], Field(description='Dimension')] = None,
+    dimension: Annotated[Optional[str], Field(description='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.')] = None,
 ) -> Any:
     'List classification values (filter by dimension)\n\nRoute: GET /api/classifications (toolset `classifications`; reads).'
     return _rt.call("GET", "/api/classifications", params={"dimension": dimension})
@@ -2317,15 +2317,15 @@ def fichero_conversion_seen(
 
 def fichero_documents_list(
     *,
-    doc_type: Annotated[Optional[str], Field(description='Filter by document type')] = None,
-    file_type: Annotated[Optional[str], Field(description='Filter by file type')] = None,
+    doc_type: Annotated[Optional[str], Field(description='Filter by document type. One of: folder, group, file, page, chunk.')] = None,
+    file_type: Annotated[Optional[str], Field(description='Filter by file type. One of: image, pdf, audio, video, text, word, docx, epub, spreadsheet, presentation, other.')] = None,
     ids: Annotated[Optional[str], Field(description="Comma-separated document ids — fetch exactly these rows in one round-trip. The client's change-stream patch flush used to issue one GET per id (measured 2026-08-19: 1,001 requests in a session). Combines with the other filters.")] = None,
     include_deleted: Annotated[Optional[bool], Field(description='Include soft-deleted rows in the response')] = None,
     limit: Annotated[Optional[int], Field(description="Max results (no limit if not specified) An agent's default: 25.")] = 25,
     node_kind: Annotated[Optional[str], Field(description='Filter by node kind')] = None,
     offset: Annotated[Optional[int], Field(description='Offset for pagination')] = None,
     parent_id: Annotated[Optional[str], Field(description='Filter by parent ID')] = None,
-    status: Annotated[Optional[str], Field(description='Filter by status')] = None,
+    status: Annotated[Optional[str], Field(description='Filter by status. One of: pending, processing, active, completed, failed.')] = None,
     summary: Annotated[Optional[bool], Field(description="a lean answer for an agent: each item without its text (page_content), its workflow runs or long metadata values such as a transcription; the whole record is one GET away (openapi.mcp.answers-fit-an-agent) An agent's default: true.")] = True,
 ) -> Any:
     'List Documents\n\nList documents with optional filters from the current library.\n\nRoute: GET /api/documents (toolset `documents`; reads).'
@@ -2651,7 +2651,7 @@ def fichero_documents_export_annotations_jsonld(
 def fichero_documents_get_children(
     *,
     doc_id: Annotated[str, Field(description='Doc Id')],
-    level: Annotated[Optional[str], Field(description="Which tier to return. 'stored' (default) is the tree as held — openings AND whole pages side by side. 'content' looks THROUGH containers to their pages, passing un-split pages through unchanged.")] = None,
+    level: Annotated[Optional[str], Field(description="Which tier to return. 'stored' (default) is the tree as held — openings AND whole pages side by side. 'content' looks THROUGH containers to their pages, passing un-split pages through unchanged. One of: stored, content.")] = None,
     limit: Annotated[Optional[int], Field(description='Max results (no limit if not specified)')] = None,
     sort_by: Annotated[Optional[str], Field(description="Optional server-side ordering; only 'document_date'.")] = None,
     sort_direction: Annotated[Optional[str], Field(description="'asc' or 'desc'")] = None,
@@ -2863,7 +2863,7 @@ def fichero_documents_get_view(
     doc_id: Annotated[str, Field(description='Doc Id')],
     attachments: Annotated[Optional[bool], Field(description="Include the anchor's attachment summary.")] = None,
     children: Annotated[Optional[bool], Field(description='Include the children list.')] = None,
-    level: Annotated[Optional[str], Field(description="Which tier `children` returns. 'stored' (default) is the tree as held — the sidebar's STRUCTURAL view (ruled 2026-08-24); 'content' looks through containers to their pages, the grid's view.")] = None,
+    level: Annotated[Optional[str], Field(description="Which tier `children` returns. 'stored' (default) is the tree as held — the sidebar's STRUCTURAL view (ruled 2026-08-24); 'content' looks through containers to their pages, the grid's view. One of: stored, content.")] = None,
     sort_by: Annotated[Optional[str], Field(description="Optional server-side child ordering; only 'document_date' (#3322 — same contract as /children, so the grid can migrate without losing its listing sort).")] = None,
     sort_direction: Annotated[Optional[str], Field(description="'asc' or 'desc'")] = None,
 ) -> Any:
@@ -3020,7 +3020,7 @@ def fichero_editorial_withdraw_many(
 def fichero_entities_list(
     *,
     document_id: Annotated[Optional[str], Field(description='Document Id')] = None,
-    entity_type: Annotated[Optional[str], Field(description='Entity Type')] = None,
+    entity_type: Annotated[Optional[str], Field(description='EntityType. One of: person, location, organization, event, concept, citation, other.')] = None,
     include_descendants: Annotated[Optional[bool], Field(description='Include Descendants')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
@@ -3085,7 +3085,7 @@ def fichero_entities_resolve(
 
 def fichero_entities_top(
     *,
-    entity_type: Annotated[Optional[str], Field(description='Entity Type')] = None,
+    entity_type: Annotated[Optional[str], Field(description='EntityType. One of: person, location, organization, event, concept, citation, other.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
 ) -> Any:
     "Top Entities\n\nTop-N entities by claim count across the whole library.\n\nPowers a 'Who's in this archive?' entry-point — the catalogue\nworkflow extracts entities per page; this aggregates per-entity\nclaim counts so the user can browse by salience instead of\ntyping a name they already know.\n\nOptional `entity_type` filter (people / places / organizations\n/ dates / events / other) restricts the cloud to one kind.\n\nRoute: GET /api/entities/top (toolset `entities`; reads)."
@@ -3175,7 +3175,7 @@ def fichero_entities_drill_down(
 def fichero_entities_export_biography(
     *,
     entity_id: Annotated[str, Field(description='Entity Id')],
-    format: Annotated[Optional[str], Field(description='Format')] = None,
+    format: Annotated[Optional[str], Field(description='Format. One of: markdown, text, json.')] = None,
 ) -> Any:
     'Download an entity biography\n\nDownload the existing structured biography as Markdown, text, or JSON.\n\nRoute: GET /api/entities/{entity_id}/export (toolset `entities`; reads).'
     return _rt.call("GET", f"/api/entities/{entity_id}/export", params={"format": format})
@@ -3257,7 +3257,7 @@ def fichero_evaluation_status(
 def fichero_evaluation_model_scores(
     *,
     model: Annotated[str, Field(description='The model id: a Kraken reader, or a vision model.')],
-    reader: Annotated[Optional[str], Field(description='Reader')] = None,
+    reader: Annotated[Optional[str], Field(description='Reader. One of: kraken, vision.')] = None,
 ) -> Any:
     "A model's held-out scores, as its card keeps them\n\nEvery evaluation on the model's card (`distill.eval.stored-on-the-model-node`): per policy, the CER\nover the held-out pages and per page, who checked the reference, and the models it was compared with.\n\nRoute: GET /api/evaluation/scores (toolset `evaluation`; reads)."
     return _rt.call("GET", "/api/evaluation/scores", params={"model": model, "reader": reader})
@@ -3511,7 +3511,7 @@ def fichero_find_documents_score(
 
 def fichero_folders_delete(
     *,
-    entity_type: Annotated[str, Field(description='Path parameter entity_type.')],
+    entity_type: Annotated[str, Field(description='Type of entity for folder operations. One of: workflow, search, conversation.')],
     delete_contents: Annotated[Optional[bool], Field(description='Delete Contents')] = None,
     folder_path: Annotated[str, Field(description='Folder Path')],
 ) -> Any:
@@ -3521,7 +3521,7 @@ def fichero_folders_delete(
 
 def fichero_folders_list(
     *,
-    entity_type: Annotated[str, Field(description='Path parameter entity_type.')],
+    entity_type: Annotated[str, Field(description='Type of entity for folder operations. One of: workflow, search, conversation.')],
     parent_path: Annotated[Optional[str], Field(description='Parent Path')] = None,
 ) -> Any:
     'List Folders\n\nList unique folder paths under parent.\n\nArgs:\n    entity_type: Type of entity (workflow, search, conversation)\n    parent_path: Parent folder path (default: "/")\n\nReturns:\n    List of folders with item counts\n\nRoute: GET /api/folders/{entity_type}/folders (toolset `folders`; reads).'
@@ -3530,7 +3530,7 @@ def fichero_folders_list(
 
 def fichero_folders_create(
     *,
-    entity_type: Annotated[str, Field(description='Path parameter entity_type.')],
+    entity_type: Annotated[str, Field(description='Type of entity for folder operations. One of: workflow, search, conversation.')],
     folder_path: Annotated[str, Field(description='Folder Path')],
 ) -> Any:
     "Create Folder\n\nCreate a folder (validates path format).\n\nFolders are virtual - they exist when items reference them.\nThis endpoint validates the path and returns folder info.\n\nArgs:\n    entity_type: Type of entity (workflow, search, conversation)\n    folder_path: New folder path (must start with '/')\n\nReturns:\n    Folder information\n\nRoute: POST /api/folders/{entity_type}/folders (toolset `folders`; changes data, as the agent account when one exists)."
@@ -3539,7 +3539,7 @@ def fichero_folders_create(
 
 def fichero_folders_rename(
     *,
-    entity_type: Annotated[str, Field(description='Path parameter entity_type.')],
+    entity_type: Annotated[str, Field(description='Type of entity for folder operations. One of: workflow, search, conversation.')],
     new_path: Annotated[str, Field(description='New Path.')],
     old_path: Annotated[str, Field(description='Old Path.')],
 ) -> Any:
@@ -3549,7 +3549,7 @@ def fichero_folders_rename(
 
 def fichero_folders_move_items(
     *,
-    entity_type: Annotated[str, Field(description='Path parameter entity_type.')],
+    entity_type: Annotated[str, Field(description='Type of entity for folder operations. One of: workflow, search, conversation.')],
     folder_path: Annotated[str, Field(description='Folder Path.')],
     item_ids: Annotated[list[Any], Field(description='Item Ids.')],
 ) -> Any:
@@ -3750,7 +3750,7 @@ def fichero_knowledge_graph_navigate_circle(
 
 def fichero_knowledge_graph_list_frameworks(
     *,
-    framework_type: Annotated[Optional[str], Field(description='Framework Type')] = None,
+    framework_type: Annotated[Optional[str], Field(description='Interpretive lens categories. One of: historical, disciplinary, thematic, methodological, theoretical, narrative.')] = None,
     is_active: Annotated[Optional[bool], Field(description='Is Active')] = None,
 ) -> Any:
     'List Frameworks\n\nRoute: GET /api/hermeneutics/frameworks (toolset `knowledge-graph`; reads).'
@@ -3811,7 +3811,7 @@ def fichero_knowledge_graph_update_framework(
 
 def fichero_knowledge_graph_list_interpretations(
     *,
-    act: Annotated[Optional[str], Field(description='Act')] = None,
+    act: Annotated[Optional[str], Field(description='Types of interpretive operations. One of: reading, translating, contextualizing, synthesizing, critiquing, applying.')] = None,
     claim_id: Annotated[Optional[str], Field(description='Claim Id')] = None,
     document_id: Annotated[Optional[str], Field(description='Document Id')] = None,
     framework_id: Annotated[Optional[str], Field(description='Framework Id')] = None,
@@ -3869,7 +3869,7 @@ def fichero_knowledge_graph_list_patterns(
     *,
     framework_id: Annotated[Optional[str], Field(description='Framework Id')] = None,
     pattern_type: Annotated[Optional[str], Field(description='Pattern Type')] = None,
-    status: Annotated[Optional[str], Field(description='Status')] = None,
+    status: Annotated[Optional[str], Field(description='Lifecycle state of a recognized pattern. One of: tentative, confirmed, superseded.')] = None,
 ) -> Any:
     'List Patterns\n\nRoute: GET /api/hermeneutics/patterns (toolset `knowledge-graph`; reads).'
     return _rt.call("GET", "/api/hermeneutics/patterns", params={"framework_id": framework_id, "pattern_type": pattern_type, "status": status})
@@ -4594,8 +4594,8 @@ def fichero_knowledge_graph_evidence_chain(
 
 def fichero_knowledge_graph_search_claims_semantic(
     *,
-    claim_type: Annotated[Optional[str], Field(description='Claim Type')] = None,
-    curation_state: Annotated[Optional[str], Field(description='Curation State')] = None,
+    claim_type: Annotated[Optional[str], Field(description='ClaimType. One of: fact, analysis, interpretation, argument, historiography, theory.')] = None,
+    curation_state: Annotated[Optional[str], Field(description='ClaimCurationState. One of: unreviewed, shortlisted, curated, rejected.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     q: Annotated[str, Field(description='Natural language query')],
 ) -> Any:
@@ -4822,7 +4822,7 @@ def fichero_knowledge_graph_candidate_pairs(
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
     min_jaccard: Annotated[Optional[float], Field(description='Min Jaccard')] = None,
     same_type_only: Annotated[Optional[bool], Field(description='Same Type Only')] = None,
-    scope: Annotated[Optional[str], Field(description='Scope')] = None,
+    scope: Annotated[Optional[str], Field(description='Scope. One of: library, folder, cross-library, external-authority.')] = None,
     top_k: Annotated[Optional[int], Field(description='Top K')] = None,
 ) -> Any:
     'Graph-context merge candidates (Jaccard over co-occurrence neighborhoods)\n\nSurfaces entity pairs whose claim-neighborhoods overlap heavily — the structural-similarity signal Neo4j calls out as the third leg of entity resolution after rule-based (alias dedup) and probabilistic / vector (the /semantic endpoint above). Pairs are filtered to same entity_type by default — cross-type merges (e.g. Person ↔ Place) are almost always wrong. (#988)\n\nRoute: GET /api/kg/entity-curation/candidates (toolset `knowledge-graph`; reads).'
@@ -4873,7 +4873,7 @@ def fichero_knowledge_graph_merge_entities(
 
 def fichero_knowledge_graph_search_entities_semantic(
     *,
-    entity_type: Annotated[Optional[str], Field(description='Entity Type')] = None,
+    entity_type: Annotated[Optional[str], Field(description='EntityType. One of: person, location, organization, event, concept, citation, other.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     q: Annotated[str, Field(description='Natural language query')],
 ) -> Any:
@@ -4902,7 +4902,7 @@ def fichero_knowledge_graph_split_entity(
 def fichero_knowledge_graph_export_rdf(
     *,
     context: Annotated[Optional[str], Field(description='Named @context profile for json-ld output. Ignored for other formats.')] = None,
-    format: Annotated[Optional[str], Field(description='RDF serialization format.')] = None,
+    format: Annotated[Optional[str], Field(description='RDF serialization format. One of: nt, turtle, json-ld, xml.')] = None,
 ) -> Any:
     "Export the library knowledge graph as RDF\n\nMaterializes the entity + claim store as RDF and serializes it for external linked-data tooling. Supports N-Triples, Turtle, JSON-LD, and RDF/XML. `context` selects a named JSON-LD @context profile (json-ld only, ignored otherwise) -- only 'schema-org' ships today; see knowledge.jsonld_context for why Linked Art / CIDOC-CRM are deferred. The graph is built once per library and cached in memory (`_cached_rdf_graph`) -- by design, not a streaming path: a Fichero library's KG is documented (knowledge.triples) as a few thousand entities / low-five-digit claims, well under a second to build and small enough to hold entirely in memory. This is NOT the same streaming contract as the bulk document exporter (export_service.iter_export_records) and should not be made to match it.\n\nRoute: GET /api/kg/export/rdf (toolset `knowledge-graph`; reads)."
     return _rt.call("GET", "/api/kg/export/rdf", params={"context": context, "format": format})
@@ -5012,7 +5012,7 @@ def fichero_knowledge_graph_triangles(
 
 def fichero_knowledge_graph_list_inclusion(
     *,
-    scope_type: Annotated[Optional[str], Field(description='Scope Type')] = None,
+    scope_type: Annotated[Optional[str], Field(description='InclusionScopeType. One of: library, folder, document.')] = None,
     target_id: Annotated[Optional[str], Field(description='Target Id')] = None,
 ) -> Any:
     'List Inclusion\n\nList inclusion rules, optionally filtered by scope + target.\n\nRoute: GET /api/kg/inclusion (toolset `knowledge-graph`; reads).'
@@ -5078,7 +5078,7 @@ def fichero_knowledge_graph_predict(
 
 def fichero_knowledge_graph_list_prediction_reviews(
     *,
-    state: Annotated[Optional[str], Field(description='State')] = None,
+    state: Annotated[Optional[str], Field(description='PredictionReviewState. One of: pending, accepted, rejected, deferred.')] = None,
 ) -> Any:
     'List Prediction Reviews\n\nRoute: GET /api/kg/pykeen/reviews (toolset `knowledge-graph`; reads).'
     return _rt.call("GET", "/api/kg/pykeen/reviews", params={"state": state})
@@ -5218,7 +5218,7 @@ def fichero_knowledge_graph_candidates(
 
 def fichero_knowledge_graph_list_labels(
     *,
-    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    kind: Annotated[Optional[str], Field(description='Kind. One of: pair, name, statement, link, all.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
     priors: Annotated[Optional[bool], Field(description='Return the share of positive labels per kind, maker and category.')] = None,
@@ -5271,7 +5271,7 @@ def fichero_knowledge_graph_review_summary(
 
 def fichero_knowledge_graph_search_kg(
     *,
-    entity_type: Annotated[Optional[str], Field(description='Entities of this type only.')] = None,
+    entity_type: Annotated[Optional[str], Field(description='Entities of this type only. One of: person, location, organization, event, concept, citation, other.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     min_confidence: Annotated[Optional[float], Field(description='Statements at or above this confidence; one with no figure is left out.')] = None,
     q: Annotated[str, Field(description='Q')],
@@ -5402,7 +5402,7 @@ def fichero_library_links_list_for_item(
 
 def fichero_library_links_list(
     *,
-    relation_type: Annotated[Optional[str], Field(description='Relation Type')] = None,
+    relation_type: Annotated[Optional[str], Field(description="Typed relationship kinds for KnowledgeClaimLink (#1123 Phase B). Originally four kinds (supports / contradicts / refines / duplicate_of). #1123 extends with five new dimensions plus ``related_to`` (the generic fallback used by ``kg_predictions._record_predictions`` when a model surfaces a relation outside the curated set): - ``corroborates`` — independent evidence agreeing with the source claim. Distinct from ``supports`` (which just reinforces with additional evidence drawn from the same line of reasoning). - ``derives_from`` — claim B is inferred from / built on claim A; removing A invalidates B. Stronger than ``cites``. - ``cites`` — B references A as a source. Bibliographic / citation graph use. - ``follows`` — temporal sequence (A then B). Doesn't imply causation; ``caused_by`` is the explicit causal claim. - ``caused_by`` — A is the cause of B. Strong claim; reviewers should treat with corroboration. - ``related_to`` — generic fallback when the typed kinds don't fit. Closes the latent crash in ``kg_predictions.py:269`` where the relation_map fallback referenced this value before it existed. Note: ``contests`` was considered as a synonym for ``contradicts`` but excluded — same semantic, different word, doesn't earn a separate enum slot. Writers should keep using ``contradicts``. One of: supports, contradicts, refines, duplicate_of, corroborates, derives_from, cites, follows, caused_by, related_to.")] = None,
     source_id: Annotated[Optional[str], Field(description='Source Id')] = None,
     target_id: Annotated[Optional[str], Field(description='Target Id')] = None,
 ) -> Any:
@@ -6103,7 +6103,7 @@ def fichero_notes_list(
     *,
     folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
     ids: Annotated[Optional[list[str]], Field(description="only these row ids (a change event's note_ids)")] = None,
-    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    kind: Annotated[Optional[str], Field(description='Zettelkasten note kinds (#917). One of: zettel, reference, hub, inbox, fleeting, permanent.')] = None,
     linked_claim_id: Annotated[Optional[str], Field(description='Linked Claim Id')] = None,
     linked_document_id: Annotated[Optional[str], Field(description='Linked Document Id')] = None,
     linked_entity_id: Annotated[Optional[str], Field(description='Linked Entity Id')] = None,
@@ -6310,7 +6310,7 @@ def fichero_organize_rename_set(
 def fichero_pages_read_checked(
     *,
     document_id: Annotated[str, Field(description='Document Id')],
-    work: Annotated[Optional[str], Field(description='Work')] = None,
+    work: Annotated[Optional[str], Field(description='Work. One of: names, statements.')] = None,
 ) -> Any:
     "Read Page Checked\n\nWhether this page's names (or statements) are checked now, who marked it and when, and, once a correction of the\nreading changed the text under the mark, the words saying so (`kg.teach.page-is-marked-by-a-person`, #5545).\n\nRoute: GET /api/pages/{document_id}/checked (toolset `pages`; reads)."
     return _rt.call("GET", f"/api/pages/{document_id}/checked", params={"work": work})
@@ -6480,7 +6480,7 @@ def fichero_orchestration_update_policy_rule(
 
 def fichero_projects_list(
     *,
-    status: Annotated[Optional[str], Field(description='Status')] = None,
+    status: Annotated[Optional[str], Field(description='Lifecycle of a research workspace (#918). One of: active, archived, shipped.')] = None,
 ) -> Any:
     'List Projects\n\nRoute: GET /api/projects (toolset `projects`; reads).'
     return _rt.call("GET", "/api/projects", params={"status": status})
@@ -7394,11 +7394,11 @@ def fichero_recipes_tries_on_page(
 
 def fichero_references_list(
     *,
-    kind: Annotated[Optional[str], Field(description='Kind')] = None,
+    kind: Annotated[Optional[str], Field(description='Standard BibTeX entry types for first-class references. One of: article, book, booklet, inbook, incollection, inproceedings, manual, mastersthesis, misc, phdthesis, proceedings, techreport, unpublished.')] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
     offset: Annotated[Optional[int], Field(description='Offset')] = None,
     q: Annotated[Optional[str], Field(description='Free-text search over reference fields.')] = None,
-    status: Annotated[Optional[str], Field(description='Status')] = None,
+    status: Annotated[Optional[str], Field(description='Lifecycle for a bibliographic reference. One of: to_find, searching, found_external, unavailable, verified, duplicate, ignore.')] = None,
     unbacked: Annotated[Optional[bool], Field(description='Unbacked')] = None,
     verified: Annotated[Optional[bool], Field(description='Verified')] = None,
     year_from: Annotated[Optional[int], Field(description='Year From')] = None,
@@ -7710,7 +7710,7 @@ def fichero_research_list_tasks(
 
 def fichero_research_list_projects(
     *,
-    status: Annotated[Optional[str], Field(description='Status')] = None,
+    status: Annotated[Optional[str], Field(description='ProjectStatus. One of: active, paused, completed, archived.')] = None,
 ) -> Any:
     'List Projects\n\nRoute: GET /api/research/projects (toolset `research`; reads).'
     return _rt.call("GET", "/api/research/projects", params={"status": status})
@@ -7957,7 +7957,7 @@ def fichero_rights_set(
 def fichero_rights_get_effective(
     *,
     target_id: Annotated[Optional[str], Field(description='Target Id')] = None,
-    target_kind: Annotated[str, Field(description='Query parameter target_kind.')],
+    target_kind: Annotated[str, Field(description='RightsTarget. One of: library, document, segment.')],
 ) -> Any:
     'Get Effective Rights\n\nWhat applies to a target: every record above it, combined tighten-only.\n\nRoute: GET /api/rights/effective (toolset `rights`; reads).'
     return _rt.call("GET", "/api/rights/effective", params={"target_id": target_id, "target_kind": target_kind})
@@ -8164,8 +8164,8 @@ def fichero_search_explanation_explain_path(
     *,
     query: Annotated[str, Field(description='Query')],
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
-    rag_mode: Annotated[Optional[str], Field(description='Query parameter rag_mode.')] = None,
-    search_type: Annotated[Optional[str], Field(description='Query parameter search_type.')] = None,
+    rag_mode: Annotated[Optional[str], Field(description='RAG search modes with different precision/recall tradeoffs. One of: conservative, balanced, speculative.')] = None,
+    search_type: Annotated[Optional[str], Field(description='Types of search performed. One of: semantic, fulltext, hybrid.')] = None,
 ) -> Any:
     'Explain search by path\n\nGet search explanation using URL path (GET alternative to POST /explain).\n\nRoute: GET /api/search/explain/{query} (toolset `search-explanation`; reads).'
     return _rt.call("GET", f"/api/search/explain/{query}", params={"limit": limit, "rag_mode": rag_mode, "search_type": search_type})
@@ -9001,14 +9001,14 @@ def fichero_storage_get_snapshots(
 def fichero_storage_create_snapshot(
     *,
     auto_expire_days: Annotated[Optional[int], Field(description='Auto Expire Days')] = None,
-    initiator: Annotated[Optional[str], Field(description='Query parameter initiator.')] = None,
+    initiator: Annotated[Optional[str], Field(description='Who or what created the snapshot. One of: user, ai, system.')] = None,
     initiator_id: Annotated[Optional[str], Field(description='Initiator Id')] = None,
-    library_path: Annotated[str, Field(description='Path to the .fichero package')],
+    library_path: Annotated[Optional[str], Field(description="Path to the .fichero package Defaults to the session's library.")] = None,
     reason: Annotated[Optional[str], Field(description='Reason for the snapshot')] = None,
     run_id: Annotated[Optional[str], Field(description='Run Id')] = None,
 ) -> Any:
     'Create Snapshot\n\nCreate a point-in-time snapshot of a library.\n\nExports the DuckDB database to Parquet files and copies the LanceDB\nvector directory. Snapshot data is stored in:\n    ~/Library/Application Support/com.fichero.fichero/snapshots/{library_name}/{snapshot_id}/\n\nUse after bulk AI operations or before schema changes.\n\nRoute: POST /api/storage/snapshots (toolset `storage`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/storage/snapshots", params={"auto_expire_days": auto_expire_days, "initiator": initiator, "initiator_id": initiator_id, "library_path": library_path, "reason": reason, "run_id": run_id})
+    return _rt.call("POST", "/api/storage/snapshots", params={"auto_expire_days": auto_expire_days, "initiator": initiator, "initiator_id": initiator_id, "library_path": _rt.session_library(library_path, "POST /api/storage/snapshots"), "reason": reason, "run_id": run_id})
 
 
 def fichero_storage_remove_snapshot(
@@ -9325,7 +9325,7 @@ def fichero_taxonomy_import_starter_tree(
 
 def fichero_taxonomy_tree_with_counts(
     *,
-    tree: Annotated[str, Field(description='Path parameter tree.')],
+    tree: Annotated[str, Field(description='Which classification axis a registry value belongs to (#915). ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for workspace curated items; values key off ``ClassificationValue.key``. One of: epistemic_status, claim_type, entity_type, document_prototype, node_class, thing_category, person_category.')],
 ) -> Any:
     'A tree of categories with its counts (accepted, beneath, proposed)\n\nRoute: GET /api/taxonomy/trees/{tree} (toolset `taxonomy`; reads).'
     return _rt.call("GET", f"/api/taxonomy/trees/{tree}")
@@ -9927,7 +9927,7 @@ def fichero_workflow_execution_get_run(
 def fichero_workflow_execution_get_thread_status(
     *,
     thread_id: Annotated[str, Field(description='Thread Id')],
-    view: Annotated[Optional[str], Field(description="`summary` leaves out the run's whole state (hundreds of KB for a fanned-out run) and keeps `progress`: the current step and per-file outcome counts (#5401).")] = None,
+    view: Annotated[Optional[str], Field(description="`summary` leaves out the run's whole state (hundreds of KB for a fanned-out run) and keeps `progress`: the current step and per-file outcome counts (#5401). One of: full, summary.")] = None,
 ) -> Any:
     "Get Thread Status\n\nGet status of a workflow execution thread.\n\nRetrieves the current state and checkpoint information for a thread, and the run's\nprogress (the current step, files done, succeeded, failed and cancelled per fanned-out\nstep, the first failures by file), counted from the state and the checkpoint's pending\nwrites so a running fan-out is counted as it goes.\n\nArgs:\n    thread_id: Thread ID\n    view: `full` (the whole state) or `summary` (progress only)\n\nReturns:\n    Current execution status\n\nRaises:\n    404: Thread not found\n\nRoute: GET /api/workflow-execution/threads/{thread_id}/status (toolset `workflow-execution`; reads)."
     return _rt.call("GET", f"/api/workflow-execution/threads/{thread_id}/status", params={"view": view})
