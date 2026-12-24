@@ -49,20 +49,26 @@ def _points(points: list) -> str:
 
 def page_xml(source_id: str, size: tuple[int, int], lines: list[dict[str, Any]], *, creator: str,
              image_name: str | None = None) -> str:
-    """PAGE XML for one source: one region holding the lines in reading order, in the image's pixels.
+    """PAGE XML for one source, in the image's pixels: each region the model found (a line's `region`, #5487) holding
+    its lines, and one whole-page region holding the lines in none, in the order their first line comes.
     `image_name` names the pixels read: for a IIIF page the exact Image API request, so the file
     landing keeps as the pass's evidence says what was seen (`iiif.run.records-pixels-seen`)."""
     width, height = size
-    rows = []
+    groups: dict[str | None, tuple[dict[str, Any] | None, list[str]]] = {}
     for index, line in enumerate(lines, 1):
         polygon, baseline = line.get("polygon") or [], line.get("baseline") or []
         if len(polygon) < 3 or len(baseline) < 2:
             continue
-        rows.append(
+        found = line.get("region") if len((line.get("region") or {}).get("polygon") or []) >= 3 else None
+        groups.setdefault(found and str(found["id"]), (found, []))[1].append(
             f'      <TextLine id="l{index}"><Coords points="{_points(polygon)}"/><Baseline points="{_points(baseline)}"/>'
             f'<TextEquiv><Unicode>{escape(line.get("text") or "")}</Unicode></TextEquiv></TextLine>')
-    region = (f'    <TextRegion id="r1"><Coords points="0,0 {width},0 {width},{height} 0,{height}"/>\n'
-              + "\n".join(rows) + "\n    </TextRegion>\n") if rows else ""
+    page = f"0,0 {width},0 {width},{height} 0,{height}"
+    region = "".join(
+        f'    <TextRegion id="r{number}"'
+        + (f' custom={quoteattr("structure {type:" + str(found["type"]) + ";}")}' if found and found.get("type") else "")
+        + f'><Coords points="{_points(found["polygon"]) if found else page}"/>\n' + "\n".join(rows) + "\n    </TextRegion>\n"
+        for number, (found, rows) in enumerate(groups.values(), 1))
     return (f'<?xml version="1.0" encoding="UTF-8"?>\n<PcGts xmlns="{PAGE_NS}">\n'
             f'  <Metadata><Creator>{escape(creator)}</Creator><Created>1970-01-01T00:00:00</Created>'
             f'<LastChange>1970-01-01T00:00:00</LastChange></Metadata>\n'
@@ -73,10 +79,17 @@ def page_xml(source_id: str, size: tuple[int, int], lines: list[dict[str, Any]],
 # --- readers (heavy imports inside) -----------------------------------------------------------------
 
 def _raw_lines(segmentation: Any) -> list[dict[str, Any]]:
+    """Each line Kraken found, with the region it sits in (`{"id", "type", "polygon"}`, None for none): its regions
+    stay the parents of its lines (#5487), as `llm/kraken_runtime.py`'s `_raw_regions` keeps them on the Mac."""
+    regions = {str(region.id): {"id": str(region.id), "type": str(kind),
+                                "polygon": [[float(x), float(y)] for x, y in (region.boundary or [])]}
+               for kind, found in (getattr(segmentation, "regions", None) or {}).items() for region in found or []}
     out = []
     for line in getattr(segmentation, "lines", None) or []:
+        ids = getattr(line, "regions", None) or []
         out.append({"baseline": [[float(x), float(y)] for x, y in (getattr(line, "baseline", None) or [])],
-                    "polygon": [[float(x), float(y)] for x, y in (getattr(line, "boundary", None) or [])]})
+                    "polygon": [[float(x), float(y)] for x, y in (getattr(line, "boundary", None) or [])],
+                    "region": regions.get(str(ids[0])) if ids else None})
     return out
 
 

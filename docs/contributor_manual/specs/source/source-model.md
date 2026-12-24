@@ -1128,8 +1128,10 @@ pass. Everything else is in the slices.
   nests them (`parent_segment_id`). The tie (`source.job.tie-text-to-lines`) writes onto the same lines.
   A recipe's read step counts as done on a page whose lines carry its model's readings, and the
   training set finds a teacher's readings on those lines. Pinned by
-  `fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py`. Not built: the other producers in the table; nesting for Apple and VLM boxes (#5489); the cluster reader
-  (`remote_read/runner.py`) still drops Kraken's regions.* Finding lines makes the page's one line pass;
+  `fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py`. Built 2026-12-24 (#5487): the cluster reader (`remote_read/runner.py`) keeps Kraken's regions: each line it
+  finds carries its region, its PAGE XML has one `TextRegion` per region (its outline and kind) holding its lines, and
+  the landing nests them (`fichero-server/tests/unit/remote_read/test_cluster_reader_keeps_regions_5487.py`).
+  Not built: the other producers in the table; nesting for Apple and VLM boxes (#5489).* Finding lines makes the page's one line pass;
   every reading after it adds readings to those lines and never makes a second line pass, and a model's
   regions stay the parents of the lines found in them.
 
@@ -1383,7 +1385,7 @@ that day). How to read it:
 
 #### Step 1.3 — One line pass, and every output comes into the page (#5489, #5488, #4932, #5490)
 - Behaviours: `source.model.one-line-pass`, `source.extract.statements-on-segments`, `source.statement.on-segment`, `source.extract.account-lines-are-rows`, `kg.prov.every-row-rests-on-a-stretch`
-- Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py, test_names_as_mentions.py
+- Tests: fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py, test_names_as_mentions.py, fichero-server/tests/unit/remote_read/test_cluster_reader_keeps_regions_5487.py
 - Lines in: `source-model.md`, `segments-and-geometry.md`, `kg/kg-confidence-and-provenance.md`
 - Depends on: 1.2
 - Size: M
