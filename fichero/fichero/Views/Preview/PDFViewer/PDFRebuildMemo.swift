@@ -1,16 +1,6 @@
 #if canImport(AppKit)
-import AppKit
+import Foundation
 import PDFKit
-
-/// The inputs that decide every OCR-box annotation on a page (#8285).
-struct PDFOCRBoxesKey: Equatable {
-    let boxes: [OCRGeometryBox]
-    let showsBoundingBoxes: Bool
-    let selected: OCRGeometryBox?
-    let isEditing: Bool
-    let pageDocumentId: String?
-    let scale: CGFloat
-}
 
 /// Remembers what a page's annotations were last built from, so a rebuild with the same inputs on the same page
 /// is skipped. A pinch posts a scale change per frame and SwiftUI re-applies on each body pass; stripping and
