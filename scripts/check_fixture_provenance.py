@@ -4,7 +4,7 @@
 A fixture copied from an archive, a book or someone's library carries that text into a public repository with no record
 of where it came from or under which licence. A file passes when a PROVENANCE.md in its own folder, or in a folder above
 it up to the fixtures root, names it in backticks by its path relative to that PROVENANCE.md (`page.txt`, `deep/page.txt`).
-The files that predate the guard are listed in tests/fixtures/fixture-provenance-known.json; an entry whose file is gone or
+The files that predate the guard are listed in fichero-server/tests/fixtures/fixture-provenance-known.json; an entry whose file is gone or
 now has a note fails, so the list only shrinks. Hidden folders and build output are not walked.
 
 Usage: scripts/check_fixture_provenance.py [--root DIR]
@@ -18,7 +18,7 @@ from pathlib import Path
 from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
-BASELINE = Path("tests") / "fixtures" / "fixture-provenance-known.json"  # outside the pinned scripts/ folder (manager ruling)
+BASELINE = Path("fichero-server") / "tests" / "fixtures" / "fixture-provenance-known.json"  # outside the pinned scripts/ folder (manager ruling)
 NOTE = "PROVENANCE.md"
 SKIP_DIRS = {"node_modules", "derived", "DerivedData", "build", "SourcePackages"}  # build output, not committed files
 
