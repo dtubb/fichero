@@ -1314,7 +1314,7 @@ that day). How to read it:
 
 #### Step 0.4 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
 - Behaviours: `engine.silent.originals-access-restored-after-update`, `engine.silent.originals-reason-is-one-of-three`, `engine.silent.originals-unreachable-shows-thumbnail`, `source.export.unreadable-image-fails-only-its-page`, `engine.silent.originals-one-press-reconnect`
-- Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, OriginalsGrantSweepTests.swift, OriginalUnreachableTests.swift, OriginalsReconnectTests.swift, LostFolderGrantTests.swift, test_export_service.py
+- Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, OriginalsGrantSweepTests.swift, OriginalUnreachableTests.swift, OriginalsReconnectTests.swift, LostFolderGrantTests.swift, SmallCopyBadgeTests.swift, test_export_service.py
 - Lines in: `engine-silent-failures.md`, `models-chains-and-projects.md`
 - Size: M
 

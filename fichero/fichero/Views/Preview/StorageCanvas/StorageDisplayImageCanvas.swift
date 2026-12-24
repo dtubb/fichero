@@ -105,6 +105,19 @@ struct StorageDisplayImageCanvas: View {
                         .help(loadError.localizedDescription)
                     }
                 }
+                // The stand-in is the small copy, marked on the preview only, never on the grid's own tiles (#6306).
+                .overlay(alignment: .topTrailing) {
+                    if mounted.marksSmallCopy {
+                        Text("Small copy", comment: "Badge on a preview: the thumbnail stands in for an unreadable original.")
+                            .font(.caption2.weight(.medium))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.regularMaterial, in: Capsule())
+                            .padding(.top, 44)
+                            .padding(.trailing, 10)
+                            .accessibilityIdentifier("preview.smallCopy")
+                    }
+                }
             case .failed:
                 // No fallback pixels at all: surface the failure with a
                 // message + Retry instead of a mute icon (#3210).
