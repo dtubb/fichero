@@ -19,7 +19,7 @@ from fichero_server.models import ActionAudit, Segment
 from fichero_server.page_export import page_from_library
 from fichero_server.training.kraken_set import PERSON, export_training_set
 from fichero_server.training.line_pairs import lines_with_ids
-from tests.unit.training.test_kraken_training_set import _page, notebook  # noqa: F401  (the fixture)
+from tests.unit.training.test_kraken_training_set import BOOT, PAGE, _page, notebook  # noqa: F401  (the fixture)
 
 pytestmark = pytest.mark.source_model
 
@@ -29,6 +29,10 @@ SIZE = (400, 300)
 def _lines(db, doc) -> list[Segment]:
     return sorted((s for s in db.query(Segment, document_id=doc.id) if s.kind == "line" and not s.deleted_at),
                   key=lambda s: s.id)
+
+
+def _lines_of_pass(db, pass_id: str) -> list[str]:
+    return [s.id for s in db.query(Segment, pass_id=pass_id) if s.kind == "line" and not s.deleted_at]
 
 
 def _truth_page(client, db, tmp_path, folder):
@@ -105,3 +109,29 @@ class TestEveryConsumerReadsTheSameRecords:
         audit = [a for a in db.all(ActionAudit) if a.action_name == "segment.update"][-1]
         assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
         _assert_one_answer(client, db, tmp_path, notebook, page.id)
+
+    def test_they_agree_after_the_working_pass_changes_its_undo_and_a_reopen(
+            self, client, db, tmp_path, notebook, test_package, monkeypatch):  # noqa: F811
+        from fichero_server.db.manager import db_manager
+        from fichero_server.models.segments import SegmentPass
+
+        monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)
+        page = _truth_page(client, db, tmp_path, notebook)
+        (corrected,) = db.query(SegmentPass, document_id=page.id)
+        another = PAGE.with_name("escriptorium_syriac_onb-syr1-0001.page.xml")  # a second pass: another reader's file
+        registry.invoke(db, "format.import", {"document_id": page.id, "path": str(another)}, BOOT)
+        (other,) = [p for p in db.query(SegmentPass, document_id=page.id) if p.id != corrected.id]
+
+        owner = ActionContext(actor="owner", library_path=str(db.path.parent))
+        registry.invoke(db, "pass.choose_working", {"document_id": page.id, "pass_id": other.id}, owner)
+        route, export = _route(client, page.id), _export(db, page.id)
+        assert route and route == export, "the route and the export read the newly chosen working pass alike"
+        assert set(route).isdisjoint(set(_lines_of_pass(db, corrected.id)))
+
+        audit = [a for a in db.all(ActionAudit) if a.action_name == "pass.choose_working"][-1]
+        assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
+        db_manager.close_database(test_package)
+        reopened = db_manager.get_database(test_package)
+        _assert_one_answer(client, reopened, tmp_path, notebook, page.id)
+        assert set(_route(client, page.id)) == set(_lines_of_pass(reopened, corrected.id)), \
+            "after the undo and the reopen the corrected pass is the working one again"
