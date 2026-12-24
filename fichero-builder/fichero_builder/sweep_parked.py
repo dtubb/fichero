@@ -178,7 +178,7 @@ def _retry(lane_id: str, s: dict, a: dict | None, note: str, action: str = "retr
     if note and s.get("brief") and Path(s["brief"]).is_file():
         # the note goes on while the step is still parked: set after the unpark, the loop could start it first and lose the answer
         f = journal.STATE / f"retrynote-sweep-{lane_id}-{s['step']}.txt"
-        f.write_text(Path(queue.brief_of(s)).read_text().rstrip("\n") + f"\n\n{queue.RETRY_NOTE} {note}\n")
+        f.write_text(Path(queue.brief_of(s)).read_text().rstrip("\n") + queue.OWNER_PATH.sub("<a path outside the jail>", f"\n\n{queue.RETRY_NOTE} {note}\n"))  # #8563
         noted = _set(lane_id, s["step"], ("parked",), resume_brief=str(f))
     if queue.reorder(lane_id, s["step"], "unpark"):
         if noted:
@@ -307,8 +307,8 @@ def sweep(root, ask=None) -> list[str]:
                     _set(lane["id"], s["step"], queue.STATES, waits_spec=None)
                 row(*key, action, ok, f"the spec step {s['waits_spec']} is done: retried with its answer")
             elif action == "revive":
-                ok = _retry(lane["id"], s, a, "a ruling came after this step was set aside; carry on from it. The rulings:\n"
-                            + waiting.rulings_for(lane["id"]))  # newest first, already capped (RULINGS_MAX / RULINGS_BYTES)
+                ok = _retry(lane["id"], s, a, "a ruling came after this step was set aside; carry on from the lane's rulings at the end of "
+                            "the brief. This step's own:\n" + waiting.rulings_for(lane["id"], s["step"]))  # #8563: never another step's
                 row(*key, action, ok, "a ruling newer than its set-aside: revived with the rulings, resuming its session")
             elif action == "tool":
                 tip = _git(tree, "rev-parse", f"origin/{branch}").stdout.strip()
