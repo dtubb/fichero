@@ -50,26 +50,33 @@ def read_only_copy(tree: str) -> str:
     stay links. Made on the first Antigravity review, reused by the next, removed by drop_copies()."""
     if tree not in _COPIES:
         copy = tempfile.mkdtemp(prefix="agy-review-", dir=os.environ.get("TMPDIR") or None)
-        shutil.copytree(tree, copy, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns(".git"))
-        for root, dirs, files in os.walk(copy):
-            for n in dirs + files:
-                path = os.path.join(root, n)
-                if not os.path.islink(path):
-                    os.chmod(path, 0o555 if os.path.isdir(path) else 0o444)
-        os.chmod(copy, 0o555)
+        try:
+            shutil.copytree(tree, copy, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+            for root, dirs, files in os.walk(copy):
+                for n in dirs + files:
+                    path = os.path.join(root, n)
+                    if not os.path.islink(path):
+                        os.chmod(path, 0o555 if os.path.isdir(path) else 0o444)
+            os.chmod(copy, 0o555)
+        except BaseException:  # a half copy is removed, never kept for the next group
+            _rm(copy)
+            raise
         _COPIES[tree] = copy
     return _COPIES[tree]
 
 
+def _rm(copy: str) -> None:
+    for root, dirs, _files in os.walk(copy):
+        for n in dirs:
+            if not os.path.islink(os.path.join(root, n)):  # a kept link to a directory must not move the mode of its target
+                os.chmod(os.path.join(root, n), 0o755)
+    os.chmod(copy, 0o755)
+    shutil.rmtree(copy, ignore_errors=True)
+
+
 def drop_copies() -> None:
     while _COPIES:
-        _, copy = _COPIES.popitem()
-        for root, dirs, _files in os.walk(copy):
-            for n in dirs:
-                if not os.path.islink(os.path.join(root, n)):  # a kept link to a directory must not move the mode of its target
-                    os.chmod(os.path.join(root, n), 0o755)
-        os.chmod(copy, 0o755)
-        shutil.rmtree(copy, ignore_errors=True)
+        _rm(_COPIES.popitem()[1])
 
 
 def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
