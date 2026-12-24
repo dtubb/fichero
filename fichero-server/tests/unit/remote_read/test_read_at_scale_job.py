@@ -589,6 +589,18 @@ def test_a_readme_in_the_folder_is_skipped_and_listed_and_the_images_are_read_83
     assert [(s["name"], s["why"]) for s in status["package"]["skipped"]] == [("README.md", "not read: no image")]
 
 
+def test_a_truncated_page_image_fails_the_run_and_is_not_skipped_8391(db, tmp_path):
+    """WHY (#8391): only a file Pillow cannot identify is skipped as "no image"; a real page whose read fails
+    (truncated here) stops the run with its cause, never silently dropped."""
+    folder = _folder_with_a_readme(db, tmp_path)
+    broken = tmp_path / "set" / "p0.jpg"
+    broken.write_bytes(broken.read_bytes()[:-200])
+    job_id, subject = _start(db, folder)
+    with pytest.raises(OSError):
+        read_job.run(db, subject, target=FakeHub(), sleep=lambda s: None)
+    assert read_job.status(db, job_id)["package_error"]
+
+
 def test_a_packaging_failure_names_its_cause_in_the_status_8391(db, archive, monkeypatch):
     """WHY (#8391): the failed run says which file and why, not only "Something went wrong"."""
     def broken(*a, **kw):
