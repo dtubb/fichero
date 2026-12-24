@@ -1492,11 +1492,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return False, (r.get("stdout_tail") or r.get("held") or "the check did not run")[-3000:]
         if name == "swift-tests" and r.get("not_run"):  # local.train.swift-down-holds-app-steps: the next trains take no app step, also when a stuck run ends the train infra (#8422)
             check_tool.swift_down_set(ran_on, r.get("stdout_tail") or "swift-tests not run", tid)
+        if name == "swift-tests" and hosted and r.get("not_run") and not r.get("ok"):  # local.train.swift-down-goes-to-github (#8552); runner_down and a stall are not_run too
+            return hosted_swift.when_down(lambda: hosted_pick(cand, sel), tid, side.join(left()) or mac.get("res") if side else None)
         if infra and name == "swift-tests" and r.get("stuck"):  # swift_tests retried a stuck run once on another runner: stuck again, or no other runner
             mark_infra((r.get("stdout_tail") or "the Swift run was stuck")[:200], ran_on, final=True)
             return False, (r.get("stdout_tail") or "the Swift run was stuck")[-3000:]
-        if name == "swift-tests" and hosted and r.get("not_run") and not r.get("ok"):  # local.train.swift-down-goes-to-github (#8552); runner_down is not_run too
-            return hosted_swift.when_down(lambda: hosted_pick(cand, sel), tid, side.join(left()) or mac.get("res") if side else None)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
             return None, r.get("held") or "no build runner reachable"
         if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red

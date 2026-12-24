@@ -303,6 +303,21 @@ def test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unprov
     assert check_tool.swift_down()["down"] is True, "the local runners' down fact is still recorded"
 
 
+def test_a_stall_on_the_only_swift_runner_goes_to_the_hosted_run_in_an_infra_train(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552): with hosted Swift on, a stuck run's infra exit gives way to the hosted run."""
+    from fichero_builder import hosted_swift
+    r, pinned, base = _repo(state)
+    (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text() + '[ci]\nhosted_swift = "report-yml"\n')
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: {"ok": False, "skipped": False, "not_run": True, "stuck": "idle",
+                        "results": [], "stdout_tail": "NOT RUN: the Swift tests stopped: idle; waits on: pid 9 U 0.4% ld"})
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", lambda *a, **k: {**hosted_swift.empty("green", "swift.yml run 1: green"), "workflow": "swift.yml"})
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base, infra=True, deadline=time.time() + 3600)[1]
+    ok, said = rung("swift-tests", base, only=["FicheroTests/ATests"])
+    assert ok is True and "hosted" in said, said
+
+
 CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift_test_target="FicheroTests", build_remotes=("m4:~/g", "imac:~/g"),
                      swift_canary_limit_s=180)
 

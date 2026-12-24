@@ -198,6 +198,42 @@ def test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own
     assert any(r.get("state") == "swift-test-host-stale" for r in journal.read())
 
 
+def test_a_stalled_runs_kill_records_the_top_process_and_a_short_sample_in_the_reason(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552: 19:56 a stall after heavy-lock-waited 168 s, swap fine, said nothing of why)."""
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+    sent = []
+    ps = b"7 0.0 xcb -derivedDataPath /g/derived\n9 0.4 ld -derivedDataPath /g/derived\n"
+    st = b"7 Ss 0.0 xcb -derivedDataPath /g/derived\n9 U 0.4 ld -derivedDataPath /g/derived\n"
+    graph = b"Call graph:\n    2000 Thread_1 main\n      2000 flock\n        2000 __semwait_signal\n"
+
+    def ssh(host, script, timeout_s, stdin=None, probe=False):
+        sent.append(script)
+        out = graph if script.startswith("sample") else st if script.startswith("ps -o") else ps if script.startswith("ps") else b""
+        return subprocess.CompletedProcess([], 0, out, b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    stop, hit = threading.Event(), {}
+    t = threading.Thread(target=check_tool._watch_idle, args=("imac", "/g/derived", stop, hit))
+    t.start()
+    t.join(1)
+    stop.set()
+    t.join(5)
+    assert "killed" in hit["why"] and "waits on: pid 9 U 0.4% ld" in hit["why"] and "__semwait_signal" in hit["why"], hit
+    assert any(x.startswith("sample 9 1") for x in sent) and sent.index(next(x for x in sent if x.startswith("sample"))) < sent.index(next(x for x in sent if x.startswith("kill"))), "sampled before the kill"
+
+
+def test_one_stall_on_the_only_swift_runner_benches_nothing(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552): one stall with no other runner to retry on is NOT RUN, never a runner fault."""
+    runs = []
+    _stuck_with_log(state, monkeypatch, "CompileSwift normal arm64 /x/A.swift\n", runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and out["stuck"] == "idle"
+    assert not [r for r in journal.read() if r.get("event") == "check" and r.get("runner_fault")] and check_tool.swift_benched() == {}
+    runs.clear()
+    out = check_tool.swift_tests(state, CFG)
+    assert [r.get("runner") for r in journal.read() if r.get("event") == "check" and r.get("runner_fault")] == ["imac:~/g", "m4:~/g"], "with another runner to retry on, both stalls stay faults"
+
+
 def _stuck_with_log(state, monkeypatch, log_text, runs):
     log = state / "run.log"
     log.write_text(log_text)

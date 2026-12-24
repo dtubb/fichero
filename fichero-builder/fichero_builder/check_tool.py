@@ -2305,7 +2305,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
                 if not (killed := stuck_why.kill(_ssh, host, pids))[0]:
                     continue  # nothing was killed: no stuck report; the next look tries again
                 mark_test_host_stale(host, "a stalled Swift run was killed")
-                hit.update(procs=killed[1], why=f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)")
+                hit.update(procs=killed[1], why=f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed); {killed[2]}")
                 return
     finally:
         RUNNER_IDLE.pop(tid, None)
@@ -4521,7 +4521,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                            None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck, bypass_bench=bypass_bench, credit_green=credit_green)
 
     if b.get("stuck"):
-        return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
+        return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": b["stuck"]}, True)  # #8552: one stall on the only runner benches nothing
     if b.get("remote_env_red"):
         return not_run(with_disk_cause("the runner could not build (not a compile error)", cfg.machines, host), b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
@@ -4540,7 +4540,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
     if t.get("stuck"):
-        return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=True), "stuck": t["stuck"]}, True)
+        return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
     if NOT_IN_PLAN.search(said):  # no runner can run what the builder asked for: one alert, never a retry on another runner
         what = next((ln for ln in said.splitlines() if NOT_IN_PLAN.search(ln)), "")[-300:]
