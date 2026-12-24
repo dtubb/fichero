@@ -89,7 +89,7 @@ def test_dates_pass_writes_a_date_claim_with_temporal_fields(
     ]
     assert date_claims, "the dates pass wrote no claim"
     claim = date_claims[0]
-    assert claim.text == "1842: dated the fixture deed."
+    assert claim.text == "1842"
     assert claim.time_start or claim.time_end or claim.date_values, (
         "date claim missing parsed temporal fields — the #1470 timeline "
         "probe contract is dark again"
