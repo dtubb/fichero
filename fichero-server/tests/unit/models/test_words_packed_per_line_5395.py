@@ -279,3 +279,51 @@ class TestFoundByItsIndexRow:
         _stored_page(db)
         materialize_word(db, PACKED[0])
         assert db.get(PackedWord, PACKED[0]) is None and db.get(PackedWord, PACKED[1]) is not None
+
+
+class TestALibraryPackedBeforeTheIndex:
+    """A library whose words were packed before `PackedWord` existed gets its index rows once, when it opens: its packed
+    words are found by id again, and a second open adds nothing (the review of sm-0.4, checklist item 7)."""
+
+    @staticmethod
+    def _packed_before_the_index(tmp_path):
+        from fichero_server.db import Database
+        from fichero_server.models.packed_words import PackedWord
+
+        package = tmp_path / "Old.fichero"
+        package.mkdir()
+        db = Database(package / "fichero.duckdb")
+        _stored_page(db)
+        for place in db.query_in(PackedWord, "id", PACKED):
+            db.delete(place)
+        assert db.get(Segment, PACKED[0]) is None, "the old library: packed words with no index row"
+        db.close()
+        return package
+
+    def test_opening_builds_the_missing_index_rows_once(self, tmp_path):
+        from fichero_server.db.manager import DatabaseManager
+        from fichero_server.models.packed_words import PackedWord
+
+        package = self._packed_before_the_index(tmp_path)
+        manager = DatabaseManager()
+        try:
+            db = manager.get_database(package)
+            assert db.get(Segment, PACKED[0]) is not None and db.get(Segment, PACKED[1]) is not None
+            line_id = converted_segment_id(ARTIFACT_ID, 0)
+            assert {(row.id, row.line_id) for row in db.query_in(PackedWord, "id", PACKED)} == {
+                (PACKED[0], line_id), (PACKED[1], line_id)}
+            manager.close_all()
+            db = manager.get_database(package)
+            assert db.execute_fetchone("SELECT count(*) FROM packedwords")[0] == 2, "a second open adds nothing"
+        finally:
+            manager.close_all()
+
+    def test_the_backfill_saves_only_missing_rows_and_marks_itself_done(self, db):
+        from fichero_server.models.packed_words import PackedWord, backfill_packed_word_index
+
+        _stored_page(db)
+        db.delete(db.get(PackedWord, PACKED[1]))
+        db.execute("DELETE FROM librarysettings WHERE id = 'packed_word_index_backfilled'")  # opened before the backfill
+        assert backfill_packed_word_index(db) == 1
+        assert db.get(PackedWord, PACKED[1]) is not None
+        assert backfill_packed_word_index(db) == 0, "marked done: the second call reads one setting"

@@ -328,6 +328,15 @@ class DatabaseManager:
                     except Exception:
                         logger.exception("Package paths could not be made relative")
 
+                    # Words packed before their `PackedWord` index existed are found by id again (#5395), once.
+                    try:
+                        from fichero_server.models.packed_words import backfill_packed_word_index
+
+                        if added := backfill_packed_word_index(db):
+                            logger.info("Packed word index: %d row(s) added for words packed before it existed", added)
+                    except Exception:
+                        logger.exception("Packed word index could not be backfilled")
+
                     # The text a reading's document field lost to the artifact's provenance: a background job, never in the open
                     # (queue_if_needed reads one setting and never raises).
                     from fichero_server.maintenance import image_marker_repair

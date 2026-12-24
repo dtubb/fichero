@@ -230,3 +230,23 @@ def materialize_word(db: Any, segment_id: str) -> Segment | None:
                 db.delete(place)
                 return word
     return None
+
+
+#: The `librarysettings` row that says this library's packed words all have their `PackedWord` row.
+_INDEX_BACKFILLED = "packed_word_index_backfilled"
+
+
+def backfill_packed_word_index(db: Any) -> int:
+    """Once per library, at open: give every packed word that has no `PackedWord` row one (a library whose words were
+    packed before the index existed), then mark it done. Saves only missing rows; returns how many it saved."""
+    if db.execute_fetchone("SELECT 1 FROM librarysettings WHERE id = ?", [_INDEX_BACKFILLED]) is not None:
+        return 0
+    places = {entry[0]: PackedWord(id=entry[0], line_id=line.id)
+              for line in packing_lines(db, {}) for entry in line.metadata[PACKED_WORDS_KEY]}
+    for kept in db.query_in(PackedWord, "id", list(places)):
+        places.pop(kept.id)
+    if places:
+        db.save_many(list(places.values()))
+    db.execute("INSERT INTO librarysettings (id, value, updated_at) VALUES (?, '1', now()) ON CONFLICT (id) DO NOTHING",
+               [_INDEX_BACKFILLED])
+    return len(places)

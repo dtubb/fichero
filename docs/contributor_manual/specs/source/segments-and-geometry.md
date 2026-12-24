@@ -1360,6 +1360,8 @@ picture to the shape.
   id through one `PackedWord(id, line_id)` row, about 80 bytes a word against about 2.2 KB for a word row and its
   reading (the ruling's aim is the size; an index row this small meets it): one read by primary key, where a search of
   the lines' metadata cost 13 to 30 ms a lookup at 500,000 lines and kept a 200,000-segment page read over its 200 ms.
+  A library whose words were packed before that index existed gets its missing `PackedWord` rows once, when it opens
+  (`backfill_packed_word_index`, marked done in `librarysettings`; a second open adds nothing).
   Test:
   `fichero-server/tests/unit/models/test_words_packed_per_line_5395.py`. **Not yet:** each packed word still has a
   reading, a box origin and a reading-order entry of its own, one row each.
