@@ -101,6 +101,7 @@ statement's text and its review) stays in the Inspector, reached by selecting th
   annotation marks by kind (`AnnotationMarkRendering.swift`) and inline text; the image itself is
   a fifth switch. Pinned for the boxes: `ImportedPageDrawsItsBoxesTests`
   (`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`).
+  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `layers.reader.lines-mode-draws-layers` — **[GAP]** (#5414, #5418) in the Reader's lines mode, each
   line's image strip carries the same layers as Preview (the line's box, its entity and statement
   marks, its notes), and the text under the strip carries the span layers. The Preview
