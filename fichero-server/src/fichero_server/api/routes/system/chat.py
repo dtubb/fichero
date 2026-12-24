@@ -946,7 +946,6 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     else:
         response = await _ask(llm, messages, config=config, ctx=ctx)
         from fichero_server.llm import message_text  # lazily, with the other llm imports of this module (see above)
-
         response_text = message_text(response.content)
 
     # Add assistant message
