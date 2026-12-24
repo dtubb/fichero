@@ -9,6 +9,9 @@ struct RecipesTeachView: View {
     let library: LibraryManager.LibraryReference
     let stepName: String
     @State private var facts: TeachViewFacts?
+    @State private var offers: [TeachTableFacts.Offer] = []
+    @State private var showErrors = false
+    @State private var switchNote: String?
     @State private var note: String? = "Reading the step's evaluations…"
 
     var body: some View {
@@ -28,6 +31,7 @@ struct RecipesTeachView: View {
                         .frame(height: 160)
                         .accessibilityIdentifier("recipes-window.teach.view.trend")
                     }
+                    table(TeachTableFacts(facts: facts, offers: offers))
                     ForEach(Array(facts.switches.enumerated()), id: \.offset) { _, mark in
                         Text("Switched \(mark.date): \(mark.from) to \(mark.replacement), by \(mark.madeBy)").foregroundStyle(.secondary)
                     }
@@ -40,6 +44,77 @@ struct RecipesTeachView: View {
         }
         .task(id: stepName) { await load() }
         .accessibilityIdentifier("recipes-window.teach.view")
+    }
+
+    @ViewBuilder
+    private func table(_ table: TeachTableFacts) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(table.headline).font(.headline).accessibilityIdentifier("recipes-window.teach.view.headline")
+            ForEach(table.rows, id: \.model) { row in
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading) {
+                        Text(row.isCurrent ? "\(row.model) (current)" : row.model).bold()
+                        Text(row.score)
+                        if !row.difference.isEmpty { Text(row.difference).foregroundStyle(.secondary) }
+                        Text(row.verdict).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !row.isCurrent {
+                        Button("Use This") { Task { await use(row) } }
+                            .disabled(!row.canUse)
+                            .help(row.verdict)
+                            .accessibilityIdentifier("recipes-window.teach.view.use-this")
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("recipes-window.teach.view.row")
+            }
+            if let switchNote { Text(switchNote).foregroundStyle(.secondary) }
+            DisclosureGroup("Show Errors", isExpanded: $showErrors) {
+                if table.worst.isEmpty {
+                    Text(TeachTableFacts.noWorstSentence).foregroundStyle(.secondary)
+                }
+                ForEach(Array(table.worst.enumerated()), id: \.offset) { _, line in
+                    let marked = line.marked
+                    VStack(alignment: .leading) {
+                        Text("Corrected: \(marked.truth)")
+                        Text("Read: \(marked.reading)")
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .accessibilityIdentifier("recipes-window.teach.view.show-errors")
+        }
+    }
+
+    /// Use This: take the offered model (`POST /api/training/offers/take`, the one audited switch); Switch Back undoes it.
+    private func use(_ row: TeachTableFacts.Row) async {
+        guard let offer = row.offer else { return }
+        let api = library.trainedModelsStore.client.api
+        do {
+            guard case .ok = try await api.takeTrainedModelOfferApiTrainingOffersTakePost(
+                body: .json(.init(stepId: offer.stepId, model: offer.model))) else {
+                switchNote = "The engine did not take this model."
+                return
+            }
+            switchNote = "\(offer.model) is the step's model now. Switch Back restores the earlier one."
+            await load()
+        } catch {
+            switchNote = "Could not switch: \(error.localizedDescription)"
+        }
+    }
+
+    /// The offers the engine holds for this step's candidates: one read of each model's cycle.
+    private func readOffers(_ facts: TeachViewFacts) async -> [TeachTableFacts.Offer] {
+        let api = library.trainedModelsStore.client.api
+        var found: [TeachTableFacts.Offer] = []
+        for model in Set(facts.lines.last?.points.map(\.model) ?? []) {
+            guard case .ok(let cycle) = try? await api.trainedModelCycleApiTrainingCycleGet(query: .init(model: model)),
+                  let json = try? cycle.body.json,
+                  let offer = ModelCycleFacts(answer: json, readAt: Date())?.offer, offer.stepId == facts.stepId else { continue }
+            found.append(.init(stepId: offer.stepId, model: offer.model, words: offer.words))
+        }
+        return found
     }
 
     private func load() async {
@@ -59,7 +134,9 @@ struct RecipesTeachView: View {
                 note = "Could not read this step's trend."
                 return
             }
-            facts = TeachViewFacts(tree: treeJSON, trend: try trend.body.json, stepName: stepName) ?? probe
+            let full = TeachViewFacts(tree: treeJSON, trend: try trend.body.json, stepName: stepName) ?? probe
+            offers = await readOffers(full)
+            facts = full
             note = nil
         } catch {
             if error.isCancellationError { return }
