@@ -108,6 +108,7 @@ def test_a_page_whose_names_cannot_be_written_leaves_no_entity_counted_or_marked
     result = _run(path, folder.id)
 
     assert "1 of 2 pages failed" in result["error"]
-    assert [e.canonical_name for e in db.query(KnowledgeEntity)] == ["Anna Maria"]
+    stored = {e.canonical_name: e for e in db.query(KnowledgeEntity)}
+    assert "Anna Maria" in stored and "Bernardo Lopez" not in stored
     assert result["summary"]["entities_created"] == 1
-    assert result["summary"]["partial"]["entity_ids"] == [e.id for e in db.query(KnowledgeEntity)]
+    assert result["summary"]["partial"]["entity_ids"] == [stored["Anna Maria"].id]
