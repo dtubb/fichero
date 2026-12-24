@@ -1221,7 +1221,7 @@ def list_claims_impl(
     ``GET /api/claims`` route and the read-only ``claim.list`` action the chat
     agent calls run the SAME filtering + pagination. Returns the page of claims.
     """
-    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims
+    from fichero_server.knowledge.trash_visibility import any_superseded, trashed_document_ids, visible_claims
 
     # A statement resting only on pages in the Trash is out of view (`safety.trash.dependants-go-with-their-source`).
     trashed = trashed_document_ids(db)
@@ -1229,10 +1229,10 @@ def list_claims_impl(
         # A change event names rows: read those rows alone, then the filters below narrow them. An empty list matches nothing.
         claims = visible_claims(db, db.query_in(KnowledgeClaim, "id", list(ids)) if ids else [], trashed)
     elif not trashed and not any((q, entity_id, curated_only, curation_state, claim_type, epistemic_status, source_document_id,
-                                source_language, source_type)):
+                                source_language, source_type)) and not any_superseded(db):
         # Nothing hides a statement and nothing narrows the list: the page is one bounded read in table order, the slice
         # `db.all` gave (perf-optimize 2026-11-27: 6,000 statements were hydrated to answer 500; a project has 50,000).
-        # ponytail: a filtered list, or one with a page in the Trash, still reads the whole table; the rules live in Python
+        # ponytail: a filtered list, one with a page in the Trash or a superseded statement reads the whole table; the rules live in Python
         # (`visible_claims` and the filters below) until they are written as SQL.
         return [_resolved_claim_copy(c) for c in db.query_page(KnowledgeClaim, limit=limit, offset=offset, order_by="rowid")]
     else:

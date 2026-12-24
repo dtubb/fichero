@@ -510,7 +510,7 @@ async def extract_svo_only(
                 model=getattr(llm_config, "model", None),
                 grounding_text=record["text"],
                 joined=record["joined"],
-                run_id=state.get("task_id"),
+                run_id=state.get("task_id"), recipe_id=state.get("workflow_id"),
             )
 
 
@@ -583,7 +583,7 @@ async def extract_svo_only(
                     model=getattr(llm_config, "model", None),
                     grounding_text=record["text"],
                     joined=record["joined"],
-                    run_id=state.get("task_id"),
+                    run_id=state.get("task_id"), recipe_id=state.get("workflow_id"),
                 )
 
         await emit_progress_event(

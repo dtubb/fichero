@@ -1498,7 +1498,7 @@ async def _run_extractor(
                     # grounding guard. Drops hallucinated events that
                     # don't appear in the source.
                     grounding_text=chunk_text,
-                    run_id=state.get("task_id"),
+                    run_id=state.get("task_id"), recipe_id=state.get("workflow_id"),
                 )
         except Exception as exc:
             logger.error(f"{section['name']}: KG write failed: {exc}")
@@ -2437,7 +2437,7 @@ def _write_kg_rows(
     provider: str | None = None,
     model: str | None = None,
     grounding_text: str | None = None,
-    run_id: str | None = None,
+    run_id: str | None = None, recipe_id: str | None = None,
     joined: Any = None,
 ) -> tuple[list[str], list[str]]:
     """Persist extractor items as KnowledgeEntity + KnowledgeClaim rows.
@@ -2447,16 +2447,14 @@ def _write_kg_rows(
     document. Sections with ``entity_type=None`` (dates) produce claims
     only — the date itself is the claim, no canonical entity to dedup.
 
-    ``page_label`` and ``source_excerpt`` carry per-page provenance — set
-    when the caller is processing per-page chunks via ``_split_into_pages``.
-    Both fields land on the ``KnowledgeClaim`` so cross-doc views can
-    answer "which page of which document mentions this entity?"
+    ``page_label`` and ``source_excerpt`` carry per-page provenance — set when the caller is processing
+    per-page chunks via ``_split_into_pages`` — onto each ``KnowledgeClaim``: which page of which
+    document mentions this entity.
 
-    ``grounding_text`` (#1114 issue 3) — full source chunk text used by
-    the event grounding guard to drop event items that aren't supported
-    by the source text. Source_excerpt is truncated to 500 chars for
-    storage; grounding_text is the full chunk so the check sees the
-    whole context. None disables the guard (fail-open).
+    ``grounding_text`` (#1114 issue 3) — full source chunk text used by the event grounding guard to drop
+    event items the source does not support (the excerpt is truncated to 500 chars). None disables it.
+
+    ``run_id``, the step (the section's name) and ``recipe_id`` go on every statement; this step's earlier runs on the page are superseded (#8575).
     """
     if section.get("name") == "citation_usage_extract":
         _write_citation_usage_rows(
@@ -2477,6 +2475,7 @@ def _write_kg_rows(
         KnowledgeClaim,
     )
     from fichero_server.workflows.tools._entity_writer import run_attribution, upsert_entity, save_claim
+    from fichero_server.workflows.curation_guard import adopt_run, run_stamp, supersede_earlier_runs
     from fichero_server.knowledge._common import slug_verb
 
     entity_type = section.get("entity_type")
@@ -2790,9 +2789,10 @@ def _write_kg_rows(
     # entity is, so an object that a later item names resolves too and the
     # section's objects are looked up once.
     queued: list[tuple[bool, dict[str, Any]]] = []
+    stamp = run_stamp(run_id, section.get("name"), recipe_id)
 
     def queue_claim(for_entity: bool, **kwargs: Any) -> None:
-        queued.append((for_entity, kwargs))
+        queued.append((for_entity, {**kwargs, "metadata": {**(kwargs.get("metadata") or {}), **stamp}}))
 
     for item in items:
         if not isinstance(item, dict):
@@ -3412,8 +3412,8 @@ def _write_kg_rows(
             written_claim_ids.append(claim_id)
             claim = db.get(KnowledgeClaim, claim_id)
             if claim is not None:
-                claims_to_embed.append(claim)
-
+                claims_to_embed.append(adopt_run(db, claim, stamp))
+    supersede_earlier_runs(db, document_id=container_id, page_label=page_label, step=section.get("name"), run_id=run_id)
     if claims_to_embed:
         db.schedule_claim_embeddings(claims_to_embed)
 

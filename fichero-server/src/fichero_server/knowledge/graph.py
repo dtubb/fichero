@@ -461,7 +461,8 @@ def _build_cached(db: "Database", builder, cache: dict):
          "source_page_label", "epistemic_status", "metadata"),
     )
     if trashed:
-        names, statements = visible_entities(db, names, trashed, claims=statements), visible_claims(db, statements, trashed)
+        names = visible_entities(db, names, trashed, claims=statements)
+    statements = visible_claims(db, statements, trashed)  # a superseded statement is out even with nothing in the Trash
     graph = builder(names, statements)
     cache[key] = (signature, graph)
     return graph
