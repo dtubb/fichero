@@ -319,7 +319,7 @@ Language and script
   `::TestScriptIsItsOwnFact::test_it_falls_back_and_says_which_rung_answered`. The project rung is
   pinned separately at
   `tests/unit/models/test_project_declared_scripts.py` because it is the only rung that can REFUSE
-  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial.
+  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial. Built (#8321): the project rung is the weakest value for script and direction: a project script that differs from the script of the text's letters yields to the text (`source=detected`, `ltr` for Latin), and a stated reading, segment, document or source value is unchanged. Not built: the project's language still beats a Latin text in `resolve_language`, and import does not yet write the file's stated language, script and direction onto the document. *Test:* `tests/unit/llm/test_project_default_yields_to_the_text_8321.py`.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
