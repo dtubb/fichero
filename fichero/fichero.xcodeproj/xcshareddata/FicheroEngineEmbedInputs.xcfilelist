@@ -646,6 +646,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/run_view.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/defaults-by-answers.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/feast-days.yaml
@@ -654,6 +655,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/glottolog.txt.gz
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/iso15924.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-autonyms.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-scripts.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/pua-sets.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/_frame.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/aramaic.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/de-kurrent.yaml

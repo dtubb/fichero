@@ -983,6 +983,17 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
   characters the ground truth actually uses (MUFI private-use, Newa outside the BMP, polytonic
   combining marks) is refused by the hard constraints with the count said ("cannot write 14 of your
   characters"), before any paid call.
+- `designer.check.script-sanity` [PARTIAL] (#4948) — readers drift out of the page's script, so each line is
+  checked by Unicode script against the scripts the project declares (or detects), and flagged, never
+  corrected: letters outside those scripts (Common and Inherited allowed), mixed scripts inside one word,
+  private-use characters unless the project allows a named set (MUFI for medieval Latin), unassigned code
+  points, controls, U+FFFD and unexpected compatibility or presentation forms. Flags are shown on the line,
+  counted per page and per model, and feed the model test's score as a penalty with its reason. The scripts
+  and the private-use sets are data (ISO 15924, `recipes/seed/pua-sets.txt`).
+  *Built (#4948): the reusable function `recipes/script_sanity.py` (`check_line`, `check_page`, `detect_scripts`,
+  `penalty`), pinned by `fichero-server/tests/unit/recipes/test_script_sanity.py` with Cyrillic lines holding
+  Latin intrusions, Arabic with presentation forms, and Latin with MUFI allowed and not. Left: the recipe's check
+  step that runs it over a project's readings and shows the flags on the line.*
 - `designer.filter.ruling-b-every-local-page-reader` [PARTIAL] (#6052) — every page reader on this Mac
   (Apple's recognition, the MLX vision model, and Tesseract where its card names only the page job) is
   measured and listed on the page-reading step only, never on `read-a-line`; `does_the_step` is the one
