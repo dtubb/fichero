@@ -40,7 +40,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "fichero-bu
 from fichero_builder import target_milestones  # noqa: E402  (#8513: the one reader of milestones.txt)
 
 SPECS_DIR = pathlib.Path("docs/contributor_manual/specs")
-MILESTONE_RE = re.compile(r"Milestone:\s*(\S+)")
+MILESTONE_RE = re.compile(r"Milestone:\**\s*(.+)")  # the whole title to the end of the line: names have spaces ("Security and dependencies")
+NOTE = re.compile(r"\s+\(|;\s|\.\s")  # where a trailing note starts: ` (GitHub #316)`, `; also ...`, `. Companion to ...`
 
 ROOT = pathlib.Path(".")
 PLAN_ROOTS = ("docs", "agents")
@@ -117,7 +118,10 @@ def _approved_specs() -> list[pathlib.Path]:
 
 def _declared_milestone(spec: pathlib.Path) -> str | None:
     m = MILESTONE_RE.search(spec.read_text(encoding="utf-8")[:800])
-    return m.group(1) if m else None
+    if not m:
+        return None
+    name = NOTE.split(m.group(1).strip().strip("*`").strip(), maxsplit=1)[0].strip().rstrip(".").strip("*` ")
+    return name or None
 
 
 def _live_milestones() -> set[str] | None:

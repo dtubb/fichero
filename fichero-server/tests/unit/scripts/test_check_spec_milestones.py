@@ -134,6 +134,21 @@ def test_a_spec_with_no_milestone_or_an_unknown_one_fails_and_a_listed_one_passe
     assert _mod.main() == 0
 
 
+def test_a_multi_word_milestone_is_read_whole_and_a_trailing_note_is_cut(tmp_path, monkeypatch, capsys):
+    """#8514 review: the title runs to the end of the line, so `Security and dependencies` is not read as `Security`."""
+    t = _tree(tmp_path, monkeypatch, targets="area-one\nSecurity and dependencies\n")
+    (t / _SPECS / "sec.md").write_text("# Sec\n\n> Milestone: Security and dependencies\n", encoding="utf-8")
+    assert _mod.main() == 0, _out(capsys)
+    assert _mod._declared_milestone(t / _SPECS / "sec.md") == "Security and dependencies"
+    for line, want in (("> Milestone: area-one (GitHub #316; the notes)", "area-one"), ("> Milestone: area-one. Companion to `x.md`", "area-one"),
+                       ("> **Milestone:** `Security and dependencies`", "Security and dependencies")):
+        (t / _SPECS / "sec.md").write_text(f"# Sec\n\n{line}\n", encoding="utf-8")
+        assert _mod._declared_milestone(t / _SPECS / "sec.md") == want, line
+    assert _mod.main() == 0, _out(capsys)
+    (t / _SPECS / "sec.md").write_text("# Sec\n\n> Milestone: Security\n", encoding="utf-8")
+    assert _mod.main() == 1 and "`Milestone: Security` is not on the target list" in _out(capsys)
+
+
 def test_a_known_spec_without_a_milestone_passes_until_it_declares_one(tmp_path, monkeypatch, capsys):
     t = _tree(tmp_path, monkeypatch, {"no_milestone": ["old.md"]})
     (t / _SPECS / "old.md").write_text("# Old\n", encoding="utf-8")
