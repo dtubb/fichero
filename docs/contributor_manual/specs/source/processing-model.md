@@ -1233,9 +1233,11 @@ The app (`fichero/fichero/`):
   review, never a page failure); the 0.8 page failure of #8187 is unchanged. A marked reading is kept out of the
   agreement between readers (`compare_readings._script_marked`) and out of ties and alignment (the flag rule those
   already follow). A page with no script tag is not checked; a Latin page's reading that is mostly Latin is not marked.
-  Built for the page-level read path only (`vision_base._flag_for_read`); the line reader is not built. The app's
-  `ReadFlag.note` says "Wrong script: ..." for the mark (Swift, `ReadFlagTests`): NOT compiled or run here, because
-  `builder-try` was refused twice (gate machines unreachable). Tests: `fichero-server/tests/unit/llm/test_reading_script_matches_tag_8430.py`,
+  Built for the page-level read path (`vision_base._flag_for_read`) and for each line the line reader reads
+  (`line_reader.line_check`, the line's box carries `script_share`). The app's `ReadFlag.note` says "Wrong script: ..."
+  for the mark (Swift, `ReadFlagTests`): a label, not a badge, and NOT compiled or run here, because `builder-try` was
+  refused (gate machines unreachable). Tests: `fichero-server/tests/unit/llm/test_reading_script_matches_tag_8430.py`,
+  `fichero-server/tests/unit/llm/test_line_reader_script_8430.py`,
   `fichero-server/tests/unit/workflows/test_reading_script_mark_8430.py`.
 
 ### Identify Documents: look before reading (#8459, #8430, #8431; owner: "Clearly we need a recipe that can do this.")

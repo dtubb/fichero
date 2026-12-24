@@ -30,6 +30,8 @@ _FAMILY = {"Latf": "Latn", "Latg": "Latn", "Aran": "Arab", "Syre": "Syrc", "Syrj
 MARK_SHARE = 0.6
 #: The mark's flag kind. A flag of this kind shows the reading and keeps it out of agreement; it never fails the page.
 WRONG_SCRIPT_MARK = "wrong_script"
+#: The key a reading's box carries its share of letters in the page's tagged script under (#8430).
+SCRIPT_SHARE_KEY = "script_share"
 
 
 def _family(code: str) -> str:
@@ -72,6 +74,18 @@ def check_script(text: str, expected: str | None, *, model: str | None = None) -
     return ReadFlag(WRONG_SCRIPT, f"{who} wrote in the {found} script where the {expected} script was expected",
                     {"expected": expected, "found": found, "share": round(n / total, 2),
                      "script_share": round(counts[_family(expected)] / total, 2)})
+
+
+def script_share(text: str, expected: str | None) -> float | None:
+    """The share of the text's letters in the page's tagged script (#8430); None for an untagged page or a text under
+    `MIN_LETTERS` letters, where a share proves nothing."""
+    if not expected:
+        return None
+    counts = _letter_counts(text)
+    total = sum(counts.values())
+    if total < MIN_LETTERS:
+        return None
+    return round(counts[_family(expected)] / total, 2)
 
 
 def script_mark(text: str, expected: str | None, *, model: str | None = None) -> ReadFlag | None:
