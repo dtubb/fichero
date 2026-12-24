@@ -518,12 +518,15 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   members counted as proposed). *Built:* a membership is proposed into a category that exists (a person's
   `basis` required for a tree of people), is in no count until a person accepts it, keeps the source's word; a run's
   or the agent's account only proposes and is refused the decision, and is refused on renaming, moving or retiring a
-  category through `classification.patch`. *Not built:* the labelled method (a rule mapping a source word, a
-  model's "cannot tell"), the refusal of a model on merging a category (there is no merge) and on creating one, the
+  category through `classification.patch`, and refused on creating one (unconditionally; there is no R47 setting yet; the
+  starter-tree import is refused the same way). *Not built:* the labelled method (a rule mapping a source word, a
+  model's "cannot tell"), the refusal of a model on merging a category (there is no merge), the
   project's setting for R47, and the category gate in extraction (no extraction step proposes a membership yet).
   *Test:* fichero-server/tests/unit/models/test_category_proposals.py,
   fichero-server/tests/unit/api/test_taxonomy_actions.py (a run's and an agent's account refused on deciding and on
-  renaming a category; `taxonomy.restore` refused outside undo).
+  renaming a category; `taxonomy.restore` refused outside undo; test_a_model_or_agent_never_creates_a_category and
+  test_a_model_or_agent_never_deletes_a_category), fichero-server/tests/unit/api/test_taxonomy_starter_routes.py
+  (test_a_model_or_agent_never_imports_a_starter_tree).
 - `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
   memberships, each with its state, maker, basis and citation; its card is the fields of its kind and of every
   category it is accepted in, a key declared by two of them shown once with the declaration that won named; a query

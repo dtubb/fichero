@@ -871,7 +871,7 @@ accounts, inventories, a chapel), run through the CLI. Owner rulings: entities, 
 end to end; every model pass proposes and a person accepts (models, not hard-coded rules; no regular expression decides
 a field). Counts below are that project's, as found.
 
-- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[GAP]** (#8357) the entity step and the claim step
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[PARTIAL]** (#8357) the entity step and the claim step
   run on every folder that has a chosen reading, queued as a reviewed pass; a per-folder coverage table shows pages
   read, pages extracted and pages failed with the reason. A step that fails never leaves partial results stored under
   the failed run without saying so: they are marked as from a failed run or taken back. Found: 15 of 263 image pages
@@ -879,6 +879,17 @@ a field). Counts below are that project's, as found.
   label and created_at None) yet stored 27 entities under it; one folder had no reading and no run. *Test (to write):*
   test_extraction_coverage_report.py (a folder of three pages, one failing: the table says 2 extracted, 1 failed and
   why; the failed run's partial rows are marked), through the real route.
+  *Built (names step only):* `extract_entities_only` fails a run that has a failed page (an error is a failed page, named
+  with why, not a stalled one), keeps what the other pages made, and marks each entity that run created
+  `metadata.partial_run = {run_id, error}`; its summary carries `coverage` (per folder: pages selected, read, extracted, failed
+  with why) and `partial` (run id, error, entity ids). Test: tests/unit/workflows/test_names_failed_run_marks_partial_8357.py.
+  Not built: the claim step, the folder-wide run queued as a reviewed pass, the one-action discard of a run's partial
+  entities, and the review and Activity display (the app step).
+
+  **Decisions (2026-12-23, manager):** a failed run keeps its partial results and MARKS them partial (run id and error);
+  review shows them as from a run that did not finish, and a person can discard them in one action; they are never taken
+  back silently. The coverage report lives with the run's record in Activity (the run detail). The reviewed-pass queue is the
+  project's existing review queue (the one the review/correct step reads); no new store.
 - `kg.review.claim-is-a-typed-fact-with-a-quoted-span` — **[GAP]** (#8358) a claim step has a prompt per document kind
   and writes "X bought Y for Z on D": subject and object linked to entities, a verbatim evidence span checked against
   the reading (a span not found in the reading is rejected), a minimum shape (a subject is an entity or a clear noun
