@@ -1,6 +1,7 @@
 """The project default is the weakest value (#8321): a page whose letters are in another script than the
 project's is that script and its direction, detected from the text, and the project's Arabic does not reach it.
 """
+
 from types import SimpleNamespace as Holder
 
 from fichero_server.llm.language_policy import resolve_direction, resolve_script
@@ -14,8 +15,12 @@ def arabic_project() -> Holder:
     """The project's three facts as Set Up states them (`ProjectFacts` holder)."""
     meta = {"source": "user", "status": "known"}
     return Holder(
-        language="Arabic", language_meta=meta, script="Arab", script_meta=meta,
-        direction="rtl", direction_meta=meta,
+        language="Arabic",
+        language_meta=meta,
+        script="Arab",
+        script_meta=meta,
+        direction="rtl",
+        direction_meta=meta,
     )
 
 
@@ -42,4 +47,7 @@ def test_arabic_text_still_takes_the_projects_arabic():
 
 def test_a_page_statement_beats_the_text_and_the_project():
     page = Holder(script="Latn", script_meta={"source": "metadata", "status": "known"})
-    assert resolve_script(document=page, project=arabic_project(), text=ARABIC).language == "Latn"
+    assert (
+        resolve_script(document=page, project=arabic_project(), text=ARABIC).language
+        == "Latn"
+    )
