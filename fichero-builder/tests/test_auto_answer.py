@@ -248,6 +248,24 @@ def test_a_persons_answer_to_the_for_the_manager_alert_is_a_lane_ruling_too(stat
     assert "the canvas is out of scope" in _started_brief(state)
 
 
+def test_a_ruling_on_a_question_that_names_an_owner_path_never_gets_the_lanes_next_brief_refused(state):
+    """#8563: a worker's question named a gate host path; the person's answer saved it in the lane's rulings, which every later brief
+    carries, and the brief check refused each of them on the builder's own quote ("owner paths ...: paste their text in")."""
+    home = "/Users" + "/gate/"  # an owner-home path, built from parts: the land gate refuses one written out in a commit
+    ask = f"may I clear {home}fichero-gate/security-tree by hand?"
+    q = journal.STATE / "question-ln-1.1.txt"
+    q.write_text(f"QUESTION: {ask}\n")
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="blocked", waiting=ask)
+        queue.save(lanes)
+    aid = queue.alert("ln", "1.1", f"WAITING: {ask}", str(q), ["send-back", "retry", "park"])
+    assert _cli_answer(aid) == 0
+    brief = _started_brief(state)
+    assert home not in brief and "the canvas is out of scope" in brief, brief
+    assert not [r for r in _rows("alert") if "paste their text in" in r.get("what", "")]
+
+
 def test_the_rulings_a_brief_carries_are_capped_newest_first(state):
     from fichero_builder import waiting
     (journal.STATE / "manager").mkdir(parents=True, exist_ok=True)

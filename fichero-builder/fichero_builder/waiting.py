@@ -99,10 +99,12 @@ def save_ruling(alert_id: str, text: str, builder: bool = False) -> str:
     return str(f)
 
 
-def rulings_for(lane_id: str) -> str:
+def rulings_for(lane_id: str, step: str = "") -> str:
     """The builder's and the lane's rulings, newest first, at most RULINGS_MAX of them and RULINGS_BYTES; the rest are counted in one
-    last line ('' with none)."""
-    rows = [ln for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file() for ln in f.read_text().splitlines() if ln.strip()]
+    last line ('' with none). An owner path a quoted question names is cut (#8563: the brief check refused every brief on the quote).
+    With `step`, only that step's own rulings (#8563, manager ruling 2026-12-24: a revive note never carries another step's)."""
+    from fichero_builder.brief_tool import OWNER_PATH
+    rows = [OWNER_PATH.sub("<a path outside the jail>", ln) for f in (_ruling_file(lane_id, True), _ruling_file(lane_id, False)) if f.is_file() for ln in f.read_text().splitlines() if ln.strip() and (not step or f" {lane_id} {step}: " in ln)]
     rows = [ln for _k, ln in sorted(enumerate(rows), key=lambda x: (x[1][2:12], x[0]), reverse=True)]  # by the line's date, then saved order
     kept, size = [], 0
     for ln in rows[:RULINGS_MAX]:
