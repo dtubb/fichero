@@ -213,3 +213,26 @@ def test_the_owners_works_tick_reads_the_labels_and_a_residue_keeps_the_issue_op
     review_page.set_item("rel-2026.12.10-7", status="works")
     assert not any(c[:2] == ("issue", "close") for c in gh.calls)
     assert any(c[:3] == ("issue", "comment", "7") and "residue" in c[4] for c in gh.calls)
+
+
+def test_a_release_lists_a_needs_your_test_issue_for_the_owners_tick_which_then_closes_it(repo, monkeypatch):
+    """#8414 review: the owner's `works` tick is the only close of a needs-your-test issue, so the release gives it the review row that
+    tick acts on and a line under "Please check" (still no label, no comment, no close); a second pass leaves it alone."""
+    class Held(GH):
+        def __call__(self, *a):
+            super().__call__(*a)
+            if a[:2] == ("issue", "view"):
+                return 0, "needs-your-test\n" if a[2] == "7" else ""
+            return (0, "Old notes\n") if a[:2] == ("release", "view") else (0, "")
+    gh = Held()
+    release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)
+    assert not [c for c in gh.calls if c[:3] in (("issue", "edit", "7"), ("issue", "comment", "7"), ("issue", "close", "7"))], gh.calls
+    assert "rel-2026.12.10-7" in {i["id"] for i in review_page.load()["items"] if i["status"] == "to-test"}, "the owner's tick has its row"
+    edit = next(c for c in gh.calls if c[:2] == ("release", "edit"))
+    assert "## Please check" in edit[4] and "- #7 fix(a): one" in edit[4]
+    n = len(gh.calls)
+    assert all("already listed" in x for x in release_issues.tag_release(repo, "HEAD", "2026.12.10", gh=gh)) and len(gh.calls) == n
+    monkeypatch.setattr(review_page, "_gh", gh)
+    monkeypatch.setattr(release_issues, "ROOT", repo)
+    review_page.set_item("rel-2026.12.10-7", status="works")
+    assert any(c[:3] == ("issue", "close", "7") for c in gh.calls), "the owner's tick closes it"

@@ -71,7 +71,10 @@ def tag_release(repo, sha: str, version: str, *, gh=None) -> list[str]:
             if rc:  # #8414: an unread label list is never read as no labels
                 raise RuntimeError(f"gh issue view #{n} labels failed: {names[-200:]}")
             if (d := closure.decide(labels=names.split(), why="release", closing="landed" in names.split())).action == "hold":
-                out.append(f"#{n} held: needs-your-test closes only with the owner's tick")  # #8414: never labelled or commented either
+                check.append(f"#{n} {what[0].split(' ', 1)[1]}")  # #8414 review: the owner's works tick, its only close, acts on this row
+                review_page.add(f"rel-{version}-{n}", title=f"#{n} {what[0].split(' ', 1)[1]}", area=spec_of(repo, n), build=version, how=[f"Try: {w.split(' ', 1)[1]}" for w in what],
+                    why=f"landed since {base}; needs your test: closes once you mark it works", issue=str(n), release=version)
+                out.append(f"#{n} held and listed: needs-your-test closes only with the owner's tick")  # #8414: never labelled or commented either
                 continue
             for args in (("issue", "edit", str(n), "--add-label", label),
                          ("issue", "comment", str(n), "--body", f"In dev release {version}: " + "; ".join(what))):
