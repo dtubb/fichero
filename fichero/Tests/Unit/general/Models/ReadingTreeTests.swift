@@ -6,9 +6,9 @@ import Testing
 @MainActor
 struct ReadingTreeTests {
     private func reading(
-        _ id: String, at minute: Double, from: String? = nil, corrects: String? = nil
+        _ id: String, at minute: Double, from: String? = nil, corrects: String? = nil, content: String? = nil
     ) -> InspectorText.Reading {
-        var made = InspectorText.Reading(id: id, kind: "transcription", content: id, maker: "workflow", author: nil,
+        var made = InspectorText.Reading(id: id, kind: "transcription", content: content ?? id, maker: "workflow", author: nil,
                                          guideline: nil, pairId: nil, pairRole: nil)
         made.createdAt = Date(timeIntervalSince1970: minute * 60)
         made.derivedFromId = from
@@ -67,8 +67,7 @@ struct ReadingTreeTests {
 
     /// A machine reading made by a model in a pass (the producer fields the Reader collapses duplicates by).
     private func machine(_ id: String, at minute: Double, text: String, step: String) -> InspectorText.Reading {
-        var made = reading(id, at: minute)
-        made.content = text
+        var made = reading(id, at: minute, content: text)
         made.producerModel = "claude-sonnet-5-5"
         made.producerProvider = "anthropic"
         made.producerStep = step
