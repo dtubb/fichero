@@ -39,6 +39,9 @@ LINES_PER_CALL = 16
 #: of 120 lines is read in calls of at most this many. It keeps a call inside the providers' image limits (the page for
 #: context rides beside the crops) and its answer inside the output ceiling (`TOKENS_PER_LINE` x this + 32 is under 8,192).
 MAX_LINES_PER_CALL = 40
+#: The most pictures one prompt may carry, by model, where a model card states it (#8499); `DEFAULT_IMAGES_PER_CALL` otherwise.
+MODEL_IMAGE_LIMITS: dict[str, int] = {}
+DEFAULT_IMAGES_PER_CALL = 20
 #: Calls one page asks at once. A model this engine serves is bounded again, across every page and
 #: run, by what its memory allows (`llm.model_call_slot`, `local_inference.local_reads_at_once`:
 #: one at a time for a 3B on an 8 GB Mac, #5537); a cloud model keeps these four.
@@ -154,6 +157,20 @@ def lines_per_call(config) -> int:
     return LINES_PER_CALL
 
 
+def images_per_call(model: str | None) -> int:
+    """How many pictures one prompt to `model` may carry: its card's limit, else `DEFAULT_IMAGES_PER_CALL` (#8499)."""
+    return MODEL_IMAGE_LIMITS.get(str(model or ""), DEFAULT_IMAGES_PER_CALL)
+
+
+_IMAGE_LIMIT_400 = re.compile(r"at most (\d+) image", re.IGNORECASE)
+
+
+def named_image_limit(error: BaseException) -> int | None:
+    """The image limit a provider's 400 names ("At most 30 image(s) may be provided in one prompt"), else None."""
+    found = _IMAGE_LIMIT_400.search(str(error))
+    return int(found.group(1)) if found else None
+
+
 def line_call_config(config, n: int):
     """`config` with its output ceiling cut to what n lines' ANSWER can need (`TOKENS_PER_LINE`). A model that must reason
     before it answers gets room for that on top, where every reading call gets it (`reasoning_policy.reading_config`, in
@@ -172,13 +189,14 @@ def cut_short_reading(raw: str) -> str | None:
     return None if _says_null(text) else text or None
 
 
-def request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int) -> list[list[int]]:
+def request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int,
+                   cap: int = MAX_LINES_PER_CALL) -> list[list[int]]:
     """The lines (indices into `found`) each call carries. `granularity` is how the bake-off measured the reader
     (#5722): "lines" one a call, "region" one region a call (a line names its region by `parent_box_index`), "page"
     all in one. None: `per_call` lines a call, as before; the other three are not cut to it, because the reader was
-    measured asking that way. No call carries more than `MAX_LINES_PER_CALL` lines: a longer group is split in order."""
+    measured asking that way. No call carries more than `MAX_LINES_PER_CALL` lines (`cap`, lower where the model's image limit is): a longer group is split in order."""
     groups = _request_groups(found, granularity, per_call)
-    return [g[i:i + MAX_LINES_PER_CALL] for g in groups for i in range(0, len(g), MAX_LINES_PER_CALL)]
+    return [g[i:i + cap] for g in groups for i in range(0, len(g), cap)]
 
 
 def _request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int) -> list[list[int]]:
@@ -306,7 +324,21 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
 
     trailing: list[int] = []  # the size of each batch whose reply ended in null or an empty string and was asked once more (#6305)
 
-    async def batch(indices: list[int]) -> list[str | None]:
+    async def batch(indices: list[int], split: bool = True) -> list[str | None]:
+        """`_batch`; a provider 400 naming an image limit splits the batch to it and asks each part once more (#8499)."""
+        try:
+            return await _batch(indices)
+        except Exception as error:
+            named = named_image_limit(error)
+            size = (named or 0) - (1 if page_uri else 0)
+            if not split or size < 1 or len(indices) <= size:
+                raise
+            logger.warning("line reader %s: the provider takes at most %d images a prompt; %d lines split to %d a call",
+                           config.model, named, len(indices), size)
+            parts = await asyncio.gather(*(batch(indices[i:i + size], split=False) for i in range(0, len(indices), size)))
+            return [r for part in parts for r in part]
+
+    async def _batch(indices: list[int]) -> list[str | None]:
         answer = await ask(indices)
         if answer is not None and len(indices) > 1 and answer[-1] is None:
             # A dropped line padded at the end shifts every answer one line early at the right length, and a plain null is also
@@ -330,7 +362,9 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         return answer or [None]
 
     per_call = 1 if apple else lines_per_call(config)
-    groups = request_groups(found, None if apple else granularity, per_call)
+    # The page picture rides beside a batch's lines: it counts against the model's image limit (#8499).
+    cap = min(MAX_LINES_PER_CALL, max(1, images_per_call(config.model) - (1 if page_uri else 0)))
+    groups = request_groups(found, None if apple else granularity, per_call, cap)
     readings = [r for group in await asyncio.gather(*(batch(g) for g in groups)) for r in group]
     final_empty: set[int] = set()  # Apple Vision lines empty twice, not part of a failed page: final, with a reason
     if apple and vision_empty:
