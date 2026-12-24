@@ -42,19 +42,43 @@ def _run(argv: list[str], stdin: str | None, cwd: str, timeout: int) -> subproce
     return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model, our own paths and the review prompt, no shell, env is the four-key allowlist (#8188)
 
 
+_COPIES: dict[str, str] = {}
+
+
+def read_only_copy(tree: str) -> str:
+    """One copy of the checkout per tree for the whole process, with no `.git` and no write bits (agy has no read-only mode); symlinks
+    stay links. Made on the first Antigravity review, reused by the next, removed by drop_copies()."""
+    if tree not in _COPIES:
+        copy = tempfile.mkdtemp(prefix="agy-review-", dir=os.environ.get("TMPDIR") or None)
+        shutil.copytree(tree, copy, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        for root, dirs, files in os.walk(copy):
+            for n in dirs + files:
+                path = os.path.join(root, n)
+                if not os.path.islink(path):
+                    os.chmod(path, 0o555 if os.path.isdir(path) else 0o444)
+        os.chmod(copy, 0o555)
+        _COPIES[tree] = copy
+    return _COPIES[tree]
+
+
+def drop_copies() -> None:
+    while _COPIES:
+        _, copy = _COPIES.popitem()
+        for root, dirs, _files in os.walk(copy):
+            for n in dirs:
+                os.chmod(os.path.join(root, n), 0o755)
+        os.chmod(copy, 0o755)
+        shutil.rmtree(copy, ignore_errors=True)
+
+
 def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
-    """One review by the Antigravity CLI (`agy --print <prompt> --sandbox`) run in a read-only copy of the checkout without `.git`; stdout is its answer. A non-zero exit, a timeout or
+    """One review by the Antigravity CLI (`agy --print <prompt> --sandbox`) run in a read-only copy (read_only_copy) of the checkout without `.git`; stdout is its answer. A non-zero exit, a timeout or
     an empty answer is a failed run the rotation hands to the next reviewer. One cost row. ponytail: the prompt is an argument, so a
     diff over the OS argument limit fails the run loudly (E2BIG) and the rotation moves on."""
     started = time.time()
     argv = cli_worker.argv("antigravity", model, prompt, cfg)
-    copy = tempfile.mkdtemp(prefix="agy-review-", dir=os.environ.get("TMPDIR") or None)
     try:
-        shutil.copytree(tree, copy, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))  # agy has no read-only mode: it reads a copy with no .git and no write bit
-        for root, dirs, files in os.walk(copy):
-            for n in dirs + files:
-                os.chmod(os.path.join(root, n), 0o555 if os.path.isdir(os.path.join(root, n)) else 0o444, follow_symlinks=False)
-        os.chmod(copy, 0o555)
+        copy = read_only_copy(tree)
         r = _run(argv, None, copy, timeout)
         res = subprocess.CompletedProcess(["agy"], r.returncode, r.stdout, r.stderr)
         if not r.stdout.strip() and not r.returncode:
@@ -63,12 +87,6 @@ def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIM
         res = subprocess.CompletedProcess(["agy"], 124, f"agy timed out after {timeout} s", "")
     except OSError as e:
         res = subprocess.CompletedProcess(["agy"], 127, f"agy could not start: {e}", "")
-    finally:
-        for root, dirs, _ in os.walk(copy):
-            for n in dirs:
-                os.chmod(os.path.join(root, n), 0o755)
-        os.chmod(copy, 0o755)
-        shutil.rmtree(copy, ignore_errors=True)
     journal.append("cost", task=task, model=model, provider="antigravity", plan="subscription", usd=0, calls=1, seconds=int(time.time() - started))
     return res
 

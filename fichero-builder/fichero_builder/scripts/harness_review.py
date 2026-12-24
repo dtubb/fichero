@@ -184,7 +184,7 @@ if (w := subprocess.run([land_tool.GIT, "-C", a.repo, "-c", "core.hooksPath=/dev
                         capture_output=True, text=True)).returncode:  # no repo hook runs as the owner here
     shutil.rmtree(tree, ignore_errors=True)
     sys.exit(f"REFUSED: checkout of {a.head} failed: {w.stderr.strip()[-300:]}")
-planted_names = ("claude.md", "claude.local.md", ".claude") + (("agents.md", "agents.override.md", ".codex") if codex.PROVIDER in (first[0], second and second[0]) else ())
+planted_names = ("claude.md", "claude.local.md", ".claude") + (("agents.md", "agents.override.md", ".codex") if codex.PROVIDER in {c[0] for c in chain} | {second and second[0]} else ())
 for planted in [p for p in Path(tree).rglob("*") if p.name.lower() in planted_names]:
     # instructions a worker could commit, any case, symlink or dir: gone before any read
     shutil.rmtree(planted, ignore_errors=True) if (planted.is_dir() and not planted.is_symlink()) else planted.unlink(missing_ok=True)
@@ -217,6 +217,7 @@ def prompt_for(i: int, gbase: str, gtip: str) -> str:
 def drop_tree():
     subprocess.run([land_tool.GIT, "-C", a.repo, "worktree", "remove", "--force", tree], capture_output=True)
     shutil.rmtree(tree, ignore_errors=True)
+    codex.drop_copies()
 
 
 if a.dry:
