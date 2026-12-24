@@ -121,4 +121,4 @@ def test_the_other_alert_raisers_number_past_the_cap_too(state, monkeypatch):
     check_tool._rung_alert("perf", "perf would be red")
     queue.stray_alert("l", "s3", ["b"])
     all_ids = [r["id"] for r in journal.alert_rows()]
-    assert len(all_ids) == 7 and len(set(all_ids)) == 7, all_ids
+    assert [i.rsplit("-", 1)[1] for i in all_ids] == ["1", "2", "3", "4", "5", "6", "7"], all_ids  # the exact numbers: a count of capped rows repeats 1
