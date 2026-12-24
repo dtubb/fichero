@@ -3052,6 +3052,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   row; a piece passed over is one `piece-waits` row naming the bounced piece and the files; the writer's next done that
   descends from the bounced piece re-takes it. Test
   `fichero-builder/tests/test_loop.py::test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it`.
+  Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
+  which still holds for a builder step. Test
+  `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.
 - `dev-workflows.run.measure` [PARTIAL] (#6116; manager 2026-11-02: a measurement run on a test machine was a hand step) —
   `builder measure --lane <lane> --machine <name> [--sha S] -- <script> [args]`: the lane's commit (default its HEAD) ships its engine
   source and the script (`git archive`, never the worktree) to `<dir>/wt/<sha12>` on the `[machines].<name>` host over ssh, runs
