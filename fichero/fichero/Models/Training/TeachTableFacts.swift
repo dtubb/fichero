@@ -56,7 +56,8 @@ struct TeachTableFacts: Equatable {
         }
         let pages = latest.last?.pages ?? 0
         if let winner = rows.first(where: \.canUse), let offer = winner.offer {
-            headline = offer.words.isEmpty ? "\(winner.model) beat the current model on \(TeachViewFacts.Point.examples(pages))." : offer.words
+            let beat = "\(winner.model) beat the current model on \(TeachViewFacts.Point.examples(pages))."
+            headline = offer.words.isEmpty ? beat : offer.words
         } else if rows.count > 1 {
             headline = "No candidate beat the current model past the noise band on \(TeachViewFacts.Point.examples(pages))."
         } else {
@@ -92,8 +93,8 @@ struct WorstLine: Equatable {
     /// The two texts one above the other with every differing character in square brackets in both, so the marks do not
     /// rest on colour (rule 3 of "How a score is shown"): "the" against "tbe" gives "t[h]e" and "t[b]e".
     var marked: (truth: String, reading: String) {
-        let a = Array(truth), b = Array(reading)
-        let steps = b.difference(from: a)
+        let truthText = Array(truth), readText = Array(reading)
+        let steps = readText.difference(from: truthText)
         var gone = Set<Int>(), added = Set<Int>()
         for step in steps {
             switch step {
@@ -101,7 +102,7 @@ struct WorstLine: Equatable {
             case .insert(let offset, _, _): added.insert(offset)
             }
         }
-        return (Self.bracket(a, gone), Self.bracket(b, added))
+        return (Self.bracket(truthText, gone), Self.bracket(readText, added))
     }
 
     private static func bracket(_ text: [Character], _ marked: Set<Int>) -> String {
