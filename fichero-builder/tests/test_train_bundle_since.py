@@ -63,3 +63,16 @@ def test_a_rerun_timeout_or_an_ssh_cut_at_the_deadline_ends_the_train_as_timeout
         train._held(res, 0.0, row, out, late)
     assert type(e.value) is train.OutOfTime and len(e.value.args) < 3
     assert train._stopped(e.value, [{"key": "a"}], lambda: 5.0).result == "timeout"
+
+
+def test_a_rung_drops_the_remote_scratch_copy_it_shipped_even_when_it_raises(tmp_path, monkeypatch):
+    """#8309: the runner's copy of a rung's tree is removed when the rung ends, red or raising."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    dropped = []
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
+    monkeypatch.setattr(check_tool, "_drop_remote", lambda cfg: dropped.append(cfg))
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1]
+    with pytest.raises(RuntimeError):
+        rung("guards", base)
+    assert len(dropped) == 1
