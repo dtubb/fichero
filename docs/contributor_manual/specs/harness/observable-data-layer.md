@@ -53,7 +53,7 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
   `scripts/check_view_endpoint_access.py` (0 violations, 0 known) and `scripts/check_swift_hand_rolled_urls.py` (no
   literal engine path outside its three baselined WebKit and bookmark sites), both in the `check_*.py` sweep.
   *Tests:* `fichero-server/tests/unit/scripts/test_check_swift_hand_rolled_urls.py`,
-  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`.
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`. Built note (#8071): the endpoint-coverage and undo scans also read `fichero/fichero-core/Sources`; their tests pin it through `scan_rglob`.
 - `observable.wholesale-replacement-only-on-identity-change` — **[OK]** a store replaces its whole published
   collection only when the collection's identity changed: its scope, its query, its sort order, or an explicit
   resync. The allowlist holds these as `by-design` entries (21 at this review), each with a reason naming the axis
