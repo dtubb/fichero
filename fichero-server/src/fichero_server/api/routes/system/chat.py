@@ -139,6 +139,7 @@ class DocumentSource(BaseModel):
     char_start: Optional[int] = None  # the passage a page is opened at
     char_end: Optional[int] = None
     claim_id: Optional[str] = None  # the statement a "statement" source is
+    page_number: Optional[int] = None  # 1-based; set for a page source whose document is a page
 
 
 class ChatRequest(BaseModel):

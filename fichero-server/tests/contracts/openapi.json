@@ -80457,6 +80457,11 @@
             "type": "string",
             "nullable": true,
             "title": "Claim Id"
+          },
+          "page_number": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Page Number"
           }
         },
         "type": "object",
