@@ -4156,7 +4156,7 @@ def _hosted_track(procs: Procs):
     return cand, pick
 
 
-def train_when_due(procs: Procs, chains: dict | None) -> None:
+def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
     procs.swift_canary()
@@ -4302,6 +4302,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         FIRST_TID[0], FIRST_AREA[0] = tid, area
         TRAIN_THREAD[0] = hosted_track.FIRST_THREADS[tid] = threading.Thread(target=run_it, name="merge-train", daemon=True)
         TRAIN_THREAD[0].start()
+    return True  # a train started (#8557: the tick's second call is skipped)
 
 
 INFRA_LAST: dict = {}  # runner -> how many infra results in a row named it; a train that ran on it and proved something clears it
@@ -4505,8 +4506,7 @@ TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the late
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     journal.STATE.mkdir(parents=True, exist_ok=True)
-    t0 = time.monotonic()
-    stacks = journal.STATE / "tick-stack.txt"
+    t0, stacks = time.monotonic(), journal.STATE / "tick-stack.txt"
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
         try:
@@ -4519,17 +4519,16 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
 
 
 def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
-    workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
-    workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
+    workers_n = min(WRITERS[0] or workers_n, LANES_CAP[0] or float("inf"))  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick; local.loop.from-roadmap: the phase's lane count
     busy = False
-    DISK_HELD.clear()
-    PARKED.clear()
+    DISK_HELD.clear(), PARKED.clear()
     _mark("sweeps")
     _safe(tip_tick, procs)
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
     _safe(requeue_stranded_trains)
+    early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
     for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
@@ -4563,7 +4562,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(held_alert)
     _safe(disk_floor_alerts, procs)
     _mark("train")
-    _safe(train_when_due, procs, chains)
+    if early is None and "train_when_due" not in HELPER_FAILS:  # #8557: and after it, unless the early call started a train or raised (one row a tick)
+        _safe(train_when_due, procs, chains)
     _safe(daily_when_due, procs, chains)
     _safe(nightly_when_due, procs, chains)
     _mark("watchdog")
