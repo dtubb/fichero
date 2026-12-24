@@ -270,6 +270,12 @@ def step_image(doc: Any, package: Path, *, longest: int = STEP_LONGEST, fetcher:
     return dest
 
 
+def step_path(doc: Any, library_root: str) -> str:
+    """The file a step reads for a page imported by reference: `step_image` as a string, "" when it could not be fetched."""
+    fetched = step_image(doc, Path(library_root))
+    return str(fetched) if fetched else ""
+
+
 def _evict(root: Path, budget: int | None = None) -> None:
     """Drop the least recently used step images past the budget (a share of free disk, with a floor). ponytail: a
     walk per fetch; keep a running total if the cache ever holds tens of thousands of images."""
