@@ -2384,7 +2384,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
                                           f"{src}/", f"{host}:{_remote_arg(tree)}/"], src, 900, None, as_jail=False)
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
-        return {"_runner_refused": [f"the security tree checkout failed: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
+        return {"_runner_refused": [f"{CHECKOUT_FAILED}: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
@@ -4724,14 +4724,14 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
         missing[runner] = infra
     why = "; ".join(f"{h}: {', '.join(v)}" for h, v in missing.items())
     journal.append("check", state="runner-tools-missing", rung="security", runners=list(missing), detail=why[-600:])
-    down = all(v == ["(unreachable)"] for v in missing.values())
-    _runner_alert(f"no check runner could run the security scan ({why[:300]})" if down else
-                  f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each")
-    reason = "runner down" if down else "no runner has the pinned scanners"
+    reason = "runner down" if all(v == ["(unreachable)"] for v in missing.values()) else "no runner has the pinned scanners" if any(not v[0].startswith(("(unreachable)", CHECKOUT_FAILED)) for v in missing.values()) else CHECKOUT_FAILED  # #8558: a checkout is no scanner
+    _runner_alert({"runner down": f"no check runner could run the security scan ({why[:300]})", CHECKOUT_FAILED: f"no check runner could check out the scan's tree ({why[:300]}): look at that gate's security.git"}.get(
+        reason, f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each"))
     return {**_not_run("security", cfg.security, reason, why, {}, problems), "ok": True, "infra": True}
 
 
 RUNNER_ALERTED: set = set()
+CHECKOUT_FAILED = "the security tree checkout failed"  # #8558: the scan's tree on a runner could not be checked out (ssh connected)
 
 
 def _runner_alert(why: str) -> None:

@@ -128,6 +128,9 @@ it token-efficiently with fabel/opus?
   passes the runner over with its own error, never "unreachable". Tests
   `fichero-builder/tests/test_security_rung.py::test_a_missing_but_locked_security_tree_is_cleared_and_checked_out_again`,
   `fichero-builder/tests/test_security_rung.py::test_a_security_checkout_that_fails_names_its_error_never_unreachable`.
+  With every runner's checkout failed, the security rung's not-run reason and its alert say so and name the git error, never
+  missing scanners (#8558 review). Test
+  `fichero-builder/tests/test_security_runners.py::test_a_security_tree_checkout_that_fails_everywhere_is_its_own_reason_and_alert_never_missing_scanners`.
 - `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per
   tick), and the train ends cancelled with every step waiting again, never red. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.night-order` — **[OK]** between `[check].night_hours` the runners are `[check].night_build_remotes`. A busy runner is not
