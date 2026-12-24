@@ -255,9 +255,21 @@ _DEFAULT_WAIT_TIMEOUT_SECONDS = 300.0  # 5 minutes — overridable with --timeou
 # bounds itself by wall time, but honors this cap when it's been narrowed.
 
 
+def _print_version(value: bool) -> None:
+    if value:
+        from importlib.metadata import version
+
+        typer.echo(version("fichero-cli"))
+        raise typer.Exit()
+
+
 @app.callback()
 def _configure(
     ctx: typer.Context,
+    version: bool = typer.Option(
+        False, "--version", callback=_print_version, is_eager=True,
+        help="Print the installed version and exit (no engine needed).",
+    ),
     library: Optional[str] = typer.Option(
         None,
         "--library",

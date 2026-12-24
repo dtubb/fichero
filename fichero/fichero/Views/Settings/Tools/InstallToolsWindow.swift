@@ -45,6 +45,9 @@ struct InstallToolsWindow: View {
 
     var body: some View {
         Form {
+            if let reason = Self.launcher.reason {
+                Section { Text(reason).font(.callout).foregroundStyle(.red) }
+            }
             Section {
                 Text("The tools run against the Fichero app on this Mac — no separate server to start. Reinstall after moving Fichero.app.")
                     .font(.callout)
@@ -57,6 +60,7 @@ struct InstallToolsWindow: View {
                         cliStatus = status
                         cliPathNote = note
                     } }
+                    .disabled(Self.launcher.reason != nil)
                 }
                 Text("Try `fichero health` or `fichero workflow list` in Terminal.")
                     .font(.caption)
@@ -77,6 +81,7 @@ struct InstallToolsWindow: View {
                             }
                         }
                     }
+                    .disabled(Self.launcher.reason != nil)
                 }
                 if let mcpStatus { statusText(mcpStatus) }
                 if let mcpPathNote { Text(mcpPathNote).font(.caption).textSelection(.enabled) }
@@ -135,20 +140,49 @@ struct InstallToolsWindow: View {
 
     // MARK: - Installation
 
-    private static var launcherBinary: String {
-        Bundle.main.bundlePath
-            + "/Contents/Resources/Fichero Server.app/Contents/MacOS/Fichero Server"
+    /// What the wrappers run in this build (#8356): the embedded server, the Dev Local checkout's Python, or nothing.
+    static let launcher: ToolLauncher = {
+        let checkout = DevLocalEngineLauncher.checkout
+        return ToolLauncher.choose(
+            bundlePath: Bundle.main.bundlePath, checkout: checkout,
+            python: checkout.flatMap(devPython(checkout:)),
+            fileExists: { FileManager.default.isExecutableFile(atPath: $0) }
+        )
+    }()
+
+    /// The Python `start_dev_local_engine.sh` would start the dev engine with.
+    private static func devPython(checkout: String) -> String? {
+        let (status, output) = run("\(checkout)/scripts/start_dev_local_engine.sh", ["--print-python"], stdin: nil)
+        return status == 0 ? output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     }
 
-    private static func script(module: String) -> String {
-        """
-        #!/bin/sh
-        # Installed by Fichero (\(Bundle.main.bundlePath)).
-        # Re-run Fichero ▸ Install Command-Line & MCP Tools… after moving the app.
-        export FICHERO_RUN_MODULE=\(module)
-        exec "\(launcherBinary)" "$@"
+    private static func run(_ executable: String, _ arguments: [String], stdin: String?) -> (Int32, String) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
+        let out = Pipe()
+        process.standardOutput = out
+        process.standardError = out
+        let input = Pipe()
+        process.standardInput = input
+        do { try process.run() } catch { return (127, error.localizedDescription) }
+        if let stdin { input.fileHandleForWriting.write(Data((stdin + "\n").utf8)) }
+        try? input.fileHandleForWriting.close()
+        let deadline = Date().addingTimeInterval(30)
+        while process.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+        if process.isRunning { process.terminate() }
+        let data = out.fileHandleForReading.availableData
+        return (process.isRunning ? 124 : process.terminationStatus, String(decoding: data, as: UTF8.self))
+    }
 
-        """
+    /// Runs the installed wrapper once: `fichero --version`, or the MCP `initialize` handshake. Nil when it works.
+    private static func selfCheck(path: String, module: String) -> String? {
+        if module == "fichero_cli" {
+            let (status, output) = run(path, ["--version"], stdin: nil)
+            return ToolLauncher.cliCheck(status: status, output: output)
+        }
+        let (_, output) = run(path, [], stdin: ToolLauncher.mcpInitializeRequest)
+        return ToolLauncher.mcpCheck(output: output)
     }
 
     /// The folder the save panel opens in: the proposed one, created first when it is missing (a missing folder makes
@@ -186,11 +220,19 @@ struct InstallToolsWindow: View {
                 done(nil, nil)
                 return
             }
+            guard let script = Self.launcher.script(module: module, bundlePath: Bundle.main.bundlePath) else {
+                done("Failed: \(Self.launcher.reason ?? "no launcher")", nil)
+                return
+            }
             do {
-                try Self.script(module: module).write(to: url, atomically: true, encoding: .utf8)
+                try script.write(to: url, atomically: true, encoding: .utf8)
                 try FileManager.default.setAttributes(
                     [.posixPermissions: 0o755], ofItemAtPath: url.path
                 )
+                if let failure = Self.selfCheck(path: url.path, module: module) {
+                    done("Failed: installed \(url.path), but \(failure)", nil)
+                    return
+                }
                 done("Installed \(url.path)", Self.pathNote(installedAt: url, path: Self.commandPath, home: Self.realHome))
             } catch {
                 // The panel granted the write, so a failure here is a real
