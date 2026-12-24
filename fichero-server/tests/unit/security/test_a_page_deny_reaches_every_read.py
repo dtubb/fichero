@@ -123,6 +123,8 @@ APP_LEVEL = {
         "/api/integrations/tinderbox/notes/{external_id}/attributes")},
     "/api/authz/library": "the caller's own ACL snapshot; `target_id` is what it asks about",
     "/api/topics/{topic_id}": "the engine's built-in help text (recipes/seed/topics.yaml); reads no library",
+    "/api/recipes/cards/edit": "`id` is a model card Fichero ships, beside the engine-wide edits file "
+                               "(recipes/cards.py card_edits); reads no library",
 }
 
 
