@@ -3729,6 +3729,35 @@ def test_a_rewritten_moved_on_piece_is_replanted_and_the_next_piece_never_supers
     assert not check_tool.cancel_file(p3["head"]).exists(), "its check runs on"
 
 
+@pytest.mark.parametrize("cursor_state", ["done", "blocked", "checking", "reviewing"])
+def test_a_rewrite_of_the_cursor_piece_re_takes_it_in_every_state_never_the_bounced_piece_behind_it(state, tmp_path, cursor_state):
+    """#8553 review #7: with the cursor piece done or blocked and pieces behind it, done went to pieces.stack, which asked bounced()
+    first: a rewrite of the piece that went on alone (still on top of the bounced piece) re-took the bounced piece, and the cursor
+    piece was never re-taken. The rewrite of the cursor piece is looked for first, in every state."""
+    from fichero_builder import pieces
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    g(wt, "push", "-q", "origin", f"{heads[0]}:integration"), g(wt, "fetch", "-q", "origin")
+    for tree in {x["land_tree"] for x in steps_of("ext")}:
+        g(tree, "fetch", "-q", "origin")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    lane_ = queue.load()[0]
+    assert pieces.go_on(lane_, lane_["steps"][1], queue)["step"] == "batch-3", "piece 3 goes on alone, piece 2 bounced behind it"
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = cursor_state
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert sorted(by) == ["batch-1", "batch-2", "batch-3"], "no new batch"
+    assert by["batch-3"]["state"] == "done" and by["batch-3"]["piece_head"] == rewrite, by["batch-3"]
+    assert "p2" not in g(by["batch-3"]["land_tree"], "ls-tree", "--name-only", by["batch-3"]["head"]).split(), "replanted, without piece 2"
+    assert by["batch-2"]["state"] == "blocked" and by["batch-2"]["head"] == heads[1], "the bounced piece keeps its head"
+
+
 def test_every_landed_pieces_own_land_tree_is_cleaned_up_not_only_land_lane(state, tmp_path):
     """#8553 review #5: each stacked piece adds a `land-<lane>-<n>` worktree; once its piece lands, the clean-up removes it as it does
     `land-<lane>`, so the lane's trees do not grow with every piece."""

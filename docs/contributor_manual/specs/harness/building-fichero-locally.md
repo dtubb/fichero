@@ -3079,6 +3079,10 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   holds the landed rebase of the step's head, never that head; the clean-up removes a tree whose HEAD is on origin when it holds
   the step's head or every commit of it is on origin by patch (#8553 review #5: each stacked piece left its tree for good). Test
   `fichero-builder/tests/test_loop.py::test_every_landed_pieces_own_land_tree_is_cleaned_up_not_only_land_lane`.
+  A rewrite of the cursor piece re-takes it in every state (`done`, `blocked`, `checking`, `reviewing`), looked for before the
+  bounced piece: a piece that went on alone still sits on the bounced piece, and asked first, `bounced()` took the rewrite as that
+  piece's fix (#8553 review #7). Test
+  `fichero-builder/tests/test_loop.py::test_a_rewrite_of_the_cursor_piece_re_takes_it_in_every_state_never_the_bounced_piece_behind_it`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.

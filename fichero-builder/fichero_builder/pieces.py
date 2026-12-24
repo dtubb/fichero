@@ -46,7 +46,9 @@ def retake(s: dict, tree: str, sha: str, base: str) -> str:
 
 def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str, str]], rewrites: Callable[[str, str, str], bool],
           now: float, save: Callable[[], None], base: str) -> tuple[str, dict | None]:
-    """Queue `sha` behind the lane's batch in the ladder: the writer's fix of a bounced piece re-takes that piece; a rewrite of the
+    """Queue `sha` behind the lane's batch in the ladder: a rewrite of the cursor piece re-takes it, whatever its state (#8553 review
+    #7: asked after bounced(), the rewrite of a piece that went on alone re-took the bounced piece it still sits on); the writer's
+    fix of a bounced piece re-takes that piece; a rewrite of the
     newest queued piece takes that piece's place, as does a last step added with no head yet (`builder order` adds its step, then runs
     done); the same head as a step not yet landed is refused; anything else is a new `batch-N` step, `done` at `sha`. (why, the step);
     `save` is called once the step is written."""
@@ -55,8 +57,12 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         return f"cannot read {lane['id']}'s HEAD in {lane['worktree']}", None
     if any(sha in (x.get("head"), x.get("piece_head")) for x in steps[lane["cursor"]:]):
         return f"{lane['id']} already has {sha[:9]} in the ladder or queued behind it", None
-    last = bounced(lane, sha) or (steps[-1] if len(steps) - 1 > lane["cursor"] else None)
-    new = last is None or last["state"] != "blocked" and bool(last.get("head")) and not rewrites(lane["worktree"], last.get("piece_head") or last["head"], sha)
+    cur = steps[lane["cursor"]]
+    if cur.get("head") and rewrites(lane["worktree"], cur.get("piece_head") or cur["head"], sha):
+        last = cur
+    else:
+        last = bounced(lane, sha) or (steps[-1] if len(steps) - 1 > lane["cursor"] else None)
+    new = last is None or last is not cur and last["state"] != "blocked" and bool(last.get("head")) and not rewrites(lane["worktree"], last.get("piece_head") or last["head"], sha)
     if new:
         n = sum(1 for x in steps if x["step"].startswith("batch-")) + 1
         last = {"step": f"batch-{n}", "brief": steps[-1]["brief"], "issues": [], "waits": [], "state": "done", "head": "", "why": "",
@@ -70,7 +76,7 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         if new:
             steps.remove(last)
         return why, None
-    last.update(state="done", land_tree=path, why=f"DONE {sha} (external), queued behind {steps[lane['cursor']]['step']}", entered_at=now)
+    last.update(state="done", land_tree=path, why=f"DONE {sha} (external)" + ("" if last is cur else f", queued behind {cur['step']}"), entered_at=now)
     save()
     return "", last
 
