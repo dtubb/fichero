@@ -877,7 +877,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   above the stamp HEAD commits and every published one, so a failed run's stamp never compounds (the DMG at 44, the file at 46, the
   publish refused). Tests: `fichero-builder/tests/test_nightly.py::test_a_smoke_on_another_machine_clones_the_sha_and_copies_the_built_app_over`,
   `fichero-builder/tests/test_verify_all.py::test_the_nightly_full_verify_never_waits_on_the_lanes_ladder_slots`,
-  `fichero-server/tests/unit/scripts/test_release_guard.py::test_the_next_build_counts_the_committed_stamp_so_a_failed_run_does_not_compound`.
+  `fichero-server/tests/unit/scripts/test_release_guard.py::test_the_next_build_counts_the_committed_stamp_so_a_failed_run_does_not_compound`. Built note (#8511): the same test file also covers the release-notes generator.
 - `local.nightly.preflight` [OK] (#6665; built 2026-11-25) — each of that night's reds is found at the freeze, not hours in. A
   part on the local machine runs with the project venv (scripts/find_project_python.sh from the loop's checkout) first on PATH,
   and the DMG part's plain clone gets a `.venv` link to it (excluded in its `.git/info/exclude`), so the release scripts find a
