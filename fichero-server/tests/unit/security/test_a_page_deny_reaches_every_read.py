@@ -236,7 +236,7 @@ def _url(path: str, ids: dict[str, str]) -> str:
 
 
 @pytest.fixture
-def denied_and_allowed(multiuser_client, app_db, users, db):
+def denied_and_allowed(multiuser_client, app_db, users, db):  # noqa: F811
     """A VIEWER denied one page; the same viewer on another page. Returns (client, headers, denied, allowed)."""
     client, login, library_path = multiuser_client
     _grant_role(app_db, users.editor, library_path, "viewer")
@@ -347,7 +347,7 @@ def test_the_bibtex_download_of_one_document_answers(denied_and_allowed, db):
     assert styled.status_code == 200 and styled.json()["document_id"] == allowed.id
 
 
-def test_every_listing_of_documents_leaves_out_a_denied_one(denied_and_allowed, multiuser_client, app_db, users, db):
+def test_every_listing_of_documents_leaves_out_a_denied_one(denied_and_allowed, multiuser_client, app_db, users, db):  # noqa: F811
     """`GET /api/documents` listed a denied document (#5180 follow-up), and so did every list of
     document rows: roots, a folder's children, a page's ancestors, bookmarks, trash."""
     client, headers, denied, allowed = denied_and_allowed
@@ -421,7 +421,7 @@ def test_the_organize_listings_leave_out_a_denied_page(denied_and_allowed, db):
     assert ([e["item_id"] for e in entries["entries"]], entries["total"], entries["withheld"]) == ([shown.id], 1, 1)
 
 
-def test_a_training_set_preview_leaves_out_a_denied_page(denied_and_allowed, multiuser_client, app_db, users, db):
+def test_a_training_set_preview_leaves_out_a_denied_page(denied_and_allowed, multiuser_client, app_db, users, db):  # noqa: F811
     """WHY: `GET /api/training/set` takes LISTS (`scope_ids`, `held_out_ids`), which the read check never
     sees, and a scope folder expands to its pages. Unfiltered, a viewer denied a page got its name and id
     back in the preview's held-out and missing lists, and a training set built on their say-so would
@@ -445,7 +445,7 @@ def test_a_training_set_preview_leaves_out_a_denied_page(denied_and_allowed, mul
     assert [m["document_id"] for m in body["missing"]] == [allowed.id]   # no teacher pass: missing, still named
 
 
-def test_a_reading_at_scale_over_a_folder_with_a_denied_page_is_refused(multiuser_client, app_db, users, db,
+def test_a_reading_at_scale_over_a_folder_with_a_denied_page_is_refused(multiuser_client, app_db, users, db,  # noqa: F811
                                                                         monkeypatch):
     """WHY (#5475): a reading run SENDS every page under its `scope_ids` to Hugging Face, but the action
     layer checks only the ids the request names. A folder the caller may read can hold a page denied on
