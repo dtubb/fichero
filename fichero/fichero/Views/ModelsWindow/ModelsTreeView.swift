@@ -40,7 +40,11 @@ struct ModelsTreeView: View {
             TableColumn("Fits here", value: \.fits).customizationID("fits")
             TableColumn("") { node in
                 if let model = node.model, let verb = ModelsWindowModel.button(for: model) {
+                    #if os(macOS)
                     Button(verb) { press(verb, [model]) }.buttonStyle(.link).accessibilityIdentifier("models.row.button")
+                    #else
+                    Button(verb) { press(verb, [model]) }.buttonStyle(.borderless).accessibilityIdentifier("models.row.button")
+                    #endif
                 }
             }
             .customizationID("button")
