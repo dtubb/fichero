@@ -367,7 +367,7 @@ tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fich
 [check.guard_inputs]
 check_accessibility = ["fichero/fichero", "scripts"]
 check_action_surface_matrix = ["fichero/fichero", "scripts"]
-check_agents_route_tier_claim = ["AGENTS.md", "fichero-server/src", "scripts"]
+check_agents_route_tier_claim = ["docs/contributor_manual/agents/architecture.md", "fichero-server/src", "scripts"]
 check_ai_model_metadata = ["fichero-server/src", "scripts"]
 check_app_intent_action_coverage = ["fichero-server/src", "fichero/fichero", "scripts"]
 check_appkit_imports = ["fichero/fichero", "scripts"]
