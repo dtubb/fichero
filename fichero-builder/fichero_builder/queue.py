@@ -580,14 +580,14 @@ def tree_check(lane: dict, s: dict, handles: dict, procs: Procs) -> list[str]:
 def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     """One alert per move, not one per step that saw it: a move an open alert already names is a `stray-write-seen` row naming
     this step and that alert. Returns the alert id."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: the same move is not alerted again because its alert is old
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok") and r.get("rule") != "outside-tree-moved"}  # the rule's answer still names the move
     what = "a tree outside the step's own moved: " + "; ".join(moved)
     for r in reversed(rows):
         if r.get("event") == "alert" and r.get("id") not in answered and r.get("moves") == sorted(moved):
             journal.append("queue", lane=lane_id, step=step, state="stray-write-seen", detail=f"the same move as alert {r['id']}: {'; '.join(moved)}"[:300])
             return r["id"]
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"
     journal.append("alert", id=aid, lane=lane_id, step=step, what=what[:300], evidence=str(journal.STATE / "journal.jsonl"), actions=[], moves=sorted(moved))
     _answer_by_rule(aid, what)
@@ -2166,9 +2166,9 @@ RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical 
 def auto_retry_mechanical() -> list[str]:
     """Throughput review 2026-11-24, item 7 (54 plain `retry` answers): an open alert that says "live session" or "DONE with no commit"
     is answered `retry` once per lane and step by the loop itself, with an `auto-retry` row. The second one is a person's."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: alerts and their answers by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    tried = {(r.get("lane"), r.get("step")) for r in rows if r.get("event") == "auto-retry"}
+    tried = {(r.get("lane"), r.get("step")) for r in journal.read_cached(markers=(b'"event": "auto-retry"',)) if r.get("event") == "auto-retry"}
     out = []
     for a in rows:
         if a.get("event") != "alert" or not a.get("id") or a["id"] in answered or not MECHANICAL.search(a.get("what", "")) or "retry" not in a.get("actions", []):
@@ -2187,7 +2187,7 @@ def auto_retry_mechanical() -> list[str]:
 def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
     """Manager defect 2026-11-02: an alert about a superseded head stayed open on the console. Every open alert of this lane and
     step is answered `superseded` (never park: that would act on the live step), so a new head or a passed step clears them."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the step is still closed
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     ids = [r["id"] for r in rows if r.get("event") == "alert" and r.get("lane") == lane_id and r.get("step") == step and r.get("id") and r["id"] not in answered]
     for i in ids:
@@ -2198,7 +2198,7 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
 def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None) -> str:
     """One `alert` row: what failed in a line, where its evidence is, what the manager may answer (dev-workflows.run.loop-alerts).
     `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues."""
-    n = sum(1 for r in journal.rows() if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
@@ -2350,7 +2350,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
     park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row.
     `only` (local.queue.nothing-stays-parked): the step states the caller may act on, judged under the lock; any other is refused."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no row cap: an alert older than the cap of `rows()` is still answerable
     if alert_id == "all" and action == "dismiss":  # owner 2026-11-08: Dismiss All answers every open alert at once
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered))
@@ -2529,7 +2529,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
 def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = None) -> str | None:
     """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for `watchdog.heartbeat_limit`
     (`ticks` measured ticks, 90 s to 10 min) is an alert, once per silence (a later tick row ends it)."""
-    rows = journal.read()
+    rows = journal.read_cached(markers=(b'"event": "loop"', b'"event": "alert'), cap=journal.KEY_CAP)  # #8550: not the whole file
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "loop" and rows[k].get("state") == "tick"), -1)
     age, tick_s, limit = watchdog.heartbeat_limit(rows, tick_s, ticks, now or time.time())
     if age is not None and age <= limit:
@@ -2555,7 +2555,7 @@ def check_stall(now: float | None = None) -> str | None:
     waiting for a busy ladder slot no longer hold the others (marked stale; the gate in tick_lane skips them). The runners' down
     marks are the probe's (count_slots). Returns the new alert's id, or None."""
     t = _now() if now is None else now
-    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'))
+    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'), cap=journal.KEY_CAP)
     ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
     stall = lambda r: r.get("event") == "alert" and r.get("step") == "check-stall"  # noqa: E731
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "queue" and rows[k].get("state") == "checking"), -1)
@@ -3055,7 +3055,7 @@ def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence:
     is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
     cls = start_error_class(tail)
     why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     if same := next((r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in answered and mark in r.get("what", "")), None):
         journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
@@ -3277,7 +3277,7 @@ def velocity_when_due() -> None:
         return
     VELOCITY_AT[0] = _now()
     try:
-        watchdog.velocity_check(load(), journal.read(), TRAIN_SIZE[0], _now(),
+        watchdog.velocity_check(load(), journal.velocity_rows(), TRAIN_SIZE[0], _now(),
                                 alert=lambda why: alert("-", "velocity", why, str(journal.STATE / "journal.jsonl"), ["dismiss"]))
     except Exception:  # noqa: BLE001 - the velocity check never stops the tick
         journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
@@ -4782,7 +4782,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     steps = [s["state"] for x in load() for s in x["steps"]]
     waiting, pile = sum(1 for t in steps if t in CHECK_WAITING), sum(1 for t in steps if t in LAND_WAITING)
     per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
-    spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    spent = watcher.spent_today(journal.cost_rows(), time.strftime("%Y-%m-%d")) if spent is None else spent
     if swap_mb is None:
         swap_mb = budget.swap_mb()
         if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
@@ -4792,7 +4792,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     tight = "" if swap_mb is None else budget.swap_tight(swap_mb, pressure)
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
-    pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',)), TRAIN_SIZE[0] or TRAIN[0].max_steps)
+    pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',), cap=journal.KEY_CAP), TRAIN_SIZE[0] or TRAIN[0].max_steps)
     pile_h = pile / pace if pace else None
     held = bool(pace) and now - PACE_LAST[0] < PACE_HOLD_S  # the pile and room rules wait; the checks, load and swap downs never do
     new, reason = cur, ""
@@ -6627,7 +6627,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             journal.append("queue", lane=lane, step="-", state="question", detail=q[-300:])
         if planned["questions"]:  # the owner places them: ONE alert for the milestone listing every question (not 25)
             what = f"{lane}: {len(planned['questions'])} question(s) to place: " + "; ".join(planned["questions"])
-            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.rows()):
+            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.alert_rows()):
                 alert(lane, "plan", what, str(spec_path), ["park"])
         if not planned["clusters"]:
             _SKIPPED.add(lane)

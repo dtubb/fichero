@@ -959,7 +959,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
 def runner_rows() -> dict:
     """Each runner's latest `runner` row from the journal, its `at` the row's time (the probe writes them; any process reads them)."""
     out = {}
-    for r in journal.read_cached():
+    for r in journal.read_cached(markers=(b'"event": "runner"',), cap=journal.KEY_CAP):  # #8550: the route runs on the tick path: runner rows only, the newest few
         if r.get("event") == "runner" and r.get("runner"):
             out[r["runner"]] = {**r, "at": time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))}
     return out
@@ -2185,7 +2185,7 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     for i, r in enumerate(rows):
         if r.get("event") == "check" and r.get("runner") == host and r.get("state") in _BUILD_RAN:
             start, run = (i + 1, 0) if _BUILD_RAN[r["state"]] else (start, run + 1)
-    already = any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") for r in rows[start:])
+    already = start < len(rows) and any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") and r.get("ts", "") >= rows[start].get("ts", "") for r in journal.alert_rows())  # #8550: an alert since the streak's first row, by marker, no cap
     if run >= BUILD_ENV_RED_ALERT_AFTER and not already:  # a streak already past three (older rows) alerts now, once per streak
         _rung_alert("build-remote", f"the remote {name} on {host} env-red {run} times in a row; last error: {why}")
 
@@ -3475,12 +3475,12 @@ WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
 def _rung_alert(name: str, detail: str) -> None:
     """A rung's alert, in the queue's shape (id, lane `harness`, step `rung-<name>`, what) so the console can answer it (#6589: 69
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the same text is not alerted again
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
         return
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
     if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it

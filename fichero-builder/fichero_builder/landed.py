@@ -175,7 +175,7 @@ def sweep(sh, repo_dir: str, ref: str, grace_h: float, removed: str, live: set[s
         saved = sh(f"mkdir -p {q(removed)} && cd {q(wt)} && {git} add -A && {git} diff --cached --binary HEAD > {q(patch)} && test -f {q(patch)}")
         if saved.returncode:
             why = (saved.stderr or "").strip()[-200:] or f"exit {saved.returncode}"
-            n = sum(1 for x in journal.read() if x.get("event") == "alert") + 1  # the queue's alert row shape (dev-workflows.run.loop-alerts)
+            n = journal.next_alert_number()  # the queue's alert row shape (dev-workflows.run.loop-alerts)
             journal.append("alert", id=f"land-sweep-{n}", lane="land", step="sweep", what=f"{wt} kept: its patch could not be written ({why})"[:300],
                            evidence=wt, actions=[])
             out.append(f"{wt}: kept, no patch ({why})")

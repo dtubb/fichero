@@ -380,6 +380,24 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   loop of lane names whose every step is landed or dropped, with one `queue` row `only-pruned`. Test: owed, in
   `fichero-builder/tests/test_journal_cached.py` (a row before midnight is read after the rotation; the tick row has
   no `lanes`; a finished lane leaves `only`).
+- [PARTIAL] `local.lean.journal-cache-is-bounded` (#8550) — the loop held 4.7 GB after 36 h and the status page 2.2 GB within 25 minutes of a
+  restart, because `journal.read_cached` kept every parsed row of every key for the life of the process. A reader that passes `cap`
+  keeps the newest `cap` rows of its key (never over `HARD_CAP`); with no `cap` (the default) a key keeps every row, so the
+  history readers see all of theirs: `bulk_triage` apply, recheck and undo read only `triage-bulk` and `landed` rows by marker,
+  and `roadmap_rows` reads by time window. Only the loop's tick path and the status page pass a cap; the status page reads `journal.status_rows()` (noise skipped at parse time, a
+  `TAIL_ROWS` window) plus the last 20 `tick` rows for the heartbeat; the tick-path readers (`heartbeat_check`, the velocity check,
+  `run._spent_today` and `_spent_week`) use cached filtered readers (`velocity_rows`, `cost_rows`, `markers`), never the whole-file
+  `journal.read()`. Test: `fichero-builder/tests/test_journal_bounded.py` (`test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders`,
+  `test_a_cap_keeps_the_newest_rows_and_new_bytes_still_parse`, `test_the_rendered_rows_are_in_time_order`,
+  `test_the_tick_path_readers_never_read_the_whole_file`).
+  The Roadmap keeps its full 90 days: `journal.roadmap_rows()` reads only `landed` queue, `eta` and `burn-verdict` rows by a 90-day time window, never the row cap.
+  Test: `test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap`.
+  An old backlog-triage batch is still undone past the caps: `fichero-builder/tests/test_bulk_triage.py::test_undo_reaches_an_old_batch_beyond_the_journal_row_caps`.
+  Alert lookups read by marker, uncapped: the console's open-alert list and `queue.answer` read `journal.alert_rows()` (every `alert` and `alert-answer` row), so an alert older than the caps is still shown and answerable.
+  Test: `test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable`.
+  Every alert reader goes through `alert_rows()`: `queue.answer`, `close_alerts`, `auto_retry_mechanical`, `start_error_block`, `stray_alert` and the `plan` alert's duplicate check, `waiting.save_ruling`, and `check_tool._rung_alert` and the build-remote streak check; `heartbeat_check` and `check_stall` keep their `KEY_CAP` marker reads (their alerts are one per silence).
+  Test: `test_every_alert_reader_sees_an_old_open_alert_past_the_caps`.
+  Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
   non-empty line starts with `BLOCKED:` (the regex in `run.py` is anchored to the final line, not to any line). The
