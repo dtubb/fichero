@@ -44,7 +44,7 @@ import Testing
             ("not-read", "Its card names other scripts, not this one"),
             ("measured", "Measured on this project's pages for this script"),
             ("stated", "Its card states this script (not measured)"),
-            ("unstated", "Its card names no script: unknown for this one"),
+            ("unstated", "Its card names no script: unknown for this one")
         ]
         for (fit, said) in words {
             #expect(ModelFinderCard.scriptFitWords(try Self.card(scriptFit: fit)) == said)
