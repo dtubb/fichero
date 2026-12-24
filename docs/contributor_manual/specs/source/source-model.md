@@ -1316,7 +1316,7 @@ that day). How to read it:
   `segments-bar-and-display.md`, `segment-editor-crud.md`) keeps it for the detail inside one of these steps.
 - The open issues with no step are under "For the owner" and "To the manager" at the end of this file.
 
-### Stage 0 — Risk to data, first (question 34 of the questions list (folded into the specs' Decisions, #8514): #5906 comes first)
+### Stage 0 — Risk to data, first (question 34 of the retired questions list: #5906 comes first)
 
 #### Step 0.1 — Copy into a project leaves its source alone (#5906)
 - Behaviours: `source.copy.source-is-read-only`, `source.copy.copy-into-project-is-not-a-copy-between-projects`

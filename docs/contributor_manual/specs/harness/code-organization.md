@@ -18,7 +18,7 @@
 > superseded** by `AGENTS.md` rule 0 (a move is a hard cutover in one commit, never an alias module).
 >
 > Added 2026-12-06 (owner's ruling of that day: the whole milestone is foundational and sits in tier 1 of
-> the build order (the GitHub Project's milestones; snapshot `milestones.txt`); shared types leave view code for a Swift package first): section H, the Swift core module, with
+> the retired build order; shared types leave view code for a Swift package first): section H, the Swift core module, with
 > Stages 0, 4 and 5 of the build order, and the table "Measured again". Section H is written from the ruling; the manager
 > approved its cut on 2026-12-06 after a Fable review, with its fixes folded in (tools 6.2, three-way pins, hosted
 > tests reach moved types as `public`, compile conditions stay, no double link, two batches in Step 0.2, the hosted-run
@@ -1216,7 +1216,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
 7. Moving the shared types out of view code into a separate Swift package is foundational: it is tier 1 work, so that
    unit tests run with no app host and the check does not wait for a runner with a screen (section H).
-8. The whole milestone is foundational and sits in tier 1 of the build order (the GitHub Project's milestones; snapshot `milestones.txt`), worked in steady small steps
+8. The whole milestone is foundational and sits in tier 1 of the retired build order, worked in steady small steps
    beside the feature lanes ("How a lane works this build order").
 
 Open, for the manager when the cut is approved: whether `@_exported import` is accepted (`code-org.core.one-import-line`

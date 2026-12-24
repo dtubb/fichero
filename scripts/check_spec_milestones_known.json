@@ -108,7 +108,7 @@
   "harness/audited-action-layer.md": 1,
   "harness/builder-mac-app.md": 1,
   "harness/builder-throughput.md": 1,
-  "harness/building-fichero-locally.md": 10,
+  "harness/building-fichero-locally.md": 9,
   "harness/code-organization.md": 1,
   "harness/deterministic-conductor.md": 2,
   "harness/engine-startup-lifecycle.md": 1,

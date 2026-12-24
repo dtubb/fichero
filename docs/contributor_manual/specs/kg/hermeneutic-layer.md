@@ -22,7 +22,7 @@
 > exist); this layer holds what the historian thinks about them.
 >
 > **Reviewed 2026-12-09:** a Build order was added for sections A to C, and the milestone was placed in tier 7 of
-> the build order (the GitHub Project's milestones; snapshot `milestones.txt`) after `concepts-and-terms`. No behaviour changed.
+> the retired build order after `concepts-and-terms`. No behaviour changed.
 >
 > **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
 > things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its

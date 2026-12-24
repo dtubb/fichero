@@ -251,7 +251,7 @@ Issues cited by more than one spec (#6100, #6116, #6166, #6369, #6589, #6600, #6
 - **Spec paths are read by code.** Files outside the specs refer to `harness/dev-workflows.md` (10 files),
   `deterministic-conductor.md` (9), `issues-and-labels.md` (9), `spec-pipeline.md` (4) and the others (1 to 3 each).
   Either keep each old file as a short pointer to this one, or update every reference in the same batch.
-- **the build order (the GitHub Project's milestones; snapshot `milestones.txt`) entry 1** names `dev-workflows` and its spec path; update it in the same batch.
+- **the retired build order entry 1** names `dev-workflows` and its spec path; update it in the same batch.
 - **`builder triage`** reads each spec's `> Milestone:` line; run `builder triage --milestones` as a dry run first and
   report what it would change.
 - **Duplicates** are closed with a link to the survivor, never deleted. Nothing is deleted until the combined spec
@@ -1275,7 +1275,7 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
 
 On 2026-11-20 and 21 the manager ran area reviews by hand: one session read an area's code and specs, measured it, wrote
 a report and spec changes on a branch, and the manager then filed the issues, mapped the `#NEW-n` tags, added the
-milestone to the build order (the GitHub Project's milestones; snapshot `milestones.txt`), gave the spec a Build order and queued its steps. The audit of 2026-11-21 found what a
+milestone to the retired build order, gave the spec a Build order and queued its steps. The audit of 2026-11-21 found what a
 hand does badly: a tag with no number mapped by order, ranked fixes with no issue (four reports: #6863 to #6866), owner
 questions left in the report, and "existing issues that gained evidence" never commented. `builder review` does the
 steps a program can do and leaves the judgement (the review, the owner's answers) where it was. The review rules a
@@ -1311,7 +1311,7 @@ and optionally **Existing issues that gained evidence** (a list: `#N text`). Spe
 - `local.review.every-fix-has-an-issue` [OK] (#6847) — the spec's Build order keeps the steps the review wrote; each
   step heading that a ranked fix cites as `[N.M]` takes `(#N, #M)` of the issues that fix cites. A fix whose step the
   spec lacks, and a step no fix cites, are listed and refuse the approve (a step with no issue is how #6863 to #6866
-  were missed). The approve adds the milestone's line to the build order (the GitHub Project's milestones; snapshot `milestones.txt`) under `## In order` (after `--after
+  were missed). The approve adds the milestone's line to the retired build order under `## In order` (after `--after
   <milestone>`, else last) with its `Spec:` path, or sets the `Spec:` path of the line that is there. Test:
   `fichero-builder/tests/test_review_verb.py`: headings take their numbers; a fix pointing at a missing step refuses; the line is added once.
   Serves: reliable.
@@ -1320,13 +1320,13 @@ and optionally **Existing issues that gained evidence** (a list: `#N text`). Spe
   answered by `ask-owner` (the question goes as a `needs-your-decision` comment on the first filed issue) or `park`;
   a question already alerted is not alerted twice. Test: `fichero-builder/tests/test_review_verb.py` and `fichero-builder/tests/test_alerts_clear.py`: the
   comments on the fake `gh`, the alert rows, `ask-owner` on a lane-less alert. Serves: reliable.
-- `local.review.approve-lands-then-enqueues` [OK] (#6847) — the approve commits the spec and the build order (the GitHub Project's milestones; snapshot `milestones.txt`) in the
+- `local.review.approve-lands-then-enqueues` [OK] (#6847) — the approve commits the spec and `milestones.txt` in the
   review worktree (message from a file; the trailers `Written-By` and `Spec-change`), writes
   `<state>/review-<area>-issue-list.txt` (number, milestone, title of each filed issue) for the landing step to be
   given, and prints the sha: a landing step needs no `gh` in the jail. `builder review approve <area> --enqueue` runs
   after that commit has landed (it is an ancestor of `origin/<[land].branch>`; else refused) and calls `builder
   milestone M --spec FILE --enqueue`. Test: `fichero-builder/tests/test_review_verb.py`: the commit holds only the spec and
-  the build order (the GitHub Project's milestones; snapshot `milestones.txt`); `--enqueue` before the land is refused; after it, the lane has a step. Serves: local.
+  `milestones.txt`; `--enqueue` before the land is refused; after it, the lane has a step. Serves: local.
 - `local.review.tests-touch-nothing-real` [OK] (#6847) — the review tests run on a scratch repo, a scratch state
   directory and a fake `gh` that records its calls and numbers its issues; no test reads the real git config, the
   real journal or the real issues. Test: `fichero-builder/tests/test_review_verb.py` sets `GIT_CONFIG_GLOBAL` and `HOME` to the scratch
@@ -2222,7 +2222,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_milestone_verb.py::test_the_step_label_is_read_first_and_the_title_shape_only_for_an_issue_with_no_step_label`.
 - `dev-workflows.tool.burn` [OK] (built 2026-12-05) — `builder burn add <milestone>` works a milestone's open issues down to zero in a lane
   `burn-<milestone>` (the milestone `(none)` is the lane `burn-unplaced`). It adds the lane to `[loop].only` and queues its first
-  step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of the build order (the GitHub Project's milestones; snapshot `milestones.txt`) say which)
+  step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of the retired build order say which)
   when the milestone has no spec in the builder's format, else `burn-1`. **Continuation:** when a `burn-N` step lands, the loop
   applies its verdicts, queues one coding step `burn-<N>-<issue>` for each `never-done` verdict, then `burn-<N+1>` over the other open
   issues, a batch of at most 10, smallest text first (#8219: was 30, triaged and built in one session, now triaged read-only first); the lane
@@ -2352,7 +2352,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   for `--milestones`), and the mapping applied is printed; a missing kept label is created first, and a missing `spec:` hint is skipped, never made. **needs-spec** (`--specs`) goes on an open issue inside a spec's
   milestone that no spec cites and comes off one a spec cites; ops buckets, grab-bags and issues with no milestone are left
   alone. **Assignees** (`--assignees`): the `gh api user` login on `needs-your-decision` / `needs-your-test` only; every
-  other assignee is removed. **The build order** (`--order`): the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the
+  other assignee is removed. **The build order** (`--order`): `milestones.txt` is the
   owner's; triage reads it and prints a proposed line (one `order-missing` row) for each open milestone with open issues it does not name, never writes it; `builder milestone` with no name takes the first milestone under `## In order`
   that still has open issues and the spec its line names. **Built** 2026-11-01: `fichero_builder/triage.py`. Tests:
   `fichero-builder/tests/test_triage_verb.py::test_labels_are_the_closed_set_priority_and_phase_kept_spec_labels_never_created`,
@@ -3288,7 +3288,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   common, roles, stacks, projects, adapters; the root `agents/` is gone; the guard refuses a prompt with a home path. Test: fichero-builder/tests/test_profiles.py, case test_the_folder_and_no_private_text.
   Built: the folder with `common/common.md`, the empty roles, stacks and projects, the claude-code adapter's `capabilities.md`, and a guard
   for the `[land].boundary` patterns, task ids, shas and dates. Not built: Pi's files move, the deletion of `agents/prompts/`,
-  `agents/skills/` and the root `agents/` (diff bound of Step 1.2; the June 2026 agents roadmap (retired, #8514) is cited by guard scripts), the people-list guard
+  `agents/skills/` and the root `agents/` (diff bound of Step 1.2; the retired June 2026 agents roadmap is cited by guard scripts), the people-list guard
   (no people list exists in the repo).
 - `agent-profiles.prompt.common` [OK] (#6623) — one common
   prompt every worker gets, under 120 lines and project-free: who it is (a headless worker as a separate user in one
@@ -3578,13 +3578,13 @@ after its one retry on another runner, as held: none is sent back. A train whose
 
 #### A. One live source of work (milestones › steps › lanes)
 
-- `builder-console.ordered-work.one-source` [PARTIAL] (#6645) (the order is the build order (the GitHub Project's milestones; snapshot `milestones.txt`), hand-edited
+- `builder-console.ordered-work.one-source` [PARTIAL] (#6645) (the order is the retired build order, hand-edited
   last 2026-11-04, while tonight's lanes were queued by hand around it) — the ordered list of milestones the loop works is
   a record in `<state>/work.json`, written only by verbs: `builder order` (the console's drag, `builder milestone --enqueue`,
   `builder lane`, `queue add`) and `builder triage --order` (appends, never reorders). Every lane names its milestone and
   step; a lane started by hand on issues joins the tree under its issues' milestone (or `unfiled`, shown first, never
   hidden). The list's rows are GitHub milestone titles, so a spec name with no milestone (`dev-workflows` today) is refused
-  with the milestone to make, never dropped. the build order (the GitHub Project's milestones; snapshot `milestones.txt`) becomes a generated copy written at each landing of the
+  with the milestone to make, never dropped. `milestones.txt` becomes a generated copy written at each landing of the
   order, marked as such, never read. Acceptance: `queue add --lane x --issues 6600` puts lane x under `performance-sweep`;
   an order edit from the page is one `order` row and the next tick feeds from it; a name with no milestone is refused by
   name; the page and `builder status --json` show the same order. Test: fichero-builder/tests/test_work_tree.py. Built: `<state>/work.json` holds the order (`work_tree.read_order`, `write_order`); `queue add --issues` writes the lane's `milestone` from its issues (`unfiled` when none is in one, refused when they span two); `builder order` refuses a title with no GitHub milestone by name and writes the record after a successful save; `work_tree.append_order` is the append-only form. Since #8514 the loop's intake, the console and `status --json` read the build order through `fichero_builder.target_milestones` (`milestones.txt`, the snapshot of the GitHub milestones' Build order), not this record. `builder triage --order` reports the open milestones missing from `milestones.txt` and leaves this record alone. Not built: nothing writes `milestones.txt` from GitHub yet; `milestone --enqueue` and `builder lane` do not call `append_order` or write the lane's milestone.
@@ -4888,7 +4888,7 @@ per refusal, check, verdict and land. Findings are counted by hand and start the
 `builder triage` is the one writer of GitHub metadata besides `builder steps` and `builder landed`; a person edits by
 hand only to overrule. It reads three things: the spec files under `docs/contributor_manual/specs/<area>/` (which issues
 each cites, its `> Milestone:` line), `harness.toml [triage.labels]` (old label → kept label or `spec:<stem>` hint; edit
-there, not in code) and the build order (the GitHub Project's milestones; snapshot `milestones.txt`) (the owner's order of milestones; read, proposed
+there, not in code) and `milestones.txt` (the owner's order of milestones; read, proposed
 to, never written). Each flag is one rule of `harness/issues-and-labels.md` and runs alone or with the others, in the
 order labels → specs → milestones → assignees → order; a rerun changes nothing (idempotent), and `--dry` shows the counts
 the write path would produce.
@@ -5167,7 +5167,7 @@ B. **Which work stores ship first.** GitHub public and private share one impleme
 - In `dev-workflows` `run.loop-status`: its page text is replaced by § C; its JSON (`/status.json`) gains `work`, every lane's
   one `state`, `state_since`, `flags` and the labelled numbers, and drops `done: true` on a lane dict.
 - In `dev-workflows` `tool.queue`: the step states are § B's list; `paused` is a lane flag; a finished lane takes the next
-  milestone from the work tree (§ B.3), and the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is no longer read.
+  milestone from the work tree (§ B.3), and `milestones.txt` is no longer read.
 - In `agent-profiles` `console.runs`, `cleanup.after-land`, its § G and Step 2.3: the sibling now names this file; the loop behaviours of § B (stale, moves-on, cleanup) may move into that spec's
   workflow section if the owner prefers one home for the loop.
 - In `harness/issues-and-labels.md`: "read by `builder milestone`, `builder queue` and the loop" now names the work tree.
@@ -5287,7 +5287,7 @@ No other labels. Area labels (what part of the app) are what the milestone alrea
 (`phase:R1`…) are what `step:N.M` says once the spec's build order carries the phases. `spec:<slug>` labels are
 temporary: triage removes each one as it moves the issue into the spec's milestone.
 
-**The order of milestones is a file**, the build order (the GitHub Project's milestones; snapshot `milestones.txt`): one milestone per line, top
+**The order of milestones is a file**, `milestones.txt`: one milestone per line, top
 to bottom, with a one-line reason and the spec path; a `## Parked` section for milestones that are not to be worked (a name or a pattern such as `UX - *`, which owes no spec and is never proposed; test `fichero-builder/tests/test_triage_verb.py::test_a_parked_line_may_name_a_pattern_and_the_milestones_it_matches_owe_no_spec_and_are_not_proposed`);
 `## In order` is ONE list (owner 2026-11-02: the older `## Then` section merged into it); a milestone in neither list is
 not started. The owner orders the whole list, and the console is the way to do it: `builder status`, Milestones, drag or
@@ -6021,7 +6021,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.builder.milestone-brief-names-context-by-path` [OK] (#6589; built 2026-12-07; `builder milestone` refused tier 1 milestone 1:
   "the brief is 182 lines; the cap is 120", so no tier 1 step could be queued) — a milestone step's brief names its context as
   paths with one line each under "Context to read yourself", never pasted text, and the worker opens the files itself: the
-  milestone spec and the step's Build order entry, the master plan's section 7 (the master plan of 2026-11-28 (folded into the specs' Decisions, #8514)), the architecture
+  milestone spec and the step's Build order entry, the master plan's section 7 (the retired master plan of 2026-11-28), the architecture
   rules (`docs/contributor_manual/architecture/`), the commits on the repo's HEAD that name the step's issues (at most 10, `#N`), and the
   sibling steps of the milestone planned in the same batch or in `queue.json` queued or in a train, so workers do not collide. A path
   the checkout lacks is left out. The 120-line cap stays for the brief text; a cluster still over it is split by issue as before, and
@@ -7271,7 +7271,7 @@ is built.
 ## Builder speed plan (owner, 2026-12-18)
 
 The owner said "Spec it" on 2026-12-18 about that day's builder-speed directions, and asked how the builder gets to
-7 landings an hour. The why and the order are in the master plan of 2026-11-28 (folded into the specs' Decisions, #8514), section 1.0a. **The
+7 landings an hour. The why and the order are in the retired master plan of 2026-11-28, section 1.0a. **The
 target is 7 landings an hour, sustained.** These lines add to the train and throughput lines and repeat none of them:
 
 - Written by the GitHub agent's step of the same day, and cited here, not restated:
@@ -9006,7 +9006,7 @@ nothing; 2.x make the page say it; 3.x compare; 4.3 is held.
 - Tests: fichero-builder/tests/test_store (new), fichero-builder/tests/test_work_store (new)
 - Size: M
 
-##### Step 1.3 — the work tree in the store: milestones › steps › lanes; the order is a record; the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is generated
+##### Step 1.3 — the work tree in the store: milestones › steps › lanes; the order is a record; `milestones.txt` is generated
 - Behaviours: `builder-console.ordered-work.one-source`, `builder-console.work.counts-are-live`
 - Tests: fichero-builder/tests/test_work_tree (new)
 - Size: M
@@ -9559,7 +9559,7 @@ Every behaviour names its test above, written in its step; each `security.*` and
 - 2026-11-28 owner: q.15 May the builder close "already fixed", "duplicate" and "obsolete" issues in bulk, each with a reason row and a 10 per cent review? Answer: yes, apply directly (no read-only first pass). Each close has a reason comment with evidence, plus the 10% second-model review. An issue with a residue is retitled and kept. (moved from the questions list, #8514)
 - 2026-11-28 owner: q.16 Merge to 13 milestones (11.2), in two stages? Answer: yes, in two stages. (moved from the questions list, #8514)
 - 2026-11-28 owner: q.17 Stop filing a spec's steps as issues until its phase starts? Answer: no. Keep filing a spec's issues as soon as the spec lands, so it is visible what is coming. (moved from the questions list, #8514)
-- 2026-11-28 owner: q.central central Answer: yes, all of it. AGENTS.md names this plan as the master order; the builder reads the roadmap data (folded into the specs, #8514) and the questions list (folded into the specs' Decisions, #8514), with a console page and live ETA. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.central Answer: yes, all of it. AGENTS.md names this plan as the master order; the builder reads the retired roadmap data and the retired questions list, with a console page and live ETA. (moved from the questions list, #8514)
 - 2026-11-30 owner: Bottom-up, one tier finished before the next: specs are finished from the bottom of the app up and only the foundation lanes get work until their specs are done and milestones closed. A tier is finished when every line is [OK], the spec is APPROVED and each line has a test; the other areas' lanes are held. (moved from the master plan of 2026-11-28, §header, #8514)
 - 2026-12-01 owner: A milestone is finished when every line of its specs is [OK] with a test, each spec is APPROVED and its GitHub milestone is closed; only then does the next one get lanes. (moved from the master plan of 2026-11-28, §1.0, #8514)
 - 2026-12-19 owner: Release 1.0 does not matter; the work goes on steadily. No step is tied to a release, and the plan quotes when the spec lines end, not a release date. (moved from the master plan of 2026-11-28, §0.3 (5), #8514)
@@ -9567,7 +9567,7 @@ Every behaviour names its test above, written in its step; each `security.*` and
 - 2026-12-08 owner: The five milestones of section 1.0 are each finished before the next gets lanes, with one exception: the runner (2) is worked beside the source model (1) and the rest of tier 1 from 2026-12-08, because Alpha 1 is the runner's and Activity's work. (moved from the master plan of 2026-11-28, §7, #8514)
 - 2026-11-28 owner: ETA and history view is the first builder step (the owner asked for it): per milestone, phase and the whole 1.0 set, remaining divided by net closes a day over trailing 7 and 14 day windows, bootstrapped, shown as a range (20th, 50th, 80th percentile dates), never one date; when the net rate is zero or negative it says 'not converging: N opened, M closed a day'. Shown as a Roadmap page, one line in the 15-minute status text, and builder eta --json. (moved from the master plan of 2026-11-28, §10, #8514)
 - undated: How a spec moves: DRAFT (written, reviewed against the code), reviewed by the maintainer, APPROVED with a filled test matrix, built and tested against it, issues closed as each behaviour turns OK, the reference manual updated (docs/reference_manual) and the user manual through onboarding. (moved from the master plan of 2026-11-28, §16, #8514)
-- 2026-12-03 owner: One source per fact: the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the only order of milestones; the reasons for the order are the master plan's section 7; phases, dates, releases and lane counts are the roadmap data (folded into the specs, #8514)'s; the owner's rulings on issues are the questions list (folded into the specs' Decisions, #8514)'s answers. (moved from the old build order, §Header, #8514)
+- 2026-12-03 owner: One source per fact: the retired build order is the only order of milestones; the reasons for the order are the master plan's section 7; phases, dates, releases and lane counts are the retired roadmap data's; the owner's rulings on issues are the retired questions list's answers. (moved from the old build order, §Header, #8514)
 - 2026-12-01 manager: Ordered for the owner as seven tiers, one finished before the next, then the standing tracks beside every tier; within a tier the milestones go fewest open [GAP] and [BROKEN] first. The owner orders the whole list by dragging it in the console. (moved from the old build order, §Header, #8514)
 - undated manager: Next release (98 issues) and cand 16 (18) are parked: grab-bags, not specs; triage files each issue into its spec's milestone and these close. (moved from the old build order, §Parked, #8514)
 - undated manager: Bugs - *, Performance - *, Lint - Structural Debt - * are parked ops buckets worked by bug and priority, never as a lane; the three engine ones are in track engine-bugs. (moved from the old build order, §Parked, #8514)
@@ -9576,4 +9576,4 @@ Every behaviour names its test above, written in its step; each `security.*` and
 
 ## Open questions
 
-- q.53 the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the only milestone order, and the roadmap data (folded into the specs, #8514)'s phases were cut before it was ordered. Phase 5 holds three tier 1 milestones (observable-data-layer, transport-http-uds, audited-action-layer), phase 2 holds engine-startup-lifecycle, phase 4 holds importer and undo-trash-rollback; the tier 6 knowledge-graph milestones are in after-1.0 while tier 7 (sharing, search, export, the shell) is in phases 2 to 5; test-environment-contract (track builder-speed) is in phase 5. Are the phases re-cut along the tiers, which changes what each release holds and when, or does a phase stay the list of milestones a release needs, worked in the build order (the GitHub Project's milestones; snapshot `milestones.txt`)'s order? Recommended: The worker's lean, not a ruling: a phase stays the list a release needs, and the loop takes milestones in the build order (the GitHub Project's milestones; snapshot `milestones.txt`)'s order whatever their phase. Re-cutting cannot keep both the tier order and the 1.0 scope: tier 6 is outside 1.0 and comes before tier 7, which is inside it. (asked in the questions list; moved #8514)
+- q.53 the retired build order is the only milestone order, and the retired roadmap data's phases were cut before it was ordered. Phase 5 holds three tier 1 milestones (observable-data-layer, transport-http-uds, audited-action-layer), phase 2 holds engine-startup-lifecycle, phase 4 holds importer and undo-trash-rollback; the tier 6 knowledge-graph milestones are in after-1.0 while tier 7 (sharing, search, export, the shell) is in phases 2 to 5; test-environment-contract (track builder-speed) is in phase 5. Are the phases re-cut along the tiers, which changes what each release holds and when, or does a phase stay the list of milestones a release needs, worked in the retired build order's order? Recommended: The worker's lean, not a ruling: a phase stays the list a release needs, and the loop takes milestones in the retired build order's order whatever their phase. Re-cutting cannot keep both the tier order and the 1.0 scope: tier 6 is outside 1.0 and comes before tier 7, which is inside it. (asked in the questions list; moved #8514)

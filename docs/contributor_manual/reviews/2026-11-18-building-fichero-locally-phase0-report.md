@@ -21,7 +21,7 @@ Branch `harness-phase0-2026-11-18` on top of `origin/integration` `b56999b271`:
    `deterministic-conductor` (the 12 this spec still wants; the rest stays as history), `spec-pipeline` (18: the check rules and two triaged
    issues; the rest history), `dev-orchestration-harness` and `builder-mac-app` (pointers; their behaviours stay as history under their ids).
    Nothing deleted, no id renamed, no id defined in two files. Citations that named tests which do not exist became owed tests (debt
-   251/28 to 224/26). Repointed in the same commits: the build order (the GitHub Project's milestones; snapshot `milestones.txt`) entry 1, the Builder README, the docs nav, `test_dev_workflows_spec.py`,
+   251/28 to 224/26). Repointed in the same commits: the retired build order entry 1, the Builder README, the docs nav, `test_dev_workflows_spec.py`,
    the `spec_pipeline` baseline. The history files carry `> Milestone: Builder` so `builder triage` never recreates a closed milestone.
 3. Sixteen `local.*` behaviours that repeated an existing id were cut (review § 5); the survivors carry the new sentences. The Build order is
    nine stages and 28 `#### Step N.M` headings `builder steps` can file. The dev-workflows Behaviour tests table gained its 35 missing rows.

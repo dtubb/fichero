@@ -53,8 +53,8 @@ Each has a recommended answer; the specs are written to the recommendation and c
 10. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **One window each, per app or per project?** Recommended: Models & Providers and Recipes one per app (what they list
     is the person's, not a project's; a This Project section follows the front project); Training one per project.
     *Revised 2026-12-10 (owner, paraphrased): there is no Training window; teaching a step is drawn in Recipes.*
-11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in the build order (the GitHub Project's milestones; snapshot `milestones.txt`). **Order and milestone.** Recommended: Models & Providers first (its lane is running), then Recipes as a new milestone
-    `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the
+11. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation; the manager places the line in the retired build order. **Order and milestone.** Recommended: Models & Providers first (its lane is running), then Recipes as a new milestone
+    `recipes-window` placed beside `workflows`, then Training after its engine stage. The line in the retired build order is the
     owner's to place. *Revised 2026-12-10: `training-window` is no milestone of its own; its lines are built by
     `recipes-window`.*
 

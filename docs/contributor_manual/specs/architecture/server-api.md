@@ -220,7 +220,7 @@ entries.
 
 Not here: the removal batches (`architecture/one-path.md`), the server code moves (`harness/code-organization.md`),
 tasks into jobs as built (`ui/activity-pane.md`), and the specs the review found missing (each has its own line in
-the build order (the GitHub Project's milestones; snapshot `milestones.txt`)). A step that changes a route edits the specs that name it in the same step.
+the retired build order). A step that changes a route edits the specs that name it in the same step.
 
 ### Stage 1 — The guard holds the classes
 

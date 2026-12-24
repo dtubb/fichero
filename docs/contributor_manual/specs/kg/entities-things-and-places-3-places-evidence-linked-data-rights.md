@@ -1380,13 +1380,13 @@ spec's lane corrects them; nothing here re-specifies split or the enrich sheet.
 Each is a contradiction or a gap found while putting the specs together, or by the independent review of
 2026-12-15, with why it matters and the fix. Each says whether it is ruled or is still a question at the end.
 
-1. **Three statements of when the knowledge graph is built.** the roadmap data (folded into the specs, #8514)'s phase list put every knowledge
+1. **Three statements of when the knowledge graph is built.** the retired roadmap data's phase list put every knowledge
    milestone after 1.0; its own summary of 1.0 said the knowledge graph ships as a Beta in 1.0; #7819 rules it is
-   worked on now, for Alpha. *Fixed and ruled (R1, R22):* the roadmap data (folded into the specs, #8514) has a phase `knowledge` beside the Alpha
-   phases with two lanes, and the build order (the GitHub Project's milestones; snapshot `milestones.txt`) says tier 6 is worked beside tiers 1 to 5. **Still
-   contradicting:** the master plan of 2026-11-28 (folded into the specs' Decisions, #8514) says the knowledge graph is "after 1.0, from June" and
+   worked on now, for Alpha. *Fixed and ruled (R1, R22):* the retired roadmap data has a phase `knowledge` beside the Alpha
+   phases with two lanes, and the retired build order says tier 6 is worked beside tiers 1 to 5. **Still
+   contradicting:** the retired master plan of 2026-11-28 says the knowledge graph is "after 1.0, from June" and
    "explicitly not in 1.0", and that Alpha 1 "stays on 20 December". This pass adds a dated pointer at its head;
-   the plan's own text is the manager's to revise. the roadmap data (folded into the specs, #8514)'s `rotate:` listed two knowledge lanes from
+   the plan's own text is the manager's to revise. the retired roadmap data's `rotate:` listed two knowledge lanes from
    when they had one rotating slot; *done (R38):* they leave it, having two lanes of their own.
 2. **One list of kinds is built by four steps in four specs.** `kg/people-and-lives.md` Step 1.2 (#7002) builds
    the closed list with five kinds; its Step 6.1 (not filed) adds the other six and makes kind a set;

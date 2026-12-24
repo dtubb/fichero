@@ -175,7 +175,7 @@ Each has a recommendation; nothing above is built on an answer not yet given.
 4. **How different the second model must be.** *Recommended:* a different family where the library allows a cloud
    model; in a local-only library two different local models, and the row says both were local. Or does a
    local-only library skip agreement and the critic and send more to the person?
-5. **When.** The master plan puts the Research window in the Alpha; `the build order (the GitHub Project's milestones; snapshot `milestones.txt`):366` and `:379` put
+5. **When.** The master plan puts the Research window in the Alpha; the retired build order's lines 366 and 379 put
    `research-operations` after 1.0, and the findings steps need it. Pull steps 1 to 15 of the order below into the
    Alpha, or keep the Alpha to the window and finding sources?
 6. **A person's own agent and the person's stops.** *Recommended:* a stop called from a script asks in the app and

@@ -335,7 +335,7 @@ The worker that wrote this list has no GitHub access; these are for the manager 
 
 ## Build order
 
-The milestone holds three kinds of work, in the risk order the build order (the GitHub Project's milestones; snapshot `milestones.txt`) gives the track: the open security
+The milestone holds three kinds of work, in the risk order the retired build order gives the track: the open security
 issues filed before this spec, each placed by the build order of the spec that owns its line ("Security build order"
 above lists them; there is no Stage 0 here), this spec's own behaviours (Stages 1 to 5), and the dependency
 behaviours of `harness/dependencies.md` (Stages 6 and 8) with the scanner baselines between them (Stage 7). The

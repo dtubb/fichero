@@ -3,7 +3,7 @@
 > Scope: the specs under harness/, compute/, transport/, testing/, export/, ai/, release/ and docs/, and the milestones
 > Builder, workflows, workflow-node-config, recipe-designer, remote-compute, export-pipeline,
 > historical-text-normalization, ui-testing-strategy, ui-test-harness, release-and-versioning, test-environment-contract,
-> Next release, cand 16 and code-organization. The milestone-audit lane merges the lines below into the build order (the GitHub Project's milestones; snapshot `milestones.txt`).
+> Next release, cand 16 and code-organization. The milestone-audit lane merges the lines below into the retired build order.
 > Read from the exported milestone and issue lists of 2026-12-03 and the code on `integration`. The builder queue's lanes
 > are not in the exported data, so every row below says "no lane known" unless the build order names one.
 
@@ -27,7 +27,7 @@ Counts are the `[GAP]` and `[BROKEN]` bullets of the named files on 2026-12-03 (
 
 ## Milestones in this lane's scope
 
-| Milestone | Open/closed | the build order (the GitHub Project's milestones; snapshot `milestones.txt`) | Spec | Lane | Decision |
+| Milestone | Open/closed | the retired build order | Spec | Lane | Decision |
 |---|---|---|---|---|---|
 | Builder | 94/78 | standing, line 50 | harness/building-fichero-locally.md (builder format) | builder-speed track | stays |
 | test-environment-contract | 27/11 | standing, line 49 | testing/test-environment-contract.md (no Build order) | builder-speed track | convert |
@@ -50,7 +50,7 @@ Counts are the `[GAP]` and `[BROKEN]` bullets of the named files on 2026-12-03 (
 | cand 16 | 12/11 | parked | none | none | retire: each issue to its owning milestone, then close |
 | github-hygiene | 0/0 | not in it | none (AGENTS.md and the template) | none | retire: Builder § E0 owns it; close with that comment |
 
-## Spec decisions (the specs in scope that the build order (the GitHub Project's milestones; snapshot `milestones.txt`) does not name)
+## Spec decisions (the specs in scope that the retired build order does not name)
 
 | Spec | Decision |
 |---|---|

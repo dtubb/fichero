@@ -9,7 +9,7 @@
 > `kg/entities-things-and-places.md`, section "Behaviours: places", when part 3 of that spec lands; until then they are
 > defined here, with the four additions of that move already in.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of the spec plan, the master plan of 2026-11-28 (folded into the specs' Decisions, #8514) section 16.
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 4 of the spec plan, the retired master plan of 2026-11-28 section 16.
 > Builds on `kg-enrichment.md` (authority links, geocoding, the imported-versus-extracted layers),
 > `kg-tables.md` (merge), `kg-readable-representation.md` (resolution that avoids bad merges),
 > `../source/maps-and-georeference.md`, and the code in `knowledge/places.py` (a place's geometries

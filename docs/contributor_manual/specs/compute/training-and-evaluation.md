@@ -425,7 +425,7 @@ its acceptance test. The rules it rests on are the `training.ab.*` and `training
 look of the Set Up stage page is `designer.compare.*` (`source/recipe-designer.md`); the kinds of reader that take
 part are `readers.kinds.*` (`source/readers.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
 section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/readers.md`, in tier 4 of
-the build order (the GitHub Project's milestones; snapshot `milestones.txt`). The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
+the retired build order. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
 candidates for one step's tool.
 
 **The flow, the same wherever it starts.**
