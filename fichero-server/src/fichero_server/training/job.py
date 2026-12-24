@@ -91,9 +91,10 @@ def _within_the_cap(db: Any, price: float | None, timeout: str, what: str = "tra
     from fichero_server.recipes.project import read_project_setup
     from fichero_server.recipes.train_offers import _hours, spend_this_month
 
-    cap = spend_cap(read_project_setup(Path(db.path).parent)["answers"])
+    answers = read_project_setup(Path(db.path).parent)["answers"]
+    cap = spend_cap(answers)
     if cap <= 0:
-        said = (read_project_setup(Path(db.path).parent)["answers"] or {}).get("hf_spend_cap_usd")
+        said = (answers or {}).get("hf_spend_cap_usd")
         was = "No Hugging Face spend cap is set for this project (no cap set)" if said is None else \
             "This project's Hugging Face spend cap is $0"
         raise OverTheCap(f"{was}, so {what} there is refused: set a cap above $0 in Set Up first "
