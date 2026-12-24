@@ -69,7 +69,10 @@ def undo_sources(paths) -> list[Path]:
     )
 
 
-SWIFT_SOURCES = list(scan_rglob(ROOT.joinpath("fichero", "fichero"), "*.swift"))
+SWIFT_SOURCES = [
+    *scan_rglob(ROOT.joinpath("fichero", "fichero"), "*.swift"),
+    *scan_rglob(ROOT.joinpath("fichero", "fichero-core", "Sources"), "*.swift"),
+]
 UNDO_SOURCES = undo_sources(SWIFT_SOURCES)
 
 # `undo.one-path` (#5109): a step reaches an UndoManager through one file. `UndoableChange` and

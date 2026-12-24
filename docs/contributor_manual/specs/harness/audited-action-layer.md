@@ -293,7 +293,7 @@ Earlier documents, now folded in or kept as the manual:
   write: the guard refuses a baseline entry with the generic reason.
   Built: of 548 baseline entries, 263 carry the generic reason (279 before); sixteen were given a
   decided reason read from their handler, and two tests hold the count to a ceiling that may only be
-  lowered and each decided reason to the registry
+  lowered and each decided reason to the registry. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`.
   (`test_the_generic_reason_may_only_fall`,
   `test_each_decided_gap_says_what_it_is_and_names_a_true_action`). Not built: the refusal inside
   `scripts/check_undo_coverage.py`, a pinned check whose edit is the maintainer's, and a decided
