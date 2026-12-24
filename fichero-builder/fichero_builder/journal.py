@@ -72,17 +72,55 @@ def rows() -> list[dict]:
     the loop parsed the whole 362 MB journal three to five times a tick, 2 to 4 s each, for an alert's number, the watchdog and a
     lane's median). For a reader of alerts, queue, activity, train or landed rows; one that needs a runner or a tick row calls
     read() or read_cached(markers=...). The rows are shared, not to be changed."""
-    return read_cached(skip=NOISE)
+    return read_cached(skip=NOISE, cap=ROWS_CAP)
 
 
-def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = (), skip: tuple = ()) -> list[dict]:
+HARD_CAP = 300_000  # #8550: no key ever holds more rows than this, whatever its caller asks
+ROWS_CAP = 100_000  # the loop's `rows()` keeps the newest this many rows that are not noise
+TAIL_ROWS = 40_000  # the status page renders from the newest this many
+KEY_CAP = 20_000  # a reader of a few events (heartbeat, trains, checks) keeps this many of them
+
+
+def cached_rows() -> int:
+    """How many parsed rows the process holds across every key (#8550)."""
+    with _CACHED_LOCK:
+        return sum(len(c[2]) for c in _CACHED.values())
+
+
+def status_rows() -> list[dict]:
+    """The status page's rows: the tail window of the journal without its noise, never the whole journal (#8550)."""
+    return read_cached(skip=NOISE, cap=ROWS_CAP, limit=TAIL_ROWS)
+
+
+def ticks(n: int = 20) -> list[dict]:
+    """The last `n` loop `tick` rows (the heartbeat), which `rows()` and `status_rows()` leave out as noise."""
+    return read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=n)
+
+
+def velocity_rows() -> list[dict]:
+    """The rows `watchdog.velocity` reads, in time order, from two small caches: every event but `runner` (30 h of landings), and the newest
+    `runner` rows (an hour of them). The whole-file `read()` costs seconds at 500 MB (#8550)."""
+    import heapq
+    other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"'), cap=ROWS_CAP)
+    return list(heapq.merge(other, read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP), key=lambda r: r.get("ts", "")))
+
+
+def cost_rows() -> list[dict]:
+    """The `cost` rows (spend today and this week), cached and capped."""
+    return read_cached(markers=(b'"event": "cost"',), cap=ROWS_CAP)
+
+
+def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = (), skip: tuple = (), cap: int = HARD_CAP,
+                limit: int | None = None) -> list[dict]:
     """The journal's rows, parsing only the bytes appended since the last call (2026-11-28: the console parsed a 102 MB journal,
     1.7 s, on every request, and its pages stayed on "loading"). A new file at the path (rotated, replaced) or a shorter one is read
     again from the start; a line not yet ended is left for the next call; a line that does not parse is skipped. `keep` filters the
     rows kept (one filter per path and `markers`). `markers`: byte strings; a line holding none of them is skipped before it is parsed
     (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. `skip`: byte
     strings; a line holding one of them is skipped before it is parsed (one cache per path, `markers` and `skip`). A new list each
-    call; the rows are shared, not to be changed."""
+    call; the rows are shared, not to be changed. `cap` (never over HARD_CAP): the cache keeps the newest this many rows of the key (#8550: it
+    used to keep every row of every key for the life of the process, 4.7 GB after 36 h); `limit`: the list returned is its newest rows only."""
+    cap = min(cap, HARD_CAP)
     p = Path(p or path())
     ck = str(p) + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
     drop = re.compile(b"|".join(re.escape(m) for m in skip)) if skip else None
@@ -111,7 +149,9 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
                             c[2].append(r)
                 c[1] += end
                 c[3] = head
-        return list(c[2])
+            if len(c[2]) > cap:
+                del c[2][: len(c[2]) - cap]
+        return list(c[2] if limit is None else c[2][-limit:])
 
 
 DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before a hosted verdict is authoritative

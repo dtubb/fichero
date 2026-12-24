@@ -1,0 +1,80 @@
+"""#8550: the loop and the status page held 4.7 GB after 36 h: `read_cached` kept every row of every key for the life of the process."""
+from __future__ import annotations
+
+import json
+import time
+
+import pytest
+
+from fichero_builder import console, journal, queue, run, watchdog
+
+
+def _fixture(tmp_path, n: int) -> None:
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    kinds = ({"event": "runner", "runner": "a", "load": 1, "cores": 4, "reachable": True}, {"event": "slots", "n": 1}, {"event": "loop", "state": "tick"},
+             {"event": "check", "state": "x"}, {"event": "cost", "usd": 0.01, "provider": "p"}, {"event": "queue", "lane": "l", "state": "q"})
+    with journal.path().open("w") as f:
+        for i in range(n):
+            f.write(json.dumps({"ts": now, **kinds[i % len(kinds)], "i": i}, sort_keys=True) + "\n")
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(journal, "TAIL_ROWS", 500)
+    monkeypatch.setattr(journal, "ROWS_CAP", 800)
+    monkeypatch.setattr(journal, "KEY_CAP", 800)
+    monkeypatch.setattr(console, "ROOT", tmp_path)
+    journal._CACHED.clear()
+    yield tmp_path
+    journal._CACHED.clear()
+
+
+def test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders(state):
+    _fixture(state, 6000)
+    for tick in range(40):  # ticks' worth of reads, then renders, while the journal grows
+        journal.append("check", state=f"t{tick}")
+        journal.rows()
+        queue.heartbeat_check(30, 3)
+        console.rows_of(state)
+        journal.status_rows()
+    assert journal.cached_rows() > 0
+    per_key = {k: len(c[2]) for k, c in journal._CACHED.items()}
+    assert max(per_key.values()) <= 800, per_key
+    assert len(journal.status_rows()) <= journal.TAIL_ROWS
+    assert not any(r.get("event") in ("runner", "slots") for r in journal.rows()), "noise is skipped at parse time"
+    assert journal.rows()[-1]["state"] == "t39", "the newest rows are the ones kept"
+
+
+def test_a_cap_keeps_the_newest_rows_and_new_bytes_still_parse(state):
+    _fixture(state, 100)
+    assert [r["i"] for r in journal.read_cached(cap=10)] == list(range(90, 100))
+    journal.append("check", state="new")
+    got = journal.read_cached(cap=10)
+    assert len(got) == 10 and got[-1]["state"] == "new"
+    assert len(journal.read_cached(cap=10, limit=3)) == 3
+
+
+def test_the_rendered_rows_are_in_time_order(state, monkeypatch):
+    _fixture(state, 50)
+    journal.append("loop", state="tick")
+    got = console.rows_of(state)
+    assert [r["ts"] for r in got] == sorted(r["ts"] for r in got)
+    assert any(r.get("event") == "loop" and r.get("state") == "tick" for r in got), "the heartbeat's tick rows are still there"
+
+
+def test_the_tick_path_readers_never_read_the_whole_file(state, monkeypatch):
+    _fixture(state, 600)
+
+    def boom(*a, **k):
+        raise AssertionError("journal.read() parses the whole file; a tick-path reader must use the cached filtered reader")
+
+    monkeypatch.setattr(journal, "read", boom)
+    queue.heartbeat_check(30, 3)
+    monkeypatch.setattr(queue, "load", lambda *a, **k: [])
+    monkeypatch.setattr(queue, "VELOCITY_AT", [0.0])
+    monkeypatch.setattr(watchdog.check_tool, "swift_down", lambda: False)
+    queue.velocity_when_due()
+    assert not any(r.get("state") == "velocity-error" for r in journal.rows() + journal.read_cached(markers=(b'"velocity-error"',)))
+    assert run._spent_today("n") >= 0.0
+    assert run._spent_week("p") >= 0.0

@@ -380,6 +380,15 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   loop of lane names whose every step is landed or dropped, with one `queue` row `only-pruned`. Test: owed, in
   `fichero-builder/tests/test_journal_cached.py` (a row before midnight is read after the rotation; the tick row has
   no `lanes`; a finished lane leaves `only`).
+- [PARTIAL] `local.lean.journal-cache-is-bounded` (#8550) — the loop held 4.7 GB after 36 h and the status page 2.2 GB within 25 minutes of a
+  restart, because `journal.read_cached` kept every parsed row of every key for the life of the process. Each key now keeps the
+  newest `cap` rows (never over `HARD_CAP`); the status page reads `journal.status_rows()` (noise skipped at parse time, a
+  `TAIL_ROWS` window) plus the last 20 `tick` rows for the heartbeat; the tick-path readers (`heartbeat_check`, the velocity check,
+  `run._spent_today` and `_spent_week`) use cached filtered readers (`velocity_rows`, `cost_rows`, `markers`), never the whole-file
+  `journal.read()`. Test: `fichero-builder/tests/test_journal_bounded.py` (`test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders`,
+  `test_a_cap_keeps_the_newest_rows_and_new_bytes_still_parse`, `test_the_rendered_rows_are_in_time_order`,
+  `test_the_tick_path_readers_never_read_the_whole_file`).
+  Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
   non-empty line starts with `BLOCKED:` (the regex in `run.py` is anchored to the final line, not to any line). The

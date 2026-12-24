@@ -40,13 +40,13 @@ def rows_of(root) -> list[dict]:
     """The owner's journal (checks, landings) and the worker's under the shared state (runs), by time. From the shared file, which
     the worker can write, only run rows are read, so a worker cannot put a check or a landing on the console; a line that does not
     parse is skipped. A page of one file alone shows half of this."""
-    rows = journal.read_cached()  # only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request)
+    rows = journal.status_rows() + journal.ticks()  # the tail window, noise skipped; only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request; #8550)
     f = Path(root) / "harness.toml"
     workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f.is_file() else None
     shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
     if shared and shared.is_file() and shared.resolve() != journal.path().resolve():
-        rows += journal.read_cached(shared, keep=lambda r: r.get("event") in WORKER_ROWS)
-    return sorted(rows, key=lambda r: r.get("ts", ""))
+        rows += journal.read_cached(shared, keep=lambda r: r.get("event") in WORKER_ROWS, cap=journal.ROWS_CAP, limit=journal.TAIL_ROWS)
+    return sorted(rows, key=lambda r: r.get("ts", ""))  # timsort: two sorted runs and a few ticks, one pass; the window is bounded (#8550)
 
 
 RESOLVED_DAYS = 7
@@ -393,7 +393,7 @@ def dev_builds(rows: list[dict]) -> list[dict]:
 
 def _build_path(sha: str) -> str:
     """The DMG a dev build of `sha` left, from the journal only: never a path a request names."""
-    hit = next((b for b in dev_builds(journal.read_cached()) if sha and b["sha"] == sha[:9]), None)
+    hit = next((b for b in dev_builds(journal.status_rows()) if sha and b["sha"] == sha[:9]), None)
     if hit is None:
         raise ValueError(f"no dev build of {sha!r} is on disk")
     return hit["path"]
@@ -1039,7 +1039,7 @@ def roadmap_refresh() -> None:
     from fichero_builder import burn, eta
     try:
         today = time.strftime("%Y-%m-%d")
-        rows = journal.read_cached()
+        rows = journal.rows()
         try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
             from fichero_builder import roadmap
             groups = roadmap.groups(roadmap.load(ROOT))
@@ -1223,7 +1223,7 @@ def release(root, branch: str = "integration", gh: str = "gh", pr=None, rows: li
                            capture_output=True, text=True, timeout=60, cwd=str(root))
         pr = json.loads(r.stdout or "[]") if r.returncode == 0 else []
     return {"ts": _ts(time.time()), "ahead": len(log), "commits": log[:40], "tag": tag, "prs": pr,
-            "since_build": since_build(root, journal.read_cached() if rows is None else rows, branch, gh, issue)}
+            "since_build": since_build(root, journal.status_rows() if rows is None else rows, branch, gh, issue)}
 
 
 _TILES: dict = {}
@@ -1362,7 +1362,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/now":
             return _json(self, 200, now_view(rows_of(ROOT), queue.load()))
         if path == "/api/activity":
-            return _json(self, 200, activity(journal.read_cached()))
+            return _json(self, 200, activity(journal.status_rows()))
         if path == "/api/hotspots":  # the Hotspots panel reads latest.json (perf-sweep.output.table)
             try:
                 return _json(self, 200, json.loads((journal.STATE / "perf" / "latest.json").read_text()))
@@ -1395,7 +1395,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
                 return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
         if path == "/api/issues":
-            return _json(self, 200, {"issues": issues_today(journal.read_cached(), repo_url(ROOT))})
+            return _json(self, 200, {"issues": issues_today(journal.status_rows(), repo_url(ROOT))})
         if path == "/api/release":
             try:
                 return _json(self, 200, json.loads((journal.STATE / "console-release.json").read_text()))
@@ -1412,7 +1412,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 return _json(self, 500, {"error": str(e)})
         if path == "/api/builds":
-            return _json(self, 200, {"builds": dev_builds(journal.read_cached())})
+            return _json(self, 200, {"builds": dev_builds(journal.status_rows())})
         if path.startswith("/download/"):
             return self._download(path.rsplit("/", 1)[-1])
         if path == "/api/events":
@@ -1533,7 +1533,7 @@ def _auto_refresh() -> None:
     while True:
         try:
             cache = json.loads(_cache().read_text()) if _cache().exists() else {}
-            land = next((r["ts"] for r in reversed(journal.read_cached()) if r.get("event") == "landed" and r.get("step") == "done"), "")
+            land = next((r["ts"] for r in reversed(journal.status_rows()) if r.get("event") == "landed" and r.get("step") == "done"), "")
             old = not cache.get("ts") or time.time() - time.mktime(time.strptime(cache["ts"], "%Y-%m-%dT%H:%M:%S")) > 900
             if old or (land and land != seen and land > cache.get("ts", "")):
                 seen = land

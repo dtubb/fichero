@@ -369,7 +369,7 @@ def _live(name: str, usd: float | None, progress: float | None = None) -> Path:
 
 def _spent_week(provider: str) -> float:
     """This ISO week's journal cost rows of `provider` (local.spend.metered-provider-needs-a-cap)."""
-    return watcher.spent_week(journal.read(), provider, time.strftime("%Y-%m-%dT%H:%M:%S"))
+    return watcher.spent_week(journal.cost_rows(), provider, time.strftime("%Y-%m-%dT%H:%M:%S"))
 
 
 def provider_of(root, rules, role: str, default: str) -> str:
@@ -383,7 +383,7 @@ def provider_of(root, rules, role: str, default: str) -> str:
 def _spent_today(name: str) -> float:
     """Today's journal cost rows plus every other live session's running cost (#6871)."""
     today = time.strftime("%Y-%m-%d")  # the journal stamps rows with the wall clock
-    return watcher.spent_today(journal.read(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
+    return watcher.spent_today(journal.cost_rows(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
 
 
 HANDOFF_BURST, HANDOFF_WINDOW_S = 3, 600  # #8415: this many handoffs inside this many seconds park the lane with one alert
