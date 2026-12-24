@@ -269,3 +269,10 @@ drawn in becomes one. A third, the Training window's split view, was specified a
 - Size: M
 
 Then each window's own steps: `models-and-compute-window.md` Stage 6 and `recipes-window.md` Stages 1 to 6.
+
+## Decisions
+
+- 2026-11-28 owner: q.1 Is a Tool allowed to be made of Tools (a compound tool), with a Step using exactly one Tool? Answer: Recipe › Step › Tool. A Step is the graph of Tools (today's workflow, edited visually; the Tools are the editor sidebar's palette). Each Tool has its own instructions (prompt, settings) and takes typed inputs: a segment, line, word, page, flow or document, joined on the canvas. 'Workflow', 'chain' and 'node' leave the screen. 'Action' stays the engine's undoable edit, never a run's unit. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.2 On screen, do we say "compound tool", or only "Tool" with "made of 3 tools" under it? Answer: only "Tool"; a tool made of others says "made of 3 tools" as secondary text. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.4 Does Set Up keep "Stage" for a page that groups steps? Answer: drop "Stage"; Set Up pages are pages of steps. (moved from the questions list, #8514)
+- 2026-11-28 owner: Whether a Step may hold more than one Tool in parallel: the recommendation was no (that is a compound tool); the owner's answer made a Step the graph of Tools, so a Step may hold several Tools wired together. (moved from the master plan of 2026-11-28, §3.8, #8514)

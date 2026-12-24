@@ -326,6 +326,11 @@ Waits for the measure views of #8298.
 
 Waits for the model-quality loop's experiment record and gate, and for the cards of #8293.
 
+## Decisions
+
+- 2026-12-21 owner (#8302): Testing happens inside Fichero: the CLI, MCP and the app's own AppleScript (open a node, take a screenshot) on scratch libraries. Every finding is an issue and a builder step with a test. (moved from the master plan of 2026-11-28, §0.5 (5), #8514)
+- 2026-12-21 owner (#8302): Read-any-hand item: testing inside Fichero through the CLI, MCP and AppleScript on scratch libraries (the usage harness). Status: spec drafted (harness/usage-harness.md). (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+
 ## Open questions for the owner and the reviewers
 
 1. What is the night's cloud cap, and is it one figure or one per provider?

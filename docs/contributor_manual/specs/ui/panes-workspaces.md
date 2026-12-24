@@ -2218,6 +2218,14 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
   selected, the Claims pane shows every claim in its scope. Owned by `kg/kg-tables.md`
   (`kg.tables.entities-master-claims-detail`).
 
+## Decisions
+
+- 2026-11-28 owner: q.22 Is the pane head wholly the owner's, with no builder lane on those files until the owner says? Answer: evening: the owner quit the Xcode polish session and handed the owner-polish branch and the pane head to the builder (lane owner-polish). (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Navigation: one serialisable Location (document, page, box, statement, entity, surface), one resolve route, the MCP reveal tool (deleted 2026-07-12 design, 836cfbfcbc); the code exists (LocationService.swift, the MCP tool) with no spec for its contract. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 6, #8514)
+- undated: Decision with no spec home or a partial one: Rule: a window's views read the window's library, never the reserved global one (a bug met four times; deleted ontology-owning-library-plan and global-library-scope-sweep, b6e91e7476). No such rule found in the specs. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 8, #8514)
+- 2026-12-10 manager: The UX review of the 27 capabilities the server has and whose home in the app is unclear: the homes that decide windows are placed first. (moved from the old build order, §In order, #8514)
+- 2026-06-11 owner (#2031): Persistent shell: route every mode's detail through ONE shared inspector; modes become views (Search, KG and Mind Palace collapse into views, not modes). Design approved. (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
+
 ## Open questions (for the design lead)
 
 - **Ruled** (manager 2026-11-30; the owner may change it): no name is needed: the Reader is always editable and has no edit mode (`source/editable-reader.md`, question 9), so nothing on screen names one. **Naming.** What do we call editing directly inline within a pane, where each pane may

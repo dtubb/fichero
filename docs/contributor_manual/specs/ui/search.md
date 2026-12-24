@@ -1676,3 +1676,7 @@ the bar above says how many, from which legs, what was really searched, and when
 written. Selecting a row opens the page in the Reader at the passage (by character offsets) and lights
 the same words on the image; there is no region box and no page heat map. Save Search puts the search in
 the sidebar; clicking it runs it again.
+
+## Decisions
+
+- undated: Decision with no spec home or a partial one: The staged search plan (deleted SEARCH_PLAN 2026-08-19 and search-s2-implementation-plan, b6e91e7476): ui/search.md cites a plan; per-stage decisions not verified; hand both to spec-app-search. Phase 4. (moved from the master plan of 2026-11-28, §15.1 row 13, #8514)

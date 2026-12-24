@@ -471,6 +471,11 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 Hard gate: `scripts/check_routes_use_action_layer.py` and `scripts/check_undo_coverage.py` run in
 the `check_*.py` sweep; the whole-tree ratchet of step 1.5 joins them when it lands.
 
+## Decisions
+
+- 2026-12-01 owner: q.37 #1847: may the chat change data? Answer: Yes, with a confirm. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.38 #3129: a request with no user? Answer: Refused. (moved from the questions list, #8514)
+
 ## Open questions for the creative director
 
 None open.

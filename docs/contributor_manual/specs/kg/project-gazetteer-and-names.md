@@ -95,6 +95,10 @@ authority URIs; and the static site's place and name pages.
 To be filled at approval. Fixtures: places and people from the archive and the 1740 sale
 records with known variant spellings, and their Wikidata and WHG matches.
 
+## Decisions
+
+- 2026-10-03 owner (#5380): Spec to write 4: one project-level gazetteer and one canonical name list, enriched from Wikidata and the gazetteers in kg/kg-enrichment.md, every enrichment a claim with its source, kept apart from what the pages say. (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Which authorities by default?** Recommendation: Wikidata and WHG for places; Wikidata and the

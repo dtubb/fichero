@@ -1187,6 +1187,12 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
+## Decisions
+
+- 2026-12-19 manager: Item 1, package boundaries inside fichero-server: extend scripts/check_engine_package_layout.py with a table of package to siblings it may import and a count of imports off the table (only falls). Stage 1 pins the leaves (mcp, resources, search, citations, editorial, integrations, observability, books) at baseline zero; stage 2 makes core, models, db, security import nothing above them (breaks the cycle); stage 3 takes imports of api from 119 to zero. The order inside the base is for code-organization.md. (moved from the master plan of 2026-11-28, §8.2, #8514)
+- 2026-12-10 manager: The server code layout moves come after the Swift core module and after the removal batches (so dead code is not moved): one logic package per area, routers thin, nothing outside api importing from it; three counts that only fall and nine pure moves, the two unwritten guards first. Written 2026-12-11 as section J and Stage 6 of the spec, a draft the owner approves; each baseline is what its guard counts the day it lands. (moved from the old build order, §In order, #8514)
+- 2026-12-06 owner: code-organization is in phase-1 as tier 1 (the Swift core module first); its lane id is the manager's to add. (moved from the old roadmap data, §header, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

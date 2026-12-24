@@ -254,6 +254,10 @@ To be filled at approval. Fixtures: real items from the maintainer's projects (a
 1740 sale record, a diary entry), with the entry each should render and the EAD each
 should export.
 
+## Decisions
+
+- 2026-10-03 owner: Specs to write 2 and 3: catalogue entries that show, not tell (facts of each item from metadata fields and claims, no AI interpretation; #5365 prototypes); cataloguing and metadata on prototypes. (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation (one path): retired from the catalogue; prose is written from statements by the knowledge graph's paragraphs. **Retire the narrative catalogue, or keep it as an optional, labelled "description by a model"?**

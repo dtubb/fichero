@@ -611,6 +611,11 @@ they are enough), the app's in Step 0.5.
 | MCP | y | `fichero_models_catalog` carries a card's measurements and memory; `fichero_check_*` carries the three figures | `fichero-mcp/tests/test_mcp_generated.py` |
 | Perf (run on purpose) | y | the corpus measure itself: CER on given lines, of the page, order kept, seconds and peak memory per script and reader, kept as a baseline that a model or rule change is compared with | `fichero-server/tests/perf/` (to write; the scripts of 2026-11-19 and 2026-11-20 are the start) |
 
+## Decisions
+
+- 2026-11-28 manager: Deleted overlay_report.py (Kraken lines drawn beside Apple Vision boxes and scored on the same pages): the comparison lives on as Compare Readers, but the scored, drawn overlay as a repeatable check does not; it is the natural test for Find Lines' missing measure (4.7). Put a line in source/readers.md (milestone readers-measured), Phase 3. (moved from the master plan of 2026-11-28, §15.2, #8514)
+- 2026-12-13 owner: Stage 0 comes first and makes the comparison of readers work from its button to a changed step, with the measures by name (Steps 0.1 to 0.6); Steps 1.4 and 1.5 make the readers offered follow the chosen languages and scripts by one rule, with no case written for a named language or script. (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 1. **Nastaliq.** The ruling of `models-chains-and-projects.md` section 8b says a nastaliq hand gets "needs a model" and
@@ -624,3 +629,7 @@ they are enough), the app's in Step 0.5.
    the CATMuS convention ranks by `catmus-as-written`; the row always shows both.
 4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the winner and the runner-up only. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
    default for the winner and the runner-up only.
+
+## Open questions
+
+- Deleted bbox-lab/lab2.py: the enlarged-crop second pass and the overlapping strips have no spec line; their measured results went with the file. One GAP line each in source/readers.md if the numbers still matter, otherwise record that they were tried. (asked 2026-11-28 in the master plan of 2026-11-28, §15.2; moved #8514)

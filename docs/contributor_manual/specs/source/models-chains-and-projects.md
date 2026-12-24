@@ -5095,6 +5095,10 @@ Engine first: the setting and its resolution, the question on the stage list, th
 Placed here by `transport/cryptography-policy.md`, "Security build order". What each line still owes is in its own
 "Not yet" note; #5810 is cited by `source.onboard.places-cap-projects` for its engine half only.
 
+## Decisions
+
+- 2026-11-28 manager: source/models-chains-and-projects.md (822 KB) and ui/activity-pane.md (571 KB) are too large for workers: split each by its Owns list before Phase 2 (approved by question 29). (moved from the master plan of 2026-11-28, §6, #8514)
+
 ## Open questions (with recommendations)
 
 Ruled 2026-10-01 (former questions 1-4):

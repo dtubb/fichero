@@ -442,6 +442,12 @@ end-to-end acceptance passes.
 | Scripter | CLI `--help` | n | n/a |
 | Reference | capability/endpoint reference | y | generated (`GET /api/health`) |
 
+## Decisions
+
+- 2026-12-01 owner: q.35 #5272: may the engine be kept warm between launches? Answer: No: the engine is never warm between launches. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.36 #3929: drop litellm and botocore? Answer: Drop them if unused. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: A library may be anywhere; a folder grant is minted only from a panel the person used; three keychain states (deleted library-location-grants-and-keychain-states.md, b6e91e7476). No line says 'only from a panel'; #7076 and #7092 just fixed bugs in exactly this. Phase 1. (moved from the master plan of 2026-11-28, §15.1 row 4, #8514)
+
 ## Open questions for the creative director
 
 - **#5628, the launch layout crash (P0, one report, no repro).** Wait for a second crash report or a repro on the

@@ -272,6 +272,10 @@ The Trash keeps the sidebar row's and the folder view's identifiers; Step 1.5 ad
 commands (`trash.put-back`, `trash.empty`) and the context menu's `trash.delete-immediately`. Settings › Snapshots keeps its row and button identifiers; Step 1.3
 changes words only.
 
+## Decisions
+
+- 2026-12-01 owner: The tier 1 engine milestones are approved in intent: observable-data-layer, audited-action-layer, engine-startup-lifecycle, importer, undo-trash-rollback. undo-trash-rollback folds the safety specs into one current spec. (moved from the master plan of 2026-11-28, §0.1 (Q31), #8514)
+
 ## Open questions for the creative director
 
 None open.

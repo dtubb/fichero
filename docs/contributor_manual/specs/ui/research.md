@@ -549,6 +549,10 @@ This spec proposes (not yet added — **[PROPOSED]**, neither exists):
   `fichero-server/pyproject.toml`'s `markers` list, matching the Swift tag by name (house
   convention — same area names front and back).
 
+## Decisions
+
+- 2026-11-28 owner: q.28 Research as its own window (2026-11-28): its spec lane waits until after 1.0? Answer: build the Research window before 1.0, as Alpha. (moved from the questions list, #8514)
+
 ## Open questions (max 7)
 
 1. **Answered** (ui/modes-to-panes.md Rulings 2026-09-18): In the Source/Preview pane, no browser pane kind. **Where does the embedded browser render once `ResearchWorkspaceView` retires?** —

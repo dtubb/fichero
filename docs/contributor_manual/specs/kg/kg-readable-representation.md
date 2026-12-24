@@ -973,6 +973,10 @@ visible payoff.
   FUTURE imports differently from past ones. Route more ambiguous cases to the review queue
   instead.
 
+## Decisions
+
+- 2026-10-03 owner: Spec to write 5: better natural-language summaries written from claims with their sources, in plain prose, showing what the record says, measured by readers. (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions
 
 Seven further questions from the graph-to-text review of 2026-11-21 (a model for smoothness;

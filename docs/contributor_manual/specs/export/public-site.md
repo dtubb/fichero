@@ -73,6 +73,10 @@ To be filled at approval. Fixtures: a slice of the archive's library with known 
 people, restricted documents, and name variants; the built site checked for absent material and
 for search by every variant.
 
+## Decisions
+
+- 2026-10-03 owner (#5381): Spec to write 7: a public, searchable archive site from a regional archive for family history (names, places, dates, page images by IIIF), built by the publishing stage, with rights and consent respected (source/rights-and-access.md). (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: GitHub Pages under the project's organisation first. Publishing stays an explicit act of the owner. **Where it is hosted.** Recommendation: GitHub Pages under the project's organisation first; an

@@ -707,6 +707,11 @@ overriding it; the effective prototype and the origin of every value asserted pe
     each, like any other attribute a run proposes. Nothing is tagged unasked. The step is
     `processing-model.md`'s (section I, `processing.optional.propose-tags`); what a tag is stays here (`proto.tags.*`).
 
+## Decisions
+
+- 2026-12-11 manager (#7493): Step 2.1 changes what a recipe run reads, a runner contract, so it follows recipes-run; the rest of kg-entities-and-statements makes names by extraction runs and stays in tier 6; kg-entity-inspector shows the card of Step 4.1 and keeps its line. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-06-11 owner (#2081): Design session 2026-06-11: the library is ONE tree of nodes; each node has a structural kind and a prototype (class); folder, workspace and room are container prototypes; entities and aliases are node kinds; tasks, milestones and notes are prototype attributes; views (list, table, icons, map, graph, 3D) render any container; chat scopes to any container (Tinderbox-for-archives). Gaps: prototype system, alias kind, entities-as-nodes, tasks-on-any-container. (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
+
 ## Open questions for the owner
 
 1. **Tags on a folder: should its contents show the folder's colour?** Lean: no, as in the Finder; a

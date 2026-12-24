@@ -157,6 +157,12 @@ built (`LeadOutcome` and `STEP_TOOL_RANK`, `fichero-server/src/fichero_server/mo
 | 13 | AppleScript acts as the person at a stop | `automation.applescript.protected-decisions-ask-in-the-app` points at the stops line |
 | 14 | The master plan's phases against `specs/build-order.md` for when Research lands | Open question 5 below; no roadmap file changed |
 
+## Decisions
+
+- 2026-12-01 owner (#1847): The chat may change data, with a confirm. (moved from the master plan of 2026-11-28, §0.1 (Q37), #8514)
+- 2026-10-03 owner: Spec to write 6: the agents: clean up and test the MCP surface used by Claude and other external agents, and the in-app agent (an external agent through the same audited actions is the likely path; a vendor's licence decides what can be embedded). (moved from the master plan of 2026-11-28, §16, #8514)
+- 2026-06-11 owner (#2067): Researcher/agent: Workspace is RAG/Graph chat is Agent; an agent is a principal that edits nodes, reusing accounts #2022, attribution #2023, ACL #2024 and undo #2015; do not build a parallel agent system. Pi harness on MLX (#2071). (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
+
 ## Open questions (owner, 2026-12-19)
 
 Each has a recommendation; nothing above is built on an answer not yet given.

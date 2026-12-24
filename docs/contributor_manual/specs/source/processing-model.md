@@ -1439,6 +1439,11 @@ since Set Up and the Recipes window show the steps the engine serves.
 - Depends on: 6.1, 7.1
 - Size: M
 
+## Decisions
+
+- 2026-12-13 owner: The owner's direction: one canonical spec and system for recipes, steps, tools and naming, the taxonomy of what steps make, the entity taxonomy and the node system, tied into the source model. source/processing-model.md is worked before wide onboarding because every later tier 5 line shows its names; it took over five naming lines of recipe-designer.md and the words section of windows-models-recipes-training.md, the other specs keep a pointer. No step waits on a question. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-13 owner: Ruled 2026-12-13: saved graphs' and tools' names appear in details only, with the recipe editor showing all; the recipe's name is generated and renamable. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -1528,3 +1533,7 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    Should a recipe saved with that step keep running until the Teach tab ships, or is it removed from the table at once?
 10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: its id stays in the alias table of
     section J so an old recipe still resolves, and the graph itself is retired. Right?
+
+## Open questions
+
+- Step 4.7 (the 16 empty tool definitions) is after question 5: which of the 16 tool definitions with no implementation are wanted (section K has a recommendation for each). (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)

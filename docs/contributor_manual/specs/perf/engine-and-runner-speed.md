@@ -591,6 +591,11 @@ types, the image and reading cases, the text, extraction and output cases with t
 launcher, the idle leg and the nightly report (`testbench.ratchet.hardware-only-when-idle`,
 `testbench.run.nightly-report`), and the record command (`testbench.cloud.recording-is-explicit-and-budgeted`).
 
+## Decisions
+
+- 2026-12-21 manager (#8315): Priority lanes; no baseline yet: the first step measures how long a hand run waits behind a batch run and the target is set from it. (moved from the master plan of 2026-11-28, §0.5 (#8315), #8514)
+- 2026-12-01 owner: q.51 How are the builder's tests and checks run? Answer: Slow tests run nightly; each step runs a fast tier. GitHub Actions and Xcode Cloud take checks, within the [ci] caps. Runners run flat out, limited by swap. (moved from the questions list, #8514)
+
 ## Open questions for the reviewers
 
 1. Is about 300 pages the right full set for one idle night on the iMac, or should the full set rotate languages by night?

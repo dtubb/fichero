@@ -718,7 +718,12 @@ tested on:
   joins both sides of a `<choice>` into one word (`test_tei.py::TestAChoiceIsNotTwoWordsRunTogether`,
   strict xfail, #5130).
 
+## Decisions
+
+- 2026-10-06 owner (#5456): Hand and script detection before reading is added as a job (detect-script-and-hand), no new spec (source.hand.* in readings-and-apparatus.md; recipe.distil.script-and-hand-routed-per-region). (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
+- The pass reading gets a design note (#5067); the owner picks from it. No ruling until the note is written. (asked 2026-12-01 in the master plan of 2026-11-28, §0.1 (Q42); moved #8514)

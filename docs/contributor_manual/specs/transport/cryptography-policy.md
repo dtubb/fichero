@@ -505,6 +505,10 @@ lines name, in the spec given.
 | Scripter | CLI `--help` | y | the CLI's pairing commands, when Step 3.4 lands |
 | Reference | capability reference | n | — |
 
+## Decisions
+
+- undated manager: Standing track security-deps always has a lane: a weakness or an outdated package is cheapest the week it is found. Inside it, by risk: remote code execution and secret exposure; authentication and authorisation; transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates. (moved from the old build order, §Tiers, #8514)
+
 ## Open questions for the owner (collected, not waited on)
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **The date `crypto.tls.sharing-requires-hybrid` turns on.** Recommended: one release after the first release whose

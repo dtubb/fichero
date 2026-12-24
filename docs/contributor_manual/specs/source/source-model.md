@@ -1745,6 +1745,12 @@ that day). How to read it:
 | `source.store.one-resolver` | fichero-server/tests/unit/api/test_one_resolver_engine_8185.py |
 | `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
 
+## Decisions
+
+- 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
+- 2026-12-01 owner (#4830): The NLP draft is off until the purge UI exists. (moved from the master plan of 2026-11-28, §0.1 (Q48), #8514)
+
 ## Test matrix
 
 The foundation's own six behaviours; the legs of every other behaviour are in its slice file's matrix.

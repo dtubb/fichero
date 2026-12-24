@@ -683,6 +683,14 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 - A drop onto a sidebar row: the sidebar's own spec and milestone (#4520).
 - Embedding a page once per version of its text: #5954.
 
+## Decisions
+
+- 2026-12-01 owner: q.33 #4609: replace PyMuPDF with pypdfium2 and pypdf now or later? Answer: Now: an early importer step. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.47 #1798: bilingual text? Answer: Kept, and tagged. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.48 #4830: the NLP draft? Answer: Off until the purge UI exists. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.50 #5544: one issue or several? Answer: Split. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Importing an old archive in place without copying it (deleted legacy-10-import-review.md, 772a64cbb2; the file names private research material: path only). The in-place case is not verified in the spec. Phase 4. (moved from the master plan of 2026-11-28, §15.1 row 14, #8514)
+
 ## Open questions for the creative director
 
 None. The eight questions the draft carried are answered in `docs/contributor_manual/roadmap/questions.yaml`

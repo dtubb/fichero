@@ -1028,6 +1028,12 @@ machine, after the dry run was read by the person.
 | MCP / CLI | y | jobs everywhere; an agent cannot say yes | `fichero-mcp/tests/`, `fichero-cli/tests/` |
 | Click-around (Mac) | y | run three pages on the local container; see the pass; undo the job | `fichero/Tests/UI/` |
 
+## Decisions
+
+- 2026-11-28 owner: q.25 Training on a cluster or Hugging Face Jobs in 1.0? Answer: this Mac, Hugging Face Jobs and a cluster, all in 1.0 (with their tiers set in features.yaml). (moved from the questions list, #8514)
+- 2026-12-18 owner: Teaching order item 1: the privacy fix for Hugging Face Jobs uploads comes first, because every later item sends more pages out. The project's own rule must allow pages to leave; the app-wide gate core/egress.check_egress was not found on that path by git grep on 2026-12-18 (only the bake-off's dataset push calls it). The fix also covers a Distil teacher that is a cloud model. No issue number was given. (moved from the master plan of 2026-11-28, §4.7, #8514)
+- 2026-12-18 owner: An Ultra Mac for training on this Mac's side of the wall (private archives whose pages may not go to Hugging Face Jobs) and for Swift builds: considered, not bought, the owner's call (question 59). For a collection that must stay local (question 56) this Mac is the only trainer place, and 3.6's table puts the MLX students and the vision LoRA there. (moved from the master plan of 2026-11-28, §8.1, #8514)
+
 ## Open questions
 
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Agreed as in the table. **One default engine for each kind of work, as in the table.** *Proposal: agreed.*
@@ -1055,6 +1061,7 @@ machine, after the dry run was read by the person.
    `compute.publish.is-separate-and-asked-again` here.*
 7. **Answered** (design lead 2026-10-04, applying the spec's lean): Yes, it stays its own design issue and is a customer of this slice through `train-lora`. **Distilling a small palaeography vision model (#4642)** is a customer of this slice, not
    part of it. *Proposal: it stays its own design issue and names `train-lora` as its means.*
+- May a collection be marked 'train on this Mac only', so that neither its training sets nor a Distil teacher's pages leave (Hugging Face Jobs and cloud teachers refused for it, local teachers and this Mac the only choices)? Recommended: yes, and a sensitive collection starts that way. (asked 2026-12-18 in the master plan of 2026-11-28, §13 q56; moved #8514)
 
 ## Triaged from the backlog (2026-10-04)
 - `compute.job.another-engine-never-fails-what-it-cannot-reach` **[OK]** (#5449; built: `execution/jobs.py` `JobOutOfReach`, `training/job.py` and `remote_read/job.py`; tested in `fichero-server/tests/unit/training/test_training_job.py` and `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`) an engine that opens a library and cannot reach a running job's target (for example it cannot read the Hugging Face token) leaves the job as it is and says it cannot follow it here, never marks it failed; cancelling a job whose remote run may still be going cancels it on the target.

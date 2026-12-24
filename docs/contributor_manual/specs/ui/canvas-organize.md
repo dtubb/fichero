@@ -1038,6 +1038,10 @@ one line here).
    Latin literary collections; each one's licence is read again when Step 6.4 is built, and one
    that fails is left out.
 
+## Decisions
+
+- undated manager: canvas-organize lane is parked; it resumes once its build steps are filed. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Open questions for the owner
 
 1. **Is a set's membership a category membership?** A set here is a `CanvasItem` with a `member_of` link from

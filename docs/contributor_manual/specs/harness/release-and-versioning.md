@@ -427,6 +427,11 @@ while any box is open.
   - [ ] Another person sees only what the owner shared with them: a project or a folder in it, chosen on its Share… sheet (spec: `sharing.share-sheet-chooses-what`, #5967; owner ruling 2026-10-20)
 - `release.scope.next-release` — **[CONVENTION]** (#5910; owner ruling 2026-10-20) the next release is (1) recipes with cloud and local models, (2) sharing between the owner's own Macs and with other people (the bar above, #5910), and (3) Tahoe: macOS 26.0 is the floor, APIs only macOS 27 has are availability-gated, and the first launch on macOS 26 is on a Tahoe Mac after the release (no Mac here runs Tahoe). After it, in this order: local models working properly (Kraken, MLX, spaCy), then Hugging Face, then ACENet (Canadians and the owner), then the iPhone. Test: n/a (a plan; the release lane checks the bar above).
 
+## Decisions
+
+- 2026-11-28 owner: q.11 Nightly builds: do they keep publishing publicly? Answer: nightlies go to Dev. Alpha goes out about weekly, and Beta when an Alpha is ready and tested. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Mac App Store sandbox: the sandboxed engine inherits the app's sandbox; the library folder is handed over by security-scoped bookmarks; one app, two as the fallback (deleted 2026-07-13 research and spike result, 836cfbfcbc). Today only in an entitlements file's header. Phase 5. (moved from the master plan of 2026-11-28, §15.1 row 3, #8514)
+
 ## Open questions
 
 1. Which build was "the last release" the maintainer means — the one that shipped and then
