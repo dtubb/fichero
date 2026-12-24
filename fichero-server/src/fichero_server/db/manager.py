@@ -818,7 +818,7 @@ def _stop_jobs(package_path: str | None) -> None:
     First its runs in flight are stopped and noted (#5608, `run_account.closing_runs`), before a job thread
     could let one end in words that are not how it ended: opening it again marks them interrupted."""
     from fichero_server.execution import jobs
-    from fichero_server.workflows.run_account import closing_runs
+    from fichero_server.workflows.run_account import closing_runs, release_readers
 
     keys = [package_path] if package_path is not None else db_manager.open_library_paths()
     for key in keys:
@@ -832,6 +832,7 @@ def _stop_jobs(package_path: str | None) -> None:
         except Exception:
             logger.exception("Could not stop the runs in flight of %s", key)
     jobs.stop(package_path)
+    release_readers(package_path)
 
 
 # Global singleton
