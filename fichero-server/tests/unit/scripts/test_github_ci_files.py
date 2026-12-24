@@ -472,6 +472,9 @@ def test_hosted_swift_jobs_free_the_disk_before_the_cache_restores():
         free = [i for i, s in enumerate(steps) if "scripts/ci_free_disk.sh" in s.get("run", "")]
         assert free, f"{name}: calls scripts/ci_free_disk.sh"
         assert free[0] < min(i for i, _ in _cache_steps({"steps": steps})), f"{name}: the disk is freed before the first cache step"
+        run = steps[free[0]]["run"]
+        # a try's head may predate the script (run 51403365155 failed "No such file or directory"): the workflow's own commit has it
+        assert "git show FETCH_HEAD:scripts/ci_free_disk.sh" in run and '"$GITHUB_SHA"' in run, f"{name}: falls back to the workflow's commit"
 
 
 def test_hosted_swift_jobs_never_save_the_compilation_cache_store_and_cap_the_entry_at_8_gb():
