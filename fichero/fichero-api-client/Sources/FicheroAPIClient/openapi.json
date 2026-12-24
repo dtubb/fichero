@@ -91465,6 +91465,25 @@
             "description": "Where this claim's evidence sits on the page, naming the coordinate space and the rendition it belongs to.",
             "nullable": true
           },
+          "evidence_anchors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAnchor-Output"
+            },
+            "type": "array",
+            "title": "Evidence Anchors",
+            "description": "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."
+          },
+          "component_anchors": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceAnchor-Output"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Component Anchors",
+            "description": "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. A component whose words are not found once inside the clause has no entry."
+          },
           "source_type": {
             "$ref": "#/components/schemas/SourceType",
             "default": "document"
@@ -111102,6 +111121,25 @@
             "$ref": "#/components/schemas/SourceAnchor-Output",
             "description": "Where this claim's evidence sits on the page, naming the coordinate space and the rendition it belongs to.",
             "nullable": true
+          },
+          "evidence_anchors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAnchor-Output"
+            },
+            "type": "array",
+            "title": "Evidence Anchors",
+            "description": "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."
+          },
+          "component_anchors": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceAnchor-Output"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Component Anchors",
+            "description": "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. A component whose words are not found once inside the clause has no entry."
           },
           "source_type": {
             "$ref": "#/components/schemas/SourceType",
