@@ -37,6 +37,25 @@ def env() -> dict[str, str]:
     return {k: os.environ[k] for k in ("PATH", "HOME", "CODEX_HOME", "TMPDIR") if k in os.environ}
 
 
+def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
+    """One read-only review by the Antigravity CLI (`agy --print <prompt> --sandbox`); stdout is its answer. A non-zero exit, a timeout or
+    an empty answer is a failed run the rotation hands to the next reviewer. One cost row. ponytail: the prompt is an argument, so a
+    diff over the OS argument limit fails the run loudly (E2BIG) and the rotation moves on."""
+    started = time.time()
+    argv = cli_worker.argv("antigravity", model, prompt, cfg)
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model and the review prompt, no shell, env is the four-key allowlist
+        res = subprocess.CompletedProcess(["agy"], r.returncode, r.stdout, r.stderr)
+        if not r.stdout.strip() and not r.returncode:
+            res.returncode, res.stdout = 1, "agy wrote no answer"
+    except subprocess.TimeoutExpired:
+        res = subprocess.CompletedProcess(["agy"], 124, f"agy timed out after {timeout} s", "")
+    except OSError as e:
+        res = subprocess.CompletedProcess(["agy"], 127, f"agy could not start: {e}", "")
+    journal.append("cost", task=task, model=model, provider="antigravity", plan="subscription", usd=0, calls=1, seconds=int(time.time() - started))
+    return res
+
+
 def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
     """Run one review; the returned `stdout` is Codex's last message, `returncode` non-zero when it failed or timed out. One cost row."""
     require_login()
