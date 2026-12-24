@@ -5,7 +5,7 @@
          [--catalogue FILE.yaml] [--rebuild]
 
 Reads the catalogue's `stress` blocks, takes the rows asked for (a cell id, an axis name such as `script`, or `all`), refuses a row
-that fails the catalogue rules (`judge_entry`, also the rules of scripts/check_stress_catalogue.py), downloads only the files the
+that fails the catalogue rules (`judge_entry`; scripts/check_stress_catalogue.py keeps a copy, pinned equal by a test), downloads only the files the
 row lists (address: the row's url, then its pin, then the file's path) into a cache keyed by SHA-256 (a hash that does not match, or a
 download past `max_mb`, is that row's finding), and imports each page, through the CLI like a person does, into a scratch library
 under --scratch: the image through `import`, its truth through `import-page --ground-truth`, so the engine's own importers convert

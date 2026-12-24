@@ -156,3 +156,22 @@ def test_fetch_writes_only_the_scratch_library(upstream, tmp_path):
     assert libs == [str((work / "scratch").resolve() / "stress.fichero")]
     assert sc.fetch([row(url)], ["all"], work / "cache", work / "scratch", rebuild=True,
                     engine_factory=FakeEngine, cli_factory=FakeCli)[0]["status"] == "fetched"
+
+
+def test_fetcher_rules_match_the_catalogue_guard():
+    """The engine cannot import scripts/, so the guard keeps its own copy of the rules: they must not drift."""
+    import importlib.util
+    from pathlib import Path
+
+    from fichero_server.evaluation import stress_corpus as sc
+
+    script = Path(__file__).resolve().parents[4] / "scripts" / "check_stress_catalogue.py"
+    spec = importlib.util.spec_from_file_location("check_stress_catalogue_drift", script)
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    for name in ("AXES", "ALLOWED_LICENCES", "CONVENTION_FIELDS", "STRESS_FIELDS", "MIN_PAGES"):
+        assert getattr(sc, name) == getattr(guard, name), name
+    for name in ("PRIVATE_WORDS", "CELL_ID", "SHA256"):
+        assert getattr(sc, name).pattern == getattr(guard, name).pattern, name
+    entry = {"id": "x", "name": "n", "url": "u", "status": "DRAFT", "stress": {"cells": ["bad"], "pages": ["a"]}}
+    assert sc.judge_entry(entry) == guard.judge_entry(entry)

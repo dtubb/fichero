@@ -21,10 +21,50 @@ ROOT = Path(__file__).resolve().parent.parent
 YAML = ROOT / "docs" / "contributor_manual" / "testing" / "ground-truth-catalogue.yaml"
 TWIN = ROOT / "docs" / "contributor_manual" / "testing" / "ground-truth-catalogue.md"
 
-# The rules live in the engine package, where the fetch applies them; the guard re-exports them.
-sys.path.insert(0, str(ROOT / "fichero-server" / "src"))
-from fichero_server.evaluation.stress_corpus import (  # noqa: E402,F401
-    ALLOWED_LICENCES, AXES, CONVENTION_FIELDS, MIN_PAGES, STRESS_FIELDS, judge_entry)
+AXES = ("script", "mix", "hand", "doc", "model")
+ALLOWED_LICENCES = ("CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "public-domain", "Etalab-2.0", "OGL-UK-3.0")
+CONVENTION_FIELDS = ("level", "abbreviations", "unicode_form", "private_use", "line_breaks", "deletions_additions",
+                     "illegible", "case_punctuation", "order", "truth_level", "source")
+STRESS_FIELDS = ("cells", "pin", "pages", "files", "licence_id", "convention", "language", "script", "direction",
+                 "hand", "doc_type", "max_mb")
+MIN_PAGES = 3
+PRIVATE_WORDS = re.compile(r"private archive|person'?s library|my library", re.I)
+CELL_ID = re.compile(r"^(%s)\.[a-z0-9]+(-[a-z0-9]+)*$" % "|".join(AXES))
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def judge_entry(entry: dict) -> list[str]:
+    """The problems of one catalogue entry's stress block (empty when it has none or is sound)."""
+    stress = entry.get("stress")
+    if stress is None:
+        return []
+    eid = entry.get("id", "?")
+    out = []
+    if entry.get("status") != "VERIFIED":
+        out.append(f"{eid}: fills cells but its status is {entry.get('status')!r}, not VERIFIED")
+    if PRIVATE_WORDS.search(" ".join(str(entry.get(k, "")) for k in ("name", "url", "notes"))):
+        out.append(f"{eid}: names a private archive or a person's library")
+    for field in STRESS_FIELDS:
+        if stress.get(field) in (None, "", [], {}):
+            out.append(f"{eid}: stress.{field} is missing")
+    for cell in stress.get("cells") or []:
+        if not CELL_ID.match(str(cell)):
+            out.append(f"{eid}: {cell!r} is not a cell id <axis>.<value>")
+    if stress.get("licence_id") and stress["licence_id"] not in ALLOWED_LICENCES:
+        out.append(f"{eid}: licence {stress['licence_id']!r} is not on the allowed list")
+    pages = stress.get("pages") or []
+    if 0 < len(pages) < MIN_PAGES:
+        out.append(f"{eid}: {len(pages)} pages, at least {MIN_PAGES} needed")
+    files = stress.get("files") or {}
+    for page in pages:
+        digest = (files.get(page) or {}).get("sha256") if isinstance(files.get(page), dict) else files.get(page)
+        if not (isinstance(digest, str) and SHA256.match(digest)):
+            out.append(f"{eid}: page {page!r} has no SHA-256")
+    convention = stress.get("convention") or {}
+    for field in CONVENTION_FIELDS:
+        if convention.get(field) in (None, ""):
+            out.append(f"{eid}: convention.{field} is missing")
+    return out
 
 
 def judge(entries: list[dict], twin_text: str) -> list[str]:
