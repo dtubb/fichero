@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-AGENTS = ROOT / "AGENTS.md"
+AGENTS = ROOT / "docs" / "contributor_manual" / "agents" / "architecture.md"  # moved from AGENTS.md (#8491)
 sys.path.insert(0, str(ROOT / "fichero-server" / "src"))
 
 CLAIM = re.compile(r"\*\*(\d+) route groups are tier-gated\*\*")
@@ -40,7 +40,7 @@ def main() -> int:
 
     if match is None:
         print(
-            "FAIL: AGENTS.md no longer states a route-group count in the form "
+            "FAIL: agents/architecture.md no longer states a route-group count in the form "
             '"**N route groups are tier-gated**".\n'
             f"       The table currently holds {actual}. Restore the claim or "
             "delete this guardrail deliberately — silently dropping the number "
@@ -51,14 +51,14 @@ def main() -> int:
     claimed = int(match.group(1))
     if claimed != actual:
         print(
-            f"FAIL: AGENTS.md claims {claimed} tier-gated route groups; "
+            f"FAIL: agents/architecture.md claims {claimed} tier-gated route groups; "
             f"ROUTE_PREFIX_TIERS holds {actual}.\n"
-            "       Update the sentence in AGENTS.md (Route tiers). Every agent "
+            "       Update the sentence in docs/contributor_manual/agents/architecture.md (Route tiers). Every agent "
             "reads that file first, so a wrong count propagates into work."
         )
         return 1
 
-    print(f"OK: AGENTS.md route-tier count matches the table ({actual}).")
+    print(f"OK: agents/architecture.md route-tier count matches the table ({actual}).")
     return 0
 
 
