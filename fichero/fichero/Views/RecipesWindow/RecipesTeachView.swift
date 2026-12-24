@@ -50,7 +50,7 @@ struct RecipesTeachView: View {
                 return
             }
             let treeJSON = try tree.body.json
-            guard let probe = TeachViewFacts(tree: treeJSON, trend: Optional<String>.none, stepName: stepName) else {
+            guard let probe = TeachViewFacts(tree: treeJSON, trend: nil, stepName: stepName) else {
                 note = "This step is not in the project's training tree."
                 return
             }
