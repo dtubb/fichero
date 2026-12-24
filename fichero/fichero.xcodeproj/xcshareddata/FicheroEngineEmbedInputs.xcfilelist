@@ -611,6 +611,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/catalogue_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/chain_risk.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/cloud_cap.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/condition.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/coverage_band.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/derived.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/diff.py

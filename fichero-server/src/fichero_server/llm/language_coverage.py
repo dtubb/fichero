@@ -306,6 +306,16 @@ def evaluate_language_fit(
     return _ensure_derived_coverage(spec, language, directory)
 
 
+def cached_language_fit(provider: str, model: str, language: str,
+                        *, coverage_dir: Path | None = None) -> ScoreBand | None:
+    """The score band of the derived coverage file already on this Mac, or None: never fetches."""
+
+    spec = normalize_model_spec(provider, model)
+    lang = language_spec(language)
+    record = _load_derived_record(spec, lang, coverage_dir or default_coverage_dir())
+    return record.score_band if record is not None and record.coverage_score is not None else None
+
+
 def _ensure_derived_coverage(
     spec: LanguageFitModelSpec,
     language: LanguageSpec,
