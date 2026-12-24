@@ -1,0 +1,66 @@
+"""`source.try.test-on-your-material`, piece 3e (#2116): the job refuses before any call, reads with each cloud candidate, keeps
+the measurement and says which models were skipped and why. The page reader is injected: nothing here reaches the network."""
+from __future__ import annotations
+
+import pytest
+
+from fichero_server.recipes import material_job, material_measurements
+from fichero_server.recipes.assemble import Answers, Card
+from fichero_server.recipes.material_job import MaterialTestRequest, prepare, run_prepared
+from fichero_server.recipes.material_test import NotTestable, Reading
+
+A = Answers(purposes=("transcribe",), languages=frozenset({"ru"}), scripts=frozenset({"Cyrl"}), materials=("print",),
+            material="print", cloud_allowed=True)
+
+
+def _cloud(model, cost=0.01, **kw):
+    return Card(id=f"or:{model}", pin={"cloud": "openrouter", "model": model}, jobs=frozenset({"read-a-page"}), scripts=None,
+                languages=None, material=frozenset({"print"}), runs_on="cloud:openrouter", cost_per_page=cost, **kw)
+
+
+PAGE = {"photo": "p.png", "frame": None, "lines": [{"text": "привет мир"}, {"text": "добрый день"}]}
+
+
+@pytest.fixture(autouse=True)
+def pages(monkeypatch):
+    from fichero_server.training import evaluation
+    monkeypatch.setattr(evaluation, "reference_page", lambda db, pid, checked: (PAGE, None) if pid == "p1" else (None, "no pass"))
+
+
+def test_a_page_with_no_corrected_reading_is_refused_before_anything_is_planned(tmp_path):
+    with pytest.raises(NotTestable, match="no corrected reading"):
+        prepare(None, tmp_path, A, [_cloud("qwen/a")], MaterialTestRequest(pages=["p9"], cap_usd=1))
+
+
+def test_a_run_without_a_cap_is_refused(tmp_path):
+    with pytest.raises(NotTestable):
+        prepare(None, tmp_path, A, [_cloud("qwen/a")], MaterialTestRequest(pages=["p1"]))
+
+
+def test_each_candidate_is_read_scored_and_kept_as_its_measurement(tmp_path):
+    req = MaterialTestRequest(pages=["p1"], top_n=2, cap_usd=1)
+    prepared = prepare(None, tmp_path, A, [_cloud("qwen/good"), _cloud("qwen/bad")], req)
+
+    def read(card, page_id):
+        return Reading(lines=["привет мир", "добрый день"] if card.id.endswith("good") else ["privet", "x"], cost_usd=0.01, seconds=2.0)
+
+    out = run_prepared(None, tmp_path, prepared, req, read=read, date="2026-12-24")
+    assert [r["card"] for r in out["results"]] == ["or:qwen/good", "or:qwen/bad"] and out["results"][0]["cer"] == 0
+    kept = material_measurements.overlay([_cloud("qwen/good")], tmp_path, A, "print")
+    assert kept[0].measured
+
+
+def _no_reader(card, page_id):
+    raise material_job.ReaderFailed("it has no reader here yet")
+
+
+def test_a_card_with_no_cloud_reader_is_skipped_with_the_reason_not_dropped(tmp_path):
+    req = MaterialTestRequest(pages=["p1"], top_n=1, cap_usd=1)
+    prepared = prepare(None, tmp_path, A, [_cloud("qwen/a")], req)
+    out = run_prepared(None, tmp_path, prepared, req, read=_no_reader)
+    assert out["results"] == [] and "no reader here yet" in out["skipped"][0]["why"]
+
+
+def test_the_route_refuses_in_words_before_any_call(client, db, monkeypatch, tmp_path):
+    r = client.post("/api/recipes/project/material-tests", json={"pages": ["nope"], "cap_usd": 1})
+    assert r.status_code == 422 and r.json()["detail"]
