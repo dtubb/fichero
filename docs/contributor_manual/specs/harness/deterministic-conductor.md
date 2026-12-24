@@ -348,7 +348,11 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   private folders, agent author, every commit cites an issue, lint on the diff, a source change has a test change,
   and every fast guard the runner's fast-guards rung runs (all `scripts/check_*.py` minus the skip list in
   `pipeline/projects/fichero.toml`, read from there, 60 s each; #6140). Test: `scripts/lane_ready_check.sh --self-test`
-  (a scratch commit that breaks `check_folder_organization` is NOT READY).
+  (a scratch commit that breaks `check_folder_organization` is NOT READY). It also runs the builder's own `spec-touched`
+  and `diff-bound` rungs over the same range, by calling `spec_tool.spec_touched` and `check_tool.diff_bound` (no copy), and is
+  NOT READY with each red rung's message (#8560: four READY steps bounced at spec-touched in one night); the ladder's own ready
+  rung sets `FICHERO_LADDER_RUNGS`, since it runs both itself, and the script then skips them. Tests
+  `fichero-builder/tests/test_ready_rungs.py`.
 - `pipeline.ready-trailers` [OK] — the ready check judges trailers and empty commits itself, in seconds, so the review does
   not spend a full ladder on them: each commit has exactly one `Written-By: <model> using <harness> using Fichero Builder`,
   the model not an alias id that `[models.display]` in `harness.toml` maps to a display name (a name not listed, such as
