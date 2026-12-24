@@ -501,6 +501,24 @@ def _ext_repo(tmp_path, commits=1, subject="feat: x (Step 1.2, a.b)"):
     return wt, g
 
 
+
+def _piece_lane(state, tmp_path, *pieces_):
+    """#8553's piece tests: an external lane whose worktree commits each (file, text) as one piece; the first piece's DONE is
+    checking. (worktree, git, the pieces' heads, piece(name, text) for one more)."""
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece(name, text) for name, text in pieces_]
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    return wt, g, heads, piece
+
 def test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes(state, tmp_path):
     """dev-workflows.run.loop-external-intake: the lane's own tree is never touched; findings go to a file and its pane."""
     wt, g = _ext_repo(tmp_path)
@@ -765,10 +783,11 @@ def test_a_send_back_or_fix_brief_reaches_a_live_session_not_the_original_brief(
     assert fake.sent == ["FIX: the manager's finding"], fake.sent
 
 
-def test_a_newer_head_of_the_same_work_supersedes_a_batch_in_the_ladder_and_an_unrelated_one_is_refused(state, tmp_path):
-    """Manager 2026-11-02 (lane-onboard replaced its batch while it was checked: `done` refused): a head that descends from, or
-    rewrites, the head in the ladder takes its place: the old check is cancelled (cancel-<head>), its approvals and alerts end,
-    the step is `done` at the new head. Anything unrelated still waits its turn."""
+def test_a_rewrite_of_the_batch_in_the_ladder_supersedes_it_and_a_descendant_or_unrelated_head_is_the_next_piece(state, tmp_path):
+    """Manager 2026-11-02 (lane-onboard replaced its batch while it was checked: `done` refused): a head that rewrites the head in
+    the ladder takes its place: the old check is cancelled (cancel-<head>), its approvals and alerts end, the step is `done` at the
+    new head. dev-workflows.run.piece-by-piece-landing (#8553, manager ruling (a)): a descendant or an unrelated head is the next
+    piece, queued behind it, never refused."""
     import subprocess as sp
 
     def g(*a, cwd=None):
@@ -784,16 +803,20 @@ def test_a_newer_head_of_the_same_work_supersedes_a_batch_in_the_ladder_and_an_u
     child = g("rev-parse", "HEAD")
     g("checkout", "-q", "--orphan", "other"), commit("c", "3")
     stranger = g("rev-parse", "HEAD")
+    g("checkout", "-q", "--orphan", "rw"), g("rm", "-q", "-r", "--cached", "."), (repo / "a").write_text("1"), g("add", "a"), g("commit", "-q", "-m", "a, reworded")
+    rewrite = g("rev-parse", "HEAD")  # old's one patch, not descended from it
     queue.add("ext", str(repo), "batch-1", str(state / "b1.1"), [], kind="external")
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="checking", head=old, approve_red=True, approved_head=old, approved_tests=["t.py"], approvals=["approve_red"])
     queue.save(lanes)
     aid = queue.alert("ext", "batch-1", "red-on-base at old", "/l.json", ["approve"])
-    assert "one at a time" in queue.done("ext", stranger) and steps()["batch-1"]["head"] == old, "an unrelated head waits"
-    assert queue.done("ext", child) == ""
+    assert queue.done("ext", stranger) == "" and steps()["batch-1"]["head"] == old, "an unrelated head is queued, the batch stays"
+    assert steps()["batch-2"]["head"] == stranger and steps()["batch-2"]["state"] == "done"
+    assert queue.done("ext", child) == "" and steps()["batch-3"]["head"] == child, "a descendant is the next piece too"
+    assert queue.done("ext", rewrite) == ""
     s = steps()["batch-1"]
-    assert s["state"] == "done" and s["head"] == child and not any(k in s for k in queue.APPROVALS)
-    assert (journal.STATE / f"cancel-{old[:9]}").read_text() == child
+    assert s["state"] == "done" and s["head"] == rewrite and not any(k in s for k in queue.APPROVALS)
+    assert (journal.STATE / f"cancel-{old[:9]}").read_text() == rewrite
     assert any(r.get("event") == "alert-answer" and r["id"] == aid and r["action"] == "superseded" for r in journal.read())
     assert any(r.get("state") == "superseded" for r in journal.read() if r["event"] == "queue")
 
@@ -936,6 +959,7 @@ def test_an_old_chains_stage_callback_never_writes_its_stale_step_over_a_newer_d
     (repo / "a").write_text("1")
     g("init", "-q", "-b", "main"), g("add", "a"), g("commit", "-q", "-m", "a")
     old = g("rev-parse", "HEAD")
+    g("commit", "-q", "--amend", "-m", "a, reworded")  # a rewrite supersedes; a descendant would be the next piece (#8553)
     (repo / "b").write_text("2")
     g("add", "b"), g("commit", "-q", "-m", "b")
     child = g("rev-parse", "HEAD")
@@ -993,9 +1017,88 @@ def _two_commit_repo(tmp_path):
     (tmp_path / "ext" / "a").write_text("1")
     g("init", "-q", "-b", "main"), g("add", "a"), g("commit", "-q", "-m", "a")
     old = g("rev-parse", "HEAD")
+    g("commit", "-q", "--amend", "-m", "a, reworded")  # the newer head rewrites old (#8553: only a rewrite supersedes; a descendant is the next piece)
     (tmp_path / "ext" / "b").write_text("2")
     g("add", "b"), g("commit", "-q", "-m", "b")
     return old, g("rev-parse", "HEAD")
+
+
+def test_a_descendant_of_the_batch_in_the_ladder_is_queued_with_its_own_snapshot_and_starts_when_the_one_under_it_lands(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): the writer hands piece 2 on top of piece 1 while piece 1 is checked; piece 2
+    is `batch-2`, `done` at its head in `land-ext-2` (piece 1's `land-ext` stays at its head), a third piece queues after it, and when
+    piece 1 lands the cursor is on piece 2."""
+    import subprocess as sp
+    _, old = _two_commit_repo(tmp_path)
+    ext = tmp_path / "ext"
+
+    def piece(name):
+        (ext / name).write_text(name)
+        sp.run(["git", "add", name], cwd=ext, check=True)
+        sp.run(["git", "-c", "user.email=t@e", "-c", "user.name=t", "commit", "-qm", name], cwd=ext, check=True)
+        return sp.run(["git", "rev-parse", "HEAD"], cwd=ext, capture_output=True, text=True).stdout.strip()
+    child, third = piece("c"), piece("d")
+    queue.add("ext", str(ext), "batch-1", str(state / "b1.1"), [], kind="external")
+    assert queue.done("ext", old) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert queue.done("ext", child) == "" and queue.done("ext", third) == ""
+    s = steps_of("ext")
+    assert [(x["step"], x["state"], x["head"]) for x in s] == [("batch-1", "checking", old), ("batch-2", "done", child), ("batch-3", "done", third)]
+    assert s[1]["land_tree"] != s[0]["land_tree"] != s[2]["land_tree"] != s[1]["land_tree"]
+    for x in s:
+        assert sp.run(["git", "-C", x["land_tree"], "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() == x["head"]
+    assert not (journal.STATE / f"cancel-{old[:9]}").exists(), "piece 1's check goes on"
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"
+    queue.save(lanes)
+    queue.run(Fake().procs, workers_n=1, push=True, once=True, out=lambda s: None)
+    lane_ = next(x for x in queue.load() if x["id"] == "ext")
+    assert lane_["steps"][0]["state"] == "landed" and lane_["steps"][lane_["cursor"]]["step"] == "batch-2"
+
+
+def test_a_step_added_with_no_head_behind_the_batch_in_the_ladder_takes_the_queued_head(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): `builder order` adds its step, then runs done; behind a batch in the ladder
+    that step is the queued piece, never a second `batch-N` beside a step with no head."""
+    _, old = _two_commit_repo(tmp_path)
+    queue.add("ext", str(tmp_path / "ext"), "batch-1", str(state / "b1.1"), [], kind="external")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="reviewing", head=old)
+    queue.save(lanes)
+    queue.add("ext", str(tmp_path / "ext"), "reorder-1", str(state / "b1.2"), [], kind="external")
+    import subprocess as sp
+    sp.run(["git", "-c", "user.email=t@e", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "order"], cwd=tmp_path / "ext", check=True)
+    head = sp.run(["git", "rev-parse", "HEAD"], cwd=tmp_path / "ext", capture_output=True, text=True).stdout.strip()
+    assert queue.done("ext", head) == ""
+    assert [(x["step"], x["state"], x["head"]) for x in steps_of("ext")] == [("batch-1", "reviewing", old), ("reorder-1", "done", head)]
+
+
+def test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): four pieces stacked in one lane; piece 2 is NOT READY. Pieces 1 and 3 (other
+    files) land, piece 3 replanted onto the tip with only its own commits; piece 4 changes piece 2's file, so it waits and says so;
+    the writer's fix of piece 2 re-takes piece 2 wherever the cursor stands."""
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"), ("p2", "4"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"
+    queue.save(lanes)
+    fake = Fake(chains={"batch-2": [{"ok": False, "kind": "not-ready", "why": "NOT READY: p2 is wrong", "findings": "p2 is wrong"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)  # piece 1 lands, piece 2 bounces
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)  # the next ticks: piece 3 goes on alone and lands
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert [h for h, _ in fake.landed_calls] == ["hbatch-1", "hbatch-3"], "pieces 1 and 3 land; piece 2 does not"
+    assert by["batch-2"]["state"] == "blocked" and by["batch-3"]["state"] == "landed"
+    assert g(by["batch-3"]["land_tree"], "log", "--format=%s", "origin/integration..HEAD").splitlines() == ["p3 (#8553)"], "piece 3 alone"
+    assert by["batch-3"]["piece_head"] == heads[2]
+    assert by["batch-4"]["state"] == "done" and by["batch-4"]["waits_on"] == "batch-2" and "touches p2" in by["batch-4"]["why"]
+    rows = [r for r in journal.read() if r.get("state") in ("piece-waits", "piece-goes-on")]
+    assert [(r["step"], r["state"]) for r in rows] == [("batch-3", "piece-goes-on"), ("batch-4", "piece-waits")], rows
+    findings = [r for r in journal.read() if r.get("state") == "auto-send-back"]
+    assert [r["step"] for r in findings] == ["batch-2"], "only the bounced piece's findings go back"
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == fix and "batch-5" not in by, "the fix re-takes piece 2"
 
 
 def test_a_done_while_the_batch_is_landing_is_refused_and_the_landing_keeps_its_step(state, tmp_path):
@@ -1028,7 +1131,7 @@ def test_a_done_the_land_tree_refuses_cancels_nothing_and_leaves_the_running_che
     lanes = queue.load()
     lanes[0]["steps"][0].update(state="checking", head=old, approvals=["approve_red"])
     queue.save(lanes)
-    monkeypatch.setattr(queue, "land_tree", lambda lane_, sha: ("", "the land tree could not be made"))
+    monkeypatch.setattr(queue, "land_tree", lambda lane_, sha, n="": ("", "the land tree could not be made"))
     assert "land tree" in queue.done("ext", child)
     assert not (journal.STATE / f"cancel-{old[:9]}").exists() and steps()["batch-1"]["head"] == old and steps()["batch-1"]["state"] == "checking"
     assert not any(r.get("state") == "superseded" for r in journal.read() if r["event"] == "queue")
@@ -1522,8 +1625,9 @@ def test_a_red_on_base_approve_is_bound_to_the_test_files_blob_and_holds_at_ever
     lanes = queue.load()
     s = lanes[0]["steps"][0]
     assert s["approved_test_blobs"] == {"tests/test_x.py": {"base": "", "head": g(wt, "rev-parse", f"{head_a}:tests/test_x.py"), "kind": "approve_red"}}
-    s["state"] = "checking"  # the chain is running when the lane's next done arrives: the new head supersedes it
+    s["state"] = "checking"  # the chain is running when the lane's next done arrives: the new head rewrites it, so supersedes it (#8553)
     queue.save(lanes)
+    g(wt, "commit", "--amend", "-qm", "a test that passes on base, reworded")
     (wt / "other").write_text("o")
     g(wt, "add", "."), g(wt, "commit", "-qm", "later, same test")
     head_b = g(wt, "rev-parse", "HEAD")
@@ -3506,3 +3610,227 @@ def test_a_done_over_an_empty_origin_range_goes_back_to_the_same_session_once_th
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
     assert len([r for r in journal.read() if r.get("state") == "done-range"]) == 1, "told once"
     assert "said DONE with no commit" in (journal.STATE / "question-m1-1.1.txt").read_text()
+
+
+def test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_dones_head(state, tmp_path):
+    """#8553 review: go_on rebased a land tree and rewrote heads from the tick's unlocked copy. A `builder done` between the tick's
+    load and go_on (the writer's fix re-takes the bounced piece) must stand: go_on acts under the queue lock on the file's lane, only
+    while its cursor piece is still the bounced one the tick saw."""
+    from fichero_builder import pieces
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    tick_copy = queue.load()[0]  # the tick's copy: batch-2 bounced
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""  # the writer's fix re-takes batch-2 before go_on runs
+    s = pieces.go_on(tick_copy, tick_copy["steps"][1], queue)
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == fix, "the concurrent done's head stands"
+    assert [x["step"] for x in steps_of("ext")] == ["batch-1", "batch-2", "batch-3"] and by["batch-3"]["head"] == heads[2], "nothing moved"
+    assert g(by["batch-3"]["land_tree"], "rev-parse", "HEAD") == heads[2], "batch-3's snapshot was not replanted"
+    assert s["step"] == "batch-2" and not [r for r in journal.read() if r.get("state") == "piece-goes-on"]
+
+
+def test_a_done_while_the_cursor_piece_waits_with_pieces_behind_it_queues_the_head_and_keeps_every_piece(state, tmp_path):
+    """#8553 review: with the cursor's piece waiting in `done` (the one under it landed) and a piece queued behind it, a `builder done`
+    overwrote the cursor piece's head. The new head queues after the newest piece; every piece keeps its own head."""
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"), ("p4", "4"))
+    assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["cursor"] = "landed", 1  # piece 1 landed: piece 2 waits at the cursor, piece 3 behind it
+    queue.save(lanes)
+    assert queue.done("ext", heads[3]) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert [by[f"batch-{i}"]["head"] for i in (2, 3, 4)] == heads[1:], {k: v["head"][:7] for k, v in by.items()}
+    assert by["batch-4"]["state"] == "done"
+
+
+def test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersedes_it(state, tmp_path):
+    """#8553 review: a piece that went on alone checks at its replanted head (`head`) while `piece_head` keeps the lane's commit.
+    A `builder done` at the lane's next head compared that head against the replanted one, read a rewrite, and cancelled the
+    piece's check and reset its land tree. The new head queues behind it; the piece keeps its heads and its state."""
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"))
+    branch = g(wt, "rev-parse", "--abbrev-ref", "HEAD")
+    g(wt, "checkout", "-q", "-b", "tip", f"{heads[0]}~1")
+    (wt / "other").write_text("landed meanwhile"), g(wt, "add", "."), g(wt, "commit", "-qm", "the tip moved (#1)")
+    g(wt, "cherry-pick", heads[0])
+    replanted = g(wt, "rev-parse", "HEAD")  # piece 1's own commit rebased onto the moved tip, as _replant makes it
+    g(wt, "checkout", "-q", branch)
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(head=replanted, piece_head=heads[0])
+    queue.save(lanes)
+    assert queue.done("ext", heads[1]) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-1"]["state"] == "checking" and by["batch-1"]["head"] == replanted and by["batch-1"]["piece_head"] == heads[0], by["batch-1"]
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == heads[1], {k: (v["state"], v["head"][:7]) for k, v in by.items()}
+
+
+def test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_the_bounced_one_behind_it(state, tmp_path):
+    """#8553 review: piece 2 bounced and piece 3 went on alone; it checks at its replanted head. The writer rewrites piece 3 (its
+    patch, a new sha): done took the bounced piece 2 (an ancestor of the rewrite) for the head and the stale check ran on. The
+    rewrite supersedes piece 3, its check is cancelled, and piece 2 keeps its head."""
+    from fichero_builder import check_tool
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    replanted = g(wt, "commit-tree", f"{heads[2]}^{{tree}}", "-m", "p3, replanted onto the tip")
+    lanes = queue.load()
+    steps = lanes[0]["steps"]
+    steps[0]["state"] = "landed"
+    steps[1]["state"] = "blocked"
+    steps[2].update(state="checking", head=replanted, piece_head=heads[2])
+    steps[1], steps[2] = steps[2], steps[1]  # go_on put piece 3 at the cursor, the bounced piece behind it
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-3"]["state"] == "done" and by["batch-3"]["head"] == rewrite, by["batch-3"]
+    assert by["batch-2"]["state"] == "blocked" and by["batch-2"]["head"] == heads[1], by["batch-2"]
+    assert check_tool.cancel_file(replanted).read_text() == rewrite, "the stale check is cancelled"
+
+
+def test_a_rewritten_moved_on_piece_is_replanted_and_the_next_piece_never_supersedes_it(state, tmp_path):
+    """#8553 review #5: piece 2 bounced and piece 3 went on alone, replanted; the writer rewrote piece 3. done kept the old piece_head and
+    took the rewrite unreplanted, so (1) its head brought back piece 2's commit and (2) the writer's next piece, which holds the rewrite's
+    patch, read as a rewrite of the stale piece_head: it superseded piece 3 and cancelled its check. The rewrite is replanted with its
+    own piece_head; the next piece re-takes the bounced piece, never piece 3."""
+    from fichero_builder import check_tool, pieces
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    g(wt, "push", "-q", "origin", f"{heads[0]}:integration"), g(wt, "fetch", "-q", "origin")
+    for tree in {x["land_tree"] for x in steps_of("ext")}:
+        g(tree, "fetch", "-q", "origin")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    lane_ = queue.load()[0]
+    assert pieces.go_on(lane_, lane_["steps"][1], queue)["step"] == "batch-3", "piece 3 goes on alone"
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = "checking"
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    p3 = {x["step"]: x for x in steps_of("ext")}["batch-3"]
+    assert p3["piece_head"] == rewrite and p3["head"] != rewrite, p3
+    assert "p2" not in g(p3["land_tree"], "ls-tree", "--name-only", p3["head"]).split(), "the rewrite comes without the bounced piece"
+    assert g(p3["land_tree"], "rev-parse", "HEAD") == p3["head"]
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = "checking"
+    queue.save(lanes)
+    p4 = piece("p4", "4")
+    assert queue.done("ext", p4) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-3"]["state"] == "checking" and by["batch-3"]["head"] == p3["head"], "piece 3 is not superseded"
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == p4, "it is the writer's next head over the bounced piece 2"
+    assert not check_tool.cancel_file(p3["head"]).exists(), "its check runs on"
+
+
+@pytest.mark.parametrize("cursor_state", ["done", "blocked", "checking", "reviewing"])
+def test_a_rewrite_of_the_cursor_piece_re_takes_it_in_every_state_never_the_bounced_piece_behind_it(state, tmp_path, cursor_state):
+    """#8553 review #7: with the cursor piece done or blocked and pieces behind it, done went to pieces.stack, which asked bounced()
+    first: a rewrite of the piece that went on alone (still on top of the bounced piece) re-took the bounced piece, and the cursor
+    piece was never re-taken. The rewrite of the cursor piece is looked for first, in every state."""
+    from fichero_builder import pieces
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    g(wt, "push", "-q", "origin", f"{heads[0]}:integration"), g(wt, "fetch", "-q", "origin")
+    for tree in {x["land_tree"] for x in steps_of("ext")}:
+        g(tree, "fetch", "-q", "origin")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    lane_ = queue.load()[0]
+    assert pieces.go_on(lane_, lane_["steps"][1], queue)["step"] == "batch-3", "piece 3 goes on alone, piece 2 bounced behind it"
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = cursor_state
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert sorted(by) == ["batch-1", "batch-2", "batch-3"], "no new batch"
+    assert by["batch-3"]["state"] == "done" and by["batch-3"]["piece_head"] == rewrite, by["batch-3"]
+    assert "p2" not in g(by["batch-3"]["land_tree"], "ls-tree", "--name-only", by["batch-3"]["head"]).split(), "replanted, without piece 2"
+    assert by["batch-2"]["state"] == "blocked" and by["batch-2"]["head"] == heads[1], "the bounced piece keeps its head"
+
+
+@pytest.mark.parametrize("cursor_state", ["done", "blocked"])
+def test_a_rewrite_that_re_takes_the_cursor_piece_drops_what_its_train_and_retry_said_of_the_old_head(state, tmp_path, cursor_state):
+    """#8553 review #8: stack re-took the cursor piece without done's new-head reset, so a piece a train had cleared kept
+    `train_cleared` and its unchecked rewrite landed on the next tick. Both re-take paths share `pieces.fresh_head`."""
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state=cursor_state, train_cleared=heads[0], train_id="t-1", retry_of=heads[0], rounds=3, restarts=2)
+    queue.save(lanes)
+    g(wt, "checkout", "-q", heads[0])
+    g(wt, "commit", "-q", "--amend", "-m", "p1, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    cur = steps_of("ext")[0]
+    assert cur["head"] == rewrite and cur["state"] == "done", cur
+    assert not {"train_cleared", "train_id", "retry_of"} & set(cur), cur
+    assert (cur["rounds"], cur["restarts"]) == (0, 0)
+
+
+def test_every_landed_pieces_own_land_tree_is_cleaned_up_not_only_land_lane(state, tmp_path):
+    """#8553 review #5: each stacked piece adds a `land-<lane>-<n>` worktree; once its piece lands, the clean-up removes it as it does
+    `land-<lane>`, so the lane's trees do not grow with every piece."""
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    trees = [x["land_tree"] for x in steps_of("ext")]
+    assert len(set(trees)) == 3 and all(Path(t).is_dir() for t in trees)
+    g(wt, "checkout", "-qb", "landing", "origin/integration")
+    for h, t in zip(heads, trees):  # each piece lands as the chain lands it: its snapshot rebased (new shas), the step keeps its own head
+        g(wt, "cherry-pick", "-x", h)
+        g(wt, "push", "-q", "origin", "HEAD:integration")
+        g(t, "fetch", "-q", "origin"), g(t, "checkout", "-q", "-f", "-B", Path(t).name, "origin/integration")
+    lanes = queue.load()
+    for x in lanes[0]["steps"]:
+        x["state"] = "landed"
+    lanes[0]["cursor"] = 3
+    queue.save(lanes)
+    assert all(g(t, "rev-parse", "HEAD") != h for h, t in zip(heads, trees))
+    queue.clean_up(queue.load()[0], "origin/integration")
+    assert [t for t in trees if Path(t).is_dir()] == [], "every landed piece's tree is removed"
+
+
+def test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind(state, tmp_path):
+    """#8553 review: the fix of a bounced piece reset `land-<lane>` (the first piece's tree) and left the piece's own
+    `land-<lane>-<n>` on disk, named by no step, for good. The fix is taken in the piece's own tree; every land tree on disk is a step's."""
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"))
+    assert queue.done("ext", heads[1]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    first, own = (x["land_tree"] for x in queue.load()[0]["steps"])
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["land_tree"] == own and g(own, "rev-parse", "HEAD") == fix, by["batch-2"]
+    assert g(first, "rev-parse", "HEAD") == heads[0], "the first piece's tree is left as it landed"
+    trees = {str(p) for p in Path(wt).resolve().parent.glob("land-ext*")}
+    assert trees <= {x["land_tree"] for x in by.values()}, trees
+
+
+def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_path, monkeypatch):
+    """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
+    A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""
+    from fichero_builder import pieces
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p2", "3"))  # piece 3 changes piece 2's file: it waits
+    assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    calls, real = [], pieces._git
+    monkeypatch.setattr(pieces, "_git", lambda tree, *a: calls.append(a) or real(tree, *a))
+    lane = queue.load()[0]
+    assert pieces.go_on(lane, lane["steps"][1], queue)["step"] == "batch-2" and calls, "the first look runs git"
+    calls.clear()
+    lane = queue.load()[0]
+    assert pieces.go_on(lane, lane["steps"][1], queue)["step"] == "batch-2" and not calls, "nothing changed: no git"
+    assert len([r for r in journal.read() if r.get("state") == "piece-waits"]) == 1

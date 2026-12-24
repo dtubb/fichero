@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep
+from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -1155,6 +1155,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
         s = lane["steps"][lane["cursor"]]
+    s = pieces.go_on(lane, s, importlib.import_module(__name__)) if s["state"] == "blocked" and lane.get("kind") == "external" and lane["cursor"] < len(lane["steps"]) - 1 else s  # #8553: a bounced piece comes back alone
     if s["state"] == "parked":
         if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")
@@ -2048,11 +2049,11 @@ def lane_head(worktree: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def related(worktree: str, old: str, new: str) -> bool:
-    """`new` is a descendant of `old`, or a rewrite of it (some commit of old's patch is in new: `git cherry` '-')."""
+def rewrites(worktree: str, old: str, new: str) -> bool:
+    """`new` rewrites `old`: not a descendant of it (that is the next piece, #8553), and some commit of old's patch is in new (`git cherry` '-')."""
     g = ["git", "-c", "safe.directory=*", "-C", worktree]
     if subprocess.run(g + ["merge-base", "--is-ancestor", old, new], capture_output=True).returncode == 0:
-        return True
+        return False
     r = subprocess.run(g + ["cherry", old, new], capture_output=True, text=True)
     return r.returncode == 0 and any(ln.startswith("-") for ln in r.stdout.splitlines())
 
@@ -2060,15 +2061,15 @@ def related(worktree: str, old: str, new: str) -> bool:
 APPROVALS = ("approve_red", "approve_weakened", "approve_pinned_new", "approve_guard_data", "approve_kind", "approvals", "approved_head", "approved_tests", "maintainer")
 
 
-def land_tree(lane: dict, sha: str) -> tuple[str, str]:
-    """(path, '') of `land-<lane>` beside the lane's worktree, made or reset at `sha` as the owner; the lane's own tree and
-    branch are never touched (its agent works there). ('', why) when git refuses."""
-    path = str(Path(lane["worktree"]).resolve().parent / f"land-{lane['id']}")
+def land_tree(lane: dict, sha: str, n: str = "") -> tuple[str, str]:
+    """(path, '') of `land-<lane>` (a queued piece's: `land-<lane>-<n>`, #8553) beside the lane's worktree, made or reset at `sha` as the
+    owner; the lane's own tree and branch are never touched (its agent works there). ('', why) when git refuses."""
+    path = str(Path(lane["worktree"]).resolve().parent / (name := f"land-{lane['id']}" + (f"-{n}" if n else "")))
     g = ["git", "-c", "safe.directory=*"]
     if Path(path).is_dir():
-        r = subprocess.run(g + ["-C", path, "checkout", "-q", "-f", "-B", f"land-{lane['id']}", sha], capture_output=True, text=True)
+        r = subprocess.run(g + ["-C", path, "checkout", "-q", "-f", "-B", name, sha], capture_output=True, text=True)
     else:
-        r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", f"land-{lane['id']}", path, sha], capture_output=True, text=True)
+        r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", name, path, sha], capture_output=True, text=True)
     return (path, "") if r.returncode == 0 else ("", (r.stderr or r.stdout).strip()[-300:])
 
 
@@ -2078,8 +2079,8 @@ IN_LADDER = ("checking", "reviewing", "sent")
 def done(lane_id: str, sha: str = "") -> str:
     """`builder done <lane> [sha]`: an external lane's DONE (dev-workflows.run.loop-external-intake). The sha (default: the
     lane's HEAD now) is a snapshot: `land-<lane>` is made there and the chain takes it, so later commits go in the next batch.
-    A blocked step is re-taken from the new sha (the lane fixed its findings); a finished lane gets a new batch step; a batch
-    already in the ladder refuses (one at a time). '' or why it is refused."""
+    A blocked step is re-taken from the new sha (the lane fixed its findings); a finished lane gets a new batch step; behind a batch
+    in the ladder a rewrite of it supersedes it and any other head is the next piece (pieces.stack, #8553). '' or why it is refused."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
@@ -2091,9 +2092,9 @@ def done(lane_id: str, sha: str = "") -> str:
         elif lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] in IN_LADDER and not (
                 lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") and not lane["steps"][lane["cursor"]].get("settling")
                 and (sha := sha or lane_head(lane["worktree"]))
-                and sha != lane["steps"][lane["cursor"]].get("head") and lane["steps"][lane["cursor"]].get("head")
-                and related(lane["worktree"], lane["steps"][lane["cursor"]]["head"], sha)):
-            why = f"{lane_id} has a batch in the ladder: one at a time; run done again after it lands (a newer head of the same work supersedes it)"
+                and (own := lane["steps"][lane["cursor"]].get("piece_head") or lane["steps"][lane["cursor"]].get("head")) and sha != own
+                and rewrites(lane["worktree"], own, sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
+            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF)
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"
         elif Path(lane["worktree"]).is_dir() and missing(lane["worktree"], "integration", sha) == 0:
@@ -2103,23 +2104,19 @@ def done(lane_id: str, sha: str = "") -> str:
                 n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
                 lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            s = lane["steps"][lane["cursor"]]
-            # no tree on this machine (a lane named by hand): the old DONE, taken from the lane's worktree
-            path, why = land_tree(lane, sha) if Path(lane["worktree"]).is_dir() else ("", "")
+            s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
+            path, why = land_tree(lane, sha, pieces.tree_n(lane, s)) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
+            old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool
-                old_head = s.get("head", "")
                 journal.STATE.mkdir(parents=True, exist_ok=True)
                 check_tool.cancel_file(old_head).write_text(sha)
                 for k in APPROVALS:
                     s.pop(k, None)
                 journal.append("queue", lane=lane_id, step=s["step"], state="superseded", detail=f"{old_head[:9]} by {sha[:9]}: its check is cancelled")
             if not why:
-                s.pop("settling", None)
-                s.pop("retry_of", None)  # #6506: a fresh done is green-first again
-                for k in ("train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):  # a new head is not the one a train judged
-                    s.pop(k, None)
-                s.update(state="done", head=sha, why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
+                pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
+                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
                 save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
@@ -3392,10 +3389,10 @@ def clean_up(lane: dict, ref: str, on_removed: Callable[[str], None] = lambda tr
             continue
         if any(o is not s and o.get("land_tree") == tree and o["state"] != "landed" for o in lane["steps"]):
             continue  # a later batch is using this same snapshot
-        if heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip()) != s["head"]:
-            continue  # the tree was reset to a newer sha: it is not this step's snapshot any more
-        if _cg(tree, "merge-base", "--is-ancestor", s["head"], ref).returncode == 0:
-            _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
+        if not (h := heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip())) or _cg(tree, "merge-base", "--is-ancestor", h, ref).returncode or (
+                h != s["head"] and ((c := _cg(tree, "cherry", ref, s["head"])).returncode or "+" in c.stdout)):
+            continue  # it holds an unlanded sha, or not this step's head nor its rebased landing (#8553 review #5: the chain rebases the snapshot, so a landed piece's tree is never at its own head)
+        _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
     wt = lane["worktree"]
     if (lane.get("kind") == "external" or not lane["steps"] or lane["cursor"] < len(lane["steps"]) or any(s["state"] != "landed" for s in lane["steps"])
             or os.path.basename(wt) != f"wt-{lane['id']}" or not os.path.isdir(wt)):

@@ -76,6 +76,13 @@ def test_the_common_prompt_says_small_commits_and_only_added_commits_after_done(
         assert words in text, words
 
 
+def test_every_worker_hears_to_hand_each_finished_piece_at_once():
+    """dev-workflows.run.piece-by-piece-landing (#8553): a lane that hands its own work hands each finished piece at once, never a batch."""
+    text = profiles.assemble(ROOT, **RUN)
+    for words in ("hand each finished piece", "at once, small, never a batch", "keep writing the next on top", "a bounced one comes back alone"):
+        assert words in text, words
+
+
 def test_a_context_suffixed_alias_takes_its_base_models_display_name():
     """2026-11-27: maintainer-fable runs `claude-fable-5-2[1m]`; its trailer said that id, and review refused 11 commits."""
     assert profiles.trailer("claude-fable-5-2[1m]", "Claude Code").startswith("Written-By: Claude Fable 5.2 using Claude Code")
