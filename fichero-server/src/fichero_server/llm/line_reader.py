@@ -26,6 +26,7 @@ from PIL import Image
 from fichero_server.llm.working_lines import NO_WRITING_KEY, VISION_NOTHING_TWICE, reads_mostly_nothing
 from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, parse_answer  # noqa: F401  (one cut, one parser: shipped to the runner)
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
+from fichero_server.llm.script_guard import SCRIPT_SHARE_KEY, script_mark, script_share
 from fichero_server.llm.vision_call import ModelRefusedError
 from fichero_server.llm.reading_prompt import guide_note, source_hint
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
@@ -70,6 +71,13 @@ PAGE_CONTEXT = ("Before the {n} line images comes one more, first: the whole pag
                 "what the page is. It is for context only: do not read it, and do not count it in your answer. ")
 #: The page beside a batch is cut to this long side: enough to see the hand and the layout, cheap to send.
 PAGE_CONTEXT_SIDE = 768
+
+
+def line_check(text: str, *, script: str | None, model: str | None, apple: bool = False) -> tuple[ReadFlag | None, float | None]:
+    """One line's reading checked (#5522, #8430): its read flag, the read guard's or else the per-reading script mark,
+    and its share of letters in the page's tagged script (None when the page is untagged)."""
+    flag = (None if apple else check_read(text, line_count=1, model=model)) or script_mark(text, script, model=model)
+    return flag, script_share(text, script)
 
 
 def _letters(text: str | None) -> str:
@@ -399,7 +407,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         texts.append(text)
         # Each line's reading is checked as it lands (#5522): one picture is one line, so a reading
         # that loops or runs far past a line's length is marked on its box.
-        flag = None if apple else check_read(text, line_count=1, model=config.model)
+        flag, share = line_check(text, script=script, model=config.model, apple=apple)
         metadata = box.metadata
         if "parent_box_index" in metadata:
             parent = moved.get(metadata["parent_box_index"])
@@ -409,6 +417,8 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         if flag is not None:
             flagged.append(flag)
             metadata = {**box.metadata, READ_FLAG_KEY: flag.as_data()}
+        if share is not None:
+            metadata = {**metadata, SCRIPT_SHARE_KEY: share}
         boxes.append(box.model_copy(update={
             "text": text, "char_start": cursor, "char_end": cursor + len(text),
             "level": OCRGeometryLevel.LINE, "provider": config.provider, "model": config.model,
