@@ -28,7 +28,7 @@
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
     "fichero-server/src/fichero_server/db/__init__.py": 9253,
-    "fichero-server/src/fichero_server/db/app.py": 2590,
+    "fichero-server/src/fichero_server/db/app.py": 2588,
     "fichero-server/src/fichero_server/db/embeddings.py": 2086,
     "fichero-server/src/fichero_server/db/migrations/runner.py": 1684,
     "fichero-server/src/fichero_server/db/storage.py": 1757,
