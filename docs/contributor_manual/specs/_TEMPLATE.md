@@ -30,7 +30,7 @@
 >
 >     Spec: docs/contributor_manual/specs/<area>/<name>.md
 >     Goal: <one sentence: what a person can do when this milestone is done>
->     Done when: every behaviour in the spec is [OK] or [BUILT], or deferred with an issue; UX and server both done;
+>     Done when: every behaviour in the spec is [OK], or deferred with an issue; UX and server both done;
 >     no open issue without a spec behaviour.
 >
 > Hygiene: each open issue cites a behaviour here, or is the task of writing one; issues close through
@@ -55,7 +55,7 @@ reuse rather than rebuild. A spec that invents where the field has a solution is
 ## Behaviours
 
 One line per behaviour, with a stable id, a tag and the issue it names. The id is what a test cites.
-Tags: [OK] built and tested · [BUILT] built, the owner has not seen it yet · [PARTIAL] part built or not wired ·
+Tags: [OK] built and tested · [PARTIAL] part built or not wired ·
 [GAP] not built · [BROKEN] built and failing.
 - `<surface>.<behaviour>` [GAP] (#<issue>) — what the user observes.
 - `<surface>.<behaviour-2>` [PARTIAL] (#<issue>) — …
