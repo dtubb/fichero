@@ -1476,10 +1476,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if side:  # report mode: the hosted row is beside the Mac's last word (after its retry) and never changes the rung; a raising rung still frees the thread
                 mac.update(ok=r.get("ok") if r else None, down=bool(r and r.get("not_run") and not r.get("ok"))) or mac_done.set()
             check_tool._jail_exit()
+            check_tool._drop_remote(cfg)  # #8309: the rung's scratch copy on the runner goes with the rung
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local, check_tool.TRAIN_LIMIT.base = None, False, ""
-            if tree:
-                check_tool.drop_tree(repo, tree)
-            check_tool._drop_remote(cfg)  # #8309: this rung's scratch copy on the runner goes with the rung, not at the train's end
+            tree and check_tool.drop_tree(repo, tree)
         if infra and name == "build" and (why := infra_of_build(next((x for x in r.get("results") or [] if not x.get("ok")), {}))):
             mark_infra(why, r.get("remote") or "")
             return False, f"{why}\n{(r.get('stdout_tail') or '')[-1500:]}"
