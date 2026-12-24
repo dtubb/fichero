@@ -14,7 +14,7 @@ struct TeachViewTests {
 
     private func trend(_ points: [[String: Any]], newBecause: String? = nil) -> [String: Any] {
         ["lines": [["points": points, "new_because": newBecause as Any]],
-         "switches": [["at": "2026-12-01", "from": "base", "to": "mine", "by": "Ana"]]]
+         "switches": [["at": "2026-12-01", "from": ["trained": "base"], "to": ["trained": "mine"], "by": "Ana"]]]
     }
 
     private let point: [String: Any] = ["model": "mine", "at": "2026-12-01", "pages": 20, "error_per_step": 0.042,

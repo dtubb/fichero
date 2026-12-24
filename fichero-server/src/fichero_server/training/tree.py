@@ -50,7 +50,7 @@ def row_state(job: str, truth: dict[str, Any]) -> dict[str, Any]:
     if job not in WAYS or not _contract(job)["available"]:
         return {"code": "cannot-be-trained", "text": _why_not(job), "reason": _why_not(job)}
     if job == "find-regions":
-        have = _region_pages(truth)
+        have = truth.get("region_pages", 0)
         more = max(0, MIN_PAGES - have)
         ready = {"ready": not more, "pages": have, "more_pages": more,
                  "sentence": None if not more else f"Needs a person's regions on at least {MIN_PAGES} pages; "
@@ -60,10 +60,6 @@ def row_state(job: str, truth: dict[str, Any]) -> dict[str, Any]:
     if ready["ready"]:
         return {"code": "enough", "text": "Enough to train", **ready}
     return {"code": "below-minimum", "text": ready["sentence"], **ready}
-
-
-def _region_pages(truth: dict[str, Any]) -> int:
-    return truth.get("region_pages", 0)
 
 
 def _region_pages_by_editors(db: Any, editors: Any) -> int:
