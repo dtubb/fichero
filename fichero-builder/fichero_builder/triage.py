@@ -340,6 +340,24 @@ def move(gh: str, n: int, to: str, reason: str, dry: bool) -> str:
     return f"#{n} {'would move' if dry else 'moved'} to {to}"
 
 
+def print_walk(root) -> int:
+    """`--walk`: GitHub's build order as the builder walks it (`plan.walk`), and each milestone it cannot place."""
+    from fichero_builder import plan
+
+    try:
+        walked = plan.walk(root)
+    except plan.Refused as e:
+        print(f"REFUSED: {e}")
+        return 1
+    if walked["cached"]:
+        print(f"NOTE: {walked['cached']}")
+    for m in walked["order"]:
+        print(f"{m['rank']}. {m['title']}  {m['spec']}")
+    for title, why in walked["unplaced"]:
+        print(f"not placed: {title}: {why}")
+    return 0
+
+
 def main(a) -> int:
     if getattr(a, "close", None):
         try:
@@ -355,6 +373,8 @@ def main(a) -> int:
         except (Refused, RuntimeError) as e:
             print(f"REFUSED: {e}")
             return 1
+    if getattr(a, "walk", False):
+        return print_walk(a.root)
     t = Triage(a.root, a.gh, a.dry)
     try:
         if a.labels:

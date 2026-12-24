@@ -17,6 +17,7 @@ class StoreError(RuntimeError):
 @runtime_checkable
 class WorkStore(Protocol):
     def milestones(self) -> list[dict]: ...
+    def open_milestones(self) -> list[dict]: ...
     def issues(self, milestone: str) -> list[dict]: ...
     def milestone_of(self, issue: int) -> str: ...
     def comment(self, issue: int, text: str) -> None: ...
@@ -44,6 +45,11 @@ class GithubStore:
     def milestones(self) -> list[dict]:
         rows = json.loads(self.run("api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate") or "[]")
         return [{"number": r["number"], "title": r["title"], "open": r["open_issues"], "closed": r["closed_issues"]} for r in rows]
+
+    def open_milestones(self) -> list[dict]:
+        """The open milestones with their descriptions (the walk reads the build order there, `plan.walk`)."""
+        rows = json.loads(self.run("api", "repos/{owner}/{repo}/milestones?state=open&per_page=100", "--paginate") or "[]")
+        return [{"number": r["number"], "title": r["title"], "description": r.get("description") or ""} for r in rows]
 
     def issues(self, milestone: str) -> list[dict]:
         rows = json.loads(self.run("issue", "list", "--milestone", milestone, "--state", "open", "--limit", "200",
