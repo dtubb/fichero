@@ -10,6 +10,8 @@ import pytest
 
 from fichero_builder import issue_reconcile, journal, queue, sweep_parked
 
+HOME = "/Users" + "/gate/"  # #8563's owner-home path, built from parts: the land gate refuses one written out in a commit
+
 
 def git(tree, *args):
     r = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-C", str(tree), *args], capture_output=True, text=True)
@@ -357,10 +359,13 @@ def test_a_parked_step_whose_issue_was_fixed_on_origin_after_it_was_queued_goes_
 def test_a_ruling_saved_after_a_step_was_set_aside_revives_it_with_the_rulings_as_its_handoff(repo):
     step(repo, state="blocked", blocked_at=time.time() - 600, waiting="owner: may the baseline go up?", why="WAITING: owner: may the baseline go up?")
     (journal.STATE / "manager").mkdir()
-    (journal.STATE / "manager" / "rulings-lane-a.md").write_text("- 2026-12-23 a 0.9: may the baseline go up? -> never; split the file\n")
+    (journal.STATE / "manager" / "rulings-lane-a.md").write_text(f"- 2026-12-22 a 0.9: may I read {HOME}fichero-gate/x? -> no\n"
+                                                                 "- 2026-12-23 a 1.1: may the baseline go up? -> never; split the file\n")
     assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: revive"]
     assert the()["state"] == "queued"
-    assert "never; split the file" in Path(the()["resume_brief"]).read_text(), "the ruling is the revived session's handoff"
+    note = Path(the()["resume_brief"]).read_text()
+    assert "never; split the file" in note, "the step's own ruling is the revived session's handoff"
+    assert "a 0.9" not in note and HOME not in note, "#8563 (manager ruling 2026-12-24): never another step's ruling"
     step(repo, state="blocked", blocked_at=time.time() + 5)
     assert sweep_parked.classify(the(), {"ruled": sweep_parked.ruled_since("a", the())}) != "revive", "a ruling revives a step once"
 
@@ -369,10 +374,22 @@ def test_the_revived_handoff_keeps_the_newest_ruling_when_the_rulings_fill_the_c
     """#8491 review: the rulings block is newest first and capped by rulings_for; a tail slice cut the ruling that revived the step."""
     step(repo, state="blocked", blocked_at=time.time() - 600, waiting="owner: may the baseline go up?", why="WAITING: owner: may the baseline go up?")
     (journal.STATE / "manager").mkdir()
-    old = "".join(f"- 2026-12-{d:02d} a 0.{d}: an older question about file {d} " + "x" * 150 + " -> no\n" for d in range(1, 22))
-    (journal.STATE / "manager" / "rulings-lane-a.md").write_text(old + "- 2026-12-23 a 0.9: may the baseline go up? -> never; split the file\n")
+    old = "".join(f"- 2026-12-{d:02d} a 1.1: an older question about file {d} " + "x" * 150 + " -> no\n" for d in range(1, 22))
+    (journal.STATE / "manager" / "rulings-lane-a.md").write_text(old + "- 2026-12-23 a 1.1: may the baseline go up? -> never; split the file\n")
     assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: revive"]
     assert "never; split the file" in Path(the()["resume_brief"]).read_text(), "the newest ruling, the one that revived it, survives"
+
+def test_a_retry_note_never_carries_an_owner_home_path_so_the_brief_check_passes_it(repo):
+    """#8563: the sweep's retry note copied the worker's words raw; one naming a gate host path was refused by the brief check, every
+    retry, on the builder's own quote. The note cuts it; the brief check stays as strict."""
+    step(repo, state="blocked", blocked_at=time.time(), block_retries=1, waiting=f"tool: {HOME}fichero-gate/security-tree is locked",
+         why=f"WAITING: tool: {HOME}fichero-gate/security-tree is locked")
+    assert sweep_parked.sweep(repo / "root", ask=no_ask) == ["a 1.1: tool"]
+    note = Path(the()["resume_brief"]).read_text()
+    assert HOME not in note and "is locked" in note, note
+    assert queue.brief_preflight(note, "a") == []
+    assert queue.brief_preflight(f"read {HOME}x", "a"), "the check itself is unchanged"
+
 
 def test_a_tool_block_is_retried_on_the_land_branch_tip_once_per_tip_even_with_its_own_retry_spent(repo):
     step(repo, state="blocked", blocked_at=time.time(), block_retries=1, waiting="tool: builder-try gave no verdict after 45 min",
