@@ -66,7 +66,8 @@ def drop_copies() -> None:
         _, copy = _COPIES.popitem()
         for root, dirs, _files in os.walk(copy):
             for n in dirs:
-                os.chmod(os.path.join(root, n), 0o755)
+                if not os.path.islink(os.path.join(root, n)):  # a kept link to a directory must not move the mode of its target
+                    os.chmod(os.path.join(root, n), 0o755)
         os.chmod(copy, 0o755)
         shutil.rmtree(copy, ignore_errors=True)
 

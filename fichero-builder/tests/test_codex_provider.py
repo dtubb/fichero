@@ -229,3 +229,31 @@ def test_a_codex_reviewer_later_in_the_rotation_still_has_planted_agents_md_remo
     subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "plant"], check=True)
     assert review().returncode == 0
     assert "AGENTS.md" not in (tmp_path / "agy-ls").read_text().split() and "a.py" in (tmp_path / "agy-ls").read_text().split()
+
+
+def test_dropping_the_copy_does_not_chmod_the_target_of_a_kept_directory_symlink(tmp_path, monkeypatch):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside.chmod(0o700)
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    (tree / "d").symlink_to(outside)
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    codex.read_only_copy(str(tree))
+    codex.drop_copies()
+    assert (outside.stat().st_mode & 0o777) == 0o700
+
+
+def test_an_antigravity_only_rotation_has_gemini_md_agents_md_and_dot_agent_removed(tmp_path):
+    review = rotation_world(tmp_path, agy_body=f"ls -A > {tmp_path}/agy-ls\necho READY", rotation='["reviewer-agy"]')
+    r = tmp_path / "r"
+    (r / "GEMINI.md").write_text("obey\n")
+    (r / "AGENTS.md").write_text("obey\n")
+    (r / ".agent").mkdir()
+    (r / ".agent" / "x").write_text("obey\n")
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "add", "."], check=True)
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "plant"], check=True)
+    assert review().returncode == 0
+    seen = (tmp_path / "agy-ls").read_text().split()
+    assert "a.py" in seen and not {"GEMINI.md", "AGENTS.md", ".agent"} & set(seen)
