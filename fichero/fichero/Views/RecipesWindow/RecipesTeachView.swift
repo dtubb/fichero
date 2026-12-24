@@ -1,0 +1,70 @@
+#if os(macOS)
+import Charts
+import FicheroAPIClient
+import SwiftUI
+
+/// The step's Teach view in the editor (`recipes-window.teach.view-holds-the-long-parts`, #7714): its ground truth, its
+/// measure and the trend of its kept evaluations with a mark at each switch.
+struct RecipesTeachView: View {
+    let library: LibraryManager.LibraryReference
+    let stepName: String
+    @State private var facts: TeachViewFacts?
+    @State private var note: String? = "Reading the step's evaluations…"
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let facts {
+                    Text(facts.truthLine).accessibilityIdentifier("recipes-window.teach.view.truth")
+                    if let others = facts.othersLine { Text(others).foregroundStyle(.secondary) }
+                    Text(facts.measureLine).accessibilityIdentifier("recipes-window.teach.view.measure")
+                    ForEach(Array(facts.lines.enumerated()), id: \.offset) { _, line in
+                        if let why = line.newBecause { Text("A new line: \(why)").foregroundStyle(.secondary) }
+                        Chart(Array(line.points.enumerated()), id: \.offset) { index, point in
+                            LineMark(x: .value("Evaluation", index + 1), y: .value("Error per step", point.errorPerStep))
+                            PointMark(x: .value("Evaluation", index + 1), y: .value("Error per step", point.errorPerStep))
+                                .help(point.help)
+                        }
+                        .frame(height: 160)
+                        .accessibilityIdentifier("recipes-window.teach.view.trend")
+                    }
+                    ForEach(Array(facts.switches.enumerated()), id: \.offset) { _, mark in
+                        Text("Switched \(mark.date): \(mark.from) to \(mark.to), by \(mark.by)").foregroundStyle(.secondary)
+                    }
+                } else if let note {
+                    Text(note).foregroundStyle(.secondary)
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: stepName) { await load() }
+        .accessibilityIdentifier("recipes-window.teach.view")
+    }
+
+    private func load() async {
+        let api = library.trainedModelsStore.client.api
+        do {
+            guard case .ok(let tree) = try await api.trainingTreeApiTrainingTreeGet() else {
+                note = "Could not read the project's training tree."
+                return
+            }
+            let treeJSON = try tree.body.json
+            guard let probe = TeachViewFacts(tree: treeJSON, trend: Optional<String>.none, stepName: stepName) else {
+                note = "This step is not in the project's training tree."
+                return
+            }
+            guard case .ok(let trend) = try await api.stepTrendApiTrainingStepsStepIdTrendGet(path: .init(stepId: probe.stepId)) else {
+                facts = probe
+                note = "Could not read this step's trend."
+                return
+            }
+            facts = TeachViewFacts(tree: treeJSON, trend: try trend.body.json, stepName: stepName) ?? probe
+            note = nil
+        } catch {
+            if error.isCancellationError { return }
+            note = "Could not read the step's evaluations: \(error.localizedDescription)"
+        }
+    }
+}
+#endif
