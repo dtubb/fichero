@@ -2797,7 +2797,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   journal and a fake verb runner; a missing token, a foreign Host and an unlisted verb refused with a row).
   Owner additions (2026-11-02): the page updates itself from `/api/events` with no reload; each lane shows its current step
   (id and the brief's title), what it is doing now (its last row and the worktree's last commit), elapsed time, turns, tokens
-  and spend. A Milestones view lists the build order (In order, Then, Parked) with open and closed counts, and an In order
+  and spend. A Milestones view lists `milestones.txt` (In order, then Parked) with open and closed counts, and an In order
   milestone's steps from the `builder milestone` plan (done, running, next, waiting, question), its questions and its open
   issues with labels and the step that names them; GitHub is read through `gh` only on Refresh (`POST /api/refresh`), cached
   with the time shown, never on a request. Start lane (one milestone) and Start N lanes (ticked ones, up to `[loop].lanes`)
@@ -6021,7 +6021,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 - `local.builder.milestone-brief-names-context-by-path` [OK] (#6589; built 2026-12-07; `builder milestone` refused tier 1 milestone 1:
   "the brief is 182 lines; the cap is 120", so no tier 1 step could be queued) — a milestone step's brief names its context as
   paths with one line each under "Context to read yourself", never pasted text, and the worker opens the files itself: the
-  milestone spec and the step's Build order entry, the master plan's section 7 (the retired master plan of 2026-11-28), the architecture
+  milestone spec and the step's Build order entry, the milestone's place in the one plan ("`milestones.txt`: your milestone M is N of T in build order", the inside order being
+  the GitHub Project's issue order), the architecture
   rules (`docs/contributor_manual/architecture/`), the commits on the repo's HEAD that name the step's issues (at most 10, `#N`), and the
   sibling steps of the milestone planned in the same batch or in `queue.json` queued or in a train, so workers do not collide. A path
   the checkout lacks is left out. The 120-line cap stays for the brief text; a cluster still over it is split by issue as before, and
