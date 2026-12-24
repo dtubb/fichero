@@ -1584,3 +1584,13 @@ Every line of the folded spec, and every removal. "Same id" means the line is in
 | **Removed as obsolete** | none | what looked superseded was a question, now ruled or still asked below |
 
 Lines of child specs are not in this table because none moved: each is where it was, under its id.
+
+### Behaviours: colonial records, place names (cited from section M of `kg-entities-and-statements.md`)
+
+The full behaviour, its found counts and its test are in section M of `kg/kg-entities-and-statements.md`; the line
+here names the same identifier and does not restate it.
+
+- `etp.colonial.place-variants-merge-by-review` — **[GAP]** (#8362) a place or a hacienda has one entity, its
+  spellings and abbreviations stored on its names with language and source, and a reviewed pass proposes the merge
+  groups, each with its evidence line from the page. Full: `kg.review.variant-names-merge-by-a-reviewed-pass`. *Test
+  (to write):* test_variant_merge_pass.py.
