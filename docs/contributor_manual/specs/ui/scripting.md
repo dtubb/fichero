@@ -59,6 +59,18 @@ can do; the table names each such exclusion with its reason.
 
 ## Behaviors
 
+- `scripting.install-tools-run-in-this-build` — **[OK]** (#8356) the `fichero` and `fichero-mcp` wrappers the Install
+  window writes run in the build that wrote them: the embedded Fichero Server when the bundle has it, else (Dev Local,
+  which embeds none) the checkout's engine Python (`scripts/start_dev_local_engine.sh --print-python`) running
+  `-m <module>` with the checkout's `src` folders on `PYTHONPATH`. With neither, both Install buttons are disabled and
+  the window says why. Built: `ToolLauncher` (`fichero-core/Sources/FicheroCore/Install/ToolLauncher.swift`),
+  `Views/Settings/Tools/InstallToolsWindow.swift`. *Test:* `ToolLauncherTests` (FicheroCore).
+- `scripting.install-tools-self-check` — **[OK]** (#8356) after each install the app runs the wrapper once, off the
+  main thread: `fichero --version` for the CLI, an MCP `initialize` handshake for `fichero-mcp`. A failure shows the
+  exit status and output, in red, instead of "Installed". `fichero --version` prints the version and exits 0 with no
+  engine, also when run from a checkout through `PYTHONPATH`. Built: `fichero_cli/formatters.py` `version_option`.
+  *Test:* `fichero-cli/tests/test_cli_version_8356.py`; `ToolLauncherTests.theSelfChecksNameTheExactFailure`.
+
 - `scripting.one-verb-table` — **[GAP]** (#8209) one committed table lists every verb with its AppleScript command,
   its `fichero` command and its MCP tool; every MCP tool and every hand-written CLI command has an AppleScript
   equivalent, and every AppleScript verb has a CLI command and an MCP tool, or the table gives the reason it has none.
@@ -176,6 +188,9 @@ command against the built app; this one is the installed, signed app and the thr
 
 - **Where it opens:** Fichero ▸ Install Command-Line & MCP Tools… installs `fichero` and `fichero-mcp` and lists the
   snippets to register the MCP server; scripts then run from Terminal, Script Editor or an agent host.
+- **Install window states:** while the app works out what this build can run, the buttons are disabled under "Checking
+  what this build can run…"; a build with nothing to run shows the reason in red and keeps them disabled; after an
+  install the row says "Installed <path>" in green, or "Failed: …" in red with the self-check's exact failure.
 - **Empty:** with no project open, a verb that needs one fails with "No project is open" instead of an empty list.
 - **Loading:** a long command (run workflow, import) shows its job in Activity, as the click does; the script waits or
   polls its status.

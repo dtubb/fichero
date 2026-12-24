@@ -9,6 +9,7 @@ import SwiftUI
 /// the engine, the `fichero` CLI, and the MCP server. Sandbox-honest — the
 /// save panel IS the write grant, so no privileged helper is needed.
 struct InstallToolsWindow: View {
+    @State private var launcher: ToolLauncher?
     @State private var cliStatus: String?
     @State private var mcpStatus: String?
     @State private var mcpInstalledPath = Self.proposedLocation.directory + "/fichero-mcp"
@@ -45,7 +46,9 @@ struct InstallToolsWindow: View {
 
     var body: some View {
         Form {
-            if let reason = Self.launcher.reason {
+            if launcher == nil {
+                Section { Text("Checking what this build can run…").font(.callout).foregroundStyle(.secondary) }
+            } else if let reason = launcher?.reason {
                 Section { Text(reason).font(.callout).foregroundStyle(.red) }
             }
             Section {
@@ -60,7 +63,7 @@ struct InstallToolsWindow: View {
                         cliStatus = status
                         cliPathNote = note
                     } }
-                    .disabled(Self.launcher.reason != nil)
+                    .disabled(launcher == nil || launcher?.reason != nil)
                 }
                 Text("Try `fichero health` or `fichero workflow list` in Terminal.")
                     .font(.caption)
@@ -81,7 +84,7 @@ struct InstallToolsWindow: View {
                             }
                         }
                     }
-                    .disabled(Self.launcher.reason != nil)
+                    .disabled(launcher == nil || launcher?.reason != nil)
                 }
                 if let mcpStatus { statusText(mcpStatus) }
                 if let mcpPathNote { Text(mcpPathNote).font(.caption).textSelection(.enabled) }
@@ -106,6 +109,7 @@ struct InstallToolsWindow: View {
             }
         }
         .formStyle(.grouped)
+        .task { launcher = await Self.chooseLauncher() }
         .frame(minWidth: 520, minHeight: 480)
         .navigationTitle("Install Command-Line & MCP Tools")
     }
@@ -141,47 +145,55 @@ struct InstallToolsWindow: View {
     // MARK: - Installation
 
     /// What the wrappers run in this build (#8356): the embedded server, the Dev Local checkout's Python, or nothing.
-    static let launcher: ToolLauncher = {
-        let checkout = DevLocalEngineLauncher.checkout
+    /// Runs the checkout's script, so it is called off the main actor.
+    nonisolated static func chooseLauncher() async -> ToolLauncher {
+        let checkout = await MainActor.run { DevLocalEngineLauncher.checkout }
+        var python: String?
+        if let checkout {
+            let (status, output) = await run("\(checkout)/scripts/start_dev_local_engine.sh", ["--print-python"], stdin: nil)
+            python = status == 0 ? output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+        }
         return ToolLauncher.choose(
-            bundlePath: Bundle.main.bundlePath, checkout: checkout,
-            python: checkout.flatMap(devPython(checkout:)),
+            bundlePath: Bundle.main.bundlePath, checkout: checkout, python: python,
             fileExists: { FileManager.default.isExecutableFile(atPath: $0) }
         )
-    }()
-
-    /// The Python `start_dev_local_engine.sh` would start the dev engine with.
-    private static func devPython(checkout: String) -> String? {
-        let (status, output) = run("\(checkout)/scripts/start_dev_local_engine.sh", ["--print-python"], stdin: nil)
-        return status == 0 ? output.trimmingCharacters(in: .whitespacesAndNewlines) : nil
     }
 
-    private static func run(_ executable: String, _ arguments: [String], stdin: String?) -> (Int32, String) {
+    /// Runs a program to its end (30 s at most), feeding `stdin` and reading all output as it comes; never blocks
+    /// the caller's thread. Status 127 when it cannot start, 124 on the timeout.
+    nonisolated private static func run(_ executable: String, _ arguments: [String], stdin: String?) async -> (Int32, String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         let out = Pipe()
+        let input = Pipe()
         process.standardOutput = out
         process.standardError = out
-        let input = Pipe()
         process.standardInput = input
+        let finished = AsyncStream<Void>.makeStream()
+        process.terminationHandler = { _ in finished.continuation.finish() }
         do { try process.run() } catch { return (127, error.localizedDescription) }
+        let reader = Task.detached { out.fileHandleForReading.readDataToEndOfFile() }
         if let stdin { input.fileHandleForWriting.write(Data((stdin + "\n").utf8)) }
         try? input.fileHandleForWriting.close()
-        let deadline = Date().addingTimeInterval(30)
-        while process.isRunning, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
-        if process.isRunning { process.terminate() }
-        let data = out.fileHandleForReading.availableData
-        return (process.isRunning ? 124 : process.terminationStatus, String(bytes: data, encoding: .utf8) ?? "")
+        let timeout = Task {
+            try await Task.sleep(for: .seconds(30))
+            process.terminate()
+        }
+        for await _ in finished.stream {}
+        let timedOut = !timeout.isCancelled && process.terminationReason == .uncaughtSignal
+        timeout.cancel()
+        let data = await reader.value
+        return (timedOut ? 124 : process.terminationStatus, String(bytes: data, encoding: .utf8) ?? "")
     }
 
     /// Runs the installed wrapper once: `fichero --version`, or the MCP `initialize` handshake. Nil when it works.
-    private static func selfCheck(path: String, module: String) -> String? {
+    nonisolated private static func selfCheck(path: String, module: String) async -> String? {
         if module == "fichero_cli" {
-            let (status, output) = run(path, ["--version"], stdin: nil)
+            let (status, output) = await run(path, ["--version"], stdin: nil)
             return ToolLauncher.cliCheck(status: status, output: output)
         }
-        let (_, output) = run(path, [], stdin: ToolLauncher.mcpInitializeRequest)
+        let (_, output) = await run(path, [], stdin: ToolLauncher.mcpInitializeRequest)
         return ToolLauncher.mcpCheck(output: output)
     }
 
@@ -220,8 +232,8 @@ struct InstallToolsWindow: View {
                 done(nil, nil)
                 return
             }
-            guard let script = Self.launcher.script(module: module, bundlePath: Bundle.main.bundlePath) else {
-                done("Failed: \(Self.launcher.reason ?? "no launcher")", nil)
+            guard let launcher, let script = launcher.script(module: module, bundlePath: Bundle.main.bundlePath) else {
+                done("Failed: \(launcher?.reason ?? "no launcher")", nil)
                 return
             }
             do {
@@ -229,11 +241,13 @@ struct InstallToolsWindow: View {
                 try FileManager.default.setAttributes(
                     [.posixPermissions: 0o755], ofItemAtPath: url.path
                 )
-                if let failure = Self.selfCheck(path: url.path, module: module) {
-                    done("Failed: installed \(url.path), but \(failure)", nil)
-                    return
+                Task { @MainActor in
+                    if let failure = await Self.selfCheck(path: url.path, module: module) {
+                        done("Failed: installed \(url.path), but \(failure)", nil)
+                        return
+                    }
+                    done("Installed \(url.path)", Self.pathNote(installedAt: url, path: Self.commandPath, home: Self.realHome))
                 }
-                done("Installed \(url.path)", Self.pathNote(installedAt: url, path: Self.commandPath, home: Self.realHome))
             } catch {
                 // The panel granted the write, so a failure here is a real
                 // filesystem refusal (e.g. /usr/local/bin not writable).
