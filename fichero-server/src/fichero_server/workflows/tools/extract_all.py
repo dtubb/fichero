@@ -739,6 +739,8 @@ def _build_page_claim_instructions(
     output_language: str,
     entities_by_section: dict[str, list["_EntityOnly"]],
     document_context: str | None = None,
+    source_language: str | None = None,
+    source_script: str | None = None,
 ) -> str:
     """Instructions for ONE page-level SVO pass over the whole page.
 
@@ -762,6 +764,14 @@ def _build_page_claim_instructions(
         if names:
             lines.append(f"  {section_key.rstrip('s')}: " + "; ".join(names))
     entity_block = "\n".join(lines) or "  (none identified)"
+    # What the source model says the page is written in: the verbatim spans stay in it (`kg.statement.source-language`).
+    written_in = " ".join(filter(None, [
+        f"The page is written in {source_language}" if source_language else "",
+        f"(script: {source_script})." if source_language and source_script else ("." if source_language else ""),
+    ]))
+    if written_in:
+        context_block += (f"{written_in} Write the verb and the object in that language and script, "
+                          "as the page has them; never in another language.\n\n")
     return (
         f"{context_block}"
         f"Read the whole page and extract subject-verb-object claims — one row "
