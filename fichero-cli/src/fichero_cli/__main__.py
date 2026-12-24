@@ -3237,18 +3237,18 @@ def library_snapshot(
     reason: str = typer.Option("", "--reason", "-r", help="Reason stored in manifest."),
 ) -> None:
     """Create a database and embedding snapshot for a library."""
-    library_path = path or ctx.obj.get("library")
-    if not library_path:
-        typer.secho(
-            "Error: provide a library path or pass --library.",
-            err=True,
-            fg=typer.colors.RED,
-        )
-        raise typer.Exit(code=2)
-    expanded = str(Path(library_path).expanduser())
-
     def op(c: FicheroClient) -> dict:
-        snapshot = c.create_library_snapshot(expanded, reason=reason)
+        # A name (the argument or the global --library) resolves to its package; no argument takes the client's
+        # library, which the global --library already resolved (#8442).
+        target = _project_path(ctx.obj, path) if path else c.library_path
+        if not target:
+            typer.secho(
+                "Error: provide a library path or pass --library.",
+                err=True,
+                fg=typer.colors.RED,
+            )
+            raise typer.Exit(code=2)
+        snapshot = c.create_library_snapshot(str(Path(target).expanduser()), reason=reason)
         return {
             "status": f"Snapshot: {snapshot.id}",
             "library": snapshot.library_path,

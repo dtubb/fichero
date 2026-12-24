@@ -39,6 +39,12 @@ class QueryParam:
     description: str = ""
 
 
+def takes_session_library(param: QueryParam) -> bool:
+    """A required `library_path` falls back to the library the caller has: the global `--library` on the CLI,
+    the session's library on MCP (#8442). An optional one keeps its own meaning (`""` is "no library")."""
+    return param.name == "library_path" and param.required
+
+
 @dataclass(frozen=True)
 class RequestField:
     name: str

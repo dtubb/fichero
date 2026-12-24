@@ -129,6 +129,16 @@ def _build_multipart_payload(
     return parts or None
 
 
+def _library_or_refuse(client: FicheroClient, value: Optional[str]) -> str:
+    """The library a command works on: its own `--library-path`, else the global `--library` the client
+    was made with (#8442). Neither given is refused in words before any request."""
+    if value:
+        return value
+    if client.library_path:
+        return str(client.library_path)
+    raise typer.BadParameter("This command needs a library: pass --library <name or path> (or --library-path).")
+
+
 def register_generated_openapi_commands(
     root_app: typer.Typer,
     invoke: Callable[[typer.Context, Callable[[FicheroClient], Any]], None],
@@ -19068,7 +19078,7 @@ def register_generated_openapi_commands(
         auto_expire_days: Optional[int] = typer.Option(None, '--auto-expire-days', help='Auto Expire Days.'),
         initiator: Optional[str] = typer.Option(None, '--initiator', help='Who or what created the snapshot. One of: user, ai, system.'),
         initiator_id: Optional[str] = typer.Option(None, '--initiator-id', help='Initiator Id.'),
-        library_path: str = typer.Option(..., '--library-path', help='Path to the .fichero package.'),
+        library_path: Optional[str] = typer.Option(None, '--library-path', help='Path to the .fichero package. Defaults to the global --library.'),
         reason: Optional[str] = typer.Option(None, '--reason', help='Reason for the snapshot.'),
         run_id: Optional[str] = typer.Option(None, '--run-id', help='Run Id.'),
     ) -> None:
@@ -19079,7 +19089,7 @@ def register_generated_openapi_commands(
                 "auto_expire_days": auto_expire_days,
                 "initiator": initiator,
                 "initiator_id": initiator_id,
-                "library_path": library_path,
+                "library_path": _library_or_refuse(client, library_path),
                 "reason": reason,
                 "run_id": run_id,
             }

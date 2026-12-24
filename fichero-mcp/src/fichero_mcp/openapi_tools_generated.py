@@ -9003,12 +9003,12 @@ def fichero_storage_create_snapshot(
     auto_expire_days: Annotated[Optional[int], Field(description='Auto Expire Days')] = None,
     initiator: Annotated[Optional[str], Field(description='Who or what created the snapshot. One of: user, ai, system.')] = None,
     initiator_id: Annotated[Optional[str], Field(description='Initiator Id')] = None,
-    library_path: Annotated[str, Field(description='Path to the .fichero package')],
+    library_path: Annotated[Optional[str], Field(description="Path to the .fichero package Defaults to the session's library.")] = None,
     reason: Annotated[Optional[str], Field(description='Reason for the snapshot')] = None,
     run_id: Annotated[Optional[str], Field(description='Run Id')] = None,
 ) -> Any:
     'Create Snapshot\n\nCreate a point-in-time snapshot of a library.\n\nExports the DuckDB database to Parquet files and copies the LanceDB\nvector directory. Snapshot data is stored in:\n    ~/Library/Application Support/com.fichero.fichero/snapshots/{library_name}/{snapshot_id}/\n\nUse after bulk AI operations or before schema changes.\n\nRoute: POST /api/storage/snapshots (toolset `storage`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/storage/snapshots", params={"auto_expire_days": auto_expire_days, "initiator": initiator, "initiator_id": initiator_id, "library_path": library_path, "reason": reason, "run_id": run_id})
+    return _rt.call("POST", "/api/storage/snapshots", params={"auto_expire_days": auto_expire_days, "initiator": initiator, "initiator_id": initiator_id, "library_path": _rt.session_library(library_path, "POST /api/storage/snapshots"), "reason": reason, "run_id": run_id})
 
 
 def fichero_storage_remove_snapshot(

@@ -123,6 +123,25 @@ def call(method: str, path: str, *, params: dict | None = None, json: Any = None
         raise EngineError(exc.status_code, _detail(exc), f"{method} {path}") from exc
 
 
+def session_library(value: str | None, route: str) -> str:
+    """The library a generated tool works on: its own ``library_path`` when given, else the session's (the read
+    client's ``library_path``). Neither is refused in words before any request (#8442)."""
+    if value:
+        return value
+    factory = _CLIENTS["read"]
+    if factory is None:
+        raise RuntimeError("fichero_mcp.openapi_runtime.configure() was never called")
+    with factory() as client:
+        library = client.library_path
+    if library:
+        return str(library)
+    raise EngineError(
+        None,
+        "This tool needs a library: pass library_path, or set the session's library with fichero_use_library.",
+        route,
+    )
+
+
 def as_tool(fn: Callable[..., Any]) -> Callable[..., Any]:
     """A generated tool as the MCP server lists it: its answer reaches the agent as ONE block, never none
     (`openapi.mcp.answers-are-never-empty`). FastMCP turns a list into one block per item and None into no
