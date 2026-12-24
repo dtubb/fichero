@@ -274,6 +274,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/embeddings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/library_paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/manager.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/page_only_claims.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/schema.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/node_levels.py

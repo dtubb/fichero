@@ -46,6 +46,7 @@ class MigrationCommand(str, Enum):
     repair_orphaned_claim_links = "repair_orphaned_claim_links"
     repair_kg_svo_repr_leak = "repair_kg_svo_repr_leak"
     repair_rtf_escapes = "repair_rtf_escapes"
+    anchor_page_only_claims = "anchor_page_only_claims"
 
 
 class MigrationRunRequest(BaseModel):
@@ -181,6 +182,15 @@ AVAILABLE_MIGRATIONS = [
         type="repair",
         idempotent=True,
     ),
+    MigrationInfo(
+        name="anchor_page_only_claims",
+        description=(
+            "Anchor claims that name only a page on their quotation in the page's current text: "
+            "found once an anchor, found more than once ambiguous, not found unplaced (#7939)"
+        ),
+        type="data",
+        idempotent=True,
+    ),
 ]
 
 
@@ -199,6 +209,7 @@ class MigrationRunParams(BaseModel):
         "repair_kg_svo_repr_leak",
         "repair_rtf_escapes",
         "move_catalogue_narratives_to_descriptions",
+        "anchor_page_only_claims",
     ]
     dry_run: bool = False
     batch_size: int | None = Field(default=None, ge=1)
