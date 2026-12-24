@@ -273,6 +273,36 @@ def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fau
     assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"
 
 
+@pytest.mark.parametrize("hosted, verdict, runs", [
+    ([("green", [])], True, 1),
+    ([("red", ["ATests.testB"])], False, 1),
+    ([("red", ["(build or unnamed)"]), ("green", [])], True, 2),
+    ([("error", []), ("red", ["ATests.testB"])], False, 2),
+    ([("red", ["(build or unnamed)"]), ("error", [])], None, 2),
+    ([("wait", [])], None, 1),
+])
+def test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unproven_one_is_run_once_more_never_red(state, monkeypatch, hosted, verdict, runs):
+    """#8552 (22 of 37 app trains ended infra on 2026-12-23): with no local runner left, the free hosted run decides the rung."""
+    from fichero_builder import hosted_swift
+    seen, asked = [], []
+    rung, base = _train_rung(state, monkeypatch, seen)
+    (state / "pinned" / "harness.toml").write_text((state / "pinned" / "harness.toml").read_text() + '[ci]\nhosted_swift = "report-yml"\n')
+    rung, base = train.real_runners(state / "r", "integration", str(state / "pinned"), "t-1", base=base)[1], base
+    left = list(hosted)
+
+    def yml(repo, pinned, tid, b, cand, land, sel, known, cfg, h=None, wait_s=0):
+        asked.append(sel)
+        st, new = left.pop(0)
+        return {**hosted_swift.empty(st, f"swift.yml run {len(asked)}: {st}"), "new": new, "workflow": "swift.yml", "selection": sel}
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", yml)
+    ok, said = rung("swift-tests", base, only=["FicheroTests/ATests"])
+    assert seen == ["imac:~/g", "m4:~/g"], "both local runners first"
+    assert ok is verdict and len(asked) == runs and asked[0] == ["FicheroTests/ATests"], said
+    assert (verdict is not None) or "NOT RUN" in said, "an unproven hosted run holds the rung, never red"
+    assert [x["mode"] for x in journal.read() if x.get("state") == "hosted-swift"] == ["down"] * runs
+    assert check_tool.swift_down()["down"] is True, "the local runners' down fact is still recorded"
+
+
 CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift_test_target="FicheroTests", build_remotes=("m4:~/g", "imac:~/g"),
                      swift_canary_limit_s=180)
 

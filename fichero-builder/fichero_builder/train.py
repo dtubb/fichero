@@ -1358,8 +1358,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return ok, said
 
     def hosted_run(cand: str, sel: list | None) -> dict:
-        """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted. Only the
-        cases of the suites in `sel` are judged: the base reds cover only the suites the base ran (None: the whole plan)."""
+        """The candidate's Swift check on swift-shards.yml (pushed to its own branch, read, deleted); only `sel`'s suites are judged (None: all)."""
         cic, h = hosted
         br = f"hosted-swift/{tid}"  # no workflow listens on this prefix: a push must not start tests.yml again
         if err := h.push(cand, br):
@@ -1369,6 +1368,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return hosted_swift.check(h, cand, branch, _base_red_cases(base), sel, dispatch_ref=branch, wait_s=wait_s)
         finally:
             h.delete(br)
+    hosted_pick = lambda cand, sel: hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)  # noqa: E731
 
     def rung_once(name, cand, only=(), retry=False):
         facts.last = {}
@@ -1456,8 +1456,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     if (pre := hosted_run(cand, sel) if hosted_swift.deciding() else None) and hosted_swift.decided(pre, tid):  # ci.hosted-decides-after-agreement: a hosted green is the rung
                         return hosted_swift.as_rung(pre)
                     mac_done, mac = threading.Event(), {}
-                    def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = pre or (hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel))
+                    def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it (#8552: a down rung does)
+                        res_h = mac["res"] = pre or hosted_pick(cand, sel)
                         mac_done.wait()
                         hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     (side := threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")).start()
@@ -1474,11 +1474,9 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
                     and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
-                # the router found no runner: stays NOT RUN, never a host it dropped. train-20261126-192626: one NOT RUN in the search
-                # ended the train; once more elsewhere, never on a runner that faulted today
+                # train-20261126-192626: once more elsewhere, never on a runner that faulted today; then the hosted run decides (#8552)
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
-                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
-                ran_on = other
+                r, ran_on = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left()), other
         except TimeoutError as e:  # #7730: the build lock stayed held to the train's deadline: held with the reason, never red
             return None, f"{name}: NOT RUN: {e}"
         finally:
@@ -1497,6 +1495,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         if infra and name == "swift-tests" and r.get("stuck"):  # swift_tests retried a stuck run once on another runner: stuck again, or no other runner
             mark_infra((r.get("stdout_tail") or "the Swift run was stuck")[:200], ran_on, final=True)
             return False, (r.get("stdout_tail") or "the Swift run was stuck")[-3000:]
+        if name == "swift-tests" and hosted and r.get("not_run") and not r.get("ok"):  # local.train.swift-down-goes-to-github (#8552); runner_down is not_run too
+            return hosted_swift.when_down(lambda: hosted_pick(cand, sel), tid, side.join(left()) or mac.get("res") if side else None)
         if r.get("runner_down"):  # every build runner is unreachable: the train is held, never red (`ok` None says so)
             return None, r.get("held") or "no build runner reachable"
         if r.get("not_run") and not r.get("ok"):  # train-20261202: a 16 s row that never ran counted as red and a step was blamed; held, never red
