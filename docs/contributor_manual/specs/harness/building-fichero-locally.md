@@ -3070,6 +3070,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   The writer's fix of a stacked piece resets that piece's own `land-<lane>-<n>`, never `land-<lane>`, so no land tree is left that
   no step names (#8553 review). Test
   `fichero-builder/tests/test_loop.py::test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind`.
+  A new head of a piece that went on alone (its own commits replanted off the bounced piece, `planted_on`) is replanted the same way,
+  its `piece_head` the writer's head, wherever done or `pieces.stack` takes it (`pieces.retake`); a head that no longer sits on the
+  bounced piece is taken as it is, and no step keeps a stale `piece_head` (#8553 review #5: the rewrite brought the bounced piece's
+  commits back, and the next piece read as its rewrite and cancelled its check). Test
+  `fichero-builder/tests/test_loop.py::test_a_rewritten_moved_on_piece_is_replanted_and_the_next_piece_never_supersedes_it`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.

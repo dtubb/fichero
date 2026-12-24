@@ -3692,6 +3692,43 @@ def test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_t
     assert check_tool.cancel_file(replanted).read_text() == rewrite, "the stale check is cancelled"
 
 
+def test_a_rewritten_moved_on_piece_is_replanted_and_the_next_piece_never_supersedes_it(state, tmp_path):
+    """#8553 review #5: piece 2 bounced and piece 3 went on alone, replanted; the writer rewrote piece 3. done kept the old piece_head and
+    took the rewrite unreplanted, so (1) its head brought back piece 2's commit and (2) the writer's next piece, which holds the rewrite's
+    patch, read as a rewrite of the stale piece_head: it superseded piece 3 and cancelled its check. The rewrite is replanted with its
+    own piece_head; the next piece re-takes the bounced piece, never piece 3."""
+    from fichero_builder import check_tool, pieces
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    g(wt, "push", "-q", "origin", f"{heads[0]}:integration"), g(wt, "fetch", "-q", "origin")
+    for tree in {x["land_tree"] for x in steps_of("ext")}:
+        g(tree, "fetch", "-q", "origin")
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    lane_ = queue.load()[0]
+    assert pieces.go_on(lane_, lane_["steps"][1], queue)["step"] == "batch-3", "piece 3 goes on alone"
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = "checking"
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    p3 = {x["step"]: x for x in steps_of("ext")}["batch-3"]
+    assert p3["piece_head"] == rewrite and p3["head"] != rewrite, p3
+    assert "p2" not in g(p3["land_tree"], "ls-tree", "--name-only", p3["head"]).split(), "the rewrite comes without the bounced piece"
+    assert g(p3["land_tree"], "rev-parse", "HEAD") == p3["head"]
+    lanes = queue.load()
+    lanes[0]["steps"][1]["state"] = "checking"
+    queue.save(lanes)
+    p4 = piece("p4", "4")
+    assert queue.done("ext", p4) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-3"]["state"] == "checking" and by["batch-3"]["head"] == p3["head"], "piece 3 is not superseded"
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == p4, "it is the writer's next head over the bounced piece 2"
+    assert not check_tool.cancel_file(p3["head"]).exists(), "its check runs on"
+
+
 def test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind(state, tmp_path):
     """#8553 review: the fix of a bounced piece reset `land-<lane>` (the first piece's tree) and left the piece's own
     `land-<lane>-<n>` on disk, named by no step, for good. The fix is taken in the piece's own tree; every land tree on disk is a step's."""

@@ -31,8 +31,21 @@ def tree_n(lane: dict, s: dict) -> str:
     return os.path.basename(s.get("land_tree", "")).removeprefix(f"land-{lane['id']}").removeprefix("-")
 
 
+def retake(s: dict, tree: str, sha: str, base: str) -> str:
+    """`sha` is step `s`'s new head. A piece that went on alone without the piece under it (`planted_on`) is replanted the same way,
+    its `piece_head` the writer's head (#8553 review #5: a stale piece_head made the next piece read as its rewrite, and the rewrite
+    brought the bounced piece back); a head that no longer sits on that piece (the writer rebuilt it) is taken as it is, as is any
+    other step's, with no piece_head left over. '' or why not."""
+    s.pop("piece_head", None)
+    s["head"] = sha
+    if not (s.get("planted_on") and tree) or _git(tree, "merge-base", "--is-ancestor", s["planted_on"], sha).returncode:
+        s.pop("planted_on", None)
+        return ""
+    return _replant(tree, base, s["planted_on"], s)
+
+
 def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str, str]], rewrites: Callable[[str, str, str], bool],
-          now: float, save: Callable[[], None]) -> tuple[str, dict | None]:
+          now: float, save: Callable[[], None], base: str) -> tuple[str, dict | None]:
     """Queue `sha` behind the lane's batch in the ladder: the writer's fix of a bounced piece re-takes that piece; a rewrite of the
     newest queued piece takes that piece's place, as does a last step added with no head yet (`builder order` adds its step, then runs
     done); the same head as a step not yet landed is refused; anything else is a new `batch-N` step, `done` at `sha`. (why, the step);
@@ -51,13 +64,13 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         steps.append(last)
     n = tree_n(lane, last) if last.get("land_tree") else last["step"].removeprefix("batch-")
     path, why = land_tree(lane, sha, n)
+    last.pop("waits_on", None)
+    why = why or retake(last, path, sha, base)
     if why:
         if new:
             steps.remove(last)
         return why, None
-    for k in ("piece_head", "waits_on"):
-        last.pop(k, None)
-    last.update(state="done", head=sha, land_tree=path, why=f"DONE {sha} (external), queued behind {steps[lane['cursor']]['step']}", entered_at=now)
+    last.update(state="done", land_tree=path, why=f"DONE {sha} (external), queued behind {steps[lane['cursor']]['step']}", entered_at=now)
     save()
     return "", last
 
@@ -119,5 +132,5 @@ def _replant(tree: str, base: str, prev: str, p: dict) -> str:
         _git(tree, "rebase", "--abort")
         _git(tree, "checkout", "-q", "-f", "-B", name, own)
         return "its own commits do not apply without it"
-    p.update(piece_head=own, head=_git(tree, "rev-parse", "HEAD").stdout.strip())
+    p.update(piece_head=own, planted_on=prev, head=_git(tree, "rev-parse", "HEAD").stdout.strip())
     return ""

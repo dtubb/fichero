@@ -2094,7 +2094,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 and (sha := sha or lane_head(lane["worktree"]))
                 and (own := lane["steps"][lane["cursor"]].get("piece_head") or lane["steps"][lane["cursor"]].get("head")) and sha != own
                 and rewrites(lane["worktree"], own, sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
-            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes))
+            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF)
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"
         elif Path(lane["worktree"]).is_dir() and missing(lane["worktree"], "integration", sha) == 0:
@@ -2106,9 +2106,9 @@ def done(lane_id: str, sha: str = "") -> str:
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
             s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
             path, why = land_tree(lane, sha, *filter(None, [pieces.tree_n(lane, s)])) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
+            old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool
-                old_head = s.get("head", "")
                 journal.STATE.mkdir(parents=True, exist_ok=True)
                 check_tool.cancel_file(old_head).write_text(sha)
                 for k in APPROVALS:
@@ -2119,7 +2119,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 s.pop("retry_of", None)  # #6506: a fresh done is green-first again
                 for k in ("train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):  # a new head is not the one a train judged
                     s.pop(k, None)
-                s.update(state="done", head=sha, why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
+                s.update(state="done", why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
                 save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
