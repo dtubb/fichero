@@ -267,6 +267,7 @@ class PassRead(BaseModel):
     #: This pass's place in the working-pass ranking (`rank_passes`), 0 for the working pass; None
     #: for a pass the ranking does not hold (a georeferencing pass, which is never the page's text).
     rank: int | None = None
+    conversion_problem: str | None = None  # a provisional pass: why its page is unconverted, the newest run's reason (#8185)
 
 
 class SegmentListResponse(BaseModel):
@@ -951,13 +952,9 @@ def segment_read_from_row(
     artifact, which is a difference the master test was hiding by popping
     the field.
 
-    `source_block` (slice 6, #4924): until readings hang on segments
-    (slice 8) a box's WORDS have one home -- the kept `ocr_geometry` block
-    of the artifact this row was converted from. A row that recorded
-    `metadata["box_index"]` reads its text back from that block's box;
-    `page_index` comes from `metadata` (STORED at conversion, not read
-    back), so a multi-page PDF's rows still filter by page even after the
-    artifact is gone. Passing nothing keeps the old answer, `text=None`.
+    `source_block` (slice 6, #4924): a row that recorded `metadata["box_index"]` reads its text from that box of
+    the block given. The segments route gives none: a converted row's words are its readings (#8185). `page_index`
+    comes from `metadata` (STORED at conversion), so a multi-page PDF's rows filter by page with the artifact gone.
 
     A MERGED segment's text -- joined from `metadata["member_box_indexes"]`
     -- is deliberately NOT here yet: nothing writes that key until the
