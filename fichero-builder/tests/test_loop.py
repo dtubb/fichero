@@ -3635,3 +3635,58 @@ def test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_done
     assert [x["step"] for x in steps_of("ext")] == ["batch-1", "batch-2", "batch-3"] and by["batch-3"]["head"] == heads[2], "nothing moved"
     assert g(by["batch-3"]["land_tree"], "rev-parse", "HEAD") == heads[2], "batch-3's snapshot was not replanted"
     assert s["step"] == "batch-2" and not [r for r in journal.read() if r.get("state") == "piece-goes-on"]
+
+
+def test_a_done_while_the_cursor_piece_waits_with_pieces_behind_it_queues_the_head_and_keeps_every_piece(state, tmp_path):
+    """#8553 review: with the cursor's piece waiting in `done` (the one under it landed) and a piece queued behind it, a `builder done`
+    overwrote the cursor piece's head. The new head queues after the newest piece; every piece keeps its own head."""
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3"), piece("p4", "4")]
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["cursor"] = "landed", 1  # piece 1 landed: piece 2 waits at the cursor, piece 3 behind it
+    queue.save(lanes)
+    assert queue.done("ext", heads[3]) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert [by[f"batch-{i}"]["head"] for i in (2, 3, 4)] == heads[1:], {k: v["head"][:7] for k, v in by.items()}
+    assert by["batch-4"]["state"] == "done"
+
+
+def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_path, monkeypatch):
+    """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
+    A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""
+    from fichero_builder import pieces
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece("p1", "1"), piece("p2", "2"), piece("p2", "3")]  # piece 3 changes piece 2's file: it waits
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    calls, real = [], pieces._git
+    monkeypatch.setattr(pieces, "_git", lambda tree, *a: calls.append(a) or real(tree, *a))
+    lane = queue.load()[0]
+    assert pieces.go_on(lane, lane["steps"][1], queue)["step"] == "batch-2" and calls, "the first look runs git"
+    calls.clear()
+    lane = queue.load()[0]
+    assert pieces.go_on(lane, lane["steps"][1], queue)["step"] == "batch-2" and not calls, "nothing changed: no git"
+    assert len([r for r in journal.read() if r.get("state") == "piece-waits"]) == 1

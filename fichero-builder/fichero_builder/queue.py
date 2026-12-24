@@ -2093,7 +2093,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") and not lane["steps"][lane["cursor"]].get("settling")
                 and (sha := sha or lane_head(lane["worktree"]))
                 and sha != lane["steps"][lane["cursor"]].get("head") and lane["steps"][lane["cursor"]].get("head")
-                and rewrites(lane["worktree"], lane["steps"][lane["cursor"]]["head"], sha)):
+                and rewrites(lane["worktree"], lane["steps"][lane["cursor"]]["head"], sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
             why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes))
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"

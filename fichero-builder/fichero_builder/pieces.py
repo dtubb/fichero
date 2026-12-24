@@ -69,7 +69,12 @@ def go_on(lane: dict, s: dict, q) -> dict:
         cur = fresh["steps"][fresh["cursor"]] if fresh and fresh["cursor"] < len(fresh["steps"]) else {}
         if not fresh or fresh["cursor"] != lane["cursor"] or (cur.get("step"), cur.get("head"), cur.get("state")) != (s["step"], s.get("head"), "blocked"):
             return s
+        seen = " ".join([cur["head"], *(f"{p['step']}@{p.get('head', '')}" for p in fresh["steps"][fresh["cursor"] + 1:] if p["state"] == "done")])
+        if cur.get("go_on_seen") == seen:  # #8553 review: the same pieces at the same heads were looked at: no git each tick (ponytail: the base tip is not in the key; add it if a piece that did not apply should retry as integration moves)
+            return s
         moved = _go_on(fresh, cur, q.BASE_REF, q.journal.append)
+        if moved is cur:
+            cur["go_on_seen"] = seen
         q.save(lanes)
     lane["steps"] = fresh["steps"]
     q.snapshot(lane)
