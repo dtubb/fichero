@@ -32,7 +32,8 @@ def test_a_third_run_waits_and_says_so_until_a_slot_frees(tmp_path):
 
 
 def test_the_wrapper_is_executable_and_runs_the_real_pytest_under_a_slot(tmp_path, monkeypatch):
-    b = test_slots.install_wrapper(str(tmp_path / "wr") if (tmp_path / "wr").mkdir() is None else "", 2)
+    (tmp_path / "wr").mkdir()
+    b = test_slots.install_wrapper(str(tmp_path / "wr"), 2)
     wrapper = os.path.join(b, "pytest")
     assert os.stat(wrapper).st_mode & stat.S_IXUSR
     fake = tmp_path / "bin"
@@ -62,3 +63,21 @@ def test_the_jail_rejects_a_zero_slot_count_and_puts_the_wrapper_first(tmp_path)
 def test_main_runs_the_command_and_returns_its_code(tmp_path):
     code = test_slots.main(["run", str(tmp_path / "s"), "1", "--", sys.executable, "-c", "raise SystemExit(5)"])
     assert code == 5
+
+
+def test_a_planted_symlink_is_never_followed_for_a_slot_or_the_wrapper(tmp_path):
+    victim = tmp_path / "victim"
+    victim.write_text("keep")
+    d = tmp_path / "wr" / ".test-slots"
+    d.mkdir(parents=True)
+    for i in (1, 2):
+        (d / f"slot-{i}").symlink_to(victim)
+    with pytest.raises(OSError), test_slots.slot(d, 2, "x"):
+        pass
+    b = tmp_path / "wr" / ".bin"
+    b.mkdir()
+    (b / "pytest").symlink_to(victim)
+    (b / "test_slots.py").symlink_to(victim)
+    test_slots.install_wrapper(str(tmp_path / "wr"), 3)
+    assert victim.read_text() == "keep" and not victim.stat().st_mode & 0o111
+    assert not (b / "pytest").is_symlink() and os.access(b / "pytest", os.X_OK)
