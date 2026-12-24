@@ -2889,5 +2889,24 @@ def test_the_extra_cleared_step_passes_run_no_lane_work_but_the_landing(world, m
     real = queue.tick_lane
     monkeypatch.setattr(queue, "tick_lane", lambda lane, *a, **k: calls.append((lane["id"], k.get("off_cursor", False))) or real(lane, *a, **k))
     queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
-    assert [c for c in calls if not c[1]].count(("l1", False)) == 1
-    assert len([c for c in calls if not c[1]]) == 3
+    plain = [c[0] for c in calls if not c[1]]
+    assert all(plain.count(x) <= 2 for x in ("l1", "l2", "l3")), "the main pass, plus the landing of a cleared cursor step"
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_a_cleared_cursor_step_landed_by_an_extra_pass_still_writes_verify_all_and_moves_on(world, monkeypatch):
+    """#8279: the extra pass lands a cleared cursor step as tick_lane always does: end_session, the moves-on row, and verify-all for a milestone's last step."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos, product=True)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    ended, moved = [], []
+    monkeypatch.setattr(queue, "end_session", lambda lane, s, *a, **k: ended.append(lane["id"]))
+    monkeypatch.setattr(queue, "moved_on", lambda lane, step: moved.append(lane["id"]))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+    assert sorted(ended) == sorted(moved) == ["l1", "l2", "l3"]
+    assert (journal.STATE / queue.VERIFY_PENDING).exists()
