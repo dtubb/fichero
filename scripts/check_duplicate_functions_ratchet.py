@@ -31,7 +31,7 @@ from _scan_files import scan_rglob
 ROOT = Path(__file__).resolve().parent.parent
 MIN_LINES = 8
 FLOOR = {"python": 4600, "swift": 2500}  # 0.5 x the 9325 and 5102 functions read on 2026-12-18
-BASELINE: dict[str, int] = {"python": 19, "swift": 36}  # --generate, 2026-12-20
+BASELINE: dict[str, int] = {"python": 19, "swift": 35}  # --generate, 2026-12-20
 _LINE_COMMENT = re.compile(r"//[^\n]*")
 _BRACE = re.compile(r"[{}]")
 _SWIFT_FUNC = re.compile(r"\bfunc[ \t]+(\w+)[^{;\n]*\{")

@@ -37,15 +37,18 @@ extension PDFPageView.Coordinator {
     ///
     /// Its own `userName` keeps it disjoint from the region and
     /// claim-source sweeps, so the three never clear each other.
+    private func ocrBoxesKey(scale: CGFloat) -> PDFOCRBoxesKey {
+        PDFOCRBoxesKey(
+            boxes: owner.ocrBoxes, showsBoundingBoxes: owner.showsBoundingBoxes,
+            selected: owner.segmentEditing.selected?.box, isEditing: owner.segmentEditing.isEditing,
+            pageDocumentId: owner.segmentEditing.pageDocumentId, scale: scale
+        )
+    }
+
     func applyOCRBoxes(to view: PDFView) {
         guard let page = view.currentPage else { return }
         boxesDrawnAtScale = view.scaleFactor
-        let key = PDFOCRBoxesKey(
-            boxes: owner.ocrBoxes, showsBoundingBoxes: owner.showsBoundingBoxes,
-            selected: owner.segmentEditing.selected?.box, isEditing: owner.segmentEditing.isEditing,
-            pageDocumentId: owner.segmentEditing.pageDocumentId, scale: view.scaleFactor
-        )
-        guard ocrBoxesBuilt.isStale(key, on: page) else { return }
+        guard ocrBoxesBuilt.isStale(ocrBoxesKey(scale: view.scaleFactor), on: page) else { return }
         for existing in page.annotations where existing.userName == Self.ocrBoxAnnotationName {
             page.removeAnnotation(existing)
         }
