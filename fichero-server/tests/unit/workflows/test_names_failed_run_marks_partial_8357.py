@@ -81,3 +81,33 @@ def test_a_run_with_no_failed_page_marks_nothing(library, tmp_path):
     assert not result.get("error") and "partial" not in result["summary"]
     assert all("partial_run" not in e.metadata for e in db.query(KnowledgeEntity))
     assert result["summary"]["coverage"][0]["pages_extracted"] == 1
+
+
+def test_a_page_whose_names_cannot_be_written_leaves_no_entity_counted_or_marked(library, tmp_path, monkeypatch):
+    path, db, folder, _seen = library
+    _page(db, folder, tmp_path, "a.jpg", imported=True)
+    _page(db, folder, tmp_path, "b.jpg", imported=True)
+    names = iter(["Anna Maria", "Bernardo Lopez"])
+
+    async def model(**kwargs):
+        return extract_all_module._EntitiesOnly(people=[{"name": next(names)}], places=[], organizations=[],
+                                                dates=[], events=[])
+
+    real_write = module.write_mentions
+    writes: list[str] = []
+
+    def write_then_break(*args, **kwargs):
+        writes.append(kwargs["name"])
+        if len(writes) > 1:
+            raise RuntimeError("the page's mentions cannot be written")
+        return real_write(*args, **kwargs)
+
+    monkeypatch.setattr(module, "chat_structured_with_fallback", model)
+    monkeypatch.setattr(module, "write_mentions", write_then_break)
+
+    result = _run(path, folder.id)
+
+    assert "1 of 2 pages failed" in result["error"]
+    assert [e.canonical_name for e in db.query(KnowledgeEntity)] == ["Anna Maria"]
+    assert result["summary"]["entities_created"] == 1
+    assert result["summary"]["partial"]["entity_ids"] == [e.id for e in db.query(KnowledgeEntity)]

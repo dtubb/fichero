@@ -485,6 +485,10 @@ async def extract_entities_only(
     created_ids: list[str] = []
     extracted_docs: set[str] = set()
 
+    def _fail(doc_id: str, name: str, why: str) -> None:
+        failed.append({"document_id": doc_id, "name": name, "why": why})
+        left_out.append({"document_id": doc_id, "name": name, "why": why})
+
     async def start(item: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         """What this page asks a model, started with the next pages' and awaited in page order
         (`runtime.cloud-extractors.pages-together`, #5955): its language and instructions, and, for a model, its
@@ -521,6 +525,7 @@ async def extract_entities_only(
                 except TimeoutError:
                     return {"resolution": resolution, "stalled": "the names model"}
                 except Exception as exc:  # noqa: BLE001  (a page the model could not answer fails alone, and is named)
+                    logger.warning("extract_entities_only: the names model failed on a page", exc_info=True)
                     return {"resolution": resolution, "failed": f"{type(exc).__name__}: {exc}"}
         return {"resolution": resolution, "extraction": extraction}
 
@@ -561,8 +566,7 @@ async def extract_entities_only(
                              "why": _stalled(doc_name, pre["stalled"])})
             continue
         if "failed" in pre:
-            failed.append({"document_id": record["doc_id"], "name": doc_name, "why": pre["failed"]})
-            left_out.append({"document_id": record["doc_id"], "name": doc_name, "why": pre["failed"]})
+            _fail(record["doc_id"], doc_name, pre["failed"])
             continue
         processed += 1
         if use_local_ner:
@@ -609,6 +613,7 @@ async def extract_entities_only(
 
         written_entity_ids: list[str] = []
         known_before = set(known_entity_ids)
+        before = (created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, len(created_ids))
         try:
             lines = line_spans(db, record["doc_id"], text) if mentions else []
             # The writing has the page's time limit too, checked between names, so it stops for real: it runs here, on
@@ -653,13 +658,17 @@ async def extract_entities_only(
                         created += 1
                         created_ids.append(entity_id)
         except Exception as exc:  # noqa: BLE001  (a page whose names cannot be written fails alone, and is named)
-            why = f"{type(exc).__name__}: {exc}"
-            failed.append({"document_id": record["doc_id"], "name": doc_name, "why": why})
-            left_out.append({"document_id": record["doc_id"], "name": doc_name, "why": why})
+            logger.warning("extract_entities_only: writing the names of %s failed", doc_name, exc_info=True)
+            _fail(record["doc_id"], doc_name, f"{type(exc).__name__}: {exc}")
             processed -= 1
-            created_ids.extend(i for i in written_entity_ids if i not in known_before)
-            if written_entity_ids:
-                emit_workflow_kg_changes(str(db.path.parent), entity_ids=written_entity_ids, claim_ids=[],
+            # The page's transaction rolled back: its new entities do not exist, so they are neither counted, nor
+            # marked, nor announced; only the ids that existed before the page may have changed.
+            known_entity_ids.intersection_update(known_before)
+            created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, kept = before
+            del created_ids[kept:]
+            existing = [i for i in written_entity_ids if i in known_before]
+            if existing:
+                emit_workflow_kg_changes(str(db.path.parent), entity_ids=existing, claim_ids=[],
                                          document_ids=[record["doc_id"]])
             continue
 
@@ -718,14 +727,14 @@ async def extract_entities_only(
         error = (f"{len(failed)} of {len(documents)} pages failed: {failed[0]['name']}: {failed[0]['why']}"
                  + (f"; and {len(failed) - 1} more" if len(failed) > 1 else "")
                  + "; the names the other pages made are kept and marked partial")
-        for entity_id in dict.fromkeys(created_ids):
-            entity = db.get(KnowledgeEntity, entity_id)
-            if entity is not None:
-                entity.metadata = {**(entity.metadata or {}), "partial_run": {"run_id": run_id, "error": error}}
-                db.save(entity)
+        with db.transaction():
+            for entity_id in dict.fromkeys(created_ids):
+                entity = db.get(KnowledgeEntity, entity_id)
+                if entity is not None:
+                    entity.metadata = {**(entity.metadata or {}), "partial_run": {"run_id": run_id, "error": error}}
+                    db.save(entity)
         summary["partial"] = {"run_id": run_id, "error": error, "entity_ids": list(dict.fromkeys(created_ids))}
         summary["pages_failed"] = failed
-        summary["coverage"] = coverage
         return {"error": error, "summary": summary, "count": processed}
     if stalls and not processed:  # every page stalled: a run that read nothing fails, saying why (#5521)
         return {"error": f"no names found: {stalls[0]}" + (f"; and {len(stalls) - 1} more" if len(stalls) > 1 else ""),
