@@ -29,7 +29,7 @@ struct RecipesTeachView: View {
                         .accessibilityIdentifier("recipes-window.teach.view.trend")
                     }
                     ForEach(Array(facts.switches.enumerated()), id: \.offset) { _, mark in
-                        Text("Switched \(mark.date): \(mark.from) to \(mark.to), by \(mark.by)").foregroundStyle(.secondary)
+                        Text("Switched \(mark.date): \(mark.from) to \(mark.replacement), by \(mark.madeBy)").foregroundStyle(.secondary)
                     }
                 } else if let note {
                     Text(note).foregroundStyle(.secondary)
