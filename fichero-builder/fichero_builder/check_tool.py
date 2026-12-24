@@ -2732,7 +2732,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
                 time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
-        f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306: a background holder says which one it is
+        f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
         f.flush()
         yield
         if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
@@ -4373,12 +4373,8 @@ def swift_probe(root, cfg: Config) -> dict:
     """While Swift is down, the Swift tests on base through `swift_tests` (a free build runner, the build lock): a run that executed any
     case has already called `swift_down_ran` (the fact turns to recovering, no green credited); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
-    t0, was = time.time(), _KEY[0]
-    _KEY[0] = was or "swift-probe"  # #8306: the build lock file names its holder
-    try:
-        r = swift_tests(root, cfg, cfg.swift_smoke or cfg.swift_canary, bypass_bench=True, credit_green=False)  # local.check.swift-probe-uses-smoke (#8422): never the whole plan. #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
-    finally:
-        _KEY[0] = was
+    t0 = time.time()
+    r = swift_tests(root, cfg, cfg.swift_smoke or cfg.swift_canary, bypass_bench=True, credit_green=False)  # local.check.swift-probe-uses-smoke (#8422): never the whole plan. #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
     _state_json_write(SWIFT_PROBE, rec)
@@ -4438,7 +4434,7 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
     if now - last >= SWIFT_PROBE_S and not any(x and x.is_alive() for x in (_PROBE_TICK[0], _CANARY_TICK[0])) and not importlib.import_module("fichero_builder.queue").train_running() and build_lock_free(cfg):  # lazy import: queue imports this module; #8420: a 9 min base probe beside the 15 s canary and a probe train held the build lock 552 s
         _state_json_write(SWIFT_PROBE, {"at": now, "ran": False, "ok": False, "why": "base probe started"})  # at its start, so swift_probe_train_due boards no probe train in this tick
-        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
+        _PROBE_TICK[0] = threading.Thread(target=_in_thread, args=(set(), "swift-probe", swift_probe, root, cfg), name="swift-probe-tick", daemon=True)
         _PROBE_TICK[0].start()
 
 
@@ -4452,18 +4448,12 @@ def swift_canary_tick(root, cfg: Config) -> None:
     swift_probe_tick(root, cfg)
 
 
-def _named_canary(root, cfg: Config, host: str, cold: bool) -> dict:
-    """One runner's canary in its pool thread, which names itself `swift-canary` in the build lock file (#8306)."""
-    _KEY[0] = _KEY[0] or "swift-canary"
-    return swift_canary(root, cfg, host, cold)
-
-
 def swift_canaries(root, cfg: Config, force: bool = False, cold: bool = False) -> dict:
     """The canary on every Swift runner whose last one is due (all, with `force`), the runners in parallel. {runner: record}."""
     hosts = tuple(h for h in _build_hosts(cfg) if not on_this_mac(h))
     due = [h for h in hosts if force or swift_canary_due(h, cfg)]
     with ThreadPoolExecutor(max(1, len(due))) as pool:
-        return dict(zip(due, pool.map(lambda h: _named_canary(root, cfg, h, cold), due)))
+        return dict(zip(due, pool.map(lambda h: _in_thread(set(), "swift-canary", swift_canary, root, cfg, h, cold), due)))
 
 
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False, credit_green: bool = True) -> dict:

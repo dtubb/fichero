@@ -26,15 +26,18 @@ def _holder_seen_by(tmp_path, monkeypatch, fn):
 
 
 def test_the_swift_probe_names_itself_as_the_lock_holder(tmp_path, monkeypatch):
-    held = _holder_seen_by(tmp_path, monkeypatch, lambda: check_tool.swift_probe(tmp_path, _cfg(tmp_path)))
-    assert held == f"{os.getpid()} swift-probe"
-    assert check_tool._KEY[0] == ""  # the thread's key is put back
+    def tick():
+        t = threading.Thread(target=check_tool._in_thread, args=(set(), "swift-probe", check_tool.swift_probe, tmp_path, _cfg(tmp_path)))
+        t.start()
+        t.join()
+    assert _holder_seen_by(tmp_path, monkeypatch, tick) == f"{os.getpid()} swift-probe"
 
 
 def test_the_swift_canary_names_itself_as_the_lock_holder(tmp_path, monkeypatch):
-    held = _holder_seen_by(tmp_path, monkeypatch, lambda: check_tool._named_canary(tmp_path, _cfg(tmp_path), "h", False))
+    monkeypatch.setattr(check_tool, "_build_hosts", lambda cfg: ("h",))
+    monkeypatch.setattr(check_tool, "on_this_mac", lambda h: False)
+    held = _holder_seen_by(tmp_path, monkeypatch, lambda: check_tool.swift_canaries(tmp_path, _cfg(tmp_path), True))
     assert held == f"{os.getpid()} swift-canary"
-    check_tool._KEY[0] = ""
 
 
 def test_an_unkeyed_thread_is_named_by_its_thread_name_never_unnamed(tmp_path, monkeypatch):
