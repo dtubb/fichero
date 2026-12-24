@@ -6,6 +6,7 @@ no per-token price: a run is one cost row with calls and seconds, price 0, plan 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -37,14 +38,24 @@ def env() -> dict[str, str]:
     return {k: os.environ[k] for k in ("PATH", "HOME", "CODEX_HOME", "TMPDIR") if k in os.environ}
 
 
+def _run(argv: list[str], stdin: str | None, cwd: str, timeout: int) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model, our own paths and the review prompt, no shell, env is the four-key allowlist (#8188)
+
+
 def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
-    """One read-only review by the Antigravity CLI (`agy --print <prompt> --sandbox`); stdout is its answer. A non-zero exit, a timeout or
+    """One review by the Antigravity CLI (`agy --print <prompt> --sandbox`) run in a read-only copy of the checkout without `.git`; stdout is its answer. A non-zero exit, a timeout or
     an empty answer is a failed run the rotation hands to the next reviewer. One cost row. ponytail: the prompt is an argument, so a
     diff over the OS argument limit fails the run loudly (E2BIG) and the rotation moves on."""
     started = time.time()
     argv = cli_worker.argv("antigravity", model, prompt, cfg)
+    copy = tempfile.mkdtemp(prefix="agy-review-", dir=os.environ.get("TMPDIR") or None)
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model and the review prompt, no shell, env is the four-key allowlist
+        shutil.copytree(tree, copy, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".git"))  # agy has no read-only mode: it reads a copy with no .git and no write bit
+        for root, dirs, files in os.walk(copy):
+            for n in dirs + files:
+                os.chmod(os.path.join(root, n), 0o555 if os.path.isdir(os.path.join(root, n)) else 0o444, follow_symlinks=False)
+        os.chmod(copy, 0o555)
+        r = _run(argv, None, copy, timeout)
         res = subprocess.CompletedProcess(["agy"], r.returncode, r.stdout, r.stderr)
         if not r.stdout.strip() and not r.returncode:
             res.returncode, res.stdout = 1, "agy wrote no answer"
@@ -52,6 +63,12 @@ def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIM
         res = subprocess.CompletedProcess(["agy"], 124, f"agy timed out after {timeout} s", "")
     except OSError as e:
         res = subprocess.CompletedProcess(["agy"], 127, f"agy could not start: {e}", "")
+    finally:
+        for root, dirs, _ in os.walk(copy):
+            for n in dirs:
+                os.chmod(os.path.join(root, n), 0o755)
+        os.chmod(copy, 0o755)
+        shutil.rmtree(copy, ignore_errors=True)
     journal.append("cost", task=task, model=model, provider="antigravity", plan="subscription", usd=0, calls=1, seconds=int(time.time() - started))
     return res
 
@@ -64,7 +81,7 @@ def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT
         out = Path(d) / "last.txt"
         argv = review_argv(model, tree, str(out), cfg)
         try:
-            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model and our own paths, no shell, env is the four-key allowlist (#8188)
+            r = _run(argv, prompt, tree, timeout)
             text = out.read_text() if out.is_file() else ""
             res = subprocess.CompletedProcess([PROVIDER], r.returncode, text or r.stdout, r.stderr)
             if not text.strip() and not r.returncode:

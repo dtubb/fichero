@@ -40,13 +40,15 @@ ap.add_argument("--print", dest="dry", action="store_true")
 ap.add_argument("--full", action="store_true", help="review the whole range even when an earlier run's groups could be kept")
 a = ap.parse_args()
 
-def rotation_turn(n: int) -> int:
-    """The next index of the rotation, kept in the state directory: one step per range reviewed."""
+def rotation_turn(n: int, advance: bool = True) -> int:
+    """The next index of the rotation, kept in the state directory: one step per range reviewed; a dry run only reads it."""
     f = journal.STATE / "review-rotation.json"
     try:
         i = int(json.loads(f.read_text())["next"]) % n
     except (OSError, ValueError, KeyError):
         i = 0
+    if not advance:
+        return i
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"next": (i + 1) % n}))
     return i
@@ -72,7 +74,7 @@ try:
     rotation = list((rules.get("review") or {}).get("rotation") or ["reviewer"])
     if rotation != ["reviewer"] and not a.explicit_model:
         mm = [models.for_role(rules.get("models", {}), r) for r in rotation]
-        turn = rotation_turn(len(mm))
+        turn = rotation_turn(len(mm), advance=not a.dry)
         chain = [(x.provider, x.model) for x in mm[turn:] + mm[:turn]]
         first = chain[0]
     if len(chain) == 1 or (second and second[0] == codex.PROVIDER):  # a rotation tolerates a missing login: that reviewer refuses and the next takes the group
@@ -244,11 +246,13 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """The first reviewer; with [review].second a second, independent one reads the same prompt. Both texts go out, side by side when
     they disagree, and the group is READY only when both end in READY."""
     r = run_one(first, prompt, cwd)
+    cur = first
     for nxt in chain[1:]:  # a refused or failed run (no verdict line) goes to the next reviewer of the rotation, never to none
         if not r.returncode or re.fullmatch(r"READY.*|NOT READY.*", verdict_line(r.stdout)):
             break
-        print(f"[{first[0]} {first[1]} refused or failed: {verdict_line(r.stdout)[:200]}; the next reviewer, {nxt[0]} {nxt[1]}, takes it]")
+        print(f"[{cur[0]} {cur[1]} refused or failed: {verdict_line(r.stdout)[:200]}; the next reviewer, {nxt[0]} {nxt[1]}, takes it]")
         r = run_one(nxt, prompt, cwd)
+        cur = nxt
     if second is None:
         return r
     r2 = run_one(second, prompt, cwd)
