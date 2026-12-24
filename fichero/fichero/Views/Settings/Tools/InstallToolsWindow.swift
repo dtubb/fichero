@@ -188,7 +188,7 @@ struct InstallToolsWindow: View {
     }
 
     /// Runs the installed wrapper once: `fichero --version`, or the MCP `initialize` handshake. Nil when it works.
-    nonisolated private static func selfCheck(path: String, module: String) async -> String? {
+    nonisolated static func selfCheck(path: String, module: String) async -> String? {
         if module == "fichero_cli" {
             let (status, output) = await run(path, ["--version"], stdin: nil)
             return ToolLauncher.cliCheck(status: status, output: output)

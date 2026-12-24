@@ -64,12 +64,15 @@ can do; the table names each such exclusion with its reason.
   which embeds none) the checkout's engine Python (`scripts/start_dev_local_engine.sh --print-python`) running
   `-m <module>` with the checkout's `src` folders on `PYTHONPATH`. With neither, both Install buttons are disabled and
   the window says why. Built: `ToolLauncher` (`fichero-core/Sources/FicheroCore/Install/ToolLauncher.swift`),
-  `Views/Settings/Tools/InstallToolsWindow.swift`. *Test:* `ToolLauncherTests` (FicheroCore).
+  `Views/Settings/Tools/InstallToolsWindow.swift`. Acceptance: a bundle without the embedded server and with no checkout gives a reason and no script. *Test:*
+  `fichero/fichero-core/Tests/FicheroCoreTests/ToolLauncherTests.swift`.
 - `scripting.install-tools-self-check` — **[OK]** (#8356) after each install the app runs the wrapper once, off the
   main thread: `fichero --version` for the CLI, an MCP `initialize` handshake for `fichero-mcp`. A failure shows the
   exit status and output, in red, instead of "Installed". `fichero --version` prints the version and exits 0 with no
   engine, also when run from a checkout through `PYTHONPATH`. Built: `fichero_cli/formatters.py` `version_option`.
-  *Test:* `fichero-cli/tests/test_cli_version_8356.py`; `ToolLauncherTests.theSelfChecksNameTheExactFailure`.
+  Acceptance: a missing wrapper target shows "Failed:" with the exit status and output. *Test:*
+  `fichero-cli/tests/test_cli_version_8356.py`; `fichero/Tests/Unit/general/App/InstallToolsWindowTests.swift`;
+  `fichero/fichero-core/Tests/FicheroCoreTests/ToolLauncherTests.swift` (`theSelfChecksNameTheExactFailure`).
 
 - `scripting.one-verb-table` — **[GAP]** (#8209) one committed table lists every verb with its AppleScript command,
   its `fichero` command and its MCP tool; every MCP tool and every hand-written CLI command has an AppleScript
@@ -196,7 +199,9 @@ command against the built app; this one is the installed, signed app and the thr
   polls its status.
 - **Error:** a refused command says why in words on every surface (`scripting.errors-say-why`); a refused Automation
   prompt names the System Settings pane to change (`scripting.permissions.explained`).
-- **Acceptance:** on the installed App Store build, `fichero --help`, an MCP `initialize` and one tool call, and an
+- **Acceptance:** in the Install window, a Dev Local build shows both Install buttons enabled and, after an install,
+  "Installed <path>" only when `fichero --version` and the `fichero-mcp` handshake ran; a build with nothing to run
+  shows the reason with the buttons disabled. On the installed App Store build, `fichero --help`, an MCP `initialize` and one tool call, and an
   AppleScript open project, search, open node and screenshot all work, and the screenshot is the whole window at the
   path asked for.
 
