@@ -60,6 +60,9 @@ def fixes_by_issue(repo, ref: str) -> dict[int, str]:
     return found
 
 
+TRIAGE = (b'"event": "triage-bulk"',)  # the whole history of these rows (undo reaches an old batch): no row cap, and few rows
+
+
 def left_open(rows: list[dict]) -> set[int]:
     """Issues a landing named and left open (a residue the landing saw)."""
     return {int(n) for r in rows if r.get("event") == "landed" for n in r.get("left_open") or ()}
@@ -300,8 +303,8 @@ def plan(root, gh: str = "gh", only: set[int] | None = None) -> dict:
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
     issues = issue_reconcile.issue_rows("open", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
     closed = issue_reconcile.issue_rows("closed", "number,title,labels,milestone", 20000, gh=gh, cwd=root)
-    decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached()), closure.owning(root))
-    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "closed"}
+    decided = classify(issues, closed, fixes_by_issue(repo, f"origin/{branch}"), left_open(journal.read_cached(markers=(b'"event": "landed"',))), closure.owning(root))
+    done = {r["issue"] for r in journal.read_cached(markers=TRIAGE) if r.get("event") == "triage-bulk" and r.get("what") == "closed"}
     p = {"made": time.strftime("%Y-%m-%dT%H:%M:%S"), "decisions": [d for d in decided if d["issue"] not in done and (only is None or d["issue"] in only)]}
     plan_path().write_text(json.dumps(p, indent=1))
     counts = {c: sum(1 for d in p["decisions"] if d["class"] == c) for c in ("fixed", "duplicate", "spec-ok", "residue", "keep", "question")}
@@ -360,7 +363,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
     # 2026-11-28: a held issue is taken again only when the judge read it AFTER it was held (a new decision); `judged: True` (an
     # older plan) is never newer. Before, a judged issue was retaken on every apply and its batch reviewed again each time.
     judged = {d["issue"]: d["judged"] for d in p["decisions"] if isinstance(d.get("judged"), str)}
-    done = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled", "labelled")
+    done = {r["issue"] for r in journal.read_cached(markers=TRIAGE) if r.get("event") == "triage-bulk" and (r.get("what") in ("closed", "retitled", "labelled")
             or (r.get("what") == "held" and not judged.get(r["issue"], "") > str(r.get("ts", ""))))}
     batch = [d for d in p["decisions"] if d["action"] in ("close", "retitle") and d["issue"] not in done and (not only_class or d["class"] == only_class)][:BATCH]
     if not batch:
@@ -409,7 +412,7 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
     one by one, not 10%; it closes the ones the review agrees with, and the rest stay open as questions (a `rechecked` row each).
     Each issue is read once: a rechecked one is not read again."""
     p = json.loads(plan_path().read_text())
-    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk"]
+    rows = [r for r in journal.read_cached(markers=TRIAGE) if r.get("event") == "triage-bulk"]
     gone = {r["issue"] for r in rows if r.get("what") in ("closed", "retitled", "rechecked")}
     held = {r["issue"] for r in rows if r.get("what") == "held" and r.get("cls") == cls}
     todo = [d for d in p["decisions"] if d["issue"] in held and d["issue"] not in gone and d["class"] == cls and d["action"] in ("close", "retitle")]
@@ -438,8 +441,8 @@ def recheck(root, gh: str = "gh", ask=None, cls: str = "fixed") -> dict:
 
 
 def undo(root, bid: str, gh: str = "gh") -> int:
-    rows = [r for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled", "labelled") and r.get("batch") == bid]
-    undone = {r["issue"] for r in journal.read_cached() if r.get("event") == "triage-bulk" and r.get("what") == "reopened" and r.get("batch") == bid}
+    rows = [r for r in journal.read_cached(markers=TRIAGE) if r.get("event") == "triage-bulk" and r.get("what") in ("closed", "retitled", "labelled") and r.get("batch") == bid]
+    undone = {r["issue"] for r in journal.read_cached(markers=TRIAGE) if r.get("event") == "triage-bulk" and r.get("what") == "reopened" and r.get("batch") == bid}
     n = 0
     for r in rows:
         if r["issue"] in undone:

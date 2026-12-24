@@ -318,3 +318,21 @@ def test_visible_fixed_work_goes_through_the_closure_decision_label_test_no_comm
     assert writes == [("issue", "edit", "2", "--add-label", closure.HOLD_LABEL)], "one label, no comment, no close, nothing on 5 or 6"
     assert (r["closed"], r["held"]) == (1, 2)
     assert bt.undo(tmp_path, r["batch"]) == 1 and calls[-1] == ("issue", "edit", "2", "--remove-label", closure.HOLD_LABEL), "undo removes it, no comment"
+
+
+def test_undo_reaches_an_old_batch_beyond_the_journal_row_caps(tmp_path, monkeypatch):
+    """#8550: the loop's row caps must not cut the history undo, apply and recheck read: an old batch is still undone."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(journal, "ROWS_CAP", 20)
+    monkeypatch.setattr(journal, "KEY_CAP", 20)
+    monkeypatch.setattr(journal, "HARD_CAP", 30)
+    journal._CACHED.clear()
+    journal.append("triage-bulk", what="closed", batch="tb-old", issue=7, cls="fixed")
+    journal.append("triage-bulk", what="retitled", batch="tb-old", issue=8, was="old title")
+    for i in range(100):
+        journal.append("triage-bulk", what="held", batch=f"tb-{i}", issue=1000 + i, cls="fixed")
+        journal.append("check", state=f"x{i}")
+    calls = []
+    monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or "")
+    assert bt.undo(tmp_path, "tb-old") == 2 and ("issue", "reopen", "7", "--comment", "Reopened: batch tb-old of the backlog triage was undone.") in calls
+    assert bt.undo(tmp_path, "tb-old") == 0, "undone once"

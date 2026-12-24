@@ -119,7 +119,7 @@ def next_alert_number() -> int:
 
 def roadmap_rows(days: int = 90) -> list[dict]:
     """The Roadmap's rows: the `landed` queue rows, `eta` rows and applied `burn-verdict` rows of the last `days` days, a time window, not the
-    100,000-row cap of `rows()` (#8550: that cap cut the page's 90 days short); the default HARD_CAP (300,000 rows) still applies. Few rows: only those three kinds are kept, parsed or cached."""
+    100,000-row cap of `rows()` (#8550: that cap cut the page's 90 days short); its three kinds are few, so it keeps no row cap. Few rows: only those three kinds are kept, parsed or cached."""
     cut = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - days * 86400))
     keep = lambda r: (r.get("event") == "queue" and r.get("state") == "landed") or r.get("event") in ("eta", "burn-verdict")  # noqa: E731
     return [r for r in read_cached(markers=(b'"event": "queue"', b'"event": "eta"', b'"event": "burn-verdict"'), keep=keep) if r.get("ts", "") >= cut]
@@ -130,7 +130,7 @@ def cost_rows() -> list[dict]:
     return read_cached(markers=(b'"event": "cost"',), cap=ROWS_CAP)
 
 
-def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = (), skip: tuple = (), cap: int = HARD_CAP,
+def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = None, markers: tuple = (), skip: tuple = (), cap: int | None = None,
                 limit: int | None = None) -> list[dict]:
     """The journal's rows, parsing only the bytes appended since the last call (2026-11-28: the console parsed a 102 MB journal,
     1.7 s, on every request, and its pages stayed on "loading"). A new file at the path (rotated, replaced) or a shorter one is read
@@ -138,9 +138,10 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
     rows kept (one filter per path and `markers`). `markers`: byte strings; a line holding none of them is skipped before it is parsed
     (the journal writes `"event": "alert"` with sorted keys), so a reader of a few events scans 120 MB without parsing it. `skip`: byte
     strings; a line holding one of them is skipped before it is parsed (one cache per path, `markers` and `skip`). A new list each
-    call; the rows are shared, not to be changed. `cap` (never over HARD_CAP): the cache keeps the newest this many rows of the key (#8550: it
+    call; the rows are shared, not to be changed. `cap` (never over HARD_CAP; None keeps every row, for a reader of a few events
+    that needs the whole history, such as undo): the cache keeps the newest this many rows of the key (#8550: the tick and status readers pass one; the cache
     used to keep every row of every key for the life of the process, 4.7 GB after 36 h); `limit`: the list returned is its newest rows only."""
-    cap = min(cap, HARD_CAP)
+    cap = None if cap is None else min(cap, HARD_CAP)
     p = Path(p or path())
     ck = str(p) + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
     drop = re.compile(b"|".join(re.escape(m) for m in skip)) if skip else None
@@ -169,7 +170,7 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
                             c[2].append(r)
                 c[1] += end
                 c[3] = head
-            if len(c[2]) > cap:
+            if cap is not None and len(c[2]) > cap:
                 del c[2][: len(c[2]) - cap]
         return list(c[2] if limit is None else c[2][-limit:])
 

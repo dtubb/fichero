@@ -959,7 +959,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
 def runner_rows() -> dict:
     """Each runner's latest `runner` row from the journal, its `at` the row's time (the probe writes them; any process reads them)."""
     out = {}
-    for r in journal.read_cached():
+    for r in journal.read_cached(markers=(b'"event": "runner"',), cap=journal.KEY_CAP):  # #8550: the route runs on the tick path: runner rows only, the newest few
         if r.get("event") == "runner" and r.get("runner"):
             out[r["runner"]] = {**r, "at": time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))}
     return out
