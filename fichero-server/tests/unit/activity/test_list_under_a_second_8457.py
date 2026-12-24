@@ -1,0 +1,82 @@
+"""`activity.list-under-a-second` (#8457): the background-jobs poll answers fast with 1,000+ jobs, a slow flight does not hold
+its callers past a deadline, and a poll does not open a checkpointer per run."""
+from __future__ import annotations
+
+import asyncio
+import time
+
+from fichero_server.api.routes.system import activity
+from fichero_server.core import single_flight as single_flight_module
+from fichero_server.core.single_flight import single_flight
+from fichero_server.execution import jobs
+
+
+def _thousand_jobs(db) -> None:
+    jobs._ensure(db)
+    db.execute(
+        "INSERT INTO jobs (id, kind, subject, state, created_at, started_by) "
+        "SELECT 'j' || i, CASE WHEN i % 2 = 0 THEN 'make-thumbnail' ELSE 'embed-for-search' END, 'doc' || i, "
+        "CASE WHEN i < 900 THEN 'waiting' WHEN i < 960 THEN 'running' ELSE 'failed' END, "
+        "now() - to_seconds(2000 - i), 'automatic' FROM range(1200) t(i)")
+
+
+def test_the_jobs_list_answers_in_under_a_second_with_a_thousand_jobs(db):
+    _thousand_jobs(db)
+    from fichero_server.workflows.activity import get_activity_tracker
+
+    async def runs():  # the route lists up to 50 live workflow runs, each with its account
+        store = get_activity_tracker(str(db.path)).store
+        for i in range(50):
+            await store.save_workflow_run(f"run-{i}", "wf", "Workflow", status="running")
+
+    asyncio.run(runs())
+    asyncio.run(activity.list_background_jobs(db=db, archived=False))  # the first call may add columns and warm caches
+    started = time.monotonic()
+    answer = asyncio.run(activity.list_background_jobs(db=db, archived=False))
+    elapsed = time.monotonic() - started
+    assert answer.count > 0
+    assert elapsed < 1.0, f"the list took {elapsed:.2f} s"
+
+
+def test_a_caller_waits_its_deadline_then_gets_the_last_good_answer_marked_stale(monkeypatch):
+    monkeypatch.setattr(single_flight_module, "DEADLINE_S", 0.3)
+    delay = {"s": 0.0}
+
+    @single_flight
+    async def poll(key: str = "a") -> dict:
+        await asyncio.sleep(delay["s"])
+        return {"key": key, "n": 1}
+
+    async def go():
+        first = await poll(key="a")  # a good answer is kept
+        delay["s"] = 5.0
+        slow = asyncio.ensure_future(poll(key="a"))  # the 5 s query
+        await asyncio.sleep(0.05)
+        started = time.monotonic()
+        second = await poll(key="a")
+        waited = time.monotonic() - started
+        slow.cancel()
+        return first, second, waited
+
+    first, second, waited = asyncio.run(go())
+    assert first == {"key": "a", "n": 1}
+    assert second == {"key": "a", "n": 1, "stale": True}
+    assert waited < 1.0
+
+
+def test_a_poll_does_not_open_a_checkpointer_per_call(db, monkeypatch):
+    from fichero_server.workflows import checkpointer as cp
+    from fichero_server.workflows import run_account
+
+    opened = []
+    real = cp.AsyncDuckDBCheckpointer.from_db_path.__func__
+
+    def counting(cls, *args, **kwargs):
+        opened.append(args)
+        return real(cls, *args, **kwargs)
+
+    monkeypatch.setattr(cp.AsyncDuckDBCheckpointer, "from_db_path", classmethod(counting))
+    run_account._READERS.clear()
+    for _ in range(5):
+        asyncio.run(run_account._checkpoint(db, "thread-x"))
+    assert len(opened) == 1

@@ -20,6 +20,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 SLOW_MS = 200
+DEADLINE_S = 2.0  # a caller waits this long for a running flight, then takes the last good answer marked stale (#8457)
 WARN_MS = 1000  # a poll this slow is a warning naming the library (#6446)
 
 
@@ -43,10 +44,20 @@ def _rows(result: Any) -> int | None:
         return None
 
 
+def _stale(result: Any) -> Any:
+    """`result` marked stale, or None when it has no way to say so (a route's answer is a dict or a model with `stale`)."""
+    if isinstance(result, dict):
+        return {**result, "stale": True}
+    if "stale" in getattr(type(result), "model_fields", {}):
+        return result.model_copy(update={"stale": True})
+    return None
+
+
 def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
     route = f"{fn.__module__.rsplit('.', 1)[-1]}.{fn.__name__}"
     flights: dict[tuple[Any, ...], asyncio.Future] = {}
     stats = {"served": 0}
+    last_good: dict[tuple[Any, ...], Any] = {}
 
     async def run(args: tuple[Any, ...], kwargs: dict[str, Any], key: tuple[Any, ...]) -> Any:
         started = time.monotonic()
@@ -57,6 +68,8 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
                 result = await asyncio.to_thread(fn, *args, **kwargs)
         finally:
             flights.pop(key, None)
+        if key[0] != "positional":
+            last_good[key] = result
         ms = (time.monotonic() - started) * 1000
         if ms > WARN_MS:
             db = kwargs.get("db")
@@ -76,7 +89,13 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
             flight = flights[key] = asyncio.ensure_future(run(args, kwargs, key))
         else:
             stats["served"] += 1
-        return await asyncio.shield(flight)
+        stale = _stale(last_good[key]) if key in last_good else None
+        if stale is None:
+            return await asyncio.shield(flight)
+        try:
+            return await asyncio.wait_for(asyncio.shield(flight), DEADLINE_S)
+        except asyncio.TimeoutError:
+            return stale
 
     wrapper.single_flight_stats = stats  # type: ignore[attr-defined]
     return wrapper

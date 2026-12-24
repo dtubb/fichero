@@ -2432,6 +2432,12 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   (`fichero-server/tests/unit/jobs/test_waiting_says_why.py`). Not yet seen in the app. The job
   tree (`GET /api/activity/jobs/{id}`) asks the same function for each waiting row it returns
   (`activity.list-and-tree-agree`).
+- `activity.list-under-a-second` — **[PARTIAL]** (#8457) the background-jobs list (`GET /api/activity/jobs`) answers in under 1 s at
+  p95 with 1,000+ jobs. A caller of a running poll waits at most `single_flight.DEADLINE_S`; after that it gets the last good
+  answer with `stale: true`. A run's checkpoint is read through one reader per library, kept for the process, not one per run per
+  poll. Built: the deadline and the kept reader; tests `fichero-server/tests/unit/activity/test_list_under_a_second_8457.py`
+  (1,200 jobs and 50 runs under 1 s; a 5 s query and the second caller's stale answer; one checkpointer over five polls).
+  Not yet done: the slow-poll log of the owner's library has not been read to name any further slow subquery.
 - `activity.list-and-tree-agree` — **[PARTIAL]** (#5606) a row has one state and one reason, whichever
   surface reads it: the jobs list (`GET /api/activity/jobs`) and the job tree
   (`GET /api/activity/jobs/{id}`) give every row the same state and reason, decided in one place

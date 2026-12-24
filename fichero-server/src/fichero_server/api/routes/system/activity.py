@@ -676,6 +676,8 @@ class BackgroundJobsResponse(BaseModel):
 
     jobs: list[BackgroundJob] = Field(default_factory=list)
     count: int
+    # The last good answer, served because the query for a fresh one outran its deadline (`activity.list-under-a-second`, #8457).
+    stale: bool = False
     # Process CPU% since the last poll (100 == one core busy; can exceed 100 on
     # multiple cores). None on the very first poll (no interval yet) or if the
     # sample is unavailable. Per-job attribution is intentionally not attempted.

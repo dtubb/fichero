@@ -68582,6 +68582,11 @@
             "type": "integer",
             "title": "Count"
           },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
           "process_cpu_percent": {
             "type": "number",
             "nullable": true,
