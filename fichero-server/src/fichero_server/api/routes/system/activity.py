@@ -676,11 +676,9 @@ class BackgroundJobsResponse(BaseModel):
 
     jobs: list[BackgroundJob] = Field(default_factory=list)
     count: int
-    # The last good answer, served because the query for a fresh one outran its deadline (`activity.list-under-a-second`, #8457).
-    stale: bool = False
-    # Process CPU% since the last poll (100 == one core busy; can exceed 100 on
-    # multiple cores). None on the very first poll (no interval yet) or if the
-    # sample is unavailable. Per-job attribution is intentionally not attempted.
+    stale: bool = False  # the last good answer, the fresh query outran its deadline (`activity.list-under-a-second`, #8457)
+    # Process CPU% since the last poll (100 == one core busy; can exceed 100 on multiple cores). None on the very first
+    # poll (no interval yet) or if the sample is unavailable. Per-job attribution is intentionally not attempted.
     process_cpu_percent: Optional[float] = None
     # The engine's memory (bytes), with its child processes, and average power since the last poll (watts) from the OS (#5358);
     # None off macOS or on the first poll. Per-job and GPU/Neural Engine attribution are not measured.
