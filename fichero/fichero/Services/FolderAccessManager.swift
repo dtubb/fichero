@@ -542,6 +542,26 @@ class FolderAccessManager {
         lostFolders.removeAll { $0 == path }
         logger.info("Lost folder grant removed by the person: \(path, privacy: .public)")
     }
+
+    /// The words that name a lost folder grant until it is reconnected or removed (#6307).
+    nonisolated static func lostSentence(_ path: String) -> String {
+        String(
+            localized: "Access to \u{201C}\(path)\u{201D} was lost.",
+            comment: "A stored folder grant no longer resolves; the argument is the folder's path."
+        )
+    }
+
+    /// Reconnect…: the folder picker at the lost folder; the grant it makes reaches the running engine.
+    func reconnectLostFolder(_ path: String) {
+        requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: path))) { granted in
+            if granted { self.reconnected(path) }
+        }
+    }
+
+    /// A lost folder granted again is no longer named.
+    func reconnected(_ path: String) {
+        lostFolders.removeAll { $0 == path }
+    }
 }
 
 // MARK: - Restoring and clearing bookmarks
@@ -639,6 +659,8 @@ class FolderAccessManager {
     var lostFolders: [String] { [] }
 
     func forgetLostFolder(_ path: String) {}
+
+    nonisolated static func lostSentence(_ path: String) -> String { path }
 
     func clearAllAccess() {
         accessedFolders.removeAll()
