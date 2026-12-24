@@ -16,6 +16,7 @@ set, so the same send carries both.
 from __future__ import annotations
 
 import json
+from typing import Any
 from fichero_server.security.xml_security import parse_xml_string
 from pathlib import Path
 
@@ -46,10 +47,19 @@ def lines_with_ids(page_xml: str) -> list[tuple[str, list[tuple[float, float]], 
     found = []
     for line in root.iter(f"{_NS}TextLine"):
         coords = line.find(f"{_NS}Coords")
-        text = as_written("".join(u.text or "" for u in line.iter(f"{_NS}Unicode"))).strip()
+        text = as_written(_line_text(line)).strip()
         if coords is not None and coords.get("points") and text:
             found.append((line.get("id") or "", _points(coords.get("points")), text))
     return found
+
+
+def _line_text(line: Any) -> str:
+    """A TextLine's own reading: its first `TextEquiv` by index, the one Fichero's writer gives the counting reading
+    (`source.store.one-resolver`, #8185). Never every `Unicode` under the line run together: that joined its other
+    readings and its words' text onto the chosen one."""
+    equivs = sorted(line.findall(f"{_NS}TextEquiv"), key=lambda equiv: int(equiv.get("index") or 0))
+    unicode = equivs[0].find(f"{_NS}Unicode") if equivs else None
+    return (unicode.text or "") if unicode is not None else ""
 
 
 def lines_of(page_xml: str) -> list[tuple[list[tuple[float, float]], str]]:

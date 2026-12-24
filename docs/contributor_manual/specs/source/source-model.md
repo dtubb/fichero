@@ -1060,7 +1060,7 @@ pass. Everything else is in the slices.
   conversion and that backfill build the reading with one helper (`converted_reading`). A combined segment shows the
   merge's joined reading. The pass's own text (the result's string its char spans index into) is still read from
   the artifact; that is not its boxes. (Ruled by the manager 2026-12-23: one source of truth.)
-- `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
+- `source.store.one-resolver` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
   is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
@@ -1071,7 +1071,14 @@ pass. Everything else is in the slices.
   segments route, the page export and the training set each return is matched by id, and for each id the geometry and
   the chosen reading are the same in every one of them. The training set may hold fewer records, never other values.
   The same holds for a page whose conversion was made to fail and a page whose artifact is older than its segments.
-  *Test (to write):* `test_one_resolver_engine_8185.py`.
+  *Test:* `fichero-server/tests/unit/api/test_one_resolver_engine_8185.py`.
+  **Built 2026-12-24:** on an imported page whose every line a person corrected, the segments route, the page export
+  and the training set return the same line records, matched by id, with the same geometry and chosen reading, before
+  an edit, after it and after its undo. The training set's line text was every reading under the line run together
+  (the chosen one, then the others and its words' text); it is now the line's first `TextEquiv`, the chosen reading
+  (`training/line_pairs.py`, `_line_text`). **Not yet:** the working-pass change and the reopen of the acceptance; a
+  page whose conversion failed (its reason) and a page whose artifact is older than its segments; and the one
+  resolver itself (the route, the export and the training set still each read the page their own way).
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
@@ -1332,7 +1339,7 @@ that day). How to read it:
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
 - Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.one-resolver`
-- Tests: fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py, test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Tests: fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py, fichero-server/tests/unit/api/test_one_resolver_engine_8185.py, fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
 - Lines in: `source-model.md` (the engine's persistence and its one resolver; the app's fallback removal and the cross-surface acceptance are Step 7.1)
 - Size: S
 
@@ -1728,7 +1735,7 @@ that day). How to read it:
 | `source.builds-on-the-anchor` | fichero-server/tests/unit/api/test_readings_across_split_and_merge.py |
 | `source.model.one-line-pass` | fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py |
 | `source.store.authoritative-record` | fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py |
-| `source.store.one-resolver` | test_one_resolver_engine_8185.py (to write) |
+| `source.store.one-resolver` | fichero-server/tests/unit/api/test_one_resolver_engine_8185.py |
 | `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
 
 ## Test matrix
@@ -1741,7 +1748,7 @@ The foundation's own six behaviours; the legs of every other behaviour are in it
 | `source.builds-on-the-anchor` | `test_readings_across_split_and_merge.py` | not needed | The anchor is an engine fact; screens only draw from it. |
 | `source.model.one-line-pass` | `test_one_line_pass_read_many.py` | needed | Only a page shows that a second reader adds readings to the same lines and never a second line pass. |
 | `source.store.authoritative-record` | `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py` | not needed | Where a segment is kept is an engine fact. |
-| `source.store.one-resolver` | `test_one_resolver_engine_8185.py` (to write) | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
+| `source.store.one-resolver` | `fichero-server/tests/unit/api/test_one_resolver_engine_8185.py` | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
 | `source.store.read-through-one-resolver` | `test_one_resolver_every_consumer_8185.py` (to write) | needed | The Source view, the Reader and the Inspector are screens; only they show the app keeps no fallback. |
 
 ## Plain-word glossary
