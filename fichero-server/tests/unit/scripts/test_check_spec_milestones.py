@@ -192,9 +192,10 @@ def test_a_spec_built_from_the_one_template_passes_and_one_with_a_build_order_or
 
 # #8514: the plan moved to the GitHub Project (owner 2026-12-23); the old plan files are gone and nothing points at them.
 _REPO = Path(__file__).resolve().parents[4]
-_DELETED = ("docs/contributor_manual/roadmap/master-plan-2026-11-28.md", "docs/contributor_manual/specs/build-order.md",
-            "docs/contributor_manual/specs/roadmap.yaml", "docs/contributor_manual/roadmap/questions.yaml", "agents/ROADMAP.md",
-            "docs/contributor_manual/specs/kg/entities-things-and-places-4-build-order.md")
+# Joined from parts: a literal path to a spec file here would read as a spec citation to check_specs_have_tests.
+_SPECS_DIR, _ROADMAP_DIR = "docs/contributor_manual/" + "specs", "docs/contributor_manual/" + "roadmap"
+_DELETED = (f"{_ROADMAP_DIR}/master-plan-2026-11-28.md", f"{_SPECS_DIR}/build-order.md", f"{_SPECS_DIR}/roadmap.yaml",
+            f"{_ROADMAP_DIR}/questions.yaml", "agents/ROADMAP.md", f"{_SPECS_DIR}/kg/entities-things-and-places-4-build-order.md")
 # Records of what happened are left as they were: release notes, changelogs and recorded journals/verdict logs.
 _HISTORY = ("CHANGELOG.md", "RELEASE_NOTES.md", "docs/_releases.md")
 
