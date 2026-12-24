@@ -418,14 +418,12 @@ MAX_SEARCHES = 3  # culprit searches one train makes: the first red, then a rest
 
 
 def _held(res, t_start, row, out, late=False):
-    """A rerun that gave no verdict (`ok is None`, or runner trouble: `infra`): no test run is unresolved by tooling; any other is held, never a red.
-    #8309: a rerun that timed out, or that ended with the train past its deadline, is the train's `timeout` (it shrinks the next train), never `cancelled` or `infra`."""
-    if late or "the rerun timed out" in out: raise OutOfTime(res, t_start)  # noqa: E701
-    if row.get("infra"): raise Infra(res, t_start, f"{row['name']}: {row['infra']}", row.get("runner") or "")  # noqa: E701 - runner trouble in a search is never the step's red
+    """A rerun that gave no verdict (`ok is None`, or runner trouble: `infra`): no test run is unresolved by tooling; any other is held, never a red. #8309: `late` (past the deadline) or a rerun that timed out is the train's `timeout`, never `cancelled` or `infra`."""
+    if row.get("infra") and not late: raise Infra(res, t_start, f"{row['name']}: {row['infra']}", row.get("runner") or "")  # noqa: E701 - runner trouble in a search is never the step's red
     if RERUN_NO_TEST in out:
         row["unresolved_by_tooling"] = True
         raise Tooling(res, t_start, out)
-    raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, out)
+    raise (BaseNotRun if row.get("base_not_run") else BaseRed if row.get("base_red") else OutOfTime)(res, t_start, *(() if late or "the rerun timed out" in out else (out,)))
 
 
 def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, touches_swift, touches, reds_of) -> Result:
