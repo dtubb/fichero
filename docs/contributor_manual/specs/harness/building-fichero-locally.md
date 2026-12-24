@@ -3013,8 +3013,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   branch is landed with no manager step. Trigger: `builder done <lane> [--sha S]` (S = the lane's HEAD when it runs; later commits
   go in the next batch), or the loop by itself when an external lane has `[loop].intake_commits` commits (default 8) or
   `[loop].intake_hours` (default 3) since its last landed batch and its HEAD subject is a finished step (`(Step ` or a
-  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. One batch per lane in the ladder
-  at a time. Take: the lane's own worktree and branch are never touched (an agent works there): the loop makes or refreshes
+  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. Pieces stack behind a batch in the
+  ladder (`dev-workflows.run.piece-by-piece-landing`). Take: the lane's own worktree and branch are never touched (an agent works there): the loop makes or refreshes
   `land-<lane>` beside it at S and the chain rebases that onto origin/<land branch> as the owner; a conflict is a send-back.
   Check and review as for any lane, never `--maintainer` for a product lane; a rerun after a send-back is a delta review. Any red
   rung, refusal or NOT READY writes `findings-<lane>-<n>.txt` under the state dir, tells the lane's registered pane (`queue add
@@ -3033,6 +3033,17 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   lane's last dropped step (`set_aside` on the lane): the writer's tree still held it, and re-taken it blocked the next step and every
   auto-made batch the same way; the writer's next head, or its own `builder done`, is taken as before. Test
   `fichero-builder/tests/test_loop.py::test_a_dropped_or_parked_steps_head_is_never_taken_again_by_the_intake_and_the_writers_next_head_is`.
+- `dev-workflows.run.piece-by-piece-landing` [PARTIAL] (#8553; owner 2026-12-23: "keep writing ... something to land as it gets
+  them done"; a 6-piece hand-off bounced three times, once per piece, and nothing of it landed in 11 hours) — one finished piece
+  (its spec line, test and code) is one hand-off: the writer prints `DONE <step> <sha>` and keeps writing on top. (1) Several
+  pieces in flight per lane: `builder done` while the lane's batch is in the ladder queues a head that descends from it, or is
+  unrelated to it, as the next batch (`batch-N+1`, state `done`, its own snapshot `land-<lane>-<n>`) instead of refusing; a head
+  that descends from the newest queued piece queues after it. Only a rewrite (some of the head's commits replaced: `git cherry`
+  '-', not an ancestor) supersedes the piece it rewrites. A queued piece starts when the one under it lands; the chain rebases its
+  snapshot onto the new tip, which drops the landed piece's commits. While a batch settles its outcome `done` still refuses.
+  (2) A bounced piece comes back alone: the writer is told only its findings; a later piece that touches none of its files goes
+  on without it (its own commits, rebased onto the tip); one that touches its files waits and says on which piece. (3) The
+  writer's instructions say: hand each finished piece at once, small, never a batch. Tests: `fichero-builder/tests/test_loop.py`.
 - `dev-workflows.run.measure` [PARTIAL] (#6116; manager 2026-11-02: a measurement run on a test machine was a hand step) —
   `builder measure --lane <lane> --machine <name> [--sha S] -- <script> [args]`: the lane's commit (default its HEAD) ships its engine
   source and the script (`git archive`, never the worktree) to `<dir>/wt/<sha12>` on the `[machines].<name>` host over ssh, runs
