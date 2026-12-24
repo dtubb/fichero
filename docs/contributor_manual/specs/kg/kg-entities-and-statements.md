@@ -235,6 +235,13 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   evidence cannot be placed is stored as unplaced and shown as such, never with its own predicate as
   the source. *Built:* the write-time resolution; the unplaced marking and the predicate fallback
   follow. *Test:* `fichero-server/tests/unit/workflows/test_kg_source_c.py`.
+- `kg.statement.every-statement-has-a-subject-or-says-why` — **[PARTIAL]** (#8578) every statement has a
+  subject (a person, place, organization or object named on the page) or an explicit
+  `subject_kind: impersonal`; a date is a field of the statement, never its content; a statement with
+  neither is not written. *Built:* a dated row's text is the date as the page words it, with no verb or
+  object composed onto it and the date only in its date fields; a statement with no subject is not
+  written. *Not built:* `subject_kind`, the verbatim-subject gate in `extract_svo_only`, and the counted
+  per-page record of a dropped subject. *Test:* `fichero-server/tests/unit/workflows/test_kg_subjects_a.py`.
 - `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*

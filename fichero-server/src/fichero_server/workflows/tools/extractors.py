@@ -3139,15 +3139,12 @@ def _write_kg_rows(
                 normalized, t_start, t_end, t_precision
             )
             _flag_far_from_page(meta, t_start, page_jdn)
-            stem = normalized or date_text
-            # Avoid double-period when predicate already ends in
-            # terminal punctuation (#1113 polish).
-            if predicate:
-                _pred = predicate.rstrip()
-                _suffix = "" if _pred.endswith((".", "!", "?")) else "."
-                claim_text = f"{stem}: {_pred}{_suffix}"
-            else:
-                claim_text = stem
+            # A date is a field of the row, never its content (`kg.statement.every-statement-has-a-subject-or-says-why`):
+            # the row's text is the date as the page words it, with no verb or object composed onto it.
+            claim_text = date_text or normalized
+            verb = obj = ""
+            meta.pop("verb", None)
+            meta.pop("object", None)
             meta["date_text"] = date_text
             meta["date_normalized"] = normalized
             # A date is when, not who (`kg.dates.never-a-subject-or-an-entity`): stored as a date value, no subject.
