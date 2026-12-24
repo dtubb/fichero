@@ -13,6 +13,8 @@ struct ReadFlag: Codable, Hashable, Sendable {
     var note: String {
         let words = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         if kind == "needs-re-reading" { return words.isEmpty ? "Needs re-reading" : "Needs re-reading: " + words }
+        // #8430: the reading is in another script than the page's; the reason names the share.
+        if kind == "wrong_script" { return words.isEmpty ? "Wrong script" : "Wrong script: " + words }
         return words.isEmpty ? "This page needs reading again." : words.prefix(1).uppercased() + words.dropFirst()
     }
 }
