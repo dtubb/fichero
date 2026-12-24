@@ -83,6 +83,11 @@ def _convert_by_hand(db, doc, artifact) -> SegmentPass:
         db.save(row)
     artifact.geometry_superseded_by_pass_id = pass_row.id
     db.save(artifact)
+    # A page converted before conversion wrote readings: the library's next open gives its rows their words as
+    # readings, and the route reads only those (`source.store.authoritative-record`, #8185).
+    from fichero_server.maintenance.converted_readings import record_missing_readings
+
+    record_missing_readings(db)
     return pass_row
 
 
@@ -149,6 +154,11 @@ class TestConversionChangesNothingYouCanSeeThroughTheSeam:
         assert len(before["segments"]) == len(after["segments"])
         for b, a in zip(before["segments"], after["segments"], strict=True):
             for field in ("id", "pass_id", "provisional"):
+                b.pop(field), a.pop(field)
+            # The label's facts (#6451), as in the conversion action's own master test: a provisional box has no
+            # reading to name (None); the converted row's words are its reading (#8185), the one its result wrote.
+            assert b["counting_basis"] is None and b["read_by"] is None and b["counting_level"] is None
+            for field in ("counting_basis", "read_by", "counting_level"):
                 b.pop(field), a.pop(field)
             # `version` differs in exactly one way: a provisional box has no row to version,
             # and the row it becomes starts at 1 (#5152).

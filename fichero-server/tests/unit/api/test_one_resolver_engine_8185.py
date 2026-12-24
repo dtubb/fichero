@@ -1,0 +1,137 @@
+"""`source.store.one-resolver` (#8185, #4919): the engine has one resolver that returns a page's segments (ids,
+geometry, kinds, parents, order and chosen readings), and the engine's consumers read through it.
+
+Acceptance, on a truth-eligible page (every line has a reading a person made, so the training set admits it): after
+an edit and its undo, every segment record the segments route, the page export and the training set each return is
+matched by id, and for each id the geometry and the chosen reading are the same in every one of them. The training
+set may hold fewer records, never other values.
+
+WHY: three readers that each worked out a page's segments their own way could each be right on their own and still
+disagree with each other; a model trained on one answer while the person corrected another learns the wrong lines.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.models import ActionAudit, Segment
+from fichero_server.page_export import page_from_library
+from fichero_server.training.kraken_set import PERSON, export_training_set
+from fichero_server.training.line_pairs import lines_with_ids
+from tests.unit.training.test_kraken_training_set import BOOT, PAGE, _page, notebook  # noqa: F401  (the fixture)
+
+pytestmark = pytest.mark.source_model
+
+SIZE = (400, 300)
+
+
+def _lines(db, doc) -> list[Segment]:
+    return sorted((s for s in db.query(Segment, document_id=doc.id) if s.kind == "line" and not s.deleted_at),
+                  key=lambda s: s.id)
+
+
+def _lines_of_pass(db, pass_id: str) -> list[str]:
+    return [s.id for s in db.query(Segment, pass_id=pass_id) if s.kind == "line" and not s.deleted_at]
+
+
+def _truth_page(client, db, tmp_path, folder):
+    """An imported page whose every line a person has corrected."""
+    page = _page(db, tmp_path, "SM_NPQ_C09_001", folder, size=SIZE)
+    for index, line in enumerate(_lines(db, page)):
+        r = client.post(f"/api/segments/{line.id}/correct", json={"text": f"linea {index} corregida"})
+        assert r.status_code == 200, r.text
+    return page
+
+
+def _route(client, doc_id: str) -> dict[str, tuple]:
+    body = client.get(f"/api/segments/document/{doc_id}").json()
+    working = next(p["id"] for p in body["passes"] if p.get("working"))
+    return {s["id"]: (s["anchor"]["rect"], s["anchor"]["polygon"], s["text"])
+            for s in body["segments"] if s["pass_id"] == working and s["kind"] == "line"}
+
+
+def _export(db, doc_id: str) -> dict[str, tuple]:
+    page, _choices = page_from_library(db, doc_id)
+    # The counting reading is a segment's first (`page_from_library` sorts it there).
+    return {s.ref: (s.rect, s.polygon, next((text for kind, text in s.readings if kind == "transcription"), None))
+            for s in page.segments if s.kind == "line"}
+
+
+def _training(db, tmp_path, folder) -> dict[str, tuple]:
+    out = tmp_path / "set"
+    made = export_training_set(db, scope_ids=[folder.id], teacher=PERSON, held_out_ids=[], out_dir=out)
+    (entry,) = made.pages
+    xml = (out / entry.xml).read_text(encoding="utf-8")
+    import re
+
+    width, height = (float(re.search(f'{name}="([0-9.]+)"', xml).group(1)) for name in ("imageWidth", "imageHeight"))
+    return {line_id: ([[round(x / width, 3), round(y / height, 3)] for x, y in polygon], text)
+            for line_id, polygon, text in lines_with_ids(xml)}
+
+
+def _outline(rect, polygon) -> list[list[float]]:
+    """The shape a PAGE file can state: the polygon, or a rect's four corners (PAGE has no rect)."""
+    if polygon is None:
+        x, y, w, h = rect
+        polygon = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+    return [[round(px, 3), round(py, 3)] for px, py in polygon]
+
+
+def _assert_one_answer(client, db, tmp_path, folder, doc_id: str) -> None:
+    from fichero_server.formats.harness import xml_id
+
+    route, export, training = _route(client, doc_id), _export(db, doc_id), _training(db, tmp_path, folder)
+    assert route and set(export) == set(route), "the export holds the route's line records, matched by id"
+    in_file = {xml_id(segment_id): segment_id for segment_id in route}  # a PAGE id cannot start with a digit
+    assert set(training) <= set(in_file), "the training set may hold fewer records, never others"
+    for segment_id, (rect, polygon, text) in route.items():
+        assert export[segment_id] == (rect, polygon, text), f"export disagrees with the route on {segment_id}"
+        if xml_id(segment_id) in training:
+            assert training[xml_id(segment_id)] == (_outline(rect, polygon), text), \
+                f"training set disagrees with the route on {segment_id}"
+
+
+class TestEveryConsumerReadsTheSameRecords:
+    def test_route_export_and_training_set_agree_after_an_edit_and_its_undo(
+            self, client, db, tmp_path, notebook, monkeypatch):  # noqa: F811
+        monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)  # the page is not drawn held out
+        page = _truth_page(client, db, tmp_path, notebook)
+        _assert_one_answer(client, db, tmp_path, notebook, page.id)
+
+        line = _lines(db, page)[0]
+        moved = line.anchor.model_copy(update={"rect": [0.05, 0.05, 0.3, 0.04], "polygon": None})
+        registry.invoke(db, "segment.update", {"segment_id": line.id, "expected_version": line.version,
+                                               "anchor": moved.model_dump(mode="json")},
+                        ActionContext(actor="owner", library_path=str(db.path.parent)))
+        _assert_one_answer(client, db, tmp_path, notebook, page.id)
+
+        audit = [a for a in db.all(ActionAudit) if a.action_name == "segment.update"][-1]
+        assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
+        _assert_one_answer(client, db, tmp_path, notebook, page.id)
+
+    def test_they_agree_after_the_working_pass_changes_its_undo_and_a_reopen(
+            self, client, db, tmp_path, notebook, test_package, monkeypatch):  # noqa: F811
+        from fichero_server.db.manager import db_manager
+        from fichero_server.models.segments import SegmentPass
+
+        monkeypatch.setattr("fichero_server.training.held_out.SHARE", 10**9)
+        page = _truth_page(client, db, tmp_path, notebook)
+        (corrected,) = db.query(SegmentPass, document_id=page.id)
+        another = PAGE.with_name("escriptorium_syriac_onb-syr1-0001.page.xml")  # a second pass: another reader's file
+        registry.invoke(db, "format.import", {"document_id": page.id, "path": str(another)}, BOOT)
+        (other,) = [p for p in db.query(SegmentPass, document_id=page.id) if p.id != corrected.id]
+
+        owner = ActionContext(actor="owner", library_path=str(db.path.parent))
+        registry.invoke(db, "pass.choose_working", {"document_id": page.id, "pass_id": other.id}, owner)
+        route, export = _route(client, page.id), _export(db, page.id)
+        assert route and route == export, "the route and the export read the newly chosen working pass alike"
+        assert set(route).isdisjoint(set(_lines_of_pass(db, corrected.id)))
+
+        audit = [a for a in db.all(ActionAudit) if a.action_name == "pass.choose_working"][-1]
+        assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
+        db_manager.close_database(test_package)
+        reopened = db_manager.get_database(test_package)
+        _assert_one_answer(client, reopened, tmp_path, notebook, page.id)
+        assert set(_route(client, page.id)) == set(_lines_of_pass(reopened, corrected.id)), \
+            "after the undo and the reopen the corrected pass is the working one again"

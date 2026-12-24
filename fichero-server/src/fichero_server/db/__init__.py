@@ -1097,9 +1097,8 @@ def query_read(db: Any, model: Any, **filters: Any) -> list[Any]:
 
 def _filtered(rows: list, filters: dict) -> list:
     """The folded rows whose fields equal every filter; an unknown field is refused."""
-    for key in filters:
-        if rows and not hasattr(rows[0], key):
-            raise ValueError(f"Invalid column name: {key}")
+    if rows and (unknown := [key for key in filters if not hasattr(rows[0], key)]):
+        raise ValueError(f"Invalid column name: {unknown[0]}")
     return [row for row in rows if all(getattr(row, key) == value for key, value in filters.items())]
 
 class Database(DatabaseEmbeddingMixin):
@@ -1679,6 +1678,7 @@ class Database(DatabaseEmbeddingMixin):
 
     def _all_schema_models(self) -> tuple[type[BaseModel], ...]:
         from fichero_server.models.batches import BatchItemRecord, BatchRecord
+        from fichero_server.models.packed_words import PackedWord  # #5395: where each packed word is kept
         from fichero_server.models.file_triggers import FileTriggerRecord, TriggerExecutionRecord
         from fichero_server.models.schedules import ScheduleRecord, ScheduleRunRecord
         from fichero_server.models.activity_records import (
@@ -1903,7 +1903,7 @@ class Database(DatabaseEmbeddingMixin):
             SegmentForwarding,
             SegmentMatch,
             SegmentVersion,
-            SegmentPass,
+            SegmentPass, PackedWord,
             # The Reader's line map, stored beside `Document.page_content` by the page-text cache
             # (3c part c). Declared so an existing library gains the table when it opens, not on
             # the first refresh that happens to write one.

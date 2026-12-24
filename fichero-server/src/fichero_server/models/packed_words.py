@@ -6,7 +6,9 @@ still a segment with its lasting id: `unpack_words` gives it back as the row con
 `expand_*` functions below are `Segment`'s read expander (`db/read_expanders.py`), so every `Database` read returns
 packed words as if they were rows. A stored row with the same id always wins over the packed entry, so saving an
 unpacked word makes it a real row; `materialize_word` does that before an action touches one, and takes the entry
-off the line.
+off the line. Each packed word has one small `PackedWord` row (its id and its line's, about 80 bytes against about 2.2 KB
+for a word row and its reading), so finding a packed word by its id is one read by primary key; a page's or a pass's
+packing lines are read through the segment table's own indexes.
 
 Only a word that unpacks to exactly the row it was is packed: a word with a shape, a baseline, a label or a note of its
 own, a parent, or a maker other than its line's, stays a row. Coordinates are millionths of the page, the tolerance
@@ -16,6 +18,8 @@ anchors are matched at (`_ANCHOR_TOLERANCE`), so a coordinate moves by half a mi
 from __future__ import annotations
 
 from typing import Any
+
+from pydantic import BaseModel
 
 from fichero_server.db.read_expanders import plain_reads
 from fichero_server.models.anchors import SourceAnchor
@@ -31,10 +35,16 @@ _CONVERSION_KEYS = {"box_index", "page_index"}
 _UNSET_FIELDS = ("parent_segment_id", "kind_raw", "baseline", "language", "script", "language_meta", "script_meta",
                  "direction", "direction_meta", "line_progression", "orientation", "ground_truth_by",
                  "ground_truth_at", "deleted_at", "deleted_by")
-#: The lines that pack words, deleted or not: a Vision word never belonged to its line, so it outlives it.
+#: The lines that pack words, deleted or not (a Vision word never belonged to its line, so it outlives it); ANDed with
+#: a page's or a pass's indexed column, so a line packing nothing is never loaded.
 _PACKING_LINES_SQL = "kind = 'line' AND CAST(metadata AS VARCHAR) LIKE '%\"packed_words\"%'"
-#: The one line packing a given word id (bound as ``%"<id>"%``).
-_LINE_PACKING_ID_SQL = "kind = 'line' AND CAST(metadata AS VARCHAR) LIKE $needle"
+
+
+class PackedWord(BaseModel):
+    """Where one packed word is kept: its lasting id and the line whose row holds it."""
+
+    id: str
+    line_id: str
 #: Filters that scope the search for packing lines; any other filter is applied to the unpacked words.
 _SCOPES = ("document_id", "pass_id")
 
@@ -85,6 +95,50 @@ def pack_line_words(rows: list[Segment]) -> list[Segment]:
             if row.id in packed else row for row in kept]
 
 
+def save_packed(db: Any, rows: list[Segment]) -> list[Segment]:
+    """Save one pass's converted rows with their words packed, and each packed word's `PackedWord`; the rows saved."""
+    stored = pack_line_words(rows)
+    db.save_many(stored)
+    if places := [PackedWord(id=entry[0], line_id=line.id)
+                  for line in stored for entry in line.metadata.get(PACKED_WORDS_KEY, [])]:
+        db.save_many(places)
+    return stored
+
+
+def _lines(db: Any, places: list[PackedWord]) -> list[Segment]:
+    """The live or deleted lines these places name, each once, that still pack a word."""
+    if not places:
+        return []
+    with plain_reads():
+        lines = db.query_in(Segment, "id", sorted({place.line_id for place in places}))
+    return [line for line in lines if line.metadata.get(PACKED_WORDS_KEY)]
+
+
+def lines_packing(db: Any, word_ids: Any) -> list[Segment]:
+    """The lines packing any of these word ids: one indexed read of their `PackedWord` rows."""
+    ids = [value for value in word_ids if isinstance(value, str)]
+    with plain_reads():
+        return _lines(db, db.query_in(PackedWord, "id", ids) if ids else [])
+
+
+def packing_lines(db: Any, scope: dict[str, Any]) -> list[Segment]:
+    """The lines packing words within `scope` (`document_id`, `pass_id`: a value or a set; any other key ignored),
+    read by the segment table's indexes and the metadata test in SQL; with neither, one search of every line."""
+    def values(key: str) -> list[Any] | None:
+        value = scope.get(key)
+        return None if value is None else sorted(value) if isinstance(value, (set, frozenset)) else [value]
+
+    documents, passes = values("document_id"), values("pass_id")
+    with plain_reads():
+        if documents is not None:
+            lines = [line for d in documents for line in db._query_where(Segment, _PACKING_LINES_SQL, {}, doc_kind=f"{d}:line")]
+        elif passes is not None:
+            lines = [line for p in passes for line in db._query_where(Segment, _PACKING_LINES_SQL, {}, pass_id=p)]
+        else:
+            return db._query_where(Segment, _PACKING_LINES_SQL, {})
+    return [line for line in lines if line.metadata.get(PACKED_WORDS_KEY) and (passes is None or line.pass_id in passes)]
+
+
 def unpack_words(line: Segment) -> list[Segment]:
     """The line's packed words as the rows conversion would have written for them, in packed order."""
     words = []
@@ -121,14 +175,7 @@ def _packed_matching(db: Any, filters: dict[str, Any]) -> list[Segment]:
     """Every packed, not-stored word the filters (scalars, or sets of allowed values) select."""
     if filters.get("kind", "word") != "word" and not (isinstance(filters.get("kind"), set) and "word" in filters["kind"]):
         return []
-    scopes: list[dict[str, Any]] = [{}]
-    for key in _SCOPES:
-        value = filters.get(key)
-        values = value if isinstance(value, (set, frozenset)) else ([] if value is None else [value])
-        if values:
-            scopes = [{**scope, key: one} for scope in scopes for one in values]
-    with plain_reads():
-        lines = [line for scope in scopes for line in db._query_where(Segment, _PACKING_LINES_SQL, {}, **scope)]
+    lines = lines_packing(db, [filters["id"]]) if isinstance(filters.get("id"), str) else packing_lines(db, filters)
     return _not_stored(db, [word for line in lines for word in unpack_words(line) if _matches(word, filters)])
 
 
@@ -136,9 +183,8 @@ def expand_get(db: Any, found: Segment | None, segment_id: str) -> Segment | Non
     """A miss on `db.get(Segment, id)`: the packed word by that id, if a line holds one."""
     if found is not None:
         return found
-    lines = db._query_where(Segment, _LINE_PACKING_ID_SQL, {"needle": f'%"{segment_id}"%'})
-    words = [word for line in lines for word in unpack_words(line) if word.id == segment_id]
-    return words[0] if words else None
+    return next((word for line in lines_packing(db, [segment_id]) for word in unpack_words(line)
+                 if word.id == segment_id), None)
 
 
 def expand_query(db: Any, found: list[Segment], filters: dict[str, Any]) -> list[Segment]:
@@ -153,9 +199,8 @@ def expand_query_in(db: Any, found: list[Segment], asked: tuple[str, list[Any]])
     column, values = asked
     if column != "id":
         return found + _packed_matching(db, {column: set(values)})
-    have = {row.id for row in found}
-    # ponytail: one search of the line metadata per missing id; a batch search when a caller asks for many.
-    return found + [word for value in values if value not in have and (word := expand_get(db, None, value))]
+    missing = set(values) - {row.id for row in found}
+    return found + [word for line in lines_packing(db, missing) for word in unpack_words(line) if word.id in missing]
 
 
 def expand_count(db: Any, found: int, filters: dict[str, Any]) -> int:
@@ -174,13 +219,34 @@ def materialize_word(db: Any, segment_id: str) -> Segment | None:
     with plain_reads():
         if (row := db.get(Segment, segment_id)) is not None:
             return row
-        lines = db._query_where(Segment, _LINE_PACKING_ID_SQL, {"needle": f'%"{segment_id}"%'})
-    for line in lines:
+        place = db.get(PackedWord, segment_id)
+    for line in lines_packing(db, [segment_id]):
         for word in unpack_words(line):
             if word.id == segment_id:
                 db.save(word)
                 left = [entry for entry in line.metadata[PACKED_WORDS_KEY] if entry[0] != segment_id]
                 metadata = {key: value for key, value in line.metadata.items() if key != PACKED_WORDS_KEY}
                 db.save(line.model_copy(update={"metadata": {**metadata, PACKED_WORDS_KEY: left} if left else metadata}))
+                db.delete(place)
                 return word
     return None
+
+
+#: The `librarysettings` row that says this library's packed words all have their `PackedWord` row.
+_INDEX_BACKFILLED = "packed_word_index_backfilled"
+
+
+def backfill_packed_word_index(db: Any) -> int:
+    """Once per library, at open: give every packed word that has no `PackedWord` row one (a library whose words were
+    packed before the index existed), then mark it done. Saves only missing rows; returns how many it saved."""
+    if db.execute_fetchone("SELECT 1 FROM librarysettings WHERE id = ?", [_INDEX_BACKFILLED]) is not None:
+        return 0
+    places = {entry[0]: PackedWord(id=entry[0], line_id=line.id)
+              for line in packing_lines(db, {}) for entry in line.metadata[PACKED_WORDS_KEY]}
+    for kept in db.query_in(PackedWord, "id", list(places)):
+        places.pop(kept.id)
+    if places:
+        db.save_many(list(places.values()))
+    db.execute("INSERT INTO librarysettings (id, value, updated_at) VALUES (?, '1', now()) ON CONFLICT (id) DO NOTHING",
+               [_INDEX_BACKFILLED])
+    return len(places)
