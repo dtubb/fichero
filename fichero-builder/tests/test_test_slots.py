@@ -81,3 +81,15 @@ def test_a_planted_symlink_is_never_followed_for_a_slot_or_the_wrapper(tmp_path)
     test_slots.install_wrapper(str(tmp_path / "wr"), 3)
     assert victim.read_text() == "keep" and not victim.stat().st_mode & 0o111
     assert not (b / "pytest").is_symlink() and os.access(b / "pytest", os.X_OK)
+
+
+def test_a_slots_dir_planted_as_a_symlink_is_refused_and_its_target_left_alone(tmp_path):
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    victim.chmod(0o700)
+    wr = tmp_path / "wr"
+    wr.mkdir()
+    (wr / ".test-slots").symlink_to(victim)
+    with pytest.raises(OSError), test_slots.slot(wr / ".test-slots", 2, "x"):
+        pass
+    assert victim.stat().st_mode & 0o7777 == 0o700 and not list(victim.iterdir())

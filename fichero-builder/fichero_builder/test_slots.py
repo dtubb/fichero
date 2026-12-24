@@ -21,53 +21,63 @@ POLL_S = 1.0
 _installed: set[tuple[str, int]] = set()  # wrappers already written by this process
 
 
-def _holders(d: Path, n: int) -> str:
+def _holders(dfd: int, n: int) -> str:
     out = []
     for i in range(1, n + 1):
         with contextlib.suppress(OSError):
-            if t := (d / f"slot-{i}").read_text().strip():
-                out.append(t)
+            fd = os.open(f"slot-{i}", os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+            with os.fdopen(fd) as f:
+                if t := f.read().strip():
+                    out.append(t)
     return "; ".join(out) or "?"
 
 
+def _open_dir(d: Path) -> int:
+    """The slots dir as a handle. The workroot is writable by the jail user, so a symlink planted at `d` is refused (ELOOP), never chmodded or written through."""
+    d.mkdir(parents=True, exist_ok=True)
+    dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    if os.fstat(dfd).st_uid == os.getuid():
+        os.fchmod(dfd, 0o1777)  # sticky: the jail user cannot remove or rename the owner's slot files
+    return dfd
+
+
 @contextlib.contextmanager
-def slot(d, n: int, what: str, say: Callable[[str], object] = lambda s: print(s, file=sys.stderr, flush=True),
+def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda s: print(s, file=sys.stderr, flush=True),
          clock: Callable[[], float] = time.time, sleep: Callable[[float], object] = time.sleep) -> Iterator[int]:
     """One of `n` slots under `d`, held for the block; waits (and says so) while all are taken."""
-    d = Path(d)
-    d.mkdir(parents=True, exist_ok=True)
-    with contextlib.suppress(OSError):
-        d.chmod(0o1777)  # sticky: the jail user cannot remove or rename the owner's slot files
-    t0 = last = clock()
-    first = True
-    while True:
-        for i in range(1, n + 1):
-            # the workroot is writable by the jail user: never follow a planted symlink (the owner's process truncates and writes this file)
-            fd = os.open(d / f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
-                os.close(fd)
-                raise OSError(f"{d / f'slot-{i}'} is not a regular file")
-            with contextlib.suppress(OSError):
-                os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                os.close(fd)
-                continue
-            os.ftruncate(fd, 0)
-            os.pwrite(fd, f"{os.getpid()} {what}".encode(), 0)
-            if not first:
-                say(f"test slot {i} taken after {int(clock() - t0)} s")
-            try:
-                yield i
-            finally:
+    dfd = _open_dir(Path(d))
+    try:
+        t0 = last = clock()
+        first = True
+        while True:
+            for i in range(1, n + 1):
+                fd = os.open(f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
+                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                    os.close(fd)
+                    raise OSError(f"slot-{i} in {d} is not a regular file")
+                with contextlib.suppress(OSError):
+                    os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    os.close(fd)
+                    continue
                 os.ftruncate(fd, 0)
-                os.close(fd)  # closing releases the flock
-            return
-        if first or clock() - last >= WAIT_SAY_S:
-            say(f"waiting for a test slot ({n} in all, held by {_holders(d, n)}); {int(clock() - t0)} s so far")
-            first, last = False, clock()
-        sleep(POLL_S)
+                os.pwrite(fd, f"{os.getpid()} {what}".encode(), 0)
+                if not first:
+                    say(f"test slot {i} taken after {int(clock() - t0)} s")
+                try:
+                    yield i
+                finally:
+                    os.ftruncate(fd, 0)
+                    os.close(fd)  # closing releases the flock
+                return
+            if first or clock() - last >= WAIT_SAY_S:
+                say(f"waiting for a test slot ({n} in all, held by {_holders(dfd, n)}); {int(clock() - t0)} s so far")
+                first, last = False, clock()
+            sleep(POLL_S)
+    finally:
+        os.close(dfd)
 
 
 def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
@@ -84,9 +94,15 @@ def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
     return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say)
 
 
+def held(root: str | Path, what: str, fn: Callable[[], object]) -> object:
+    """`fn()` while holding a slot as `hold` gives it."""
+    with hold(root, what):
+        return fn()
+
+
 def install_wrapper(workroot: str, n: int) -> str:
     """Write the workroot's `.bin/pytest` (and the copy of this file it runs); returns the dir to put first on a jailed PATH.
-    Written once per process and workroot. The workroot is writable by the jail user, so `.bin` must be a real directory of this user's and each file
+    Written once per process and workroot; "" (no wrapper) when `.bin` is not this user's own directory. The workroot is writable by the jail user, so `.bin` must be a real directory of this user's and each file
     is written through a temp name and `os.replace` (which replaces a planted symlink, never follows it)."""
     b = Path(workroot) / ".bin"
     if (workroot, n) in _installed:
@@ -94,7 +110,8 @@ def install_wrapper(workroot: str, n: int) -> str:
     b.mkdir(parents=True, exist_ok=True)
     st = os.lstat(b)
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
-        raise OSError(f"{b} is not a directory of this user's: refusing to write the test-slot wrapper there")
+        print(f"test slots: {b} is not a directory of this user's: no pytest wrapper, the test run takes no slot", file=sys.stderr)
+        return ""
     script = ("#!/bin/sh\n"
               'd=$(cd "$(dirname "$0")" && pwd)\n'
               'rest=$(printf %s "$PATH" | tr ":" "\\n" | grep -vxF "$d" | paste -sd: -)\n'
