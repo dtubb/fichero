@@ -741,7 +741,7 @@ Structure
   Still `[GAP]` for the reading itself: a flow that reads its other passes needs a decision about
   what the response's `pass_id` and the `page_content` cache then mean, which #5090 sketches and
   nobody has ruled on. Silent shortening of a transcription is the worst failure this programme has,
-  because nothing looks wrong; this makes it loud without guessing the ruling.
+  because nothing looks wrong; this makes it loud without guessing the ruling. **Not built 2026-12-24 (#8185):** `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.segment.furniture` — **[OK]** (#4927; pinned by `fichero-server/tests/unit/api/test_segment_furniture_to_spec.py`, marked through `segment.update`, left out of the derived text, undoable) page furniture is marked, and a reading can leave it out.
 - `source.segment.table-cells` — **[PARTIAL]** (#4928) a table's cells are segments with row, column, spans and
   header kind. **Cells are segments on import since 2026-09-27**, found by a real file: a
@@ -870,12 +870,12 @@ Passes, orders, links
   (`fichero-server/tests/unit/api/test_reading_orders.py::TestSeveralOrdersOverOnePage`). `as-written`
   arrives with the pass rather than being invented later, and a pass made before this slice is NOT
   given one silently (`::TestAsWrittenArrivesWithThePage`) — which is the honest half: a missing
-  order is left missing rather than back-filled with a guess at what somebody meant.
+  order is left missing rather than back-filled with a guess at what somebody meant. **Not built 2026-12-24 (#8185):** `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.order.next-previous` — **[OK]** (→ #4930) next and previous are always asked of a named
   order — there is deliberately NO next-segment call without one
   (`fichero-server/tests/unit/api/test_reading_orders.py::TestNeighbours::test_there_is_no_next_segment_call_without_an_order`),
   because "the next segment" is meaningless until somebody says in which order. Neighbours differ
-  between two orders for the same segment, and the ends report null rather than wrapping.
+  between two orders for the same segment, and the ends report null rather than wrapping. **Not built 2026-12-24 (#8185):** `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.link.typed` — **[PARTIAL]** (→ #4931; the convergence is **[GAP]** → #5091) a link between
   segments has a type, direction, author and certainty; types come from an extendable list; it is
   the one typed-link record that the existing note, canvas and prediction links converge on, not a
@@ -989,7 +989,7 @@ Pointing and statements
   meaning-merge the comment exists to prevent. All three publishing models now describe it, and
   the description says what it is, what it is NOT, and what to use instead
   (`::TestTheLegacyClaimFieldSaysWhatItIsInTheContract`, four tests, one of them asserting it
-  reaches `app.openapi()` rather than only the Python model).
+  reaches `app.openapi()` rather than only the Python model). **Not built 2026-12-24 (#8185):** `segment_conversion.py`'s `live_rows_in_order` orders by `segment_order_key` (`source.store.one-resolver`); this behaviour is unchanged.
 
 > **"No new column on any of them" — what it does and does not forbid (clarified
 > 2026-09-26).** `source.point.anchor-names-its-segment` above says the lasting id
@@ -1065,7 +1065,7 @@ The read seam and events
   Pinned by `fichero-server/tests/unit/api/test_area_applies_to_either_store.py` (the same area
   before and after conversion).
 - `source.seam.provisional-ids-refused` — **[OK]** (#4919; pinned by `tests/unit/api/test_segment_readings.py::TestRefusals::test_a_provisional_segment_id_is_refused_on_a_write`) an id read from a block of boxes is marked
-  provisional, and every write path refuses one with a typed error.
+  provisional, and every write path refuses one with a typed error. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.events.segment-ids` — **[OK]** (#4920; pinned by `tests/unit/api/test_change_stream_segment_ids.py::TestChangeSpecReachesSubscriber::test_changespec_segment_and_pass_ids_reach_the_subscriber`) a change event names the segments and passes that changed, so a
   window updates those and nothing else.
 
@@ -1108,7 +1108,7 @@ Storage
   `fichero-server/tests/unit/api/test_first_edit_conversion.py::TestTheAppsPositionsKeepMeaningWhatItWasGiven`
   and `fichero-server/tests/unit/api/test_live_geometry_projection.py`. "One order" is load-bearing and is
   not the same order as the derived text's — see the three orderings named in
-  `segment_readings.py::segment_order_key`; a fourth would break exactly this behaviour.
+  `segment_readings.py::segment_order_key`; a fourth would break exactly this behaviour. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.store.conversion-reports-exact-matches` — **[OK]** (#4924; pinned by `fichero-server/tests/unit/api/test_segment_conversion_action.py::TestSliceSixRepointsNothing::test_all_four_anchored_kinds_are_found_and_reported`, with `test_no_record_is_written_to_at_all` and `test_a_record_that_only_nearly_matches_is_not_reported` in the same class) the converting action lists each reading,
   mark, support and claim whose rectangle matches a converted box exactly, with the segment id
   it would take, and changes none of them. (Replaces `…conversion-repoints-exact-matches`,
@@ -1157,7 +1157,7 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   importer's text layer. Pinned by `fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py`
   (`::test_a_tools_result_with_boxes_is_its_own_pass_when_the_run_saves_it`, a rerun adds a pass
   beside the first, no boxes make no pass, the aligned transcript) and
-  `test_merge_geometry_tool.py::TestMergeGeometry::test_the_merged_result_becomes_its_pass_in_this_run`. Every outcome is one engine-log line naming the page ("A new result on page P: converted|skipped|failed"), so a page that shows text with no boxes can be answered from the log (test: `fichero-server/tests/unit/maintenance/test_new_result_outcome_is_logged_2026_10_19.py`).
+  `test_merge_geometry_tool.py::TestMergeGeometry::test_the_merged_result_becomes_its_pass_in_this_run`. Every outcome is one engine-log line naming the page ("A new result on page P: converted|skipped|failed"), so a page that shows text with no boxes can be answered from the log (test: `fichero-server/tests/unit/maintenance/test_new_result_outcome_is_logged_2026_10_19.py`). **Not built 2026-12-24:** `maintenance/project_conversion.py` gained `page_conversion_failures` (each conversion run's reason for a page still unconverted, newest first, read once per page; the segments route serves the newest on its provisional pass, #8185); `convert_new_results` is unchanged.
 - `source.convert.a-result-that-cannot-convert-is-kept` — **[OK]** (→ #5222) when the new result's
   conversion fails, the result is still saved and the run still succeeds: the page reads it from
   its stored boxes exactly as before this was built, the failure is logged as an error naming the
@@ -1256,7 +1256,7 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   every reader gets the same answer for every page as before it started, but for the ids. Pinned
   across surfaces rather than one: the page text at every point, a claim anchored by rectangle
   still revealing after its page converts, and the artifact still reporting its own boxes
-  (`fichero-server/tests/unit/maintenance/test_project_conversion_invisible.py::TestAHalfConvertedProjectReadsTheSame`).
+  (`fichero-server/tests/unit/maintenance/test_project_conversion_invisible.py::TestAHalfConvertedProjectReadsTheSame`). **Built 2026-12-24 (#8185):** a page whose conversion failed still reads as before, and its provisional pass now names the run's reason (`conversion_problem`), which `test_project_conversion_invisible.py` asserts.
 - `source.convert.report` — **[OK]** (→ #5222, #4998) each project has a kept report: what converted, what could not and
   why, where the snapshot is, how long it took. The kept `ConversionRun` of each run, read at
   `GET /api/conversion/status` (running, verdict, pages converted and skipped, each page not

@@ -292,7 +292,7 @@ one table, in `processing-model.md`, section C. The meaning of a level for a scr
 script's normalisation profile (`processing-model.md`, section G).
 
 Readings
-- `source.reading.set` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_three_readings_of_one_line_coexist_and_adding_one_changes_no_other`) a segment can have many readings; adding one never changes another.
+- `source.reading.set` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_three_readings_of_one_line_coexist_and_adding_one_changes_no_other`) a segment can have many readings; adding one never changes another. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.kinds` — **[OK]** (#4934; pinned by `tests/unit/models/test_reading_kinds_and_choices.py::TestTheKindsListIsOpen::test_an_unknown_kind_is_refused_and_the_list_is_named`) a reading has a kind from an extendable list whose shipped defaults
   are: transcription, as read aloud, transliteration, translation, description, coordinate, music,
   drawing. *As written*, *expanded* and *normalised* are levels, not kinds (`source.reading.levels`).
@@ -359,16 +359,16 @@ Readings
   once, a page with no markup gaining only the stamp. Pinned by
   `tests/unit/api/test_names_read_expanded_text.py::test_search_reads_the_page_with_its_abbreviations_opened`.
 - `source.reading.read-from` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_the_image_it_was_read_from_is_recorded`) a reading names the image it was read from, and the reading it
-  was made from if it has one.
+  was made from if it has one. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.author-and-guideline` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_reading_names_its_author_not_only_the_kind_of_author`) a reading names its author (person, or model and
-  run) and any guideline it follows.
+  run) and any guideline it follows. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.corrections-are-new` — **[OK]** (#4934, #5153; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_correction_names_its_target_and_leaves_its_text_alone`) a correction is a new reading that names what it
   corrects.
   **And it counts (#5175, 2026-09-28):** a person's correction outranks the reading it names, basis
   `correction`; a chain leaves its last link; ⌘Z brings the corrected reading back; a choice still
   wins; independent readings stay equal alternatives
   (`fichero-server/tests/unit/api/test_a_correction_counts.py::test_a_correction_of_a_persons_reading_does_not_blank_the_line`
-  and five more).
+  and five more). **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.kraken-line-is-its-own` — **[OK]** (#5500, 2026-10-11) a line Kraken reads carries
   its own reading and nothing else: the page's text is the read lines joined, and each line's reading is
   exactly its own slice of it, so no line shows its neighbour's words. A line Kraken finds but reads as
@@ -410,7 +410,7 @@ Readings
   and in a strict project as unchosen; exports mark it machine-made.
 - `source.reading.maker-set-by-engine` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_the_maker_is_the_engines_answer_not_the_callers`) whether a person or a machine made a reading or a pass
   is the existing engine-set `ProvenanceKind` (the one claims use, → #4868, → #4869), not a new
-  field, and is never claimed by the sender.
+  field, and is never claimed by the sender. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.stretch-names-its-reading` — **[PARTIAL]** (#4934; pinned by `tests/unit/api/test_document_derived_text.py::TestAStretchSurvivesTheReadingChanging::test_the_offsets_move_rather_than_being_kept`) a stretch of text names the exact reading it was
   measured on; when that reading is replaced it is carried over or reported unplaced. Not yet: (#8185, source model review 2026-12-19) `replace_stretch` (`models/readings.py`) counts occurrences with `str.count`, which misses overlapping ones: `aa` in `aaa`, `人人` in `人人人` and `مم` in `ممم` are each placed at 0 where the stretch is ambiguous and must be reported unplaced. No production code calls `replace_stretch`; the cited test calls the helper. Built with `source.reading.correction-moves-its-stretches`.
 - `source.reading.correction-moves-its-stretches` — **[GAP]** (#8185, #4934; source model review 2026-12-19) correcting a reading, superseding
@@ -421,9 +421,9 @@ Readings
   right offsets or is listed unplaced. *Test:* extend `fichero-server/tests/unit/api/test_document_derived_text.py`,
   and write `test_correction_moves_its_stretches_8185.py`.
 - `source.reading.written-read-pair` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestReadingsAreWritten::test_a_written_and_read_pair_is_joined_and_can_be_undone`) two readings can be joined as written and read, apart
-  from error and correction.
+  from error and correction. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.reading.char-confidence-on-line` — **[OK]** (#4934; pinned by `tests/unit/api/test_segment_readings.py::TestPerCharacterDetailRidesOnTheLine::test_a_character_can_be_pointed_at_with_no_character_segment`) per-character positions and confidence ride on a
-  line's reading without character segments existing.
+  line's reading without character segments existing. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 
 Where the readers disagree (#5665; the engine half is worker C's, the app half built against the pinned shape)
 - `source.disagree.route` — **[OK]** (#5665; built 2026-10-11, engine: `compare_readings.page_disagreement`; tested in

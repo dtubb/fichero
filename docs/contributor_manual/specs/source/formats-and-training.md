@@ -271,7 +271,7 @@ Rules for every format
   its own (today `segment_readings.py` joins every piece with `" "`). Each piece's offsets in the composed text are
   recorded in the unit of `source.point.offsets-are-utf16`. Acceptance: Chinese and Thai words compose with no added
   character, Latin words with one space, and each word's offsets select that word. *Test (to write):*
-  `test_composed_keeps_the_separators_8185.py`.
+  `test_composed_keeps_the_separators_8185.py`. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.file-on-its-own-is-a-document` — **[OK]** (→ #5143, ruled 2026-10-01; on-screen check of the app's report pending) a TEI, PAGE
   or ALTO file imported **on its own** (File › Import, or a drop of the file alone: no folder of
   scans, no page to put it on) becomes **one document holding every page of the file**, in the
@@ -398,7 +398,7 @@ Rules for every format
   finishable — no format carries everything. A writer that drops something silently fails its round
   trip; a writer that drops something and says so passes. So every future loss is a test change
   somebody has to write down, rather than a silent regression: **a loss discovered later is a bug, a
-  loss declared in advance is a specification.**
+  loss declared in advance is a specification.** **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 Round trips (export then import returns the same segments, shapes, orders and readings, less
 what the loss report named), one for each format that goes both ways:
 - `source.format.round-trip-pagexml` — **[OK]** (→ #4944) the PAGEXML round trip holds — **and it holds
@@ -503,7 +503,7 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   carry a `conf`.
   **Built:** (#6801; `tests/unit/formats/test_type_and_confidence_reach_the_writers_6801.py`) PAGE XML writes both; ALTO writes a reading's confidence on a word and on a line's own
   String and names the rest as lost; TEI's `@cert` is high, medium or low, not a number, so TEI names both as
-  lost. **Not built:** hOCR and YOLO.
+  lost. **Not built:** hOCR and YOLO. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.who-made-it-out` — **[PARTIAL]** (#4943, → #6802) a file says what made the pass and
   whether each line's reading is a person's or a machine's: ALTO `Processing` steps, PAGE
   `Metadata/Creator` and a per-line mark, TEI `respStmt` with `@resp` on the line. Today PAGE and
@@ -554,7 +554,7 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   pages in three formats is about 35 minutes. Target: the page built once for every format asked
   for, readings and facts read for the page in one query each, under 100 ms for a 150-line page.
   The first TEI export in a process also waits 7 to 8 s for the schema to compile.
-  **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target.
+  **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.names-in-every-tei` — **[PARTIAL]** (#5603, → #6805) every name and date the
   record holds on the page is written inline in TEI with its entity, what found it and how sure.
   Today only a mention anchored to a line is written (2 of the 21 mentions the free name-finder

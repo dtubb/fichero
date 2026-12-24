@@ -1078,8 +1078,21 @@ pass. Everything else is in the slices.
   (the chosen one, then the others and its words' text); it is now the line's first `TextEquiv`, the chosen reading
   (`training/line_pairs.py`, `_line_text`). With a second pass made the working one, the route and the export read it
   alike; after that choice is undone and the library reopened, the three agree again on the corrected pass.
-  **Not yet:** a page whose conversion failed (its reason) and a page whose artifact is older than its segments; and
-  the one resolver itself (the route, the export and the training set still each read the page their own way).
+  A page whose conversion failed is served its provisional segments, and its provisional pass says why
+  (`PassRead.conversion_problem`: the reason the newest conversion run gave for the page).
+  A converted page whose lines a person corrected, reshaped and gave baselines after conversion (its artifact older
+  than its segments) is served its segment records, the edited shape and not the artifact's box, and the three agree.
+  The one resolver is `segment_resolver.page_segments(db, doc_id, pass_id)` (beside `segment_readings.py`, which is
+  at its size cap): a pass's live rows in
+  `segment_order_key` order (box order, then down and across the page), each with its readings and the one that
+  counts (`counting_by_kind`). The segments route (per pass) and `page_from_library` (so the export and the
+  training set) read through it; the route's creation-order key `_segment_row_sort_key` is deleted, and
+  `live_rows_in_order` (the app's box positions) uses `segment_order_key` too (manager ruling 2026-12-24). A pass's
+  lines drawn from the foot of the page up are listed down the page, as exported
+  (`TestOneOrderEverywhere`). The scoped list (`GET /api/segments`) and the one-segment read count a row through
+  `counting_answers`, the same `counting_by_kind`; they read rows, not a page.
+  **Not yet:** the app's evidence (a Swift test and what the person sees), which is
+  `source.store.read-through-one-resolver` (Step 7.1); the engine half is built.
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
