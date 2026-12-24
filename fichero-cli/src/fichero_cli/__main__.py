@@ -2286,33 +2286,27 @@ def docs_list(
     file_type: Optional[str] = typer.Option(None, "--file-type"),
     status: Optional[str] = typer.Option(None, "--status"),
     limit: Optional[int] = typer.Option(None, "--limit"),
+    full: bool = typer.Option(
+        False, "--full", help="Ask for each document's page text too (the default is the lean listing)."
+    ),
 ) -> None:
-    """List documents."""
+    """List documents (lean by default: no page text, so a whole library comes back in one answer)."""
+    filters = dict(
+        parent_id=parent, doc_type=doc_type, file_type=file_type, status=status, limit=limit, summary=not full
+    )
     if ctx.obj["json"]:
-        _invoke(
-            ctx,
-            lambda c: c.list_documents(
-                parent_id=parent,
-                doc_type=doc_type,
-                file_type=file_type,
-                status=status,
-                limit=limit,
-            ),
-        )
+        _invoke(ctx, lambda c: c.list_documents(**filters))
         return
     try:
         with _client(ctx) as client:
-            documents = client.list_documents(
-                parent_id=parent,
-                doc_type=doc_type,
-                file_type=file_type,
-                status=status,
-                limit=limit,
-            )
+            documents = client.list_documents(**filters)
     except FicheroError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
+    if not documents:
+        typer.echo("No documents.")
+        return
     from fichero_cli.formatters import document_row
 
     for doc in documents if isinstance(documents, list) else [documents]:
@@ -3426,6 +3420,9 @@ def docs_update(
         "--page-content-file",
         help="Read new page content from a file (use '-' for stdin). Wins over --page-content.",
     ),
+    language: Optional[str] = typer.Option(
+        None, "--language", help="The document's language (an undoable action, as the app sets it)."
+    ),
 ) -> None:
     """Update editable fields on a document."""
     fields: dict[str, Any] = {}
@@ -3442,14 +3439,26 @@ def docs_update(
             page_content = Path(page_content_file).read_text(encoding="utf-8")
     if page_content is not None:
         fields["page_content"] = page_content
-    if not fields:
+    if not fields and language is None:
         typer.secho(
             "No fields to update — pass --name, --parent-id, --folder-path, "
-            "--page-content, or --page-content-file.",
+            "--page-content, --page-content-file, or --language.",
             err=True,
         )
         raise typer.Exit(code=1)
-    _invoke(ctx, lambda c: c.update_document(doc_id, **fields))
+
+    def op(c: FicheroClient) -> Any:
+        # The PUT takes no language; the action the app uses sets it and can be undone (#8442).
+        result = c.update_document(doc_id, **fields) if fields else None
+        if language is not None:
+            result = c.request(
+                "POST",
+                "/api/actions/invoke",
+                json={"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}},
+            )
+        return result
+
+    _invoke(ctx, op)
 
 
 @docs_app.command("import")

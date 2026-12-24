@@ -227,13 +227,14 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   Test:
   `fichero-cli/tests/test_cli_library_option_8442.py::test_generated_enum_flag_lists_its_values_in_help`,
   `fichero-mcp/tests/test_mcp_library_option_8442.py::test_enum_parameter_doc_lists_its_values`.
-- `openapi.cli.docs-list-answers` **[GAP]** (#8442) `docs list` asks the engine for a lean answer (no page
+- `openapi.cli.docs-list-answers` **[OK]** (#8442) `docs list` asks the engine for a lean answer (no page
   text) so a whole library (about 1,900 documents) comes back in one answer; `--full` asks for the page text
   too. An empty listing is said in words (`No documents.`), never silence. Test:
-  `fichero-cli/tests/test_cli_library_option_8442.py::test_docs_list_*`.
+  Built: `docs_list` in `fichero-cli/src/fichero_cli/__main__.py` and the `summary` argument of `FicheroClient.list_documents`.
+  Test: `fichero-cli/tests/test_cli_library_option_8442.py::test_docs_list_*`.
 - `openapi.cli.docs-update-language` **[PARTIAL]** (#8442) `docs update <id> --language <name>` sets the
   document's language through the action the app uses (`document.set_language`, undoable), not the document
-  PUT, which does not take a language. Not built: `--script`. The engine has no setter for a document's
+  PUT, which does not take a language. Built: `--language` in `docs_update` (`fichero-cli/src/fichero_cli/__main__.py`). Not built: `--script`. The engine has no setter for a document's
   script (`Document.script` is set by detection only), so the flag waits for the owner's ruling on a route.
   Test: `fichero-cli/tests/test_cli_library_option_8442.py::test_docs_update_takes_a_language_and_sends_it_as_the_action_the_app_uses`.
 
