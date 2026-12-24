@@ -2,34 +2,16 @@ import Testing
 
 @testable import Fichero
 
-/// The pure half of page export: the filename it suggests and the report it
-/// shows. No engine, no window, no build destination — which is the point of
+/// The pure half of page export: the report it shows. No engine, no window, no build destination — which is the point of
 /// keeping `PageExportRunner.Text` free of UI.
 @Suite("Page export text")
 struct PageExportTextTests {
-    @Test("a filename names WHICH xml it is, not just that it is xml")
-    func filenameCarriesTheFormat() {
-        #expect(PageExportRunner.Text.filename(forDocumentNamed: "1933 Diary", format: .pagexml)
-            == "1933 Diary.page.xml")
-        #expect(PageExportRunner.Text.filename(forDocumentNamed: "1933 Diary", format: .alto)
-            == "1933 Diary.alto.xml")
-        #expect(PageExportRunner.Text.filename(forDocumentNamed: "1933 Diary", format: .tei)
-            == "1933 Diary.tei.xml")
-    }
-
-    @Test("a slash in a document name cannot promise a file in a missing directory")
-    func filenameIsSanitised() {
-        let name = PageExportRunner.Text.filename(forDocumentNamed: "1933/34", format: .pagexml)
-        #expect(!name.contains("/"))
-        #expect(name.hasSuffix(".page.xml"))
-    }
-
     @Test("the summary names the pass, the order and the reading kind")
     func summaryNamesTheChoices() {
-        let line = PageExportRunner.Text.summary(
-            format: .tei, passName: "Kraken 4.3", passBasis: "working pass",
+        let line = PageExportRunner.Text.summary(formatTitle: "TEI", stated: PageExportChoice.Stated(
+            passName: "Kraken 4.3", passBasis: "working pass",
             orderName: "as-written", readingKind: "transcription", segmentCount: 24
-        )
+        ))
         #expect(line.contains("TEI"))
         #expect(line.contains("Kraken 4.3"))
         #expect(line.contains("working pass"))
@@ -40,10 +22,9 @@ struct PageExportTextTests {
 
     @Test("one segment is not pluralised")
     func summaryCountsOne() {
-        let line = PageExportRunner.Text.summary(
-            format: .alto, passName: nil, passBasis: nil,
-            orderName: nil, readingKind: nil, segmentCount: 1
-        )
+        let line = PageExportRunner.Text.summary(formatTitle: "ALTO", stated: PageExportChoice.Stated(
+            passName: nil, passBasis: nil, orderName: nil, readingKind: nil, segmentCount: 1
+        ))
         #expect(line.contains("1 segment"))
         #expect(!line.contains("1 segments"))
     }
