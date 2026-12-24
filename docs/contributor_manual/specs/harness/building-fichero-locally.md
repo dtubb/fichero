@@ -145,6 +145,10 @@ Anything else is deferred (see "Deferred"). A harness feature that serves none o
 17. **Low-risk questions answer themselves after 24 hours** with their proposed answer; risky ones wait.
 18. **Spend:** OpenRouter is capped at 50 US dollars a week. The supervising manager runs on the owner's Claude Max
     plan, so its use is counted in tokens, not dollars, and it must not crowd out the owner's own use.
+19. **An app train never ends on the builder's own infrastructure when a free runner can decide** (#8552, manager 2026-12-23;
+    22 of 37 app trains ended `infra` that day). When every local Swift runner is down, benched or faulted, GitHub's free
+    standard macOS runner (never an `-xlarge` one) decides the swift-tests rung; a hosted run that proves nothing is run once
+    more and is never read as red.
 
 ## Rulings this overturns (the owner said yes to these on 2026-11-18)
 
@@ -1689,6 +1693,15 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   `::test_a_trains_candidate_goes_to_github_only_after_a_clean_gitleaks_scan_and_an_id_swift_yml_refuses_is_not_run`,
   `::test_a_red_swift_yml_run_judges_only_new_cases_and_a_disagreement_with_the_mac_is_an_alert`, `::test_one_trains_swift_yml_run_at_a_time`.
   Not built: a test that drives a whole train through the report-yml thread (the report thread itself is the one `report` uses).
+- `local.train.swift-down-goes-to-github` [PARTIAL] (#8552; Decisions 19) — when the train's swift-tests rung ends NOT RUN on
+  every local runner (the router found none, or its one retry on another runner was NOT RUN too, or every other runner faulted
+  today), and `[ci].hosted_swift` is not `off`, the hosted run decides the rung instead of NOT RUN: `swift.yml` on the free
+  `xcode-27` runner with the train's own selection under `report-yml` (gitleaks-gated as `local.train.swift-rung-also-on-github`
+  says), else `swift-shards.yml`. A hosted green is the rung's green and a red with named new cases is its red. A red that names no
+  case (a build or runner failure such as a full disk) or a runner-side error is run once more; proving nothing again, the rung is
+  NOT RUN, never red. A run that only waited (queued, or still running at the limit) is NOT RUN with no second try. One `ci`
+  row `hosted-swift` with mode `down` per hosted run. The local Swift-down fact is still recorded. Built: the rung through
+  `hosted_swift.when_down`, test `fichero-builder/tests/test_swift_not_run.py::test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unproven_one_is_run_once_more_never_red`.
 - `local.train.second-train-on-github` [GAP] (#8091, owner 2026-12-18; step 2 of 3) — after 10 trains in a row whose
   `hosted-swift` row (workflow `swift.yml`) agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
   runs all of its rungs on GitHub: the Python tiers on hosted Linux (`hosted_python`, `hosted_whole`) and the Swift rung on
