@@ -1256,7 +1256,7 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   every reader gets the same answer for every page as before it started, but for the ids. Pinned
   across surfaces rather than one: the page text at every point, a claim anchored by rectangle
   still revealing after its page converts, and the artifact still reporting its own boxes
-  (`fichero-server/tests/unit/maintenance/test_project_conversion_invisible.py::TestAHalfConvertedProjectReadsTheSame`).
+  (`fichero-server/tests/unit/maintenance/test_project_conversion_invisible.py::TestAHalfConvertedProjectReadsTheSame`). **Built 2026-12-24 (#8185):** a page whose conversion failed still reads as before, and its provisional pass now names the run's reason (`conversion_problem`), which `test_project_conversion_invisible.py` asserts.
 - `source.convert.report` — **[OK]** (→ #5222, #4998) each project has a kept report: what converted, what could not and
   why, where the snapshot is, how long it took. The kept `ConversionRun` of each run, read at
   `GET /api/conversion/status` (running, verdict, pages converted and skipped, each page not
