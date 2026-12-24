@@ -35,7 +35,8 @@ struct ReadFlagTests {
 
     @Test("an empty reason falls back to a sentence; the first letter is capitalised")
     func emptyAndLowercase() {
-        #expect(ReadFlag(kind: "wrong_script", reason: "the model wrote 30% of its letters in the Balinese script", measure: nil).note == "Wrong script: the model wrote 30% of its letters in the Balinese script")
+        let reason = "the model wrote 30% of its letters in the Balinese script"
+        #expect(ReadFlag(kind: "wrong_script", reason: reason, measure: nil).note == "Wrong script: " + reason)
         #expect(ReadFlag(kind: "low-confidence", reason: "", measure: nil).note == "This page needs reading again.")
         #expect(ReadFlag(kind: "low-confidence", reason: "  ", measure: nil).note == "This page needs reading again.")
         #expect(ReadFlag(kind: "low-confidence", reason: "the line check disagreed", measure: nil).note == "The line check disagreed")
