@@ -1001,9 +1001,16 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
   candidate past these filters. Tests: `fichero-server/tests/unit/recipes/test_period_and_material_rank_before_script_6733.py`,
   `fichero-server/tests/unit/recipes/test_a_card_stating_no_script_ranks_below_a_matched_one_6733.py`,
   `fichero-server/tests/unit/recipes/test_script_variants_match_their_parent_6733.py`.
-- `designer.filter.coverage-band` [MISSING] (#6052) — a text or vision-language model's Loove coverage
+- `designer.filter.coverage-band` [BUILT] (#6052) — a text or vision-language model's Loove coverage
   for the project's languages and scripts, and a Kraken codec against the glyph inventory, become a
   `Card.coverage` band (covered · unknown · poor) at discovery; the heuristic coverage is "unknown".
+  *Built (#4948): `recipes/coverage_band.py` sets `Card.coverage`, `coverage_source` (loove, character-set,
+  heuristic) and `coverage_words` from Loove's cached score, a codec's `Card.charset` against the glyph inventory
+  (else the script's exemplars), or the heuristic; the band is `_rank_key`'s slot after the measurement on the
+  project's pages, a codec writing none of the script is refused (`cannot-write-characters`), and
+  `GET /api/recipes/candidates` serves the three fields. Pinned by
+  `fichero-server/tests/unit/recipes/test_coverage_band.py`. Not yet: filling `charset` for Kraken and Tesseract
+  cards (their rows read "unknown, heuristic" until it is), and the glyph inventory (`recipes/glyphs.py`).*
 - `designer.filter.refuses-unwritable-characters` [MISSING] (#6052) — a candidate that can never output
   characters the ground truth actually uses (MUFI private-use, Newa outside the BMP, polytonic
   combining marks) is refused by the hard constraints with the count said ("cannot write 14 of your
