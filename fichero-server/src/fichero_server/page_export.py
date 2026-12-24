@@ -152,7 +152,6 @@ def page_from_library(
         reading_kind=reading_kind,
     )
 
-    from fichero_server.api.routes.document.segment_readings import segment_order_key
     from fichero_server.api.routes.document.segment_resolver import page_segments
 
     # The engine's one resolver (`source.store.one-resolver`, #8185): the rows in box order, the same key as the
@@ -269,8 +268,8 @@ def page_from_library(
     if not orders:
         # No named order was recorded: the order is box order, and it is written as one so the
         # format's reading order is never silently absent.
-        ordered = sorted(rows, key=segment_order_key)
-        orders.append(PageOrder(name=AS_WRITTEN, refs=[r.id for r in ordered if r.kind == "region"] or [r.id for r in ordered]))
+        # `rows` are in box order already (`page_segments`).
+        orders.append(PageOrder(name=AS_WRITTEN, refs=[r.id for r in rows if r.kind == "region"] or [r.id for r in rows]))
         choices.notes.append("no named reading order is recorded for this pass; box order was written")
 
     width = document.width

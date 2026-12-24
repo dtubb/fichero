@@ -1060,7 +1060,7 @@ pass. Everything else is in the slices.
   conversion and that backfill build the reading with one helper (`converted_reading`). A combined segment shows the
   merge's joined reading. The pass's own text (the result's string its char spans index into) is still read from
   the artifact; that is not its boxes. (Ruled by the manager 2026-12-23: one source of truth.)
-- `source.store.one-resolver` — **[OK]** (#8185, #4919; source model review 2026-12-19; split from
+- `source.store.one-resolver` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
   is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
@@ -1091,6 +1091,8 @@ pass. Everything else is in the slices.
   lines drawn from the foot of the page up are listed down the page, as exported
   (`TestOneOrderEverywhere`). The scoped list (`GET /api/segments`) and the one-segment read count a row through
   `counting_answers`, the same `counting_by_kind`; they read rows, not a page.
+  **Not yet:** the app's evidence (a Swift test and what the person sees), which is
+  `source.store.read-through-one-resolver` (Step 7.1); the engine half is built.
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
