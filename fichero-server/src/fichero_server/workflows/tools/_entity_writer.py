@@ -2264,6 +2264,30 @@ def _detect_audience(
     return None
 
 
+def _anchor_from_line_map(
+    db: Database, document_id: str, start: Optional[int], end: Optional[int],
+) -> Optional[SourceAnchor]:
+    """The line a character span of a page's text sits on, from the page's stored line map
+    (`kg.statement.source-is-the-line`, #8577). None when the span is missing, the page has no map, or its
+    text is no longer the one the map was made for: no line beats a wrong one."""
+    if start is None or not document_id:
+        return None
+    from fichero_server.actions.page_text_cache import cached_line_map
+    from fichero_server.models import Document
+
+    page = db.get(Document, document_id)
+    text = (page.page_content or "") if page is not None else ""
+    runs = cached_line_map(db, document_id, text) if text else None
+    stop = end if end is not None and end > start else start + 1
+    for run in runs or []:
+        if run["char_start"] <= start < run["char_end"]:
+            return SourceAnchor(
+                document_id=document_id, segment_id=run["segment_id"],
+                representation_id=run.get("representation_id"),
+                char_start=start - run["char_start"], char_end=min(stop, run["char_end"]) - run["char_start"])
+    return None
+
+
 def save_claim(
     db: Database,
     text: str,
@@ -2357,6 +2381,12 @@ def save_claim(
     claim at write time.
     """
     entity_ids_set = set(entity_ids or [])
+    if source_anchor is None or source_anchor.segment_id is None:
+        on_line = _anchor_from_line_map(db, source_document_id, source_char_start, source_char_end)
+        if on_line is not None:
+            source_anchor = on_line if source_anchor is None else source_anchor.model_copy(update={
+                "segment_id": on_line.segment_id, "representation_id": on_line.representation_id,
+                "char_start": on_line.char_start, "char_end": on_line.char_end})
 
     # Promoted SVO fields (#984): also accept subject/verb/object via
     # the kwargs above; fall back to metadata['subject'/'verb'/'object']

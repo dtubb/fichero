@@ -3010,7 +3010,7 @@ def _write_kg_rows(
                 verbatim_source_text = raw_source_text
                 unverified_source_text = raw_source_text
 
-        # Falls back to the predicate (legacy items) and then the whole page
+        # Falls back to the whole page
         # chunk so older artifacts still surface something rather than going
         # blank. A non-verbatim string is NOT eligible: it used to become the
         # source_excerpt too, displacing the real page text with the model's
