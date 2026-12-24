@@ -128,7 +128,7 @@ MEMORY_HEADROOM_GB = 2.0
 STEP_ORDER: tuple[str, ...] = (
     "split-pages", "prepare-the-image", "find-the-script", "find-regions", "find-lines",
     "put-in-order", "refine-shapes", "leave-out", "find-signs", "find-a-tables-cells", "read-a-line", "read-a-page",
-    "tie-text-to-lines", "transcribe-speech", "correct", "find-where-readers-disagree", "trace-a-drawing",
+    "tie-text-to-lines", "transcribe-speech", "correct", "find-where-readers-disagree", "check-the-script", "trace-a-drawing",
     "identify-signs",
     "translate-transliterate-normalise", "split-into-entries", "find-names-tag-words", "work-out-dates",
     # Organise reads the names and dates found (ruled 2026-10-10): parties group the documents, dates order them.

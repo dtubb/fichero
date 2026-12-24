@@ -101,6 +101,8 @@ _job("find-regions", {"page_image"}, {"regions"}, "lines", _BOXES, ("model",), n
 _job("find-lines", {"page_image"}, {"lines"}, "lines", _BOXES, ("model", "regions"), needs_a_model=True)
 # Marks the lines that are not writing (too small, off the page, bleed-through) LEFT OUT before Read; never deletes (#6070).
 _job("leave-out", {"lines"}, {"lines"}, "lines", _BOXES, needs_a_model=False)
+# Flags the characters a reader drifted out of the page's script, shown on the line and counted; reads, never corrects (#4948).
+_job("check-the-script", {READING}, {"script_flags"}, "check", "the flags per page side by side", ("pua_sets",), needs_a_model=False)
 _job("put-in-order", {"lines"}, {"reading_order"}, "lines", "the two orders side by side", needs_a_model=False)
 _job("refine-shapes", {"page_image", "lines"}, {"lines"}, "lines", _BOXES, ("model",), needs_a_model=True)
 _job("find-signs", {"page_image"}, {"signs"}, "lines", _BOXES, ("model",), needs_a_model=True)
