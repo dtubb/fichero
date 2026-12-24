@@ -134,7 +134,7 @@ fall, with today's number in the test.
   API is renamed by area now, one family in each step, after the removals: the step regenerates the contract, the Swift
   client, the CLI and the MCP tools, and edits every spec that names the old prefix in the same step. Acceptance: after a
   rename step the old prefix is in no path of the contract and in no file under `docs/contributor_manual/specs/`.
-  *Test:* to write in `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`: the guard's scan of Built note (#8071): the endpoint-coverage and undo scans also read `fichero/fichero-core/Sources`; their tests pin it through `scan_rglob`.
+  *Test:* to write in `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`: the guard's scan of
   the specs for a prefix its ledger records as replaced (`replaced_by`, `target`).
 
 ### C. Doors: one door per write
@@ -161,7 +161,8 @@ entries.
   in the Swift code of the Mac and iOS clients, or its path is in Swift code that is not a comment; an operation not reached and not in the
   ledger fails the guard, so a new route arrives wired or listed. *Tests:*
   `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`,
-  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`. Built note (#8071): the endpoint-coverage and undo scans also read `fichero/fichero-core/Sources`; their tests pin it through `scan_rglob`.
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`.
+  Built note (#8071): the scan also reads `fichero/fichero-core/Sources`; the matrix test pins it through `scan_rglob`.
 - `server-api.guard.four-classes` — **[GAP]** (#1925) every ledger entry is an object with `class`, `area` and `why`,
   and the class is one of four: **app-todo** (a capability the app should offer: `spec`, a file that exists or the
   words `no spec`, and `surface`, where it will show), **not-for-app** (by design: `user`, who calls it, and

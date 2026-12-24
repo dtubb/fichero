@@ -289,7 +289,7 @@ Earlier documents, now folded in or kept as the manual:
   `scripts/check_undo_coverage.py` is green against a baseline of 546 gaps
   (`scripts/check_undo_coverage_known_gaps.json`); the five reviewed in #4907 carry a true
   reason, most of the rest carry the generic "no undo registration". Pinned (the guard and the
-  reviewed five): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Test to Built note (#8071): the endpoint-coverage and undo scans also read `fichero/fichero-core/Sources`; their tests pin it through `scan_rglob`.
+  reviewed five): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Test to
   write: the guard refuses a baseline entry with the generic reason.
   Built: of 548 baseline entries, 263 carry the generic reason (279 before); sixteen were given a
   decided reason read from their handler, and two tests hold the count to a ceiling that may only be
