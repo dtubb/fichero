@@ -4424,8 +4424,8 @@ browser (the report file above); and whether 20 MB of history is enough.
   `security.yml`): `github-ci.md` holds what each runs and what the builder reads from it (`ci.test-workflow`,
   `ci.python-tiers`, `ci.actions-or-local`), and this line holds none of it. Two more workflows need nothing but
   GitHub: `close-fixed-issues.yml` runs `close_fixed_issues.py --apply` after a push to integration (a `Part of #N`
-  never closes); `issue-milestone.yml` labels a new issue with no milestone `no-milestone` and one by an outside author
-  `from-user`. Was (until 2026-12-03): the Macs were the only gate and no workflow ran ruff, guards or tests.
+  never closes); `issue-milestone.yml` labels a new issue with no milestone `no-milestone` (a milestone set removes the label, a milestone cleared adds it back: `issues: [opened, milestoned, demilestoned]`, #8513) and a newly opened one by an outside author
+  `from-user`. Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_issue_milestone_workflow_adds_no_milestone_when_opened_or_demilestoned_and_removes_it_when_milestoned`. Was (until 2026-12-03): the Macs were the only gate and no workflow ran ruff, guards or tests.
   Phase 0 amendment (owner 2026-11-17/18, from the cut `pipeline.github-actions`): engine tests, guards and the security scans run on every lane push on GitHub's hosted runners (the repo is public); Mac builds run on a self-hosted runner limited to this repo's own branches, never fork pull requests.
 - `pipeline.resume-from-journal` [PARTIAL] (#6116) — the journal is append-only JSONL under `~/.local/state/pipeline/<checkout>/`; state
   is the journal replayed; an intent line precedes each side effect (commit, gh write, tell, worktree) and a done
