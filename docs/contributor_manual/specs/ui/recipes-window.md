@@ -585,18 +585,18 @@ A step in the Teach tab and the Teach view (app):
 - `training-window.stage.trend` — **[PARTIAL]** (#5441; app) the measure's trend is a line of the step's evaluations with
   a mark at each switch; hovering a point names its model, date, examples and range; a new held-out set starts a new
   line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`. **Built** (#7714): a chart line per held-out set with the reason a new line began, a hover naming model, date, examples and range, and the switches listed beneath (`TeachViewTests.theTrendKeepsWhereTheModelChangedAndWhyANewLineBegan`); **not built**: the mark drawn on the chart at each switch.
-- `training-window.stage.teacher-and-students` — **[GAP]** (#4951, #5941; app) one table shows the step's current
+- `training-window.stage.teacher-and-students` — **[PARTIAL]** (#4951, #5941; app) one table shows the step's current
   model and each candidate on the same held-out ground truth, headed by the one sentence of the result (rule 1 of
   "How a score is shown"; #8124): score and range in words (rule 2), difference from the current model,
   speed and cost per unit (rule 5), memory, where it can run, how it was made, and the gate's verdict in words
   (`distill.gate.one-rule`); it is the A/B table's data and order (`training.ab.same-pages-one-scorer`,
   `training.ab.cost-and-time-beside`, `training.ab.fixed-order`); a candidate that lost stays, marked; a row opens its
-  card in Models. Test: `TrainingStagePaneTests.swift::aCandidateRowShowsScoreCostSpeedAndVerdictBesideTheTeacher`.
-- `training-window.stage.worst-first` — **[GAP]** (#5441; app) Show Errors lists the held-out examples the chosen
+  card in Models. Test: `TrainingStagePaneTests.swift::aCandidateRowShowsScoreCostSpeedAndVerdictBesideTheTeacher`. **Built** (#7715): the Teach view's table of the step's current model and each candidate of the latest held-out line, headed by one sentence, with score and range in words, the difference from the current model and the gate's verdict, a loser kept and marked (`TeachTableTests.aCandidateRowShowsScoreDifferenceAndVerdictBesideTheCurrentModel`); **not built**: speed, cost, memory, where it can run, how it was made, and a row opening its card in Models (the trend carries none of them).
+- `training-window.stage.worst-first` — **[PARTIAL]** (#5441; app) Show Errors lists the held-out examples the chosen
   model got most wrong, ten at first, each with its picture and under it the editor's answer and the model's, one
   above the other with every differing character marked in both (`training.errors.worst-lines`; rule 3 of "How a
   score is shown"; #8124), and opens one where it is corrected. Test:
-  `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`.
+  `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`. **Built** (#7715): Show Errors in the Teach view lists ten worst examples a point carries, the editor's answer and the reading one above the other with each differing character in square brackets in both (`TeachTableTests.aReadingIsMarkedInBothTextsWhereItDiffers`); **not built**: the engine keeping the ten lines (`training.errors.worst-lines`), the line's picture, and opening one where it is corrected; until then the view says none are kept.
 - `training-window.stage.model-cycle-section` — **[PARTIAL]** (#5240, #4947, #5337, #5941; app) the Teach tab's Model
   cycle section shows the loop as one visible cycle from one answer (`compute.tune.loop-is-one-visible-cycle`, read
   from `GET /api/training/cycle`): the teacher, the set, the place, the cost, the score (the error per step with its
@@ -610,10 +610,10 @@ A step in the Teach tab and the Teach view (app):
   Inspector (the Models node), loading and error states included; tested in
   `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the section in the Teach tab, and the
   "No trained model yet" empty state (a model's Inspector always has a model).
-- `training-window.one-mechanism` — **[GAP]** (#5941; app) the Recipes window has no code per kind of step beyond the
+- `training-window.one-mechanism` — **[PARTIAL]** (#5941; app) the Recipes window has no code per kind of step beyond the
   measure's label and unit, which come from the contract: a reader, a segmenter, a names tagger and a canvas
   recognizer draw from the same views, and a step added to the registry appears with no change to the app. Test:
-  `TrainingWindowTests.swift::aStageKindTheAppHasNeverSeenStillDraws`.
+  `TrainingWindowTests.swift::aStageKindTheAppHasNeverSeenStillDraws`. **Built** (#7715): the Teach view and its table read the unit and the measure's label from the step's contract and hold no code per kind (`TeachTableTests.aStageKindTheAppHasNeverSeenStillDraws`); **not built**: the same check over the Teach tab and the Score column.
 
 Actions and the switch:
 
@@ -644,11 +644,11 @@ Actions and the switch:
   (`training.run.one-row-in-activity`) on this Mac or a cluster through the existing runner; the window shows its
   phase on the step and in its Runs tab, links to it, and offers Activity's own Stop and Resume; it keeps no job state
   of its own. Test: `TrainingActionsTests.swift::aStartedRunIsShownFromActivitysRow`.
-- `training-window.switch.offered-within-the-margin` — **[GAP]** (#4951, #5337; app) Switch… is offered on a candidate
+- `training-window.switch.offered-within-the-margin` — **[PARTIAL]** (#4951, #5337; app) Switch… is offered on a candidate
   only when the gate passed: better than the current model past the noise band, or, against a paid or hosted teacher,
   within the project's bar of it (`distill.adopt.within-bar`); the sheet names the step, both models, both scores, the
   scope, and what will change in cost and speed; otherwise the control's help is the verdict. Test:
-  `TrainingSwitchTests.swift::switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`.
+  `TrainingSwitchTests.swift::switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`. **Built** (#7715): Use This is enabled only on a candidate the engine holds an offer for, which it writes only after the gate passed, and the control's help is the verdict otherwise (`TeachTableTests.switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`); **not built**: the sheet naming both scores, the scope and the change in cost and speed, and the within-the-bar rule against a hosted teacher.
 - `training-window.switch.never-silent-always-undoable` — **[PARTIAL]** (#4951; app and Fichero Server) a step's model
   changes only by the one audited action (`loopstate.switch-only-when-measured-better`); a switch made here needs the
   person's click; a switch made by automatic training, where a project chose that in setup, is announced in this
