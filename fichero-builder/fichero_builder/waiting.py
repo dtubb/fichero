@@ -87,7 +87,7 @@ def save_ruling(alert_id: str, text: str, builder: bool = False) -> str:
     """local.answer.rulings-carry-to-the-lane (#8491): a person's send-back answer to a `WAITING:` alert is one line in the lane's (or the
     builder's) rulings file, which every later brief of that lane carries; so is the answer to the `for the manager:` alert that replaces
     an uncovered question. Returns the file, or '' for an alert that is not a question."""
-    a = next((r for r in reversed(journal.rows()) if r.get("event") == "alert" and r.get("id") == alert_id), None)
+    a = next((r for r in reversed(journal.alert_rows()) if r.get("event") == "alert" and r.get("id") == alert_id), None)
     what = str((a or {}).get("what", ""))
     question = next((what.removeprefix(p).strip() for p in QUESTION_HEADS if what.startswith(p)), "")
     if a is None or not question or not text.strip():

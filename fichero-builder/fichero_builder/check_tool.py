@@ -2185,7 +2185,9 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     for i, r in enumerate(rows):
         if r.get("event") == "check" and r.get("runner") == host and r.get("state") in _BUILD_RAN:
             start, run = (i + 1, 0) if _BUILD_RAN[r["state"]] else (start, run + 1)
-    already = any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") for r in rows[start:])
+    t0 = rows[start].get("ts", "") if start < len(rows) else None  # the streak's first row; an alert since then is this streak's (#8550: alerts by marker, no cap)
+    already = t0 is not None and any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") and r.get("ts", "") >= t0
+                                     for r in journal.alert_rows())
     if run >= BUILD_ENV_RED_ALERT_AFTER and not already:  # a streak already past three (older rows) alerts now, once per streak
         _rung_alert("build-remote", f"the remote {name} on {host} env-red {run} times in a row; last error: {why}")
 
@@ -3475,7 +3477,7 @@ WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
 def _rung_alert(name: str, detail: str) -> None:
     """A rung's alert, in the queue's shape (id, lane `harness`, step `rung-<name>`, what) so the console can answer it (#6589: 69
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the same text is not alerted again
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):

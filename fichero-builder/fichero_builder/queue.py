@@ -580,7 +580,7 @@ def tree_check(lane: dict, s: dict, handles: dict, procs: Procs) -> list[str]:
 def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     """One alert per move, not one per step that saw it: a move an open alert already names is a `stray-write-seen` row naming
     this step and that alert. Returns the alert id."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: the same move is not alerted again because its alert is old
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok") and r.get("rule") != "outside-tree-moved"}  # the rule's answer still names the move
     what = "a tree outside the step's own moved: " + "; ".join(moved)
     for r in reversed(rows):
@@ -2166,9 +2166,9 @@ RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical 
 def auto_retry_mechanical() -> list[str]:
     """Throughput review 2026-11-24, item 7 (54 plain `retry` answers): an open alert that says "live session" or "DONE with no commit"
     is answered `retry` once per lane and step by the loop itself, with an `auto-retry` row. The second one is a person's."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: alerts and their answers by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    tried = {(r.get("lane"), r.get("step")) for r in rows if r.get("event") == "auto-retry"}
+    tried = {(r.get("lane"), r.get("step")) for r in journal.read_cached(markers=(b'"event": "auto-retry"',)) if r.get("event") == "auto-retry"}
     out = []
     for a in rows:
         if a.get("event") != "alert" or not a.get("id") or a["id"] in answered or not MECHANICAL.search(a.get("what", "")) or "retry" not in a.get("actions", []):
@@ -2187,7 +2187,7 @@ def auto_retry_mechanical() -> list[str]:
 def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
     """Manager defect 2026-11-02: an alert about a superseded head stayed open on the console. Every open alert of this lane and
     step is answered `superseded` (never park: that would act on the live step), so a new head or a passed step clears them."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the step is still closed
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     ids = [r["id"] for r in rows if r.get("event") == "alert" and r.get("lane") == lane_id and r.get("step") == step and r.get("id") and r["id"] not in answered]
     for i in ids:
@@ -3055,7 +3055,7 @@ def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence:
     is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
     cls = start_error_class(tail)
     why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     if same := next((r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in answered and mark in r.get("what", "")), None):
         journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
@@ -6627,7 +6627,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             journal.append("queue", lane=lane, step="-", state="question", detail=q[-300:])
         if planned["questions"]:  # the owner places them: ONE alert for the milestone listing every question (not 25)
             what = f"{lane}: {len(planned['questions'])} question(s) to place: " + "; ".join(planned["questions"])
-            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.rows()):
+            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.alert_rows()):
                 alert(lane, "plan", what, str(spec_path), ["park"])
         if not planned["clusters"]:
             _SKIPPED.add(lane)

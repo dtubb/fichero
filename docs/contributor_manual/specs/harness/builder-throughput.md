@@ -395,6 +395,8 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   An old backlog-triage batch is still undone past the caps: `fichero-builder/tests/test_bulk_triage.py::test_undo_reaches_an_old_batch_beyond_the_journal_row_caps`.
   Alert lookups read by marker, uncapped: the console's open-alert list and `queue.answer` read `journal.alert_rows()` (every `alert` and `alert-answer` row), so an alert older than the caps is still shown and answerable.
   Test: `test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable`.
+  Every alert reader goes through `alert_rows()`: `queue.answer`, `close_alerts`, `auto_retry_mechanical`, `start_error_block`, `stray_alert` and the `plan` alert's duplicate check, `waiting.save_ruling`, and `check_tool._rung_alert` and the build-remote streak check; `heartbeat_check` and `check_stall` keep their `KEY_CAP` marker reads (their alerts are one per silence).
+  Test: `test_every_alert_reader_sees_an_old_open_alert_past_the_caps`.
   Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last

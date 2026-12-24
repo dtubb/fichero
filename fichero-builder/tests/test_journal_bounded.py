@@ -140,3 +140,30 @@ def test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable(s
     assert [a["id"] for a in opened] == [old], opened
     assert queue.answer(old, "dismiss") == (0, f"{old}: dismissed")
     assert console.open_alerts(console.rows_of(state)) == []
+
+
+def test_every_alert_reader_sees_an_old_open_alert_past_the_caps(state, monkeypatch):
+    """#8550: close_alerts, auto_retry_mechanical, save_ruling and the duplicate checks of _rung_alert, stray_alert and plan read alerts by
+    marker, uncapped, as the console and queue.answer do."""
+    from fichero_builder import check_tool, waiting
+    monkeypatch.setattr(journal, "ROWS_CAP", 50)
+    monkeypatch.setattr(journal, "KEY_CAP", 50)
+    monkeypatch.setattr(journal, "TAIL_ROWS", 50)
+    ask = queue.alert("l1", "ask", "WAITING: which one?", "e", ["retry"])
+    mech = queue.alert("l2", "mech", "said DONE with no commit", "e", ["retry"])
+    stale = queue.alert("l3", "stale", "old head", "e", ["retry"])
+    rung = queue.alert("harness", "rung-perf", "perf would be red", "e", ["dismiss"])
+    journal.append("alert", id="x-stray-9", lane="l4", step="s", what="a tree outside the step's own moved: a", evidence="e", actions=[], moves=["a"])
+    for i in range(300):
+        journal.append("check", state=f"x{i}")
+    assert not [r for r in journal.rows() if r.get("event") == "alert"], "every alert is past the caps"
+    assert queue.close_alerts("l3", "stale", "landed") == [stale]
+    sent = []
+    monkeypatch.setattr(queue, "answer", lambda aid, act, **k: sent.append((aid, act)) or (0, "ok"))
+    assert queue.auto_retry_mechanical() == [mech] and sent == [(mech, "retry")]
+    assert waiting.save_ruling(ask, "the first one").endswith("rulings-lane-l1.md")
+    n = len(journal.alert_rows())
+    check_tool._rung_alert("perf", "perf would be red")
+    assert queue.stray_alert("l5", "s", ["a"]) == "x-stray-9"
+    assert len(journal.alert_rows()) == n, "neither added a duplicate alert"
+    assert rung in [r["id"] for r in journal.alert_rows()]
