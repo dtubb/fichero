@@ -333,7 +333,7 @@ jobs:
         if: steps.xcode.outputs.available == 'true'
         continue-on-error: true  # a cache fault is a cold build, never a red (#8309)
         timeout-minutes: 10
-        uses: actions/cache/restore@v5  # restore only: the combined action's post-job save would skip the 8 GB cap (#8489)
+        uses: actions/cache/restore@v6  # restore only: the combined action's post-job save would skip the 8 GB cap (#8489)
         with:
           path: |
             .ci/DerivedData
@@ -419,7 +419,7 @@ jobs:
             echo "- verdict: **${v}**"
           } >> "$GITHUB_STEP_SUMMARY"
       - if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: swift-verdict
@@ -430,7 +430,7 @@ jobs:
       # No `name` and no `if: available`: this one runs after a red build or red tests too (`always()`), which is the point. It
       # saves only when the cache step ran (Xcode found) and the entry is small enough to restore (#8489).
       - if: always() && steps.xcode.outputs.available == 'true' && steps.minutes.outputs.save == 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         continue-on-error: true  # a cache fault is never a red
         with:
           path: |
