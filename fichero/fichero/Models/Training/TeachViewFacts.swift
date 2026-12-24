@@ -28,8 +28,8 @@ struct TeachViewFacts: Equatable {
     struct Switch: Equatable {
         let date: String
         let from: String
-        let to: String
-        let by: String
+        let replacement: String
+        let madeBy: String
     }
 
     let stepName: String
@@ -68,8 +68,8 @@ struct TeachViewFacts: Equatable {
             Line(points: (line["points"] as? [[String: Any]] ?? []).compactMap(Self.point), newBecause: line["new_because"] as? String)
         }
         switches = (trend?["switches"] as? [[String: Any]] ?? []).map {
-            Switch(date: $0["at"] as? String ?? "", from: $0["from"] as? String ?? "", to: $0["to"] as? String ?? "",
-                   by: $0["by"] as? String ?? "")
+            Switch(date: $0["at"] as? String ?? "", from: $0["from"] as? String ?? "",
+                   replacement: $0["to"] as? String ?? "", madeBy: $0["by"] as? String ?? "")
         }
     }
 
