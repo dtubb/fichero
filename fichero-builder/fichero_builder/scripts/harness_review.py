@@ -70,7 +70,7 @@ try:
     second = (m.provider, m.model) if m else None
     chain = [first]  # #8216: [review].rotation spreads ranges over roles; the rest of the chain takes a group the first refuses
     rotation = list((rules.get("review") or {}).get("rotation") or ["reviewer"])
-    if len(rotation) > 1 and not a.explicit_model:
+    if rotation != ["reviewer"] and not a.explicit_model:
         mm = [models.for_role(rules.get("models", {}), r) for r in rotation]
         turn = rotation_turn(len(mm))
         chain = [(x.provider, x.model) for x in mm[turn:] + mm[:turn]]
