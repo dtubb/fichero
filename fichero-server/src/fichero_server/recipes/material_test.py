@@ -9,6 +9,7 @@ card's band first (`coverage_band.with_coverage`).
 from __future__ import annotations
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -117,6 +118,23 @@ class Result:
     reference: str               # corrected | consensus | mixed
     lines: dict[str, list[str]] = field(default_factory=dict)   # what the model read, as read: never corrected
     flags: dict[str, int] = field(default_factory=dict)
+    note: str = ""               # why this model is here in another's place, in words
+    fallback_for: str = ""       # the candidate this one replaced after its rate limit
+
+
+class RateLimited(RuntimeError):
+    """A reader's provider answered "too many requests" (429): back off and try again, then fall back."""
+
+
+class _Skip(Exception):
+    """A candidate that cannot be scored, and why (kept in `Outcome.skipped`)."""
+
+
+@dataclass
+class Outcome:
+    results: list[Result] = field(default_factory=list)                 # best first
+    skipped: list[tuple[str, str]] = field(default_factory=list)        # (card id, why it was not scored): never dropped silently
+    passed_over: list[tuple[str, str]] = field(default_factory=list)    # spares that could not stand in, and why
 
 
 def make_reference(first: Card, second: Card, reviewer: Card, pages: Iterable[str], read: Read,
@@ -134,30 +152,69 @@ def make_reference(first: Card, second: Card, reviewer: Card, pages: Iterable[st
     return out
 
 
+def _fit_to_stand_in(card: Card, accepted: set[str]) -> str | None:
+    """Why a spare may not be sent, or None."""
+    if _through_openrouter(card) and never_on_openrouter(str((card.pin or {}).get("model") or card.id)):
+        return "never sent through OpenRouter"
+    if paid(card) and card.cost_per_page <= 0 and card.id not in accepted:
+        return "no listed price, and not accepted"
+    return None
+
+
 def run_test(plan: Plan, pages: list[str], read: Read, *, truth: dict[str, list[str]] | None = None,
              references: tuple[Card, Card, Card] | None = None, review: Review | None = None,
-             scripts: Iterable[str] = (), pua: Iterable[str] = ()) -> list[Result]:
+             scripts: Iterable[str] = (), pua: Iterable[str] = (), spare: Iterable[Card] = (),
+             accept_unpriced: Iterable[str] = (), sleep: Callable[[float], None] = time.sleep, retries: int = 3,
+             backoff: float = 1.0) -> Outcome:
     """Read `pages` with each of the plan's candidates and score them, best first (lowest score, then card id). A page with a
     corrected reading in `truth` is scored against it by CER; the others against the two-readers-and-a-reviewer reference
-    (`references` = first, second, reviewer; `review` picks a line). A missing line counts as unread, an extra one as inserted."""
+    (`references` = first, second, reviewer; `review` picks a line). A missing line counts as unread, an extra one as inserted.
+
+    A rate limit (`RateLimited`) backs off (`backoff`, doubling, `retries` times) and then falls back: the candidate is skipped,
+    with the reason, and the next `spare` that may be sent reads in its place (`Result.fallback_for`, `note`). A candidate whose
+    reads would pass the plan's cap is stopped the same way; nothing is dropped without its reason in `Outcome.skipped`."""
     from fichero_server.recipes import script_sanity as ss
     from fichero_server.training.one_trainer import character_error_rate
 
     truth = truth or {}
+    out = Outcome()
+    spent = 0.0
+
+    def patient(card: Card, page: str) -> Reading:
+        nonlocal spent
+        for attempt in range(retries + 1):
+            if paid(card) and spent + card.cost_per_page > plan.cap_usd + 1e-12:
+                raise _Skip(f"another read would pass this run's cap of ${plan.cap_usd:.2f}")
+            try:
+                got = read(card, page)
+            except RateLimited:
+                if attempt == retries:
+                    raise _Skip(f"rate limited: gave up after {retries} retries on page {page}") from None
+                sleep(backoff * 2 ** attempt)
+                continue
+            spent += got.cost_usd
+            if spent > plan.cap_usd + 1e-12:
+                raise _Skip(f"its reads cost ${spent:.2f}, past this run's cap of ${plan.cap_usd:.2f}")
+            return got
+        raise AssertionError("unreachable")
+
     missing = [p for p in pages if p not in truth]
     if missing and (references is None or review is None):
         raise NotTestable(f"{len(missing)} of the pages have no corrected reading, and no reference readers were given")
-    consensus = make_reference(*references, missing, read, review) if missing else {}
+    try:
+        consensus = make_reference(*references, missing, patient, review) if missing else {}
+    except _Skip as why:
+        raise NotTestable(f"a reference reader could not read: {why}") from None
     reference = {p: truth.get(p) or consensus[p] for p in pages}
     kind = "corrected" if not missing else "consensus" if len(missing) == len(pages) else "mixed"
-    results = []
-    for card in plan.candidates:
+
+    def score(card: Card, note: str = "", fallback_for: str = "") -> Result:
         pairs: list[tuple[str, str]] = []
         cost = seconds = 0.0
         lines: dict[str, list[str]] = {}
         reports = []
         for page in pages:
-            got = read(card, page)
+            got = patient(card, page)
             cost, seconds = cost + got.cost_usd, seconds + got.seconds
             lines[page] = list(got.lines)
             want = reference[page]
@@ -167,6 +224,28 @@ def run_test(plan: Plan, pages: list[str], read: Read, *, truth: dict[str, list[
         pen = ss.penalty(reports)
         cer = character_error_rate(pairs)
         n = len(pages) or 1
-        results.append(Result(card.id, cer, pen.share, pen.reason, min(1.0, cer + pen.share), len(pages), cost / n, seconds / n,
-                              kind, lines, pen.counts))
-    return sorted(results, key=lambda r: (r.score, r.card_id))
+        return Result(card.id, cer, pen.share, pen.reason, min(1.0, cer + pen.share), len(pages), cost / n, seconds / n, kind,
+                      lines, pen.counts, note, fallback_for)
+
+    spares, accepted = list(spare), set(accept_unpriced)
+    for card in plan.candidates:
+        try:
+            out.results.append(score(card))
+            continue
+        except _Skip as why:
+            out.skipped.append((card.id, str(why)))
+            reason = str(why)
+        while reason.startswith("rate limited") and spares:
+            stand_in = spares.pop(0)
+            unfit = _fit_to_stand_in(stand_in, accepted)
+            if unfit:
+                out.passed_over.append((stand_in.id, unfit))
+                continue
+            try:
+                out.results.append(score(stand_in, f"{stand_in.id} read in place of {card.id}, which was {reason}", card.id))
+                break
+            except _Skip as again:
+                out.skipped.append((stand_in.id, str(again)))
+                reason = str(again)
+    out.results.sort(key=lambda r: (r.score, r.card_id))
+    return out
