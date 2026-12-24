@@ -218,7 +218,7 @@ and a new file for the rollback. Serves: reliable.
   is a wrapper first on the jail PATH (`Jail.argv`); the try's local fallback (`builder try`, kind tests) and `builder test` (the
   check's tests rung) hold a slot while they run. A run that finds every slot taken waits and says so on stderr, naming the holders
   (the holder-side wait is also a journal `lock` row); no workroot = no semaphore. `python -m pytest` bypasses the wrapper.
-  The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused), made sticky (1777) only when this user owns it,
+  The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused; a slot file that is not a regular file with one link, such as a planted hard link, is refused), made sticky (1777) only when this user owns it,
   and the wrapper is written through a temp name and `os.replace` into a `.bin` that must be this user's own directory (otherwise no wrapper is installed and the run takes no slot). Not guarded: a jailed run can hold every slot and stall the owner's check rung.
   Built: `fichero_builder/test_slots.py`. Tests: `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as

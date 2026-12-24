@@ -52,9 +52,10 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
         while True:
             for i in range(1, n + 1):
                 fd = os.open(f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
-                if not stat.S_ISREG(os.fstat(fd).st_mode):
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
                     os.close(fd)
-                    raise OSError(f"slot-{i} in {d} is not a regular file")
+                    raise OSError(f"slot-{i} in {d} is not a regular file with one link")
                 with contextlib.suppress(OSError):
                     os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
                 try:

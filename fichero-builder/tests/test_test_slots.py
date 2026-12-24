@@ -93,3 +93,15 @@ def test_a_slots_dir_planted_as_a_symlink_is_refused_and_its_target_left_alone(t
     with pytest.raises(OSError), test_slots.slot(wr / ".test-slots", 2, "x"):
         pass
     assert victim.stat().st_mode & 0o7777 == 0o700 and not list(victim.iterdir())
+
+
+def test_a_hard_link_planted_as_a_slot_is_refused_and_its_target_left_alone(tmp_path):
+    victim = tmp_path / "victim"
+    victim.write_text("keep")
+    victim.chmod(0o600)
+    d = tmp_path / "wr" / ".test-slots"
+    d.mkdir(parents=True)
+    os.link(victim, d / "slot-1")
+    with pytest.raises(OSError), test_slots.slot(d, 2, "x"):
+        pass
+    assert victim.read_text() == "keep" and victim.stat().st_mode & 0o777 == 0o600
