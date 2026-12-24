@@ -19,6 +19,10 @@ from __future__ import annotations
 
 import logging
 import threading
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fichero_server.db import Database
 
 logger = logging.getLogger(__name__)
 
@@ -167,7 +171,7 @@ def clear_pause(run_id: str | None) -> None:
         _pause_events.pop(run_id, None)
 
 
-def recipe_step_run(db, thread_id: str) -> str | None:
+def recipe_step_run(db: Database, thread_id: str) -> str | None:
     """The step run a `run-a-recipe` job is waiting on (its running child job), or None when the id is no recipe job.
     A recipe's id is not a workflow thread, so a Stop on it must reach the step run it is parked on (#8505)."""
     from fichero_server.execution import jobs  # noqa: PLC0415
