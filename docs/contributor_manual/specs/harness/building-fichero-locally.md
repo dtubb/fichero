@@ -6344,7 +6344,8 @@ Runs that proved nothing:
   every runner was refused and none was tried): a train's head run that no runner was tried for waits for one to fit,
   re-reading the runner rows every `machines.FIT_POLL_S` (30 s), for at most `machines.FIT_WAIT_S` (30 min) and never
   past the train's deadline (`machines.wait_fit`). A runner that was tried and failed still ends the rung at once, and
-  so does a base run. When none fits, the NOT RUN names why each runner was refused. Tests:
+  so does a base run, and so does a dispatch whose runners are all marked dead: those were probed and waited for already
+  (`local.train.dead-runners-are-probed-again`), and the NOT RUN names each one's own down reason. When none fits, the NOT RUN names why each runner was refused. Tests:
   `fichero-builder/tests/test_runner_fallback_8091.py::test_a_train_rung_every_runner_refuses_waits_for_a_fit_runner_instead_of_ending_not_run`,
   `::test_when_no_runner_fits_within_the_wait_the_not_run_names_why_each_runner_was_refused`.
 - `local.throughput.a-run-of-no-tests-is-not-run` [OK] (#6589; built 2026-12-03) — a Swift test run that executes no case
