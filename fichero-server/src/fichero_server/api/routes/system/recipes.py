@@ -2636,6 +2636,8 @@ class StartParams(BaseModel):
     run_cap_usd: Optional[float] = Field(default=None, ge=0, description="the most this run's cloud calls may cost (`designer.budget.run-cap`)")
     allow_cloud_once: bool = Field(default=False, description="let THIS run's calls go to a cloud model although the project keeps its pages on this Mac (`ai.cloud.one-run-overrides`)")
     over_cap_once: bool = Field(default=False, description="let THIS run's calls go past a cloud spend cap, the spend still booked (`ai.cloud.one-run-overrides`)")
+    idempotency_key: Optional[str] = Field(default=None, max_length=200, description="the request's `Idempotency-Key`, kept on the first yes (`source.project.start-is-idempotent`)")
+    fingerprint: str = Field(default="", description="the request's arguments, hashed, kept on the first yes (`source.project.start-is-idempotent`)")
 
 
 class StartRequest(BaseModel):
@@ -2706,6 +2708,29 @@ def _accept_asked(db: Database, accepted: list[str], folder_id: Optional[str], c
         registry.invoke(db, "cloud.accept_unpriced", {"provider": provider, "model": model}, ctx)
 
 
+_REPEAT_WINDOW_SECONDS = 120
+
+
+def _is_repeat_of_start(library: Path, key: Optional[str], fingerprint: str) -> bool:
+    """A Start that repeats the one already taken (`source.project.start-is-idempotent`, #8505): the same
+    `Idempotency-Key`, or, with no key, the same arguments within 120 seconds of it."""
+    from datetime import datetime, timezone
+
+    from fichero_server.recipes.project import read_start
+
+    taken = read_start(library)
+    if not taken or not taken.get("job_id"):
+        return False
+    if key:
+        return taken.get("idempotency_key") == key
+    if taken.get("idempotency_key") or taken.get("fingerprint") != fingerprint:
+        return False
+    at = datetime.fromisoformat(str(taken["started_at"]).replace("Z", "+00:00"))
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=timezone.utc)
+    return (datetime.now(timezone.utc) - at).total_seconds() <= _REPEAT_WINDOW_SECONDS
+
+
 @router.post("/project/start", response_model=StartPlan, responses={422: {
     "model": _ErrorDetail,
     "description": ("Start is refused, in one sentence: the project has no material yet (`NO_MATERIAL`), a folder "
@@ -2751,7 +2776,7 @@ async def start_project(
 
         from_tries = [0]  # pages that came from a kept try, adopted as Start's first action (`wide.try.start-reuses-a-matching-try`)
 
-        def accept_then_start() -> None:  # the accept builds the Start plan: off the loop with the start (#6178)
+        def accept_then_start(key: Optional[str], fingerprint: str) -> None:  # the accept builds the Start plan: off the loop with the start (#6178)
             nonlocal documents, segments, skipped
             if segments:  # reads the selection's rows: off the loop too
                 from fichero_server.workflows.input_reading import choose_or_refuse
@@ -2790,11 +2815,17 @@ async def start_project(
                                                   "run_cap_usd": request.run_cap_usd if request else None,
                                                   "allow_cloud_once": bool(request and request.allow_cloud_once),
                                                   "over_cap_once": bool(request and request.over_cap_once),
+                                                  "idempotency_key": key, "fingerprint": fingerprint,
                                                   "clusters": clusters}, ctx)
             finally:
                 _PLAN_READS.reset(token)
 
-        await asyncio.to_thread(accept_then_start)
+        import hashlib
+
+        key = (http.headers.get("Idempotency-Key") or "").strip() or None
+        fingerprint = hashlib.sha256((request.model_dump_json() if request else "{}").encode()).hexdigest()
+        if not await asyncio.to_thread(_is_repeat_of_start, _library(db), key, fingerprint):
+            await asyncio.to_thread(accept_then_start, key, fingerprint)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     clusters = _cluster_names(http)
@@ -3207,6 +3238,8 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
                                      allow_cloud_once=params.allow_cloud_once, over_cap_once=params.over_cap_once),
             "folder_id": params.folder_id,
             "ran": _ran_steps(before, plan),
+            "idempotency_key": params.idempotency_key,
+            "fingerprint": params.fingerprint,
         }
         # Start runs what an added layer proposed (source.onboard.add-layer): the proposal is done with.
         from fichero_server.recipes.project import write_proposed
