@@ -1229,6 +1229,55 @@ The app (`fichero/fichero/`):
   unknown script, an authorised translation), `fichero-server/tests/unit/workflows/test_wrong_script_page_fails_8187.py`
   (through Transcribe).
 
+### Identify Documents: look before reading (#8459, #8430, #8431; owner: "Clearly we need a recipe that can do this.")
+
+The case: 67 pages of 23 manuscripts, 16 Latin and 7 Italian, all Latin script, many hands (Gothic textualis and
+rotunda, humanist book hand and cursive, notarial and merchant cursive), 14th–15th century. The project was tagged
+Latin for all, so Italian pages were read and reviewed as Latin. Today `detect_language` tells script by character
+range and Latin-script prose only for English and Spanish (`importer.language-detection-says-not-reliable`), and
+nothing looks at the image before reading. The lines below add a first step that does; the script check of #8430 and
+the language map of #8431 read what it sets.
+
+- `recipes.identify-documents` — **[GAP]** (#8459; Fichero Server) Identify Documents is a step that runs first, once
+  per document or once per group of pages the person chose, and looks at the page images. A vision model proposes,
+  for the document: its languages (a list, with the share of pages each), its scripts, its hand (the kinds of
+  writing named in the case above, or a name the person gave), a date range, a one-line content note, and a
+  confidence per value. The model is a cloud model or an open-weight model run on HF Jobs, chosen like any step's
+  (models, not rules; no list of letter shapes or word lists decides). Each value is a proposal with the step and
+  model that made it; nothing is tagged until a person accepts it. Acceptance: over a fixture document of three pages
+  (two Latin pages and one Italian page) the step answers a proposal whose languages hold `la` and `it`, whose script
+  is `Latn`, with a confidence between 0 and 1 for each value, and no tag exists on the pages. *Tests (to write):*
+  `test_identify_documents_proposal_schema` in fichero-server/tests/unit/recipes/ (the answer's schema, a malformed
+  answer fails the step and is kept as the step's error, a document of mixed languages lists each with its share).
+- `recipes.identify-review` — **[GAP]** (#8459; Fichero Server and app) the proposals are shown in a table, one row
+  per document, with columns for languages, scripts, hand, date range, the note and the confidence. A person
+  accepts a row, corrects any cell and then accepts it, or accepts every row at or above a confidence they set
+  (bulk accept). An accepted value becomes the document's tag, with the person as its author and the step as its
+  source; a corrected value is the person's. Every later step reads those tags and no other source of language or
+  script: readers, reviewers, the script check of #8430 and the language map of #8431. A rejected value is not
+  proposed again by a re-run. Acceptance: after accepting a row whose proposal was `la` and correcting it to `it`
+  the document's pages carry the tag `it`; a reader run afterwards is given `it`, not the project's tag. *Tests (to
+  write):* engine: `test_accepting_identify_documents_sets_tags`, `test_later_steps_read_the_document_tags`,
+  `test_a_rejected_identification_is_not_proposed_again` in fichero-server/tests/unit/recipes/; app:
+  `IdentifyReviewTableTests` (see `recipes-window.md`, `recipes-window.identify-review-table`).
+- `reading.tags-match-text` — **[GAP]** (#8459, #8430, #8431; Fichero Server) after a page is read, a deterministic
+  check compares the text with the tags: the script by Unicode ranges of its letters (the rule of
+  `processing.checks.wrong-script-fails-the-page`) and the language from the text's own detection, where that detector
+  is reliable for the language tagged. A mismatch is a flag on the page naming the tag, what the text shows and the
+  letters counted; it is a warning for a person to settle, never a silent change of the tag and never a failure
+  of the page. Where the detector cannot tell the languages apart (Latin against Italian by range alone) the check
+  says so and flags nothing. Acceptance: a page tagged `Latn` whose text is Greek is flagged; a page tagged `la`
+  whose text is Italian prose is flagged where the language detector tells them apart; a page whose text matches its
+  tags is not. *Tests (to write):* `test_tags_match_text_flags_a_script_mismatch`,
+  `test_tags_match_text_flags_a_language_mismatch`, `test_tags_match_text_passes_a_match` in
+  fichero-server/tests/unit/workflows/.
+- `recipes.identify-documents.cli-mcp-parity` — **[GAP]** (#8459; Fichero Server, CLI, MCP) the same three actions
+  exist in the CLI and the MCP server as in the app: run the step on a document or a project, list the proposals
+  (with their state: proposed, accepted, corrected, rejected), and accept (one, a list, or all at or above a
+  confidence). All three call the one engine route. Acceptance: through the CLI and through MCP, run, list and accept
+  leave the same tags as the app's table does. *Tests (to write):* `test_identify_documents_cli_run_list_accept` in
+  fichero-cli tests and `test_identify_documents_mcp_run_list_accept` in fichero-mcp tests, each against the route.
+
 ### Steps that chain, and where a derived reading is anchored (#8125, rulings 13 and 15)
 
 - `processing.chain.a-hop-reads-the-hop-before` — **[GAP]** (#8125; Fichero Server) a translation chain (Nahuatl, then

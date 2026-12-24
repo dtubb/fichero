@@ -861,6 +861,21 @@ state", the lines here say how the state is drawn and what a section with no row
   or three recipes to start with, each one click to open. *Test (to write):* RecipesEmptyStateTests,
   theEmptyStateExplainsRecipesAndOffersTwoOrThree.
 
+### H. Identify Documents, the review table (#8459)
+
+Fichero Server holds the proposals and the tags (`processing-model.md`, `recipes.identify-documents`,
+`recipes.identify-review`); the app draws them.
+
+- `recipes-window.identify-review-table` — **[GAP]** (#8459; app) the review of Identify Documents is a table with
+  one row per document and the columns languages, scripts, hand, date range, content note and confidence. A cell is
+  edited in place; each row has Accept, and the table has Accept All Above a confidence the person sets (default
+  0.9) and shows how many rows that takes. An accepted row shows its tags and the person as their author; a
+  correction is kept as the person's. The table is reachable by keyboard and each row, cell and button has an
+  accessibility identifier under `recipes-window.identify.`. Acceptance: with five proposals, three at or above 0.9,
+  Accept All Above 0.9 accepts three and leaves two; editing a language cell and accepting sets that tag. *Tests (to
+  write):* IdentifyReviewTableTests, bulkAcceptTakesOnlyRowsAtOrAboveTheThreshold and
+  editingACellThenAcceptingTagsTheCorrectedValue.
+
 ## What it replaces: the existing specs, mapped
 
 | Spec | Moves into the window | Stays where it is | Goes |
