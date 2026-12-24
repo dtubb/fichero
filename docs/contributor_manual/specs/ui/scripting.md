@@ -199,9 +199,7 @@ command against the built app; this one is the installed, signed app and the thr
   polls its status.
 - **Error:** a refused command says why in words on every surface (`scripting.errors-say-why`); a refused Automation
   prompt names the System Settings pane to change (`scripting.permissions.explained`).
-- **Acceptance:** in the Install window, a Dev Local build shows both Install buttons enabled and, after an install,
-  "Installed <path>" only when `fichero --version` and the `fichero-mcp` handshake ran; a build with nothing to run
-  shows the reason with the buttons disabled. On the installed App Store build, `fichero --help`, an MCP `initialize` and one tool call, and an
+- **Acceptance:** on the installed App Store build, `fichero --help`, an MCP `initialize` and one tool call, and an
   AppleScript open project, search, open node and screenshot all work, and the screenshot is the whole window at the
   path asked for.
 
