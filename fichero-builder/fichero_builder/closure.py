@@ -29,13 +29,15 @@ def owning(root=None, flipped=()) -> dict[int, list[tuple[str, str]]]:
     return out
 
 
-def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = False, behaviours=(), on_integration: bool = True,
-           checks_green: bool = True, remaining=(), sha: str = "", test: str = "", train: str = "", said: str = "") -> Decision:
+def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = False, behaviours=(), sha: str = "", test: str = "",
+           train: str = "", said: str = "") -> Decision:
     """`why` "done" (an explicit Fixes line, a done verdict, a `fixed` class) closes when no bullet owns the issue; when one does,
     the owning bullets' tags decide (`behaviours`, [(id, tag)]): every one [OK]/[BUILT], else it stays open (manager ruling
     2026-12-23). "owner" is the owner's tick (the one close of a needs-your-test issue); any other `why`
     (not planned, duplicate, measured, the release of a `landed` issue) applies only the hold. `closing` False: the caller only
-    reports progress. Visible work is never commented and never closed: complete, it gets the needs-your-test label."""
+    reports progress. Visible work is never commented and never closed: complete, it gets the needs-your-test label. That the fix is on
+    integration, the checks green and no step still owes it is the caller's gate: every closer acts on work already landed behind the green
+    gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review)."""
     labels = set(labels)
     if HOLD_LABEL in labels and why != "owner":
         return Decision("hold")
@@ -43,14 +45,7 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
         return Decision("close" if closing else "comment")
     if not closing:
         return Decision("hold" if visible else "comment")
-    left = []
-    if not on_integration:
-        left.append("its fix is not on integration yet")
-    if not checks_green:
-        left.append("the checks are not green")
-    left += [f"step {s} still owes it" for s in remaining]
-    if "residue" in labels:
-        left.append("it is labelled residue: part is still owed")
+    left = ["it is labelled residue: part is still owed"] if "residue" in labels else []
     left += [f"{b} is {t}, not complete" for b, t in behaviours if t not in DONE_TAGS]
     if left:
         text = "Not closed: " + "; ".join(left) + "."

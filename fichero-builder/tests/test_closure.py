@@ -12,11 +12,12 @@ def test_needs_your_test_holds_even_when_everything_is_done():
 
 
 def test_what_remains_is_one_comment_not_repeated():
-    d = closure.decide(labels=["residue"], remaining=["lane/s2"], behaviours=[("a.b", "[GAP]")])
-    assert d.action == "comment" and "lane/s2" in d.comment and "residue" in d.comment and "a.b is [GAP]" in d.comment
-    assert closure.decide(labels=["residue"], remaining=["lane/s2"], behaviours=[("a.b", "[GAP]")], said=d.comment).action == "hold"
-    assert closure.decide(labels=[], on_integration=False).action == "comment"
-    assert closure.decide(labels=[], checks_green=False).action == "comment"
+    d = closure.decide(labels=["residue"], behaviours=[("a.b", "[GAP]")])
+    assert d.action == "comment" and "residue" in d.comment and "a.b is [GAP]" in d.comment
+    assert closure.decide(labels=["residue"], behaviours=[("a.b", "[GAP]")], said=d.comment).action == "hold"
+    for gone in ("on_integration", "checks_green", "remaining"):  # #8414 review: never passed by a closer; the landing gate holds them
+        with pytest.raises(TypeError):
+            closure.decide(labels=[], **{gone: False})
 
 
 def test_internal_closes_with_evidence_and_complete_visible_work_only_gets_the_needs_your_test_label():
