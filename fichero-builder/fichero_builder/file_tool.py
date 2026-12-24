@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import re
 
-from fichero_builder import journal, steps
+from fichero_builder import closure, journal, steps
 
 API = "repos/{owner}/{repo}/milestones"
 
@@ -132,9 +132,16 @@ def file_milestone_review(text: str, *, milestone: str, sha: str, gh: str = "gh"
         n = int(url.rstrip("/").rsplit("/", 1)[-1])
         journal.append("file", what="milestone-bug", milestone=milestone, title=b["title"], issue=n, behaviour=b["behaviour"])
         filed.append(n)
-    for u in updates:
-        steps._gh(gh, "issue", "comment", str(u["number"]), "--body", f"Milestone review at {sha}: {u['text']}")
-        if u["done"]:
-            steps._gh(gh, "issue", "close", str(u["number"]))
-        journal.append("file", what="milestone-update", milestone=milestone, issue=u["number"], closed=u["done"])
+    own = closure.owning() if updates else {}  # the owning bullets, read once per pass
+    for u in updates:  # #8414: a review saying done is a claim the work is done: it closes from the spec's status, never on needs-your-test
+        have = steps._gh(gh, "issue", "view", str(u["number"]), "--json", "labels", "--jq", ".labels[].name").split()
+        d = closure.decide(labels=have, closing=bool(u["done"]), behaviours=own.get(u["number"], []))
+        if d.action == "hold":
+            journal.append("file", what="milestone-update", milestone=milestone, issue=u["number"], closed=False, held=True)
+            continue
+        text = f"Milestone review at {sha}: {u['text']}" + (f" | {d.comment}" if d.action == "comment" and d.comment else "")
+        steps._gh(gh, "issue", "comment", str(u["number"]), "--body", text)
+        if d.action == "close":
+            steps._gh(gh, *closure.close_argv(u["number"], d))
+        journal.append("file", what="milestone-update", milestone=milestone, issue=u["number"], closed=d.action == "close")
     return filed

@@ -204,7 +204,7 @@ and a new file for the rollback. Serves: reliable.
 - `local.burn.a-lane-never-stops-silently` [GAP] (#7769) — a step carries the `milestone` it was added with and `burn add`
   records the milestone on the lane whatever `add` was; `continue_lane` falls back to the newest step's milestone, and a
   lane that still has none writes one `burn` row `state=no-milestone` instead of stopping without a word. Test
-  `fichero-builder/tests/test_burn.py`.
+  `fichero-builder/tests/test_burn.py` (its #8414 tests of how a burn verdict closes an issue belong to `local.close.one-decision`).
 - `local.train.start-row-and-named-waits` [GAP] (#7816) — every train writes one `train-start` row (`id`, `steps`, `area`,
   `state=started`) when it starts (its own event: `train` rows stay one per train, written at its end); the heavy-lock label
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it

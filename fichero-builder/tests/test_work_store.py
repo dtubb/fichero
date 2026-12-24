@@ -43,6 +43,7 @@ def test_comment_label_close_and_create_write_through_gh():
     assert gh.calls == [
         ["issue", "comment", "7", "--body", "hello"],
         ["issue", "edit", "7", "--add-label", "a", "--remove-label", "b"],
+        ["issue", "view", "7", "--json", "labels", "--jq", ".labels[].name"],
         ["issue", "close", "7", "--comment", "landed in abc"],
         ["issue", "create", "--milestone", "Builder", "--title", "title", "--body", "body", "--label", "l1", "--label", "l2"],
     ]
@@ -59,3 +60,11 @@ def test_the_store_is_chosen_by_name_and_an_unbuilt_or_unknown_name_refuses():
     for name in ("github-private", "fichero", "nope"):
         with pytest.raises(work_store.StoreError, match=name):
             work_store.open_store(name)
+
+
+def test_the_store_reads_the_labels_and_never_closes_a_needs_your_test_issue():
+    """#8414: the work store's close goes through closure.decide on the labels read now."""
+    gh = FakeGh("needs-your-test\n")
+    with pytest.raises(ValueError, match="hold"):
+        work_store.GithubStore(run=gh).close(7, "landed in abc")
+    assert gh.calls == [["issue", "view", "7", "--json", "labels", "--jq", ".labels[].name"]]

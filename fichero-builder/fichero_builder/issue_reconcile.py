@@ -39,6 +39,8 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 
+from fichero_builder import closure
+
 REPO = "dtubb/fichero"  # [land].repo of harness.toml (configure)
 SPEC_ROOT = "docs/contributor_manual/specs"
 DEFAULT_REF = "origin/integration"  # origin/<[land].branch> (configure)
@@ -342,8 +344,13 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
             capture_output=True, text=True, check=True).stdout.splitlines())
     for r in rows:
         if r.cls in ("CLOSE-A", "CLOSE-B"):
+            seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
+            d = closure.decide(labels=seen.stdout.split(), visible="landed" in seen.stdout.split(), behaviours=[tuple(x.split(" ")[:2]) for x in r.spec_ids])
+            if seen.returncode or d.action != "close":
+                counts["held"] = counts.get("held", 0) + 1  # #8414: needs-your-test, residue, visible work, or no owning bullet (a fix commit alone)
+                continue
             c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=close_comment(r, landed, ref or landed))
-            k = _run_gh("issue", "close", str(r.number), "-R", REPO)
+            k = _run_gh(*closure.close_argv(r.number, d, extra=("-R", REPO)))
             counts["closed" if c.returncode == 0 and k.returncode == 0 else "errors"] += 1
         elif r.cls == "KEEP":
             if keep_comments and not (partly_only and len(r.left) == len(r.spec_ids)):  # partly_only: a row with a done line

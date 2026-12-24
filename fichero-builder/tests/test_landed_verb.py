@@ -276,7 +276,7 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
     assert calls.index("label create landed") < calls.index("issue edit 9 --add-label needs-your-test"), "the labels are created before any issue edit adds them (#7410)"
-    assert calls[0] == f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file)", "#8090: an internal issue closes on landing"
+    assert calls[0].startswith(f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file) | Closed: commit {second[:9]}"), "#8090: an internal issue closes on landing, with the evidence (#8414)"
     assert not [c for c in calls if c.startswith("issue edit 7")]
     assert not [c for c in calls if c.startswith("issue close 6116")], "no queue lane: a Part-of issue is never closed on a guess"
     both = [c for c in calls if c.startswith("issue comment 6116 --body ")]
@@ -784,7 +784,8 @@ def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_t
     assert landed.visible_issues(str(gh), [7, 8], ["a.py"]) == {7}
     done = landed.update_issues(str(gh), cited, "integration", "abcdef1234", {7, 8}, {7}, "t-1")
     calls = log.read_text().splitlines()
-    assert "issue edit 7 --add-label landed" in calls and not [x for x in calls if x.startswith("issue close 7")]
+    assert "issue edit 7 --add-label needs-your-test" in calls and not [x for x in calls if x.startswith(("issue close 7", "issue comment 7"))], \
+        "#8414 (manager ruling 2026-12-23): visible work gets needs-your-test, no comment and no close"
     assert any(x.startswith("issue close 8 --comment landed on integration at abcdef1 (train t-1): abcdef1") for x in calls), done
     assert landed.visible_issues(str(gh), [8], ["App/View.swift"]) == {8}, "a Swift change is something the person sees"
 
@@ -889,3 +890,60 @@ def test_an_older_pinned_copy_that_cannot_be_removed_is_a_warning_not_a_refusal(
     landed.pin(tmp_path, "a" * 40, tmp_path / "pins")
     assert "older pinned copy pinned-old not removed" in capsys.readouterr().err
     assert not any(a[:2] == ("branch", "-D") for a in calls)
+
+
+def test_a_needs_your_test_issue_is_held_by_the_landing(world):
+    """#8414: needs-your-test has absolute precedence: a Fixes line neither closes nor comments an issue carrying it."""
+    gh = world.tmp / "gh"
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && {{ case \"$*\" in *labels*) echo needs-your-test;; esac; exit 0; }}\nprintf '%s\\n' \"$*\" >> {shlex.quote(str(world.gh_log))}\n")
+    world.ready(), world.green()
+    assert world.go("--push") == 0
+    calls = world.gh_log.read_text().splitlines() if world.gh_log.exists() else []
+    assert not [c for c in calls if c.startswith(("issue close 7", "issue comment 7"))]
+    assert any("#7 held: needs-your-test" in r.get("detail", "") for r in rows())
+
+
+def test_the_trailer_matcher_flips_bold_tags_and_broken_lines(tmp_path):
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("- `a.one` **[GAP]** (#1) — x\n- `a.two` [BROKEN] (#2) — y\n")
+    msg = "feat\n\nBehaviour: a.one\nBehaviour: a.two\n"
+    got = landed.mark_specs_ok(tmp_path, [{"message": msg, "tests": ["test_a.py"]}])
+    assert sorted(c["id"] for c in got) == ["a.one", "a.two"]
+    assert "`a.one` **[OK]**" in spec.read_text() and "`a.two` [OK]" in spec.read_text()
+
+
+def _ghv(tmp_path, labels: dict):
+    """A gh whose `issue view N ... labels` prints labels[N] and that logs every other call."""
+    gh, log = tmp_path / "ghv", tmp_path / "ghv.log"
+    cases = "".join(f"{n}) case \"$*\" in *labels*) echo {v};; esac;; " for n, v in labels.items())
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && {{ case \"$3\" in {cases}esac; exit 0; }}\nprintf '%s\\n' \"$*\" >> {log}\n")
+    gh.chmod(0o755)
+    return str(gh), log
+
+
+def test_a_needs_your_test_issue_gets_no_comment_from_a_part_of_or_an_already_built_line(tmp_path):
+    """#8414 review: the landing's progress and already-built comments also hold a needs-your-test issue: no comment, no label."""
+    gh, log = _ghv(tmp_path, {5: "needs-your-test", 9: "needs-your-test"})
+    c = {"sha": "abcdef1234", "subject": "fix: x", "tests": ["t.py"], "files": ["a.py"], "message": ""}
+    cited = [{"kind": "part of", "number": 5, "rest": "", "commit": c}, {"kind": "already built", "number": 9, "rest": "t.py::t", "commit": c}]
+    done = landed.update_issues(gh, cited, "integration", "abcdef1234", set(), set(), "t-1", root=tmp_path)
+    assert not log.exists() or not log.read_text().strip(), log.read_text()
+    assert all("held" in d for d in done), done
+
+
+def test_the_landing_closes_from_the_owning_bullets_status_when_a_bullet_owns_the_issue(tmp_path):
+    """#8414 (manager ruling 2026-12-23): a Fixes line closes an issue no bullet owns; when bullets own it, every one must be
+    [OK]/[BUILT] (a `Behaviour:` trailer's flip counts for that landing); one with a [GAP] bullet gets one comment and stays open."""
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "h" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("# X\n- `x.one` [GAP] (#7) — a\n- `x.two` [OK] (#8) — b\n- `x.three` **[GAP]** (#11) — c\n")
+    gh, log = _ghv(tmp_path, {})
+    c = {"sha": "abcdef1234", "subject": "fix: x", "tests": ["t.py"], "files": ["a.py"], "message": "fix: x\n\nBehaviour: x.three\n"}
+    cited = [{"kind": "fixes", "number": n, "rest": "", "commit": c} for n in (7, 8, 10, 11)]
+    landed.update_issues(gh, cited, "integration", "abcdef1234", {7, 8, 10, 11}, set(), "t-1", root=tmp_path)
+    calls = log.read_text().splitlines()
+    closed = {x.split()[2] for x in calls if x.startswith("issue close")}
+    assert closed == {"8", "10", "11"}, calls
+    assert any(x.startswith("issue comment 7 ") and "x.one is [GAP]" in x for x in calls)
+    assert any(x.startswith("issue close 8 ") and "behaviour x.two" in x for x in calls)

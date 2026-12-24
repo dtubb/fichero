@@ -18,7 +18,7 @@ from collections import Counter
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import closure, journal
 
 KEPT = re.compile(r"^(step:\d+\.\d+|type:(bug|feature|task)|priority:P[0-3]|phase:R[0-6]|needs-spec|needs-your-decision|needs-your-test|status:blocked)$")
 OWNER_LABELS = ("needs-your-decision", "needs-your-test")
@@ -179,6 +179,13 @@ class Triage:
             elif i["number"] not in cited and i.get("milestone") in spec_ms and "needs-spec" not in i["labels"]:
                 self.relabel(i, add="needs-spec")
 
+    def rolled_up(self, m: dict, own: dict) -> bool:
+        """closure.milestone_done for one milestone: its spec's unfinished behaviours, and those no issue cites (unfiled)."""
+        from fichero_builder import closure, issue_reconcile
+        p = own.get(m["title"])
+        bullets = [b for b in issue_reconcile.parse_bullets(p.name, p.read_text()) if b.tag in ("GAP", "PARTIAL", "PROPOSED", "BROKEN")] if p else []
+        return closure.milestone_done(m["open_issues"], len(bullets), sum(not b.owned for b in bullets))
+
     def milestones(self) -> None:
         """Rules 3 and 4: an open issue goes to the milestone of the spec that cites it (it stays in its current milestone
         when that milestone's spec is among the citing ones; else the first citing spec by path), else of the spec a spec:* hint label
@@ -253,7 +260,7 @@ class Triage:
         if not self.dry:  # the counts after the moves above, not before
             ms = json.loads(_gh(self.gh, "api", f"{API}?state=open&per_page=100", "--paginate") or "[]")
         for m in ms:
-            if m["open_issues"] == 0 and m["title"] not in spec_named:  # a spec's milestone stays, empty or not
+            if m["open_issues"] == 0 and self.rolled_up(m, own):  # #8414: a milestone rolls up at zero open, unfinished and unfiled
                 self.change("milestone-close", "api", "-X", "PATCH", f"{API}/{m['number']}", "-f", "state=closed", milestone=m["title"])
                 self.counts["milestones closed"] += 1
             elif m["title"] not in spec_named and not is_ops(m["title"]) and not matches(m["title"], parked):
@@ -308,8 +315,12 @@ def close(gh: str, n: int, reason: str, as_: str, approved: bool, dry: bool) -> 
     if not reason.strip():
         raise Refused("--reason is required: it is the issue's comment")
     body = f"{reason.strip()}\n\nClosed as {as_} through `builder triage --close` (owner-approved)."
+    labels = [] if dry else _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()  # #8414: rule (1) on the labels read now; --dry calls no gh
+    if (d := closure.decide(labels=labels, why=GH_REASON[as_])).action != "close":
+        journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip())
+        return f"#{n} held: it is labelled {closure.HOLD_LABEL}, and only the owner's tick closes it"
     if not dry:
-        _gh(gh, "issue", "close", str(n), "--reason", GH_REASON[as_], "--comment", body)
+        _gh(gh, *closure.close_argv(n, d, reason=GH_REASON[as_], comment=body))
     journal.append("triage", what="close", dry=dry, issue=n, close_as=as_, reason=reason.strip())
     return f"#{n} {'would close' if dry else 'closed'} as {as_}"
 

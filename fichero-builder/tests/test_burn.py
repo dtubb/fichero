@@ -271,3 +271,26 @@ def test_a_step_runs_on_its_own_role_in_a_session_of_its_own(state):
     for _ in range(4):
         queue.tick(fake.procs, h, workers_n=1, push=False, out=lambda s: None)
     assert [x[1] for x in fake.starts] == ["burn-1", "burn-2"] and fake.stops, "the triage session is ended; the next step starts fresh on the lane's model"
+
+
+def test_a_needs_your_test_or_residue_issue_is_never_closed_by_a_done_verdict(state, monkeypatch):
+    """#8414: the one closure decision holds needs-your-test and residue for burn too."""
+    fake = FakeGh({1: {"state": "OPEN", "labels": [{"name": "needs-your-test"}]}, 2: {"state": "OPEN", "labels": [{"name": "residue"}]}})
+    monkeypatch.setattr(burn, "_gh", fake)
+    verdicts(burn.verdict_file(state, "burn-m1", "burn-1"), {"issue": 1, "verdict": "done", "evidence": "e"}, {"issue": 2, "verdict": "done", "evidence": "e"})
+    got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2]}, "", root=state, workroot=str(state))
+    assert [(r["issue"], r["applied"]) for r in got] == [(1, False), (2, False)]
+    assert not [a for a in fake.calls if a[:2] == ("issue", "close")]
+
+
+def test_a_pass_over_several_verdicts_reads_the_specs_once(state, monkeypatch):
+    """#8414 review: closure.owning (the one reader of the owning bullets) runs once per pass, not once per issue."""
+    from fichero_builder import closure, triage
+    reads = []
+    monkeypatch.setattr(triage, "spec_files", lambda root: reads.append(root) or [])
+    fake = FakeGh({n: {"state": "OPEN", "labels": []} for n in (1, 2, 3)})
+    monkeypatch.setattr(burn, "_gh", fake)
+    verdicts(burn.verdict_file(state, "burn-m1", "burn-1"), *({"issue": n, "verdict": "done", "evidence": "e"} for n in (1, 2, 3)))
+    got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2, 3]}, "", root=state, workroot=str(state))
+    assert [r["applied"] for r in got] == [True, True, True] and len(reads) == 1, reads
+    assert closure.owning.__doc__ and "once per pass" in closure.owning.__doc__

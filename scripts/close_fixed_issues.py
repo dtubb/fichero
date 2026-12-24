@@ -27,6 +27,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "fichero-builder"))
+from fichero_builder import closure  # noqa: E402  (#8414: the one closure decision)
+
 # A closing keyword at the start of a line, of a sentence ("Fixes #12. Closes #34, resolves #56.") or of a bracket
 # ("what (Fixes #N)", the form the runner's brief tells the coder to use), never inside prose ("revert the fix #5222").
 FIXES = re.compile(r"(?:^|[(\[]|[.;,]\s+)\s*(?:fix(?:es|ed)?|close[sd]?|resolve[sd]?)\s*:?\s+#(\d+)", re.IGNORECASE | re.MULTILINE)
@@ -128,14 +131,14 @@ def main() -> int:
 
     _run("git", "fetch", "-q", args.remote.split("/", 1)[0])
     found = fixing_commits(args.range) if args.range else fixing_commits(args.remote, f"--since={args.since}")
-    closed = 0
+    closed, own = 0, closure.owning()  # the owning bullets, read once per pass
     for number, (sha, subject, date) in sorted(found.items()):
         issue = json.loads(_run("gh", "issue", "view", str(number), "--json", "state,labels,author,title,url"))
         labels = {label["name"] for label in issue["labels"]}
         if issue["state"] != "OPEN":
             continue
-        if "residue" in labels or "needs-your-test" in labels:
-            print(f"#{number}: open, labelled {'residue' if 'residue' in labels else 'needs-your-test'} -- left open")
+        if (d := closure.decide(labels=labels, sha=sha, behaviours=own.get(number, []))).action != "close":
+            print(f"#{number}: open -- left open ({d.comment or 'labelled needs-your-test'})")
             continue
         if owes_more(last_comment(number)):
             print(f"#{number}: its last comment says what is left -- left open")
@@ -145,8 +148,7 @@ def main() -> int:
             continue
         print(f"#{number}: {'closing' if args.apply else 'would close'} (fixed in {sha[:9]}: {subject})")
         if args.apply:
-            _run("gh", "issue", "close", str(number), "--comment",
-                 f"Fixed in {sha[:9]} on integration: {subject}")
+            _run("gh", *closure.close_argv(number, d, comment=f"Fixed in {sha[:9]} on integration: {subject}"))
             if (issue.get("author") or {}).get("login") == OWNER and "type:bug" in labels:
                 owner_verify(number, sha, issue.get("title", ""), issue.get("url", ""))
             closed += 1
