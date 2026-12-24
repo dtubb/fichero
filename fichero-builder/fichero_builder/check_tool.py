@@ -1158,14 +1158,19 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     return rdir
 
 
-def _drop_remote(cfg: Config) -> None:
-    """Remove the remote copies THIS thread's ladder shipped, never another running ladder's (review 2026-11-02); the down flag
-    is cleared when no ladder runs."""
+def _drop_mine() -> None:
+    """Remove only the remote copies THIS thread shipped; the shared down marks are left as they are (a train rung ends here)."""
     for key in list(getattr(_MINE, "roots", ())):
         if rdir := _SHIPPED.pop(key, None):
             runner_prep.drop(_ssh, key[1].partition(":")[0], rdir)
             _PREP.pop(key, None)
     _MINE.roots = set()
+
+
+def _drop_remote(cfg: Config) -> None:
+    """Remove the remote copies THIS thread's ladder shipped, never another running ladder's (review 2026-11-02); the down flag
+    is cleared when no ladder runs."""
+    _drop_mine()
     if _JAIL_USERS[0] <= 0:
         _DOWN.clear()
         _DEAD.clear()

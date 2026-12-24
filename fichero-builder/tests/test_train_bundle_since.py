@@ -71,8 +71,22 @@ def test_a_rung_drops_the_remote_scratch_copy_it_shipped_even_when_it_raises(tmp
     r, pinned, base = _repo(tmp_path)
     dropped = []
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
-    monkeypatch.setattr(check_tool, "_drop_remote", lambda cfg: dropped.append(cfg))
+    monkeypatch.setattr(check_tool, "_drop_mine", lambda: dropped.append(1))
     rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1]
     with pytest.raises(RuntimeError):
         rung("guards", base)
     assert len(dropped) == 1
+
+
+def test_a_rung_ending_leaves_the_shared_down_marks_alone(tmp_path, monkeypatch):
+    """#8309: a rung's end removes its own shipped copies only; a runner another rung marked dead stays marked."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+    monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
+    monkeypatch.setitem(check_tool._DEAD, "imac:~/g", 1.0)
+    monkeypatch.setattr(check_tool, "_DOWN", ["imac:~/g"])
+    monkeypatch.setattr(check_tool, "_JAIL_USERS", [0])
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1]
+    with pytest.raises(RuntimeError):
+        rung("guards", base)
+    assert "imac:~/g" in check_tool._DEAD and "imac:~/g" in check_tool._DOWN
