@@ -54,9 +54,10 @@ class Procs:
     now: Callable[[], float] = time.time
 
 
-def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None) -> str:
+def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None, resume: str = "") -> str:
     r = subprocess.run([sys.executable, "-B", str(client.script(root, "harness_start.py", START)), "--root", str(root), "--worktree", str(worktree), "--brief", str(brief),
-                        "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else [])], capture_output=True, text=True)
+                        "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else []), *(["--resume", resume] if resume else [])],
+                       capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or "harness_start failed")
     return r.stdout.strip()
@@ -139,7 +140,7 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
-    from fichero_builder import autofix, check_tool, queue
+    from fichero_builder import autofix, check_tool, queue, spec_tool
     if merge := merge_refusal(worktree, pinned, head):
         return merge
     cfg = check_tool.load(pinned)
@@ -152,6 +153,8 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
         if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
             return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
+        if not (d := spec_tool.spec_touched(worktree, base, want)).get("ok") and not d.get("git_error"):  # local.check.spec-touched (#8487); a setup failure is the ladder's
+            return d["stderr_tail"][-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
@@ -394,7 +397,7 @@ def slim_handoff(handoff: Path, name: str, gen: int) -> None:
 
 def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = "claude", tmux_session: str = "harness",
         tick_s: float = 30.0, procs: Procs, out=print, done=DONE, handoff=None, max_generations: int = 20, feed=None, seq: int = 0, role: str = "",
-        rules=None, provider: str = "", attach: str = "", outstanding: bool = True, base_sha: str = "") -> str:
+        rules=None, provider: str = "", attach: str = "", outstanding: bool = True, base_sha: str = "", resume: str = "") -> str:
     """Start, then watch until the worker is done (idle, its last text ends with the brief's `DONE <sha>` line, and the
     worktree's HEAD is that sha and has moved from the start: a worker's words alone never end a run),
     parked (a cap or a provider refusal) or gone. Returns the end as a word.
@@ -408,7 +411,9 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     the last figures and says so once.
     `attach` (local.run.sessions-survive-watchers): watch a live session in that pane instead of starting one (its watcher died; the
     session did not). `outstanding`: its step is still out, so a DONE line already on screen is read at the first idle tick;
-    `base_sha`: the head the step was sent at, so its commits count as moved."""
+    `base_sha`: the head the step was sent at, so its commits count as moved.
+    `resume` (local.queue.waiting-keeps-session, #8491): the first start resumes that Claude session; a start that refuses it (no such
+    session in the worktree's project) is one `watch` row and a fresh session on the brief."""
     spend = rules_of(root, rules, role)
     provider = provider_of(root, rules, role, provider or ("claude-code" if kind == "claude" else ""))
     effort = models.for_role(json.loads(Path(rules).read_text())["models"] if rules else models.load(root), role).effort if role else None
@@ -447,7 +452,14 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: the code index did not answer, the brief tells it to grep")
         journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
         brief = without_index_rule(brief, worktree, name)
-    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name, codemap.owner_binary(root)), name, model, tmux_session, **xs)
+    first = with_done_line(brief, worktree, name, codemap.owner_binary(root))
+    try:
+        pane = attach or procs.start(root, worktree, first, name, model, tmux_session, **xs, **({"resume": resume} if resume else {}))
+    except RuntimeError as e:
+        if not resume:
+            raise
+        journal.append("watch", task=name, what=f"resume of session {resume} refused, a fresh session instead: {e}"[:300])
+        pane = procs.start(root, worktree, first, name, model, tmux_session, **xs)
     journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
                    **started_on)
     started = last_change = procs.now()
@@ -472,6 +484,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
         cost = watcher.cost_of(state, spend, model)
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
+                       **({"session": Path(state["file"]).stem} if state.get("file") else {}),  # #8491: the session a revived step resumes
                        usd=round(max(cost - mark["usd"], 0.0) + mark["c_usd"], 4), seconds=int(procs.now() - mark["at"]),
                        turns=max(state.get("turns", 0) - mark["turns"], 0) + mark["c_turns"],
                        **({"tokens_first": mark["c_first"]} if mark["c_first"] is not None and not mark["n"] else {"tokens_first": first_commit["tokens_before_first_commit"] + mark["c_tokens"]} if first_commit and not mark["n"] else {}),

@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -1182,7 +1182,7 @@ _LOCK_CODE = (
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
     "        time.sleep(1)\n"
-    "got = time.time() - t\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "got = time.time() - t\nif got >= 1:\n    print('heavy-lock-got %.1f' % got, file=sys.stderr, flush=True)\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
     "try:\n    rc = p.wait(None if limit is None else max(1, limit - (time.time() - t)))\n    print('heavy-lock-waited %.1f' % got, file=sys.stderr, flush=True)\n    sys.exit(rc)\n"
     "except subprocess.TimeoutExpired:\n"
     "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
@@ -1310,15 +1310,15 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
-    runners, res, used, tried, rows_ = order(), None, "", set(), runner_rows()  # rows read once per dispatch, never once per candidate runner
+    runners, res, used, tried, rows_, fit = order(), None, "", set(), runner_rows(), ("", "")  # rows read once per dispatch, never once per candidate runner
     while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None) or (runner_wait.revived([x for x in runners if x not in tried and _dead(x)], lambda x: _ssh(x.partition(":")[0], "true", 15, probe=True).returncode == 0, _DEAD, getattr(TRAIN_LIMIT, "at", None)) if getattr(TRAIN_LIMIT, "no_local", False) else None)) is not None:  # #8552: every runner dead in a train: probed again, waited for
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
-    if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
+    if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or all(_dead(x) for x in runners or [""]) or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused, not dead: #8552 probed those) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
-                "stdout_tail": "NOT RUN: no check runner answered: " + runner_wait.why(runners, _DOWN), "stderr_tail": "", "runner": ",".join(tried)}
+                "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(runners, _DOWN)), "stderr_tail": "", "runner": ",".join(tried) or used}
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
@@ -2287,7 +2287,7 @@ def mark_test_host_stale(host: str, why: str) -> None:
 
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
-    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
+    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting, is never killed and resets the idle clock."""
     tid, since = threading.get_ident(), None
     try:
         while not stop.wait(IDLE_POLL_S):
@@ -2299,8 +2299,8 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
                 since = None
                 RUNNER_IDLE.pop(tid, None)
                 continue
-            since = since or time.time()
-            RUNNER_IDLE[tid] = since
+            since = (since or time.time()) if pids else None  # #8490: an empty tree (a lock wait) resets the kill clock
+            RUNNER_IDLE[tid] = RUNNER_IDLE.get(tid) or time.time()  # waiting on its runner, with no process yet or an idle one
             if pids and time.time() - since >= IDLE_KILL_S:
                 if not (killed := stuck_why.kill(_ssh, host, pids))[0]:
                     continue  # nothing was killed: no stuck report; the next look tries again
@@ -5358,7 +5358,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
+RUNGS = ("ready", "diff-bound", "spec-touched", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -5508,7 +5508,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
                                        since=since, pinned=pinned)
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
-            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
+            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)), ("spec-touched", lambda: spec_tool.spec_touched(root, since, head)),  # #8487
             ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), gate_scan, lane,
                                                       lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),

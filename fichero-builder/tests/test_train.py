@@ -2294,3 +2294,23 @@ def test_overlap_is_one_or_two():
     for n in (0, 3):
         with pytest.raises(ValueError, match="overlap"):
             train.load({"train": {"overlap": n}})
+
+
+@pytest.mark.parametrize("side_by_side", [False, True])
+def test_an_infra_result_on_the_build_rung_then_green_gives_a_landed_train(side_by_side):
+    """#8487 fix 3: 4 of 9 app trains were lost to infra. A build rung that proved nothing runs once more, on another runner,
+    before the train ends; green on that retry lands the train."""
+    calls = []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append((name, retry))
+        rung.facts.last = {}
+        if name == "build" and not retry:
+            rung.facts.last = {"infra": "ssh imac: timed out after 30 s", "runner": "imac:~/g"}
+            return False, "ssh imac: timed out after 30 s"
+        return True, "ok"
+    rung.facts = type("F", (), {"last": {}})()
+    r = train.run_train([{"key": "l/a", "head": "a"}, {"key": "l/b", "head": "b"}], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["build", "guards", "unit"], tid="t", infra=True, side_by_side=side_by_side)
+    assert r.result == "green" and r.landed == ["l/a", "l/b"] and not r.back
+    assert [c for c in calls if c[0] == "build"] == [("build", False), ("build", True)], "one retry, no more"

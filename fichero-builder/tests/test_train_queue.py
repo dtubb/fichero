@@ -2766,3 +2766,57 @@ def test_a_train_that_ended_infra_re_boards_its_steps_only_after_the_back_off(wo
     world[1].t += runner_wait.REBOARD_S
     turn()
     assert len(rode) == 2, "after the back-off it boards again"
+
+
+def test_three_same_area_steps_passing_review_within_two_minutes_land_on_one_train(world):
+    """#8487 fix 3: 17 of 29 trains landed one step. With the committed gather_min of 1 min, steps passing review at 0, 1 and 2 min
+    board one train: each step that boards inside the gather window opens it again, never past max_wait_min from when it was due."""
+    tmp, clock = world
+    for n in "123":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=10, max_steps=8, gather_min=1)
+    lanes = queue.load()
+    t0 = clock.t
+    lanes[0]["steps"][0].update(state="train", head="h0", train_since=t0)
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "reviewing"
+    queue.save(lanes)
+
+    def waiting():
+        return [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]
+
+    def passes(i, at):
+        clock.t = t0 + at
+        lanes = queue.load()
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t)
+        queue.save(lanes)
+    assert not queue._is_due(waiting(), [], ""), "two more are in review: it gathers"
+    passes(1, 60)
+    assert not queue._is_due(waiting(), [], "")
+    passes(2, 119)
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 3, "nothing left in review: the three board together"
+
+
+def test_the_reopened_gather_window_never_holds_a_train_past_max_wait_min(world):
+    tmp, clock = world
+    for n in "12345":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=3, max_steps=8, gather_min=1)
+    lanes = queue.load()
+    t0 = clock.t
+    lanes[0]["steps"][0].update(state="train", head="h0", train_since=t0)
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "reviewing"
+    queue.save(lanes)
+    waiting = lambda: [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]  # noqa: E731
+    assert not queue._is_due(waiting(), [], "")
+    for i, at in ((1, 50), (2, 100), (3, 150)):  # a step boards every 50 s while the fifth stays in review
+        clock.t = t0 + at
+        lanes = queue.load()
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t)
+        queue.save(lanes)
+        assert not queue._is_due(waiting(), [], "")
+    clock.t = t0 + 180
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "max_wait_min since it was due: it leaves"

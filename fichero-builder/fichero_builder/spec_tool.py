@@ -2,6 +2,7 @@
 `builder run` starts the worker. The guards are named in words so the writer meets them before they run."""
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from fichero_builder import brief_tool
@@ -55,3 +56,37 @@ def run(issue_number: int, out, root, *, gh: str = "gh") -> str:
     text = brief(brief_tool.fetch_issue(issue_number, gh=gh), root)
     Path(out).write_text(text)
     return text
+
+
+def spec_touched(root, since: str, head: str) -> dict:
+    """local.check.spec-touched (#8487): red when the diff since...head changes a file a spec names by its `path:line`, or a test file
+    it names (`path::test`, or the test file's path in backticks), and leaves that spec file alone. A cheap rung, and part of the DONE
+    prediction. Only a behaviour bullet's lines count (`landed.bullet_spans`): a code file named only in backticks, or in a table or
+    prose, is a pointer, not a claim about its behaviour."""
+    from fichero_builder import landed
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    r = git("diff", "--name-only", "--no-renames", f"{since}...{head}")
+    if r.returncode:
+        return {"name": "spec-touched", "ok": False, "git_error": True, "stdout_tail": "", "stderr_tail": (r.stderr or "git diff failed").strip()[-2000:]}
+    changed = [n for n in r.stdout.splitlines() if n]
+    specs = {n for n in changed if n.startswith(SPECS + "/")}
+    named: dict = {}  # (changed path, spec) -> the first spec line naming it
+    in_bullets: dict = {}  # spec -> the 1-based line numbers inside its behaviour bullets, read once
+
+    def bullet_line(spec: str, line: int) -> bool:
+        if spec not in in_bullets:
+            lines = git("show", f"{head}:{spec}").stdout.split("\n")
+            in_bullets[spec] = {k + 1 for _id, span in landed.bullet_spans(lines) for k in span}
+        return line in in_bullets[spec]
+    pats = {path: [f"{path}:"] + ([f"{path}`"] if landed.TEST_FILE.search(path) else []) for path in changed if path not in specs}
+    hits = git("grep", "-n", "-F", *(a for ps in pats.values() for p in ps for a in ("-e", p)), head, "--", SPECS).stdout if pats else ""
+    for ln in hits.splitlines():  # one grep for every path; each hit goes back to the paths it names
+        _rev, spec, line, text = ln.split(":", 3)
+        for path in (p for p, ps in pats.items() if any(x in text for x in ps)):
+            if spec not in specs and bullet_line(spec, int(line)):
+                named.setdefault((path, spec), line)
+    found = [f"{path} is named in {spec}:{line}, which the diff leaves alone" for (path, spec), line in sorted(named.items())]
+    msg = ("spec-touched: the diff changes behaviour a spec bullet names without touching that spec; update the bullet (its "
+           "status, a Built note, the test path):\n" + "\n".join(found[:20])) if found else ""
+    return {"name": "spec-touched", "ok": not found, "stdout_tail": f"{len(changed)} files, {len(found)} named in an untouched spec", "stderr_tail": msg}

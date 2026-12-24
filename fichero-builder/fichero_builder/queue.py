@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait
+from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -440,7 +440,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
                               **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
-    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
+    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}", brief=str(brief), issues=list(issues), worktree=lane["worktree"])  # the parked sweep queues a lost step again from it (#8491)
     return ""
 
 
@@ -874,7 +874,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     """local.flow.idle-sessions-close: with [loop].close_idle_sessions, a session whose step is not being written is closed once its
     handoff is newer than its last write; the handoff is kept for the step's next session (`_reopen_brief`). With none, the session
     stays open and one `idle-kept` row says why. True when it was closed."""
-    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external":
+    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: fix rounds keep the window
         return False
     if not (text := procs.handoff_of(lane)):
         if s.get("idle_kept") != why:
@@ -894,7 +894,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
 def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
     the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
-    if lane["id"] not in handles or lane.get("kind") == "external":
+    if lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: a step in fix rounds keeps its window, so send_fix reaches it
         return
     if text := procs.handoff_of(lane):
         keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
@@ -1107,7 +1107,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if lane["cursor"] < len(lane["steps"]) and (s := lane["steps"][lane["cursor"]])["state"] == "sent":
             cont = journal.STATE / f"stopped-{lane['id']}-{s['step']}.txt"
             cont.write_text(Path(brief_of(s)).read_text().rstrip("\n") + "\n\n" + STOPPED)
-            s["resume_brief"] = str(cont)
+            waiting.fresh(s)["resume_brief"] = str(cont)  # #8491: never the stopped session resumed
             move(s, "queued", "stopped by the owner: resume starts a fresh session from the tree")
         else:
             store(lane)
@@ -1154,7 +1154,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         store(lane)
         s = lane["steps"][lane["cursor"]]
     if s["state"] == "parked":
-        if h is not None:  # a parked step holds no slot: its idle window is closed
+        if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")
             h = None
         return False  # the lane's last step, parked: an answer `retry` or `builder done` takes it again
@@ -1164,7 +1164,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
             return False
         age_h = (_now() - s["blocked_at"]) / 3600
-        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
+        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and not waiting.keeps_session(s, _now()) and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
         due = s.get("why", "").startswith("the worker was parked") and procs.park_cleared(lane)  # #8259: a park whose resume time has come waits for nothing
         if age_h < BLOCKED_H[0] and not due: return False  # noqa: E701
@@ -1174,12 +1174,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             fix = journal.STATE / f"retry-{lane['id']}-{s['step']}.txt"
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
-            s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
+            s["resume_brief"], s["rounds"], s["restarts"], kept = str(fix), 0, 0, waiting.keep_or_fresh(s, _now())  # judged while blocked_at is still set
             s.pop("blocked_at")
-            if h is not None:  # a fresh session, never the one that blocked
+            if h is not None and not kept:  # a fresh session, never the one that blocked, unless it waits on a question within the window (#8491)
                 procs.stop(lane)
                 del handles[lane["id"]]
-            lane["feed"] = ""
+            lane["feed"] = lane["feed"] if lane["id"] in handles else ""
             close_alerts(lane["id"], s["step"], f"retried after {age_h:.0f} h blocked")
             journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared" if due else "blocked-retry", detail="its park has cleared: a fresh session takes the step" if due else f"blocked {age_h:.0f} h: retried once in a fresh session")
             move(s, "done" if lane.get("kind") == "external" and s.get("head") else "queued", f"blocked {age_h:.0f} h: retried once in a fresh session")
@@ -1345,7 +1345,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             bp = Path(brief_of(s))
             # alert 544: a brief written for the owner's session, made the worker's. SECURITY: only the owner's hand-written brief may
             # inline from [jail].inline_paths; a resume brief carries findings (the worker's own words) and inlines nothing
-            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths)
+            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths, rulings=waiting.rulings_for(lane["id"]))
             if notes:
                 bp.write_text(fixed)  # in place, so a fix round appends to the same text
                 journal.append("queue", lane=lane["id"], step=s["step"], state="brief-inlined", detail="; ".join(notes)[:300])
@@ -1413,7 +1413,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "sent", f"message {lane['seq']}")
         return True
     if s["state"] == "sent":
-        row = procs.row(lane)
+        row = waiting.note_session(s, procs.row(lane))  # #8491: the writer's session id, for a resume
         if row is None and SILENT_MIN[0] > 0 and _now() - s.get("entered_at", _now()) >= SILENT_MIN[0] * 60 \
                 and (why := procs.silent_run(lane, SILENT_MIN[0] * 60)):
             # local.run.silent-run-restarts (2026-12-06 uds-path-fits: "sent (message 1)" for 2 h, its run's log one shell-init line)
@@ -2508,7 +2508,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
                 s["resume_brief"] = str(note)
             if action == "send-back":
                 fix = journal.STATE / f"sendback-{alert_id}.txt"
-                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {a['evidence']}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
+                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {waiting.readable(a['evidence'])}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
                 s["resume_brief"] = str(fix)
             lane["paused"] = False
             save(lanes)
@@ -3856,21 +3856,21 @@ def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
-GATHER_DUE: dict = {}  # area -> (that area's oldest wait, when its train was first seen due): gather_min counts from the second (#8279)
+GATHER_DUE: dict = {}  # area -> (oldest wait, when first seen due, steps waiting, when that count last grew): gather_min counts from the last (#8279)
 
 
 def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     """local.train.gathers-what-is-near (#7762). With `[train].gather_min`, a train that is due but has room (fewer steps than
     `max_steps`) does not start while a step of another lane is in its check or review now and the train has been due under
-    gather_min minutes (counted from when it was first due, #8279): the steps about to pass ride with it. Never for a second
-    train, a step marked `train_due`, or with nothing in a check. One `train-gathering` row a spell."""
-    g = train_areas.overlay(TRAIN[0], area).gather_min
+    gather_min minutes (from when it was first due, #8279, or another step last boarded, #8487; never past max_wait_min from due):
+    the steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One `train-gathering` row a spell."""
+    g, most = (c := train_areas.overlay(TRAIN[0], area)).gather_min, c.max_wait_min * 60
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
-    if GATHER_DUE.get(area, (None, 0))[0] != oldest:  # `_is_due` asks only once the train is due: the gather wait starts now
-        GATHER_DUE[area] = (oldest, _now())
-    if _now() - GATHER_DUE[area][1] >= g * 60:
+    if (new := GATHER_DUE.get(area, (None, 0))[0] != oldest) or len(waiting) > GATHER_DUE[area][2]:  # `_is_due` asks once due: the wait starts; #8487: a step boarded inside it: it opens again
+        GATHER_DUE[area] = (oldest, _now() if new else GATHER_DUE[area][1], len(waiting), _now())
+    if _now() - GATHER_DUE[area][3] >= g * 60 or _now() - GATHER_DUE[area][1] >= most:
         return False
     near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:
@@ -4694,8 +4694,8 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         hosts: dict = {}
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
-        for names in hosts.values():
-            row = probe(names[0])  # the host's row
+        for host, names in ((h, n) for h, n in hosts.items() if not check_tool._host_marked(h)):  # #8489: a timed-out host, once per window
+            row = runner_prep.note_host(host, probe(names[0]))  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:
                     check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)
@@ -4958,7 +4958,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     ROUNDS = int(cfg.get("rounds", ROUNDS))
     MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
-    BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
+    BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))
@@ -6091,7 +6091,7 @@ def real_procs(root) -> Procs:
         else:
             lane.pop("host"), lane.pop("remote_user", None)
         cmd = work.run_cmd(a, model, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
-                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi)
+                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi, *(("--resume", step["claude_session"]) if step.get("claude_session") and kind[0] == "claude" and not host else ()))  # #8491
         return spawn(j, lane, cmd)
 
     def spawn(j, lane, cmd):

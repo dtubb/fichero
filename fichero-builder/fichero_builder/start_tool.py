@@ -93,6 +93,18 @@ AUTHOR = {f"GIT_{r}_{f}": v for r in ("AUTHOR", "COMMITTER") for f, v in (("NAME
 _READ_PROMPT = 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="*"; f=$1; b=$2; shift 2; exec "$@" --append-system-prompt "$(cat "$f")" "$b"'
 
 
+def resume_args(home, worktree, sid: str) -> list[str]:
+    """local.queue.waiting-keeps-session (#8491): claude's `--resume=<sid>`, only for a uuid whose session file is in the worktree's project
+    folder under `home`; else RuntimeError, so the caller starts a fresh session."""
+    from fichero_builder.run import session_dir
+    from fichero_builder.waiting import SESSION_ID
+    if not SESSION_ID.fullmatch(sid):
+        raise RuntimeError(f"not a session id: {sid[:80]!r}")
+    if not (session_dir(home, worktree) / f"{sid}.jsonl").is_file():
+        raise RuntimeError(f"no session {sid} to resume in {worktree}")
+    return [f"--resume={sid}"]  # one word: the id is never read as an option of its own
+
+
 def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_bin: str = "claude", *, role: str | None = None,
             stack: str | None = None, project: str | None = None, effort: str | None = None) -> list[str]:
     """Write settings.json, mcp.json under `scratch` and the commit-msg hook in the clone; return claude's argv, whose

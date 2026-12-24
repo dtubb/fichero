@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, waiting, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -84,6 +84,7 @@ def main(argv=None) -> int:
     r.add_argument("--seq", type=int, default=0, help="with --feed: the first brief's message number")
     r.add_argument("--attach", default="", help="watch the live session in this tmux pane instead of starting one (a watcher that died; local.run.sessions-survive-watchers)")
     r.add_argument("--base", default="", help="with --attach: the head the step was sent at")
+    r.add_argument("--resume", default="", help="start by resuming this Claude session in the worktree (#8491); a fresh session when it cannot")
     r.add_argument("--idle", action="store_true", help="with --attach: no step is out (the session waits for its next message)")
     r.add_argument("--pinned", help="the pinned copy the run starts from: the worker's red prediction judges with it and never makes one")
     r.add_argument("--rules", help="the queue's <feed>/rules.json: the caps and [models], re-read every tick in place of --root's (#6851)")
@@ -244,7 +245,7 @@ def main(argv=None) -> int:
     rl.add_argument("--mac", default="local", help="candidate machines for the Mac chain, comma-separated, first usable wins"), rl.add_argument("--ios", default="local"), rl.add_argument("--check-runner", default="local")
     rl.add_argument("--floor-gb", type=int, default=60, help="the free disk a runner needs")
     al = sub.add_parser("alert", help="answer one alert row (dev-workflows.run.loop-alerts): retry | park | ask-owner, or approve | send-back for needs-maintainer")
-    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer")
+    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer"), al.add_argument("--for-builder", action="store_true", help="the answer is a ruling for every lane, not only the step's (#8491)")
     al.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     al.add_argument("--gh", default="gh"), al.add_argument("--root", default=str(Path.cwd()), help="the checkout gh runs from (ask-owner)")
     bd = sub.add_parser("build", help="the dev DMG through the project's own script, as the owner: one journal row, the DMG's path and pass or fail; a full release is refused")
@@ -437,6 +438,8 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = queue.answer(a.id, a.action, gh=a.gh, cwd=a.root, text=a.text)
+        if rc == 0 and a.action == "send-back" and (f := waiting.save_ruling(a.id, a.text, a.for_builder)):  # a person's answer is a ruling (#8491)
+            msg += f"; saved as a ruling in {Path(f).name}"
         print(msg)
         return rc
     if a.cmd == "heavy":
@@ -963,7 +966,7 @@ def main(argv=None) -> int:
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
-                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base)
+                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base, resume=a.resume)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 

@@ -3,6 +3,7 @@ manager/questions-pending.md and its step parks; a guard-data alert that only lo
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -53,16 +54,21 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
     assert answer_session.sweep(state / "root", ask=ask) == [], "answered once"
 
 
-def test_a_question_nothing_covers_is_written_for_the_owner_and_its_step_parks(state):
+def test_a_question_nothing_covers_stays_blocked_with_its_session_kept_and_the_manager_alerted_not_parked(state):
+    """Spec-change local.queue.auto-answer-questions, owner 2026-12-23 (#8491): only the manager or the owner parks."""
+    from fichero_builder import waiting
     aid = _question(state)
 
     def ask(root, prompt, model):
         return "ACTION: none\nTEXT: no ruling names it"
-    assert answer_session.sweep(state / "root", ask=ask) == [aid]
+    assert answer_session.sweep(state / "root", ask=ask) == []
     assert "is the workflow canvas in scope?" in (journal.STATE / "manager" / "questions-pending.md").read_text()
-    lane = queue.load()[0]
-    assert next(s for s in lane["steps"] if s["step"] == "1.1")["state"] == "parked"
-    assert _rows("answer")[0]["action"] == "park"
+    s = next(s for s in queue.load()[0]["steps"] if s["step"] == "1.1")
+    assert s["state"] == "blocked" and waiting.keeps_session(s, queue._now())
+    answered = {r["id"] for r in _rows("alert-answer")}
+    open_ = [r for r in _rows("alert") if r["id"] not in answered]
+    assert len(open_) == 1 and open_[0]["what"].startswith("for the manager:") and "park" in open_[0]["actions"]
+    assert aid in answered and _rows("answer")[0]["action"] == "to-manager"
 
 
 def _guard_alert(state, old: str, new: str, same_as_integration=False):
@@ -182,3 +188,74 @@ def test_answer_session_routes_manager_role_by_provider_and_records_model(state,
     assert seen[0][2]["model"] == "qwen-local" and "workflow canvas" in seen[0][2]["messages"][-1]["content"]
     row = _rows("answer")[0]
     assert (row["id"], row["action"], row["provider"], row["model"]) == (aid, "send-back", "omlx", "qwen-local")
+
+
+def _cli_answer(aid, *extra):
+    from fichero_builder import __main__ as cli
+    return cli.main(["alert", aid, "send-back", "--text", "the canvas is out of scope", "--state", str(journal.STATE), *extra])
+
+
+def _started_brief(state):
+    """The brief the lane's next step starts with, through the loop's own tick."""
+    from test_queue_verb import Fake
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"], lanes[0]["cursor"] = "landed", 1
+        queue.save(lanes)
+    fake, seen = Fake(), []
+    fake.procs.start = lambda lane, step: (seen.append(Path(queue.brief_of(step)).read_text()), "proc-1")[1]
+    queue.tick_lane(queue.load()[0], fake.procs, {}, workers_n=8, push=False, out=lambda s: None)
+    assert seen, "the next step started"
+    return seen[0]
+
+
+def test_a_persons_answer_to_a_question_is_a_lane_ruling_carried_into_the_lanes_next_brief(state):
+    """local.answer.rulings-carry-to-the-lane (#8491)."""
+    assert _cli_answer(_question(state)) == 0
+    ruling = (journal.STATE / "manager" / "rulings-lane-ln.md").read_text()
+    assert "is the workflow canvas in scope?" in ruling and "the canvas is out of scope" in ruling
+    assert "the canvas is out of scope" in _started_brief(state)
+
+
+def test_a_ruling_for_the_builder_is_saved_for_every_lane(state):
+    assert _cli_answer(_question(state), "--for-builder") == 0
+    assert "the canvas is out of scope" in (journal.STATE / "manager" / "rulings-builder.md").read_text()
+    assert not (journal.STATE / "manager" / "rulings-lane-ln.md").exists()
+
+
+def test_the_answer_sessions_own_answer_is_not_a_ruling(state):
+    _question(state)
+    answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nTEXT: out of scope")
+    assert not list((journal.STATE / "manager").glob("rulings-*"))
+
+
+def test_a_send_back_brief_carries_the_question_s_text_not_its_path(state):
+    """local.answer.worker-reads-its-question (#8491): the worker cannot read the state dir."""
+    assert _cli_answer(_question(state)) == 0
+    brief = Path(queue.brief_of(queue.load()[0]["steps"][0])).read_text()
+    assert "QUESTION: is the workflow canvas in scope?" in brief and str(journal.STATE) not in brief
+
+
+def test_a_persons_answer_to_the_for_the_manager_alert_is_a_lane_ruling_too(state):
+    """local.answer.rulings-carry-to-the-lane (#8491): the alert that replaces an uncovered question carries the answer to the lane."""
+    _question(state)
+    assert answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: none\nTEXT: no ruling names it") == []
+    answered = {r["id"] for r in _rows("alert-answer")}
+    mid = next(r["id"] for r in _rows("alert") if r["id"] not in answered and r["what"].startswith("for the manager:"))
+    assert _cli_answer(mid) == 0
+    ruling = (journal.STATE / "manager" / "rulings-lane-ln.md").read_text()
+    assert "is the workflow canvas in scope?" in ruling and "the canvas is out of scope" in ruling and "for the manager" not in ruling
+    assert "the canvas is out of scope" in _started_brief(state)
+
+
+def test_the_rulings_a_brief_carries_are_capped_newest_first(state):
+    from fichero_builder import waiting
+    (journal.STATE / "manager").mkdir(parents=True, exist_ok=True)
+    (journal.STATE / "manager" / "rulings-lane-ln.md").write_text("".join(f"- 2026-12-{d:02d} ln 1.{d}: question {d}? -> answer {d}\n" for d in range(1, 31)))
+    (journal.STATE / "manager" / "rulings-builder.md").write_text("- 2026-12-31 ln 9.9: the builder question? -> the builder answer\n")
+    lines = waiting.rulings_for("ln").splitlines()
+    kept = [x for x in lines if x.startswith("- ")]
+    assert len(kept) == waiting.RULINGS_MAX == 20 and kept[0].endswith("the builder answer") and kept[1].endswith("answer 30")
+    assert kept[-1].endswith("answer 12") and "11 older rulings" in lines[-1], "the dropped ones are counted, never silently gone"
+    (journal.STATE / "manager" / "rulings-lane-ln.md").write_text("".join(f"- 2026-12-{d:02d} ln 1.{d}: q? -> {'x' * 900}\n" for d in range(1, 9)))
+    assert len(waiting.rulings_for("ln").encode()) <= waiting.RULINGS_BYTES + 200
