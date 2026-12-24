@@ -202,7 +202,7 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
 - `kg.entity.kind-chart` — **[GAP]** (#4828) `EntityKindChartView`, entity counts by kind. Not
   named before this pass.
 - `kg.claim.speaker-comparison` — **[GAP]** (#4828) `SpeakerComparisonView`, claims compared
-  per speaker. Not named before this pass.
+  per speaker. Not named before this pass. Built note (#8119): the merge tests read the merge record from the action's response (`fichero-server/tests/unit/api/test_merge_repoints_subject.py`).
 
 The unreachable `WikidataEnrichmentSheet` is `kg/kg-enrichment.md`'s (→ #4759); the unreachable
 `HeuristicReviewSheet` and the "Suggested" column and scope of these tables are `kg/kg-predictions.md`'s
