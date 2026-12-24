@@ -1703,8 +1703,11 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   says), else `swift-shards.yml`. A hosted green is the rung's green and a red with named new cases is its red. A red that names no
   case (a build or runner failure such as a full disk) or a runner-side error is run once more; proving nothing again, the rung is
   NOT RUN, never red. A run that only waited (queued, or still running at the limit) is NOT RUN with no second try. One `ci`
-  row `hosted-swift` with mode `down` per hosted run. The local Swift-down fact is still recorded. Built: the rung through
-  `hosted_swift.when_down`, test `fichero-builder/tests/test_swift_not_run.py::test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unproven_one_is_run_once_more_never_red`.
+  row `hosted-swift` with mode `down` per hosted run, also for the run a report mode started beside the Mac: that run gets no
+  `report` row (the Mac gave no verdict, so there is no disagreement and no alert). The local Swift-down fact is still recorded.
+  Built: the rung through `hosted_swift.when_down`, tests
+  `fichero-builder/tests/test_swift_not_run.py::test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unproven_one_is_run_once_more_never_red`
+  and `fichero-builder/tests/test_swift_not_run.py::test_a_down_rung_journals_the_report_yml_run_it_reuses_as_down_and_raises_no_disagreement`.
 - `local.train.dead-runners-are-probed-again` [PARTIAL] (#8552; Decisions 19) — in a train run that may not fall back to this Mac
   (`[train].infra_is_not_red` or `python_at_once`), when every check runner is marked dead or has failed in this dispatch, the
   runners marked dead are probed again (`ssh true`, through the down mark) every 30 s for up to 5 min, never past the train's
