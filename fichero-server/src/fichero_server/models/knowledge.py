@@ -1844,13 +1844,13 @@ class KnowledgeClaim(BaseModel):
             "coordinate space and the rendition it belongs to."
         ),
     )
-    # Was `source_bbox: list[float]`, documented as "[x, y, width, height] in
-    # PDF PAGE COORDINATES" — i.e. PIXELS, while Annotation's bbox next door
-    # was normalized fractions. Two fields spelled the same way in two
-    # different coordinate spaces, neither of them declaring which: the same
-    # defect as the unnamed frame, one level down. `SourceAnchor.space` states
-    # it, so a PyMuPDF search result records `space=pixel` honestly instead of
-    # being silently read as a fraction.
+    evidence_anchors: list[SourceAnchor] = Field(default_factory=list, description=(  # #7939
+        "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span "
+        "holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."))
+    component_anchors: dict[str, list[SourceAnchor]] = Field(default_factory=dict, description=(
+        "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. "
+        "A component whose words are not found once inside the clause has no entry."))
+    # Was `source_bbox` (PDF pixels, unnamed); `SourceAnchor.space` states it, so PyMuPDF records `space=pixel`.
     # --- multi-source ---
     source_type: SourceType = SourceType.document
     source_ids: list[str] = Field(default_factory=list)  # additional source doc IDs

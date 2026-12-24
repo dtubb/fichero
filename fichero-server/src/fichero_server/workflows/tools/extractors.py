@@ -29,7 +29,7 @@ from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
 from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
-from fichero_server.workflows.tools._page_anchor import _exact_places, _fuzzy_anchor
+from fichero_server.workflows.tools._page_anchor import _exact_places, _fuzzy_anchor, _ordered_evidence, line_anchors
 
 import asyncio
 import dataclasses
@@ -2208,16 +2208,8 @@ def line_anchor(lines: list[Any], document_id: str, start: int, end: int) -> Sou
     """A span `[start, end)` of a page text, on the line it starts on (`lines` from `tie_text.line_spans`
     over the same text): the segment, the reading the tie gave it, and the span within that reading. None
     when the span is on no tied line."""
-    from fichero_server.checking.tie_text import lines_under
-
-    under = lines_under(lines, start, end)
-    if not under:
-        return None
-    first = under[0]
-    return SourceAnchor(document_id=document_id, segment_id=first.segment_id,
-                        representation_id=first.representation_id,
-                        char_start=max(start, first.start) - first.start,
-                        char_end=min(end, first.end) - first.start)
+    on_lines = line_anchors(lines, document_id, start, end)
+    return on_lines[0] if on_lines else None
 
 
 def _on_line(anchor: SourceAnchor | None, on_line: SourceAnchor | None) -> SourceAnchor | None:
@@ -3080,6 +3072,8 @@ def _write_kg_rows(
         # only speaker (`quote_kw`): none is guessed from the excerpt.
         quote = None
         quote_kw: dict[str, Any] = {}
+        evidence_anchors: list[SourceAnchor] = []
+        component_anchors: dict[str, list[SourceAnchor]] = {}
         if section.get("anchor_on_quoted_words"):
             quote = _anchor_quotation(db, item, container_id, page_excerpt, grounding_text)
             from fichero_server.models.knowledge import QuotationKind
@@ -3104,6 +3098,8 @@ def _write_kg_rows(
             # (`source.extract.statements-on-segments`, #4932): the same tie seam the quotation uses.
             source_anchor = _on_line(source_anchor,
                                      line_anchor(page_lines(), container_id, char_start, char_end))
+            evidence_anchors, component_anchors = _ordered_evidence(
+                page_lines(), container_id, page_text, (char_start, char_end), item)
 
         # Two-axis classification on every claim:
         #   epistemic_status — how firmly asserted (tentative/confirmed/rejected)
@@ -3234,6 +3230,8 @@ def _write_kg_rows(
                     metadata=meta,
                     epistemic_status=epistemic,
                     source_anchor=source_anchor,
+                    evidence_anchors=evidence_anchors,
+                    component_anchors=component_anchors,
                     subject_canonical=None,
                     predicate_verb=verb or None,
                     object_phrase=obj or None,
@@ -3338,6 +3336,8 @@ def _write_kg_rows(
             source_char_start=char_start,
             source_char_end=char_end,
             source_anchor=source_anchor,
+            evidence_anchors=evidence_anchors,
+            component_anchors=component_anchors,
             claim_type=ctype or ClaimType.fact,
             metadata=meta,
             epistemic_status=epistemic,
