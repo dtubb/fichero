@@ -18,6 +18,7 @@ struct InspectorDrawVerbsView: View {
         if let level = SegmentShapes.addLevel(for: selected) {
             Button(level == .word ? "Add Word" : "Add Line") { windowState?.armDraw(level) }
                 .buttonStyle(.borderless)
+                .fixedSize()  // one line at any Inspector width (#8320)
                 .font(.caption)
                 .help("Draw a \(level.rawValue) inside the selected \(selected.first?.kind.lowercased() ?? "segment")")
         }
