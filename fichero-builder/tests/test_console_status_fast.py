@@ -123,3 +123,16 @@ def test_a_compute_writes_the_state_it_was_started_for_not_one_swapped_in_after(
     gate.set()
     assert _wait(lambda: started["data"]), "the compute never landed in the state it was started for"
     assert later["data"] is None
+
+
+def test_the_light_answer_reads_only_capped_journal_caches(big, monkeypatch):
+    """#8331 review: the request thread's reads; an uncapped read_cached keeps every journal row for the life of the console (the #8550 4.7 GB cache)."""
+    gate = threading.Event()
+    monkeypatch.setattr(console, "api_status", lambda *a, **k: gate.wait(10) or {"full": True})
+    calls = []
+    real, me = journal.read_cached, threading.get_ident()
+    monkeypatch.setattr(journal, "read_cached", lambda *a, **k: (threading.get_ident() == me and calls.append(k)) or real(*a, **k))
+    st = console.status_cached()
+    gate.set()
+    assert st["partial"] is True and st["last_land"]
+    assert calls and all(k.get("cap") is not None for k in calls), calls

@@ -1270,8 +1270,9 @@ def status_cached() -> dict:
     with `status_age_s` (stale-while-revalidate), the first-ever one gets `status_light`; one background thread recomputes."""
     if (d := _STATUS["data"]) is not None and (age := time.time() - _STATUS["at"]) <= STATUS_TTL_S:
         return d
-    # built before the compute thread starts, which shares the GIL; the owner journal alone, unsorted: the shared one holds no queue or loop row
-    out = status_light(journal.read_cached(), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
+    # built before the compute thread starts, which shares the GIL; two capped owner-journal reads (#8550) that rows_of shares, unsorted:
+    # light walks newest first for queue/landed and loop/tick rows only, and the shared journal holds neither
+    out = status_light(journal.status_rows() + journal.ticks(), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
     if _STATUS_LOCK.acquire(blocking=False):  # one compute in flight; a request that finds the lock taken just serves what it has
         try:
             threading.Thread(target=_status_background, args=(_STATUS,), daemon=True).start()
