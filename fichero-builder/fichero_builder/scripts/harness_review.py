@@ -229,8 +229,8 @@ if a.dry:
 # --restricted confines the tools to the cwd and the added dirs: the empty cwd plus the stripped checkout (first real review, 2026-11-01)
 def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
-    if who[0] == "antigravity":  # it runs in the read-only copy, so the prompt names the copy as the TREE, never the writable worktree
-        return codex.agy_review(who[1], tree, prompt.replace(f"TREE: {tree}\n", f"TREE: {codex.read_only_copy(tree)}\n"), f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
+    if who[0] == "antigravity":
+        return codex.agy_review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
     if who[0] == codex.PROVIDER:
         try:
             codex.require_login()
