@@ -2820,3 +2820,24 @@ def test_the_reopened_gather_window_never_holds_a_train_past_max_wait_min(world)
         assert not queue._is_due(waiting(), [], "")
     clock.t = t0 + 180
     assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "max_wait_min since it was due: it leaves"
+
+
+def test_a_due_train_starts_before_the_serial_lane_sweep_and_only_once(world, monkeypatch):
+    """#8557: tick walked every lane (5-6 min with slow ones) and only then called train_when_due, so a due green step waited for the
+    sweep. The due train starts before the sweep, while a slow unrelated lane still waits its turn, and the after-sweep call adds none."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=100)
+    queue.save(lanes)
+    order, real = [], queue.tick_lane
+    t.fake.procs.train_run = lambda spec, tid, base="": order.append(("train", [x["key"] for x in spec])) or train.Result(
+        id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green")
+
+    def tick_lane(lane, *a, **k):
+        if lane["id"] == "l2":
+            order.append(("slow lane", lane["id"]))
+        return real(lane, *a, **k)
+    monkeypatch.setattr(queue, "tick_lane", tick_lane)
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+    assert order[0] == ("train", ["l1/1"]) and ("slow lane", "l2") in order, order
+    assert [x for x in order if x[0] == "train"] == [("train", ["l1/1"])], "exactly one train"
