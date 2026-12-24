@@ -3692,6 +3692,24 @@ def test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_t
     assert check_tool.cancel_file(replanted).read_text() == rewrite, "the stale check is cancelled"
 
 
+def test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind(state, tmp_path):
+    """#8553 review: the fix of a bounced piece reset `land-<lane>` (the first piece's tree) and left the piece's own
+    `land-<lane>-<n>` on disk, named by no step, for good. The fix is taken in the piece's own tree; every land tree on disk is a step's."""
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"))
+    assert queue.done("ext", heads[1]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    first, own = (x["land_tree"] for x in queue.load()[0]["steps"])
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["land_tree"] == own and g(own, "rev-parse", "HEAD") == fix, by["batch-2"]
+    assert g(first, "rev-parse", "HEAD") == heads[0], "the first piece's tree is left as it landed"
+    trees = {str(p) for p in Path(wt).resolve().parent.glob("land-ext*")}
+    assert trees <= {x["land_tree"] for x in by.values()}, trees
+
+
 def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_path, monkeypatch):
     """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
     A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""

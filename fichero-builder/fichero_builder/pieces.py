@@ -26,6 +26,11 @@ def bounced(lane: dict, sha: str) -> dict | None:
                  and _git(lane["worktree"], "merge-base", "--is-ancestor", x.get("piece_head") or x["head"], sha).returncode == 0), None)
 
 
+def tree_n(lane: dict, s: dict) -> str:
+    """The `<n>` of the step's own land tree (`land-<lane>-<n>`; '' for `land-<lane>`), so a new head of that step resets its own tree."""
+    return os.path.basename(s.get("land_tree", "")).removeprefix(f"land-{lane['id']}").removeprefix("-")
+
+
 def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str, str]], rewrites: Callable[[str, str, str], bool],
           now: float, save: Callable[[], None]) -> tuple[str, dict | None]:
     """Queue `sha` behind the lane's batch in the ladder: the writer's fix of a bounced piece re-takes that piece; a rewrite of the
@@ -44,7 +49,7 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         last = {"step": f"batch-{n}", "brief": steps[-1]["brief"], "issues": [], "waits": [], "state": "done", "head": "", "why": "",
                 "rounds": 0, "restarts": 0, "entered_at": now}
         steps.append(last)
-    n = os.path.basename(last["land_tree"]).removeprefix(f"land-{lane['id']}").removeprefix("-") if last.get("land_tree") else last["step"].removeprefix("batch-")
+    n = tree_n(lane, last) if last.get("land_tree") else last["step"].removeprefix("batch-")
     path, why = land_tree(lane, sha, n)
     if why:
         if new:

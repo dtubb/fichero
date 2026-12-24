@@ -3067,6 +3067,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_loop.py::test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersedes_it`.
   A rewrite of that piece supersedes it, never the bounced piece behind it, and cancels its check (#8553 review). Test
   `fichero-builder/tests/test_loop.py::test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_the_bounced_one_behind_it`.
+  The writer's fix of a stacked piece resets that piece's own `land-<lane>-<n>`, never `land-<lane>`, so no land tree is left that
+  no step names (#8553 review). Test
+  `fichero-builder/tests/test_loop.py::test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.
