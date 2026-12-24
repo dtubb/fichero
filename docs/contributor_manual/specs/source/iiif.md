@@ -625,6 +625,8 @@ Seeing a remote page:
   2026-10-04). *Built: the first look fetches the whole page once at display size
   (`db/storage.py::iiif_page_image`); pinned by
   `fichero-server/tests/unit/importers/test_iiif_by_reference.py::test_a_page_is_fetched_once_at_display_size_when_it_is_viewed`.
+  The image routes `GET /api/iiif/iiif/image/{id}` and `.../{id}/info.json` serve a page with no file by fetching it this way (#8570,
+  `api/routes/ingest/iiif.py::_get_image_path`; `test_a_by_reference_page_is_served_by_the_image_routes_through_the_paced_fetcher`).
   Not built: the one storage call; any size but the display size; any region.*
 - `iiif.view.thumbnail-at-thumbnail-size` — **[GAP]** (#5324 → #6927) a remote page's thumbnail is fetched at thumbnail
   size: the canvas's own `thumbnail` when it is at least 256 px on its longer side, else
@@ -683,7 +685,8 @@ Steps on a remote page:
   source expands the folder to its pages and fetches each one this way, once (`workflows/tools/sources.py::
   _resolve_selection_pairs`'s `_add_remote_page`); when the source does not give some, the run is held with "N of M pages of this
   IIIF folder could not be fetched from <host>"; pinned by
-  `fichero-server/tests/unit/workflows/test_files_source_on_a_iiif_folder_7040.py`. Not built: a step asking a
+  `fichero-server/tests/unit/workflows/test_files_source_on_a_iiif_folder_7040.py`. A page picked on its own (#8570) is fetched
+  the same way, not resolved through its parent's file path (`test_a_iiif_page_selected_directly_is_fetched_at_its_own_size_through_the_paced_fetcher`). Not built: a step asking a
   size of its own; the reason a page failed (only the count and the host are said).*
 - `iiif.run.assembles-when-capped` — **[GAP]** (#5324 → #6928) when a service returns less than a step asked for and
   the image has more, the page is fetched as the fewest regions that reach the asked size

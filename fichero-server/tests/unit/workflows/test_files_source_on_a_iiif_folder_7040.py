@@ -70,3 +70,21 @@ async def test_pages_the_source_does_not_give_hold_the_run_with_a_count(tmp_path
     monkeypatch.setattr(iiif_engine, "_FETCHER", PoliteFetcher(get=get, sleep=lambda s: None))
     with pytest.raises(ValueError, match=r"2 of 3 pages of this IIIF folder could not be fetched from iiif.archive.example"):
         await _run(_library(_pages(3)), tmp_path)
+
+
+@pytest.mark.asyncio
+async def test_a_iiif_page_selected_directly_is_fetched_at_its_own_size_through_the_paced_fetcher(tmp_path, monkeypatch):
+    """#8570: a page picked on its own (not through its folder) has no file but a parent folder; it took the
+    parent-file-path branch and resolved to 0 files. It must be fetched like a page met in a folder."""
+    from fichero_server.workflows.tools.sources import files_tool
+
+    asked: list[str] = []
+    monkeypatch.setattr(iiif_engine, "_FETCHER", PoliteFetcher(get=lambda url, t: asked.append(url) or (200, {}, _jpeg()),
+                                                               sleep=lambda s: None))
+    db = _library(_pages(3))
+    with patch("fichero_server.workflows.tools.sources.db_manager") as manager:
+        manager.get_database.return_value = db
+        out = await files_tool({}, {"selected_doc_ids": ["page1"], "library_path": str(tmp_path / "Lib.fichero")}, MagicMock())
+
+    assert len(out["files"]) == 1 and out["files"][0].endswith(".jpg")
+    assert len(asked) == 1 and asked[0].startswith(f"{HOST}/img/1/full/!")

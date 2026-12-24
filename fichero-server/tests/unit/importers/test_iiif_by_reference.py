@@ -227,3 +227,34 @@ def test_refreshing_an_old_flat_folder_leaves_it_flat(db):
 
     kids = db.query(Document, parent_id=old.id)
     assert len(kids) == 4 and not any(k.doc_type == DocType.folder for k in kids)
+
+
+def _jpeg_bytes() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    buf = BytesIO()
+    Image.new("RGB", (800, 1200), (230, 225, 210)).save(buf, format="JPEG")
+    return buf.getvalue()
+
+
+def test_a_by_reference_page_is_served_by_the_image_routes_through_the_paced_fetcher(client, db, tmp_path, monkeypatch):
+    """#8570: `get-document-image` (and the IIIF image the viewer asks for) answered 404 for a page with no
+    file. The page's image is fetched on demand, at the size asked, through the one paced fetcher."""
+    from fichero_server.media import iiif_engine
+
+    manifest = _manifest3("vol3", 2)
+    server = FakeIIIFServer({manifest["id"]: manifest})
+    import_iiif_url(_TestClientAdapter(client), manifest["id"], str(tmp_path / "Lib.fichero"), fetcher=PoliteFetcher(get=server.get))
+    page = next(d for d in db.query(Document) if (d.metadata or {}).get("iiif_id") == f"{HOST}/vol3/canvas/1")
+    asked: list[str] = []
+    monkeypatch.setattr(iiif_engine, "_FETCHER", PoliteFetcher(get=lambda url, t: asked.append(url) or (200, {}, _jpeg_bytes()),
+                                                               sleep=lambda s: None))
+
+    direct = client.get(f"/api/iiif/iiif/image/{page.id}")
+    info = client.get(f"/api/iiif/iiif/{page.id}/info.json")
+    assert direct.status_code == 200, direct.text
+    assert direct.headers["content-type"] == "image/jpeg"
+    assert info.status_code == 200, info.text
+    assert len(asked) == 1 and asked[0].startswith(f"{HOST}/img/vol3/1/full/!")  # fetched once, kept

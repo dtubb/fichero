@@ -22,7 +22,7 @@ from fichero_server.db import Database
 from fichero_server.models.knowledge import Annotation, AnnotationKind
 from fichero_server.models import Document, FileType
 from fichero_server.security.path_security import resolve_document_source_path
-from fichero_server.db.storage import get_display, get_thumbnail, resolve_source
+from fichero_server.db.storage import get_display, get_thumbnail, iiif_page_image, resolve_source
 from fichero_server.db.storage import settings as storage_settings
 from fichero_server.core.utf16_offsets import utf16_range_to_codepoint_range
 
@@ -74,6 +74,9 @@ def _get_image_path(
     doc: Document, library_root: Path | None = None
 ) -> Path | None:
     """Get the image file path for a document."""
+    if not doc.path and (doc.metadata or {}).get("iiif_service"):
+        # A page imported by reference has no file: its image is fetched on demand, once, through the paced fetcher (#8570).
+        return iiif_page_image(doc, library_root)
     if doc.file_type not in (FileType.image, FileType.pdf) and not doc.path:
         return None
 

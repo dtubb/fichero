@@ -404,6 +404,10 @@ def _resolve_selection_pairs(
         elif doc.path:
             if not _expand_to_pages(doc, doc.id):
                 _add(_abs(doc), doc, doc.id)
+        elif (doc.metadata or {}).get("iiif_service"):
+            # A page imported by reference, picked on its own: it has a parent folder but no file, so it must
+            # not take the parent-file-path branch below (#8570); it is fetched like a page met in a folder.
+            _add_remote_page(doc, doc.id)
         elif doc.parent_id:
             # Page selected directly — emit just this page, using the
             # parent's path as the file pointer.
