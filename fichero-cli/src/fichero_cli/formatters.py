@@ -16,7 +16,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import typer
 from pydantic import BaseModel
+
+from fichero_cli import __version__
 
 # Keys tried, in order, to identify and label an item within a list.
 _ID_KEYS = (
@@ -385,3 +388,17 @@ def render_top_entity(entity: dict | Any, *, as_json: bool = False) -> str:
     # Align 3 columns: 30, 15, 10
     items = [(name, kind, claim_count)]
     return _align_columns(items, [30, 15, 10])
+
+
+# `fichero --version`: prints the installed version and exits without an engine (#8356).
+def _print_version(value: bool) -> None:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+def version_option() -> bool:
+    return typer.Option(
+        False, "--version", callback=_print_version, is_eager=True,
+        help="Print the installed version and exit (no engine needed).",
+    )

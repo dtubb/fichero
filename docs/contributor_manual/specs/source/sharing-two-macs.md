@@ -1224,7 +1224,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   commit that lands the copy through the host's engine, and any app surface are not built. Built:
   `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_manifest`, `::get_sync_object`;
   `fichero-cli/src/fichero_cli/__main__.py::library_clone`; test
-  `fichero-server/tests/unit/api/test_library_sync_routes.py` (no CLI test).
+  `fichero-server/tests/unit/api/test_library_sync_routes.py` (no CLI test). Built note (#8356): `fichero-cli/src/fichero_cli/__main__.py` also keeps its size baseline; the `--version` option lives in `fichero_cli/formatters.py`.
 - `sharing.clone-carries-no-credential` — **[OK]** (→ #5239) a copied library carries no one's credentials and no
   derived data. Device tokens, sessions and keys live in the host's account database, never in the package. Only `files/`
   objects and the database image are sent, and the receiving engine remakes renditions and vectors. Built:

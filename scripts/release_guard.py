@@ -649,15 +649,26 @@ def _trailers(commit: dict, key: str) -> list[str]:
     return [m.strip() for m in re.findall(rf"^{key}:[ \t]*(.+)$", commit["body"], re.MULTILINE)]
 
 
+# Builder, harness and CI work is counted in one "Builder and test improvements" line, never listed
+# item by item (#8511). Its milestone and commit scopes are named here.
+INTERNAL_MILESTONES = ("Dev & Build Harness",)
+INTERNAL_SCOPES = ("builder", "harness", "ci", "test", "tests")
+_KIND_LABEL = {"fix": "Fixed", "feat": "New", "perf": "Improved"}
+
+
+def _is_internal(subject: str) -> bool:
+    m = re.match(r"^(\w+)(?:\(([^)]*)\))?!?:", subject)
+    return m is not None and (m.group(1) in ("test", "ci") or (m.group(2) or "") in INTERNAL_SCOPES)
+
+
 def _commit_line(subject: str) -> str | None:
     m = re.match(r"^(\w+)(?:\(([^)]*)\))?!?:\s*(.+)$", subject)
     if not m:
-        return "- " + subject.strip()[:240]
-    kind, scope, text = m.groups()
+        return "- Changed: " + subject.strip()[:240]
+    kind, _scope, text = m.groups()
     if kind in _SPEC_TYPES:
         return None  # not user-facing
-    label = scope.replace("-", " ") + ": " if scope else ""
-    return f"- {kind}: {label}{text.strip()[:240]}"
+    return f"- {_KIND_LABEL.get(kind, 'Changed')}: {text.strip()[:240]}"
 
 
 def build_notes(commits: list[dict], issues: dict[int, dict] | None, specs: list[tuple[str, str]],
@@ -667,40 +678,51 @@ def build_notes(commits: list[dict], issues: dict[int, dict] | None, specs: list
     the spec files changed in the range; issues None means GitHub could not be read."""
     refs: dict[int, int] = {}      # issue -> commits citing it
     plain: list[str] = []          # commits with no issue
+    internal = 0                   # builder, harness, CI and tests-only items: one count line
     for c in commits:
         nums = sorted({int(n) for n in re.findall(r"#(\d+)", c["subject"] + "\n" + c["body"])})
         for n in nums:
             refs[n] = refs.get(n, 0) + 1
-        if not nums or issues is None:
-            if (line := _commit_line(c["subject"])) and line not in plain:
-                plain.append(line)
+        if nums and issues is not None:
+            continue  # the issues it cites say what it did
+        if _is_internal(c["subject"]):
+            internal += 1
+        elif (line := _commit_line(c["subject"])) and line not in plain:
+            plain.append(line)
     sections: dict[str, list[int]] = {}
     unread: list[int] = []
     for n in sorted(refs):
         if issues is None or n not in issues:
             unread.append(n)
+        elif issues[n]["milestone"] in INTERNAL_MILESTONES:
+            if issues[n]["state"] == "closed":
+                internal += 1
         else:
             sections.setdefault(issues[n]["milestone"] or "No milestone", []).append(n)
     weight = {m: sum(refs[n] for n in ns) for m, ns in sections.items()}
     names = sorted(sections, key=lambda m: (order.index(m) if m in order else len(order), -weight[m], m))
-    closed = {m: sum(issues[n]["state"] == "closed" for n in sections[m]) for m in sections}  # type: ignore[index]
+    # only what landed in this release: an open issue is a change nobody has shipped yet
+    shipped = {m: [n for n in sections[m] if issues[n]["state"] == "closed"] for m in sections}  # type: ignore[index]
 
     out: list[str] = []
-    top = [m for m in sorted(sections, key=lambda m: (-closed[m], names.index(m))) if closed[m]][:5]
+    top = [m for m in sorted(sections, key=lambda m: (-len(shipped[m]), names.index(m))) if shipped[m]][:5]
     if top:
         out += ["### What's new", ""] + [
-            f"- {m}: {closed[m]} {'thing' if closed[m] == 1 else 'things'} finished." for m in top] + [""]
+            f"- {m}: {len(shipped[m])} {'thing' if len(shipped[m]) == 1 else 'things'} finished." for m in top] + [""]
     elif issues is None:
         out += ["### What's new", "", "- The issues could not be read from GitHub; the changes are listed below.", ""]
     for m in names:
-        out += [f"### {m}", ""] + [
-            f"- {issues[n]['title']} (#{n}), {'closed' if issues[n]['state'] == 'closed' else 'in progress'}"  # type: ignore[index]
-            for n in sections[m]] + [""]
+        if shipped[m]:
+            out += [f"### {m}", ""] + [
+                f"- {issues[n]['title']} (#{n})" for n in shipped[m]] + [""]  # type: ignore[index]
     if unread:
         out += ["### Issues not read", "",
                 "GitHub could not be read, so these are only numbers: " + ", ".join(f"#{n}" for n in unread) + ".", ""]
-    if plain:
-        out += ["### Other changes", ""] + plain + [""]
+    if plain or internal:
+        out += ["### Other changes", ""] + plain
+        if internal:
+            out += [f"- Builder and test improvements: {internal} {'change' if internal == 1 else 'changes'}."]
+        out += [""]
     ids = [i for c in commits for i in _trailers(c, "Behaviour")]
     changes = [t for c in commits for t in _trailers(c, "Spec-change") if t.lower() != "none"]
     spec_lines = []
@@ -710,10 +732,14 @@ def build_notes(commits: list[dict], issues: dict[int, dict] | None, specs: list
         spec_lines.append(f"- {path}" + (f": now working: {', '.join(done)}" if done else ""))
     if spec_lines or changes:
         out += ["### Specs", ""] + spec_lines + [f"- Spec change: {t}" for t in dict.fromkeys(changes)] + [""]
-    test = [n for n in sorted(refs) if issues and n in issues and issues[n]["state"] == "closed"
-            and "needs-your-test" in issues[n]["labels"]]
+    test = sorted(n for m in names for n in shipped[m] if "needs-your-test" in issues[n]["labels"])  # type: ignore[index]
     if test:
         out += ["### Test this", ""] + [f"- {issues[n]['title']} (#{n})" for n in test] + [""]  # type: ignore[index]
+    # one line per milestone that still has open issues in the range: its progress, never its issues
+    progress = [f"- {m}: {len(shipped[m])} of {len(sections[m])} done." for m in names
+                if m != "No milestone" and len(shipped[m]) < len(sections[m])]
+    if progress:
+        out += ["### Still being worked on", ""] + progress + [""]
     return "\n".join(out).strip("\n") + "\n" if out else "- Maintenance release: no user-facing changes.\n"
 
 
