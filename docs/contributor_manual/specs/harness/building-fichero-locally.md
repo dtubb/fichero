@@ -3730,47 +3730,47 @@ after its one retry on another runner, as held: none is sent back. A train whose
   `POST /api/action` with the page's token and a loopback Host, onto the verb allow-list, one `console` row each. The new
   routes `/api/lane/<id>`, `/api/runs`, `/api/work` are GET only. Test: fichero-builder/tests/test_status_page.py (extend
   with the three routes).
-- `local.roadmap.check` [OK] (owner 2026-11-28, master plan section 10 step 2) (`roadmap.py`) — the roadmap data (folded into the specs, #8514), beside
-  the build order (the GitHub Project's milestones; snapshot `milestones.txt`), names the phases (id, title, ends, release, lanes, exit, lane_ids, milestones, `planned` milestones not yet
-  made, document) and the public themes. `builder roadmap check` refuses a phase with no id or no exit, a phase id twice, a
-  build-order "In order" milestone in no phase or in two, a phase's milestone not in the build order (the GitHub Project's milestones; snapshot `milestones.txt`) or not on GitHub, and a
-  phase whose `milestones` list puts two "In order" milestones the other way round from the build order (the GitHub Project's milestones; snapshot `milestones.txt`) (the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the
-  only milestone order; a phase names the milestones of its release and date, and each list is judged by itself); a
-  phase's `planned` milestones are listed as notes. The ETA's groups are its phases once it reads. PyYAML is an optional
-  dependency (`roadmap`), imported lazily; without it the verb refuses with a `roadmap` row. Tests:
-  `fichero-builder/tests/test_roadmap.py`.
+- `local.roadmap.check` [OK] (owner 2026-11-28, master plan section 10 step 2; one plan, #8514) (`roadmap.py`) — the plan is the
+  GitHub milestones in their build order (snapshot `milestones.txt`, read through `fichero_builder.target_milestones`); there are no
+  phases. `roadmap.load` gives one entry per milestone, in that order, whose exit is the milestone's own (its issues closed).
+  `builder roadmap check` refuses a milestone in that order that is not on GitHub, and notes a GitHub that does not answer. The
+  ETA groups by milestone. PyYAML is an optional dependency (`roadmap`), imported lazily for `code-areas.yaml`; without it the verb
+  refuses with a `roadmap` row. Tests: `fichero-builder/tests/test_roadmap.py`.
 - `local.roadmap.strict-check` [OK] (owner 2026-12-03, one system step 1) (`roadmap.py` `gaps`) — `builder roadmap check` also reports
-  the chain roadmap phase → build-order milestone → spec → spec behaviour → GitHub issue → queue lane as a number per kind
+  the chain milestone (in the GitHub build order) → spec → spec behaviour → GitHub issue → queue lane as a number per kind
   (`--json` gives `counts`, the rows behind them and `unjudged`; each run writes a `roadmap`/`gaps` journal row with the counts, so the
-  console can show them shrinking): `spec-no-milestone` (a spec with behaviour bullets, not named `OPEN-*` or `SPEC-*`, with no milestone header or a `TBD` one, or one
-  the build order (the GitHub Project's milestones; snapshot `milestones.txt`) does not name, and not a `Spec:`/`Also:` path there), `milestone-no-phase`, `milestone-not-on-github`, `milestone-planned-only` (a phase's `planned:` names,
-  counted and still noted), `issue-no-milestone`, `issue-no-behaviour` (an open issue with a milestone that no behaviour bullet owns, no spec cites and whose title or body names no
-  behaviour id; ops buckets owe none),
-  `behaviour-no-issue` (a behaviour bullet tagged gap or broken that names no open issue; the same rules as `issue_reconcile.link_audit`) and `phase-milestone-no-lane` (the current phase's milestone with
-  no queue lane by its id, slug or `milestone`, and not in the phase's `lane_ids`). It never refuses work: the gap counts change no exit
-  code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count nothing. Test:
-  `fichero-builder/tests/test_roadmap.py`.
+  console can show them shrinking): `spec-no-milestone` (a spec with behaviour bullets, not named `OPEN-*` or `SPEC-*`, with no milestone
+  header or a `TBD` one, or one the build order (snapshot `milestones.txt`) does not name), `milestone-not-on-github`,
+  `issue-no-milestone`, `issue-no-behaviour` (an open issue with a milestone that no behaviour bullet owns, no spec cites and whose
+  title or body names no behaviour id; ops buckets owe none), `behaviour-no-issue` (a behaviour bullet tagged gap or broken that names
+  no open issue; the same rules as `issue_reconcile.link_audit`) and `phase-milestone-no-lane` (the current milestone, the first in
+  the build order with open issues, with no queue lane by its name, slug or `milestone`). `milestone-no-phase` and
+  `milestone-planned-only` stay in the counts and are always zero, since every milestone is its own step. It never refuses work:
+  the gap counts change no exit code; a source that cannot be read (GitHub, the queue) is named unjudged and its kinds count
+  nothing. Test: `fichero-builder/tests/test_roadmap.py`.
 - `local.roadmap.code-areas` [OK] (owner 2026-12-03, one system step 2) (`roadmap.py` `code_area_gaps`) — `specs/code-areas.yaml` maps each code
   area (engine packages, view folders, the MCP server, the CLI, the builder) to the specs that own it. `builder roadmap check`
   counts `code-area-no-spec` (an area whose `specs:` is empty or names a file that is gone) and `code-area-unmapped` (a directory under a
   `roots:` entry that no area names, or a missing map file); `builder roadmap areas` prints one `Spec: <area>` title per area with no spec,
   for intake to file in the owner's milestone for spec-fable. Test: `fichero-builder/tests/test_roadmap.py`.
-- `local.loop.feed-by-phase` [OK] (master plan section 10 step 4) — with `[loop].from_roadmap`, the feed (`[loop].feed_milestones`)
-  takes only the current phase's milestones, in build-order, each as its own lane (`builder milestone --enqueue`'s plan, 3 to 5
-  issues a step), and those lanes are ticked. One slot rotates (owner 2026-11-28) through the roadmap data (folded into the specs, #8514)'s `rotate:` lanes
-  (kg-store-and-query, kg-readable-representation, canvas-organize, read-any-hand): a lane keeps the slot until it lands a step,
-  runs out of steps or blocks, then the next with work takes it (`<state>/rotation.json`, one `loop`/`rotation` row a turn).
+- `local.loop.feed-by-phase` [OK] (master plan section 10 step 4; one plan, #8514) — with `[loop].from_roadmap`, the feed
+  (`[loop].feed_milestones`) takes only the current milestone (the first in the GitHub build order with open issues) as its own
+  lane (`builder milestone --enqueue`'s plan), and that lane is ticked. One slot rotates through the lanes `[loop].rotate` names in
+  `harness.toml`: a lane keeps the slot until it lands a step, runs out of steps or blocks, then the next with work takes it
+  (`<state>/rotation.json`, one `loop`/`rotation` row a turn). With no `[loop].rotate` (today), no slot rotates.
   Tests: `fichero-builder/tests/test_roadmap.py`.
-- `local.loop.from-roadmap` [OK] (owner 2026-11-28, master plan section 10 step 3) — with `[loop].from_roadmap = true` the loop,
-  at every tick, takes the lanes it ticks from the current phase of the roadmap data (folded into the specs, #8514) (the first, not `beside`, whose milestones
-  have open issues on GitHub, worked out at most every 30 min): that phase's `lane_ids`, the lanes `[loop].only` names by hand,
-  and `owner-bugs`; and caps its working sessions at the phase's `lanes` plus the one spec lane. Each change of phase is a
-  `loop`/`phase` row. A roadmap that cannot be read, or a GitHub that does not answer, keeps `[loop].only` as written, with
-  one `roadmap-unread` row a spell; the flag off, nothing changes. Tests: `fichero-builder/tests/test_roadmap.py`.
-- `local.roadmap.questions` [OK] — `builder roadmap questions [--all] [--json]` lists the questions list (folded into the specs' Decisions, #8514)'s questions with no
-  answer (with `--all`, every one), each with its group, recommendation and milestone. Tests: `fichero-builder/tests/test_roadmap.py`.
-- `builder-console.roadmap.eta` [OK] (owner 2026-11-28, master plan section 10 step 1) (`eta.py`) — for each milestone, each
-  roadmap phase and the whole backlog: the open issues divided by the net close rate (closed minus opened a day) over the trailing
+- `local.loop.from-roadmap` [OK] (owner 2026-11-28, master plan section 10 step 3; one plan, #8514) — with
+  `[loop].from_roadmap = true` the loop, at every tick, takes the lanes it ticks from the current milestone: the first in the GitHub
+  build order (snapshot `milestones.txt`) with open issues on GitHub, worked out at most every 30 min. It ticks that milestone's own
+  lane, the rotating slot's lane, the lanes `[loop].only` names by hand, and `owner-bugs`. There are no phase lane lists and no
+  phase workers cap: the cap stays 0, so the workers are as many as the loop started with. Each change of the current milestone is
+  a `loop`/`phase` row. A milestones file that cannot be read, or a GitHub that does not answer, keeps `[loop].only` as written,
+  with one `roadmap-unread` row a spell; the flag off, nothing changes. Tests: `fichero-builder/tests/test_roadmap.py`.
+- `local.roadmap.questions` [OK] (one plan, #8514) — `builder roadmap questions [--all] [--json]` lists the owner's open
+  questions from each spec's `## Open questions` (they live in their spec now): every bullet or numbered line there not marked
+  Answered (with `--all`, every one), each with its spec's area and milestone. Tests: `fichero-builder/tests/test_roadmap.py`.
+- `builder-console.roadmap.eta` [OK] (owner 2026-11-28, master plan section 10 step 1) (`eta.py`) — for each milestone (the
+  plan has no phases since #8514; each milestone is its own group) and the whole backlog: the open issues divided by the net close rate (closed minus opened a day) over the trailing
   7 and 14 days, the rate bootstrapped by resampling those days, shown as the 20th, 50th and 80th percentile dates, never one
   date; a net rate at or below zero says "not converging" with the opened and closed per day. The Roadmap tab shows it beside the
   open count a day, landings a day by kind (product, builder, spec) and how each day's estimate moved (one `eta` row a day).
