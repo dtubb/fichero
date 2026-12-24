@@ -213,6 +213,14 @@ and a new file for the rollback. Serves: reliable.
 - `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
   `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
+- `local.builder.test-semaphore` [PARTIAL] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test
+  runs go at once on the Mac. A slot is a flock file in the workroot's test-slots dir (a crash frees it). A jailed worker's `pytest`
+  is a wrapper first on the worker session's PATH (`work.run_cmd`, and `Jail.argv` for other jailed commands); the try's local fallback (`builder try`, kind tests) and the
+  check's pytest rung hold a slot while they run on this Mac (a rung placed on a runner holds none). A run that finds every slot taken waits and says so on stderr, naming the holders
+  (the holder-side wait is also a journal `lock` row); no workroot = no semaphore. `python -m pytest` bypasses the wrapper.
+  The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused; a slot file that is not a regular file with one link, such as a planted hard link, is refused), made sticky (1777) only when this user owns it,
+  and the wrapper is written through a temp name and `os.replace` into a `.bin` that must be this user's own directory (otherwise no wrapper is installed and the run takes no slot). Not guarded: a jailed run can hold every slot and stall the owner's check rung.
+  Built: `fichero_builder/test_slots.py`. Tests: `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and

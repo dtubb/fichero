@@ -1,0 +1,149 @@
+"""#8262 (test-semaphore): a machine-wide semaphore on test runs. N slots are flock files in the `.test-slots` dir of the jail workroot; a worker's
+`pytest` (a wrapper this module writes to the workroot's `.bin`, first on the jail's PATH), the try's local fallback and the check's test rung hold
+one slot while they run. A run that finds every slot taken waits and says so (stderr, every WAIT_SAY_S, naming the holders; `hold` also writes a
+journal row). Stdlib only: the wrapper runs under the `python3` on the jail's PATH (the loop's own interpreter, often under the owner's home, is not runnable by the jail user), and runs this file as a script in the jail, where the package is not importable.
+`python test_slots.py run <dir> <n> -- cmd...`"""
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import os
+import stat
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+WAIT_SAY_S = 30.0
+POLL_S = 1.0
+_installed: set[tuple[str, int]] = set()  # wrappers already written by this process
+
+
+def _holders(dfd: int, n: int) -> str:
+    out = []
+    for i in range(1, n + 1):
+        with contextlib.suppress(OSError):
+            fd = os.open(f"slot-{i}", os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
+            with os.fdopen(fd) as f:
+                if t := f.read().strip():
+                    out.append(t)
+    return "; ".join(out) or "?"
+
+
+def _open_dir(d: Path) -> int:
+    """The slots dir as a handle. The workroot is writable by the jail user, so a symlink planted at `d` is refused (ELOOP), never chmodded or written through."""
+    d.mkdir(parents=True, exist_ok=True)
+    dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    if os.fstat(dfd).st_uid == os.getuid():
+        os.fchmod(dfd, 0o1777)  # sticky: the jail user cannot remove or rename the owner's slot files
+    return dfd
+
+
+@contextlib.contextmanager
+def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda s: print(s, file=sys.stderr, flush=True),
+         clock: Callable[[], float] = time.time, sleep: Callable[[float], object] = time.sleep) -> Iterator[int]:
+    """One of `n` slots under `d`, held for the block; waits (and says so) while all are taken."""
+    dfd = _open_dir(Path(d))
+    try:
+        t0 = last = clock()
+        first = True
+        while True:
+            for i in range(1, n + 1):
+                fd = os.open(f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
+                st = os.fstat(fd)
+                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
+                    os.close(fd)
+                    raise OSError(f"slot-{i} in {d} is not a regular file with one link")
+                with contextlib.suppress(OSError):
+                    os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    os.close(fd)
+                    continue
+                os.ftruncate(fd, 0)
+                os.pwrite(fd, f"{os.getpid()} {what}".encode(), 0)
+                if not first:
+                    say(f"test slot {i} taken after {int(clock() - t0)} s")
+                try:
+                    yield i
+                finally:
+                    os.ftruncate(fd, 0)
+                    os.close(fd)  # closing releases the flock
+                return
+            if first or clock() - last >= WAIT_SAY_S:
+                say(f"waiting for a test slot ({n} in all, held by {_holders(dfd, n)}); {int(clock() - t0)} s so far")
+                first, last = False, clock()
+            sleep(POLL_S)
+    finally:
+        os.close(dfd)
+
+
+def hold_jail(j, what: str) -> contextlib.AbstractContextManager:
+    """A slot as the jail `j` configures it ([jail].workroot, [jail].test_slots); no jail or no workroot = no semaphore. A wait is a journal row too."""
+    from fichero_builder import journal
+    if j is None or not j.workroot:
+        return contextlib.nullcontext()
+
+    def say(s: str) -> None:
+        print(s, file=sys.stderr, flush=True)
+        with contextlib.suppress(OSError):
+            journal.append("lock", state="waiting", name="test-slot", what=what, detail=s)
+    return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say)
+
+
+def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
+    """`hold_jail` for the harness at `root`."""
+    from fichero_builder import jail
+    return hold_jail(jail.load(root), what)
+
+
+def held_local(j, name: str, fn: Callable[[], object]) -> object:
+    """`fn()` under a slot when `name` is the check's pytest rung run on this Mac; a rung sent to a runner never comes here."""
+    with hold_jail(j, "check tests") if name == "pytest" else contextlib.nullcontext():
+        return fn()
+
+
+def install_wrapper(workroot: str, n: int) -> str:
+    """Write the workroot's `.bin/pytest` (and the copy of this file it runs); returns the dir to put first on a jailed PATH.
+    Written once per process and workroot; "" (no wrapper) when `.bin` is not this user's own directory. The workroot is writable by the jail user, so `.bin` must be a real directory of this user's and each file
+    is written through a temp name and `os.replace` (which replaces a planted symlink, never follows it)."""
+    b = Path(workroot) / ".bin"
+    if (workroot, n) in _installed:
+        return str(b) if not b.is_symlink() and b.is_dir() and os.lstat(b).st_uid == os.getuid() else ""
+    b.mkdir(parents=True, exist_ok=True)
+    st = os.lstat(b)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
+        print(f"test slots: {b} is not a directory of this user's: no pytest wrapper, the test run takes no slot", file=sys.stderr)
+        _installed.add((workroot, n))  # said once
+        return ""
+    script = ("#!/bin/sh\n"
+              'd=$(cd "$(dirname "$0")" && pwd)\n'
+              'rest=$(printf %s "$PATH" | tr ":" "\\n" | grep -vxF "$d" | paste -sd: -)\n'
+              'real=$(PATH="$rest" command -v pytest) || { echo "pytest: not found on PATH" >&2; exit 127; }\n'
+              f'exec python3 "$d/test_slots.py" run "$d/../.test-slots" {n} -- "$real" "$@"\n')
+    for name, text, mode in (("test_slots.py", Path(__file__).read_text(), 0o644), ("pytest", script, 0o755)):
+        f = b / name
+        if f.is_symlink() or not f.is_file() or f.read_text() != text:
+            tmp = b / f".{name}.{os.getpid()}"
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+            with os.fdopen(fd, "w") as w:
+                w.write(text)
+                os.fchmod(w.fileno(), mode)
+            os.replace(tmp, f)
+    _installed.add((workroot, n))
+    return str(b)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) < 5 or argv[0] != "run" or "--" not in argv:
+        print("usage: test_slots.py run <dir> <n> -- command...", file=sys.stderr)
+        return 2
+    cmd = argv[argv.index("--") + 1:]
+    with slot(argv[1], int(argv[2]), " ".join(cmd)[:120]):
+        return subprocess.run(cmd).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
