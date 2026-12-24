@@ -543,6 +543,34 @@ def test_the_intake_takes_a_finished_step_past_its_thresholds_and_never_a_held_l
     assert steps_of("held")[0]["state"] == "queued", "a held lane is never taken"
 
 
+def test_a_dropped_or_parked_steps_head_is_never_taken_again_by_the_intake_and_the_writers_next_head_is(state, tmp_path):
+    """#8564: a step blocked on another lane's commits was parked and dropped; the loop's intake read the writer's unchanged HEAD and
+    took the same snapshot as the next step, blocked again, seven times. A set-aside head is never re-taken; the writer's new one is."""
+    wt, g = _ext_repo(tmp_path, commits=3)
+    old = g(wt, "rev-parse", "HEAD")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external")
+    fake = Fake(chains={"batch-1": [{"ok": False, "kind": "refused", "why": "the head holds 3 commit(s) of another lane's unlanded step"}]})
+    fake.procs.intake = lambda lane: queue.intake_sha(lane, "integration", 3, 99)
+
+    def taken():
+        said = []
+        queue.run(fake.procs, workers_n=1, push=False, once=True, out=said.append)
+        return [m.split(" at ")[1][:9] for m in said if m.startswith("lane-x: intake at")]
+    assert taken() == [old[:9]], "the intake takes the writer's head"
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["state"] = "blocked"
+        lanes[0]["steps"].append({**lanes[0]["steps"][0], "step": "2.1", "state": "queued", "head": "", "land_tree": "", "why": ""})
+        queue.save(lanes)
+    assert queue.reorder("lane-x", "batch-1", "park") == ""
+    assert taken() == [] and steps_of("lane-x")[0]["state"] == "queued", "a parked step's head is not the next queued step's"
+    assert queue.reorder("lane-x", "batch-1", "drop", why="a newer copy of the same work is on another lane") == ""
+    assert taken() == [] and [x["state"] for x in steps_of("lane-x")] == ["queued"], "nor a dropped one"
+    (wt / "n").write_text("n")
+    g(wt, "add", "."), g(wt, "commit", "-qm", "feat: y (Step 1.3, a.b)")
+    assert taken() == [g(wt, "rev-parse", "HEAD")[:9]], "the writer's next head is taken"
+
+
 def steps_of(lane_id):
     return next(x for x in queue.load() if x["id"] == lane_id)["steps"]
 

@@ -3006,7 +3006,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   branch is landed with no manager step. Trigger: `builder done <lane> [--sha S]` (S = the lane's HEAD when it runs; later commits
   go in the next batch), or the loop by itself when an external lane has `[loop].intake_commits` commits (default 8) or
   `[loop].intake_hours` (default 3) since its last landed batch and its HEAD subject is a finished step (`(Step ` or a
-  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. One batch per lane in the ladder
+  `Behaviour:` trailer); a lane added with `--hold` (a milestone a person holds) is never taken. The loop never takes a head that was
+  set aside: a parked step's head, or the head of the lane's last dropped step (`set_aside` on the lane); the writer's tree still holds
+  it, and re-taken it blocked the next step and every auto-made batch the same way (#8564; test
+  `fichero-builder/tests/test_loop.py::test_a_dropped_or_parked_steps_head_is_never_taken_again_by_the_intake_and_the_writers_next_head_is`);
+  the writer's next head, or its own `builder done`, is taken as before. One batch per lane in the ladder
   at a time. Take: the lane's own worktree and branch are never touched (an agent works there): the loop makes or refreshes
   `land-<lane>` beside it at S and the chain rebases that onto origin/<land branch> as the owner; a conflict is a send-back.
   Check and review as for any lane, never `--maintainer` for a product lane; a rerun after a send-back is a delta review. Any red
