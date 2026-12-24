@@ -139,21 +139,6 @@ def _parse_area_param(area: str) -> tuple[float, float, float, float]:
     return x, y, w, h
 
 
-def _segment_row_sort_key(row: Segment) -> tuple:
-    """Order a pass's real segments by `metadata["box_index"]` when a
-    converted box recorded one (slice 6), else `(created_at, id)` -- never
-    the bare `id`, which is a random uuid the app's index mapping cannot
-    use (#4921 review)."""
-    box_index = row.metadata.get("box_index")
-    has_box_index = isinstance(box_index, int)
-    return (
-        0 if has_box_index else 1,
-        box_index if has_box_index else 0,
-        row.created_at.isoformat() if row.created_at else "",
-        row.id,
-    )
-
-
 class SegmentPassMismatchError(ValueError):
     """A segment's `pass_id` names a pass over a DIFFERENT document."""
 
@@ -430,22 +415,43 @@ def _with_texts(db: Database, rows: list[Segment], reads: list[SegmentRead]) -> 
     counted = counting_answers(db, rows)
     source_of = {row.id: getattr(row, "source_artifact_id", None) for row in rows}
     for read in reads:
-        found = counted.get(read.id)
-        if found is None:
-            continue
-        reading, answer = found
-        # The label's facts (#6451): why this reading is the shown one, its level and who read it.
-        read.counting_basis = answer.basis.value if answer is not None else "none"
-        read.counting_level = reading.level
-        read.read_by = reading.producer_model or reading.created_by
-        if answer is None:
-            continue  # none counts: the label names the newest person's reading; `text` is not claimed
-        # A reading from another result than the one the pass came from (a later reader, a person) counts over the
-        # words the pass's own result carried (#5707: after Read wrote a newer reading onto a Kraken pass's lines,
-        # the list still served the pass's 00:40 words). The pass's own words stay where they are its result's.
-        later = reading.derived_from_artifact_id != source_of.get(read.id)
-        if read.text is None or later:
-            read.text = reading.content
+        if (found := counted.get(read.id)) is not None:
+            _label(read, *found, source_of.get(read.id))
+    return reads
+
+
+def _label(read: SegmentRead, reading: Any, answer: Any, source_artifact_id: str | None) -> None:
+    """A read's `text` and its label's facts (#6451): why this reading is the shown one, its level and who read it.
+    Where none counts (`answer` None) the label names `reading`, the newest person's, and `text` is not claimed."""
+    read.counting_basis = answer.basis.value if answer is not None else "none"
+    read.counting_level = reading.level
+    read.read_by = reading.producer_model or reading.created_by
+    if answer is None:
+        return
+    # A reading from another result than the one the pass came from (a later reader, a person) counts over the
+    # words the pass's own result carried (#5707: after Read wrote a newer reading onto a Kraken pass's lines,
+    # the list still served the pass's 00:40 words). The pass's own words stay where they are its result's.
+    if read.text is None or reading.derived_from_artifact_id != source_artifact_id:
+        read.text = reading.content
+
+
+def _page_reads(db: Database, doc_id: str, pass_id: str, rows: list[Segment], source_artifact_id: str | None,
+                ) -> list[SegmentRead]:
+    """The segments route's reads of these rows of a pass, through the engine's one resolver (`page_segments`,
+    `source.store.one-resolver`, #8185): its order (box order) and its counting reading."""
+    from fichero_server.api.routes.document.segment_resolver import page_segments
+    from fichero_server.models.knowledge import ProvenanceKind
+
+    reads = []
+    for index, page_row in enumerate(page_segments(db, doc_id, pass_id, only={row.id for row in rows})):
+        read = segment_read_from_row(page_row.row, box_index=index, source_artifact_id=source_artifact_id)
+        answer = page_row.counted if page_row.counted and page_row.counted.representation_id else None
+        if answer is not None:
+            _label(read, page_row.readings[0], answer, source_artifact_id)
+        elif page_row.readings:
+            people = [i for i in page_row.readings if i.provenance_kind == ProvenanceKind.human]
+            _label(read, max(people or page_row.readings, key=lambda i: (i.created_at, i.id)), None, source_artifact_id)
+        reads.append(read)
     return reads
 
 
@@ -989,10 +995,6 @@ def list_document_segments(
             rows = [row for row in db.query(Segment, **segment_filters) if row.deleted_at is None]
         if not rows and (kind or area_rect):
             continue
-        # `metadata["box_index"]` when a converted box recorded one (slice 6),
-        # else `(created_at, id)` -- never the bare `id`, which is random and
-        # meaningless for the app's index mapping.
-        rows.sort(key=_segment_row_sort_key)
         # A pass made from an artifact carries that artifact's type (test-audit
         # B2, App slice A stage 2's notes) -- looked up here, since
         # `pass_read_from_row` has no `db` of its own. The pass's text (the result's own string, which its char
@@ -1021,14 +1023,7 @@ def list_document_segments(
                     "than another document's words (#4958)",
                     pass_row.id, doc_id, pass_row.source_artifact_id,
                 )
-        pass_segments = _with_texts(db, rows, [
-            segment_read_from_row(
-                row,
-                box_index=index,
-                source_artifact_id=pass_row.source_artifact_id,
-            )
-            for index, row in enumerate(rows)
-        ])
+        pass_segments = _page_reads(db, doc_id, pass_row.id, rows, pass_row.source_artifact_id)
         by_pass.append((
             pass_read_from_row(
                 pass_row, artifact_type=pass_artifact_type, source_block=source_block

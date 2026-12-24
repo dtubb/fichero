@@ -1060,7 +1060,7 @@ pass. Everything else is in the slices.
   conversion and that backfill build the reading with one helper (`converted_reading`). A combined segment shows the
   merge's joined reading. The pass's own text (the result's string its char spans index into) is still read from
   the artifact; that is not its boxes. (Ruled by the manager 2026-12-23: one source of truth.)
-- `source.store.one-resolver` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19; split from
+- `source.store.one-resolver` — **[OK]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
   is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
@@ -1082,8 +1082,15 @@ pass. Everything else is in the slices.
   (`PassRead.conversion_problem`: the reason the newest conversion run gave for the page).
   A converted page whose lines a person corrected, reshaped and gave baselines after conversion (its artifact older
   than its segments) is served its segment records, the edited shape and not the artifact's box, and the three agree.
-  **Not yet:** the one resolver itself (the route, the export and the training set still each read the page their
-  own way).
+  The one resolver is `segment_resolver.page_segments(db, doc_id, pass_id)` (beside `segment_readings.py`, which is
+  at its size cap): a pass's live rows in
+  `segment_order_key` order (box order, then down and across the page), each with its readings and the one that
+  counts (`counting_by_kind`). The segments route (per pass) and `page_from_library` (so the export and the
+  training set) read through it; the route's creation-order key `_segment_row_sort_key` is deleted, and
+  `live_rows_in_order` (the app's box positions) uses `segment_order_key` too (manager ruling 2026-12-24). A pass's
+  lines drawn from the foot of the page up are listed down the page, as exported
+  (`TestOneOrderEverywhere`). The scoped list (`GET /api/segments`) and the one-segment read count a row through
+  `counting_answers`, the same `counting_by_kind`; they read rows, not a page.
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
