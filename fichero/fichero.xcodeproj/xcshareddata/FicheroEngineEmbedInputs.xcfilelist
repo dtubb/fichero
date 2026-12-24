@@ -41,6 +41,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/errors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/feature_tiers_generated.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/library_header.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/main.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/request_logging.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/ai/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/ai/cloud_caps.py
@@ -282,6 +283,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/page_text_change.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/read_expanders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/run_reviews.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/search_fold.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/search_model_lease.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/storage.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/storage_snapshots.py
