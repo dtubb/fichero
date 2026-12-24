@@ -3662,6 +3662,34 @@ def test_a_done_while_the_cursor_piece_waits_with_pieces_behind_it_queues_the_he
     assert by["batch-4"]["state"] == "done"
 
 
+def test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersedes_it(state, tmp_path):
+    """#8553 review: a piece that went on alone checks at its replanted head (`head`) while `piece_head` keeps the lane's commit.
+    A `builder done` at the lane's next head compared that head against the replanted one, read a rewrite, and cancelled the
+    piece's check and reset its land tree. The new head queues behind it; the piece keeps its heads and its state."""
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece("p1", "1"), piece("p2", "2")]
+    branch = g(wt, "rev-parse", "--abbrev-ref", "HEAD")
+    g(wt, "checkout", "-q", "-b", "tip", f"{heads[0]}~1")
+    (wt / "other").write_text("landed meanwhile"), g(wt, "add", "."), g(wt, "commit", "-qm", "the tip moved (#1)")
+    g(wt, "cherry-pick", heads[0])
+    replanted = g(wt, "rev-parse", "HEAD")  # piece 1's own commit rebased onto the moved tip, as _replant makes it
+    g(wt, "checkout", "-q", branch)
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="checking", head=replanted, piece_head=heads[0])
+    queue.save(lanes)
+    assert queue.done("ext", heads[1]) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-1"]["state"] == "checking" and by["batch-1"]["head"] == replanted and by["batch-1"]["piece_head"] == heads[0], by["batch-1"]
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == heads[1], {k: (v["state"], v["head"][:7]) for k, v in by.items()}
+
+
 def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_path, monkeypatch):
     """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
     A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""

@@ -35,10 +35,10 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
     steps = lane["steps"]
     if not sha:
         return f"cannot read {lane['id']}'s HEAD in {lane['worktree']}", None
-    if any(x.get("head") == sha for x in steps[lane["cursor"]:]):
+    if any(sha in (x.get("head"), x.get("piece_head")) for x in steps[lane["cursor"]:]):
         return f"{lane['id']} already has {sha[:9]} in the ladder or queued behind it", None
     last = bounced(lane, sha) or (steps[-1] if len(steps) - 1 > lane["cursor"] else None)
-    new = last is None or last["state"] != "blocked" and bool(last.get("head")) and not rewrites(lane["worktree"], last["head"], sha)
+    new = last is None or last["state"] != "blocked" and bool(last.get("head")) and not rewrites(lane["worktree"], last.get("piece_head") or last["head"], sha)
     if new:
         n = sum(1 for x in steps if x["step"].startswith("batch-")) + 1
         last = {"step": f"batch-{n}", "brief": steps[-1]["brief"], "issues": [], "waits": [], "state": "done", "head": "", "why": "",

@@ -3059,6 +3059,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   over the cursor's piece; `go_on` looks again only when a head at or behind the cursor changed (#8553 review). Tests
   `fichero-builder/tests/test_loop.py::test_a_done_while_the_cursor_piece_waits_with_pieces_behind_it_queues_the_head_and_keeps_every_piece`,
   `fichero-builder/tests/test_loop.py::test_go_on_does_its_git_work_once_per_change_not_on_every_tick`.
+  A piece that went on alone is judged by its own commit (`piece_head`), not its replanted head: a done at the lane's next head
+  queues behind it and never cancels its check (#8553 review). Test
+  `fichero-builder/tests/test_loop.py::test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersedes_it`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.
