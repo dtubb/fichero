@@ -225,6 +225,8 @@ document is deliberate. `SourceAnchor.document_id` stays required.
   contract version, not the release one, to its stamps, and the pairing version-mismatch sentence
   (`sharing.version-mismatch-says-which-side`) keeps comparing contract versions on both Macs. Tests: `fichero-server/tests/unit/api/test_engine_reports_its_release_6723.py`
   (a stage stamped with 2026.11.18 build 29 resolves to `2026.11.18 (29)`), `fichero-server/tests/unit/scripts/test_release_guard.py`. Built note (#8511): the same test file also covers the release-notes generator.
+  Built 2026-12-23 (#8514): the same test file's release-notes order now reads `docs/contributor_manual/specs/milestones.txt`
+  through `fichero_builder.target_milestones` (`::test_milestones_without_a_build_order_go_by_commit_count_and_the_order_is_read_from_the_list`), not the old build order file.
 - `contract.identity-guard-sees-code-drift` — **[OK]** (#5080) the contract-identity guard fails when the committed contract no longer describes the code, not only when it differs from its own hash. Built: as a second check beside it (#4989), the committed contract is compared with the live export, paths and schemas, and `scripts/check_openapi_route_set_current.py` compares the route set. Tests: `fichero-server/tests/unit/api/test_openapi_export.py::test_committed_contract_matches_the_code`, `fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py::test_a_route_served_but_absent_from_the_contract_fails`.
 
 ## Build order
