@@ -101,6 +101,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_pict
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_readings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_rename.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_representations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segment_resolver.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/source_settings.py

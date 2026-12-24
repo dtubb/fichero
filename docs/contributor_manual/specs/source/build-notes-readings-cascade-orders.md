@@ -669,6 +669,10 @@ disagreeing about word order" (#4924). `_segment_row_sort_key` never falls back 
 rather than copying it. In all three, `id` is only ever the LAST resort that makes the sort total,
 never a meaningful position.
 
+**2026-12-24 (#8185, manager ruling, `source.store.one-resolver`):** `_segment_row_sort_key` is gone. The
+segments route and `live_rows_in_order` order rows by `segment_order_key` (page order), the key the export
+and the page text use, through `segment_readings.page_segments`; two rules are left, not three.
+
 **RULED 2026-09-26: `as-written` is PAGE order, so slice 10 imports `segment_order_key`.** The
 argument is in the name. *As written* means the order the source was written in — down the page and
 across the line. A line a person drew last but positioned third **was written third**, and an order

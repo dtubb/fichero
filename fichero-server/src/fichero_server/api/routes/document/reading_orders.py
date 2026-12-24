@@ -13,9 +13,9 @@ reading and not saying so.
 
 `as-written` is PAGE order (ruled 2026-09-26) and its sequence comes from
 `segment_readings.segment_order_key`, IMPORTED. This module owns no sort of its
-own: a third rule beside that one and `segments._segment_row_sort_key` is the
-drift both of their docstrings warn about, and one of the two had a defect found
-by enumerating them (`a79b901d8`).
+own: a second rule beside that one is the drift its docstring warns about; the
+segments route's own creation-order key had a defect found by enumerating them
+(`a79b901d8`) and is gone, the route serving box order too (#8185).
 """
 
 from __future__ import annotations
