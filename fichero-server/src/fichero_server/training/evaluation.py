@@ -910,6 +910,9 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             **({"leakage": leaks} if (leaks := leakage_warnings(m["model"], [p["name"] for p in pages],
                                                                   [p["dataset"] for p in pages])) else {}),
             "compared_with": list(dict.fromkeys(o["model"] for o in models if o["model"] != m["model"]))})
+    from fichero_server.recipes.bakeoff import write_back  # lazy: the bake-off reads this module (#8373)
+
+    write_back(Path(db.path).parent, job_id, models, date=measured_at[:10])
     return {"stopped": False, "measured_at": measured_at, "definition": CER_DEFINITION, "trust": trust,
             "noise_band": band,
             "ranked_by": DEFAULT_POLICY_NAME, "best": None if no_best else ranked[0]["model"],

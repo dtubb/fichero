@@ -416,7 +416,7 @@ def start(db: Any, library: Path, a: Answers, cards: list[Card], *, page_ids: li
         "granularities_for_best": TRIAL_BEST, "named": [c["model"] for c in scored if c["card"] in (named or [])],
     })
     record = {"id": job_id, "job_id": job_id, "step": STEP, "started_at": now, "material": a.material,
-              "volume": volume, "pages": pages, "left_out": left_out,
+              "volume": volume, "scripts": sorted(a.scripts), "pages": pages, "left_out": left_out,
               "lines": sum(p["lines"] for p in pages), "candidates": chosen}
     write_record(library, record)
     return record
@@ -1004,3 +1004,31 @@ def record_measurement(card: Card, m: Measurement) -> bool:
     row["measured"] = [*kept, {"script": m.script, "material": m.material, "cer": m.cer, "date": m.date, "pages": m.pages}]
     _write_hub({**data, "found": found})
     return True
+
+
+def write_back(library: Path, job_id: str, models: list[dict[str, Any]], *, date: str) -> int:
+    """Keep a bake-off's measured results on the readers' Hub cards (#8373, the write-back): every candidate the
+    evaluation job measured keeps its CER (the default policy, on the pages it read) for each script the bake-off ran
+    for, under the bake-off's material, so the next search for that script ranks it by evidence. `models` are the
+    evaluation's own rows (`training.evaluation.evaluate`). Nothing for a job that is no bake-off, for a record kept
+    before its scripts were recorded, or for a candidate the job did not measure. Returns how many were kept."""
+    from fichero_server.recipes.assemble import Measurement
+    from fichero_server.recipes.discovery import hub_cards
+    from fichero_server.workflows.transcription_accuracy import DEFAULT_POLICY_NAME  # lazy: the evaluation reads this module
+
+    record = next((r for r in list_records(library) if r.get("job_id") == job_id), None)
+    if record is None or not record.get("scripts"):
+        return 0
+    cards = {card.id: card for card in hub_cards(None, runnable_only=False)}
+    measured = {(m["model"], m["reader"]): m for m in models if m.get("measured")}
+    kept = 0
+    for c in record["candidates"]:
+        m = measured.get((c["model"], c["reader"]))
+        card = cards.get(c["card"])
+        if m is None or card is None or c["not_scored"] is not None:
+            continue
+        cer = m["scores"][DEFAULT_POLICY_NAME]["cer"]
+        for script in record["scripts"]:
+            if record_measurement(card, Measurement(script, record["material"], cer, date, m["pages_read"])):
+                kept += 1
+    return kept
