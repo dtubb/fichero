@@ -144,3 +144,51 @@ def test_codex_gets_only_path_home_codex_home_and_tmpdir(tmp_path, monkeypatch):
     codex.review("m", str(tmp_path), "p", "t")
     keys = {k.split("=", 1)[0] for k in (tmp_path / "seen").read_text().splitlines() if "=" in k}
     assert "SECRET_TOKEN" not in keys and keys <= {"PATH", "HOME", "CODEX_HOME", "TMPDIR", "PWD", "SHLVL", "_", "OLDPWD"}
+
+
+FAKE_AGY = "#!/bin/sh\necho \"$@\" > {d}/agy-args\n{body}\n"
+
+
+def rotation_world(tmp_path, agy_body="echo 'all fine'; echo READY", rotation='["reviewer", "reviewer-agy"]', login=True):
+    review = world(tmp_path, toml_extra=f'[review]\nrotation = {rotation}\n', login=login)
+    (tmp_path / "bin" / "agy").write_text(FAKE_AGY.format(d=tmp_path, body=agy_body))
+    (tmp_path / "bin" / "agy").chmod(0o755)
+    t = tmp_path / "p" / "harness.toml"
+    t.write_text(t.read_text().replace('providers = ["claude-code", "codex"]', 'providers = ["claude-code", "codex", "antigravity"]').replace(
+        "[review]", 'reviewer-agy = { provider = "antigravity", model = "default" }\n[review]'))
+    return review
+
+
+def test_an_antigravity_review_is_read_only_and_its_last_line_is_the_verdict(tmp_path):
+    review = rotation_world(tmp_path, rotation='["reviewer-agy"]')
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "--print" in (tmp_path / "agy-args").read_text() and "--sandbox" in (tmp_path / "agy-args").read_text()
+    c = [x for x in rows(tmp_path) if x["event"] == "cost"][0]
+    assert (c["provider"], c["model"], c["calls"]) == ("antigravity", "default", 1)
+
+
+def test_an_antigravity_finding_is_a_not_ready_with_its_text(tmp_path):
+    r = rotation_world(tmp_path, agy_body="echo 'a.py:1 wrong'; echo 'NOT READY: a.py:1 wrong'", rotation='["reviewer-agy"]')()
+    assert r.returncode == 1 and "a.py:1 wrong" in r.stdout
+
+
+def test_the_rotation_moves_one_role_on_each_range(tmp_path):
+    review = rotation_world(tmp_path)
+    assert review().returncode == 0
+    assert not (tmp_path / "agy-args").exists() and (tmp_path / "codex-args").exists()
+    (tmp_path / "codex-args").unlink()
+    assert review().returncode == 0
+    assert (tmp_path / "agy-args").exists() and not (tmp_path / "codex-args").exists()
+
+
+def test_a_reviewer_that_fails_hands_the_group_to_the_next_in_the_rotation_and_never_to_none(tmp_path):
+    review = rotation_world(tmp_path, login=False)  # the codex role has no login: it refuses, antigravity takes the group
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "refused or failed" in r.stdout and (tmp_path / "agy-args").exists() and not (tmp_path / "codex-args").exists()
+
+
+def test_when_every_reviewer_of_the_rotation_fails_the_group_is_not_ready(tmp_path):
+    r = rotation_world(tmp_path, agy_body="echo over its limit; exit 3", login=False)()
+    assert r.returncode == 1 and "over its limit" in r.stdout

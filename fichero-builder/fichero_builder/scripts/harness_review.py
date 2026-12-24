@@ -40,6 +40,18 @@ ap.add_argument("--print", dest="dry", action="store_true")
 ap.add_argument("--full", action="store_true", help="review the whole range even when an earlier run's groups could be kept")
 a = ap.parse_args()
 
+def rotation_turn(n: int) -> int:
+    """The next index of the rotation, kept in the state directory: one step per range reviewed."""
+    f = journal.STATE / "review-rotation.json"
+    try:
+        i = int(json.loads(f.read_text())["next"]) % n
+    except (OSError, ValueError, KeyError):
+        i = 0
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"next": (i + 1) % n}))
+    return i
+
+
 rules = tomllib.loads((Path(a.pinned) / "harness.toml").read_text())
 branch = rules.get("land", {}).get("branch")
 cap = land_tool.review_cap(int((rules.get("models", {}).get("reviewer") or {}).get("context", models.Model.context)))
@@ -50,14 +62,23 @@ try:
 except RuntimeError as e:
     sys.exit(str(e))
 try:
+    a.explicit_model = bool(a.model)
     a.model = a.model or models.for_role(rules.get("models", {}), "reviewer").model
     first = (models.provider_of_model(rules.get("models", {}), a.model), a.model)
     second_role = (rules.get("review") or {}).get("second")  # #8125: an extra independent review by this role; default off
     m = models.for_role(rules.get("models", {}), second_role) if second_role else None
     second = (m.provider, m.model) if m else None
-    for provider, _ in filter(None, (first, second)):
-        if provider == codex.PROVIDER:
-            codex.require_login()
+    chain = [first]  # #8216: [review].rotation spreads ranges over roles; the rest of the chain takes a group the first refuses
+    rotation = list((rules.get("review") or {}).get("rotation") or ["reviewer"])
+    if len(rotation) > 1 and not a.explicit_model:
+        mm = [models.for_role(rules.get("models", {}), r) for r in rotation]
+        turn = rotation_turn(len(mm))
+        chain = [(x.provider, x.model) for x in mm[turn:] + mm[:turn]]
+        first = chain[0]
+    if len(chain) == 1 or (second and second[0] == codex.PROVIDER):  # a rotation tolerates a missing login: that reviewer refuses and the next takes the group
+        for provider, _ in filter(None, (first, second)):
+            if provider == codex.PROVIDER:
+                codex.require_login()
 except models.Question as e:
     sys.exit(f"QUESTION: {e}")
 a.head = land_tool._git(a.repo, "rev-parse", "--verify", f"{a.head}^{{commit}}").strip()  # one sha for the whole run
@@ -203,7 +224,13 @@ if a.dry:
 # --restricted confines the tools to the cwd and the added dirs: the empty cwd plus the stripped checkout (first real review, 2026-11-01)
 def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
+    if who[0] == "antigravity":
+        return codex.agy_review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
     if who[0] == codex.PROVIDER:
+        try:
+            codex.require_login()
+        except models.Question as e:
+            return subprocess.CompletedProcess([], 1, f"QUESTION: {e}", "")
         return codex.review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
     return subprocess.run(
         ["claude", "-p", "--restricted", "--strict-mcp-config", "--tools", "Read,Grep,Glob", "--add-dir", tree, "--model", who[1], "--no-session-persistence"], input=prompt, capture_output=True, text=True, cwd=cwd)
@@ -217,6 +244,11 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """The first reviewer; with [review].second a second, independent one reads the same prompt. Both texts go out, side by side when
     they disagree, and the group is READY only when both end in READY."""
     r = run_one(first, prompt, cwd)
+    for nxt in chain[1:]:  # a refused or failed run (no verdict line) goes to the next reviewer of the rotation, never to none
+        if not r.returncode or re.fullmatch(r"READY.*|NOT READY.*", verdict_line(r.stdout)):
+            break
+        print(f"[{first[0]} {first[1]} refused or failed: {verdict_line(r.stdout)[:200]}; the next reviewer, {nxt[0]} {nxt[1]}, takes it]")
+        r = run_one(nxt, prompt, cwd)
     if second is None:
         return r
     r2 = run_one(second, prompt, cwd)
