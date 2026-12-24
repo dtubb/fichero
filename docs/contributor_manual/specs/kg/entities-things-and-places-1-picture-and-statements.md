@@ -9,7 +9,7 @@
 > direction, the list of parts, the acceptance and the matrices. The parts are one spec in four files, split on
 > 2026-12-15 so that no file is longer than a step may change; "here" and "this spec" in any part mean the whole
 > umbrella, a section named in quotation marks is found through the index's list, and "Step N.M here" is a step
-> of part 4 (`kg/entities-things-and-places-4-build-order.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
+> of part 4 (`kg/entities-things-and-places-4-stages-and-steps.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
 > **[GAP]** · **[PROPOSED]**; every line that is not [OK] cites an issue.
 
 ## Owner rulings 2026-12-15
@@ -20,7 +20,7 @@ taken; three were changed (R7, R14, R15).
 
 | # | Ruling | Where it is written |
 |---:|---|---|
-| R1 | The knowledge work gets **two lanes**, one on Fichero Server and one on the app. | `roadmap.yaml`, phase `knowledge` |
+| R1 | The knowledge work gets **two lanes**, one on Fichero Server and one on the app. | the roadmap data (folded into the specs, #8514), phase `knowledge` |
 | R2 | **Eleven kinds, once**, as a set; a project's own entity types of today become categories. "Any kind beneath thing" reads "any kind but person". | Alpha order rows 10 and 11; notes in `kg/people-and-lives.md` Steps 1.2 and 6.1, `kg/ontological-layer.md` Step 1.1, `kg/things-and-their-lives.md` Stage 1 |
 | R3 | **One audit row per export and per publish.** This reverses, for exports, the ruling of 2026-09-19 that no list is kept. | `etp.rights.every-release-is-audited` |
 | R4 | RDF speaks **CIDOC-CRM with Linked Art** as the main model, schema.org beside it. | "Data model as RDF" |
@@ -41,7 +41,7 @@ taken; three were changed (R7, R14, R15).
 | R19 | **Keep the knowledge milestones and add `entities-things-and-places`.** | the GitHub plan |
 | R20 | **One search, three ways** of writing it (Ask, Keyword, Graph); tokens carry over. | "Searching the graph" |
 | R21 | Show Query **says which parts are Fichero's own functions**; Export offers the search "as a portable query". | `etp.search.compiles-to-sparql-by-one-function`, `etp.search.every-search-opens-saves-reruns-and-exports` |
-| R22 | **Alpha 1 has no fixed date.** It ships when the first taxonomy and knowledge screens land: kinds, cards, Suggested, the paragraph. (It was 20 December.) | `roadmap.yaml` phase-1; the Alpha order's first cut |
+| R22 | **Alpha 1 has no fixed date.** It ships when the first taxonomy and knowledge screens land: kinds, cards, Suggested, the paragraph. (It was 20 December.) | the roadmap data (folded into the specs, #8514) phase-1; the Alpha order's first cut |
 | R23 | **The issue sweep is applied directly** by the manager: an issue already fixed, a duplicate or a stale one is closed with its evidence and a comment giving the reason. | the GitHub plan |
 | R24 | **A valuation is an attestation, not a transaction.** The **confidence target** may be lowered by a project, never below 80 in 100, and an export states the target. | `etp.life.events-for-every-kind`; the row "The export itself" |
 | R25 | **Rights are enforced inside Alpha:** sensitivity, the gate at export, publish and the API, and the audit row land with Alpha's export. | Alpha order rows 27 to 32, above the first export (row 37) |
@@ -62,7 +62,7 @@ taken; three were changed (R7, R14, R15).
 | R35 | **Readers for LAZ and E57 are approved as dependencies.** | `etp.model3d.point-cloud-is-a-source-kind`: laspy with lazrs; pye57 |
 | R36 | **A matrix made elsewhere is read** from a table of relations (CSV) and from the single most-used program's file; others on request. | `etp.arch.matrix-imports`, Step 8.9 |
 | R37 | **Each of the four built things with no home gets one; nothing built is dropped:** inclusion in a project's graph, comments on names and statements, the second SPARQL door, the speaker views. | `etp.screen.inclusion-in-a-projects-graph`, `etp.screen.comments-on-names-and-statements`, `etp.screen.second-sparql-door-is-a-documented-alias`, `etp.screen.statements-by-speaker`, Steps 1.10 to 1.13 |
-| R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; `roadmap.yaml`; the GitHub plan |
+| R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; the roadmap data (folded into the specs, #8514); the GitHub plan |
 | R39 | **Alpha 1's Suggested shows the suggestions already built;** the new predictor replaces them later. | `etp.screen.suggested-shows-what-is-built`, Step 1.14; Alpha order rows 25, 89 and 90 |
 | R40 | **Sensitive, and nobody there to ask: hold.** The outside look-up (or the export, or the answer) is skipped for that item, and the item goes on a "Waiting for You" list. | `etp.rights.sensitive-by-default-asks-first`, `etp.authority.nothing-restricted-is-sent-unasked`, `etp.rights.seen-and-set-in-the-app` |
 | #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.81, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |

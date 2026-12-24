@@ -235,7 +235,7 @@ list or canvas) are not chords and are not in this table; they follow the platfo
 
 ## Build order
 
-The steps are cut in `build-order.md`, section "Mac interface quality (#8203)"; the chord steps are its steps 1 to 5.
+The steps are cut in the build order (the GitHub Project's milestones; snapshot `milestones.txt`), section "Mac interface quality (#8203)"; the chord steps are its steps 1 to 5.
 
 ## Open questions
 

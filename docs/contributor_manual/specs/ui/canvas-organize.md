@@ -816,7 +816,7 @@ slice, the third is removed by `canvas-organize.link.one-vocabulary-in-the-app`.
 
 Order among milestones (decided 2026-11-26): `canvas-organize` follows the segment editor's steps and
 `library-view-modes`; Stage 1 below is engine-only, touches no shared view and starts now. The line in
-`../build-order.md` is the owner's to place.
+the build order (the GitHub Project's milestones; snapshot `milestones.txt`) is the owner's to place.
 
 ### Stage 1 — Engine: links between documents, sets, orders
 #### Step 1.1 — The eight link types and document ends (#TBD)

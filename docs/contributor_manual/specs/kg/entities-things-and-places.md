@@ -74,7 +74,7 @@ step number or Alpha row changed in the split.
 | 1 | `kg/entities-things-and-places-1-picture-and-statements.md` | "Owner rulings 2026-12-15"; "Intent (the design)"; "What the person sees"; "The one picture"; "Lives of everything"; "From the page to a statement" | `etp.extract.*`, `etp.life.*`, `etp.para.*`, `etp.recipe.*`, `etp.screen.*`, `etp.statement.*`, `etp.taxonomy.*` |
 | 2 | `kg/entities-things-and-places-2-views-and-automatic.md` | "What the person sees (part 2)"; "Making sense of it: views"; "Automatically, and where you look" | `etp.auto.*`, `etp.out.*`, `etp.predict.*`, `etp.review.*`, `etp.screen.*`, `etp.view.*` |
 | 3 | `kg/entities-things-and-places-3-places-evidence-linked-data-rights.md` | "What the person sees (part 3)"; "Places"; "New kinds of evidence"; "Linked data"; "Searching the graph"; "Rights and permissions of cultural property"; "Screens for everything"; "Problems in the current plan"; "Consolidation" | `etp.arch.*`, `etp.authority.*`, `etp.ld.*`, `etp.lib.*`, `etp.model3d.*`, `etp.place.*`, `etp.rights.*`, `etp.screen.*`, `etp.search.*` |
-| 4 | `kg/entities-things-and-places-4-build-order.md` | "Build order" | none (steps only) |
+| 4 | `kg/entities-things-and-places-4-stages-and-steps.md` | "Build order" | none (steps only) |
 
 The rulings (R1 to R52) are in part 1, "Owner rulings 2026-12-15". The Alpha order (the table of rows) and every
 Stage and Step are in part 4, "Build order". The acceptance, the matrices and the questions are below.
@@ -121,8 +121,8 @@ light (Stage 9); a matrix made elsewhere is read from a table of relations (Step
 
 ## Decisions
 
-- 2026-12-15 owner (#7819): The knowledge graph, people and things are no longer after 1.0 or explicitly not in 1.0: they are worked on from Alpha, in two lanes of their own (roadmap.yaml phase knowledge). (moved from the master plan of 2026-11-28, §header, #8514)
-- 2026-12-15 owner (#7819): The knowledge graph and the entity taxonomy come early: tier 6's knowledge milestones are worked beside tiers 1 to 5 from 2026-12-15, in their own lanes (roadmap.yaml phase knowledge); their order by step is the Alpha order table of this spec; this file still orders the milestones. (moved from the old build order, §Header, #8514)
+- 2026-12-15 owner (#7819): The knowledge graph, people and things are no longer after 1.0 or explicitly not in 1.0: they are worked on from Alpha, in two lanes of their own (the roadmap data (folded into the specs, #8514) phase knowledge). (moved from the master plan of 2026-11-28, §header, #8514)
+- 2026-12-15 owner (#7819): The knowledge graph and the entity taxonomy come early: tier 6's knowledge milestones are worked beside tiers 1 to 5 from 2026-12-15, in their own lanes (the roadmap data (folded into the specs, #8514) phase knowledge); their order by step is the Alpha order table of this spec; this file still orders the milestones. (moved from the old build order, §Header, #8514)
 - 2026-12-15 owner (#7819): Alpha 1 has no fixed date: it ships when the first taxonomy and knowledge screens land. (moved from the old build order, §Header, #8514)
 - 2026-12-15 owner (#7819): Tier 1 plans the milestone entities-things-and-places (the umbrella spec's own steps, beside tiers 1 to 5); it replaces entity-taxonomy, planned 2026-12-10 and never created. (moved from the old build order, §Tiers, #8514)
 - 2026-12-11 owner (#7493): The entity work is wanted in use, so it moves earlier where that is safe (owner's instruction of 2026-12-10, late): entity-taxonomy planned in tier 1 directly after source-model. Safe means no change to the segment store or to the runner's contracts, tests first, nothing turned off. The safety rule of 2026-12-11 stands. (moved from the old build order, §Milestone audit (2026-12-03), #8514)

@@ -785,7 +785,7 @@ proposal for the maintainer, with its evidence as of 2026-11-18.
 | `provider-keys` (#305) | 2 (#4632, #4631) | fold into `ai-settings` | `ai/provider-keys.md` was folded into `ai-settings.md` on 2026-10-04 |
 | `ACENet` (#335), `HF` (#334) | 4, 19 | fold into `remote-compute` with `phase:` labels | parked buckets; `recipe-steps-at-scale.md` orders HF before ACENET; the window spec lists both as places |
 | `cloud-permission-and-spend` (#348) | 9 | keep | its spec is live and its steps are being built |
-| `Next release` (#333) | 92 | file each reliability issue into its spec's milestone (list below) | a grab-bag, per `build-order.md` Parked |
+| `Next release` (#333) | 92 | file each reliability issue into its spec's milestone (list below) | a grab-bag, per the build order (the GitHub Project's milestones; snapshot `milestones.txt`) Parked |
 | (none) `run-failure-alerts` | — | do NOT create; the spec's `Milestone:` line now reads `activity` | #6354 already sits in `activity`; one window, one milestone |
 
 #### Issues with no milestone that belong to this work

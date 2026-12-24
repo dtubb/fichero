@@ -146,7 +146,7 @@ How the engine's packages, the Swift pins, the embedded Python with its OpenSSL,
 current, scanned for known vulnerabilities and reported is one spec:
 [specs/harness/dependencies.md](./specs/harness/dependencies.md) (`deps.scan.vulnerabilities-weekly`,
 `deps.scan.known-vulnerability-is-a-step-that-day`, `deps.weekly.python-patch-and-minor`). Both specs are worked in
-the milestone "Security and dependencies", a standing track of [specs/build-order.md](./specs/build-order.md).
+the milestone "Security and dependencies", a standing track of the build order (the GitHub Project's milestones; snapshot `milestones.txt`) (the build order (the GitHub Project's milestones; snapshot `milestones.txt`)).
 
 ## Contributor Checklist
 

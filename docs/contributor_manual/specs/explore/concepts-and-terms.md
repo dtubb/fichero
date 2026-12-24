@@ -11,7 +11,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT 2026-11-21** (from the owner's rulings of 2026-11-21 on people,
 > biography and concepts; the owner approves). Nothing here is built unless tagged [OK]. This file belongs to the
 > Explore set and obeys every rule of `explore/explore.md`. It differs from the other files of the set in one way:
-> it declares its own milestone, `concepts-and-terms`, so that it can be ordered in `build-order.md` after
+> it declares its own milestone, `concepts-and-terms`, so that it can be ordered in the build order (the GitHub Project's milestones; snapshot `milestones.txt`) after
 > `reconstruct-the-record`; the rest of the set stays on `explore`. Its pair is `kg/people-and-lives.md`. It rests on
 > `source/read-any-hand.md` for reading confidence, on `explore/tables-and-counts.md` for the table and the corpus
 > counts it extends, and on `kg/hermeneutic-layer.md`, which owns the record a concept is kept in.

@@ -176,7 +176,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   answer its own question. Tests: `pipeline/tests/test_faces.py::test_cli_mcp_and_page_call_the_same_function`,
   `pipeline/tests/test_faces.py::test_mcp_has_no_approve_or_answer_tool`.
 - `pipeline.feeder-picks-the-milestone` [PARTIAL] (#6116) — the milestone the maintainer pointed at, else the first
-  milestone with an open step whose dependencies are closed (`choose_next.py` is retired with `agents/ROADMAP.md`);
+  milestone with an open step whose dependencies are closed (`choose_next.py` is retired with the June 2026 agents roadmap (retired, #8514));
   within it urgent bugs, bugs, then steps in build order, then priority label, then number. Test:
   `pipeline/tests/test_feeder.py::test_pointed_milestone_wins_then_build_order`.
 - `pipeline.one-coder-per-milestone` [PARTIAL] (#6116) — one Pi context takes several issues in a row (a stage's

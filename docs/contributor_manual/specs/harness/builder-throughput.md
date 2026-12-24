@@ -413,7 +413,7 @@ Last week 349 issues were opened and 88 closed; of 350 sampled, 187 were filed b
 than the current phase. The spec is the backlog; an issue is for work that is next.
 
 - `local.issues.filed-for-the-current-phase-only` [GAP] (#7762) — `builder steps` and `builder milestone` file a step
-  issue only for a Build order step of the current phase and the one after it (`roadmap.yaml` names the phase); a
+  issue only for a Build order step of the current phase and the one after it (the roadmap data (folded into the specs, #8514) names the phase); a
   later step stays a heading in its spec, and its issue is filed when its phase becomes current. Behind
   `[triage].file_ahead` (unset = every step, today; the manager sets 1). Test: owed, in the builder's steps tests (a
   spec with steps in three phases files the first two; moving the phase files the third; nothing is filed twice).

@@ -1,11 +1,11 @@
 # Plan decisions — the knowledge graph and explore (lane milestone-audit-kg, 2026-12-03)
 
 This file is the knowledge-graph and explore half of the milestone audit. It proposes milestone lines, tiers and spec
-placements for `build-order.md`; the milestone-audit lane owns `build-order.md` and `roadmap.yaml` and merges what it
+placements for the build order (the GitHub Project's milestones; snapshot `milestones.txt`); the milestone-audit lane owns the build order (the GitHub Project's milestones; snapshot `milestones.txt`) and the roadmap data (folded into the specs, #8514) and merges what it
 accepts from here. Nothing below edits either file.
 
 Sources: the manager's export of GitHub milestones and open issues (2026-12-03), the list of specs not named in
-`build-order.md`, and the specs themselves. Lanes: the builder queue is not visible from the worker, so every lane cell
+the build order (the GitHub Project's milestones; snapshot `milestones.txt`), and the specs themselves. Lanes: the builder queue is not visible from the worker, so every lane cell
 reads "not known to the worker"; the manager fills it when it merges this file.
 
 ## How the counts were made
@@ -13,7 +13,7 @@ reads "not known to the worker"; the manager fills it when it merges this file.
 - Open and closed: the GitHub milestone's `open_issues` and `closed_issues` in the export.
 - GAP and BROKEN: behaviour lines only, `grep -cE '^- \`[^\`]+\` — \*\*\[GAP\]'` (and the same for `[BROKEN]`) on the
   named spec. Tags in prose and in the tag legend are not counted, so these can be lower than the line in
-  `build-order.md`, which was counted earlier.
+  the build order (the GitHub Project's milestones; snapshot `milestones.txt`), which was counted earlier.
 - Format: `## Build order` and `## Acceptance` headings present (`grep -c '^## Build order'`, `'^## Acceptance'`).
 
 ## Milestones on a build-order line
@@ -54,7 +54,7 @@ Lines 23, 24, 25, 40 and 41 read "GAP - · BROKEN -" with no Spec today; the cel
 | kg-entities-and-statements | none | — | Has a spec (kg/kg-entities-and-statements.md, Also kg/review-names-and-statements.md) and is "planned" in the tier-6 summary, but no GitHub milestone and no numbered line. For the milestone-audit lane: create the milestone and a tier-6 line ahead of kg-store-and-query, since people-and-lives Step 1.1 and things-and-their-lives wait on its Step 1.3. |
 | project-gazetteer-and-names | none | — | Spec kg/project-gazetteer-and-names.md; its issue #5380 sits on source-model (the milestone-audit lane's). For the milestone-audit lane: either an Also on the kg-entities-and-statements line or on source-model's line. Not decided here. |
 
-## Specs not named in build-order.md (kg/ and explore/)
+## Specs not named in the build order (the GitHub Project's milestones; snapshot `milestones.txt`) (kg/ and explore/)
 
 | Spec | Decision | Line |
 |---|---|---|

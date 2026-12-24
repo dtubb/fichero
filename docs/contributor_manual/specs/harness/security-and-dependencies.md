@@ -14,7 +14,7 @@
 
 The track works by risk, in this order: remote code execution and secret exposure; authentication and authorisation;
 transport; update path and signing; dependency vulnerabilities; algorithm agility; scanner baselines; routine updates
-(`build-order.md`, track security-deps). A weakness is cheapest the week it is found.
+(the build order (the GitHub Project's milestones; snapshot `milestones.txt`), track security-deps). A weakness is cheapest the week it is found.
 
 ## Behaviours
 

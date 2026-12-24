@@ -1549,7 +1549,7 @@ questions are closed and folded into the entries):**
 > and **translation**. The review, with the inventory at `path:line`, three options with sketches, the ten questions and the
 > build plan, is `docs/contributor_manual/reviews/2026-11-28-view-choosers.md`. These entries are its recommended answers
 > (option A: chips in the bottom bar; one page view per window). **None is ruled.** The pane head is the owner's own work
-> (`roadmap/master-plan-2026-11-28.md`, section 3.8 item 15), so no step is filed from this section until the questions are
+> (the master plan of 2026-11-28 (folded into the specs' Decisions, #8514), section 3.8 item 15), so no step is filed from this section until the questions are
 > answered. Where an entry would move a control that `panes.chrome.head-keeps-only-what-moves` or
 > `panes.head.one-menu-button` places in the head, those two entries stand as written until question 10 is answered.
 

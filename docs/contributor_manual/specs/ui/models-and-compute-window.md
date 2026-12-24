@@ -1185,4 +1185,4 @@ Section J. Fichero Server first in each step, then the app.
    Cluster…". This replaces the lines above that keep them in Settings (`models.settings.keeps-preferences`,
    question 2); those lines change when the section is built, and until then it is pending.
 10. **Ruled** (owner 2026-12-09): the Shared Fichero Projects section is built now, with the rest of its stage, and its
-    window milestone is pulled forward beside tier 1 on the owner-polish lane (`build-order.md`, `models-and-compute-window`).
+    window milestone is pulled forward beside tier 1 on the owner-polish lane (the build order (the GitHub Project's milestones; snapshot `milestones.txt`), `models-and-compute-window`).

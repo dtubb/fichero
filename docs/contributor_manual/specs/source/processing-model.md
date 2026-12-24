@@ -1170,7 +1170,7 @@ Tools and helpers (`fichero-server/src/fichero_server/workflows/`, `llm/`, `know
   stop-words. Fix: stop-words from `language_tables`; none where the language has no table.
 - `processing.lang.quality-check-names-no-archive` — **[GAP]** (#8125) `output_quality.py:49-72` holds `_EN_MARKERS`,
   `_ES_MARKERS` and jurisdiction words. Fix: delete the jurisdiction check; match language by `script_of_text` and the
-  registry (this is step 0.7 of `../build-order.md`'s consolidated order).
+  registry (this is step 0.7 of the build order (the GitHub Project's milestones; snapshot `milestones.txt`)'s consolidated order).
 - `processing.lang.no-archive-ocr-fixes` — **[GAP]** (#8125) `text_cleaning.py:23-31` holds one archive's OCR fixes.
   Fix: a per-project corrections list; ship none.
 - `processing.lang.prompts-name-no-language` — **[GAP]** (#8125) `handwriting.py` (`SCRIPT_GUIDANCE`) and
@@ -1495,7 +1495,7 @@ The later ruling wins. Each line names where the losing text lives, so the next 
 12. Agreement between two readers is not a score against truth: a spec line that tags it as a comparison result is
     wrong where corrected lines exist (`../compute/training-and-evaluation.md`, the measures table).
 13. Everything anchors to its source segment (ruling 15), not readings only; the `source.tie.*` lines are gaps (#6415, #6443).
-14. `recipe-designer.md` names a Step 20.4 that does not exist, and `../build-order.md` lists processing-model steps this spec
+14. `recipe-designer.md` names a Step 20.4 that does not exist, and the build order (the GitHub Project's milestones; snapshot `milestones.txt`) lists processing-model steps this spec
     has renumbered. Both are regenerated from the build order below when that file changes.
 15. A spec that names a language as if it were the product ("Modernización (Spanish)", "Translate into English",
     `transcribe_paleography_es_*` as examples in `recipe-designer.md`, `recipes-run.md`, `../ui/activity-pane.md`) is read

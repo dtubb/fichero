@@ -374,7 +374,7 @@ an AppleScript verb; the chat transcript shows each tool call.
 
 ## Build order
 
-Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.md`).
+Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (the build order (the GitHub Project's milestones; snapshot `milestones.txt`)).
 
 ### Stage 1 — One write path, one log, one undo
 

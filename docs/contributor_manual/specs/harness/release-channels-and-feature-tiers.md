@@ -396,7 +396,7 @@ hand-written notes of v2026.11.17 read far better than the commit-subject list o
 - `release-notes.issues-from-github` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_the_issue_reader_batches_one_query_caches_closed_issues_and_offline_is_none` and `test_offline_the_notes_say_the_issues_were_not_read_and_keep_the_commits`) — each issue's title, milestone, state and labels are read on the release machine
   through GitHub's CLI in one batched query, cached by issue. Offline, the notes say "issues not read" and the release goes on.
 - `release-notes.grouped-by-milestone` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_milestones_without_a_build_order_go_by_commit_count_and_the_order_is_read_from_the_list`) — one `###` section per milestone (the milestone's title, in the order of
-  `build-order.md` when it names the milestone, else by commit count), inside the version's `##` section so the section parsers
+  the build order (the GitHub Project's milestones; snapshot `milestones.txt`) when it names the milestone, else by commit count), inside the version's `##` section so the section parsers
   keep reading one version section. One plain line per closed issue: the issue title and its number, no state suffix. A commit with no
   issue goes under "Other changes" as one plain line, "Fixed:" (fix), "New:" (feat), "Improved:" (perf), "Changed:" otherwise.
 - `release-notes.only-landed` [OK] (test: `tests/unit/scripts/test_release_guard.py::test_builder_work_is_one_count_line_and_an_open_milestone_is_progress_not_a_change`) — an issue still open is never listed as a change; it counts toward its milestone's progress only.
@@ -559,7 +559,7 @@ below; 7 and 8 now have answers of their own. See Rulings. Kept for the reasonin
   `Fichero (App Store)` scheme builds again and its guardrails (`check_mac_app_store_target`)
   stay. This answers #4912's former Future item (`channel.app-store-target-builds`).
 
-- 2026-11-28 (owner, roadmap questions 12 and 13, `../../roadmap/questions.yaml`) — (12) the 2026-10-04 tier moves
+- 2026-11-28 (owner, roadmap questions 12 and 13, the questions list (folded into the specs' Decisions, #8514)) — (12) the 2026-10-04 tier moves
   are applied and the missing areas added to `features.yaml` in Phase 1 ("The `features.yaml` moves to make in
   Phase 1"); (13) recipe steps and tools carry tiers, `check_recipe` reports them and Start skips a hidden step
   (`channel.steps.*`, `channel.tools.*`). The same day's answers to roadmap questions 9, 10, 11 and 30 (the public

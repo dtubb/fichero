@@ -9,7 +9,7 @@
 > direction, the list of parts, the acceptance and the matrices. The parts are one spec in four files, split on
 > 2026-12-15 so that no file is longer than a step may change; "here" and "this spec" in any part mean the whole
 > umbrella, a section named in quotation marks is found through the index's list, and "Step N.M here" is a step
-> of part 4 (`kg/entities-things-and-places-4-build-order.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
+> of part 4 (`kg/entities-things-and-places-4-stages-and-steps.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
 > **[GAP]** · **[PROPOSED]**; every line that is not [OK] cites an issue.
 
 ## What the person sees (part 2)

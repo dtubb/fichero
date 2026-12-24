@@ -16,7 +16,7 @@
 > chose, with no case written for one language or script ("The readers offered follow the languages and scripts chosen").
 > The comparison's one flow, its measures and why it does not work today are `compute/training-and-evaluation.md`'s ("The
 > bake-off, end to end", "Evaluation: one scorer"); this file's Build order holds the steps that repair it (Stage 0),
-> because this milestone is where tier 4 of `build-order.md` builds the readers. Recipe, Step and Tool are the words of
+> because this milestone is where tier 4 of the build order (the GitHub Project's milestones; snapshot `milestones.txt`) builds the readers. Recipe, Step and Tool are the words of
 > `source/processing-model.md`.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and
 > contradicting the line. Every non-[OK] line cites an issue; "→ #N" names the issue filed for the line.
