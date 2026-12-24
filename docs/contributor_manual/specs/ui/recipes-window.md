@@ -533,12 +533,12 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
   before it starts; Use This, with Undo, only when a candidate passed the gate, the same press after Fine-tune… and
   after Distil… (the `training-window.switch.*` lines below still call it Switch… and Switch Back); and Show All
   Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
-- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; ruled by the owner
+- `recipes-window.teach.view-holds-the-long-parts` — **[PARTIAL]** (#5941, #6052; app; ruled by the owner
   2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in
   the editor: the list of corrected examples with links to where each is corrected, the trend over evaluations, the
   full table of the current model and every candidate on the same held-out examples, and the history of switches
   with Switch Back.
-  *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep.
+  *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep. **Built** (#7714): the Teach choice of a step's toolbar opens `RecipesTeachView` in the editor, with the trend and the step's measure; test `TeachViewTests`; **not built**: Show All Results, the list of corrected examples with links, the full table and the history of switches with Switch Back.
 - `recipes-window.teach.train-a-model-opens-here` — **[GAP]** (#5652, #6052; app) Project › Train › Train a Model…
   opens the Recipes window on the project's recipe, not Set Up; Set Up's train offers stay and open the step here.
   Today the item opens Set Up (pinned by ProjectTrainMenuTests). *Test (to write):* ProjectTrainMenuTests,
@@ -568,12 +568,12 @@ The tree, the truth and the trend (Fichero Server):
 
 A step in the Teach tab and the Teach view (app):
 
-- `training-window.stage.truth-listed-with-links` — **[GAP]** (#5404, #5941; app) the step's Teach view lists its
+- `training-window.stage.truth-listed-with-links` — **[PARTIAL]** (#5404, #5941; app) the step's Teach view lists its
   ground truth: the count in the step's unit, held out, new since the last training, and each example with its picture
   or text, its editor and date, and train or held out; a click opens the example on the surface where it is corrected;
   non-editors' answers are one line beneath, "kept, not ground truth", with their count. Test:
-  `TrainingStagePaneTests.swift::aTruthRowOpensItsLineInTheReader`.
-- `training-window.stage.measure-fits-the-stage` — **[GAP]** (#5441; app) the measure shown is the one the step's
+  `TrainingStagePaneTests.swift::aTruthRowOpensItsLineInTheReader`. **Built** (#7714): the count in lines and pages by the editors and the others' one line, "kept, not ground truth" (`TeachViewTests.theTruthIsTheEditorsOnlyAndTheOthersAreOneLineBeneath`); **not built**: the list of examples with their links, held out and new since the last training (the tree read gives counts only).
+- `training-window.stage.measure-fits-the-stage` — **[PARTIAL]** (#5441; app) the measure shown is the one the step's
   contract declares, by Fichero Server's scorer for it (`training.eval.one-scorer`, `training.eval.wer-beside-cer`,
   `training.eval.layout-overlap`, `training.eval.lines-found`, `training.eval.names-precision-recall`,
   `training.eval.boundaries`, `training.eval.fields-exact-and-cer`): one figure with its range
@@ -581,10 +581,10 @@ A step in the Teach tab and the Teach view (app):
   rests on and whether that is enough (rules 2 and 4 of "How a score is shown"; #8124), and a sentence, never a
   dash, when the step has too few corrected examples to score (rule 8). A rate that is not an error is never shown as one
   (`measure.rates-are-not-errors`). Test:
-  `TrainingStagePaneTests.swift::aSegmenterShowsOverlapAndAReaderShowsCharacterAndWordError`.
-- `training-window.stage.trend` — **[GAP]** (#5441; app) the measure's trend is a line of the step's evaluations with
+  `TrainingStagePaneTests.swift::aSegmenterShowsOverlapAndAReaderShowsCharacterAndWordError`. **Built** (#7714): the contract's measure of the latest kept evaluation with its range, examples and date, and a sentence when there is none (`TeachViewTests.theMeasureIsTheContractsWithItsRangeAndWhatItRestsOn`); **not built**: the scorer per kind other than the engine's error per step, and the plain-words sufficiency of rule 4.
+- `training-window.stage.trend` — **[PARTIAL]** (#5441; app) the measure's trend is a line of the step's evaluations with
   a mark at each switch; hovering a point names its model, date, examples and range; a new held-out set starts a new
-  line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`.
+  line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`. **Built** (#7714): a chart line per held-out set with the reason a new line began, a hover naming model, date, examples and range, and the switches listed beneath (`TeachViewTests.theTrendKeepsWhereTheModelChangedAndWhyANewLineBegan`); **not built**: the mark drawn on the chart at each switch.
 - `training-window.stage.teacher-and-students` — **[GAP]** (#4951, #5941; app) one table shows the step's current
   model and each candidate on the same held-out ground truth, headed by the one sentence of the result (rule 1 of
   "How a score is shown"; #8124): score and range in words (rule 2), difference from the current model,
