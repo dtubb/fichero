@@ -6530,12 +6530,18 @@ Running at once:
   shared file, a step whose files cannot be read, a merge conflict or a red guard restarts it on the new tip (#8487).
   Expected (#8425, 2026-12-23; train-20261223-093018 was cancelled 2954 s in with "the tip moved" when train-20261223-094941 landed
   in the other area, 49 min of checks thrown away): a running train whose steps' files the landing did not touch keeps its
-  rungs and goes on, and is not cancelled. A landing that touches a file one of its steps changed still cancels it, as
-  built before. Built (#8425): `fichero-builder/fichero_builder/area_trains.py` `rebase` keeps the train when the landing's
+  rungs and goes on, and is not cancelled. Built (#8425): `fichero-builder/fichero_builder/area_trains.py` `rebase` keeps the train when the landing's
   files (`changed_files` of the landed candidate) and the train's own step files (`changed_files` of each step head) are
   disjoint, journal row `train-kept`; with no file lists the cancel is kept. Tests: `fichero-builder/tests/test_train_queue.py::test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs`,
-  `::test_a_landing_that_touches_a_step_file_still_cancels_the_running_train`. Not yet: the kept train does not re-merge
-  onto the new tip mid-run; it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
+  `::test_a_landing_that_touches_a_step_file_still_cancels_the_running_train`.
+  Expected (#8567, 2026-12-24; train-20261224-101038 was cancelled 2060 s in with "the tip moved" when train-20261224-112731 landed in the
+  other area, every rung but the Swift tests green): a landing that touches a step's file no longer cancels the running train. The train
+  merges onto the new tip. On a clean merge it keeps its green rungs whose inputs the landing did not reach, and reruns only the rungs
+  the landed files can reach, by the reach the train already computes. A merge conflict, or a red guard on the merge, still restarts it.
+  A train is never cancelled more than once for "the tip moved". Test (to add): an overlapping landing keeps the unreached rungs and
+  reruns the reached ones. Not yet built: `rebase` still cancels on a shared file, and the kept train does not re-merge onto the
+  new tip mid-run; it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
+  Spec-change: a landing that touches a step's file keeps the running train: it merges onto the new tip and keeps its green rungs the landing did not reach, rerunning only the rungs the landed files can reach; a merge conflict or a red guard on the merge still restarts it. Ruled by the manager 2026-12-24 (builder-trains train-survives-8567; technical builder spec, no owner decision needed). The ruling's text, as printed in the brief, ends at "an overlappi" and is not reconstructed here.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
   Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (Swift, engine,
   builder) may go straight to a build step, so a red in one area does not hold the others; the "Not yet" condition
