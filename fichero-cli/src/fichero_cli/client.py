@@ -758,6 +758,14 @@ class FicheroClient:
                     f"{method} {path} failed after retrying a dropped "
                     f"keep-alive connection: {retry_exc}"
                 ) from retry_exc
+        except httpx.TimeoutException as exc:
+            if method.upper() == "GET":
+                raise FicheroError(f"{method} {path} failed: {exc}") from exc
+            # The engine may have taken the request before the wait ran out (#8505): never send it again blind.
+            raise FicheroError(
+                f"{method} {path} failed: {exc}. The engine may have accepted it and be working on it; "
+                "look in Activity for the run before sending it again."
+            ) from exc
         except httpx.HTTPError as exc:
             raise FicheroError(f"{method} {path} failed: {exc}") from exc
 
