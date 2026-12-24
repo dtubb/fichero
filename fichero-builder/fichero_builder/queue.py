@@ -4446,18 +4446,18 @@ def _safe(fn, *a):
     return r
 
 
-def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out) -> bool:
-    """A step a train cleared lands wherever its lane's cursor stands (2026-12-11: four stayed `done` once the cursor had moved past,
-    and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
-    handles and chains, and keeps the lane's session record (feed, session_steps, sent_misses): they belong to the step the cursor really stands on."""
+def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out, cursor_ctx: tuple | None = None) -> bool:
+    """A step a train cleared lands wherever its lane's cursor stands: one tick_lane pass with the cursor on it (own empty handles and chains, the lane's session record kept), then the cursor back."""
     busy = False
-    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
+    for key in [x["step"] for i, x in enumerate(lane["steps"]) if (cursor_ctx or i != lane["cursor"]) and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
         cur = next((x for x in load() if x["id"] == lane["id"]), None)
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
             continue
-        old = cur["cursor"]
-        mine = {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
+        if cur["cursor"] == names.index(key):  # #8279: the cursor's own step lands as tick_lane always lands it (session, moves-on, verify-all), once its train's earlier steps have
+            busy = (not train_waits(cur, cur["steps"][cur["cursor"]]) and tick_lane(cur, procs, cursor_ctx[0], workers_n, push, out, cursor_ctx[1])) or busy
+            continue
+        old, mine = cur["cursor"], {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
         cur["cursor"] = names.index(key)
         snapshot(cur)
         try:
@@ -4466,8 +4466,7 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
             back = next(x for x in load() if x["id"] == lane["id"])
             snapshot(back)
             back.pop("sent_misses", None)
-            back.update(mine)
-            back["cursor"] = old
+            back.update(mine, cursor=old)
             store(back)
     return busy
 
@@ -4553,6 +4552,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 continue
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
+    busy = lane_priority.land_cleared_passes(load, lambda: lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up), lambda lane: _safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, (handles, chains))) or busy  # #8279: land only, never manage or tick_lane again
     _mark("alerts")
     _safe(idle_alert, chains)
     _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))

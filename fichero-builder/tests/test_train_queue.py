@@ -2494,6 +2494,23 @@ def test_a_failed_merge_check_restarts_the_train_that_ran_on(world):
     assert set(states().values()) == {"landed"}
 
 
+def test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs(world):
+    """local.train.areas-run-at-once (#8425): the running train is kept, its one run (the rungs it found green) is not repeated; only the merge is checked."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]})
+    kept = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-kept"]
+    assert len(kept) == 1 and "no file" in kept[0]["detail"], "the landing names the train it leaves running"
+    assert cancelled == [] and t.trains.count(["l2/2"]) == 1, "no second run: the green rungs stand"
+    assert checks == [["h1", "h2"]], "only the merge check runs over the new tip"
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_landing_that_touches_a_step_file_still_cancels_the_running_train(world):
+    """local.train.areas-run-at-once (#8425): a shared file cancels the running train as before, and its step boards again."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.py", "shared.py"], "h2": ["shared.py"]})
+    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"], "the shared file cancels it"
+    assert t.trains.count(["l2/2"]) == 2 and checks == [] and set(states().values()) == {"landed"}
+
+
 def test_the_merge_check_runs_only_the_guards_on_the_merge():
     ran = []
     def merge(heads):
@@ -2841,3 +2858,55 @@ def test_a_due_train_starts_before_the_serial_lane_sweep_and_only_once(world, mo
     queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
     assert order[0] == ("train", ["l1/1"]) and ("slow lane", "l2") in order, order
     assert [x for x in order if x[0] == "train"] == [("train", ["l1/1"])], "exactly one train"
+
+
+def test_every_cleared_step_of_a_train_lands_in_one_tick_whatever_the_lane_order(world):
+    """#8279: lanes are visited in their own order, so a cleared step whose earlier train step is in a later lane waited one tick (30 s) per
+    step. The tick goes on over the lanes while cleared steps land: all of them land in the train's order in the one tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):  # the first lane holds the train's last step
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    lands = []
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert lands == ["l3/3", "l2/2", "l1/1"]
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_the_extra_cleared_step_passes_run_no_lane_work_but_the_landing(world, monkeypatch):
+    """#8279: a second pass over the lanes lands cleared steps only: `tick_lane` (a worker start, a state move) runs once per lane per tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    calls = []
+    real = queue.tick_lane
+    monkeypatch.setattr(queue, "tick_lane", lambda lane, *a, **k: calls.append((lane["id"], k.get("off_cursor", False))) or real(lane, *a, **k))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    plain = [c[0] for c in calls if not c[1]]
+    assert all(plain.count(x) <= 2 for x in ("l1", "l2", "l3")), "the main pass, plus the landing of a cleared cursor step"
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_a_cleared_cursor_step_landed_by_an_extra_pass_still_writes_verify_all_and_moves_on(world, monkeypatch):
+    """#8279: the extra pass lands a cleared cursor step as tick_lane always does: end_session, the moves-on row, and verify-all for a milestone's last step."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos, product=True)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    ended, moved = [], []
+    monkeypatch.setattr(queue, "end_session", lambda lane, s, *a, **k: ended.append(lane["id"]))
+    monkeypatch.setattr(queue, "moved_on", lambda lane, step: moved.append(lane["id"]))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+    assert sorted(ended) == sorted(moved) == ["l1", "l2", "l3"]
+    assert (journal.STATE / queue.VERIFY_PENDING).exists()
