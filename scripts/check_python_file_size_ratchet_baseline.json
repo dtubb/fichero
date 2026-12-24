@@ -2,11 +2,11 @@
   "over-line": {
     "fichero-builder/fichero_builder/check_tool.py": 5575,
     "fichero-builder/fichero_builder/console.py": 1597,
-    "fichero-builder/fichero_builder/queue.py":     6840,
+    "fichero-builder/fichero_builder/queue.py": 6840,
     "fichero-builder/fichero_builder/train.py": 1697,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2502,
-    "fichero-server/src/fichero_server/api/main.py": 3315,
+    "fichero-server/src/fichero_server/api/main.py": 3290,
     "fichero-server/src/fichero_server/api/routes/auth/accounts.py": 1598,
     "fichero-server/src/fichero_server/api/routes/claim/claims.py": 1671,
     "fichero-server/src/fichero_server/api/routes/claim/curation.py": 1564,
@@ -27,7 +27,7 @@
     "fichero-server/src/fichero_server/api/routes/system/recipes.py": 3469,
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
-    "fichero-server/src/fichero_server/db/__init__.py": 9258,
+    "fichero-server/src/fichero_server/db/__init__.py": 9226,
     "fichero-server/src/fichero_server/db/app.py": 2590,
     "fichero-server/src/fichero_server/db/embeddings.py": 2086,
     "fichero-server/src/fichero_server/db/migrations/runner.py": 1684,
@@ -54,7 +54,7 @@
     "fichero-server/src/fichero_server/workflows/tools/vision_base.py": 6331
   },
   "init-logic": {
-    "fichero-server/src/fichero_server/db/__init__.py": 9258,
+    "fichero-server/src/fichero_server/db/__init__.py": 9226,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
     "fichero-server/src/fichero_server/llm/__init__.py": 5050,
     "fichero-server/src/fichero_server/models/__init__.py": 3182,

@@ -354,6 +354,18 @@ One table, so a budget always names its scenario. The engine scenarios extend th
 - Depends on: 1.1, 3.1
 - Size: M
 
+## What the person sees
+
+- **Where it opens:** nothing new opens. The work is felt in the main window: the sidebar, the document pane and the
+  PDF and image viewers answer without a pause, and a pinch or a loupe move on a page stays smooth.
+- **Empty:** a project with no pages shows its usual empty pane; no placeholder is added for speed.
+- **Loading:** a pane that waits on the engine shows its own inline placeholder and fills as the answer arrives; a
+  source file asked for by several panes at once is fetched once.
+- **Error:** a failed fetch shows the surface's existing error text; a slow request never turns into a blank pane.
+- **Acceptance:** on a library of 5,000 pages, pinching a PDF page with its OCR boxes shown rebuilds the boxes once
+  per scale, not once per frame (`fichero/Tests/Unit/general/Views/Preview/PDFRebuildMemoTests.swift`), and four panes
+  asking for one source file make one request (`fichero/Tests/Unit/general/Services/StorageServiceTests.swift`).
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
