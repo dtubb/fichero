@@ -3250,7 +3250,12 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   row per run: provider `codex`, plan `chatgpt`, `usd` 0, `calls` and `seconds`. `[review].second = "<role>"` (default off) runs a
   second independent review by that role over the same prompt; the output shows both side by side, marks a disagreement, and the group
   is READY only when both are. Codex's login is read from CODEX_HOME (default `~/.codex` of the loop's user): with none the role is a
-  Question for a person, never a fallback, and no credential is copied or created. Built: review roles. A builder role on codex runs through `cli_worker` (#8216) as
+  Question for a person, never a fallback, and no credential is copied or created. Exception (#8216): when `[review].rotation` names
+  more than one role, the up-front login check is skipped, a role that fails (no login, a timeout, no verdict line) is a failed run,
+  and its group passes to the next role in the rotation, never to none; a one-role rotation (the default `["reviewer"]`) keeps the
+  Question. An `antigravity` review role runs `agy --print … --sandbox` read-only from an argument list, with the four-key
+  environment allowlist, and writes one `cost` row (provider `antigravity`, plan `subscription`). Built: review roles, the rotation
+  and the Antigravity review; the five rotation tests are in `test_codex_provider.py`. A builder role on codex runs through `cli_worker` (#8216) as
   `codex exec --sandbox workspace-write` in the lane's worktree, once the adapter is admitted (`cli_worker.admitted_kind`); `queue.worker_kind`
   does not refuse it. Tests:
   `fichero-builder/tests/test_codex_provider.py`.
