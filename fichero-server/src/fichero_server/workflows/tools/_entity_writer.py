@@ -2278,9 +2278,7 @@ def save_claim(
     source_char_start: Optional[int] = None,
     source_char_end: Optional[int] = None,
     source_anchor: Optional[SourceAnchor] = None,
-    # `etp.statement.evidence-anchors-are-ordered` (#7939): one anchor per line, in reading order.
-    evidence_anchors: Optional[list[SourceAnchor]] = None,
-    component_anchors: Optional[dict[str, list[SourceAnchor]]] = None,
+    evidence_anchors: Optional[list[SourceAnchor]] = None, component_anchors: Optional[dict[str, list[SourceAnchor]]] = None,
     time_start: Optional[str] = None,
     time_end: Optional[str] = None,
     time_precision: Optional[str] = None,
@@ -2576,8 +2574,7 @@ def save_claim(
         source_char_start=source_char_start,
         source_char_end=source_char_end,
         source_anchor=source_anchor,
-        evidence_anchors=evidence_anchors or [],
-        component_anchors=component_anchors or {},
+        evidence_anchors=evidence_anchors or [], component_anchors=component_anchors or {},
         time_start=time_start,
         time_end=time_end,
         time_precision=time_precision,
@@ -2602,9 +2599,7 @@ def save_claim(
         predicate_verb_en=predicate_verb_en,
         object_phrase_en=object_phrase_en,
         claim_text_en=claim_text_en,
-        # Provider attribution (#1113) — which LLM (and any heuristic
-        # post-processing) produced this claim. Surface in the inspector
-        # so users can audit per-model claim quality.
+        # Provider attribution (#1113): which LLM (and any heuristic post-processing) produced this claim, for the inspector.
         provider=provider,
         model=model,
         # #4869: this is the extraction pipeline writing the claim, never a

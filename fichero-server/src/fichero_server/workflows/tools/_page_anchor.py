@@ -5,6 +5,9 @@ from __future__ import annotations
 import difflib
 import re as _re
 import unicodedata
+from typing import Any
+
+from fichero_server.models.anchors import SourceAnchor
 
 # Fuzzy verbatim anchoring (#4494 follow-up). A model's supporting quote is
 # often a light paraphrase of the page — a dropped "Also", a "Those" the model
@@ -74,3 +77,39 @@ def _fuzzy_anchor(
     if span_words > max_span_ratio * len(quote_norm):
         return None
     return page_words[first_page_word][0], page_words[last_page_word][1]
+
+
+def line_anchors(lines: list[Any], document_id: str, start: int, end: int) -> list[SourceAnchor]:
+    """A span `[start, end)` of a page text as one anchor per tied line it covers, in the lines' order
+    (`etp.statement.evidence-anchors-are-ordered`): a name broken over a line end is two anchors."""
+    from fichero_server.checking.tie_text import lines_under
+
+    return [SourceAnchor(document_id=document_id, segment_id=line.segment_id,
+                         representation_id=line.representation_id,
+                         char_start=max(start, line.start) - line.start,
+                         char_end=min(end, line.end) - line.start)
+            for line in lines_under(lines, start, end)]
+
+
+def _ordered_evidence(
+    lines: list[Any], document_id: str, page_text: str, clause: tuple[int, int], item: dict[str, Any],
+) -> tuple[list[SourceAnchor], dict[str, list[SourceAnchor]]]:
+    """A statement's ordered evidence and each component's anchors (`etp.statement.evidence-anchors-are-ordered`).
+
+    A component (the subject, verb and object as the model gave them) is anchored when its words occur exactly
+    once inside the clause's span; the evidence is the components' anchors and the clause's own, each place
+    once, by line in reading order and then by start."""
+    start, end = clause
+    components: dict[str, list[SourceAnchor]] = {}
+    for key, words in (("subject", item.get("name")), ("verb", item.get("verb")), ("object", item.get("object"))):
+        words = str(words or "").strip()
+        places = _exact_places(page_text[start:end], words) if words else []
+        if len(places) == 1:
+            on_lines = line_anchors(lines, document_id, start + places[0][0], start + places[0][1])
+            if on_lines:
+                components[key] = on_lines
+    order = {line.segment_id: index for index, line in enumerate(lines)}
+    by_place: dict[tuple[Any, ...], SourceAnchor] = {}
+    for anchor in [*line_anchors(lines, document_id, start, end), *(a for c in components.values() for a in c)]:
+        by_place.setdefault((order[anchor.segment_id], anchor.char_start, anchor.char_end), anchor)
+    return [by_place[key] for key in sorted(by_place)], components
