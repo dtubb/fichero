@@ -1895,7 +1895,10 @@ def test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_
     old, hung = queue.FIRST_TID[0], queue.TRAIN_THREAD[0]
     assert queue.train_overdue() == [], "inside its limit the train runs on"
     clock.t += 75 * 60 + queue.TRAIN_GRACE_S + 1
+    size_was = queue.TRAIN_STARTED[old][3]
     assert queue.train_overdue() == [old] and queue.train_overdue() == [], "timed out once"
+    assert queue.TRAIN_SIZE[0] == max(1, size_was // 2) and queue.RECENT[-1] == "timeout", "#8309: the timed-out train halves the next size"
+    assert json.loads((journal.STATE / "train-memory.json").read_text())["size"] == queue.TRAIN_SIZE[0], "and it is kept"
     row = next(r for r in journal.read() if r["event"] == "train" and r.get("result") == "timeout")
     assert row["id"] == old and "release.wait" in row["stack"] and len(alerts) == 1
     assert old not in queue._live_train_ids()

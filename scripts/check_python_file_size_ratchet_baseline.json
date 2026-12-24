@@ -2,7 +2,7 @@
   "over-line": {
     "fichero-builder/fichero_builder/check_tool.py": 5575,
     "fichero-builder/fichero_builder/console.py": 1597,
-    "fichero-builder/fichero_builder/queue.py":     6844,
+    "fichero-builder/fichero_builder/queue.py":     6843,
     "fichero-builder/fichero_builder/train.py": 1697,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2502,

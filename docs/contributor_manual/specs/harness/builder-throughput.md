@@ -227,7 +227,7 @@ and a new file for the rollback. Serves: reliable.
   `fichero-builder/tests/test_train_queue.py::test_size_min_unset_is_no_floor_the_size_halves_down_to_one`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_a_red_train_does_not_halve_the_next_ones_size`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit`,
-  `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast. The
+  `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast. Built (#8309): a train the loop timed out halves the memory through the same `train_size.remember`, the floor applying. The
   same file holds `local.train.start`'s test that a due train starts before the lane sweep (#8557), which reads no size. Its cleared-step landing tests belong to `local.train.cleared-steps-land-off-cursor`.
 - `local.check.cited-issue-must-exist` [GAP] (#7817) — `do_check` asks `gh issue view` for each issue number the range
   cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
