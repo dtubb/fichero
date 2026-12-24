@@ -365,10 +365,43 @@ def test_a_commit_that_is_already_in_origin_is_no_lanes_but_one_in_neither_origi
         assert [c for _k, c in work.foreign_commits(str(r), base, head, [("nsa/1", nsa)], landed)] == [], name
         assert [c.split(" ", 1)[1] for _k, c in work.foreign_commits(str(r), base, head, [("nsa/1", nsa)])] == ["feat: probe.py"], "without origin it is matched"
     g("checkout", "-qb", "carrier", base)
-    commit("probe.py"), commit("nsa.py")  # a commit in neither origin nor this lane
+    commit("probe.py"), commit("nsa.py"), commit("carrier.py")  # a commit in neither origin nor this lane, beside its own (#8564: a copy goes on)
     carrier = g("rev-parse", "HEAD")
     hits = work.foreign_commits(str(r), base, carrier, [("nsa/1", nsa)], landed)
     assert [(k, c.split(" ", 1)[1]) for k, c in hits] == [("nsa/1", "feat: nsa.py")]
+
+
+def test_two_lanes_holding_the_same_commits_let_the_newer_copy_go_on_and_tell_the_older_to_drop(tmp_path):
+    """#8564: one piece of work was on two writer lanes, an older head and a newer rebase (range-diff all "="); each was refused for
+    the other's commits, so neither could move. The newer copy matches nothing; the older is refused once, told to drop this step."""
+    import os
+    import subprocess as sp
+
+    from fichero_builder import work
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a, at="1700000000"):
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"{at} +0000", "GIT_AUTHOR_DATE": "1700000000 +0000"}
+        return sp.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True, env=env).stdout.strip()
+    (r / "base.txt").write_text("0\n")
+    g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "older", base)
+    for n in ("sheet", "read"):
+        (r / f"{n}.py").write_text(n), g("add", "."), g("commit", "-qm", f"feat(app): {n}")
+    older = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "newer", base)
+    for c in g("rev-list", "--reverse", f"{base}..{older}").split():
+        g("cherry-pick", c, at="1700009000")  # the rebase: new shas, the same patches, later
+    newer = g("rev-parse", "HEAD")
+    assert newer != older
+    assert work.foreign_commits(str(r), base, newer, [("bugs/read-1", older)]) == [], "the newer copy goes on"
+    hits = work.foreign_commits(str(r), base, older, [("app/batch-3", newer)])
+    assert len(hits) == 2 and all("app/batch-3" in k and "drop this step" in k for k, _c in hits), hits
+    g("checkout", "-qb", "more", newer)
+    (r / "own.py").write_text("own"), g("add", "."), g("commit", "-qm", "feat(app): own", at="1700009900")
+    assert len(work.foreign_commits(str(r), base, g("rev-parse", "HEAD"), [("bugs/read-1", older)])) == 2, "a superset is no copy: still refused"
 
 
 @pytest.mark.parametrize("merged", [True, False])

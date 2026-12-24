@@ -1961,9 +1961,9 @@ def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: st
         elif action == "park":
             _park(lane, s, "parked from the console")
         elif action == "drop":  # #6589: a parked step that is superseded, or a queued one that never started, leaves the lane; its record is this row
-            if not why.strip():
-                return "drop needs --text: why the step is no longer wanted"
+            if not why.strip(): return "drop needs --text: why the step is no longer wanted"  # noqa: E701
             lane["steps"].remove(s)
+            lane["set_aside"] = s.get("head") or lane.get("set_aside", "")  # #8564: the intake never takes this head again (the writer's tree still holds it)
             journal.append("queue", lane=lane_id, step=step, state="dropped", detail=f"{why.strip()[:300]} (head {str(s.get('head', ''))[:10]})")
         else:
             s["state"], s["why"], s["entered_at"] = "queued", "", _now()
@@ -5140,7 +5140,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 out(m)
         for x in filter(_ours, load()):  # dev-workflows.run.loop-external-intake: an external lane past its thresholds is taken as if done ran
             cur = x["steps"][x["cursor"]]["state"] if x["cursor"] < len(x["steps"]) else "landed"
-            if x.get("kind") == "external" and not x.get("hold") and cur in ("queued", "landed") and (sha := procs.intake(x)):
+            if x.get("kind") == "external" and not x.get("hold") and cur in ("queued", "landed") and (sha := procs.intake(x)) and sha not in {x.get("set_aside"), *(st.get("head") for st in x["steps"] if st["state"] == "parked")}:  # #8564: never a set-aside head
                 why = done(x["id"], sha)
                 out(f"{x['id']}: intake at {sha[:9]}" + (f" refused: {why}" if why else ""))
         seen = journal.path().stat().st_size if journal.path().exists() else 0

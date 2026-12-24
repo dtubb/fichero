@@ -345,7 +345,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   report of `local.throughput.before-after-report` prints, for each guard and each review lens, the reds that reached
   a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
   classes. Test: owed, in `fichero-builder/tests/test_loop.py` (round 3 is not sent with the key at 2; the lane's
-  next step starts in the same tick).
+  next step starts in the same tick). Still owed: #8564 added only an intake test to that file.
 
 ### Phase 4. Take out what does not pay
 
