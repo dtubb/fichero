@@ -104,6 +104,9 @@ FICHERO_DOES_IT: dict[str, tuple[dict[str, str], tuple[str, ...]]] = {
     "leave-out": ({"builtin": "leave-out-rules"},
                   ("Fichero's rules mark what is not writing as left out before Read: specks, anything off the page, "
                    "damage that only looks like ink; on this Mac, free, and nothing is deleted",)),
+    "check-the-script": ({"builtin": "script-sanity"},
+                         ("Fichero's rules flag the characters a reader drifted out of the page's script, on this Mac, "
+                          "free; nothing is corrected",)),
     "work-out-dates": ({"builtin": "date-rules"},
                        ("Fichero's date rules read the dates the names step found, on this Mac, free",)),
 }
