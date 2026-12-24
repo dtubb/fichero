@@ -4097,7 +4097,7 @@ Setup
 - `source.recipe.loove-tokenizer-only` — **[GAP]** (#4948) LOOVE tokenizer coverage filters and
   ranks only language and vision-language models; Kraken and Tesseract are judged on their
   character-set coverage; a measurement on the project's pages outranks both.
-  *Audit (2026-12-24): produce, cache and serve run end to end through `GET /api/model-comparison/language-fit`
+  *Built 2026-12-24 (audit): produce, cache and serve run end to end through `GET /api/model-comparison/language-fit`
   (published coverage fetched once, written as JSON in the coverage directory, served from the file
   after; a miss is `unknown`, never a guess), pinned by
   `fichero-server/tests/unit/api/test_language_fit_route_end_to_end.py`. The route was `async def` around a
