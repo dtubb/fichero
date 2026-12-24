@@ -3762,7 +3762,6 @@ def test_a_rewrite_of_the_cursor_piece_re_takes_it_in_every_state_never_the_boun
 def test_a_rewrite_that_re_takes_the_cursor_piece_drops_what_its_train_and_retry_said_of_the_old_head(state, tmp_path, cursor_state):
     """#8553 review #8: stack re-took the cursor piece without done's new-head reset, so a piece a train had cleared kept
     `train_cleared` and its unchecked rewrite landed on the next tick. Both re-take paths share `pieces.fresh_head`."""
-    from fichero_builder import pieces
     wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
     assert all(queue.done("ext", h) == "" for h in heads[1:])
     lanes = queue.load()
