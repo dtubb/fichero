@@ -204,8 +204,10 @@ filters Activity by `model:`.
   open. Picking a provider's row shows that provider's page in the detail pane. In Usable now the groups are where each card
   was found. *Built:* `ModelsTreeView` and `ModelsProviderTree` (the groups, the totals, the per-row memory of closed groups).
   *Also built:* the Account, Using now and Last failed lines are the Inspector's (`ModelsWindowModel.inspectorLines`), and a
-  row's button is in its context menu (`ModelsTreeView`).
-  *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderTreeTests.swift`.
+  row's button is in its context menu (`ModelsTreeView`). The row button keeps the link style on macOS and is borderless on
+  iOS, where `.link` does not exist (#8549: the iOS build failed on it).
+  *Tests:* `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsProviderTreeTests.swift`,
+  `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsTreeViewIOSStyleTests.swift`.
 - `models.window.places-in-order` — **[PARTIAL]** (#6588; app; owner 2026-12-09) the sidebar is grouped by where a model
   runs (`models.window.providers-and-models-in-the-sidebar`), and each of those sections opens with its place's row: Local
   with every local model, Shared Fichero Projects with every shared model and then each other Mac sharing its Fichero
