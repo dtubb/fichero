@@ -135,7 +135,10 @@ def test_place_moves_an_unplaced_issue(state, monkeypatch):
 def test_add_lane_picks_spec_1_without_a_builder_spec_and_burn_1_with_one(state, monkeypatch):
     specs = state / "docs/contributor_manual/specs"
     specs.mkdir(parents=True)
-    (specs / "build-order.md").write_text("| Milestone | Place | Spec | Builder format | GAP |\n|---|---|---|---|---|\n| old | x | ui/old.md | no | 1 |\n| new | x | ui/new.md | yes | 1 |\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): a milestone's spec is the one whose `> Milestone:` line names it.
+    (specs / "ui").mkdir()
+    (specs / "ui/old.md").write_text("# Old\n\n> Milestone: old\n\nprose, no tagged behaviour\n")
+    (specs / "ui/new.md").write_text("# New\n\n> Milestone: new\n\n- `new.thing.works` [GAP] (#1) it works.\n")
     (state / "harness.toml").write_text('[loop]\nonly = ["a", "b"]\nlanes = 2\n')
     added = []
     monkeypatch.setattr(queue, "load", lambda: [])

@@ -127,19 +127,20 @@ def test_list_issues_asks_gh_for_the_labels(tmp_path, monkeypatch):
 
 
 def test_no_name_takes_the_first_ordered_milestone_with_open_issues_and_its_spec(tmp_path, capsys):
-    """Rule 5 (issues-and-labels): `builder milestone` with no name reads specs/build-order.md: the first milestone under
-    `## In order` that still has open issues, and the spec that line names; no file is a refusal."""
+    """Rule 5 (issues-and-labels): `builder milestone` with no name reads specs/milestones.txt: the first milestone in build
+    order that still has open issues, and the spec whose `> Milestone:` line names it; no file is a refusal."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
     specs = tmp_path / "docs" / "contributor_manual" / "specs" / "h"
     specs.mkdir(parents=True)
     (specs / "m1.md").write_text(SPEC)
     (tmp_path / "harness.toml").write_text('[brief]\nrules = "Rule one."\n')
     gh = _fake_gh(tmp_path)
     rc = cli.main(["milestone", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
-    assert rc == 1 and "no build-order file" in capsys.readouterr().out
-    (specs.parent / "build-order.md").write_text("# Order\n\n## In order\n\n1. `m1` — first. Spec: h/m1.md\n")
+    assert rc == 1 and "no milestones file" in capsys.readouterr().out
+    (specs.parent / "milestones.txt").write_text("# the order\nm1\n")
     rc = cli.main(["milestone", "--repo-dir", str(tmp_path), "--out", str(tmp_path / "out"), "--base", "abc1234", "--gh", gh])
     out, _ = capsys.readouterr()
-    assert rc == 2 and "milestone m1 (first in build-order.md)" in out and "Step 1.1: #7 ->" in out
+    assert rc == 2 and "milestone m1 (first in milestones.txt)" in out and "Step 1.1: #7 ->" in out
 
 
 def _repo(tmp_path):
@@ -258,7 +259,8 @@ def test_the_where_list_names_only_what_the_step_its_behaviours_and_its_issues_n
 
 
 def test_the_queue_takes_the_first_ordered_milestone_no_lane_holds_with_its_step_briefs(tmp_path, monkeypatch):
-    """The real feed of `builder queue run`: build-order.md's `## In order`, skipping held milestones and lines with no spec."""
+    """The real feed of `builder queue run`: milestones.txt in build order, skipping held milestones and milestones with no spec."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
     from fichero_builder import journal, queue
 
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
@@ -266,7 +268,7 @@ def test_the_queue_takes_the_first_ordered_milestone_no_lane_holds_with_its_step
     specs.mkdir(parents=True)
     (specs / "m1.md").write_text(SPEC)
     (tmp_path / "harness.toml").write_text('[jail]\nworkroot = "/wr"\n[brief]\nrules = "Rule one."\n')
-    (specs.parent / "build-order.md").write_text("## In order\n\n1. `m0` — held. Spec: h/m1.md\n2. `no-spec` — none.\n3. `m1` — next. Spec: h/m1.md\n")
+    (specs.parent / "milestones.txt").write_text("m0\nno-spec\nm1\n")
     gh = _fake_gh(tmp_path)
     lane, worktree, steps = queue.next_in_order(tmp_path, {"m0"}, gh=gh)
     assert (lane, worktree) == ("m1", "/wr/wt-m1")
@@ -409,12 +411,13 @@ def test_a_missing_spec_is_refused_in_a_line(tmp_path, capsys):
 
 def test_a_milestone_brief_names_its_context_as_paths_and_stays_under_the_cap_with_a_long_spec(tmp_path, capsys):
     """local.builder.milestone-brief-names-context-by-path: a long spec is read by the worker, never pasted; the brief lists the spec,
-    the master plan, the architecture rules, the landed commits and the sibling steps."""
+    the milestone's place in the one plan, the architecture rules, the landed commits and the sibling steps."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
     gh = _thirty(tmp_path, 3)
     (tmp_path / "spec.md").write_text(SPEC + "\n## Design\n" + "\n".join(f"design line {i}" for i in range(400)) + "\n")
-    for d in ("docs/contributor_manual/roadmap", "docs/contributor_manual/architecture"):
+    for d in ("docs/contributor_manual/specs", "docs/contributor_manual/architecture"):
         (tmp_path / d).mkdir(parents=True)
-    (tmp_path / "docs/contributor_manual/roadmap/master-plan-2026-11-28.md").write_text("# plan\n")
+    (tmp_path / "docs/contributor_manual/specs/milestones.txt").write_text("m0\nm1\n")
     import subprocess
     for c in (["init", "-q"], ["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "feat: earlier piece (#4)"]):
         subprocess.run(["git", "-C", str(tmp_path), *c], check=True, capture_output=True)
@@ -424,7 +427,8 @@ def test_a_milestone_brief_names_its_context_as_paths_and_stays_under_the_cap_wi
     assert rc == 2 and "REFUSED" not in capsys.readouterr().out
     text = (tmp_path / "out" / "brief-step-1.1.txt").read_text()
     assert len(text.splitlines()) <= 120 and "design line 399" not in text
-    for want in ("spec.md: the milestone spec", "docs/contributor_manual/roadmap/master-plan-2026-11-28.md", "docs/contributor_manual/architecture/",
+    for want in ("spec.md: the milestone spec", "docs/contributor_manual/specs/milestones.txt: your milestone m1 is 2 of 2 in build order",
+                 "issue order in the GitHub Project", "docs/contributor_manual/architecture/",
                  "sibling step 1.2 ", "Context to read yourself"):
         assert want in text, want
 
@@ -464,7 +468,7 @@ def _queue_world(tmp_path, monkeypatch):
     specs.mkdir(parents=True)
     (specs / "m1.md").write_text(SPEC)
     (tmp_path / "harness.toml").write_text('[jail]\nworkroot = "/wr"\n[brief]\nrules = "Rule one."\n')
-    (specs.parent / "build-order.md").write_text("## In order\n\n1. `m1` — next. Spec: h/m1.md\n")
+    (specs.parent / "milestones.txt").write_text("m1\n")
     return queue
 
 

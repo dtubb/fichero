@@ -4847,7 +4847,7 @@ def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) ->
             p = roadmap.current(d, counts.get)
             PHASE.update(at=now, id=p["id"] if p else "", lanes=int(p.get("lanes") or 0) if p else 0,
                          lane_ids=tuple(p.get("lane_ids") or ()) if p else (), milestones=tuple(p.get("milestones") or ()) if p else (),
-                         rotate=tuple(d.get("rotate") or ()), why="")
+                         rotate=tuple(cfg.get("rotate") or d.get("rotate") or ()), why="")  # [loop].rotate in harness.toml
             if PHASE["id"] != was:  # one row a change of phase
                 journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
         except roadmap.Missing as e:
@@ -4873,7 +4873,7 @@ def _has_work(lane: dict | None) -> bool:
 
 
 def rotation(order: tuple, lanes: list[dict]) -> str:
-    """Owner 2026-11-28: one slot of the phase rotates through `roadmap.yaml`'s `rotate:` lanes (KG, canvas-organize, read-any-hand), so
+    """Owner 2026-11-28: one slot of the phase rotates through the plan's `rotate:` lanes (KG, canvas-organize, read-any-hand), so
     none is forgotten. A lane keeps the slot until it lands a step, runs out of steps, or blocks; then the next one with work takes it.
     The turn is kept in `<state>/rotation.json`; '' when none has work."""
     if not order:

@@ -192,16 +192,10 @@ Legend: a bare `#NEW` in prose is legend text, and `→ #NEW-S` too.
 - Tests: tests/test_d.py
 - Size: S
 """
-ORDER = """# Build order
-
-## In order
-
-1. `Builder` — the harness. Spec: harness/building-fichero-locally.md
-2. `other` — another. Spec: x/other.md
-
-## Parked
-
-- `old` — parked.
+ORDER = """# the milestones in build order (header comment)
+# parked: old
+Builder
+other
 """
 WRITTEN_BY = "Claude Test 1 using Claude Code using Fichero Builder"
 SPEC_REL = "docs/contributor_manual/specs/harness/widgets.md"
@@ -254,7 +248,7 @@ def _started(tmp_path, monkeypatch, spec=SPEC, report=REPORT):
 
     repo = _scratch_repo(tmp_path, monkeypatch)
     _git(repo, "init", "-q", "-b", "main")
-    for rel, text in ((SPEC_REL, spec), ("docs/contributor_manual/specs/build-order.md", ORDER)):
+    for rel, text in ((SPEC_REL, spec), ("docs/contributor_manual/specs/milestones.txt", ORDER)):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text)
     _git(repo, "add", ".")
@@ -287,10 +281,11 @@ def test_approve_files_the_issues_maps_every_tag_numbers_the_steps_and_commits_t
     assert "(→ #7000) — index" in spec and "`widgets.lookup.cheap` [GAP] → #7000" in spec and "[GAP] → #7001\n" in spec, "a bare tag is mapped by behaviour id"
     assert "(→ #7002)" in spec and "(→ #7003)" in spec and "`#NEW`" in spec and "`→ #NEW-S`" in spec, "the legend lines stay"
     assert "#### Step 1.1 — Fast lookup (#7000)" in spec and "#### Step 1.2 — Honest age (#9, #7001, #42)" in spec and "#### Step 2.1 — Folds (#7002)" in spec and "#### Step 2.2 — Ranks (#7003)" in spec
-    order = (wt / "docs/contributor_manual/specs/build-order.md").read_text()
-    assert order.index("`Builder`") < order.index("2. `widgets` — the widget store. Spec: harness/widgets.md") < order.index("3. `other`") and "## Parked\n\n- `old`" in order
+    order = (wt / "docs/contributor_manual/specs/milestones.txt").read_text()
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the review adds its milestone to milestones.txt.
+    assert order.endswith("Builder\nwidgets\nother\n") and "# parked: old" in order
     assert [c for c in _calls(log) if c[:2] == ["issue", "comment"]][0][2] == "42", "an existing issue that gained evidence is commented"
-    assert _git(wt, "diff", "--name-only", base, "HEAD").split() == ["docs/contributor_manual/specs/build-order.md", SPEC_REL]
+    assert _git(wt, "diff", "--name-only", base, "HEAD").split() == sorted(["docs/contributor_manual/specs/milestones.txt", SPEC_REL])
     body = _git(wt, "log", "-1", "--format=%B")
     assert body.rstrip().endswith("Written-By: " + WRITTEN_BY) and "Spec-change: owner 2026-11-21 a review incorporates itself" in body
     assert (tmp_path / "state" / "review-widgets-issue-list.txt").read_text().splitlines()[0] == "#7000 [widgets] Lookups scan every row: index the key"

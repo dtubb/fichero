@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Feature-flag release-default guardrail.
 
-Rule: work-in-progress feature flags must default off for release; see agents/ROADMAP.md.
+Rule: work-in-progress feature flags must default off for release; see AGENTS.md.
 
 Scans FeatureManager for AppStorage feature booleans that default ON directly or
 are set ON in release-default reset paths. KNOWN_VIOLATIONS is the current list
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FEATURE_MANAGER_FILES = sorted(
     (ROOT / "fichero" / "fichero" / "Models").glob("FeatureManager*.swift")
 )
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 # Signatures are opaque, so every entry names the flag it grandfathers. Without
 # that, a dead entry cannot be told from a live one by reading the file.

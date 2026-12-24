@@ -1,4 +1,4 @@
 {
-  "_doc": "Pages built as public URLs but not linked from mkdocs nav. Public on purpose. Adding an entry is a decision to publish; see agents/ROADMAP.md.",
+  "_doc": "Pages built as public URLs but not linked from mkdocs nav. Public on purpose. Adding an entry is a decision to publish; see AGENTS.md.",
   "unlinked_public_pages": []
 }
