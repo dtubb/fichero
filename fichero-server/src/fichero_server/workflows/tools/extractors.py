@@ -2208,16 +2208,44 @@ def line_anchor(lines: list[Any], document_id: str, start: int, end: int) -> Sou
     """A span `[start, end)` of a page text, on the line it starts on (`lines` from `tie_text.line_spans`
     over the same text): the segment, the reading the tie gave it, and the span within that reading. None
     when the span is on no tied line."""
+    on_lines = line_anchors(lines, document_id, start, end)
+    return on_lines[0] if on_lines else None
+
+
+def line_anchors(lines: list[Any], document_id: str, start: int, end: int) -> list[SourceAnchor]:
+    """A span `[start, end)` of a page text as one anchor per tied line it covers, in the lines' order
+    (`etp.statement.evidence-anchors-are-ordered`): a name broken over a line end is two anchors."""
     from fichero_server.checking.tie_text import lines_under
 
-    under = lines_under(lines, start, end)
-    if not under:
-        return None
-    first = under[0]
-    return SourceAnchor(document_id=document_id, segment_id=first.segment_id,
-                        representation_id=first.representation_id,
-                        char_start=max(start, first.start) - first.start,
-                        char_end=min(end, first.end) - first.start)
+    return [SourceAnchor(document_id=document_id, segment_id=line.segment_id,
+                         representation_id=line.representation_id,
+                         char_start=max(start, line.start) - line.start,
+                         char_end=min(end, line.end) - line.start)
+            for line in lines_under(lines, start, end)]
+
+
+def _ordered_evidence(
+    lines: list[Any], document_id: str, page_text: str, clause: tuple[int, int], item: dict[str, Any],
+) -> tuple[list[SourceAnchor], dict[str, list[SourceAnchor]]]:
+    """A statement's ordered evidence and each component's anchors (`etp.statement.evidence-anchors-are-ordered`).
+
+    A component (the subject, verb and object as the model gave them) is anchored when its words occur exactly
+    once inside the clause's span; the evidence is the components' anchors and the clause's own, each place
+    once, by line in reading order and then by start."""
+    start, end = clause
+    components: dict[str, list[SourceAnchor]] = {}
+    for key, words in (("subject", item.get("name")), ("verb", item.get("verb")), ("object", item.get("object"))):
+        words = str(words or "").strip()
+        places = _exact_places(page_text[start:end], words) if words else []
+        if len(places) == 1:
+            on_lines = line_anchors(lines, document_id, start + places[0][0], start + places[0][1])
+            if on_lines:
+                components[key] = on_lines
+    order = {line.segment_id: index for index, line in enumerate(lines)}
+    places: dict[tuple[Any, ...], SourceAnchor] = {}
+    for anchor in [*line_anchors(lines, document_id, start, end), *(a for c in components.values() for a in c)]:
+        places.setdefault((order[anchor.segment_id], anchor.char_start, anchor.char_end), anchor)
+    return [places[key] for key in sorted(places)], components
 
 
 def _on_line(anchor: SourceAnchor | None, on_line: SourceAnchor | None) -> SourceAnchor | None:
@@ -3080,6 +3108,8 @@ def _write_kg_rows(
         # only speaker (`quote_kw`): none is guessed from the excerpt.
         quote = None
         quote_kw: dict[str, Any] = {}
+        evidence_anchors: list[SourceAnchor] = []
+        component_anchors: dict[str, list[SourceAnchor]] = {}
         if section.get("anchor_on_quoted_words"):
             quote = _anchor_quotation(db, item, container_id, page_excerpt, grounding_text)
             from fichero_server.models.knowledge import QuotationKind
@@ -3104,6 +3134,8 @@ def _write_kg_rows(
             # (`source.extract.statements-on-segments`, #4932): the same tie seam the quotation uses.
             source_anchor = _on_line(source_anchor,
                                      line_anchor(page_lines(), container_id, char_start, char_end))
+            evidence_anchors, component_anchors = _ordered_evidence(
+                page_lines(), container_id, page_text, (char_start, char_end), item)
 
         # Two-axis classification on every claim:
         #   epistemic_status — how firmly asserted (tentative/confirmed/rejected)
@@ -3234,6 +3266,8 @@ def _write_kg_rows(
                     metadata=meta,
                     epistemic_status=epistemic,
                     source_anchor=source_anchor,
+                    evidence_anchors=evidence_anchors,
+                    component_anchors=component_anchors,
                     subject_canonical=None,
                     predicate_verb=verb or None,
                     object_phrase=obj or None,
@@ -3338,6 +3372,8 @@ def _write_kg_rows(
             source_char_start=char_start,
             source_char_end=char_end,
             source_anchor=source_anchor,
+            evidence_anchors=evidence_anchors,
+            component_anchors=component_anchors,
             claim_type=ctype or ClaimType.fact,
             metadata=meta,
             epistemic_status=epistemic,

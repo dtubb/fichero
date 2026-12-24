@@ -1844,6 +1844,23 @@ class KnowledgeClaim(BaseModel):
             "coordinate space and the rendition it belongs to."
         ),
     )
+    # `etp.statement.evidence-anchors-are-ordered` (#7939): one anchor per line a span covers, never one pair
+    # of offsets across a line break.
+    evidence_anchors: list[SourceAnchor] = Field(
+        default_factory=list,
+        description=(
+            "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and "
+            "the span holding the whole clause, by the lines' reading order and then by start. Empty when the "
+            "words are on no tied line."
+        ),
+    )
+    component_anchors: dict[str, list[SourceAnchor]] = Field(
+        default_factory=dict,
+        description=(
+            "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading "
+            "order. A component whose words are not found once inside the clause has no entry."
+        ),
+    )
     # Was `source_bbox: list[float]`, documented as "[x, y, width, height] in
     # PDF PAGE COORDINATES" — i.e. PIXELS, while Annotation's bbox next door
     # was normalized fractions. Two fields spelled the same way in two

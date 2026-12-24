@@ -2278,6 +2278,9 @@ def save_claim(
     source_char_start: Optional[int] = None,
     source_char_end: Optional[int] = None,
     source_anchor: Optional[SourceAnchor] = None,
+    # `etp.statement.evidence-anchors-are-ordered` (#7939): one anchor per line, in reading order.
+    evidence_anchors: Optional[list[SourceAnchor]] = None,
+    component_anchors: Optional[dict[str, list[SourceAnchor]]] = None,
     time_start: Optional[str] = None,
     time_end: Optional[str] = None,
     time_precision: Optional[str] = None,
@@ -2573,6 +2576,8 @@ def save_claim(
         source_char_start=source_char_start,
         source_char_end=source_char_end,
         source_anchor=source_anchor,
+        evidence_anchors=evidence_anchors or [],
+        component_anchors=component_anchors or {},
         time_start=time_start,
         time_end=time_end,
         time_precision=time_precision,
