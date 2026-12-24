@@ -128,6 +128,26 @@ def as_rung(res: dict) -> tuple[bool | None, str]:
     return None, f"swift-tests: NOT RUN: {head}"
 
 
+UNNAMED = "(build or unnamed)"  # via_swift_yml's red that names no case
+
+
+def unproven(res: dict) -> bool:
+    """A hosted run that says nothing of the candidate: a runner-side error, or a red that names no case (a build or runner failure)."""
+    return res["state"] == "error" or res["state"] == "red" and (not res["new"] or res["new"] == [UNNAMED])
+
+
+def when_down(run: Callable[[], dict], tid: str, first: dict | None = None) -> tuple[bool | None, str]:
+    """local.train.swift-down-goes-to-github (#8552): every local Swift runner is down, so the hosted run (`run`, or `first`, the one
+    already made beside the Mac, which then journals no `report` row) decides the rung. An unproven run is run once more; unproven again,
+    or one that only waited, is NOT RUN, never red. One `hosted-swift` row with mode `down` per run it decides on."""
+    journal_row(res := first or run(), tid, "down")
+    if unproven(res):
+        journal_row(res := run(), tid, "down")
+    if res["state"] in ("green", "red") and not unproven(res):
+        return as_rung(res)
+    return None, f"swift-tests: NOT RUN: every local Swift runner is down and the hosted run proved nothing: {res['detail']}"
+
+
 def deciding() -> bool:
     """ci.hosted-decides-after-agreement: ten `hosted-swift` report rows in a row with both verdicts, all agreeing."""
     return journal.deciding("hosted-swift", "agreed")
@@ -197,7 +217,7 @@ def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, 
         log = "\n".join(h.failed_log(run, j["id"]) for j in h.jobs(run) if j.get("conclusion") == "failure")
         failing = check_tool.failing_cases(log)
         if not failing:  # a red with no case named: the build broke, or the log was not had; the candidate's own red either way
-            return done("red", f"{YML} run {run}: red with no failing case named (a build error?)", run_id=run, new=["(build or unnamed)"])
+            return done("red", f"{YML} run {run}: red with no failing case named (a build error?)", run_id=run, new=[UNNAMED])
         new, hit, outside = judge(failing, known, ids or None)
         return done("red" if new else "green", f"{YML} run {run}: {len(failing)} failing, {len(hit)} on the known-reds list", run_id=run,
                     failing=failing, new=new, known=hit, outside=outside)

@@ -80,7 +80,7 @@ def load(rules: dict) -> Cfg:
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
               whole_tests=bool(t.get("whole_tests", False)), security_perf=t.get("security_perf", False) in (True, "train"),
               scans_at_tip=t.get("security_perf") == "tip",
-              side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)),
+              side_by_side=bool(t.get("side_by_side", False)), swift_down_holds_app_only=bool(t.get("swift_down_holds_app_only", True)) and rules.get("ci", {}).get("hosted_swift", "off") == "off",  # #8552: hosted decides a down rung
               size_floor=int(t.get("size_floor", 0)), size_min=int(t.get("size_min", 1)), swift_probe_min=float(t.get("swift_probe_min", 20)),
               by_area=bool(t.get("by_area", False)), areas_at_once=bool(t.get("areas_at_once", False)), infra_is_not_red=bool(t.get("infra_is_not_red", False)),
               python_at_once=bool(t.get("python_at_once", False)), overlap_min_green=int(t.get("overlap_min_green", 4)),
@@ -1358,8 +1358,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         return ok, said
 
     def hosted_run(cand: str, sel: list | None) -> dict:
-        """The candidate's whole Swift check on the hosted runners: pushed to its own branch, dispatched, read, the branch deleted. Only the
-        cases of the suites in `sel` are judged: the base reds cover only the suites the base ran (None: the whole plan)."""
+        """The candidate's Swift check on swift-shards.yml (pushed to its own branch, read, deleted); only `sel`'s suites are judged (None: all)."""
         cic, h = hosted
         br = f"hosted-swift/{tid}"  # no workflow listens on this prefix: a push must not start tests.yml again
         if err := h.push(cand, br):
@@ -1369,6 +1368,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return hosted_swift.check(h, cand, branch, _base_red_cases(base), sel, dispatch_ref=branch, wait_s=wait_s)
         finally:
             h.delete(br)
+    hosted_pick = lambda cand, sel: hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel)  # noqa: E731
 
     def rung_once(name, cand, only=(), retry=False):
         facts.last = {}
@@ -1388,7 +1388,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             j.require()
         check_tool._jail_enter(j)
         check_tool._KEY[0] = f"train {tid} {name}"
-        files, tree = files_over(cand), None
+        files, tree, side, r = files_over(cand), None, None, None
         try:
             # a check-path file the candidate only made stricter (allowlist or guard-baseline entries removed) is the candidate's copy,
             # as in the step's own ladder; a grown one stays pinned (2026-11-27 train 192930: seg-finish's shrunk baseline was replaced
@@ -1446,7 +1446,6 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
-            side = None
             if name == "swift-tests" and hosted and not only:
                 if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
                     res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
@@ -1456,32 +1455,26 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     if (pre := hosted_run(cand, sel) if hosted_swift.deciding() else None) and hosted_swift.decided(pre, tid):  # ci.hosted-decides-after-agreement: a hosted green is the rung
                         return hosted_swift.as_rung(pre)
                     mac_done, mac = threading.Event(), {}
-                    def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it
-                        res_h = pre or (hosted_swift.via_swift_yml(repo, pinned, tid, base, cand, branch, sel, _base_red_cases(base), cfg) if hosted[0].hosted_swift == "report-yml" else hosted_run(cand, sel))
-                        mac_done.wait()
-                        hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
+                    def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it (#8552: a down rung does)
+                        res_h = mac["res"] = pre or hosted_pick(cand, sel)
+                        if mac_done.wait() and not mac.get("down"):  # a rung still NOT RUN after its retry: the down path journals this run as `down`
+                            hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     (side := threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")).start()
-            r = None
-            try:
-                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                     else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
-            finally:
-                if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung; a raising rung still frees the thread
-                    mac["ok"] = r.get("ok") if r else None
-                    mac_done.set()
+            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
+                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
                     and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
-                # the router found no runner: stays NOT RUN, never a host it dropped. train-20261126-192626: one NOT RUN in the search
-                # ended the train; once more elsewhere, never on a runner that faulted today
+                # train-20261126-192626: once more elsewhere, never on a runner that faulted today; then the hosted run decides (#8552)
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
-                r = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left())
-                ran_on = other
+                r, ran_on = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left()), other
         except TimeoutError as e:  # #7730: the build lock stayed held to the train's deadline: held with the reason, never red
             return None, f"{name}: NOT RUN: {e}"
         finally:
+            if side:  # report mode: the hosted row is beside the Mac's last word (after its retry) and never changes the rung; a raising rung still frees the thread
+                mac.update(ok=r.get("ok") if r else None, down=bool(r and r.get("not_run") and not r.get("ok"))) or mac_done.set()
             check_tool._jail_exit()
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local, check_tool.TRAIN_LIMIT.base = None, False, ""
             if tree:
@@ -1494,6 +1487,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             return False, (r.get("stdout_tail") or r.get("held") or "the check did not run")[-3000:]
         if name == "swift-tests" and r.get("not_run"):  # local.train.swift-down-holds-app-steps: the next trains take no app step, also when a stuck run ends the train infra (#8422)
             check_tool.swift_down_set(ran_on, r.get("stdout_tail") or "swift-tests not run", tid)
+        if name == "swift-tests" and hosted and r.get("not_run") and not r.get("ok"):  # local.train.swift-down-goes-to-github (#8552); runner_down and a stall are not_run too
+            return hosted_swift.when_down(lambda: hosted_pick(cand, sel), tid, side.join(left()) or mac.get("res") if side else None)
         if infra and name == "swift-tests" and r.get("stuck"):  # swift_tests retried a stuck run once on another runner: stuck again, or no other runner
             mark_infra((r.get("stdout_tail") or "the Swift run was stuck")[:200], ran_on, final=True)
             return False, (r.get("stdout_tail") or "the Swift run was stuck")[-3000:]

@@ -273,6 +273,69 @@ def test_the_retry_skips_a_runner_whose_last_swift_result_today_was_a_runner_fau
     assert seen == ["imac:~/g"], "m4 faulted today: no retry on it"
 
 
+@pytest.mark.parametrize("hosted, verdict, runs", [
+    ([("green", [])], True, 1),
+    ([("red", ["ATests.testB"])], False, 1),
+    ([("red", ["(build or unnamed)"]), ("green", [])], True, 2),
+    ([("error", []), ("red", ["ATests.testB"])], False, 2),
+    ([("red", ["(build or unnamed)"]), ("error", [])], None, 2),
+    ([("wait", [])], None, 1),
+])
+def test_with_every_local_swift_runner_down_the_hosted_run_decides_and_an_unproven_one_is_run_once_more_never_red(state, monkeypatch, hosted, verdict, runs):
+    """#8552 (22 of 37 app trains ended infra on 2026-12-23): with no local runner left, the free hosted run decides the rung."""
+    from fichero_builder import hosted_swift
+    seen, asked = [], []
+    rung, base = _train_rung(state, monkeypatch, seen)
+    (state / "pinned" / "harness.toml").write_text((state / "pinned" / "harness.toml").read_text() + '[ci]\nhosted_swift = "report-yml"\n')
+    rung, base = train.real_runners(state / "r", "integration", str(state / "pinned"), "t-1", base=base)[1], base
+    left = list(hosted)
+
+    def yml(repo, pinned, tid, b, cand, land, sel, known, cfg, h=None, wait_s=0):
+        asked.append(sel)
+        st, new = left.pop(0)
+        return {**hosted_swift.empty(st, f"swift.yml run {len(asked)}: {st}"), "new": new, "workflow": "swift.yml", "selection": sel}
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", yml)
+    ok, said = rung("swift-tests", base, only=["FicheroTests/ATests"])
+    assert seen == ["imac:~/g", "m4:~/g"], "both local runners first"
+    assert ok is verdict and len(asked) == runs and asked[0] == ["FicheroTests/ATests"], said
+    assert (verdict is not None) or "NOT RUN" in said, "an unproven hosted run holds the rung, never red"
+    assert [x["mode"] for x in journal.read() if x.get("state") == "hosted-swift"] == ["down"] * runs
+    assert check_tool.swift_down()["down"] is True, "the local runners' down fact is still recorded"
+
+
+def test_a_stall_on_the_only_swift_runner_goes_to_the_hosted_run_in_an_infra_train(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552): with hosted Swift on, a stuck run's infra exit gives way to the hosted run."""
+    from fichero_builder import hosted_swift
+    r, pinned, base = _repo(state)
+    (pinned / "harness.toml").write_text((pinned / "harness.toml").read_text() + '[ci]\nhosted_swift = "report-yml"\n')
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: {"ok": False, "skipped": False, "not_run": True, "stuck": "idle",
+                        "results": [], "stdout_tail": "NOT RUN: the Swift tests stopped: idle; waits on: pid 9 U 0.4% ld"})
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", lambda *a, **k: {**hosted_swift.empty("green", "swift.yml run 1: green"), "workflow": "swift.yml"})
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base, infra=True, deadline=time.time() + 3600)[1]
+    ok, said = rung("swift-tests", base, only=["FicheroTests/ATests"])
+    assert ok is True and "hosted" in said, said
+
+
+
+def test_a_down_rung_journals_the_report_yml_run_it_reuses_as_down_and_raises_no_disagreement(state, monkeypatch):
+    """local.train.swift-down-goes-to-github (#8552): with every local runner NOT RUN, the swift.yml run started beside the Mac is the
+    down rung's run: one `down` row, no `report` row with the Mac as red, and no Mac/GitHub disagreement alert."""
+    from fichero_builder import hosted_swift, queue
+    seen, asked, alerts = [], [], []
+    rung, base = _train_rung(state, monkeypatch, seen)
+    (state / "pinned" / "harness.toml").write_text((state / "pinned" / "harness.toml").read_text() + '[ci]\nhosted_swift = "report-yml"\n')
+    monkeypatch.setattr(check_tool, "swift_affected", lambda tree, files, cfg, types=None: ["FicheroTests/ATests"])
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a))
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", lambda *a, **k: asked.append(a) or {**hosted_swift.empty("green", "swift.yml run 1: green"), "workflow": "swift.yml"})
+    rung = train.real_runners(state / "r", "integration", str(state / "pinned"), "t-1", base=base)[1]
+    ok, said = rung("swift-tests", base)
+    rows = [x for x in journal.read() if x.get("state") == "hosted-swift"]
+    assert seen == ["imac:~/g", "m4:~/g"] and ok is True and len(asked) == 1, said
+    assert [(x["mode"], x["local"]) for x in rows] == [("down", None)], rows
+    assert alerts == [], "the Mac never ran: no disagreement"
+
 CANARY_CFG = replace(CFG, swift_tests=("xb", "-destination", "d", "test"), swift_test_target="FicheroTests", build_remotes=("m4:~/g", "imac:~/g"),
                      swift_canary_limit_s=180)
 
