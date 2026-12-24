@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal, work
+from fichero_builder import journal, runner_wait, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -1334,7 +1334,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         retry on another runner is spent, so the train ends `infra` without a second one."""
         facts.last = {**getattr(facts, "last", {}), "infra": why, "runner": runner, **({"infra_final": True} if final else {})}
         for x in filter(None, runner.split(",")):
-            check_tool._DEAD[x] = time.time()
+            runner_wait.dead(check_tool._DEAD, x, why[:300])  # #8559: the next rung's NOT RUN names it
 
     def rung(name, cand, only=(), retry=False):
         """rung_once, or its green of an earlier train on the same tree (local.train.green-rungs-are-not-run-twice, #7762)."""

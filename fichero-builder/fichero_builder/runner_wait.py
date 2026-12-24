@@ -25,9 +25,22 @@ def note(runner: str, why: str) -> str:
     return why
 
 
-def why(runners: Iterable[str], down: list) -> str:
-    """Each runner's own last reason, else the ladder's last three down lines."""
-    return "; ".join([f"{r}: {WHY[r]}" for r in runners if r in WHY] or down[-3:]) or "no reason was recorded"
+def dead(marks: dict, runner: str, why: str) -> None:
+    """Mark `runner` dead in `marks` (check_tool._DEAD) and keep `why` as its reason (#8559: a train's infra mark kept none, and its
+    next rung's NOT RUN said "no reason was recorded")."""
+    marks[runner] = time.time()
+    note(runner, why)
+
+
+def marked(runner: str) -> str:
+    """check_tool.refusal's text for a runner marked dead, with its kept reason."""
+    return "marked down" + (f": {WHY[runner]}" if runner in WHY else "")
+
+
+def why(runners: Iterable[str], down: list, refused: Callable[[str], str] = lambda r: "") -> str:
+    """Each runner's own last reason, else why it was refused now (`refused`, check_tool.refusal: load, marked down), else the
+    ladder's last three down lines (#8559)."""
+    return "; ".join([f"{r}: {WHY.get(r) or refused(r)}" for r in runners if r in WHY or refused(r)] or down[-3:]) or "no reason was recorded"
 
 
 def revived(dead: Iterable[str], probe: Callable[[str], bool], marks: dict, at: float | None) -> str | None:

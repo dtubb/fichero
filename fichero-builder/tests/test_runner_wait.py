@@ -80,3 +80,51 @@ def test_a_runner_down_reason_outlives_the_ladders_down_list(monkeypatch, tmp_pa
     check_tool._remote_down(TWO, "ssh: connect to host imac port 22: Connection refused", "imac:~/g")
     check_tool._drop_remote(TWO)
     assert check_tool._DOWN == [] and runner_wait.why(["imac:~/g"], []) == "imac:~/g: ssh: connect to host imac port 22: Connection refused"
+
+
+def test_a_not_run_names_each_runners_reason_a_load_refusal_and_a_trains_dead_mark_never_no_reason(world, tmp_path, monkeypatch):
+    """#8559: trains ended "no check runner answered: no reason was recorded" while the gates were reachable: a train's own infra
+    mark (`runner_wait.dead`, from train.mark_infra) and a load refusal left no reason. Each runner is now named with its own."""
+    monkeypatch.setattr(runner_wait, "WHY", {})
+    check_tool._DEAD.clear()
+    check_tool.runner_rows()["imac:~/g"]["load"] = 400.0  # refused for load
+    runner_wait.dead(check_tool._DEAD, "m4:~/g", "whole-tests timed out after 1800 s")  # what train.mark_infra does
+    assert "m4:~/g" in check_tool._DEAD
+    monkeypatch.setattr(check_tool.machines_, "FIT_WAIT_S", 0.0)
+    r = _run(tmp_path)
+    assert r["not_run"] and world["sent"] == [] and "no reason was recorded" not in r["stdout_tail"], r["stdout_tail"]
+    assert "m4:~/g: marked down: whole-tests timed out after 1800 s" in r["stdout_tail"] and "imac:~/g: load" in r["stdout_tail"], r["stdout_tail"]
+
+
+def test_a_set_where_one_runner_answers_runs_the_rung(world, tmp_path, monkeypatch):
+    """#8559: a reachable, unrefused runner takes the rung; no NOT RUN."""
+    check_tool._DEAD.clear()
+    check_tool.runner_rows()["imac:~/g"]["load"] = 400.0
+    r = _run(tmp_path)
+    assert r["ok"] and world["sent"] == ["m4:~/g"]
+
+
+def test_runners_a_train_marked_dead_are_named_with_the_trains_reason_when_none_comes_back(world, tmp_path, monkeypatch):
+    """#8559, the path the trains took: every runner marked dead by the train's own infra marks (no ladder down reason), none back
+    after the wait: the NOT RUN names each with the train's reason."""
+    monkeypatch.setattr(runner_wait, "WHY", {})
+    check_tool._DEAD.clear()
+    runner_wait.dead(check_tool._DEAD, "imac:~/g", "the run executed no test")
+    runner_wait.dead(check_tool._DEAD, "m4:~/g", "whole-tests timed out after 1800 s")
+    r = _run(tmp_path)
+    assert r["not_run"] and "imac:~/g: the run executed no test" in r["stdout_tail"] and "m4:~/g: whole-tests timed out after 1800 s" in r["stdout_tail"], r["stdout_tail"]
+
+
+def test_a_base_run_names_a_runner_refused_for_load_beside_one_marked_dead(world, tmp_path, monkeypatch):
+    """#8559 review: a base run skips the fit wait, so the NOT RUN's only word on a runner refused now (load, not dead, no kept reason)
+    is the refusal itself (`runner_wait.why`'s `refused`)."""
+    monkeypatch.setattr(runner_wait, "WHY", {"m4:~/g": "m4: Connection refused"})
+    monkeypatch.setattr(check_tool, "_DEAD", {"m4:~/g": NOW})
+    check_tool.runner_rows()["imac:~/g"]["load"] = 400.0
+    check_tool.BASE_RUN[0] = True
+    try:
+        r = _run(tmp_path)
+    finally:
+        check_tool.BASE_RUN[0] = False
+    assert r["not_run"] and world["sent"] == [], r
+    assert "imac:~/g: load 400" in r["stdout_tail"] and "m4:~/g: m4: Connection refused" in r["stdout_tail"], r["stdout_tail"]

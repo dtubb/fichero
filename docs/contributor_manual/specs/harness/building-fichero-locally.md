@@ -1753,7 +1753,16 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   and its text names each runner's own last down reason, kept apart from the per-ladder down list `check_tool._drop_remote`
   clears. A train that ends `infra` (not `cancelled` or `swift-held`, which have their own rules) does not put its steps on the
   next train at once: each re-boards after a 10 min back-off. Built: `runner_wait.revived`, `runner_wait.why`, the back-off in
-  `queue`'s train result. Tests `fichero-builder/tests/test_runner_wait.py`.
+  `queue`'s train result. Tests `fichero-builder/tests/test_runner_wait.py`. #8559 (trains ended "no check runner answered: no
+  reason was recorded" while the gates were reachable): a runner the train itself marks dead (`train.mark_infra`) keeps the
+  train's reason (`runner_wait.dead`), a refusal of a runner marked dead says that reason (`runner_wait.marked`), and the NOT RUN
+  names every configured runner with its kept reason or why it is refused now (load, memory, marked down). Tests
+  `fichero-builder/tests/test_runner_wait.py::test_a_not_run_names_each_runners_reason_a_load_refusal_and_a_trains_dead_mark_never_no_reason`,
+  `fichero-builder/tests/test_runner_wait.py::test_runners_a_train_marked_dead_are_named_with_the_trains_reason_when_none_comes_back`,
+  `fichero-builder/tests/test_runner_wait.py::test_a_set_where_one_runner_answers_runs_the_rung`,
+  `fichero-builder/tests/test_runner_wait.py::test_a_base_run_names_a_runner_refused_for_load_beside_one_marked_dead` (the refusal
+  is the only word on a runner refused now), `fichero-builder/tests/test_swift_not_run.py::test_a_runner_the_train_marks_dead_keeps_the_trains_reason_for_the_next_rungs_not_run`
+  (through the real train rung's `mark_infra`).
 - `local.train.stall-says-what-it-waits-on` [PARTIAL] (#8552; Decisions 19; 19:56 on 2026-12-23 a Swift run stalled after
   `heavy-lock-waited 168 s` with swap fine, and Swift was benched for the night) — before the stall watcher kills a Swift run's
   tree (under 5% CPU for 10 min), it records the tree's top process (the most %CPU, then the newest pid: pid, state, %CPU, command)
