@@ -663,6 +663,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/run_view.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_map.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml
@@ -686,6 +687,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/es-
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/generic.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/latin.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/zh.yaml
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-fonts.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-ranges.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/scripts-without-word-spaces.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/README.md
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/prompts/correct-line.prompt.md

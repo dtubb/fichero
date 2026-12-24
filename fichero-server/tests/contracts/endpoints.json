@@ -10448,6 +10448,18 @@
       },
       {
         "method": "GET",
+        "path": "/recipes/languages/{tag}/scripts",
+        "operation_id": "language_scripts_api_recipes_languages__tag__scripts_get",
+        "summary": "Language Scripts",
+        "path_params": [
+          "tag"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "LanguageScripts"
+      },
+      {
+        "method": "GET",
         "path": "/recipes/places",
         "operation_id": "get_places_api_recipes_places_get",
         "summary": "Get Places",

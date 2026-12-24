@@ -35,7 +35,27 @@ final class TranscriptionFontStore {
             return
         }
         script = first
-        family = facts.font
+        if let font = facts.font {
+            family = font
+        } else if let language = Self.firstLanguage(inAnswers: data) {
+            family = await mappedFont(script: first, language: language)
+        } else {
+            family = nil
+        }
+    }
+
+    nonisolated static func firstLanguage(inAnswers data: Data) -> String? {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return (object?["languages"] as? [String])?.first
+    }
+
+    /// The font the script map names for `script` as written in `language` (`languages.script-map`, #8431), for text
+    /// in a script the project's period rules give no font to.
+    func mappedFont(script: String, language: String) async -> String? {
+        guard case .ok(let okResponse)? = try? await client.api.languageScriptsApiRecipesLanguagesTagScriptsGet(
+            path: .init(tag: language)),
+              let entries = try? okResponse.body.json.scripts else { return nil }
+        return entries.first { $0.code == script }?.font
     }
 
     /// Remember a pane's choice with the library (nil returns to the derived font), as one step in the
