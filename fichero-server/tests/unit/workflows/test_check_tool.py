@@ -22,6 +22,7 @@ def _own_journal(tmp_path_factory, monkeypatch):
     outside tmp_path, which many tests here use as the git repo under test."""
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path_factory.mktemp("journal-state"))
+    ct._KEY[0] = ""  # a run_ladder test leaves its ladder key, which names every later heavy lock "... for check <range>" (#8560)
 
 
 def test_a_green_command_is_a_typed_result(tmp_path):
