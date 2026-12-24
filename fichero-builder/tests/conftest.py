@@ -28,6 +28,16 @@ def no_ladder_key():
     check_tool._KEY[0] = ""
 
 
+@pytest.fixture(autouse=True)
+def no_runner_marks():
+    """Every test starts with no runner marked dead or down, nothing alerted, no kept down reason and ladder slot 0 with none held
+    (#8561: test_route's least-loaded test failed after test_remote_list left `imac:~/g` in check_tool._DEAD, and three
+    test_remote_list tests after test_runner_fallback_8091 left its slot and held set)."""
+    from fichero_builder import runner_wait
+    check_tool._DEAD.clear(), check_tool._DOWN.clear(), check_tool._ALERTED.clear(), runner_wait.WHY.clear(), check_tool.HELD.clear()
+    check_tool.SLOT[0] = 0
+
+
 def pytest_collection_modifyitems(config, items):
     """#8091: a test marked macos_only (a macOS tool such as plutil or launchctl) is skipped off macOS with its reason, never deleted;
     the Macs, where the loop runs this suite, still run it."""
