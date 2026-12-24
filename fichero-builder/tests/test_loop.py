@@ -501,6 +501,24 @@ def _ext_repo(tmp_path, commits=1, subject="feat: x (Step 1.2, a.b)"):
     return wt, g
 
 
+
+def _piece_lane(state, tmp_path, *pieces_):
+    """#8553's piece tests: an external lane whose worktree commits each (file, text) as one piece; the first piece's DONE is
+    checking. (worktree, git, the pieces' heads, piece(name, text) for one more)."""
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece(name, text) for name, text in pieces_]
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    return wt, g, heads, piece
+
 def test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes(state, tmp_path):
     """dev-workflows.run.loop-external-intake: the lane's own tree is never touched; findings go to a file and its pane."""
     wt, g = _ext_repo(tmp_path)
@@ -1059,18 +1077,7 @@ def test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a
     """dev-workflows.run.piece-by-piece-landing (#8553): four pieces stacked in one lane; piece 2 is NOT READY. Pieces 1 and 3 (other
     files) land, piece 3 replanted onto the tip with only its own commits; piece 4 changes piece 2's file, so it waits and says so;
     the writer's fix of piece 2 re-takes piece 2 wherever the cursor stands."""
-    wt, g = _ext_repo(tmp_path, commits=0)
-
-    def piece(name, text):
-        (wt / name).write_text(text)
-        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
-        return g(wt, "rev-parse", "HEAD")
-    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3"), piece("p2", "4")]
-    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
-    assert queue.done("ext", heads[0]) == ""
-    lanes = queue.load()
-    lanes[0]["steps"][0]["state"] = "checking"
-    queue.save(lanes)
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"), ("p2", "4"))
     assert all(queue.done("ext", h) == "" for h in heads[1:])
     lanes = queue.load()
     lanes[0]["steps"][0]["state"] = "done"
@@ -3610,18 +3617,7 @@ def test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_done
     load and go_on (the writer's fix re-takes the bounced piece) must stand: go_on acts under the queue lock on the file's lane, only
     while its cursor piece is still the bounced one the tick saw."""
     from fichero_builder import pieces
-    wt, g = _ext_repo(tmp_path, commits=0)
-
-    def piece(name, text):
-        (wt / name).write_text(text)
-        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
-        return g(wt, "rev-parse", "HEAD")
-    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3")]
-    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
-    assert queue.done("ext", heads[0]) == ""
-    lanes = queue.load()
-    lanes[0]["steps"][0]["state"] = "checking"
-    queue.save(lanes)
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
     assert all(queue.done("ext", h) == "" for h in heads[1:])
     lanes = queue.load()
     lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
@@ -3640,18 +3636,7 @@ def test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_done
 def test_a_done_while_the_cursor_piece_waits_with_pieces_behind_it_queues_the_head_and_keeps_every_piece(state, tmp_path):
     """#8553 review: with the cursor's piece waiting in `done` (the one under it landed) and a piece queued behind it, a `builder done`
     overwrote the cursor piece's head. The new head queues after the newest piece; every piece keeps its own head."""
-    wt, g = _ext_repo(tmp_path, commits=0)
-
-    def piece(name, text):
-        (wt / name).write_text(text)
-        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
-        return g(wt, "rev-parse", "HEAD")
-    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3"), piece("p4", "4")]
-    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
-    assert queue.done("ext", heads[0]) == ""
-    lanes = queue.load()
-    lanes[0]["steps"][0]["state"] = "checking"
-    queue.save(lanes)
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"), ("p4", "4"))
     assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
     lanes = queue.load()
     lanes[0]["steps"][0]["state"], lanes[0]["cursor"] = "landed", 1  # piece 1 landed: piece 2 waits at the cursor, piece 3 behind it
@@ -3666,23 +3651,15 @@ def test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersede
     """#8553 review: a piece that went on alone checks at its replanted head (`head`) while `piece_head` keeps the lane's commit.
     A `builder done` at the lane's next head compared that head against the replanted one, read a rewrite, and cancelled the
     piece's check and reset its land tree. The new head queues behind it; the piece keeps its heads and its state."""
-    wt, g = _ext_repo(tmp_path, commits=0)
-
-    def piece(name, text):
-        (wt / name).write_text(text)
-        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
-        return g(wt, "rev-parse", "HEAD")
-    heads = [piece("p1", "1"), piece("p2", "2")]
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"))
     branch = g(wt, "rev-parse", "--abbrev-ref", "HEAD")
     g(wt, "checkout", "-q", "-b", "tip", f"{heads[0]}~1")
     (wt / "other").write_text("landed meanwhile"), g(wt, "add", "."), g(wt, "commit", "-qm", "the tip moved (#1)")
     g(wt, "cherry-pick", heads[0])
     replanted = g(wt, "rev-parse", "HEAD")  # piece 1's own commit rebased onto the moved tip, as _replant makes it
     g(wt, "checkout", "-q", branch)
-    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
-    assert queue.done("ext", heads[0]) == ""
     lanes = queue.load()
-    lanes[0]["steps"][0].update(state="checking", head=replanted, piece_head=heads[0])
+    lanes[0]["steps"][0].update(head=replanted, piece_head=heads[0])
     queue.save(lanes)
     assert queue.done("ext", heads[1]) == ""
     by = {x["step"]: x for x in steps_of("ext")}
@@ -3694,18 +3671,7 @@ def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_pa
     """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
     A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""
     from fichero_builder import pieces
-    wt, g = _ext_repo(tmp_path, commits=0)
-
-    def piece(name, text):
-        (wt / name).write_text(text)
-        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
-        return g(wt, "rev-parse", "HEAD")
-    heads = [piece("p1", "1"), piece("p2", "2"), piece("p2", "3")]  # piece 3 changes piece 2's file: it waits
-    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
-    assert queue.done("ext", heads[0]) == ""
-    lanes = queue.load()
-    lanes[0]["steps"][0]["state"] = "checking"
-    queue.save(lanes)
+    wt, g, heads, piece = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p2", "3"))  # piece 3 changes piece 2's file: it waits
     assert queue.done("ext", heads[1]) == "" and queue.done("ext", heads[2]) == ""
     lanes = queue.load()
     lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
