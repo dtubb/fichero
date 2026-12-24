@@ -2219,6 +2219,16 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   **Step from the label** (built 2026-11-01): the verb lists issues with their labels and reads the step from `step:N.M`
   first; the title shape and the `Step: N.M` body line are the fallback for an issue with no step label. Test:
   `fichero-builder/tests/test_milestone_verb.py::test_the_step_label_is_read_first_and_the_title_shape_only_for_an_issue_with_no_step_label`.
+- `dev-workflows.tool.github-walk` [PARTIAL] (#8554; owner 2026-12-23, manager ruling 2026-12-24 (a): one source, GitHub only) —
+  the builder's plan is GitHub's: the open milestones in the rank their description starts with (`Build order: N of M`), each
+  with the spec its description names first (a `docs/contributor_manual/specs/...` file or folder ending in `/`, or a legacy
+  `docs/contributor/specs/...` path read as the one spec of that name under `docs/contributor_manual/specs/`); a milestone with
+  no rank, no spec path, or a spec not in the repo is reported (one `plan` row, `not placed` in `builder triage --walk`), never
+  guessed. Each walk is kept in the state folder; with no network the last walk is used and says so, and with none it refuses.
+  Built: (#8554 piece 1) `fichero_builder/plan.py` `walk`, `WorkStore.open_milestones`, `builder triage --walk`; tests
+  `fichero-builder/tests/test_github_walk.py`. Not yet: the queue's feed (`queue.next_in_order`) and `builder milestone` with no
+  name still take `build-order.md`'s order (`triage.build_order`), until the last piece of #8554 deletes that reader; the
+  issues inside a milestone, `b next` / `b done`, the `building` label and the after-landing sync are #8554's later pieces.
 - `dev-workflows.tool.burn` [OK] (built 2026-12-05) — `builder burn add <milestone>` works a milestone's open issues down to zero in a lane
   `burn-<milestone>` (the milestone `(none)` is the lane `burn-unplaced`). It adds the lane to `[loop].only` and queues its first
   step: `spec-1` (write or convert the milestone's spec; the `Spec` and `Builder format` cells of `specs/build-order.md` say which)
