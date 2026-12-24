@@ -4124,8 +4124,13 @@ Setup
   read, pinned by `test_material_test_scoring.py`; the stored measurement (`recipes/material_measurements.py`: one row per
   model, languages, scripts and material in `recipe/measurements.yaml`, a newer run replacing the older, overlaid on the card
   as `cer_measured_here` so it ranks before the coverage band, and served by `GET /api/recipes/candidates` as `measurement`
-  with score, CER, penalty and its reason, cost and seconds per page), pinned by `test_material_measurements.py`. Left: the
-  readers (HF Jobs, OpenRouter), the rate-limit fallback, the route and job that run it.
+  with score, CER, penalty and its reason, cost and seconds per page), pinned by `test_material_measurements.py`. A rate limit (`RateLimited`) backs off
+  (doubling pauses, a set number of retries) and then falls back: the model is skipped with its reason in `Outcome.skipped`
+  and the next spare that may be sent (never Fable, Opus or Argon; priced or accepted) reads in its place, marked
+  `fallback_for` with a note; a model whose reads would pass the run's cap is stopped the same way
+  (`test_material_test_scoring.py`). Left: the readers (HF Jobs, OpenRouter), the open-weight models in the
+  OpenRouter list and adding one by its address with cheap defaults (#8572), `--accept-unpriced` for a Hugging Face model,
+  and the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a
