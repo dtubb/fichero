@@ -443,7 +443,7 @@ def _page_reads(db: Database, doc_id: str, pass_id: str, rows: list[Segment], so
     from fichero_server.models.knowledge import ProvenanceKind
 
     reads = []
-    for index, page_row in enumerate(page_segments(db, doc_id, pass_id, only={row.id for row in rows})):
+    for index, page_row in enumerate(page_segments(db, doc_id, pass_id, rows=rows)):
         read = segment_read_from_row(page_row.row, box_index=index, source_artifact_id=source_artifact_id)
         answer = page_row.counted if page_row.counted and page_row.counted.representation_id else None
         if answer is not None:
