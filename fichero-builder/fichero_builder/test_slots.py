@@ -81,10 +81,9 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
         os.close(dfd)
 
 
-def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
-    """A slot as the harness at `root` configures it ([jail].workroot, [jail].test_slots); no workroot = no semaphore. A wait is a journal row too."""
-    from fichero_builder import jail, journal
-    j = jail.load(root)
+def hold_jail(j, what: str) -> contextlib.AbstractContextManager:
+    """A slot as the jail `j` configures it ([jail].workroot, [jail].test_slots); no jail or no workroot = no semaphore. A wait is a journal row too."""
+    from fichero_builder import journal
     if j is None or not j.workroot:
         return contextlib.nullcontext()
 
@@ -95,9 +94,15 @@ def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
     return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say)
 
 
-def held(root: str | Path, what: str, fn: Callable[[], object]) -> object:
-    """`fn()` while holding a slot as `hold` gives it."""
-    with hold(root, what):
+def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
+    """`hold_jail` for the harness at `root`."""
+    from fichero_builder import jail
+    return hold_jail(jail.load(root), what)
+
+
+def held_local(j, name: str, fn: Callable[[], object]) -> object:
+    """`fn()` under a slot when `name` is the check's pytest rung run on this Mac; a rung sent to a runner never comes here."""
+    with hold_jail(j, "check tests") if name == "pytest" else contextlib.nullcontext():
         return fn()
 
 
@@ -107,11 +112,12 @@ def install_wrapper(workroot: str, n: int) -> str:
     is written through a temp name and `os.replace` (which replaces a planted symlink, never follows it)."""
     b = Path(workroot) / ".bin"
     if (workroot, n) in _installed:
-        return str(b)
+        return str(b) if not b.is_symlink() and b.is_dir() and os.lstat(b).st_uid == os.getuid() else ""
     b.mkdir(parents=True, exist_ok=True)
     st = os.lstat(b)
     if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.getuid():
         print(f"test slots: {b} is not a directory of this user's: no pytest wrapper, the test run takes no slot", file=sys.stderr)
+        _installed.add((workroot, n))  # said once
         return ""
     script = ("#!/bin/sh\n"
               'd=$(cd "$(dirname "$0")" && pwd)\n'
