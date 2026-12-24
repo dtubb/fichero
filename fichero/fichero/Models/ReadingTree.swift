@@ -13,7 +13,7 @@ struct ReadingTree: Equatable, Identifiable {
     static func build(
         _ readings: [InspectorText.Reading], retracted: Set<String> = [], showsWithdrawn: Bool = false
     ) -> [ReadingTree] {
-        let shown = readings.filter { showsWithdrawn || !retracted.contains($0.id) }
+        let shown = withoutRepeatedMachineReadings(readings.filter { showsWithdrawn || !retracted.contains($0.id) })
         let ids = Set(shown.map(\.id))
         let parentOf: (InspectorText.Reading) -> String? = { reading in
             [reading.derivedFromId, reading.correctsId].lazy.compactMap { $0 }.first { ids.contains($0) && $0 != reading.id }
@@ -25,6 +25,18 @@ struct ReadingTree: Equatable, Identifiable {
             return siblings.map { ReadingTree(reading: $0, children: nodes(under: $0.id)) }
         }
         return nodes(under: "")
+    }
+
+    /// A machine reading the same as an earlier one of the line (same kind, text, model, provider, pass and level) is
+    /// that reading listed twice (#8320): the oldest stays. A reading with no producer model is a person's, never merged.
+    private static func withoutRepeatedMachineReadings(_ readings: [InspectorText.Reading]) -> [InspectorText.Reading] {
+        var seen: Set<[String]> = []
+        return readings.sorted(by: oldestFirst).filter { reading in
+            guard let model = reading.producerModel else { return true }
+            let key = [reading.kind, reading.content, model, reading.producerProvider ?? "",
+                       reading.producerStep ?? "", reading.level ?? ""]
+            return seen.insert(key).inserted
+        }
     }
 
     private static func oldestFirst(_ lhs: InspectorText.Reading, _ rhs: InspectorText.Reading) -> Bool {
