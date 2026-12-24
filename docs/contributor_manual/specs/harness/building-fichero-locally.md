@@ -150,7 +150,8 @@ Anything else is deferred (see "Deferred"). A harness feature that serves none o
     standard macOS runner (never an `-xlarge` one) decides the swift-tests rung; a hosted run that proves nothing is run once
     more and is never read as red. While hosted Swift is on, Swift-down holds no app step (manager ruling 2026-12-23). A check
     runner marked dead is probed again and waited for, within the train's deadline, before a rung ends `infra`, and the reason
-    stays on the result; a train that ended `infra` re-boards its steps only after a back-off.
+    stays on the result; a train that ended `infra` re-boards its steps only after a back-off. A stalled Swift run's kill says what
+    its tree waited on, and one stall on the only Swift runner left goes to the hosted run instead of benching Swift for the night.
 
 ## Rulings this overturns (the owner said yes to these on 2026-11-18)
 
@@ -1712,6 +1713,17 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   clears. A train that ends `infra` (not `cancelled` or `swift-held`, which have their own rules) does not put its steps on the
   next train at once: each re-boards after a 10 min back-off. Built: `runner_wait.revived`, `runner_wait.why`, the back-off in
   `queue`'s train result. Tests `fichero-builder/tests/test_runner_wait.py`.
+- `local.train.stall-says-what-it-waits-on` [PARTIAL] (#8552; Decisions 19; 19:56 on 2026-12-23 a Swift run stalled after
+  `heavy-lock-waited 168 s` with swap fine, and Swift was benched for the night) — before the stall watcher kills a Swift run's
+  tree (under 5% CPU for 10 min), it records the tree's top process (the most %CPU, then the newest pid: pid, state, %CPU, command)
+  and the first lines of the call graph of a 1 s `sample` of it, and both go into the stuck reason (the `build-remote-stuck` row,
+  the NOT RUN text, the Swift-down reason). A stall on the only Swift runner left in that call (no other runner to retry on, and
+  no stuck retry before it) is NOT RUN without a runner fault, so it benches no runner; with `[ci].hosted_swift` on, the train's
+  rung goes to the hosted run (`local.train.swift-down-goes-to-github`), also in a train with `[train].infra_is_not_red`, before
+  the stuck run's `infra` exit. A stall with another runner to retry on, or a second stall, stays a runner fault as before.
+  Built: `stuck_why.waits_on`; tests `fichero-builder/tests/test_stuck_runner.py::test_a_stalled_runs_kill_records_the_top_process_and_a_short_sample_in_the_reason`,
+  `::test_one_stall_on_the_only_swift_runner_benches_nothing`,
+  `fichero-builder/tests/test_swift_not_run.py::test_a_stall_on_the_only_swift_runner_goes_to_the_hosted_run_in_an_infra_train`.
 - `local.train.second-train-on-github` [GAP] (#8091, owner 2026-12-18; step 2 of 3) — after 10 trains in a row whose
   `hosted-swift` row (workflow `swift.yml`) agrees (and no disagreement among the last 10), a second train (`local.train.second-train-on-the-first`)
   runs all of its rungs on GitHub: the Python tiers on hosted Linux (`hosted_python`, `hosted_whole`) and the Swift rung on
