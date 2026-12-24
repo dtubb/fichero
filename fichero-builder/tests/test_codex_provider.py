@@ -287,8 +287,8 @@ def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash
     tree.mkdir()
     (tree / "a.py").write_text("x\n")
     monkeypatch.setenv("TMPDIR", str(tmp_path))
-    monkeypatch.setattr(journal, "STATE", tmp_path / "st")
-    (tmp_path / "st").mkdir()
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
 
     def boom(*a, **k):
         raise OSError("disk full")
