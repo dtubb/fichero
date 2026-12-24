@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -1242,7 +1242,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
     if r["exit_code"] == 127 and py in (r["stderr_tail"] or ""):  # the gate has no interpreter: nothing ran, so nothing was judged (#8288)
         journal.append("check", state="gate-no-interpreter", rung=name, runner=remote, detail=f"{py} is missing on {host}: the gate was never provisioned")
-        _DOWN.append(f"{remote}: no interpreter at {py}")
+        _DOWN.append(runner_wait.note(remote, f"{remote}: no interpreter at {py}"))
         _DEAD[remote] = time.time()  # tried elsewhere now; the probe's python_ok keeps it out until the interpreter is there
         return None
     if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
@@ -1274,7 +1274,7 @@ def _remote_back(remote: str) -> None:
 def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     from . import queue
     remote = remote or cfg.remote
-    _DOWN.append(why)
+    _DOWN.append(runner_wait.note(remote, why))  # #8552: the reason outlives this ladder's list
     _DEAD[remote] = time.time()
     left = [r for r in _runners(cfg) if not _dead(r)]
     if remote in _ALERTED:
@@ -1311,14 +1311,14 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
     runners, res, used, tried, rows_ = order(), None, "", set(), runner_rows()  # rows read once per dispatch, never once per candidate runner
-    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None)) is not None:
+    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None) or (runner_wait.revived([x for x in runners if x not in tried and _dead(x)], lambda x: _ssh(x.partition(":")[0], "true", 15, probe=True).returncode == 0, _DEAD, getattr(TRAIN_LIMIT, "at", None)) if getattr(TRAIN_LIMIT, "no_local", False) else None)) is not None:  # #8552: every runner dead in a train: probed again, waited for
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
     if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
-                "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
+                "stdout_tail": "NOT RUN: no check runner answered: " + runner_wait.why(runners, _DOWN), "stderr_tail": "", "runner": ",".join(tried)}
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
