@@ -1388,7 +1388,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             j.require()
         check_tool._jail_enter(j)
         check_tool._KEY[0] = f"train {tid} {name}"
-        files, tree = files_over(cand), None
+        files, tree, side, r = files_over(cand), None, None, None
         try:
             # a check-path file the candidate only made stricter (allowlist or guard-baseline entries removed) is the candidate's copy,
             # as in the step's own ladder; a grown one stays pinned (2026-11-27 train 192930: seg-finish's shrunk baseline was replaced
@@ -1446,7 +1446,6 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if sel == []:
                 return True, "swift-tests: no Swift test suite the train's Swift diff can affect (the nightly runs the whole suite)"
             scfg = check_tool.routed(cfg, cfg.swift_tests, name, rows_only=True) if name == "swift-tests" else cfg  # local.flow.one-router (msg-7); the unit tests need no GUI proof (#6589), only ui-smoke does
-            side = None
             if name == "swift-tests" and hosted and not only:
                 if hosted[0].hosted_swift == "rung" and hosted_swift.busy(scfg.machines, machines.room):
                     res_h = hosted_run(cand, sel)  # every Mac's build slots are taken: the hosted run is the rung
@@ -1458,17 +1457,11 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                     mac_done, mac = threading.Event(), {}
                     def hosted_beside() -> None:  # journals its own row once the Mac has a verdict: the rung never waits for it (#8552: a down rung does)
                         res_h = mac["res"] = pre or hosted_pick(cand, sel)
-                        mac_done.wait()
-                        hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
+                        if mac_done.wait() and not mac.get("down"):  # a rung still NOT RUN after its retry: the down path journals this run as `down`
+                            hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     (side := threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")).start()
-            r = None
-            try:
-                r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                     else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
-            finally:
-                if side:  # report mode: the hosted verdict goes in its own row beside the Mac's, and never changes the rung; a raising rung still frees the thread
-                    mac["ok"] = r.get("ok") if r else None
-                    mac_done.set()
+            r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
+                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=True))
             ran_on = scfg.build_remote
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
@@ -1480,6 +1473,8 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
         except TimeoutError as e:  # #7730: the build lock stayed held to the train's deadline: held with the reason, never red
             return None, f"{name}: NOT RUN: {e}"
         finally:
+            if side:  # report mode: the hosted row is beside the Mac's last word (after its retry) and never changes the rung; a raising rung still frees the thread
+                mac.update(ok=r.get("ok") if r else None, down=bool(r and r.get("not_run") and not r.get("ok"))) or mac_done.set()
             check_tool._jail_exit()
             check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local, check_tool.TRAIN_LIMIT.base = None, False, ""
             if tree:

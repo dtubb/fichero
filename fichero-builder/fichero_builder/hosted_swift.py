@@ -138,11 +138,9 @@ def unproven(res: dict) -> bool:
 
 def when_down(run: Callable[[], dict], tid: str, first: dict | None = None) -> tuple[bool | None, str]:
     """local.train.swift-down-goes-to-github (#8552): every local Swift runner is down, so the hosted run (`run`, or `first`, the one
-    already made beside the Mac) decides the rung. An unproven run is run once more; unproven again, or one that only waited, is NOT RUN,
-    never red. One `hosted-swift` row with mode `down` per run made here."""
-    res = first or run()
-    if first is None:
-        journal_row(res, tid, "down")
+    already made beside the Mac, which then journals no `report` row) decides the rung. An unproven run is run once more; unproven again,
+    or one that only waited, is NOT RUN, never red. One `hosted-swift` row with mode `down` per run it decides on."""
+    journal_row(res := first or run(), tid, "down")
     if unproven(res):
         journal_row(res := run(), tid, "down")
     if res["state"] in ("green", "red") and not unproven(res):
