@@ -203,9 +203,9 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   (`languages`, `scripts`, `document_ids`) is given by repeating the flag, as one comma-separated value,
   or as a JSON list, and its help says so; a structured field (an object, a list of objects) says it
   takes JSON. The request models of recipes, documents, segments and workflow runs describe every field.
-  Pinned by `fichero-cli/tests/test_cli_flags_and_names.py::test_openapi_cli_flags_say_what_they_take__help_is_the_fields_description`, Built note (#8300): `fichero-cli/tests/test_cli_flags_and_names.py` gains a case for `evaluation stress-fetch`; these pins are unchanged.
+  Pinned by `fichero-cli/tests/test_cli_flags_and_names.py::test_openapi_cli_flags_say_what_they_take__help_is_the_fields_description`,
   `…__no_generated_flag_says_only_request_field`, `…__a_list_three_ways`, `…__a_bad_json_list_is_refused`,
-  `…__a_list_query_parameter_splits_too`.
+  `…__a_list_query_parameter_splits_too`. Built note (#8300): `fichero-cli/tests/test_cli_flags_and_names.py` gains a case for `evaluation stress-fetch`; these pins are unchanged.
 - `openapi.cli.names-from-the-handler` **[OK]** (#5501) a generated command is named, as its MCP tool is,
   by the route handler's name less the words its group already says (`evaluation start`,
   `sync-folders tie`), never by cutting the group's words out of the summary sentence
