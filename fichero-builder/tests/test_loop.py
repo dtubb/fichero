@@ -1055,6 +1055,45 @@ def test_a_step_added_with_no_head_behind_the_batch_in_the_ladder_takes_the_queu
     assert [(x["step"], x["state"], x["head"]) for x in steps_of("ext")] == [("batch-1", "reviewing", old), ("reorder-1", "done", head)]
 
 
+def test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it(state, tmp_path):
+    """dev-workflows.run.piece-by-piece-landing (#8553): four pieces stacked in one lane; piece 2 is NOT READY. Pieces 1 and 3 (other
+    files) land, piece 3 replanted onto the tip with only its own commits; piece 4 changes piece 2's file, so it waits and says so;
+    the writer's fix of piece 2 re-takes piece 2 wherever the cursor stands."""
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3"), piece("p2", "4")]
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "done"
+    queue.save(lanes)
+    fake = Fake(chains={"batch-2": [{"ok": False, "kind": "not-ready", "why": "NOT READY: p2 is wrong", "findings": "p2 is wrong"}]})
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)  # piece 1 lands, piece 2 bounces
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)  # the next ticks: piece 3 goes on alone and lands
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert [h for h, _ in fake.landed_calls] == ["hbatch-1", "hbatch-3"], "pieces 1 and 3 land; piece 2 does not"
+    assert by["batch-2"]["state"] == "blocked" and by["batch-3"]["state"] == "landed"
+    assert g(by["batch-3"]["land_tree"], "log", "--format=%s", "origin/integration..HEAD").splitlines() == ["p3 (#8553)"], "piece 3 alone"
+    assert by["batch-3"]["piece_head"] == heads[2]
+    assert by["batch-4"]["state"] == "done" and by["batch-4"]["waits_on"] == "batch-2" and "touches p2" in by["batch-4"]["why"]
+    rows = [r for r in journal.read() if r.get("state") in ("piece-waits", "piece-goes-on")]
+    assert [(r["step"], r["state"]) for r in rows] == [("batch-3", "piece-goes-on"), ("batch-4", "piece-waits")], rows
+    findings = [r for r in journal.read() if r.get("state") == "auto-send-back"]
+    assert [r["step"] for r in findings] == ["batch-2"], "only the bounced piece's findings go back"
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == fix and "batch-5" not in by, "the fix re-takes piece 2"
+
+
 def test_a_done_while_the_batch_is_landing_is_refused_and_the_landing_keeps_its_step(state, tmp_path):
     """Review 2026-11-02 (-96): a `done` accepted while `procs.landed` ran was overwritten by the landing's own move/store, losing the
     new head. The step is claimed as landing before the landing starts and `done` refuses it until it ends."""

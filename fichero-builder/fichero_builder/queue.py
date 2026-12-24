@@ -1155,6 +1155,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
         s = lane["steps"][lane["cursor"]]
+    s = pieces.go_on(lane, s, BASE_REF, journal.append, store) if s["state"] == "blocked" and lane.get("kind") == "external" and lane["cursor"] < len(lane["steps"]) - 1 else s  # #8553: a bounced piece comes back alone
     if s["state"] == "parked":
         if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")
@@ -2103,9 +2104,8 @@ def done(lane_id: str, sha: str = "") -> str:
                 n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
                 lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            s = lane["steps"][lane["cursor"]]
-            # no tree on this machine (a lane named by hand): the old DONE, taken from the lane's worktree
-            path, why = land_tree(lane, sha) if Path(lane["worktree"]).is_dir() else ("", "")
+            s = pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # the writer's fix of a bounced piece re-takes it (#8553)
+            path, why = land_tree(lane, sha) if Path(lane["worktree"]).is_dir() else ("", "")  # no tree here (a lane named by hand): the old DONE, from the lane's worktree
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool
                 old_head = s.get("head", "")
