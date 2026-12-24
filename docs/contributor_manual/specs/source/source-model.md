@@ -1038,11 +1038,17 @@ pass. Everything else is in the slices.
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
-  Acceptance of the migration (#8185, source-ready edits 2026-12-20): a library holding a box addressed by
-  `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated; afterwards each is
-  addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
-  migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
-  `test_anchor_migration_8185.py`.
+  Acceptance of the migration (#8185, source-ready edits 2026-12-20; manager ruling 2026-12-24): a library holding a
+  box addressed by `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated;
+  afterwards each is addressed by a `SourceAnchor` naming the same segment and the same span, no live record is
+  addressed by a box (the artifact's kept block stays, as history and as the source of the pass's text), the
+  migration run a second time changes nothing, and a reopened library answers the same. *Test:*
+  `fichero-server/tests/unit/api/test_anchor_migration_8185.py`.
+  **Built 2026-12-24 (#8185), the box half:** conversion is the retirement. After the open-time conversion
+  (`convert_project`) each box of a reader's result is a segment whose `SourceAnchor` holds the box's rectangle, its
+  words are a stored reading on that segment, no `legacy:` (box-addressed) segment is served, a second run finds
+  nothing to convert and a reopened library answers the same (`TestABoxIsRetiredByConversion`). **Not yet:** the
+  agent-note half (`AgentNoteSourceAnchor` onto `SourceAnchor`).
 - `source.store.authoritative-record` — **[OK]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
@@ -1346,7 +1352,7 @@ that day). How to read it:
 
 #### Step 1.2 — The anchor migration: every reading and fact anchored to its segment (#8185)
 - Behaviours: `source.builds-on-the-anchor`
-- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_anchor_migration_8185.py (to write)
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, fichero-server/tests/unit/api/test_anchor_migration_8185.py
 - Lines in: `source-model.md`
 - Depends on: 1.1
 - Size: S
