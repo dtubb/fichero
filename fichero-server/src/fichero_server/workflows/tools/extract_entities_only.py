@@ -22,6 +22,7 @@ from contextlib import contextmanager
 from typing import Any, Iterator
 
 from fichero_server.db import db_manager
+from fichero_server.db.embeddings import _PENDING_EMBED_FLUSH
 from fichero_server.execution.cancellation import WorkflowCancelled, cancellation_requested
 from fichero_server.knowledge.svo_quality import usable_entity_name
 from fichero_server.models.knowledge import KnowledgeEntity
@@ -612,7 +613,6 @@ async def extract_entities_only(
                     )
 
         written_entity_ids: list[str] = []
-        known_before = set(known_entity_ids)
         before = (created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, len(created_ids))
         try:
             lines = line_spans(db, record["doc_id"], text) if mentions else []
@@ -663,10 +663,13 @@ async def extract_entities_only(
             processed -= 1
             # The page's transaction rolled back: its new entities do not exist, so they are neither counted, nor
             # marked, nor announced; only the ids that existed before the page may have changed.
-            known_entity_ids.intersection_update(known_before)
             created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, kept = before
+            new = set(created_ids[kept:])
+            known_entity_ids.difference_update(new)
             del created_ids[kept:]
-            existing = [i for i in written_entity_ids if i in known_before]
+            # The rolled-back rows' pending embeds must not be flushed by a later page or step on this db.
+            _PENDING_EMBED_FLUSH.set({k: v for k, v in (_PENDING_EMBED_FLUSH.get() or {}).items() if k != id(db)})
+            existing = [i for i in written_entity_ids if i not in new]
             if existing:
                 emit_workflow_kg_changes(str(db.path.parent), entity_ids=existing, claim_ids=[],
                                          document_ids=[record["doc_id"]])
