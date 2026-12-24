@@ -14975,6 +14975,18 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("language-scripts")
+    def recipes_language_scripts_get(
+        ctx: typer.Context,
+        tag: str = typer.Argument(..., help='Tag'),
+    ) -> None:
+        """Language Scripts (GET /api/recipes/languages/{tag}/scripts)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/recipes/languages/{tag}/scripts"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("get-places")
     def recipes_get_places_get(
         ctx: typer.Context,

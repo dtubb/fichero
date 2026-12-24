@@ -7066,6 +7066,14 @@ def fichero_recipes_search_languages(
     return _rt.call("GET", "/api/recipes/languages", params={"limit": limit, "q": q})
 
 
+def fichero_recipes_language_scripts(
+    *,
+    tag: Annotated[str, Field(description='Tag')],
+) -> Any:
+    'Language Scripts\n\nEvery script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).\n\nRoute: GET /api/recipes/languages/{tag}/scripts (toolset `recipes`; reads).'
+    return _rt.call("GET", f"/api/recipes/languages/{tag}/scripts")
+
+
 def fichero_recipes_get_places(
 ) -> Any:
     "Get Places\n\nWhere models may run, and this Mac's line (its memory and what it can run).\n\nRoute: GET /api/recipes/places (toolset `recipes`; reads)."
@@ -10911,6 +10919,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_recipes_htr_united_datasets", "recipes", "GET", "/api/recipes/htr-united", fichero_recipes_htr_united_datasets),
     GeneratedTool("fichero_recipes_list_jobs", "recipes", "GET", "/api/recipes/jobs", fichero_recipes_list_jobs),
     GeneratedTool("fichero_recipes_search_languages", "recipes", "GET", "/api/recipes/languages", fichero_recipes_search_languages),
+    GeneratedTool("fichero_recipes_language_scripts", "recipes", "GET", "/api/recipes/languages/{tag}/scripts", fichero_recipes_language_scripts),
     GeneratedTool("fichero_recipes_get_places", "recipes", "GET", "/api/recipes/places", fichero_recipes_get_places),
     GeneratedTool("fichero_recipes_put_places", "recipes", "PUT", "/api/recipes/places", fichero_recipes_put_places),
     GeneratedTool("fichero_recipes_prepare_images_check", "recipes", "GET", "/api/recipes/prepare-images/check", fichero_recipes_prepare_images_check),

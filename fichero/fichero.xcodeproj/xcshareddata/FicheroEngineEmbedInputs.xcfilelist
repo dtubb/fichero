@@ -183,6 +183,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/changes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/chat.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/conversion.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/fonts.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/language_scripts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/locations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/migrations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/prepare_images.py
@@ -645,6 +646,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/run_view.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_map.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/defaults-by-answers.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/feast-days.yaml
@@ -652,6 +654,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/frontier-cloud-prov
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/glottolog.txt.gz
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/iso15924.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-autonyms.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-script-sets.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-scripts.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/_frame.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/aramaic.yaml
@@ -662,6 +665,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/es-
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/generic.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/latin.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/zh.yaml
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-fonts.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-ranges.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/scripts-without-word-spaces.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/README.md
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/prompts/correct-line.prompt.md

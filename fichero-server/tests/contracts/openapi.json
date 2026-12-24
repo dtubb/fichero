@@ -24189,6 +24189,49 @@
         }
       }
     },
+    "/api/recipes/languages/{tag}/scripts": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Language Scripts",
+        "description": "Every script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).",
+        "operationId": "language_scripts_api_recipes_languages__tag__scripts_get",
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tag"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageScripts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/recipes/project/cloud-cap": {
       "put": {
         "tags": [
@@ -92660,6 +92703,28 @@
         ],
         "title": "LanguageMatchList"
       },
+      "LanguageScripts": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "title": "Language"
+          },
+          "scripts": {
+            "items": {
+              "$ref": "#/components/schemas/ScriptEntry"
+            },
+            "type": "array",
+            "title": "Scripts",
+            "description": "every script the language is written in, the usual one first"
+          }
+        },
+        "type": "object",
+        "required": [
+          "language",
+          "scripts"
+        ],
+        "title": "LanguageScripts"
+      },
       "LanguageSpec": {
         "properties": {
           "code": {
@@ -110960,6 +111025,48 @@
         ],
         "title": "ScopedSegmentListResponse",
         "description": "A page of segments across MANY documents (`source.editor.library-lists-segments`).\n\nNot `SegmentListResponse`: that one answers `document_id` and the page's passes,\nwhich a scoped list has neither of \u2014 the rows come from many documents and naming\none would be a lie. `total` is the match count so a Library can page without\nfetching to find out how much there is."
+      },
+      "ScriptEntry": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "ISO 15924 code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "ranges": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Ranges",
+            "description": "Unicode code point ranges [low, high], inclusive (Scripts.txt)"
+          },
+          "font": {
+            "type": "string",
+            "title": "Font",
+            "description": "a font family that renders the script (Noto)"
+          },
+          "fallback_font": {
+            "type": "string",
+            "title": "Fallback Font"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "ranges",
+          "font",
+          "fallback_font"
+        ],
+        "title": "ScriptEntry"
       },
       "ScriptFacts": {
         "properties": {

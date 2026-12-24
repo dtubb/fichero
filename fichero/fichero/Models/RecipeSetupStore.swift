@@ -548,6 +548,22 @@ extension RecipeSetupStore {
             languages.removeAll { $0 == Self.notSureLanguage }
             languages.append(choice.code)
             proposeScript(for: choice)
+            Task { await proposeEveryScript(for: choice) }
+        }
+    }
+
+    /// Every script the language is written in, from the engine's script map (`languages.script-map`, #8431): Balinese
+    /// offers Balinese and Latin, Old Javanese Balinese and Javanese. Each is proposed like the usual one.
+    func proposeEveryScript(for language: CodeChoice) async {
+        guard case .ok(let okResponse)? = try? await client.api.languageScriptsApiRecipesLanguagesTagScriptsGet(
+            path: .init(tag: language.code)),
+              let entries = try? okResponse.body.json.scripts else { return }
+        guard languages.contains(language.code) else { return }
+        for entry in entries where !scripts.contains(entry.code) {
+            names[entry.code] = entry.name
+            scripts.append(entry.code)
+            proposedScripts[entry.code] = []
+            proposedScripts[entry.code]?.insert(language.code)
         }
     }
 
