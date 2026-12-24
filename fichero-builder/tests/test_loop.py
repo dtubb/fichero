@@ -3603,3 +3603,35 @@ def test_a_done_over_an_empty_origin_range_goes_back_to_the_same_session_once_th
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
     assert len([r for r in journal.read() if r.get("state") == "done-range"]) == 1, "told once"
     assert "said DONE with no commit" in (journal.STATE / "question-m1-1.1.txt").read_text()
+
+
+def test_a_bounced_piece_moved_on_from_a_stale_tick_copy_keeps_a_concurrent_dones_head(state, tmp_path):
+    """#8553 review: go_on rebased a land tree and rewrote heads from the tick's unlocked copy. A `builder done` between the tick's
+    load and go_on (the writer's fix re-takes the bounced piece) must stand: go_on acts under the queue lock on the file's lane, only
+    while its cursor piece is still the bounced one the tick saw."""
+    from fichero_builder import pieces
+    wt, g = _ext_repo(tmp_path, commits=0)
+
+    def piece(name, text):
+        (wt / name).write_text(text)
+        g(wt, "add", "."), g(wt, "commit", "-qm", f"{name} (#8553)")
+        return g(wt, "rev-parse", "HEAD")
+    heads = [piece("p1", "1"), piece("p2", "2"), piece("p3", "3")]
+    queue.add("ext", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("ext", heads[0]) == ""
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "checking"
+    queue.save(lanes)
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"], lanes[0]["steps"][1]["state"], lanes[0]["cursor"] = "landed", "blocked", 1
+    queue.save(lanes)
+    tick_copy = queue.load()[0]  # the tick's copy: batch-2 bounced
+    fix = piece("p2", "2, fixed")
+    assert queue.done("ext", fix) == ""  # the writer's fix re-takes batch-2 before go_on runs
+    s = pieces.go_on(tick_copy, tick_copy["steps"][1], queue)
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == fix, "the concurrent done's head stands"
+    assert [x["step"] for x in steps_of("ext")] == ["batch-1", "batch-2", "batch-3"] and by["batch-3"]["head"] == heads[2], "nothing moved"
+    assert g(by["batch-3"]["land_tree"], "rev-parse", "HEAD") == heads[2], "batch-3's snapshot was not replanted"
+    assert s["step"] == "batch-2" and not [r for r in journal.read() if r.get("state") == "piece-goes-on"]

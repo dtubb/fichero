@@ -1155,7 +1155,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
         s = lane["steps"][lane["cursor"]]
-    s = pieces.go_on(lane, s, BASE_REF, journal.append, store) if s["state"] == "blocked" and lane.get("kind") == "external" and lane["cursor"] < len(lane["steps"]) - 1 else s  # #8553: a bounced piece comes back alone
+    s = pieces.go_on(lane, s, importlib.import_module(__name__)) if s["state"] == "blocked" and lane.get("kind") == "external" and lane["cursor"] < len(lane["steps"]) - 1 else s  # #8553: a bounced piece comes back alone
     if s["state"] == "parked":
         if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")

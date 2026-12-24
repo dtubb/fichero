@@ -57,10 +57,26 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
     return "", last
 
 
-def go_on(lane: dict, s: dict, base: str, journal_row: Callable[..., None], store: Callable[[dict], object]) -> dict:
-    """The cursor's piece `s` bounced: the first later queued piece that changes none of the files `s` (and each piece passed over)
-    changes, and whose own commits rebase onto `base` alone, goes to the cursor with its snapshot replanted there; each piece passed
-    over says which piece it waits on (one `piece-waits` row). Returns the cursor's step."""
+def go_on(lane: dict, s: dict, q) -> dict:
+    """The cursor's piece `s` bounced: under the queue lock (`q` the queue module), on the file's copy of the lane and only while its
+    cursor piece is still `s` at the same head and bounced (a concurrent `builder done` re-takes or resets it, #8553 review), the first
+    later queued piece that changes none of the files `s` (and each piece passed over) changes, and whose own commits rebase onto the
+    base alone, goes to the cursor with its snapshot replanted there; each piece passed over says which piece it waits on (one
+    `piece-waits` row). The tick's copy takes the file's steps. Returns the cursor's step."""
+    with q.journal.Lock("queue"):
+        lanes = q.load()
+        fresh = next((x for x in lanes if x["id"] == lane["id"]), None)
+        cur = fresh["steps"][fresh["cursor"]] if fresh and fresh["cursor"] < len(fresh["steps"]) else {}
+        if not fresh or fresh["cursor"] != lane["cursor"] or (cur.get("step"), cur.get("head"), cur.get("state")) != (s["step"], s.get("head"), "blocked"):
+            return s
+        moved = _go_on(fresh, cur, q.BASE_REF, q.journal.append)
+        q.save(lanes)
+    lane["steps"] = fresh["steps"]
+    q.snapshot(lane)
+    return moved
+
+
+def _go_on(lane: dict, s: dict, base: str, journal_row: Callable[..., None]) -> dict:
     steps, i, held, moved = lane["steps"], lane["cursor"], None, None
     for k, p in enumerate(steps[i + 1:], i + 1):
         if p["state"] != "done" or not p.get("land_tree") or not p.get("head"):
@@ -77,14 +93,12 @@ def go_on(lane: dict, s: dict, base: str, journal_row: Callable[..., None], stor
         if p.get("waits_on") != s["step"]:
             p.update(waits_on=s["step"], why=f"waits on {s['step']}: {why}")
             journal_row("queue", lane=lane["id"], step=p["step"], state="piece-waits", detail=p["why"][:300])
-            store(lane)
     if moved is None:
         return s
     steps.remove(moved)
     steps.insert(i, moved)
     moved.pop("waits_on", None)
     journal_row("queue", lane=lane["id"], step=moved["step"], state="piece-goes-on", detail=f"{s['step']} bounced; {moved['step']} goes on alone at {moved['head'][:9]}")
-    store(lane)
     return moved
 
 
