@@ -1763,7 +1763,7 @@ def export_parquet(
         "target_id": target_id,
         "recursive": recursive,
         "files": {
-            f"{record_type}s": {
+            path.stem: {
                 "path": path.name,
                 "record_count": len(records_by_type[record_type]),
                 "bytes_written": path.stat().st_size,
