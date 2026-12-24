@@ -2104,7 +2104,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
                 lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            s = pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # the writer's fix of a bounced piece re-takes it (#8553)
+            s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
             path, why = land_tree(lane, sha) if Path(lane["worktree"]).is_dir() else ("", "")  # no tree here (a lane named by hand): the old DONE, from the lane's worktree
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool

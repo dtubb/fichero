@@ -3062,6 +3062,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   A piece that went on alone is judged by its own commit (`piece_head`), not its replanted head: a done at the lane's next head
   queues behind it and never cancels its check (#8553 review). Test
   `fichero-builder/tests/test_loop.py::test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersedes_it`.
+  A rewrite of that piece supersedes it, never the bounced piece behind it, and cancels its check (#8553 review). Test
+  `fichero-builder/tests/test_loop.py::test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_the_bounced_one_behind_it`.
   Built (3): the shared worker instructions (`fichero-builder/agents/common/common.md`, Commits) say it beside "A step lands whole",
   which still holds for a builder step. Test
   `fichero-builder/tests/test_profiles.py::test_every_worker_hears_to_hand_each_finished_piece_at_once`.

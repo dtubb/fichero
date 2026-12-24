@@ -3667,6 +3667,31 @@ def test_a_done_behind_a_moved_on_piece_in_the_ladder_queues_and_never_supersede
     assert by["batch-2"]["state"] == "done" and by["batch-2"]["head"] == heads[1], {k: (v["state"], v["head"][:7]) for k, v in by.items()}
 
 
+def test_a_rewrite_of_a_moved_on_piece_in_the_ladder_supersedes_that_piece_not_the_bounced_one_behind_it(state, tmp_path):
+    """#8553 review: piece 2 bounced and piece 3 went on alone; it checks at its replanted head. The writer rewrites piece 3 (its
+    patch, a new sha): done took the bounced piece 2 (an ancestor of the rewrite) for the head and the stale check ran on. The
+    rewrite supersedes piece 3, its check is cancelled, and piece 2 keeps its head."""
+    from fichero_builder import check_tool
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    replanted = g(wt, "commit-tree", f"{heads[2]}^{{tree}}", "-m", "p3, replanted onto the tip")
+    lanes = queue.load()
+    steps = lanes[0]["steps"]
+    steps[0]["state"] = "landed"
+    steps[1]["state"] = "blocked"
+    steps[2].update(state="checking", head=replanted, piece_head=heads[2])
+    steps[1], steps[2] = steps[2], steps[1]  # go_on put piece 3 at the cursor, the bounced piece behind it
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    g(wt, "commit", "-q", "--amend", "-m", "p3, reworded (#8553)")
+    rewrite = g(wt, "rev-parse", "HEAD")
+    assert queue.done("ext", rewrite) == ""
+    by = {x["step"]: x for x in steps_of("ext")}
+    assert by["batch-3"]["state"] == "done" and by["batch-3"]["head"] == rewrite, by["batch-3"]
+    assert by["batch-2"]["state"] == "blocked" and by["batch-2"]["head"] == heads[1], by["batch-2"]
+    assert check_tool.cancel_file(replanted).read_text() == rewrite, "the stale check is cancelled"
+
+
 def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_path, monkeypatch):
     """#8553 review: go_on re-ran its diffs and rebase attempts on every tick while a bounced piece and a dependent one stood still.
     A second tick with the same heads runs no git; a new head behind the cursor is looked at again."""
