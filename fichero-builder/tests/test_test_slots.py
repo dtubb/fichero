@@ -17,7 +17,7 @@ def test_a_third_run_waits_and_says_so_until_a_slot_frees(tmp_path):
     def sleep(_s):
         now[0] += 10
         if now[0] >= 40:
-            second.close()  # the holder of slot 2 finishes: the waiter gets it
+            second.__exit__(None, None, None)  # the holder of slot 2 finishes: the waiter gets it
 
     d = tmp_path / "slots"
     with test_slots.slot(d, 2, "a") as one:
@@ -58,6 +58,20 @@ def test_the_jail_rejects_a_zero_slot_count_and_puts_the_wrapper_first(tmp_path)
     argv = j.argv(["true"], env={"PATH": "/usr/bin"})
     path = next(a for a in argv if a.startswith("PATH="))
     assert path.startswith(f"PATH={wr}/.bin:")
+
+
+def test_the_check_rung_takes_a_slot_only_for_pytest_run_here(tmp_path):
+    wr = tmp_path / "wr"
+    wr.mkdir()
+    j = jail.Jail(user="u", workroot=str(wr), sudo="sudo", enabled=True, test_slots=1)
+    seen = []
+
+    def inside():
+        seen.append((wr / ".test-slots" / "slot-1").exists() and bool((wr / ".test-slots" / "slot-1").read_text()))
+        return "r"
+    assert test_slots.held_local(j, "pytest", inside) == "r" and test_slots.held_local(j, "ruff", inside) == "r"
+    assert seen == [True, False] and (wr / ".test-slots" / "slot-1").read_text() == ""
+    assert test_slots.held_local(None, "pytest", inside) == "r"
 
 
 def test_main_runs_the_command_and_returns_its_code(tmp_path):
