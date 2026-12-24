@@ -215,8 +215,8 @@ and a new file for the rollback. Serves: reliable.
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
 - `local.builder.test-semaphore` [PARTIAL] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test
   runs go at once on the Mac. A slot is a flock file in the workroot's test-slots dir (a crash frees it). A jailed worker's `pytest`
-  is a wrapper first on the jail PATH (`Jail.argv`); the try's local fallback (`builder try`, kind tests) and `builder test` (the
-  check's tests rung) hold a slot while they run. A run that finds every slot taken waits and says so on stderr, naming the holders
+  is a wrapper first on the worker session's PATH (`work.run_cmd`, and `Jail.argv` for other jailed commands); the try's local fallback (`builder try`, kind tests) and the
+  check's pytest rung hold a slot while they run on this Mac (a rung placed on a runner holds none). A run that finds every slot taken waits and says so on stderr, naming the holders
   (the holder-side wait is also a journal `lock` row); no workroot = no semaphore. `python -m pytest` bypasses the wrapper.
   The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused; a slot file that is not a regular file with one link, such as a planted hard link, is refused), made sticky (1777) only when this user owns it,
   and the wrapper is written through a temp name and `os.replace` into a `.bin` that must be this user's own directory (otherwise no wrapper is installed and the run takes no slot). Not guarded: a jailed run can hold every slot and stall the owner's check rung.
