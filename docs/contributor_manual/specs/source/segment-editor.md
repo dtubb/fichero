@@ -1208,7 +1208,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   either mechanism as it stands: `RegionSelection` holds INDICES into one artifact's box list — a
   position used as an identity, the defect this slice has now met three times — and the reader's
   link is character offsets. The editor needs a selection of segment IDS, which is a fourth thing.
-  **Built 2026-09-27 as `SegmentSelection`** (`Models/SegmentSelection.swift`, 11 tests,
+  **Built 2026-09-27 as `SegmentSelection`** (`fichero-core/Sources/FicheroCore/SegmentSelection.swift`, 11 tests,
   `SegmentSelectionTests`): ids in pick order, the document they belong to, the pass they were read
   from, and the VERSION each had when it was selected — which is what lets a verb send
   `expected_version` without re-reading and lets the engine refuse a stale edit instead of

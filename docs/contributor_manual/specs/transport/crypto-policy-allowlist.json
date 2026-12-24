@@ -168,7 +168,7 @@
     "reason": "a test fixture: a refused P-256 key the Keychain item's algorithm record is tested against"
   },
   {
-    "file": "fichero/fichero/Models/PaneList.swift",
+    "file": "fichero/fichero-core/Sources/FicheroCore/PaneList.swift",
     "pattern": "Insecure.MD5",
     "count": 1,
     "reason": "a stable id derived from a pane name, not a secret"

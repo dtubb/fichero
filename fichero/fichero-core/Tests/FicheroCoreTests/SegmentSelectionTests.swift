@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import Testing
 
 /// `source.editor.selection-shared` and every editor verb behind it (#4941).
