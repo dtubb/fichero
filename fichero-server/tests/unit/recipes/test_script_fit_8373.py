@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.recipes import discovery
+from fichero_server.recipes import bakeoff, discovery
 from fichero_server.recipes.assemble import Measurement
 from fichero_server.recipes.discovery import Card
 from tests.unit.recipes.test_recipe_execution_to_spec import engine  # noqa: F401  (fixture)
@@ -71,7 +71,7 @@ def test_a_measured_result_for_the_script_changes_the_ranking_for_that_script(cl
     unmeasured = _hub("acme/other-vlm", None)
     discovery.keep_hub([measured_card, unmeasured], YI)
     # What a bake-off writes back (#8342): a CER on 5 pages with ground truth for Yi script.
-    assert discovery.record_measurement(measured_card, Measurement("Yiii", None, 0.04, "2026-12-22", 5))
+    assert bakeoff.record_measurement(measured_card, Measurement("Yiii", None, 0.04, "2026-12-22", 5))
     items = _items(client, "Yiii")
     assert items["acme/general-vlm"]["script_fit"] == "measured"
     assert items["acme/general-vlm"]["rule_rank"] == 1

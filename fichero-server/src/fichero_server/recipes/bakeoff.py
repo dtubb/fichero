@@ -43,7 +43,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
-from fichero_server.recipes.assemble import APPLE_LINES_PIN, Answers, Card, Choice, _chosen, _rank_key, _refusal, in_period
+from fichero_server.recipes.assemble import APPLE_LINES_PIN, Answers, Card, Choice, Measurement, _chosen, _rank_key, _refusal, in_period
 from fichero_server.recipes.cards import all_seed_cards, seed_cards
 
 #: The recipe step this slice compares: the reader, the step with the most choice.
@@ -987,3 +987,20 @@ def lines_result(db: Any, record: dict[str, Any]) -> dict[str, Any]:
     return {**{k: record[k] for k in ("id", "job_id", "step", "started_at", "pages", "left_out", "lines")},
             "state": state, "reason": job["reason"] if job else None, "rows": ranked, "winner": winner,
             "no_winner_why": no_winner}
+
+
+def record_measurement(card: Card, m: Measurement) -> bool:
+    """Keep a bake-off's measurement of a Hub card for one script and material (#8373): its CER on the pages with
+    ground truth, the date and the page count. It replaces the same script and material. False when the card is not
+    in the kept Hub list (nothing to update)."""
+    from fichero_server.recipes.discovery import _hub_file, _hub_key, _write_hub, cached_hub
+
+    data = _hub_file()
+    found = cached_hub()
+    row = found.get(_hub_key(card))
+    if row is None:
+        return False
+    kept = [x for x in row.get("measured") or [] if (x["script"], x.get("material")) != (m.script, m.material)]
+    row["measured"] = [*kept, {"script": m.script, "material": m.material, "cer": m.cer, "date": m.date, "pages": m.pages}]
+    _write_hub({**data, "found": found})
+    return True

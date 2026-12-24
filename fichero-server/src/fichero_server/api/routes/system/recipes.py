@@ -1442,10 +1442,7 @@ class ModelCandidate(BaseModel):
     rule_rank: Optional[int] = Field(default=None, description="its place by the rules' fixed order among the "
                                      "candidates they keep; null when refused or not in the rules")
     refused: Optional[str] = Field(default=None, description="the rules' first reason it cannot do the job here")
-    script_fit: Optional[str] = Field(default=None, description=(
-        "how the card stands on the project's scripts (#8373): not-read (its card states scripts, not the asked one), "
-        "measured (a measurement on the project's pages covers it), stated (its card states it, unmeasured), "
-        "unstated (its card names no script: unknown, never a reader of every script); null when no script is asked"))
+    script_fit: Optional[str] = Field(default=None, description=("how the card stands on the project's scripts (#8373): not-read (its card states scripts, not the asked one), " "measured (a measurement on the project's pages covers it), stated (its card states it, unmeasured), " "unstated (its card names no script: unknown, never a reader of every script); null when no script is asked"))
     needs_permission: bool = Field(default=False, description="a cloud reader the project may not use until the person has said pages may leave this Mac: shown greyed, \"needs permission\" (`source.onboard.pages-may-leave`, #5768)")
     installed: Optional[bool] = Field(default=None, description=(
         "whether its model is already on this Mac (an MLX model in the store, a spaCy pipeline, a bundled Kraken "
@@ -1533,13 +1530,9 @@ class ModelCandidateList(BaseModel):
         "this Mac does this yet', so the row never shows an empty chooser (`wide.picker.empty-says-why`)"))
     fix: Optional[str] = Field(default=None, description=(
         "the nearest fix for `why`, in words: the smallest download the list names, with its size, or adding a cloud key"))
-    coverage: Optional[str] = Field(default=None, description=(
-        "whether a card states or measures the asked scripts (#8373): 'read' (a candidate stated or measured for them), "
-        "'none' (no card lists them: general vision models are unknown until measured); null when no script is asked"))
-    script_gap: Optional[str] = Field(default=None, description=(
-        "set with coverage 'none': 'no reader on file reads <script> script; general vision models may: measure them on 5 pages'"))
-    bakeoff_offer: Optional[str] = Field(default=None, description=(
-        "set with coverage 'none': the bake-off offered on a sample, whose results update the cards (#8342)"))
+    coverage: Optional[str] = Field(default=None, description=("whether a card states or measures the asked scripts (#8373): 'read' (a candidate stated or measured for them), " "'none' (no card lists them: general vision models are unknown until measured); null when no script is asked"))
+    script_gap: Optional[str] = Field(default=None, description=("set with coverage 'none': 'no reader on file reads <script> script; general vision models may: measure them on 5 pages'"))
+    bakeoff_offer: Optional[str] = Field(default=None, description=("set with coverage 'none': the bake-off offered on a sample, whose results update the cards (#8342)"))
     search_job: Optional[SearchJob] = Field(default=None, description=(
         "with online=true: the open project's search job (`find-models`, on the network lane): the call answers "
         "at once with what is kept, and a later call, once the job is done, lists what it found (#5594)"))
@@ -1739,12 +1732,8 @@ async def model_candidates(
     `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each
     as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
-
     from fichero_server.recipes.assemble import (
-        READ_MATERIALS, READING_JOBS, _and, _refusal, lists_project_languages, needs_permission, offered_to_compare, rank_key)
-    from fichero_server.recipes.assemble import other_period
-    from fichero_server.recipes.assemble import script_fit as card_script_fit
-    from fichero_server.recipes.names import script_name
+        READ_MATERIALS, READING_JOBS, _refusal, lists_project_languages, script_coverage, needs_permission, offered_to_compare, other_period, rank_key, script_fit as card_script_fit)
     from fichero_server.recipes.discovery import (
         NO_PROJECT,
         TIER_WORDS,
@@ -1759,14 +1748,10 @@ async def model_candidates(
         candidate_installed,
         candidate_place,
         STEP_SEARCHES,
-        discover,
-        egress_allowed,
-        size_words,
+        discover, egress_allowed, size_words,
     )
-    from fichero_server.recipes.discovery import _hub_key
-    from fichero_server.recipes.discovery import cached_hub as discovery_cached_hub
+    from fichero_server.recipes.discovery import _hub_key, cached_hub as discovery_cached_hub
     from fichero_server.recipes.names import resolve_language, resolve_script
-
     from fichero_server.recipes.jobs import get_job
 
     if get_job(job) is None:
@@ -1894,19 +1879,9 @@ async def model_candidates(
         availability_words=availability_words(c), chosen=c.id == pick, default_pick=chosen_id is None and c.id == pick, fit=fit(c),
         link=model_link(c), other_period=other_period(c, a), compared_by_default=c.id in compared,
         bookmark_key=keys[c.id], bookmarked=bool(keys[c.id] and (kept.get(keys[c.id]) or {}).get("bookmarked")),
-        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material),
-        script_fit=card_script_fit(c, a, material),
+        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material), script_fit=card_script_fit(c, a, material),
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
-    # A script no card states or measures (#8373): said, with the bake-off offered, never left as an empty list. The check reads
-    # every candidate, before the search and the per-tier cap, so a narrowed list cannot make a read script look unread.
-    coverage = gap = offer = None
-    if a.scripts:
-        read = any(i.script_fit in ("stated", "measured") for i in items)
-        coverage = "read" if read else "none"
-        if not read:
-            names = _and([script_name(s) for s in sorted(a.scripts)])
-            gap = f"no reader on file reads {names} script; general vision models may: measure them on 5 pages"
-            offer = "measure the general vision models on a 5-page sample: a bake-off updates their cards for this script"
+    coverage = script_coverage(a, [i.script_fit for i in items])  # read before the search and the tier cap (#8373)
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
     needle = (q or "").strip().lower()  # an empty needle is in every name
@@ -1914,7 +1889,7 @@ async def model_candidates(
     why, fix = _nothing_here_yet(items)
     return ModelCandidateList(
         job=job, items=items, count=len(items), sources=[CandidateSource(**s) for s in sources], why=why, fix=fix,
-        coverage=coverage, script_gap=gap, bakeoff_offer=offer,
+        **coverage,
         search_job=SearchJob(id=search["id"], state=search["state"], reason=search.get("reason"))
         if search else None)
 
