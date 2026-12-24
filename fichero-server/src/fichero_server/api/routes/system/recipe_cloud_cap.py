@@ -18,6 +18,7 @@ from fichero_server.api.routes.system.recipes import (
     read_project_setup)
 from fichero_server.db import Database
 from fichero_server.recipes.cloud_cap import CloudCapChange, CloudCapChanged
+from fichero_server.recipes.material_job import MaterialTestRequest
 
 router = APIRouter(prefix="/recipes")
 
@@ -327,6 +328,52 @@ async def start_bakeoff(
         return BakeoffResult(**bakeoff.result(db, library, record["id"]))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class MaterialTestStarted(BaseModel):
+    job_id: str
+    candidates: list[str]
+    spares: list[str]
+    estimated_cost_usd: float
+    cap_usd: float
+    pages: int
+
+
+@router.post("/project/material-tests", response_model=MaterialTestStarted, responses={422: {"model": _ErrorDetail,
+                    "description": "refused in one sentence, nothing sent"}})
+async def start_material_test(
+    request: MaterialTestRequest,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> MaterialTestStarted:
+    """Test on these pages (`source.try.test-on-your-material`): the best candidates by measurement then coverage band read the
+    given corrected pages, each scored by CER against the correction and kept as its measurement for this language and script.
+    Refused (422) in words, before any paid call, for a page with no corrected reading, no cap, an estimate over the cap, or a
+    paid model with no listed price that was not accepted."""
+    from fichero_server.recipes import material_job
+    from fichero_server.recipes.material_test import NotTestable
+
+    library = _library(db)
+    setup = read_project_setup(library)
+    if not setup["answers"]:
+        raise HTTPException(status_code=422, detail="this project has not been set up: run setup first")
+    a = _answers(setup["answers"])
+    try:
+        return MaterialTestStarted(**material_job.start(db, library, a, known_cards(a, include_not_built=True), request,
+                                                        started_by=started_by_for(ctx)))
+    except (NotTestable, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/project/material-tests/{job_id}")
+async def material_test_status(job_id: str, db: Database = Depends(get_library_database)) -> dict[str, Any]:
+    """The run's state and, once it ends, each model's score, cost and seconds a page, and the models skipped with why."""
+    from fichero_server.recipes import material_job
+
+    try:
+        return material_job.status(db, job_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @router.get("/project/bakeoffs", response_model=BakeoffList, response_model_by_alias=True)

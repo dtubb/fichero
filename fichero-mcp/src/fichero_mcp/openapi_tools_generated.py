@@ -7182,6 +7182,25 @@ def fichero_recipes_change_project_layers(
     return _rt.call("POST", "/api/recipes/project/layers", json=_rt.body({"languages": languages, "layers": layers, "remove": remove}))
 
 
+def fichero_recipes_start_material_test(
+    *,
+    accept_unpriced: Annotated[Optional[list[Any]], Field(description='card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)')] = None,
+    cap_usd: Annotated[Optional[float], Field(description='the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call.')] = None,
+    pages: Annotated[list[Any], Field(description='the pages to read: each needs a corrected reading, the right answer it is scored against.')],
+    top_n: Annotated[Optional[int], Field(description='how many candidates to test, the best by measurement then coverage band. Default: 3.')] = None,
+) -> Any:
+    'Start Material Test\n\nTest on these pages (`source.try.test-on-your-material`): the best candidates by measurement then coverage band read the\ngiven corrected pages, each scored by CER against the correction and kept as its measurement for this language and script.\nRefused (422) in words, before any paid call, for a page with no corrected reading, no cap, an estimate over the cap, or a\npaid model with no listed price that was not accepted.\n\nRoute: POST /api/recipes/project/material-tests (toolset `recipes`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/recipes/project/material-tests", json=_rt.body({"accept_unpriced": accept_unpriced, "cap_usd": cap_usd, "pages": pages, "top_n": top_n}))
+
+
+def fichero_recipes_material_test_status(
+    *,
+    job_id: Annotated[str, Field(description='Job Id')],
+) -> Any:
+    "Material Test Status\n\nThe run's state and, once it ends, each model's score, cost and seconds a page, and the models skipped with why.\n\nRoute: GET /api/recipes/project/material-tests/{job_id} (toolset `recipes`; reads)."
+    return _rt.call("GET", f"/api/recipes/project/material-tests/{job_id}")
+
+
 def fichero_recipes_reread_edited_segments(
     *,
     segment_ids: Annotated[list[Any], Field(description='the lines whose shape was just changed (after the person stops dragging)')],
@@ -10925,6 +10944,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_recipes_use_bakeoff_choice", "recipes", "POST", "/api/recipes/project/bakeoffs/{bakeoff_id}/use", fichero_recipes_use_bakeoff_choice),
     GeneratedTool("fichero_recipes_change_cloud_cap", "recipes", "PUT", "/api/recipes/project/cloud-cap", fichero_recipes_change_cloud_cap),
     GeneratedTool("fichero_recipes_change_project_layers", "recipes", "POST", "/api/recipes/project/layers", fichero_recipes_change_project_layers),
+    GeneratedTool("fichero_recipes_start_material_test", "recipes", "POST", "/api/recipes/project/material-tests", fichero_recipes_start_material_test),
+    GeneratedTool("fichero_recipes_material_test_status", "recipes", "GET", "/api/recipes/project/material-tests/{job_id}", fichero_recipes_material_test_status),
     GeneratedTool("fichero_recipes_reread_edited_segments", "recipes", "POST", "/api/recipes/project/reread-edited", fichero_recipes_reread_edited_segments),
     GeneratedTool("fichero_recipes_get_review_instructions", "recipes", "GET", "/api/recipes/project/review-instructions", fichero_recipes_get_review_instructions),
     GeneratedTool("fichero_recipes_runs", "recipes", "GET", "/api/recipes/project/runs", fichero_recipes_runs),

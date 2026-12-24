@@ -15215,6 +15215,44 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("start-material-test")
+    def recipes_start_material_test_post(
+        ctx: typer.Context,
+        accept_unpriced: Optional[list[str]] = typer.Option(None, '--accept-unpriced', help='card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included) A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        cap_usd: Optional[float] = typer.Option(None, '--cap-usd', help='the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call.'),
+        pages: list[str] = typer.Option(..., '--pages', help='the pages to read: each needs a corrected reading, the right answer it is scored against. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        top_n: Optional[int] = typer.Option(None, '--top-n', help='how many candidates to test, the best by measurement then coverage band. Default: 3.'),
+    ) -> None:
+        """Start Material Test (POST /api/recipes/project/material-tests)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/recipes/project/material-tests"
+            params = None
+            payload = _build_json_payload({
+                "accept_unpriced": accept_unpriced,
+                "cap_usd": cap_usd,
+                "pages": pages,
+                "top_n": top_n,
+            }, {
+                "accept_unpriced": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Accept Unpriced', 'description': 'card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)', 'x-cli-required': False},
+                "cap_usd": {'type': 'number', 'minimum': 0.0, 'nullable': True, 'title': 'Cap Usd', 'description': 'the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call', 'x-cli-required': False},
+                "pages": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Pages', 'description': 'the pages to read: each needs a corrected reading, the right answer it is scored against', 'x-cli-required': True},
+                "top_n": {'type': 'integer', 'maximum': 8.0, 'minimum': 1.0, 'title': 'Top N', 'description': 'how many candidates to test, the best by measurement then coverage band', 'default': 3, 'x-cli-required': False},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("material-test-status")
+    def recipes_material_test_status_get(
+        ctx: typer.Context,
+        job_id: str = typer.Argument(..., help='Job Id'),
+    ) -> None:
+        """Material Test Status (GET /api/recipes/project/material-tests/{job_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/recipes/project/material-tests/{job_id}"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("reread-edited-segments")
     def recipes_reread_edited_segments_post(
         ctx: typer.Context,
