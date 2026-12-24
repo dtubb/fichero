@@ -223,7 +223,7 @@ and a new file for the rollback. Serves: reliable.
   pace (`landing_rate`) and the train row's `size` read it too. Measured 2026-12-15 and 12-16: 21 of 103 trains took every
   seat their size allowed while more steps waited; a floor of 4 would have given them 41 more seats. 34 of the 67
   one-step trains carried one step because only one waited (`[train].min_steps = 1` in the live rules), which no size
-  changes. Tests: `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_size_never_falls_under_the_floor_after_any_result`,
+  changes. #8309: a train the loop timed out halves the memory through the same `train_size.remember` (the floor applies). Tests: `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_size_never_falls_under_the_floor_after_any_result`,
   `fichero-builder/tests/test_train_queue.py::test_size_min_unset_is_no_floor_the_size_halves_down_to_one`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_a_red_train_does_not_halve_the_next_ones_size`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit`,
