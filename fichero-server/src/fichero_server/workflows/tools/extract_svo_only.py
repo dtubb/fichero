@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from typing import Any
 
 from fichero_server.db import db_manager
@@ -332,6 +332,7 @@ async def extract_svo_only(
     claims_extracted = 0
     parser = (getattr(llm_config, "provider", "") or "").lower() == SPACY_PROVIDER
     left_out: list[dict[str, str]] = []
+    dropped_subjects: list[dict[str, str]] = []  # a statement whose subject is not a page entity: said, never silent
 
     async def start(item: tuple[int, dict[str, Any]]) -> dict[str, Any]:
         """Everything this page asks a model, started together and awaited together: its dates and its claims
@@ -520,8 +521,11 @@ async def extract_svo_only(
             for page_claim in page_claims:
                 hit = entity_by_norm.get(normalize_name(page_claim.get("subject", "")))
                 if hit is None:
-                    # Subject is not one of the page's entities: a hallucinated
-                    # or cross-product subject — drop it.
+                    # Subject is not one of the page's entities: a hallucinated or cross-product subject. The row
+                    # is not written, and the drop is recorded with its reason and counted per page.
+                    dropped_subjects.append({"document_id": doc_id, "page": _page_label(documents[record["index"]]) or "",
+                                             "subject": str(page_claim.get("subject", "")),
+                                             "reason": "subject is not one of the page's entities"})
                     continue
                 _section_key, entity = hit
                 verb, obj = trim_predicate(
@@ -616,4 +620,8 @@ async def extract_svo_only(
     }
     if left_out:
         summary["left_out"] = left_out
+    if dropped_subjects:
+        summary["dropped_subjects"] = dropped_subjects
+        summary["dropped_subjects_per_page"] = dict(Counter(f"{d['document_id']}:{d['page']}" for d in dropped_subjects))
+        logger.warning("extract_svo_only: dropped %d statement(s) whose subject is not a page entity", len(dropped_subjects))
     return {"summary": summary, "count": len(records)}
