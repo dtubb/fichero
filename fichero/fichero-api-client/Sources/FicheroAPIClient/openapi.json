@@ -126959,6 +126959,11 @@
             "type": "string",
             "nullable": true,
             "title": "Question"
+          },
+          "annotations_left_out": {
+            "type": "integer",
+            "title": "Annotations Left Out",
+            "default": 0
           }
         },
         "type": "object",
