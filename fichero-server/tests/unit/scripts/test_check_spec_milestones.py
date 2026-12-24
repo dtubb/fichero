@@ -188,3 +188,36 @@ def test_a_spec_built_from_the_one_template_passes_and_one_with_a_build_order_or
     assert _mod.main() == 1 and "made.md: a new build-order or step-order section" in _out(capsys)
     (t / _SPECS / "made.md").write_text(template.replace("> Milestone: <surface>\n", ""), encoding="utf-8")
     assert _mod.main() == 1 and "made.md: a spec must declare `Milestone: <name>`" in _out(capsys)
+
+
+# #8514: the plan moved to the GitHub Project (owner 2026-12-23); the old plan files are gone and nothing points at them.
+_REPO = Path(__file__).resolve().parents[4]
+_DELETED = ("docs/contributor_manual/roadmap/master-plan-2026-11-28.md", "docs/contributor_manual/specs/build-order.md",
+            "docs/contributor_manual/specs/roadmap.yaml", "docs/contributor_manual/roadmap/questions.yaml", "agents/ROADMAP.md",
+            "docs/contributor_manual/specs/kg/entities-things-and-places-4-build-order.md")
+# Records of what happened are left as they were: release notes, changelogs and recorded journals/verdict logs.
+_HISTORY = ("CHANGELOG.md", "RELEASE_NOTES.md", "docs/_releases.md")
+
+
+def test_the_old_plan_files_are_gone_and_no_file_names_them():
+    import re
+    import subprocess
+
+    for rel in _DELETED:
+        assert not (_REPO / rel).exists(), rel
+    assert [p.name for p in (_REPO / "docs/contributor_manual/roadmap").iterdir()] == ["README.md"]
+    names = sorted({Path(rel).name for rel in _DELETED})
+    pattern = re.compile("|".join(re.escape(n) for n in names))
+    files = subprocess.run(["git", "-C", str(_REPO), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.split("\0")
+    me = Path(__file__).resolve().relative_to(_REPO).as_posix()
+    hits = []
+    for rel in files:
+        if not rel or rel in _HISTORY or rel == me or rel.endswith(".jsonl") or not (_REPO / rel).is_file():
+            continue
+        try:
+            text = (_REPO / rel).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        if pattern.search(text):
+            hits.append(rel)
+    assert hits == [], hits

@@ -1,7 +1,6 @@
 {
  "_why": "#8513 known lists, shrink only: an entry leaves when its file stops matching; nothing new is added. plans: the plan files allowed until the move to one GitHub Project. no_milestone: specs (under docs/contributor_manual/specs) with no `Milestone:` line. off_list: specs whose `Milestone:` is not on the target list yet (the move retags them). build_orders: specs and how many build-order or step-order headings each holds.",
  "plans": [
-  "agents/ROADMAP.md",
   "docs/contributor_manual/architecture/fichero/reform_masterplan_2026-06.md",
   "docs/contributor_manual/design/embedded-local-models-plan.md",
   "docs/contributor_manual/design/ios-ipad-embedding-plan.md",
@@ -10,8 +9,6 @@
   "docs/contributor_manual/specs/audit/plan-kg.md",
   "docs/contributor_manual/specs/audit/plan-rest.md",
   "docs/contributor_manual/specs/audit/plan-ui.md",
-  "docs/contributor_manual/specs/build-order.md",
-  "docs/contributor_manual/specs/roadmap.yaml",
   "docs/contributor_manual/specs/source/archival-data-model-plan.md"
  ],
  "no_milestone": [
@@ -20,7 +17,6 @@
   "audit/plan-kg.md",
   "audit/plan-rest.md",
   "audit/plan-ui.md",
-  "build-order.md",
   "source/acceptance-2026-09-27.md",
   "source/archival-data-model-plan.md",
   "source/build-notes-formats-harness.md",
