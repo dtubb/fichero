@@ -96,7 +96,7 @@ enum CanvasArrangement: String, CaseIterable, Identifiable, Sendable {
             entries.append(
                 SlotEntry(
                     id: node.id, group: groupRank(of: node),
-                    key: node.displayLabel.lowercased(), original: index
+                    key: node.displayLabel, original: index
                 )
             )
         }
@@ -107,7 +107,7 @@ enum CanvasArrangement: String, CaseIterable, Identifiable, Sendable {
             entries.append(
                 SlotEntry(
                     id: item.id, group: itemGroupRank,
-                    key: (item.text ?? "").lowercased(), original: nodes.count + offset
+                    key: item.text ?? "", original: nodes.count + offset
                 )
             )
         }
@@ -125,13 +125,13 @@ enum CanvasArrangement: String, CaseIterable, Identifiable, Sendable {
                 // pages. `.type` got this from its group rank and `.asFiled`
                 // from incoming order; `.name` was the one that forgot.
                 if left.isItem != right.isItem { return right.isItem }
-                if left.key != right.key { return left.key < right.key }
+                if left.key != right.key { return left.key.finderOrder(right.key) }
                 return left.original < right.original
             }
         case .type:
             ordered = entries.sorted { left, right in
                 if left.group != right.group { return left.group < right.group }
-                if left.key != right.key { return left.key < right.key }
+                if left.key != right.key { return left.key.finderOrder(right.key) }
                 return left.original < right.original
             }
         }
