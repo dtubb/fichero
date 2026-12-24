@@ -156,6 +156,28 @@ class TestAPageWhoseConversionFailed:
         assert served["conversion_problem"] == "box origins could not be written", "the page says why it is unconverted"
         assert [s["provisional"] for s in body["segments"]] == [True, True]
 
+    def test_the_route_reads_the_conversion_runs_once_however_many_results_the_page_has(self, client, db, monkeypatch):
+        from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryResult
+        from fichero_server.models import Artifact
+        from fichero_server.models.conversion import ConversionRun
+        from tests.unit.api.test_one_store_authoritative_record_8185 import _page as _result_page
+
+        doc, _first = _result_page(db)
+        db.save(Artifact(document_id=doc.id, artifact_type="transcription", provider="kraken", content="x",
+                         ocr_geometry=OCRGeometryResult(provider="kraken", text="x", boxes=[
+                             OCRGeometryBox(text="x", bbox=[0.1, 0.5, 0.2, 0.05], level="line")])))
+        asked = []
+        query = db.query
+
+        def counting(model, *args, **kwargs):
+            asked.append(model)
+            return query(model, *args, **kwargs)
+
+        monkeypatch.setattr(db, "query", counting)
+        body = client.get(f"/api/segments/document/{doc.id}").json()
+        assert [p["provisional"] for p in body["passes"]] == [True, True]
+        assert asked.count(ConversionRun) == 1, "one read of the runs for the page, not one per result"
+
 
 class TestAPageWhoseArtifactIsOlderThanItsSegments:
     def test_it_is_served_its_segment_records_and_every_consumer_agrees(
