@@ -2242,10 +2242,10 @@ def _ordered_evidence(
             if on_lines:
                 components[key] = on_lines
     order = {line.segment_id: index for index, line in enumerate(lines)}
-    places: dict[tuple[Any, ...], SourceAnchor] = {}
+    by_place: dict[tuple[Any, ...], SourceAnchor] = {}
     for anchor in [*line_anchors(lines, document_id, start, end), *(a for c in components.values() for a in c)]:
-        places.setdefault((order[anchor.segment_id], anchor.char_start, anchor.char_end), anchor)
-    return [places[key] for key in sorted(places)], components
+        by_place.setdefault((order[anchor.segment_id], anchor.char_start, anchor.char_end), anchor)
+    return [by_place[key] for key in sorted(by_place)], components
 
 
 def _on_line(anchor: SourceAnchor | None, on_line: SourceAnchor | None) -> SourceAnchor | None:
