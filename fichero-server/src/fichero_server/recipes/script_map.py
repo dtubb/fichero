@@ -20,7 +20,10 @@ def _rows(name: str) -> dict[str, str]:
 
 @lru_cache(maxsize=1)
 def _sets() -> dict[str, list[str]]:
-    return {tag: value.split(",") for tag, value in _rows("language-script-sets.txt").items()}
+    """Each language's usual script (language-scripts.txt), widened by the languages written in more than one."""
+    sets = {tag: [script] for tag, script in _rows("language-scripts.txt").items()}
+    sets.update({tag: value.split(",") for tag, value in _rows("language-script-sets.txt").items()})
+    return sets
 
 
 @lru_cache(maxsize=1)
