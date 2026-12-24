@@ -3047,6 +3047,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   tests `fichero-builder/tests/test_loop.py::test_a_descendant_of_the_batch_in_the_ladder_is_queued_with_its_own_snapshot_and_starts_when_the_one_under_it_lands`
   , `fichero-builder/tests/test_loop.py::test_a_rewrite_of_the_batch_in_the_ladder_supersedes_it_and_a_descendant_or_unrelated_head_is_the_next_piece`
   and `fichero-builder/tests/test_loop.py::test_a_step_added_with_no_head_behind_the_batch_in_the_ladder_takes_the_queued_head`.
+  Built (2): `pieces.go_on` on the loop's tick (the tick after the bounce) and `pieces.bounced` from `queue.done`; a piece goes on
+  with its own commits rebased onto origin/<land branch> in its snapshot (`piece_head` keeps the writer's head), one `piece-goes-on`
+  row; a piece passed over is one `piece-waits` row naming the bounced piece and the files; the writer's next done that
+  descends from the bounced piece re-takes it. Test
+  `fichero-builder/tests/test_loop.py::test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it`.
 - `dev-workflows.run.measure` [PARTIAL] (#6116; manager 2026-11-02: a measurement run on a test machine was a hand step) —
   `builder measure --lane <lane> --machine <name> [--sha S] -- <script> [args]`: the lane's commit (default its HEAD) ships its engine
   source and the script (`git archive`, never the worktree) to `<dir>/wt/<sha12>` on the `[machines].<name>` host over ssh, runs
