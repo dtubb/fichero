@@ -111,6 +111,12 @@ def alert_rows() -> list[dict]:
     return read_cached(markers=(b'"event": "alert"',), keep=lambda r: r.get("event") == "alert", cap=KEY_CAP)
 
 
+def next_alert_number() -> int:
+    """One more than the highest number any alert id ends in: the number of the next alert. Not a count of rows, which the cap of
+    `rows()` shrinks as old alerts age out, so an id is never used twice (#8550). Reads `alert_rows()`, bounded."""
+    return 1 + max((int(m.group(1)) for r in alert_rows() if (m := re.search(r"-(\d+)$", str(r.get("id", ""))))), default=0)
+
+
 def roadmap_rows(days: int = 90) -> list[dict]:
     """The Roadmap's rows: the `landed` queue rows, `eta` rows and applied `burn-verdict` rows of the last `days` days, a time window, not the
     100,000-row cap of `rows()` (#8550: that cap cut the page's 90 days short); the default HARD_CAP (300,000 rows) still applies. Few rows: only those three kinds are kept, parsed or cached."""

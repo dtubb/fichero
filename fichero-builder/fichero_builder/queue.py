@@ -587,7 +587,7 @@ def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
         if r.get("event") == "alert" and r.get("id") not in answered and r.get("moves") == sorted(moved):
             journal.append("queue", lane=lane_id, step=step, state="stray-write-seen", detail=f"the same move as alert {r['id']}: {'; '.join(moved)}"[:300])
             return r["id"]
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"
     journal.append("alert", id=aid, lane=lane_id, step=step, what=what[:300], evidence=str(journal.STATE / "journal.jsonl"), actions=[], moves=sorted(moved))
     _answer_by_rule(aid, what)
@@ -2198,7 +2198,7 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
 def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None) -> str:
     """One `alert` row: what failed in a line, where its evidence is, what the manager may answer (dev-workflows.run.loop-alerts).
     `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues."""
-    n = 1 + max((int(m.group(1)) for r in journal.alert_rows() if (m := re.search(r"-(\d+)$", str(r.get("id", ""))))), default=0)  # #8550: the highest number used, not a count of capped rows
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)

@@ -3480,7 +3480,7 @@ def _rung_alert(name: str, detail: str) -> None:
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
         return
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
     if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it

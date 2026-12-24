@@ -106,3 +106,19 @@ def test_a_new_alert_id_is_never_one_used_before_even_when_old_alerts_age_out_of
     new = [queue.alert("l", "s", f"new {i}", "e", ["retry"]) for i in range(3)]
     ids = old + new
     assert len(set(ids)) == len(ids), ids
+
+
+def test_the_other_alert_raisers_number_past_the_cap_too(state, monkeypatch):
+    """#8550: `stray_alert` and the check rungs' `_rung_alert` numbered by counting capped rows as well."""
+    from fichero_builder import check_tool
+    monkeypatch.setattr(journal, "ROWS_CAP", 50)
+    monkeypatch.setattr(journal, "KEY_CAP", 50)
+    for i in range(4):
+        queue.alert("l", "s", f"old {i}", "e", ["retry"])
+    for i in range(200):
+        journal.append("check", state=f"x{i}")
+    queue.stray_alert("l", "s2", ["a"])
+    check_tool._rung_alert("perf", "perf would be red")
+    queue.stray_alert("l", "s3", ["b"])
+    all_ids = [r["id"] for r in journal.alert_rows()]
+    assert len(all_ids) == 7 and len(set(all_ids)) == 7, all_ids

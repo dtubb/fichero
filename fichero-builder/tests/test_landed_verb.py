@@ -947,3 +947,26 @@ def test_the_landing_closes_from_the_owning_bullets_status_when_a_bullet_owns_th
     assert closed == {"8", "10", "11"}, calls
     assert any(x.startswith("issue comment 7 ") and "x.one is [GAP]" in x for x in calls)
     assert any(x.startswith("issue close 8 ") and "behaviour x.two" in x for x in calls)
+
+
+
+def test_a_sweep_alert_id_is_new_even_when_old_alerts_are_past_the_row_cap(world, monkeypatch):
+    """#8550: the id was a count of journal rows; with the cap in force it fell back and repeated an old id."""
+    import time
+
+    monkeypatch.setattr(journal, "ROWS_CAP", 20)
+    monkeypatch.setattr(journal, "KEY_CAP", 20)
+    journal._CACHED.clear()
+    journal.append("alert", id="land-sweep-7", lane="land", step="sweep", what="old", evidence="", actions=[])
+    for i in range(60):
+        journal.append("check", state=f"x{i}")
+    root = world.wr / "root"
+    wt = world.wr / "wt-lost2"
+    _g(root, "worktree", "add", "-q", "-b", "lost2", str(wt), "HEAD")
+    (wt / "precious").write_text("work")
+    removed = world.wr / "removed-is-a-file"
+    removed.write_text("")
+    sh = lambda script: subprocess.run(["sh", "-c", f"cd {world.wr} && {script}"], capture_output=True, text=True)  # noqa: E731
+    landed.sweep(sh, "root", "origin/integration", 36, str(removed), set(), now=time.time() + 37 * 3600)
+    ids = [r["id"] for r in journal.read() if r["event"] == "alert"]
+    assert ids == ["land-sweep-7", "land-sweep-8"], ids
