@@ -220,7 +220,9 @@ def _subtree_cte(name: str, param: str, docs: str = "documents") -> str:
     )
 
 
-def _collect_folder_descendants_helper(conn: duckdb.DuckDBPyConnection, folder_id: str) -> set[str]:
+def _collect_folder_descendants_helper(
+    conn: duckdb.DuckDBPyConnection, folder_id: str, fetchall: Any = None,
+) -> set[str]:
     """BFS over parent_id to gather every doc under the given folder.
 
     Pulled out as a free function so Database.search can call it without
@@ -239,11 +241,11 @@ def _collect_folder_descendants_helper(conn: duckdb.DuckDBPyConnection, folder_i
             chunk = batch[chunk_start: chunk_start + 500]
             placeholders = ",".join(f"$p{i}" for i in range(len(chunk)))
             params = {f"p{i}": parent_id for i, parent_id in enumerate(chunk)}
+            # `fetchall` is the library's locked read: the connection is shared, and a statement run outside the
+            # lock can have its result replaced by another thread's (#8583).
+            sql = f"SELECT id FROM documents WHERE parent_id IN ({placeholders})"
             try:
-                rows = conn.execute(
-                    f"SELECT id FROM documents WHERE parent_id IN ({placeholders})",
-                    params,
-                ).fetchall()
+                rows = fetchall(sql, params) if fetchall is not None else conn.execute(sql, params).fetchall()
             except Exception:
                 rows = []
             for (child_id,) in rows:
@@ -7096,7 +7098,7 @@ class Database(DatabaseEmbeddingMixin):
 
     def _collect_folder_descendants(self, folder_id: str) -> set[str]:
         """Wrap the free helper so callers don't reach into module level."""
-        return _collect_folder_descendants_helper(self.conn, folder_id)
+        return _collect_folder_descendants_helper(self.conn, folder_id, self.execute_fetchall)
 
     def _embedded_doc_ids_cache_key(self) -> str:
         return str(self.path)
