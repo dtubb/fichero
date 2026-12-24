@@ -71,11 +71,11 @@ def test_a_rung_drops_the_remote_scratch_copy_it_shipped_even_when_it_raises(tmp
     r, pinned, base = _repo(tmp_path)
     dropped = []
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop here")))
-    monkeypatch.setattr(check_tool, "_drop_mine", lambda: dropped.append(1))
+    monkeypatch.setattr(check_tool, "_drop_remote", lambda cfg, marks=True: dropped.append(marks))
     rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1]
     with pytest.raises(RuntimeError):
         rung("guards", base)
-    assert len(dropped) == 1
+    assert dropped == [False]
 
 
 def test_a_rung_ending_leaves_the_shared_down_marks_alone(tmp_path, monkeypatch):
