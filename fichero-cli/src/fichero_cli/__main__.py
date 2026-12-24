@@ -2286,14 +2286,10 @@ def docs_list(
     file_type: Optional[str] = typer.Option(None, "--file-type"),
     status: Optional[str] = typer.Option(None, "--status"),
     limit: Optional[int] = typer.Option(None, "--limit"),
-    full: bool = typer.Option(
-        False, "--full", help="Ask for each document's page text too (the default is the lean listing)."
-    ),
+    full: bool = typer.Option(False, "--full", help="Ask for each document's page text too (default: lean)."),
 ) -> None:
     """List documents (lean by default: no page text, so a whole library comes back in one answer)."""
-    filters = dict(
-        parent_id=parent, doc_type=doc_type, file_type=file_type, status=status, limit=limit, summary=not full
-    )
+    filters = dict(parent_id=parent, doc_type=doc_type, file_type=file_type, status=status, limit=limit, summary=not full)
     if ctx.obj["json"]:
         _invoke(ctx, lambda c: c.list_documents(**filters))
         return
@@ -3420,9 +3416,7 @@ def docs_update(
         "--page-content-file",
         help="Read new page content from a file (use '-' for stdin). Wins over --page-content.",
     ),
-    language: Optional[str] = typer.Option(
-        None, "--language", help="The document's language (an undoable action, as the app sets it)."
-    ),
+    language: Optional[str] = typer.Option(None, "--language", help="The document's language (an undoable action)."),
 ) -> None:
     """Update editable fields on a document."""
     fields: dict[str, Any] = {}
@@ -3450,13 +3444,10 @@ def docs_update(
     def op(c: FicheroClient) -> Any:
         # The PUT takes no language; the action the app uses sets it and can be undone (#8442).
         result = c.update_document(doc_id, **fields) if fields else None
-        if language is not None:
-            result = c.request(
-                "POST",
-                "/api/actions/invoke",
-                json={"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}},
-            )
-        return result
+        if language is None:
+            return result
+        body = {"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}}
+        return c.request("POST", "/api/actions/invoke", json=body)
 
     _invoke(ctx, op)
 
