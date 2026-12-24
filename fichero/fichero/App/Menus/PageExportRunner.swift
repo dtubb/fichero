@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 private let logger = Logger(subsystem: "app.fichero.fichero", category: "PageExport")
 
-/// Writes ONE page out as an interchange format — PAGE XML, ALTO or TEI.
+/// Writes ONE page out as an interchange format, any the engine writes (`GET /api/formats`).
 ///
 /// Distinct from `ReaderExportRunner`, which exports what you are READING as
 /// Markdown or Word. This exports what the page IS: its segments, their
@@ -18,31 +18,6 @@ private let logger = Logger(subsystem: "app.fichero.fichero", category: "PageExp
 /// after the write, and the losses are SELECTABLE so they can be copied into
 /// a note rather than read once and dismissed.
 enum PageExportRunner {
-    /// The formats a page can be written as, in the order a person meets them.
-    /// PAGE XML first: it is what eScriptorium and Transkribus read.
-    enum Format: String, CaseIterable {
-        case pagexml, alto, tei
-
-        var menuTitle: String {
-            switch self {
-            case .pagexml: return "PAGE XML"
-            case .alto: return "ALTO"
-            case .tei: return "TEI"
-            }
-        }
-
-        /// The suffix, not just an extension: `.page.xml` and `.alto.xml` are
-        /// the conventions these communities use, and a bare `.xml` tells the
-        /// next tool nothing about which of the three it is holding.
-        var suffix: String {
-            switch self {
-            case .pagexml: return "page.xml"
-            case .alto: return "alto.xml"
-            case .tei: return "tei.xml"
-            }
-        }
-    }
-
     // MARK: - The part with no UI in it
 
     /// One thing the chosen format could not carry, as the report lists it.
@@ -55,28 +30,10 @@ enum PageExportRunner {
     /// Everything here is pure, so it can be tested without an engine, a
     /// window or a build destination.
     enum Text {
-        /// `1933 Diary` + `.page.xml`, through the same sanitising rule every
-        /// other export uses — a document named "1933/34" must not promise a
-        /// file inside a directory that does not exist.
-        static func filename(forDocumentNamed name: String, format: Format) -> String {
-            let stem = ReaderMarkdownDrag.filename(forDocumentNamed: name)
-                .replacingOccurrences(of: ".md", with: "", options: [.anchored, .backwards])
-            return "\(stem).\(format.suffix)"
-        }
-
         /// What the export actually did, in one line. It names the pass, the
         /// order and the reading kind because "export this page" is ambiguous
         /// the moment a page has two passes — the engine chose, and the person
         /// is told which.
-        static func summary(format: Format, passName: String?, passBasis: String?,
-                            orderName: String?, readingKind: String?, segmentCount: Int) -> String {
-            summary(formatTitle: format.menuTitle, stated: PageExportChoice.Stated(
-                passName: passName, passBasis: passBasis, orderName: orderName,
-                readingKind: readingKind, segmentCount: segmentCount
-            ))
-        }
-
-        /// The same, for a format named by the engine (Inspector › Making's per-pass Export, #5162).
         static func summary(formatTitle: String, stated: PageExportChoice.Stated) -> String {
             let passName = stated.passName, passBasis = stated.passBasis
             let orderName = stated.orderName, readingKind = stated.readingKind, segmentCount = stated.segmentCount
@@ -134,55 +91,12 @@ enum PageExportRunner {
 
     // MARK: - The export
 
-    @MainActor
-    static func exportPage(
-        documentId: String,
-        documentName: String,
-        format: Format,
-        library: LibraryManager.LibraryReference
-    ) async {
-        #if !os(macOS)
-        logger.info("Page export is macOS-only; a document picker is needed on iOS.")
-        #else
-        do {
-            let (goOn, checked) = await checkedBeforeExport(documentId: documentId, library: library)
-            guard goOn else { return }
-            let suggested = Text.filename(forDocumentNamed: documentName, format: format)
-            guard let url = await ExportPresentation.savePanel(
-                suggestedName: suggested, contentType: UTType.xml
-            ) else { return }
-
-            let result = try await library.documentService.exportPage(
-                documentId: documentId, format: format.rawValue
-            )
-            try Data(result.content.utf8).write(to: url, options: .atomic)
-            logger.info("Exported page \(documentId) as \(format.rawValue) to \(url.path)")
-
-            let choices = result.choices
-            let summary = Text.summary(
-                format: format,
-                passName: choices.passName,
-                passBasis: choices.passBasis,
-                orderName: choices.orderName,
-                readingKind: choices.readingKind,
-                segmentCount: Int(choices.segmentCount)
-            )
-            let losses = Text.losses(result.losses.map {
-                Loss(what: $0.what, why: $0.why, count: Int($0.count))
-            })
-            showReport(summary: summary, losses: [checked, losses].compactMap { $0 }.joined(separator: "\n\n"), url: url)
-        } catch {
-            logger.error("Failed to export page: \(error.localizedDescription)")
-            ExportPresentation.showError(error, title: "Page Export Failed")
-        }
-        #endif
-    }
-
-    /// One PASS in a format the engine writes (Inspector › Making, #5162): the export first (a read),
+    /// One page, or one PASS of it when `passId` is set, in a format the engine writes (File › Export Page As, and
+    /// Inspector › Making, #5162): the export first (a read),
     /// then the save panel under the engine's own name, then the same report.
     @MainActor
     static func exportPass(
-        documentId: String, passId: String, format: PageExportChoice.Format, library: LibraryManager.LibraryReference
+        documentId: String, passId: String?, format: PageExportChoice.Format, library: LibraryManager.LibraryReference
     ) async {
         #if !os(macOS)
         logger.info("Page export is macOS-only; a document picker is needed on iOS.")
