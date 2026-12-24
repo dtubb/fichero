@@ -14,11 +14,12 @@ dicts, a dict with model values has its values dumped, etc.
 from __future__ import annotations
 
 import json
-from importlib.metadata import version
 from typing import Any
 
 import typer
 from pydantic import BaseModel
+
+from fichero_cli import __version__
 
 # Keys tried, in order, to identify and label an item within a list.
 _ID_KEYS = (
@@ -392,7 +393,7 @@ def render_top_entity(entity: dict | Any, *, as_json: bool = False) -> str:
 # `fichero --version`: prints the installed version and exits without an engine (#8356).
 def _print_version(value: bool) -> None:
     if value:
-        typer.echo(version("fichero-cli"))
+        typer.echo(__version__)
         raise typer.Exit()
 
 
