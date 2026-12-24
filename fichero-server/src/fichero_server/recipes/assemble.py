@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fichero_server.finddocs import AUTO_ACCEPT_ABOVE
+from fichero_server.recipes.coverage_band import BAND_ORDER
 
 _TRANSCRIBE = ("find-lines", "read-a-line", "correct")
 
@@ -247,6 +248,14 @@ class Card:
     #: Start (an MLX model in this Mac's store), None where that does not apply (a Kraken reader the run fetches,
     #: a built-in, a cloud model). A model already here wins over one to download (`_rank_key`).
     installed: bool | None = None
+    #: The characters a codec-driven reader (Kraken, Tesseract) can write, None where it is not judged on a character set
+    #: (`recipes/coverage_band.py`).
+    charset: frozenset[str] | None = None
+    #: The coverage band for the project's languages and scripts (covered, unknown, poor), where it came from
+    #: (loove, character-set, heuristic) and in words; set by `coverage_band.with_coverage` (#4948).
+    coverage: str = "unknown"
+    coverage_source: str = "heuristic"
+    coverage_words: str = ""
 
     def __post_init__(self) -> None:
         # A card that lists a language also covers the languages written as it (a Syriac reader reads Classical
@@ -299,6 +308,8 @@ class Answers:
     #: The model this engine's search embeds with (its one embedding space); the search step names it where its
     #: card fits (#5574). Empty: no preference.
     search_embedder: str = ""
+    #: The characters the project's ground truth uses (`recipes/glyphs.py`, when built): a codec is judged against them.
+    glyphs: frozenset[str] = frozenset()
     #: The cloud providers with a key set here (`derived._providers_with_keys`): only their models are offered as a
     #: way to turn a step on (#5677, ruled Q3 2026-10-17). Names only, never the keys.
     cloud_keys: tuple[str, ...] = ()
@@ -377,6 +388,10 @@ def _refusal(job: str, card: Card, a: Answers, material: str) -> tuple[str, str]
     # variants stay apart from Japanese (`no-cross-script-reader`: a Japanese card never reads Chinese).
     if card.scripts is not None and not all(_card_covers(card, x) for x in a.scripts):
         return "no-model-for-script", "its card does not cover the project's script"
+    from fichero_server.recipes.coverage_band import cannot_write
+
+    if cannot_write(card, a):
+        return "cannot-write-characters", "its codec writes none of the characters this project's script uses"
     if job in LANGUAGE_JOBS and card.languages is not None and not (a.languages <= card.languages):
         return "no-model-for-language", "its card does not list the project's language"
     if job in REWRITING_JOBS and card.languages is None and not card.multilingual:
@@ -410,6 +425,7 @@ _FIXES = {
     "no-model-for-job": ["choose-model"],
     "no-model-for-script": ["download", "choose-cloud", "choose-model"],
     "no-model-for-language": ["download", "choose-cloud", "choose-model"],
+    "cannot-write-characters": ["download", "choose-cloud", "choose-model"],
     "no-reader-for-material": ["download", "choose-model"],
     "licence-not-accepted": ["accept-licence", "choose-model"],
     "cloud-not-allowed": ["allow-cloud", "choose-model"],
@@ -445,6 +461,8 @@ def _sentence(code: str, job: str, a: Answers, material: str) -> str:
         return f"No {noun} here reads {_and([script_name(s) for s in sorted(a.scripts)])} yet."
     if code == "no-model-for-language":
         return f"No {noun} here knows {_and([language_name(t) for t in sorted(a.languages)])} yet."
+    if code == "cannot-write-characters":
+        return f"No {noun} here can write {_and([script_name(s) for s in sorted(a.scripts)])} characters yet."
     if code == "no-reader-for-material":
         return f"No {noun} here is made for {material}."
     if code == "licence-not-accepted":
@@ -662,6 +680,7 @@ def _rank_key(card: Card, material: str, a: Answers | None = None) -> tuple:
     published = int((m.cer if m is not None else card.cer_published if card.cer_published is not None else 1.0) * 100)
     return (
         measured,
+        BAND_ORDER.get(card.coverage, 1),  # coverage band: covered, unknown, poor (`designer.filter.coverage-band`)
         # Fit before a card's own average (#5516): the period and the material, then the script it was made for.
         _period_rank(card, a),
         _material_rank(card, material) == 2,  # another material falls below the script; "states none" does not
