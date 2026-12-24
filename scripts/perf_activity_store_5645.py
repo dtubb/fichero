@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
-import os
 import shutil
 import statistics
 import tempfile
@@ -147,7 +146,6 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     root = Path(tempfile.mkdtemp(prefix="perf5645-"))
-    os.environ["FICHERO_BASE_PATH"] = str(root)  # never the default app database of whoever runs this (#6916)
     try:
         package = root / "Big.fichero"
         package.mkdir()
