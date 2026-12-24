@@ -1157,7 +1157,7 @@ Converting a whole project (ruled 2026-09-20; built after readings are on segmen
   importer's text layer. Pinned by `fichero-server/tests/unit/workflows/test_a_new_result_is_a_pass_at_once.py`
   (`::test_a_tools_result_with_boxes_is_its_own_pass_when_the_run_saves_it`, a rerun adds a pass
   beside the first, no boxes make no pass, the aligned transcript) and
-  `test_merge_geometry_tool.py::TestMergeGeometry::test_the_merged_result_becomes_its_pass_in_this_run`. Every outcome is one engine-log line naming the page ("A new result on page P: converted|skipped|failed"), so a page that shows text with no boxes can be answered from the log (test: `fichero-server/tests/unit/maintenance/test_new_result_outcome_is_logged_2026_10_19.py`).
+  `test_merge_geometry_tool.py::TestMergeGeometry::test_the_merged_result_becomes_its_pass_in_this_run`. Every outcome is one engine-log line naming the page ("A new result on page P: converted|skipped|failed"), so a page that shows text with no boxes can be answered from the log (test: `fichero-server/tests/unit/maintenance/test_new_result_outcome_is_logged_2026_10_19.py`). **Not built 2026-12-24:** `maintenance/project_conversion.py` gained `page_conversion_problem` (the reason the newest conversion run gave for a page still unconverted, which the segments route serves on its provisional pass, #8185); `convert_new_results` is unchanged.
 - `source.convert.a-result-that-cannot-convert-is-kept` — **[OK]** (→ #5222) when the new result's
   conversion fails, the result is still saved and the run still succeeds: the page reads it from
   its stored boxes exactly as before this was built, the failure is logged as an error naming the

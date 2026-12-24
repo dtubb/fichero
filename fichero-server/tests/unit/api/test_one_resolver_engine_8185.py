@@ -135,3 +135,23 @@ class TestEveryConsumerReadsTheSameRecords:
         _assert_one_answer(client, reopened, tmp_path, notebook, page.id)
         assert set(_route(client, page.id)) == set(_lines_of_pass(reopened, corrected.id)), \
             "after the undo and the reopen the corrected pass is the working one again"
+
+
+class TestAPageWhoseConversionFailed:
+    def test_it_is_served_its_provisional_segments_and_the_reason(self, client, db, monkeypatch):
+        from fichero_server.api.routes.document import segment_conversion
+        from tests.unit.api.test_one_store_authoritative_record_8185 import _convert, _page as _result_page
+
+        doc, artifact = _result_page(db)
+
+        def fail(*_args, **_kwargs):
+            raise RuntimeError("box origins could not be written")
+
+        monkeypatch.setattr(segment_conversion, "record_box_origins", fail)
+        _convert(db, monkeypatch)
+
+        body = client.get(f"/api/segments/document/{doc.id}").json()
+        (served,) = body["passes"]
+        assert served["provisional"] is True and served["source_artifact_id"] == artifact.id
+        assert served["conversion_problem"] == "box origins could not be written", "the page says why it is unconverted"
+        assert [s["provisional"] for s in body["segments"]] == [True, True]
