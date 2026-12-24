@@ -2670,7 +2670,7 @@ Jobs and chains
   the model cannot take a page, so `page` would only be `region` again). A model that reads one line at a time
   by nature (Kraken, Apple Vision) is measured once and has no granularity. The cost of the extra runs is shown with
   the cost of the first (`next_run`), as an upper bound, before anything runs. Test:
-  `fichero-server/tests/unit/recipes/test_bakeoff_granularity_5722.py`.
+  `fichero-server/tests/unit/recipes/test_bakeoff_granularity_5722.py`. *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
 - `source.job.correct-onto-lines` — **[OK]** (#5654) *Built 2026-10-10: the paleographer's review
   (`workflows/tools/transcribe_review.py`, the `correct` job's workflow) is shown the page's lines
   (`tool_context`), and each review it saves is put back onto them (`llm/working_lines.correct_lines`):
@@ -4282,7 +4282,7 @@ The recipe and its format
   kind is kept and re-routes the page.
 - `source.recipe.per-folder` — **[GAP]** (#4951, #5364) a folder can follow a recipe other than its
   library's, and a step's model can be overridden on a folder, resolved by the cascade; work in
-  that folder runs that recipe. *Built (#6135):* a reader chosen for a folder with Use This is stored as that folder's override (the route accepts it) and Start applies it to that folder's cards (the innermost folder wins; a trashed folder reads as empty and its override is skipped with a line); a folder following a whole other recipe is still open, so the line stays [GAP]. *Test:* `fichero-server/tests/unit/recipes/test_bakeoff_readers.py` (`test_assembling_again_keeps_a_use_this_reader`).
+  that folder runs that recipe. *Built (#6135):* a reader chosen for a folder with Use This is stored as that folder's override (the route accepts it) and Start applies it to that folder's cards (the innermost folder wins; a trashed folder reads as empty and its override is skipped with a line); a folder following a whole other recipe is still open, so the line stays [GAP]. *Test:* `fichero-server/tests/unit/recipes/test_bakeoff_readers.py` (`test_assembling_again_keeps_a_use_this_reader`). *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
 - `source.recipe.reaches-the-whole-model` — **[GAP]** (#4949, #5364) a recipe can name the knowledge
   and output jobs too: link to authorities, place in a gazetteer, enrich from linked data over
   SPARQL, work out dates, attribute hands, export and publish; each is owned by its own spec and

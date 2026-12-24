@@ -673,7 +673,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   exists. Built: `fichero-server/src/fichero_server/workflows/transcription_accuracy.py`,
   `fichero-server/src/fichero_server/training/evaluation.py` `score_page`; tested in
   `fichero-server/tests/unit/workflows/test_transcription_accuracy.py` and
-  `fichero-server/tests/unit/recipes/test_bakeoff_readers.py`
+  `fichero-server/tests/unit/recipes/test_bakeoff_readers.py` *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
   (`test_every_candidate_is_scored_by_the_one_cer_on_the_same_pages`).
 - `training.eval.policies-named` — **[PARTIAL]** (#5441) each figure names its policy; five policies ship
   (re-read 2026-11-20: `diplomatic`, `layout-insensitive`, `lenient`, `accent-blind` and `catmus-as-written`, which
@@ -733,7 +733,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 - `training.eval.not-read-is-not-100` — **[OK]** (#5531) a candidate that returned no text or too little is
   "not read" with why, one that read too few pages "not measured", and neither sums as 100% error or wins.
   Built: `fichero-server/src/fichero_server/training/evaluation.py` `judge_page`, `measured`,
-  `no_winner_why`; tested in `fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`.
+  `no_winner_why`; tested in `fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`. *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
 - `training.eval.layout-overlap` — **[GAP]** (#5525) a layout model is scored by mAP50 and per-kind
   precision and recall at IoU 0.5 against corrected regions on held-out pages, by Ultralytics' own
   validation, never a scorer of ours (`prep.yolo.fine-tune-from-corrected-regions`).
