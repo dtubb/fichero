@@ -123,6 +123,11 @@ it token-efficiently with fabel/opus?
   every account shares; a writer account with no gate alias marked the loop's gates down and its try scans said unreachable).
   *Test:* `fichero-builder/tests/test_runner_failover.py`,
   `fichero-builder/tests/test_runner_failover.py::test_a_name_this_account_cannot_resolve_marks_nothing_so_the_loops_try_scan_still_reaches_the_gate`.
+  Built: (#8558 part 2) the try scans' real fault was the push scan's `security-tree` on the iMac gate, gone from disk but still
+  locked in its `security.git`: the checkout unlocks it before `worktree prune`, and a checkout that fails once ssh connected
+  passes the runner over with its own error, never "unreachable". Tests
+  `fichero-builder/tests/test_security_rung.py::test_a_missing_but_locked_security_tree_is_cleared_and_checked_out_again`,
+  `fichero-builder/tests/test_security_rung.py::test_a_security_checkout_that_fails_names_its_error_never_unreachable`.
 - `runner-failover.all-down-holds-the-train` — **[OK]** with every runner unreachable the Swift rung is a not-run row, one alert (not one per
   tick), and the train ends cancelled with every step waiting again, never red. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.night-order` — **[OK]** between `[check].night_hours` the runners are `[check].night_build_remotes`. A busy runner is not
