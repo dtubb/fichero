@@ -3729,6 +3729,28 @@ def test_a_rewritten_moved_on_piece_is_replanted_and_the_next_piece_never_supers
     assert not check_tool.cancel_file(p3["head"]).exists(), "its check runs on"
 
 
+def test_every_landed_pieces_own_land_tree_is_cleaned_up_not_only_land_lane(state, tmp_path):
+    """#8553 review #5: each stacked piece adds a `land-<lane>-<n>` worktree; once its piece lands, the clean-up removes it as it does
+    `land-<lane>`, so the lane's trees do not grow with every piece."""
+    wt, g, heads, _ = _piece_lane(state, tmp_path, ("p1", "1"), ("p2", "2"), ("p3", "3"))
+    assert all(queue.done("ext", h) == "" for h in heads[1:])
+    trees = [x["land_tree"] for x in steps_of("ext")]
+    assert len(set(trees)) == 3 and all(Path(t).is_dir() for t in trees)
+    g(wt, "checkout", "-qb", "landing", "origin/integration")
+    for h, t in zip(heads, trees):  # each piece lands as the chain lands it: its snapshot rebased (new shas), the step keeps its own head
+        g(wt, "cherry-pick", "-x", h)
+        g(wt, "push", "-q", "origin", "HEAD:integration")
+        g(t, "fetch", "-q", "origin"), g(t, "checkout", "-q", "-f", "-B", Path(t).name, "origin/integration")
+    lanes = queue.load()
+    for x in lanes[0]["steps"]:
+        x["state"] = "landed"
+    lanes[0]["cursor"] = 3
+    queue.save(lanes)
+    assert all(g(t, "rev-parse", "HEAD") != h for h, t in zip(heads, trees))
+    queue.clean_up(queue.load()[0], "origin/integration")
+    assert [t for t in trees if Path(t).is_dir()] == [], "every landed piece's tree is removed"
+
+
 def test_the_writers_fix_of_a_stacked_piece_is_taken_in_that_pieces_own_land_tree_and_leaves_none_behind(state, tmp_path):
     """#8553 review: the fix of a bounced piece reset `land-<lane>` (the first piece's tree) and left the piece's own
     `land-<lane>-<n>` on disk, named by no step, for good. The fix is taken in the piece's own tree; every land tree on disk is a step's."""

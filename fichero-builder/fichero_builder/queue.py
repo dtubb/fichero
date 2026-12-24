@@ -3392,10 +3392,10 @@ def clean_up(lane: dict, ref: str, on_removed: Callable[[str], None] = lambda tr
             continue
         if any(o is not s and o.get("land_tree") == tree and o["state"] != "landed" for o in lane["steps"]):
             continue  # a later batch is using this same snapshot
-        if heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip()) != s["head"]:
-            continue  # the tree was reset to a newer sha: it is not this step's snapshot any more
-        if _cg(tree, "merge-base", "--is-ancestor", s["head"], ref).returncode == 0:
-            _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
+        if not (h := heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip())) or _cg(tree, "merge-base", "--is-ancestor", h, ref).returncode or (
+                h != s["head"] and ((c := _cg(tree, "cherry", ref, s["head"])).returncode or "+" in c.stdout)):
+            continue  # it holds an unlanded sha, or not this step's head nor its rebased landing (#8553 review #5: the chain rebases the snapshot, so a landed piece's tree is never at its own head)
+        _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
     wt = lane["worktree"]
     if (lane.get("kind") == "external" or not lane["steps"] or lane["cursor"] < len(lane["steps"]) or any(s["state"] != "landed" for s in lane["steps"])
             or os.path.basename(wt) != f"wt-{lane['id']}" or not os.path.isdir(wt)):
