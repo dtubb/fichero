@@ -264,7 +264,7 @@ def test_the_prompt_agy_gets_names_the_copy_as_the_tree_not_the_review_checkout(
     r = rotation_world(tmp_path, agy_body="echo READY", rotation='["reviewer-agy"]')()
     assert r.returncode == 0, r.stdout + r.stderr
     text = args.read_text()
-    assert "TREE: " in text and "agy-review-" in text.split("TREE: ", 1)[1].split()[0]
+    assert "TREE: " in text and "review-agy-" in text.split("TREE: ", 1)[1].split()[0]
     assert "review-tree-" not in text.split("TREE: ", 1)[1].split()[0]
 
 
@@ -279,7 +279,7 @@ def test_a_failed_copy_is_removed_and_not_kept_for_the_next_group(tmp_path, monk
     monkeypatch.setattr(codex.shutil, "copytree", boom)
     with pytest.raises(OSError):
         codex.read_only_copy(str(tree))
-    assert not list(tmp_path.glob("agy-review-*")) and not codex._COPIES
+    assert not list(tmp_path.glob("review-agy-*")) and not codex._COPIES
 
 
 def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash(tmp_path, monkeypatch):
