@@ -566,11 +566,13 @@ def remote_reader_cards() -> list[Card]:
                             runs_on=f"cloud:{ptype}", note=f"{row.name}: {model_id}", short_name=model_id, source="remote",
                             offered_only=True, from_catalogue=True,
                             offered_because=f"a vision model {row.name} serves"))
-        if ptype == "openrouter":
-            # Open-weight vision models OpenRouter serves, one cheap default per family, never a Pro one (#8572).
+        if ptype in ("openrouter", "huggingface"):
+            # Open-weight vision models the provider serves, one cheap default per family, never a Pro one (#8572): OpenRouter's from
+            # the price list, the Hugging Face router's from its own listing and prices.
             from fichero_server.recipes import open_weight_catalog
 
-            for model_id in open_weight_catalog.open_weight_catalog_models(ptype):
+            for model_id in (open_weight_catalog.hf_router_models() if ptype == "huggingface"
+                             else open_weight_catalog.open_weight_catalog_models(ptype)):
                 if any(m.model_id == model_id for m in saved):
                     continue
                 out.append(Card(id=f"{ptype}:{model_id}@{row.id}", pin={"cloud": ptype, "model": model_id},

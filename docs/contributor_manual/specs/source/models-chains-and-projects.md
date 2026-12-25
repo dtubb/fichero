@@ -4126,6 +4126,12 @@ Setup
   measurement, and lists the models it skipped and why (`test_material_job.py`). Ruled 2026-12-24: cloud readers first, then
   open weights through the Hugging Face router priced by `llm/hf_listing_prices.py` with back-off and fallback on a 429, then
   an HF Jobs batch runner for models not on the router.
+  Open weights through the Hugging Face router (built): `llm/hf_listing_prices.py` keeps which listed models take pictures
+  (`parse_vision`), `open_weight_catalog.hf_router_models` offers the cheapest priced one per open-weight family, never a
+  not-a-default one nor one the listing gives no price, `discovery.remote_reader_cards` lists them for a Hugging Face row, and
+  the job reads them with the same page reader, a 429 (`ProviderQuotaError`) backing off then falling back
+  (`test_hf_router_candidates_8572.py`, `test_open_weight_catalog_8572.py`). Not built: an HF Jobs batch runner for models the
+  router does not serve.
   Left: adding an OpenRouter model by its address (a `provider:model` address is still refused with "add it on the
   provider's page"), the readers themselves (HF Jobs, OpenRouter), and the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
