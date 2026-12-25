@@ -248,7 +248,7 @@ Surfaces: `ViewDisplayMode` (`App/ViewDisplayMode.swift`), `LibraryView
   the choice (`library.canvas.a-folder-previews-as-its-canvas`).
 - `library.preview.folder-view-persists-per-pane` — **[PARTIAL]** (#6365; built, not yet compiled or run) the choice is stored on
   the pane in the pane list (`PaneConfig`, a new `previewFolderView` raw string beside
-  `libraryLayout`, `Models/PaneList.swift:81`) and reaches the pane through an environment key
+  `libraryLayout`, `fichero-core/Sources/FicheroCore/PaneList.swift:81`) and reaches the pane through an environment key
   the same way `paneLibraryLayout` does (`ContentView+PaneSpecs.swift:248-252`); so it is
   remembered with the applied pane list (`workspace.appliedPaneList`) across a relaunch, saved
   and restored with a saved workspace, kept when the selection moves to a file and back, and a

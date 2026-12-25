@@ -425,7 +425,7 @@ The card's own behaviours (`source.model.card-id`, `cloud-pin-is-honest`, `weigh
   colours, semantic fonts). A model that won't fit is greyed, not hidden: it cannot be ticked to compare and
   the finder offers no Use for This Step for it. The smaller build the engine names (`fit.smaller`) is one press,
   **Use <name> instead**, through the use-candidate route (`RecipeSetupStore.useCard`), when the same list holds
-  it. *Test:* `fichero/Tests/Unit/general/Models/CandidateFitTests.swift`.
+  it. *Test:* `fichero/fichero-core/Tests/FicheroCoreTests/CandidateFitTests.swift`; the hosted preselection that skips a greyed candidate (`StageCandidateChoice+Preselect.swift`) is tested for its ranking in `fichero/Tests/Unit/general/Models/StageCandidatePreselectTests.swift`; no hosted test yet covers its won't-fit case.
 - `runtime.mlx.refuse-only-what-would-crash` — **[PARTIAL]** (#5641) a model that can run on MLX runs. The
   refusal line is a measured ceiling, the point where macOS starts swapping heavily, measured on an
   8 GB and a 16 GB Mac with the fixture pages; below it the model loads (idle models unloaded first,
