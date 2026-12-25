@@ -5343,6 +5343,35 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("set-language-script-documents-language-script")
+    def documents_set_language_script_documents_language_script_patch(
+        ctx: typer.Context,
+        document_ids: Optional[list[str]] = typer.Option(None, '--document-ids', help='The documents to change, by id. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Every document inside this folder, at any depth.'),
+        language: Optional[str] = typer.Option(None, '--language', help="The language, a BCP 47 tag (e.g. 'it') or a language name."),
+        name_prefix: Optional[str] = typer.Option(None, '--name-prefix', help='Every document whose name starts with this.'),
+        script: Optional[str] = typer.Option(None, '--script', help="The script, an ISO 15924 code (e.g. 'Latn') or a script name."),
+    ) -> None:
+        """Set Language Script Documents (PATCH /api/documents/language-script)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/documents/language-script"
+            params = None
+            payload = _build_json_payload({
+                "document_ids": document_ids,
+                "folder_id": folder_id,
+                "language": language,
+                "name_prefix": name_prefix,
+                "script": script,
+            }, {
+                "document_ids": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Document Ids', 'description': 'The documents to change, by id.', 'x-cli-required': False},
+                "folder_id": {'type': 'string', 'nullable': True, 'title': 'Folder Id', 'description': 'Every document inside this folder, at any depth.', 'x-cli-required': False},
+                "language": {'type': 'string', 'nullable': True, 'title': 'Language', 'description': "The language, a BCP 47 tag (e.g. 'it') or a language name.", 'x-cli-required': False},
+                "name_prefix": {'type': 'string', 'nullable': True, 'title': 'Name Prefix', 'description': 'Every document whose name starts with this.', 'x-cli-required': False},
+                "script": {'type': 'string', 'nullable': True, 'title': 'Script', 'description': "The script, an ISO 15924 code (e.g. 'Latn') or a script name.", 'x-cli-required': False},
+            }, required=True)
+            return client.request("PATCH", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("missing-originals")
     def documents_missing_originals_get(
         ctx: typer.Context,

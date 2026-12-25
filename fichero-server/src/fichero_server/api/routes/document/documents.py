@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from fichero_server.api.auth import action_context
 from fichero_server.api.change_stream import emit_change
@@ -264,6 +264,35 @@ class DocumentBatchExcludeRequest(BaseModel):
 
 
 class DocumentBatchExcludeResponse(BaseModel):
+    updated: int
+    document_ids: list[str]
+
+
+class DocumentLanguageScriptRequest(BaseModel):
+    """docs.set-language-script (#8460): the documents to change, by id, folder or name prefix, and what to set.
+
+    `language` is a BCP 47 tag (or a language name); `script` is an ISO 15924 code (or a script name). The
+    stored values are the engine's own: the language's canonical name, the script's code. A person's setting,
+    so it survives re-detection like `document.set_language` does."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    document_ids: list[str] | None = Field(default=None, description='The documents to change, by id.')
+    folder_id: str | None = Field(default=None, description='Every document inside this folder, at any depth.')
+    name_prefix: str | None = Field(default=None, description="Every document whose name starts with this.")
+    language: str | None = Field(default=None, description="The language, a BCP 47 tag (e.g. 'it') or a language name.")
+    script: str | None = Field(default=None, description="The script, an ISO 15924 code (e.g. 'Latn') or a script name.")
+
+    @model_validator(mode="after")
+    def _selector_and_value(self) -> "DocumentLanguageScriptRequest":
+        if not (self.document_ids or self.folder_id or self.name_prefix):
+            raise ValueError("say which documents: document_ids, folder_id or name_prefix")
+        if self.language is None and self.script is None:
+            raise ValueError("say what to set: language, script or both")
+        return self
+
+
+class DocumentLanguageScriptResponse(BaseModel):
     updated: int
     document_ids: list[str]
 
@@ -1918,6 +1947,23 @@ async def batch_exclude_documents(
     return DocumentBatchExcludeResponse.model_validate(result.result)
 
 
+@router.patch("/language-script", response_model=DocumentLanguageScriptResponse)
+async def set_language_script_documents(
+    request: DocumentLanguageScriptRequest,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: "ActionContext" = Depends(action_context),
+) -> DocumentLanguageScriptResponse:
+    """Set the language (BCP 47) and/or script (ISO 15924) of documents, by id, folder or name prefix (#8460)."""
+    result = await _run_document_write(
+        registry.invoke,
+        db,
+        "document.set_language_script",
+        request.model_dump(mode="json"),
+        ctx,
+    )
+    return DocumentLanguageScriptResponse.model_validate(result.result)
+
+
 def assign_document_prototype_impl(
     db: Database, doc_id: str, request: "PrototypeAssignRequest", *, source: dict | None = None
 ) -> tuple[PrototypeAssignResponse, list[str]]:
@@ -3279,6 +3325,85 @@ def batch_exclude_documents_impl(
     return updated_ids, before_snapshots
 
 
+def _strict_language_name(value: str) -> str:
+    """A BCP 47 tag or a language name, as the canonical name the engine stores; 422 when no language answers."""
+    from fichero_server.recipes.names import language_name, resolve_language
+
+    try:
+        tag = resolve_language(value.strip())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return language_name(tag)
+
+
+def _strict_script_code(value: str) -> str:
+    """An ISO 15924 code or a script name, as the code; 422 when no script answers."""
+    from fichero_server.recipes.names import resolve_script
+
+    try:
+        return resolve_script(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+def set_language_script_impl(
+    db: Database, request: "DocumentLanguageScriptRequest"
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """Set a person's language and/or script on the documents a request selects (#8460).
+
+    Values are resolved before anything is written, so an unknown language or script writes nothing. The
+    selection is the union of the given ids, the folder's documents at any depth, and the documents whose
+    name starts with the prefix; each is changed once. Returns ``(updated_ids, before_snapshots)``.
+    """
+    from fichero_server.llm.language_policy import (
+        SOURCE_USER,
+        STATUS_KNOWN,
+        build_language_meta,
+        set_user_language,
+    )
+
+    language = _strict_language_name(request.language) if request.language is not None else None
+    script = _strict_script_code(request.script) if request.script is not None else None
+
+    selected: list[str] = []
+    seen: set[str] = set()
+
+    def select(document_id: str) -> None:
+        if document_id not in seen:
+            seen.add(document_id)
+            selected.append(document_id)
+
+    for raw_id in request.document_ids or []:
+        normalized = str(raw_id).strip()
+        if normalized:
+            select(_document_or_404(db, normalized).id)
+    if request.folder_id:
+        _document_or_404(db, request.folder_id)
+        for descendant_id in _descendant_document_ids(db, request.folder_id, include_deleted=False):
+            select(descendant_id)
+    if request.name_prefix:
+        for row in _list_documents(db):
+            if (row.name or "").startswith(request.name_prefix):
+                select(row.id)
+
+    updated_ids: list[str] = []
+    before_snapshots: list[dict[str, Any]] = []
+    for document_id in selected:
+        doc = _document_or_404(db, document_id)
+        before_snapshots.append(doc.model_dump(mode="json"))
+        if language is not None:
+            set_user_language(doc, language)
+        if script is not None:
+            doc.script = script
+            doc.script_meta = build_language_meta(
+                status=STATUS_KNOWN, source=SOURCE_USER, basis="asserted by a user",
+            )
+        doc.updated_at = utc_now()
+        db.save(doc)
+        updated_ids.append(doc.id)
+    return updated_ids, before_snapshots
+
+
 def delete_document_impl(
     db: Database, doc_id: str, *, actor: str
 ) -> tuple[list[str], list[dict[str, Any]]]:
@@ -4200,6 +4325,28 @@ def _action_batch_exclude(
     db: Database, params: DocumentBatchExcludeRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
     updated_ids, before_snapshots = batch_exclude_documents_impl(db, params)
+    spec = ChangeSpec(
+        domains=["document"],
+        target_ids=updated_ids,
+        before={"documents": before_snapshots},
+        after={"document_ids": updated_ids},
+        emit_type="document.updated" if updated_ids else None,
+        document_ids=updated_ids,
+    )
+    return {"updated": len(updated_ids), "document_ids": updated_ids}, spec
+
+
+@action(
+    "document.set_language_script",
+    DocumentLanguageScriptRequest,
+    domains=["document"],
+    undoable=True,
+    invert=_invert_batch_exclude,
+)
+def _action_set_language_script(
+    db: Database, params: DocumentLanguageScriptRequest, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    updated_ids, before_snapshots = set_language_script_impl(db, params)
     spec = ChangeSpec(
         domains=["document"],
         target_ids=updated_ids,

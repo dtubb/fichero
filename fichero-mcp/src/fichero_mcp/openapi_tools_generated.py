@@ -2446,6 +2446,18 @@ def fichero_documents_pages_in_icloud(
     return _rt.call("GET", "/api/documents/in-icloud", params={"folder_id": folder_id})
 
 
+def fichero_documents_set_language_script(
+    *,
+    document_ids: Annotated[Optional[list[Any]], Field(description='The documents to change, by id.')] = None,
+    folder_id: Annotated[Optional[str], Field(description='Every document inside this folder, at any depth.')] = None,
+    language: Annotated[Optional[str], Field(description="The language, a BCP 47 tag (e.g. 'it') or a language name.")] = None,
+    name_prefix: Annotated[Optional[str], Field(description='Every document whose name starts with this.')] = None,
+    script: Annotated[Optional[str], Field(description="The script, an ISO 15924 code (e.g. 'Latn') or a script name.")] = None,
+) -> Any:
+    'Set Language Script Documents\n\nSet the language (BCP 47) and/or script (ISO 15924) of documents, by id, folder or name prefix (#8460).\n\nRoute: PATCH /api/documents/language-script (toolset `documents`; changes data, as the agent account when one exists).'
+    return _rt.call("PATCH", "/api/documents/language-script", json=_rt.body({"document_ids": document_ids, "folder_id": folder_id, "language": language, "name_prefix": name_prefix, "script": script}))
+
+
 def fichero_documents_missing_originals(
     *,
     folder_id: Annotated[Optional[str], Field(description="only this folder's pages")] = None,
@@ -10424,6 +10436,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_ungroup", "documents", "POST", "/api/documents/groups/{group_id}/ungroup", fichero_documents_ungroup),
     GeneratedTool("fichero_documents_import_files_together", "documents", "POST", "/api/documents/import-batch", fichero_documents_import_files_together),
     GeneratedTool("fichero_documents_pages_in_icloud", "documents", "GET", "/api/documents/in-icloud", fichero_documents_pages_in_icloud),
+    GeneratedTool("fichero_documents_set_language_script", "documents", "PATCH", "/api/documents/language-script", fichero_documents_set_language_script),
     GeneratedTool("fichero_documents_missing_originals", "documents", "GET", "/api/documents/missing-originals", fichero_documents_missing_originals),
     GeneratedTool("fichero_documents_backfill_pdf_pages", "documents", "POST", "/api/documents/pdfs/backfill-pages", fichero_documents_backfill_pdf_pages),
     GeneratedTool("fichero_documents_relink_originals", "documents", "POST", "/api/documents/relink-originals", fichero_documents_relink_originals),
