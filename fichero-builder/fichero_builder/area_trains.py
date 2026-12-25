@@ -81,11 +81,6 @@ def merged(heads: list, merge, rung) -> tuple:
     return cand, "" if ok else f"guards on the merge are not green: {out[-400:]}"
 
 
-def merge_check(heads: list, merge, rung) -> str:
-    """"" when `heads` merge cleanly (`merge`, over the tip) and the guards are green on the merge; else why not."""
-    return merged(heads, merge, rung)[1]
-
-
 def guard_data(spec: list, repo: str) -> dict:
     """#7728: head -> the guard data each boarded step's approve keeps as head's copy (guard_data_for at the boarded head)."""
     from fichero_builder import queue
@@ -94,12 +89,12 @@ def guard_data(spec: list, repo: str) -> dict:
 
 
 def real_merge_check(root, repo, branch: str, tid: str, heads: list, spec: list, max_run_min: float) -> str:
-    """`merge_check` over the train's own runners, based on the land branch as it is now."""
+    """`merged` over the train's own runners, based on the land branch as it is now."""
     tip = land_tool.resolve_branch(repo, branch)
     check = tid + "-check"
     merge, rung, _ = train.real_runners(repo, branch, work.ensure_pinned(str(root), "", tip), check, time.time() + max_run_min * 60,
                                         base=tip, guard_data=guard_data(spec, str(repo)))
     try:
-        return merge_check(heads, merge, rung)
+        return merged(heads, merge, rung)[1]
     finally:
         train.drop_refs(repo, check)
