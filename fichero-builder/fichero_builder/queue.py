@@ -43,6 +43,7 @@ from typing import Callable, Optional
 
 from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
+from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -2061,18 +2062,6 @@ def rewrites(worktree: str, old: str, new: str) -> bool:
 APPROVALS = ("approve_red", "approve_weakened", "approve_pinned_new", "approve_guard_data", "approve_kind", "approvals", "approved_head", "approved_tests", "maintainer")
 
 
-def land_tree(lane: dict, sha: str, n: str = "") -> tuple[str, str]:
-    """(path, '') of `land-<lane>` (a queued piece's: `land-<lane>-<n>`, #8553) beside the lane's worktree, made or reset at `sha` as the
-    owner; the lane's own tree and branch are never touched (its agent works there). ('', why) when git refuses."""
-    path = str(Path(lane["worktree"]).resolve().parent / (name := f"land-{lane['id']}" + (f"-{n}" if n else "")))
-    g = ["git", "-c", "safe.directory=*"]
-    if Path(path).is_dir():
-        r = subprocess.run(g + ["-C", path, "checkout", "-q", "-f", "-B", name, sha], capture_output=True, text=True)
-    else:
-        r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", name, path, sha], capture_output=True, text=True)
-    return (path, "") if r.returncode == 0 else ("", (r.stderr or r.stdout).strip()[-300:])
-
-
 IN_LADDER = ("checking", "reviewing", "sent")
 
 
@@ -2121,6 +2110,8 @@ def done(lane_id: str, sha: str = "") -> str:
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
+    elif NOT_WRITABLE in why:  # #8496: one alert naming the path and its owner, before any rebase runs
+        alert(lane_id, s["step"] if s else "-", why, lane_id, [])
     return why
 
 
@@ -6127,6 +6118,8 @@ def real_procs(root) -> Procs:
         pin = Path(lane.get("session_pin") or "").name.removeprefix("pinned-")
         if not pin:
             return ""
+        if not Path(lane["session_pin"]).is_dir():  # #8488: its hooks point at a copy that is gone (Bash is blocked): a fresh session on the current pin
+            return f"the session's pinned copy {lane['session_pin']} is gone"
         tip = land_tool.resolve_branch(repo, branch)
         r = work._git(repo, "diff", "--quiet", pin, tip, "--", "fichero-builder/")
         return f"the builder code moved: the session runs pinned-{pin}, the land branch is at {tip[:9]}" if r.returncode == 1 else ""
