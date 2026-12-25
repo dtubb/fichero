@@ -2532,10 +2532,10 @@ def test_the_merge_check_runs_only_the_guards_on_the_merge():
     def rung(name, cand):
         ran.append((name, cand))
         return True, "ok"
-    assert area_trains.merge_check(["a", "b"], merge, rung) == "" and ran == [("guards", "cand")]
-    assert "conflicts" in area_trains.merge_check(["a"], lambda h: ("c", {"a": "conflict"}), rung) and len(ran) == 1
-    assert "boom" in area_trains.merge_check(["a"], merge, lambda n, c: (False, "boom"))
-    assert area_trains.merge_check(["a"], merge, lambda n, c: (None, "no runner")), "held is not green"
+    assert area_trains.merged(["a", "b"], merge, rung)[1] == "" and ran == [("guards", "cand")]
+    assert "conflicts" in area_trains.merged(["a"], lambda h: ("c", {"a": "conflict"}), rung)[1] and len(ran) == 1
+    assert "boom" in area_trains.merged(["a"], merge, lambda n, c: (False, "boom"))[1]
+    assert area_trains.merged(["a"], merge, lambda n, c: (None, "no runner"))[1], "held is not green"
 
 
 def test_the_real_merge_check_is_based_on_the_tip_as_it_is_now(state_rules, monkeypatch):
