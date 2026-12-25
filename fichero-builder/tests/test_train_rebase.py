@@ -127,3 +127,18 @@ def test_an_unreadable_landing_restarts_with_no_rung_kept():
     runners, calls = _runners()
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
     assert out == [] and calls == []
+
+
+def test_a_shared_project_file_reaches_both_the_swift_and_the_python_rungs():
+    files = TRAIN_FILES | {"app/Fichero.xcodeproj/project.pbxproj", "app/data/fixture.json"}
+    assert "app/Fichero.xcodeproj/project.pbxproj" in tr.reach_of("build", files) and "app/data/fixture.json" in tr.reach_of("swift-tests", files)
+    assert "app/data/fixture.json" in tr.reach_of("whole-tests", files) and "app/Fichero/A.swift" not in tr.reach_of("whole-tests", files)
+
+
+def test_a_run_that_did_not_end_cancelled_is_never_restarted():
+    tr.PENDING["t1"] = (frozenset({"app/Fichero/A.swift"}), TRAIN_FILES)
+    res, out = Res(), []
+    res.result = "green"
+    runners, calls = _runners()
+    assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
+    assert out == [] and calls == [] and "t1" not in tr.PENDING
