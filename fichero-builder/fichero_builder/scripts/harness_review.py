@@ -251,7 +251,7 @@ def run_group(prompt: str, cwd: str) -> subprocess.CompletedProcess:
     r = run_one(first, prompt, cwd)
     cur = first
     for nxt in chain[1:]:  # a refused or failed run (no verdict line) goes to the next reviewer of the rotation, never to none
-        if not r.returncode or re.fullmatch(r"READY.*|NOT READY.*", verdict_line(r.stdout)):
+        if re.fullmatch(r"READY.*|NOT READY.*", verdict_line(r.stdout)):  # stop only on a verdict line: a refusal that exits 0 is handed on too
             break
         print(f"[{cur[0]} {cur[1]} refused or failed: {verdict_line(r.stdout)[:200]}; the next reviewer, {nxt[0]} {nxt[1]}, takes it]")
         r = run_one(nxt, prompt, cwd)
