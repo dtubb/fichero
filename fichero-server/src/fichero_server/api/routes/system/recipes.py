@@ -2346,8 +2346,12 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
     from fichero_server.recipes.where_it_runs import places_it_can_run
 
     mac_gb, hf_ready = this_mac_memory_gb(), bool(remote_compute(price=False)["available"])  # never the network
+    from fichero_server.recipes.assemble import script_fit  # the models finder's words (#8373)
+
+    material = a.materials[0] if a and a.materials else "handwriting"
     return step_choices(setup["recipe"], setup["answers"], _offered_cards(a), may_leave=may_leave, pages=pages,
-                        places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters))
+                        places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters),
+                        fits=(lambda c: script_fit(c, a, material)) if a is not None else None)
 
 
 def _reader_notes(runs: list[dict[str, Any]]) -> list[str]:
