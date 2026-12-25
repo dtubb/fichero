@@ -7,7 +7,8 @@ import time
 
 import httpx
 
-from fichero_server.api.main import app
+from fichero_server.api.auth import initialize_token
+
 from fichero_server.models import DocType, Document, FileType
 
 SLOW = 2.0
@@ -27,9 +28,11 @@ def test_planning_start_on_200_pages_does_not_hold_the_loop(client, db, monkeypa
     monkeypatch.setattr(recipes, "_start_plan", slow_plan)
 
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
-                                     headers=dict(client.headers)) as c:
-            plan = asyncio.create_task(c.get("/api/recipes/project/start", timeout=60))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test",
+                                     headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
+            library = dict(client.headers)
+            assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
+            plan = asyncio.create_task(c.get("/api/recipes/project/start", headers=library, timeout=60))
             await asyncio.sleep(0.3)
             started = time.perf_counter()
             health = await c.get("/api/health")

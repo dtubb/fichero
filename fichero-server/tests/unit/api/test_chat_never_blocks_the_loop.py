@@ -9,7 +9,8 @@ import time
 
 import httpx
 
-from fichero_server.api.main import app
+from fichero_server.api.auth import initialize_token
+
 from fichero_server.models import Conversation
 from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
 
@@ -18,9 +19,11 @@ SLOW = 2.0
 
 def _health_during(client, post_json: dict) -> tuple[int, float]:
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
-                                     headers=dict(client.headers)) as c:
-            chat = asyncio.create_task(c.post("/api/chat", json=post_json, timeout=30))
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test",
+                                     headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
+            library = dict(client.headers)
+            assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
+            chat = asyncio.create_task(c.post("/api/chat", json=post_json, headers=library, timeout=30))
             await asyncio.sleep(0.3)  # the chat is under way
             started = time.perf_counter()
             health = await c.get("/api/health")
