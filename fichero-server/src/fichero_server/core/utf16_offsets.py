@@ -14,6 +14,9 @@ open (``etp.statement.anchor-offsets-are-half-open-code-points``, #7939);
 promoting a highlight to a claim converts with this module.
 """
 
+from bisect import bisect_left
+from functools import lru_cache
+
 
 def utf16_offset_to_codepoint(text: str, utf16_offset: int) -> int:
     """Convert a UTF-16 offset to a Python code-point offset.
@@ -58,7 +61,16 @@ def codepoint_offset_to_utf16(text: str, cp_offset: int) -> int:
     Clamped to ``[0, len(text)]``; each supplementary-plane code point before the offset adds one unit.
     """
     cp_offset = max(0, min(cp_offset, len(text)))
-    return cp_offset + sum(1 for char in text[:cp_offset] if ord(char) > 0xFFFF)
+    return cp_offset + bisect_left(_supplementary_positions(text), cp_offset)
+
+
+@lru_cache(maxsize=4)
+def _supplementary_positions(text: str) -> tuple[int, ...]:
+    """Sorted code-point indexes of the supplementary-plane characters, one linear pass per text.
+
+    A Reader payload converts two offsets per claim against one transcript; this keeps each conversion O(log n).
+    """
+    return tuple(i for i, char in enumerate(text) if ord(char) > 0xFFFF)
 
 
 def codepoint_range_to_utf16_range(text: str, cp_start: int, cp_end: int) -> tuple[int, int]:
