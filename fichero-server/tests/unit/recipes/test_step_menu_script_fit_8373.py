@@ -16,3 +16,17 @@ def test_every_candidate_in_a_steps_menu_says_how_it_fits_the_projects_script(cl
     assert choice["candidates"], "the step must list candidates to say how they fit"
     for c in choice["candidates"]:
         assert c["script_fit"] in FITS, f"{c['card']} has no script fit: {c.get('script_fit')!r}"
+
+
+def test_the_step_menu_orders_its_candidates_as_the_cli_ranks_them(client, project):
+    # `recipes model-candidates` (GET /api/recipes/candidates) is the ranking the CLI and MCP show; the step menu on Set Up's
+    # plan (and so the Recipes window) must rank the same cards the same way (#8373 expected item 4).
+    choice = _read_choice(_plan(client))
+    menu = [c["card"] for c in choice["candidates"]]
+    cli = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "es",
+                                                        "material": "handwriting", "job": "read-a-line"})
+    assert cli.status_code == 200, cli.text
+    cli_order = [i["id"] for i in cli.json()["items"]]
+    shared = set(menu) & set(cli_order)
+    assert shared, "the menu and the CLI must share at least one card to compare"
+    assert [c for c in menu if c in shared] == [c for c in cli_order if c in shared]
