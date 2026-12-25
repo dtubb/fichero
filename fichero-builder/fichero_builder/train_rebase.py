@@ -6,7 +6,11 @@ restarts the train. Pure: the caller supplies each green rung's reach (the files
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Callable, Iterable
+
+SWIFT_RUNGS = ("build", "swift-core", "swift-compile", "swift-tests", "ui", "ui-smoke")  # the rungs that need the app build (train.SWIFT_CHAIN)
+PYTHON_RUNGS = ("guards", "whole-tests", "unit", "security")  # the rungs over the Python tree (train.REUSED_RUNGS)
+PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
 
 
 @dataclass(frozen=True)
@@ -34,3 +38,34 @@ def decide(rungs: Iterable[Rung], landed: Iterable[str], *, merge_conflict: bool
     landed = frozenset(landed)
     rerun = frozenset(r.name for r in rungs if r.reach & landed)
     return Decision(False, rerun, names - rerun, f"{len(rerun)} rung(s) reached by the landing run again, {len(names - rerun)} kept")
+
+
+def reach_of(name: str, train_files: frozenset) -> frozenset:
+    """The files a rung reads: a Swift rung the train's Swift files, a Python rung its Python files, any other rung all of the train's files."""
+    if name in SWIFT_RUNGS:
+        return frozenset(f for f in train_files if f.endswith(".swift"))
+    if name in PYTHON_RUNGS:
+        return frozenset(f for f in train_files if f.endswith(".py"))
+    return frozenset(train_files)
+
+
+def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable):
+    """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
+    `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
+    (`run_again(resume)`). `runners()` -> (merge, guards_ok) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
+    from fichero_builder import train
+    pend = PENDING.pop(tid, None)
+    if pend is None or pend[1] is None:
+        return res
+    landed, train_files = pend
+    merge, guards_ok = runners()
+    cand, conflicts = merge(heads)
+    if conflicts:
+        res.why = "the tip moved and the merge conflicts: " + "; ".join(conflicts.values())
+        return res
+    d = decide([Rung(n, reach_of(n, train_files)) for n in passed], landed, merge_red=not guards_ok(cand))
+    if d.restart:
+        res.why = "the tip moved and the merge check failed: " + d.why
+        return res
+    train.CANCEL.pop(tid, None)
+    return run_again({"candidate": cand, "passed": {n: passed[n] for n in d.keep}, "conflicts": {}})
