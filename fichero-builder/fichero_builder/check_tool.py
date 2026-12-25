@@ -1432,7 +1432,8 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
     f"w = os.environ.pop({WORKERS_ENV!r}, '') or '0'; m = os.cpu_count() or 1\n"
     "n = m - int(w[7:]) if w.startswith('runner-') else min(int(w), m)\n"
     "import importlib.util\n"
-    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+    "if n > 1 and not globals().get('SMALL') and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+XDIST_MIN_FILES = 4  # #8262 xdist-small: a run naming fewer test files than this is one process (each xdist child is a full interpreter plus fixtures; a few files run no faster)
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
@@ -1473,7 +1474,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
             # (2026-12-01: 149 left on the M4 filled its internal disk; 230 on the M1 Air held 24 GB)
             "import glob, time; [shutil.rmtree(d, ignore_errors=True) for d in glob.glob(os.path.join(tempfile.gettempdir(), 'check-pyc-*')) if time.time() - os.path.getmtime(d) > 7200]\n"
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
-            f"a = {args!r}; c = {conf_at!r}\n"
+            f"a = {args!r}; c = {conf_at!r}; SMALL = {bool(files) and not pkg and len(files) < XDIST_MIN_FILES!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
             + XDIST_CODE
             + (f"F = {{R(f): f for f in {list(files)!r}}}; O = {{}}\n"
