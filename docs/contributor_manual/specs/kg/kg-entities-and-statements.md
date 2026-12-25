@@ -233,8 +233,11 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   has a reading order, and no anchor, resolves the line (segment, reading and span in it) through
   the page's line map. Every statement links to the line and page it came from; a statement whose
   evidence cannot be placed is stored as unplaced and shown as such, never with its own predicate as
-  the source. *Built:* the write-time resolution; the unplaced marking and the predicate fallback
-  follow. *Test:* `fichero-server/tests/unit/workflows/test_kg_source_c.py`.
+  the source. *Built:* the write-time resolution (`_page_anchor.anchor_from_line_map`, called by `save_claim`); a
+  statement's `source_excerpt` is the verbatim quote or the page, never its own predicate (the fallback to the
+  predicate is removed); the extractor already marks a quote not found on the page `anchor_state: unplaced`.
+  *Not built:* showing an unplaced statement as such in the app, filling `source_page_labels` and `source_ids`,
+  and the page label of a JPG page in `_page_label`. *Test:* `fichero-server/tests/unit/workflows/test_kg_source_c.py`.
 - `kg.statement.every-statement-has-a-subject-or-says-why` — **[PARTIAL]** (#8578) every statement has a
   subject (a person, place, organization or object named on the page) or an explicit
   `subject_kind: impersonal`; a date is a field of the statement, never its content; a statement with
