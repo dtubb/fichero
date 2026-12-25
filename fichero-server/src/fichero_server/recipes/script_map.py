@@ -20,8 +20,8 @@ def _rows(name: str) -> dict[str, str]:
 
 @lru_cache(maxsize=1)
 def _sets() -> dict[str, list[str]]:
-    """Each language's usual script (language-scripts.txt), widened by the languages written in more than one."""
-    sets = {tag: [script] for tag, script in _rows("language-scripts.txt").items()}
+    """Each language's usual script (`names._usual_scripts`), widened by the languages written in more than one."""
+    sets = {tag: [script] for tag, script in names._usual_scripts().items()}
     sets.update({tag: value.split(",") for tag, value in _rows("language-script-sets.txt").items()})
     return sets
 
@@ -51,7 +51,9 @@ def scripts_for_language(tag: str) -> list[dict]:
     primary = tag.split("-")[0].lower()
     primary = names._language_tags().get(primary, primary).split("-")[0]
     english = {row["code"]: row["name"] for row, _ in names._scripts()}
-    return [{"code": code, "name": english.get(code, code), "ranges": ranges_of(code),
-             "font": _fonts().get(code, ("Noto Sans", "Noto Sans"))[0],
-             "fallback_font": _fonts().get(code, ("Noto Sans", "Noto Sans"))[1]}
-            for code in _sets().get(primary, [])]
+    out = []
+    for code in _sets().get(primary, []):
+        font, fallback = _fonts().get(code, ("Noto Sans", "Noto Sans"))
+        out.append({"code": code, "name": english.get(code, code), "ranges": ranges_of(code), "font": font,
+                    "fallback_font": fallback})
+    return out
