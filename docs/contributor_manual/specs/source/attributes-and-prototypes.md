@@ -230,6 +230,18 @@ Shipped as JSON under a new folder, fichero-server/src/fichero_server/resources/
   language, the funder's nine columns only.
 - The existing built-ins (`finding-documents.md`'s kinds: Sentencia, Carta, Telegrama …) stay and
   gain nothing but `order` on their fields.
+- **Record kinds of the colonial property records (DRAFT; #8364).** Four kinds ship as prototypes with their fields:
+  an auction record (lot, item, appraised value, buyer, price paid, date, notary, witnesses), an accounts entry (date,
+  payer or payee, concept, amount, currency, folio), an inventory line (item, quantity, weight or measure, condition,
+  place) and an archival description. The letter kind already ships. The kind of a folder is proposed and a person
+  accepts it; a run never assigns one. *Not built:* the four. The spec line is `source.records.shipped-record-kinds`
+  ([GAP]). *Open:* `structured-data.md` Step 2.8 lists the letter among its four and gives no archival description, so
+  the field lists here are the ones that step gives for the three kinds named above and need the owner's check.
+- **A person held in slavery is not a record kind or a status field.** A person's enslavement is an event the source
+  asserts (`kg.card.enslavement-is-an-event-the-source-asserts`), with the person in their own card. It is never a
+  value of a kind, a casta or a status field on that card, and never a category membership of a person. The status
+  and casta wording of the colonial records is NOT drafted here: no owner wording for it is in this repository yet,
+  so it waits for the owner's text.
 
 A recipe may carry prototypes (`catalogue.recipes-ship-prototypes`, `structured.schema.recipes-ship-sets`)
 and the onboarding of a project may assign one to the project node; neither is in this build order.
@@ -336,6 +348,12 @@ material) stay lists on a `select` field (`structured.schema.vocabulary-with-map
   project's setting allows it, marked as the model's and proposed until a person accepts, renames, merges, moves
   or deletes it; and branches of a published vocabulary are offered as starter trees
   (`etp.taxonomy.starter-trees-from-a-vocabulary-are-offered`).
+- **A period's seeded tree is offered, never applied (DRAFT; #8361).** The colonial property and religious tree
+  (religious house, hacienda or estate, parish, chapel; priest, brother, administrator, royal official, bidder or buyer,
+  enslaved person; body; object or lot, book or work; money amount; measure; office; devotion or image) is a starter
+  tree in the starter library above. A project takes it only by accepting it; a proposal for an entity never defaults
+  to `other`. `kg/kg-entities-and-statements.md` `kg.review.taxonomy-for-colonial-property-and-religious-records` owns
+  the test and the [GAP] line.
 - **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its members
   inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
   asked", never dropped. Merging two categories repoints their members and children in one action and remembers the
