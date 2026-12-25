@@ -69021,6 +69021,24 @@
             "nullable": true,
             "title": "Why",
             "description": "why the page was not read: the reader's error or what it said, else 'returned no text'"
+          },
+          "page_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Page Cer",
+            "description": "the page read as a run reads it (the line finder, the reader, the reading order) against the checked text (#6822)"
+          },
+          "matched_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Matched Cer",
+            "description": "the same chain with each checked line matched to the found line over it, so a bad order is told from bad reading (#6822)"
+          },
+          "whole_page_why": {
+            "type": "string",
+            "nullable": true,
+            "title": "Whole Page Why",
+            "description": "why the page has no whole-page figures"
           }
         },
         "type": "object",
@@ -69388,6 +69406,36 @@
             "nullable": true,
             "title": "Wer",
             "description": "a reader's word error rate over the pages it read (#5660)"
+          },
+          "page_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Page Cer",
+            "description": "its character error rate on the page read as a run reads it: the line finder, the reader, the reading order (#6822)"
+          },
+          "matched_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Matched Cer",
+            "description": "the same with each checked line matched to the found line over it (#6822)"
+          },
+          "answers_asked": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Answers Asked",
+            "description": "a vision model: the requests it was asked (#6824)"
+          },
+          "answers_unreadable": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Answers Unreadable",
+            "description": "of those, the requests that came back as something other than the list asked for (#6824)"
+          },
+          "answers_note": {
+            "type": "string",
+            "nullable": true,
+            "title": "Answers Note",
+            "description": "'14 of 30 answers not readable', beside the CER; none when every answer was readable (#6824)"
           },
           "lines_found": {
             "type": "integer",

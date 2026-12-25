@@ -39,7 +39,7 @@ class Readers:
     """Kraken's reader, faked at the seam. Each installed reader has a behaviour: `read` reads every line
     right (CATMuS Medieval drops each line's last character so the two are told apart); `empty` returns
     nothing; `empty_on` returns nothing on the named photographs; `trickle` a few characters a page;
-    `raise` raises what Kraken raises when it cannot read."""
+    `raise` raises what Kraken raises when it cannot read; `runon` answers each line four times over (#6824)."""
 
     def __init__(self, paths: dict[str, str], how: dict[str, str]):
         self.by_path = {paths[card]: (card, how[card]) for card in how}
@@ -53,6 +53,8 @@ class Readers:
             return ["" for _ in lines]
         if how == "trickle":
             return ["ab" if i == 0 else "" for i, _ in enumerate(lines)]
+        if how == "runon":
+            return [ln["text"] * 4 for ln in lines]
         return [ln["text"][:-1] if card == MEDIEVAL else ln["text"] for ln in lines]
 
 
@@ -271,3 +273,35 @@ def test_the_read_share_is_a_tenth_of_the_reference(hypothesis_chars, read):
                                              "hypothesis_chars": hypothesis_chars}}}
     assert evaluation.READ_SHARE == 0.10 and evaluation.MEASURED_SHARE == 0.80
     assert evaluation.judge_page(page)["read"] is read
+
+
+@pytest.mark.parametrize("hypothesis_chars, read", [(299, True), (300, True), (301, False), (600, False)])
+def test_an_answer_over_three_times_the_reference_is_not_read(hypothesis_chars, read):
+    """#6824 `readers.vlm.answer-that-runs-on-is-not-read`: a page whose answer is more than three times its
+    reference is not read, with why, and carries no CER.
+    WHY: one looping page put a reader at 600% or more; summed, it ruined the reader's whole score."""
+    page = {"document_id": "d", "name": "p", "lines": 1,
+            "scores": {DEFAULT_POLICY_NAME: {"cer": 6.0, "distance": 600, "reference_chars": 100,
+                                             "hypothesis_chars": hypothesis_chars}}}
+    judged = evaluation.judge_page(page)
+    assert judged["read"] is read
+    if not read:
+        assert judged["why"] == f"the answer ran on ({hypothesis_chars} characters against 100)"
+        assert judged["scores"][DEFAULT_POLICY_NAME] == {"cer": None, "why": f"not read: {judged['why']}"}
+
+
+def test_a_reader_whose_answers_run_on_is_not_read_through_the_bake_off(
+        client, db, tmp_path, folder, monkeypatch, with_material):  # noqa: F811
+    """#6824: the same rule through the route: a reader that answers four times the page is not measured, and the
+    row says why, as it does for a reader that returned nothing."""
+    _set_up(client)
+    _install(tmp_path, monkeypatch, {PPOCR: "runon", MEDIEVAL: "read"})
+    _pages(db, tmp_path, folder)
+
+    _, done = _run(client, db)
+
+    long = _rows(done)[PPOCR]
+    assert long["measured"] is False and long["cer"] is None and long["pages_read"] == 0
+    assert all(p["read"] is False and p["cer"] is None and p["why"].startswith("the answer ran on (")
+               for p in long["per_page"])
+    assert long["why"].startswith(f"not measured: read 0 of {PAGES} pages (the answer ran on (")
