@@ -22,7 +22,7 @@ class NoSuchStep(LookupError):
 
 def held_out_set(pages: list[str]) -> str:
     """The identity of a held-out set: the same pages are the same set, in any order."""
-    return hashlib.sha1("\n".join(sorted(pages)).encode(), usedforsecurity=False).hexdigest()[:12]
+    return hashlib.sha256("\n".join(sorted(pages)).encode()).hexdigest()[:12]
 
 
 def _models(step: dict[str, Any], history: list[dict[str, Any]]) -> list[str]:
