@@ -564,7 +564,7 @@ The tree, the truth and the trend (Fichero Server):
 - `training-window.trend.from-kept-evaluations` — **[PARTIAL]** (#5441; Fichero Server) a step's trend is its kept
   evaluations (`distill.eval.stored-on-the-model-node`) in time order on the same held-out set, each with the model,
   date, examples and range, and the points where the step's model was switched; an evaluation on a different held-out
-  set starts a new line and says so. Test: `test_training_trend.py::test_a_changed_held_out_set_starts_a_new_line`. **Built** (#7713): `GET /api/training/steps/{id}/trend` for Kraken readers, one line per held-out set; **not built**: a vision model's card, and the trend per hand.
+  set starts a new line and says so. Test: `test_training_trend.py::test_a_changed_held_out_set_starts_a_new_line`. **Built** (#7713): `GET /api/training/steps/{step_id}/trend` for Kraken readers, one line per held-out set; **not built**: a vision model's card, and the trend per hand.
 
 A step in the Teach tab and the Teach view (app):
 
@@ -654,7 +654,7 @@ Actions and the switch:
   person's click; a switch made by automatic training, where a project chose that in setup, is announced in this
   window and in Activity when it happens; every switch is listed on the step with who or what made it, when, and both
   scores, and Switch Back restores the earlier model, which is kept. Test:
-  `test_switch_history.py::test_every_switch_is_listed_and_switch_back_restores_the_earlier_model`. **Built** (#7713): every switch by the one writer is listed (`GET /api/training/steps/{id}/switches`) and Switch Back restores the replaced model (`POST .../switch-back`); **not built**: the announcement of an automatic switch in Activity, and the click in the app.
+  `test_switch_history.py::test_every_switch_is_listed_and_switch_back_restores_the_earlier_model`. **Built** (#7713): every switch by the one writer is listed (`GET /api/training/steps/{step_id}/switches`) and Switch Back restores the replaced model (`POST /api/training/steps/{step_id}/switch-back`); **not built**: the announcement of an automatic switch in Activity, and the click in the app.
 
 A recipe taught as a whole. The step list's Score column and the recipe's Inspector draw it; Teach Recipe… shows the
 plan and starts it:
