@@ -19,9 +19,9 @@ def served(role: str) -> tuple[str, ...]:
 
 
 def build(role: str):
-    from mcp.server.fastmcp import FastMCP  # the repo venv has the mcp SDK
+    from mcp.server.mcpserver import MCPServer  # the repo venv has the mcp SDK
 
-    server = FastMCP(f"pipeline-{role}")
+    server = MCPServer(f"pipeline-{role}")
     for name in served(role):
         fn = core.API[name]
         server.tool(name=name, description=(fn.__doc__ or name).strip().splitlines()[0])(_wrap(fn, name in core.ROLE_TOOLS[role]))
