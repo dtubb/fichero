@@ -47,7 +47,7 @@ class Jail:
     owner_home: str = ""               # what `~` means in deny_read/floor when the probe runs AS the jail user (else its own home)
     floor: tuple | None = None         # paths always probed; None = the owner's home and libraries (tests with a same-uid stand-in pass ())
     enabled: bool = True               # False = [jail].enabled = false: no wall, everything runs as the invoking user (builder.client.jail-optional)
-    test_workers: int = 2              # the most pytest workers a worker's own test run may start (#6887: this Mac stays under load 8)
+    test_workers: int = 1              # the most pytest workers a worker's own test run may start (#6887: this Mac stays under load 8)
     test_slots: int = 2                # #8262: the most test runs (worker pytest, try fallback, check rung) running at once on this Mac
     _checked: list = field(default_factory=list, compare=False, repr=False, hash=False)
 
@@ -143,7 +143,7 @@ def load(root) -> Jail | None:
         raise ValueError(f"harness.toml [jail]: unknown keys {unknown}")
     if not isinstance(c.get("enabled", True), bool):
         raise ValueError("harness.toml [jail].enabled must be true or false")
-    tw = c.get("test_workers", 2)
+    tw = c.get("test_workers", 1)
     if type(tw) is not int or tw < 1:
         raise ValueError("harness.toml [jail].test_workers must be a whole number of at least 1")
     ts = c.get("test_slots", 2)
