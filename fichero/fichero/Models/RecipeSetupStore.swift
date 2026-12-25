@@ -562,8 +562,7 @@ extension RecipeSetupStore {
         for entry in entries where !scripts.contains(entry.code) {
             names[entry.code] = entry.name
             scripts.append(entry.code)
-            proposedScripts[entry.code] = []
-            proposedScripts[entry.code]?.insert(language.code)
+            proposedScripts[entry.code] = [language.code]
         }
     }
 
