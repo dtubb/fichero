@@ -822,6 +822,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_box.jso
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_digital_folder.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_digital_folder_en.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/eap_page.json
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/record_account_entry.json
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/record_auction_lot.json
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/record_inventory_line.json
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/prototypes/record_letter.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/resources/server.icns
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/resources/server.png
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/starter_trees/aat_objects.json
