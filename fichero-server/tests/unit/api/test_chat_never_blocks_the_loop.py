@@ -15,6 +15,20 @@ from fichero_server.models import Conversation
 from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
 
 SLOW = 2.0
+DELAY = [0.0]  # the stubs' sleep: nothing while the chat warms up, SLOW while it is timed
+
+
+async def worst_health_wait(c, running: asyncio.Task) -> float:
+    """Ask /api/health every 50 ms while `running` is under way; the longest a probe waited past its own 50 ms.
+    A handler that holds the loop makes the probe's sleep wake late, whenever in the request that happens."""
+    worst = 0.0
+    while not running.done():
+        began = time.perf_counter()
+        await asyncio.sleep(0.05)
+        health = await c.get("/api/health")
+        assert health.status_code == 200
+        worst = max(worst, time.perf_counter() - began - 0.05)
+    return worst
 
 
 def _health_during(client, post_json: dict) -> tuple[int, float]:
@@ -23,30 +37,28 @@ def _health_during(client, post_json: dict) -> tuple[int, float]:
                                      headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
             library = dict(client.headers)
             assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
+            assert (await c.post("/api/chat", json=post_json, headers=library, timeout=60)).status_code == 200  # first use imports lazily
+            DELAY[0] = SLOW
             chat = asyncio.create_task(c.post("/api/chat", json=post_json, headers=library, timeout=30))
-            await asyncio.sleep(0.3)  # the chat is under way
-            started = time.perf_counter()
-            health = await c.get("/api/health")
-            took = time.perf_counter() - started
-            r = await chat
-            return r.status_code, health.status_code, took
+            worst = await worst_health_wait(c, chat)
+            return (await chat).status_code, worst
 
-    chat_status, health_status, took = asyncio.run(run())
-    assert health_status == 200
-    return chat_status, took
+    return asyncio.run(run())
 
 
 def test_a_slow_usage_record_and_conversation_save_do_not_hold_the_loop(client, db, monkeypatch):
     monkeypatch.setattr("fichero_server.api.routes.system.chat._get_langchain_llm", lambda *_a, **_k: _FakeLLM())
-    monkeypatch.setattr("fichero_server.llm.record_call_usage", lambda *_a, **_k: time.sleep(SLOW))
+    _slept: list = []
+    monkeypatch.setattr("fichero_server.llm.record_call_usage", lambda *_a, **_k: _slept.append(time.sleep(DELAY[0])))
     real_save = type(db).save
 
     def slow_save(self, obj, *a, **k):
         if isinstance(obj, Conversation):
-            time.sleep(SLOW)
+            _slept.append(time.sleep(DELAY[0]))
         return real_save(self, obj, *a, **k)
 
     monkeypatch.setattr(type(db), "save", slow_save)
     status, took = _health_during(client, {"message": "Hello?", "provider": "openai", "model": "gpt-4o-mini"})
     assert status == 200
+    assert len(_slept) == 4, "the usage record and the conversation save were reached by the warm-up and by the timed chat"
     assert took < 0.5, f"health waited {took:.2f}s behind a chat"
