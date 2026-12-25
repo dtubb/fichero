@@ -628,3 +628,24 @@ def test_a_read_on_hugging_face_is_refused_without_a_cap_and_says_how_to_set_it_
         _start(db, archive)
     assert said in str(refused.value)
     assert db.execute_fetchone("SELECT count(*) FROM jobs WHERE kind = ?", [read_job.KIND])[0] == 0
+
+
+def test_a_landed_remote_page_is_listed_as_a_transcription_saying_where_it_ran_8393(db, archive):
+    """WHY (#8393): a page read on Hugging Face landed as a pass only, so the Inspector's Readings and
+    Transcriptions (artifacts) never listed it. Each landed page gets one transcription that names
+    where it ran and its pass; landing the same shard again adds none."""
+    from fichero_server.models import Artifact
+
+    job_id, subject = _start(db, archive)
+    read_job.run(db, subject, target=FakeHub(), sleep=lambda s: None)
+
+    pages = db.query(Document, parent_id=archive.id)
+    for page in pages:
+        found = db.query(Artifact, document_id=page.id, artifact_type="transcription")
+        assert len(found) == 1, page.name
+        assert found[0].provider == "Hugging Face Jobs"
+        assert found[0].data["pass_id"] == _passes(db, archive)[page.id][0].id
+        assert "En la ciudad" in found[0].content
+    folder = read_job._work_dir(job_id) / "out" / "shard-00000"
+    read_job.land_shard(db, job_id, folder, pass_name="again", actor="owner")
+    assert sum(len(db.query(Artifact, document_id=p.id, artifact_type="transcription")) for p in pages) == len(pages)
