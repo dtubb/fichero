@@ -346,7 +346,9 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
   classes. Test: owed, in `fichero-builder/tests/test_loop.py` (round 3 is not sent with the key at 2; the lane's
   next step starts in the same tick). Still owed: #8564 added only an intake test to that file, and it also holds
-  `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count.
+  `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count. #8562 added a SIGTERM test to the
+  same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
+  it is not this bullet's test, which is still owed.
 
 ### Phase 4. Take out what does not pay
 
