@@ -4003,7 +4003,13 @@ Setup
 - `source.recipe.candidates-by-script.measured-moves-rank` — **[PARTIAL]** (#8373) a measurement recorded on a Hub card
   (`bakeoff.record_measurement`, the path a bake-off uses) gives `script_fit: measured`, ranks it first, and survives
   the next search. *Pinned by `test_a_measured_result_for_the_script_changes_the_ranking_for_that_script`.* Not yet: the
-  bake-off writing every run's results back to the cards, and the Recipes window and setup reading `script_fit`.
+  Recipes window and setup reading `script_fit`.
+- `source.recipe.candidates-by-script.bakeoff-writes-back` — **[OK]** (#8373) a bake-off's measured CER is kept on each
+  measured candidate's card for every script the bake-off ran for, replacing an earlier measurement for that script; a
+  candidate the job did not measure keeps nothing, and a record kept without scripts, or a job that is not a bake-off,
+  writes nothing (no silent fallback). *Pinned by `fichero-server/tests/unit/recipes/test_bakeoff_writes_back_8373.py`
+  (`test_a_measured_candidate_is_kept_on_its_card_for_each_script_the_bakeoff_ran_for`, `..._replaces_the_measurement_for_the_same_script`,
+  `..._candidate_the_job_did_not_measure_keeps_nothing`, `..._record_without_scripts_keeps_nothing`, `..._job_that_is_not_a_bakeoff_keeps_nothing`).*
 - `source.recipe.cheapest-local-first` — **[PARTIAL]** (#4950, #4951; RETIRED 2026-10-17, the code changed in 4ffd86b01 and `assemble._choose` now ranks every passing candidate best first; replaced by `source.recipe.candidates-fallback-chain` and
   `source.recipe.placement-by-scale` below, ruled by the maintainer) the bulk reader is the BEST MEASURED candidate, not the cheapest local one.
   What stood here (pinned by `fichero-server/tests/unit/recipes/test_assemble_by_rule.py`, `assemble._choose` choosing the best LOCAL candidate and a remote
