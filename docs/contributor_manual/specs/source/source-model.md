@@ -1546,6 +1546,12 @@ that day). How to read it:
 - Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.7's resolver)
 - Size: M
 
+#### Step 5.9 — Every unit answers language, script, direction and characters (#8321, #8335)
+- Behaviours: `source.unit.four-answers-and-words`
+- Tests: test_segments_carry_the_four_answers_8321.py (to write)
+- Lines in: `languages-scripts-signs.md` ("Every unit answers four questions": `source.unit.*`)
+- Size: M
+
 ### Stage 6 — Formats (slice 11)
 
 #### Step 6.1 — The format harness on the one stream; the test corpus and the survey's uncovered libraries (#4943, #5248, #4498)
