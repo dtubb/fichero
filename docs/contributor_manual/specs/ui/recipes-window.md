@@ -1133,6 +1133,11 @@ Section G. App only; after Stage 1, which builds the window these steps change.
 `recipes-window.toolbar.run`. The Teach tab's and view's controls keep the `training-window.*` identifiers listed in
 `training-window.md`.
 
+### Folder recipes (#8351)
+
+The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
+
+
 ## Decisions
 
 - 2026-12-19 manager (#8125): Part 6 (one Compare) comes after the Models window's search is fixed (models-and-compute-window.md:575, BROKEN) and 'runs on' is honoured (ai.where.runs-on-is-honoured). (moved from the old build order, §Recipes consolidation order (#8125), #8514)

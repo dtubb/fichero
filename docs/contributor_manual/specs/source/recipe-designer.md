@@ -1714,6 +1714,11 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
    for a large cloud model) is what makes the table right. *Recommend:* rule row by row on approval; the
    table is data, so a changed row is a one-line change and a test.
 
+### Folder recipes (#8351)
+
+The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
+
+
 ## Decisions
 
 - 2026-11-28 owner: q.7 Without corrected lines, may Compare show "agreement between readers"? Answer: as recommended: shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor. (moved from the questions list, #8514)

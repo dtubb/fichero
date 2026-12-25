@@ -1560,6 +1560,15 @@ follows (paraphrased; each is a rule, not a proposal):
    per-page embed and no names draft at import; the recipe does them once at the end of each batch
    (`recipes-run.order.search-entities-once-at-the-end`, #6186).
 
+### A folder has its own recipe (owner 2026-12-21, #8351; DRAFT)
+
+- `recipes.folder.own-recipe` **[GAP]** (#8351) — a folder can have its own recipe, or a variant of the project's (another reader, profile or languages), set in the folder's Info or in the Recipes window under "This Folder"; sub-folders and items inherit it unless they set their own. Inherit is a choice, as for language (#8350), and clears the override. Test (to write): test_folder_recipe_inherits_and_inherit_clears_override_8351.
+- `recipes.folder.run-uses-each-items-recipe` **[GAP]** (#8351) — a run on a selection uses each item's effective recipe and says which ("3 folders, 2 recipes"). Test (to write): test_run_on_selection_uses_each_folders_recipe_8351: a project with two folders and two recipes.
+- `recipes.folder.designer-proposes` **[GAP]** (#8351) — the Recipe Designer can propose a folder recipe from the folder's settings (languages, scripts, material) and its measured readers (the cards of #8342). Test (to write): test_designer_proposes_folder_recipe_from_settings_and_cards_8351.
+- `recipes.folder.harness-set-recipe` **[GAP]** (#8351) — the corpus harness (#8335) gives each test set its folder recipe from `set.yaml`. Test (to write): test_harness_set_takes_its_folder_recipe_from_set_yaml_8351.
+- Build steps it needs, in this order: the folder recipe field and its inheritance; the run's per-item choice and wording; the Info and Recipes window controls; the Designer proposal; the harness.
+
+
 ## Decisions
 
 - 2026-12-20 owner (#8273 #8267): Every step is audited, and pages are split properly: a step audit and the page splitter. (moved from the master plan of 2026-11-28, §0.4 (2), #8514)
