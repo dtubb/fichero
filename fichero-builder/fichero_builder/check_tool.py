@@ -72,6 +72,7 @@ class Config:
     build_ios: tuple = ()               # argv of the unsigned generic-iOS compile the build rung runs after the Mac one, same gate and lock (#7183); () = Mac only
     build_timeout_s: float = 1800
     swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
+    swift_tests_budget_s: float = 0     # #8596: the swift-tests rung's own budget for its test run; past it the rung is red `swift-tests over budget` naming the test; 0 = the train's limit
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
@@ -201,7 +202,7 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)),
         build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), preboard_affected=bool(c.get("preboard_affected", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
@@ -4462,12 +4463,10 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     is RED with the compiler errors; failing tests are RED naming them. No runner, or one that cannot run it, is a not-run row (never green)."""
     from fichero_builder import build_reap; build_reap.reap(root); host = ""  # noqa: E702 - local.runner.reap-orphan-worker-builds; the runner it ran on, once one is chosen; `fault`: the runner's fault, not the selection's (swift_faulted_today)
     bad = {}; crashed = [False]  # noqa: E702 -# the log said "Test crashed with signal": the row carries `crashed`, so the train can rebuild clean and run once more
-
     def not_run(why: str, detail: str = "", fault: bool = False) -> dict:
         journal.append("check", state="not-run", rung="swift-tests", reason=why, detail=detail[-300:], runner=host, **({"runner_fault": True} if fault else {}))
         return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": [],
                 **({"crashed": True} if crashed[0] else {})}
-
     if not cfg.swift_tests:
         return {"ok": True, "skipped": True, "stdout_tail": "skipped: no [check].swift_tests", "results": []}
     hosts = _build_hosts(cfg)
@@ -4498,7 +4497,6 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     def on(h: str, cmd: tuple, limit):
         return _swift_here(root, cfg, cmd, limit) if h == "local" else _remote_build(root, replace(cfg, build_remote=h), cmd, "test", reuse=False, timeout_s=limit,
                                                                                     **({"clean": True} if clean and cmd[-1] == "build-for-testing" else {}))  # `clean`: the derived dir emptied before this build
-
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     hosts = tuple(sorted(hosts, key=lambda h: not built_for_testing(h, sha)))  # the runner that built this candidate leads
     host, b, xctestrun = "", None, ""
@@ -4519,7 +4517,6 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return row
         return swift_tests(root, replace(cfg, build_remote=rest[0], build_remotes=rest, night_build_remotes=()), given,
                            None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck, bypass_bench=bypass_bench, credit_green=credit_green)
-
     if b.get("stuck"):
         return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": b["stuck"]}, True)  # #8552: one stall on the only runner benches nothing
     if b.get("remote_env_red"):
@@ -4531,14 +4528,17 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         return {"ok": False, "skipped": False, "stdout_tail": "RED: the test target does not compile\n" + (row.get("errors") or row.get("stdout_tail") or "")[-3000:],
                 "stderr_tail": row.get("stderr_tail") or "", "results": [row]}
     left = None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0))
-    if xctestrun:  # -xctestrun takes the place of -project/-scheme/-testPlan; the destination stays
+    budget = cfg.swift_tests_budget_s if cfg.swift_tests_budget_s and (left is None or cfg.swift_tests_budget_s < left) else 0  # #8596: the rung's own budget, when it is the shorter limit
+    left = budget or left
+    if xctestrun:  # -xctestrun takes the place of -project/-scheme/-testPlan; the destination and the per-test timeouts stay
         dest = [a for i, a in enumerate(base) if a == "-destination" or (i and base[i - 1] == "-destination")]
-        cmd = (base[0], "-xctestrun", xctestrun, *dest, *(f"-only-testing:{x}" for x in only), "test-without-building")
+        cmd = (base[0], "-xctestrun", xctestrun, *dest, *hung_test.timeout_flags(base), *(f"-only-testing:{x}" for x in only), "test-without-building")
     else:
         cmd = (*base, *(f"-only-testing:{x}" for x in only), "test-without-building")
     t = on(host, cmd, left)
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
+    if budget and t["results"][0].get("timed_out"): return hung_test.over_budget(t, host, t0, only, budget)  # noqa: E701
     if t.get("stuck"):
         return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
