@@ -562,7 +562,7 @@ Reading before editing (the app's first step: it draws from the seam, and edits 
   **The stage-1 deferral said this had to wait for the engine's `segment_ids`/`pass_ids` fields
   to exist. They exist and are emitted** — `reading_orders.py` (three sites), `typed_links.py`,
   `segment_conversion.py`, `segments.py` (three sites), `content_representations.py` — so the
-  reason was true when written and went stale with last week's work.
+  reason was true when written and went stale with last week's work. **Not built 2026-12-24 (#8185):** `segment_conversion.py`'s `live_rows_in_order` orders by `segment_order_key`; `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
 
 The editor
 - `source.editor.segment-focus` — **[OK]** (#4941; ruled on #5114) the segment focus is the tool bar
