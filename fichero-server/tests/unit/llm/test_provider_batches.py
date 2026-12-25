@@ -203,7 +203,8 @@ def test_openai_sends_one_file_of_one_model_and_lands_answers_and_errors_by_cust
     assert (first["custom_id"], first["method"], first["url"]) == (_requests()[0].key, "POST", "/v1/chat/completions")
     assert first["body"]["model"] == "gpt-5" and first["body"]["max_completion_tokens"] == 2048
     assert first["body"]["messages"][0]["content"] == [{"type": "text", "text": "Read the lines."},
-                                                        {"type": "image_url", "image_url": {"url": JPEG}}]
+                                                        {"type": "image_url", "image_url": {"url": JPEG, "detail": "high"}}], \
+        "the batch asks OpenAI for high detail as a live read does (#8395): at its default a handwriting line is a 512px tile"
     assert fake.made == [{"input_file_id": "file-in", "endpoint": "/v1/chat/completions", "completion_window": "24h"}]
 
     assert client.poll(ids)["state"] == "open"

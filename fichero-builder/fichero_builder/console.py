@@ -1250,15 +1250,15 @@ def status_light(rows: list[dict], lanes: list[dict], now: float | None = None) 
     return console_light.light(rows, lanes, now, MACHINES, LOOP_LANES, LOOP_STALE_S, _secs)
 
 
-def _status_recompute() -> dict:
+def _status_recompute(st: dict | None = None) -> dict:
     data = api_status(rows_of(ROOT), queue.load())
-    _STATUS.update(data=data, at=time.time())
+    (_STATUS if st is None else st).update(data=data, at=time.time())
     return data
 
 
-def _status_background() -> None:
+def _status_background(st: dict) -> None:
     try:  # the caller took _STATUS_LOCK without waiting; this thread gives it back
-        _status_recompute()
+        _status_recompute(st)  # the state it was started for, even when the module's is swapped meanwhile
     except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
         journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
     finally:
@@ -1268,17 +1268,17 @@ def _status_background() -> None:
 def status_cached() -> dict:
     """#6498, #6589, #8331: one compute serves STATUS_TTL_S. A request never waits for a compute: past the TTL it gets the last answer
     with `status_age_s` (stale-while-revalidate), the first-ever one gets `status_light`; one background thread recomputes."""
-    d = _STATUS["data"]
-    age = time.time() - _STATUS["at"] if d is not None else 0.0
-    if d is not None and age <= STATUS_TTL_S:
+    if (d := _STATUS["data"]) is not None and (age := time.time() - _STATUS["at"]) <= STATUS_TTL_S:
         return d
+    # built before the compute thread (it shares the GIL) from two capped owner-journal reads (#8550): light reads only those rows
+    out = status_light(journal.status_rows() + journal.ticks(), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
     if _STATUS_LOCK.acquire(blocking=False):  # one compute in flight; a request that finds the lock taken just serves what it has
         try:
-            threading.Thread(target=_status_background, daemon=True).start()
+            threading.Thread(target=_status_background, args=(_STATUS,), daemon=True).start()
         except BaseException:  # a thread that never started never releases the lock
             _STATUS_LOCK.release()
             raise
-    return status_light(rows_of(ROOT), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
+    return out
 
 
 def _cache() -> Path:

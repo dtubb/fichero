@@ -196,6 +196,15 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   release and site scripts); code the engine runs lives in the package, code the builder runs in
   `fichero-builder/fichero_builder/`; a guard imports only the stdlib and its two helpers (`_scan_files.py`,
   `_check_floor.py`). Test: `fichero-builder/tests/test_no_engine_import.py`.
+- `code-org.folders.fixture-provenance` [GAP] — Every file under a `tests/fixtures` or `Tests/Fixtures` folder is named
+  in backticks, by its path relative to the note, in a `PROVENANCE.md` in its own folder or one above it up to the fixtures
+  root, with its source and licence (#8187). The files that predate the rule are listed in
+  `fichero-server/tests/fixtures/fixture-provenance-known.json` (outside the pinned `scripts/` folder); that list only
+  shrinks: an entry whose file is gone, or that now has a note, fails. Hidden folders and build output are not judged.
+  Built: `scripts/check_fixture_provenance.py` exits 1 on a file with no note or a stale known-list entry and 2 when it
+  finds no fixture folder. Test: fichero-server/tests/unit/scripts/test_check_fixture_provenance_8187.py (a missing note,
+  a note beside it or above it by relative path, a bare name from above not counting, the known-list and its stale
+  entries, the real tree).
 
 ### B. Naming
 
@@ -991,6 +1000,11 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Depends on: 1.3
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
+
+#### Step 1.6 — every fixture has a provenance note (#8187)
+- Behaviours: `code-org.folders.fixture-provenance`
+- Tests: fichero-server/tests/unit/scripts/test_check_fixture_provenance_8187.py; `scripts/check_fixture_provenance.py` on the real tree
+- Size: S
 
 ### Stage 2 — the tree (one review batch per step; the review names the files)
 

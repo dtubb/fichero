@@ -151,6 +151,8 @@ The logic lives in `scripts/release_guard.py` (one subcommand per point) so it i
   its single `exportArchive` upload (`exportArchive` with destination `upload` stalled three times on the 1.16 GB pkg,
   2026-12-05). *Test:*
   `fichero-server/tests/unit/scripts/test_release_scripts.py::test_the_mac_testflight_step_exports_locally_then_uploads_with_altool`.
+  Test file fix 2026-12-24 (#7768): `test_release_scripts.py` copies the release tree for its dry run without Swift build
+  output (`::test_the_release_tree_copy_leaves_swift_build_output_behind`); this bullet's test is unchanged.
 - `release.lane.asc-key-materialised` — **[OK]** the preflight refuses an App Store Connect
   `.p8` that is missing; one that is an iCloud dataless placeholder is read once to download it
   and re-checked. *Test:* `fichero-server/tests/unit/scripts/test_release_guard.py`.
@@ -210,6 +212,8 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
   list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
   arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
+  Test fix 2026-12-24 (#7768): the create-release dry run test copies the release tree without Swift build output (`.build`, `.swiftpm`,
+  `DerivedData`, `build`, `__pycache__`) and measures what it left with `du`; `::test_the_release_tree_copy_leaves_swift_build_output_behind`.
   Built: the `mac-testflight` stage (`release-all.sh --dev --mac-only --skip-dmg`, after `notarize`, from the frozen sha) uploads the same build to Mac TestFlight; when it is red it is its own red row and a text, and publish still runs.
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
   (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
