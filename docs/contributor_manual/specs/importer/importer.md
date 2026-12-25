@@ -216,7 +216,8 @@ the other deleted; Stage 1 does that before anything else is built on the import
   A text-layer artifact still records its provider as `pymupdf`, the value saved rows and the app's menu read.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
-  missing library is a PDF with no text and no reason.
+  missing library is a PDF with no text and no reason. *Built note:* the first build (`caa5671b76`) was reverted
+  for step s2c (`c2c089b30c`), so nothing of it is built on this branch and the tag stays `[GAP]`.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
   page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
   document holding the text of every page, as a copy and as a link

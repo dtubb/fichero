@@ -947,7 +947,7 @@ See section 7.2 below for what exists. The design:
   is kept, not added again.
   *Built 2026-11-21:* the engine half: `POST /api/segments/document/{doc_id}/text-layer` (the import's geometry, or
   the PDF read again where it is missing; the same conversion as an import's; an existing set kept with nothing added; a
-  scan answers the one line; `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`). *Not built:* the app
+  scan answers the one line; `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`). *Not built:* the app *Branch note (#4609):* the PDF reads on this branch go through pypdf and pypdfium2 instead of PyMuPDF; this bullet's status is unchanged.
   calling it when a PDF page opens and showing the line. Needs an on-screen check.
 - `segment-editor.pdf.selection-highlights-on-the-page` — **[GAP]** (#6664; owner: clicking a
   segment line does not highlight it on the PDF) selecting a segment anywhere, in the Segments
