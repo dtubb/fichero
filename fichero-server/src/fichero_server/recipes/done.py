@@ -153,6 +153,21 @@ def _words(n: int, key: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
+def _pdf_pages(db: Any, doc_id: str) -> int:
+    """The pages of a PDF the project holds as one file; 0 when it cannot be opened (it then counts as one file)."""
+    from fichero_server.media.pdf_render import PdfPages, PdfRenderError
+    from fichero_server.models import Document
+
+    path = getattr(db.get(Document, doc_id), "path", None)
+    if not path:
+        return 0
+    try:
+        with PdfPages(path) as pdf:
+            return pdf.count
+    except (PdfRenderError, OSError):
+        return 0
+
+
 def material(db: Any, within: set[str] | None = None, memo: dict | None = None) -> dict[str, Any]:
     """The project's pages, as the plan counts them, and what they are in words (#5498): the pages a started
     recipe runs over (`pages_for`), one figure for the estimate and the run. The sentence says what is counted
@@ -177,10 +192,13 @@ def material(db: Any, within: set[str] | None = None, memo: dict | None = None) 
             counted["pdf-page" if parent is not None and _file_type(parent) == "pdf" else "page"] += 1
         elif kind == "chunk":
             counted["cut"] += 1
+        elif _file_type(doc) == "pdf" and (n := _pdf_pages(db, doc.id)):
+            counted["pdf-page"] += n  # a PDF added and not yet cut into pages: counted by its pages (#8270)
         else:
             counted["photograph" if _file_type(doc) == "image" else "file"] += 1
+    total = sum(counted[k] for k in _COUNTED)
     parts = [_words(counted[k], k) for k in _COUNTED if counted[k]]
-    sentence = f"{' + '.join(parts) or 'nothing'} = {len(ids)} {'page' if len(ids) == 1 else 'pages'}"
+    sentence = f"{' + '.join(parts) or 'nothing'} = {total} {'page' if total == 1 else 'pages'}"
     # What the project holds that is not a page to read, so "N documents" elsewhere is not a second count.
     taken = set(ids)
     rest: Counter[str] = Counter()
@@ -198,7 +216,7 @@ def material(db: Any, within: set[str] | None = None, memo: dict | None = None) 
     copies = sum(n for n in names.values() if n > 1)
     if copies:
         sentence += f"; {copies} photographs share a file name with another: copies taken in twice?"
-    return {"pages": len(ids), "ids": ids, "counted": {k: counted[k] for k in _COUNTED if counted[k]},
+    return {"pages": total, "ids": ids, "counted": {k: counted[k] for k in _COUNTED if counted[k]},
             "sentence": sentence}
 
 
