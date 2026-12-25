@@ -53,7 +53,7 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
     (`run_again(resume)`). `runners()` -> (merge, guards_ok) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
-    from fichero_builder import train
+    from fichero_builder import journal, train
     pend = PENDING.pop(tid, None)
     if pend is None or pend[1] is None:
         return res
@@ -68,6 +68,8 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
         res.why = "the tip moved and the merge check failed: " + d.why
         return res
     train.CANCEL.pop(tid, None)
+    journal.append("train", id=tid, state="train-restart", detail=f"{res.bisect[-1] if res.bisect else 'cancelled'}: restarts on the new tip, "
+                   f"passed: {', '.join(sorted(d.keep)) or 'none'}")
     return run_again({"candidate": cand, "passed": {n: passed[n] for n in d.keep}, "conflicts": {}})
 
 
