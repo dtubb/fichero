@@ -1123,6 +1123,40 @@ def test_a_done_while_the_batch_is_landing_is_refused_and_the_landing_keeps_its_
 
 
 
+def test_a_new_land_tree_is_group_writable_so_another_user_of_the_repo_can_rebase_in_it(state, tmp_path):
+    """dev-workflows.run.loop-external-land-writable (#8496): the land tree and its admin dir are made g+w, and the repo is shared by group."""
+    import stat as _stat
+    wt, g = _ext_repo(tmp_path)
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("lane-x") == ""
+    land = tmp_path / "land-lane-x"
+    admin = Path(g(land, "rev-parse", "--git-dir")).resolve()
+    assert admin.stat().st_mode & _stat.S_IWGRP and (admin / "HEAD").stat().st_mode & _stat.S_IWGRP, "the admin dir is group-writable"
+    assert g(wt, "config", "core.sharedRepository") == "group"
+
+
+def test_a_land_tree_another_user_made_is_refused_before_the_rebase_with_one_alert_naming_it(state, tmp_path, monkeypatch):
+    """#8496: a land tree whose admin dir is 755 and owned by another user is refused by done (before the chain rebases in it),
+    with one alert naming the path and the owner; the step is not taken."""
+    wt, g = _ext_repo(tmp_path)
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    land = tmp_path / "land-lane-x"
+    assert queue.land_tree(steps_lane("lane-x"), g(wt, "rev-parse", "HEAD"))[1] == ""
+    admin = Path(g(land, "rev-parse", "--git-dir")).resolve()
+    admin.chmod(0o755)
+    uid = os.getuid()
+    monkeypatch.setattr(queue.os, "getuid", lambda: uid + 1)  # the lane's tree is someone else's now
+    why = queue.done("lane-x")
+    assert str(admin) in why and "not writable by this user" in why and "owner" in why
+    assert steps_of("lane-x")[0]["state"] == "queued" and "land_tree" not in steps_of("lane-x")[0]
+    (alert,) = [r for r in journal.read() if r.get("event") == "alert"]
+    assert str(admin) in alert["what"] and alert["lane"] == "lane-x"
+
+
+def steps_lane(lane_id):
+    return next(x for x in queue.load() if x["id"] == lane_id)
+
+
 def test_a_done_the_land_tree_refuses_cancels_nothing_and_leaves_the_running_check(state, tmp_path, monkeypatch):
     """Review 2026-11-02 (-96): done wrote the cancel file and the superseded row before land_tree could refuse, so a refused done
     still killed the running check without taking the new head."""
