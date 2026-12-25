@@ -13,6 +13,7 @@ def in_flight(trains, chains: dict) -> list[str]:
 
 def wait(trains, chains: dict, bound: float = 600.0) -> None:
     """Write the one `stopping` row naming what is waited for, then wait until nothing is in flight or `bound` seconds pass."""
+    chains["pool"].shutdown(wait=False, cancel_futures=True)  # a check queued behind a busy worker never starts; a running one is waited for
     names = in_flight(trains(), chains)
     journal.append("loop", state="stopping", detail=f"SIGTERM: starts nothing new; waits for {', '.join(names) or 'nothing in flight'}")
     deadline = time.monotonic() + bound

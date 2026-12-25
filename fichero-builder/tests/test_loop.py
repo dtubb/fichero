@@ -3864,3 +3864,18 @@ def test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when
     assert fake.sent == [] and fake.starts == [("m1", "1.1", 1)], "after SIGTERM no step is sent and no session starts"
     rows = [r for r in journal.read() if r.get("event") == "loop" and r.get("state") == "stopping"]
     assert len(rows) == 1 and "check" in rows[0]["detail"], "one stopping row naming the check in flight"
+
+
+def test_a_stop_cancels_a_check_queued_in_the_pool_and_waits_only_for_the_running_one():
+    """#8562 local.loop.stop-starts-nothing: a stage check queued behind a busy worker is cancelled, not started after SIGTERM."""
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from fichero_builder import loop_stop
+    pool, go, started = ThreadPoolExecutor(max_workers=1), threading.Event(), []
+    running = pool.submit(go.wait)
+    queued = pool.submit(lambda: started.append("queued"))
+    chains = {"pool": pool, "a": running, "b": queued}
+    threading.Timer(0.3, go.set).start()
+    loop_stop.wait(lambda: (), chains)
+    assert queued.cancelled() and started == [] and running.done(), "the queued check never ran; the running one was waited for"
+
