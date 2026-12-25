@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
+from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_rebase, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -6373,7 +6373,7 @@ def real_procs(root) -> Procs:
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
-            return res
+            return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: train_rebase.tip_runners(repo, branch, root, tid, spec, area, TRAIN[0]), lambda resume: train_run(spec, tid, base, resume, area, hosted))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)

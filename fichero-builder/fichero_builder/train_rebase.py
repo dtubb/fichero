@@ -69,3 +69,16 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
         return res
     train.CANCEL.pop(tid, None)
     return run_again({"candidate": cand, "passed": {n: passed[n] for n in d.keep}, "conflicts": {}})
+
+
+def tip_runners(repo, branch: str, root, tid: str, spec: list, area: str, cfg):
+    """(merge, guards_ok) over the land branch's tip as it is now: the runners `queue.train_run` builds, for the restart's own merge."""
+    import time
+
+    from fichero_builder import area_trains, land_tool, tip_watch, train, work
+    deadline = time.time() + cfg.max_run_min * 60
+    merge, rung, _ = train.real_runners(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)), tid, deadline,
+                                        scans=tip_watch.scans_on_train(cfg.security_perf, cfg.scans_at_tip), area=area, infra=cfg.infra_is_not_red,
+                                        python_at_once=cfg.python_at_once, owed={x["head"]: x.get("owed") or [] for x in spec},
+                                        guard_data=area_trains.guard_data(spec, str(repo)))
+    return merge, lambda cand: rung("guards", cand)[0]
