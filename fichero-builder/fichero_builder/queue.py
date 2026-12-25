@@ -4590,6 +4590,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
 
 
 DRAIN: list = [False]
+STOP_WAIT_S = 600  # local.loop.stop-starts-nothing (#8562): the most a SIGTERMed loop waits for its trains and checks in flight
 DRAIN_MAX_S = 15 * 60  # 2026-11-11: a live worker session held the re-exec off 5 h; every other lane's check waited, silently, for a hand restart
 DRAIN_ALERTED: list = [0.0]  # the DRAIN_SINCE a `drain-stalled` alert was raised for: one alert a drain spell
 
@@ -5111,12 +5112,20 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         retry_rules_blocked(out)
         if getattr(procs, "root", ""):  # presubmit judges with the live loop's checkout, whoever runs `builder done`
             (journal.STATE / "live-root").write_text(str(Path(procs.root).resolve()) + "\n")
-    if heartbeat and TRAIN[0].infra_is_not_red and threading.current_thread() is threading.main_thread():
-        def stop_loop(_sig, _frame):  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
-            train.INTERRUPT.set()
-            for t in (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")):
-                if t is not None and t.is_alive():
-                    t.join(20)
+    if heartbeat and threading.current_thread() is threading.main_thread():  # #8562: the stop is the loop's, whatever [train] says
+        def stop_loop(_sig, _frame):  # local.loop.stop-starts-nothing: the handler runs between the tick's steps, so nothing new starts; the work in flight ends, up to STOP_WAIT_S
+            train.INTERRUPT.set()  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
+            trains = [t for t in (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")) if t is not None and t.is_alive()]
+            checks = [k for k, f in chains.items() if k != "pool" and not f.done()]
+            detail = "SIGTERM: starts nothing new; waits for " + (", ".join([t.name for t in trains] + [f"check {k}" for k in checks]) or "nothing in flight") + f" (up to {STOP_WAIT_S} s)"
+            logged = threading.Thread(target=lambda: (journal.append("loop", state="stopping", detail=detail), out(detail)), daemon=True)
+            logged.start(), logged.join(5)  # a thread: the handler may have interrupted a print or a journal write
+            deadline = time.monotonic() + STOP_WAIT_S
+            for t in trains:
+                t.join(max(0.0, deadline - time.monotonic()))
+            for k in checks:
+                with contextlib.suppress(Exception):  # a check's own failure is its own row; the stop only waits for it
+                    chains[k].result(timeout=max(0.0, deadline - time.monotonic()))
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_loop)
     tick_at = 0.0
