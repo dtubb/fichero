@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -72,6 +72,7 @@ class Config:
     build_ios: tuple = ()               # argv of the unsigned generic-iOS compile the build rung runs after the Mac one, same gate and lock (#7183); () = Mac only
     build_timeout_s: float = 1800
     swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
+    swift_client_dir: str = ""          # #8600: the generated API client's source dir: a changed file under it runs the suites that name its module (swift_reach)
     swift_tests_budget_s: float = 0     # #8596: the swift-tests rung's own budget for its test run; past it the rung is red `swift-tests over budget` naming the test; 0 = the train's limit
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
@@ -202,7 +203,7 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)), swift_client_dir=c.get("swift_client_dir", d.swift_client_dir),
         build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), preboard_affected=bool(c.get("preboard_affected", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
@@ -2101,7 +2102,6 @@ def _build_both(root, changed: list[str], cfg: Config) -> dict:
     def ios():
         _KEY[0], SLOT[0] = key, slot  # per-thread state of the ladder this thread works for
         return _build_one(root, changed, ios_cfg, tuple(cfg.build_ios), "build-ios")
-
     if cfg.build_lock_per_runner:  # #7762: each build takes its own (runner, tree) lock where it lands; the trees are made under build-tree-git
         unlocked, ios_cfg = cfg, replace(ios_cfg, build_lock=cfg.build_lock)
     with contextlib.nullcontext() if cfg.build_lock_per_runner else build_lock(cfg):
@@ -3861,7 +3861,6 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
         journal.append("check", state="not-run", rung="ui-smoke", reason=why, detail=detail[-300:], runner=host)
         return {"ok": False, "skipped": False, "not_run": True, "stdout_tail": f"NOT RUN: {why}\n{detail[-300:]}".strip(), "stderr_tail": "", "results": [],
                 **({"held": why} if held else {})}
-
     r = routed(cfg, cfg.build, "ui-smoke", gui=True)
     hosts = tuple(h for h in _build_hosts(r) if not on_this_mac(h))  # never this Mac: a UI run quits the maintainer's app
     if not hosts:
@@ -3957,6 +3956,7 @@ def swift_affected(root, changed: list[str], cfg: Config, contract_types: set | 
     if contract_types:  # an openapi.json change: the tests that name a type it changed (generated, so no Swift file of it is in the diff)
         words = re.compile(r"\b(" + "|".join(map(re.escape, sorted(contract_types))) + r")\b")
         picked |= {t for t in tests if words.search(text(t))}
+    picked |= swift_reach.client_tests(built, tests, text, cfg)
     suites = sorted({f"{cfg.swift_test_target}/{n}" for t in picked for n in _suites(text(t))})
     return None if len(suites) > SWIFT_SELECT_MAX else suites
 
@@ -4043,7 +4043,7 @@ def swift_whole_why(changed: list[str], cfg: Config, contract: bool = False) -> 
         return "no [check].swift_test_target and swift_test_dir in the pinned rules"
     other = [f for f in _swift_built(changed, cfg) if not f.endswith((".swift", *SWIFT_NEUTRAL)) and not (contract and Path(f).name == CONTRACT_FILE)
              and not _is_fixture(f, cfg)]
-    return f"a non-Swift build input changed: {', '.join(other[:3])}" if other else ""
+    return f"a non-Swift build input changed: {', '.join(other[:3])}" if other else swift_reach.support_why(_swift_built(changed, cfg), cfg)
 
 
 def swift_selectors(names, target: str) -> list[str]:

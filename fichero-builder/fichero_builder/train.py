@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal, runner_wait, work
+from fichero_builder import journal, runner_wait, swift_reach, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -1433,7 +1433,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             files, opts = (lambda o: ([f for f in files if f not in o], o))(xctestplan.options_only(repo, base, cand, files, cfg) if name == "swift-tests" else [])  # local.train.xctestplan-options-run-smoke: a plan with its targets and skips unchanged is no reason for the whole plan
             sel = list(only) or (check_tool.swift_affected(tree, files, cfg, types) if name == "swift-tests" else None)
             if name == "swift-tests":
-                facts.last = {"selection": swift_selection_label(sel, files, cfg, types is not None)}
+                facts.last = {"selection": swift_selection_label(sel, files, cfg, types is not None), **swift_reach.counts(sel, tree, cfg)}
             if name == "swift-tests" and sel == [] and (opts or any(f.endswith(".swift") for f in check_tool._swift_built(files, cfg))):
                 # #6589: five trains were green in 6-42 s over generated contract Swift that no test names, with no Swift test run
                 if not cfg.swift_smoke:
