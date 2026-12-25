@@ -5,39 +5,11 @@ rungs the landed files do not reach stand, and only the reached rungs run again.
 restarts the train. Pure: the caller supplies each green rung's reach (the files it reads, by the reach the train computes)."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable, Iterable
+from typing import Callable
 
 from fichero_builder import train
 
 PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
-
-
-@dataclass(frozen=True)
-class Rung:
-    name: str
-    reach: frozenset  # the files this green rung read when it went green
-
-
-@dataclass(frozen=True)
-class Decision:
-    restart: bool  # the train is cancelled and its steps board again on the new tip
-    rerun: frozenset  # rung names that run again on the new tip
-    keep: frozenset  # rung names whose green result stands
-    why: str
-
-
-def decide(rungs: Iterable[Rung], landed: Iterable[str], *, merge_conflict: bool = False, merge_red: bool = False) -> Decision:
-    """A conflict or a red merge restarts every rung. Otherwise a rung is reached when a landed file is in its reach."""
-    rungs = list(rungs)
-    names = frozenset(r.name for r in rungs)
-    if merge_conflict:
-        return Decision(True, names, frozenset(), "a merge conflict on the new tip: the train restarts")
-    if merge_red:
-        return Decision(True, names, frozenset(), "a red guard on the merge: the train restarts")
-    landed = frozenset(landed)
-    rerun = frozenset(r.name for r in rungs if r.reach & landed)
-    return Decision(False, rerun, names - rerun, f"{len(rerun)} rung(s) reached by the landing run again, {len(names - rerun)} kept")
 
 
 def reach_of(name: str, train_files: frozenset) -> frozenset:
@@ -53,35 +25,22 @@ def reach_of(name: str, train_files: frozenset) -> frozenset:
 def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable):
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
-    (`run_again(resume)`). `runners()` -> (merge, guards_ok) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
+    (`run_again(resume)`). `runners()` -> (merge, rung) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
     from fichero_builder import journal
     pend = PENDING.pop(tid, None)
     if res.result != "cancelled" or pend is None or pend[1] is None:  # a run that finished keeps its result
         return res
     landed, train_files = pend
-    merge, guards_ok = runners()
+    merge, rung = runners()
     cand, conflicts = merge(heads)
     if conflicts:
         res.why = "the tip moved and the merge conflicts: " + "; ".join(conflicts.values())
         return res
-    d = decide([Rung(n, reach_of(n, train_files)) for n in passed], landed, merge_red=not guards_ok(cand))
-    if d.restart:
-        res.why = "the tip moved and the merge check failed: " + d.why
+    if not rung("guards", cand)[0]:
+        res.why = "the tip moved and the merge check failed: a red guard on the merge"
         return res
+    keep = {n for n in passed if not reach_of(n, train_files) & landed}
     train.CANCEL.pop(tid, None)
     journal.append("train", id=tid, state="train-restart", detail=f"{res.bisect[-1] if res.bisect else 'cancelled'}: restarts on the new tip, "
-                   f"passed: {', '.join(sorted(d.keep)) or 'none'}")
-    return run_again({"candidate": cand, "passed": {n: passed[n] for n in d.keep}, "conflicts": {}})
-
-
-def tip_runners(repo, branch: str, root, tid: str, spec: list, area: str, cfg):
-    """(merge, guards_ok) over the land branch's tip as it is now: the runners `queue.train_run` builds, for the restart's own merge."""
-    import time
-
-    from fichero_builder import area_trains, land_tool, tip_watch, train, work
-    deadline = time.time() + cfg.max_run_min * 60
-    merge, rung, _ = train.real_runners(repo, branch, work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)), tid, deadline,
-                                        scans=tip_watch.scans_on_train(cfg.security_perf, cfg.scans_at_tip), area=area, infra=cfg.infra_is_not_red,
-                                        python_at_once=cfg.python_at_once, owed={x["head"]: x.get("owed") or [] for x in spec},
-                                        guard_data=area_trains.guard_data(spec, str(repo)))
-    return merge, lambda cand: rung("guards", cand)[0]
+                   f"passed: {', '.join(sorted(keep)) or 'none'}")
+    return run_again({"candidate": cand, "passed": {n: passed[n] for n in keep}, "conflicts": {}})

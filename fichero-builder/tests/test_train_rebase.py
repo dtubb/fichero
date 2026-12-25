@@ -11,48 +11,6 @@ def _state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
 
 
-SWIFT = tr.Rung("swift-tests", frozenset({"app/Fichero/A.swift", "app/Fichero/B.swift"}))
-PY = tr.Rung("unit", frozenset({"app/src/a.py"}))
-RUNGS = [SWIFT, PY]
-
-
-def test_a_landing_outside_the_train_paths_reruns_nothing_and_keeps_every_green_rung():
-    d = tr.decide(RUNGS, ["fichero-builder/fichero_builder/train.py"])
-    assert d.restart is False and d.rerun == frozenset() and d.keep == frozenset({"swift-tests", "unit"})
-
-
-def test_a_landed_swift_file_in_the_train_paths_reruns_only_the_swift_rung():
-    d = tr.decide(RUNGS, ["app/Fichero/A.swift"])
-    assert d.restart is False and d.rerun == frozenset({"swift-tests"}) and d.keep == frozenset({"unit"})
-
-
-def test_a_landed_python_file_in_the_train_paths_reruns_only_the_python_rung():
-    d = tr.decide(RUNGS, ["app/src/a.py", "fichero-builder/x.py"])
-    assert d.restart is False and d.rerun == frozenset({"unit"}) and d.keep == frozenset({"swift-tests"})
-
-
-def test_a_merge_conflict_restarts_every_rung_even_when_nothing_is_reached():
-    d = tr.decide(RUNGS, ["fichero-builder/x.py"], merge_conflict=True)
-    assert d.restart is True and d.rerun == frozenset({"swift-tests", "unit"}) and d.keep == frozenset()
-    assert "conflict" in d.why
-
-
-def test_a_red_guard_on_the_merge_restarts_every_rung():
-    d = tr.decide(RUNGS, ["fichero-builder/x.py"], merge_red=True)
-    assert d.restart is True and d.rerun == frozenset({"swift-tests", "unit"}) and d.keep == frozenset()
-    assert "red" in d.why
-
-
-def test_a_conflict_wins_over_a_red_merge_and_both_restart():
-    d = tr.decide(RUNGS, [], merge_conflict=True, merge_red=True)
-    assert d.restart is True and d.keep == frozenset()
-
-
-def test_no_rungs_and_no_landing_is_a_clean_keep_of_nothing():
-    d = tr.decide([], [])
-    assert d.restart is False and d.rerun == frozenset() and d.keep == frozenset()
-
-
 class Res:
     """A stand-in for train.Result: the fields the restart reads and writes."""
     def __init__(self):
@@ -66,7 +24,7 @@ def _runners(conflicts=None, guards=True):
         calls.append(list(heads))
         return "new-tip-candidate", dict(conflicts or {})
 
-    return (lambda: (merge, lambda cand: guards)), calls
+    return (lambda: (merge, lambda name, cand: (guards, ""))), calls
 
 
 def _run_again(out):
@@ -142,3 +100,12 @@ def test_a_run_that_did_not_end_cancelled_is_never_restarted():
     runners, calls = _runners()
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
     assert out == [] and calls == [] and "t1" not in tr.PENDING
+
+
+def test_a_landing_outside_the_train_files_keeps_every_green_rung():
+    tr.PENDING["t1"] = (frozenset({"fichero-builder/fichero_builder/train.py"}), TRAIN_FILES)
+    passed = {"swift-tests": {"name": "swift-tests"}, "unit": {"name": "unit"}}
+    res, out = Res(), []
+    runners, _calls = _runners()
+    tr.restart_on_tip(res, "t1", ["h2"], passed, runners, _run_again(out))
+    assert out[0]["passed"] == passed

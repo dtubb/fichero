@@ -6327,12 +6327,12 @@ def real_procs(root) -> Procs:
             return TRAIN_DONE.get(first_tid)
         hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
 
+    def _runners(spec, tid, base, area):  # (pinned tree, deadline, merge, rung, rungs_for) over the land branch's tip as it is now: the train's and a restart's alike
+        pinned, deadline = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)), time.time() + TRAIN[0].max_run_min * 60
+        return (pinned, deadline, *train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area, infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once, owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo))))
+
     def train_run(spec, tid, base="", resume=None, area="", hosted=False):
-        pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
-        deadline = time.time() + TRAIN[0].max_run_min * 60
-        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
-                                                    infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
-                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo)))
+        pinned, deadline, merge, rung, rungs_for = _runners(spec, tid, base, area)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
@@ -6373,7 +6373,7 @@ def real_procs(root) -> Procs:
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
-            return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: train_rebase.tip_runners(repo, branch, root, tid, spec, area, TRAIN[0]), lambda resume: train_run(spec, tid, base, resume, area, hosted))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed
+            return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: _runners(spec, tid, base, area)[2:4], lambda resume: train_run(spec, tid, base, resume, area, hosted))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)
