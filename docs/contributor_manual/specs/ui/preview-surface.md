@@ -214,7 +214,6 @@ image and PDF documents," routing to `StorageDisplayImageCanvas`/`ZoomableImageP
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
   (`testAShapelessWorkingPassKeepsItsListAndThePreviewDrawsTheNextPassWithShapes`). PARTIAL until seen
   on screen on test page 5 and test page 52.
-  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `ui.preview.draws-what-the-segments-list-lists` — **[PARTIAL]** (#5463; owner: the engine) With every
   box switch on, Preview draws every box of the page's working pass, the same pass the Segments list
   lists and the page's text reads, whatever other result the page has beside it. On a diary

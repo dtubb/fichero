@@ -99,7 +99,6 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`,
   `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
   `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
-  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `observable.inspector-kg-section-reads-claim-store` — **[OK]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its

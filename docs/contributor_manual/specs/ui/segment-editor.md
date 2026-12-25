@@ -484,7 +484,6 @@ targets are at least 44 pt.
 - `segment-editor.baseline-independent` — **[OK]** (app + engine) a baseline is reshaped on its own and
   sent on its own (`segment.update` with `baseline` only); the outline does not change until
   asked. Pinned by `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testReshapingABaselineSendsItAloneAndTheRefusalsHold`.
-  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `segment-editor.regenerate-polygon-from-baseline` — **[PARTIAL]** (→ #4941; engine + app) with one or more lines
   selected, **Redraw Outline from Baseline** (⌘⇧R) asks the engine for a new outline for each
   from its baseline and the page image: `segment.regenerate_outline`, which runs Kraken's

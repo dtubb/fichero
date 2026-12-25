@@ -863,7 +863,6 @@ Passes, orders, links
   — it reads `Document.page_content`, and the app contains no reference to the derived-text route at
   all (#5077). Search and export are unverified in either direction. A behaviour naming three
   surfaces needs evidence from those surfaces; a passing engine test is not it.
-  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `source.order.named-multiple` — **[OK]** (→ #4930) a source can have several named reading orders,
   each with an author and certainty (`ReadingOrder.certainty`, where `None` means nobody said and
   NOT certainty 0). Two orders hold different sequences over the same segments, deleting one leaves
