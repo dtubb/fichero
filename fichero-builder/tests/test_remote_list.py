@@ -18,7 +18,8 @@ RED = {"name": "pytest", "ok": False, "exit_code": 1}
 @pytest.fixture
 def world(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
-    check_tool._DOWN.clear(), check_tool._DEAD.clear(), check_tool._ALERTED.clear()
+    for name, empty in (("_DOWN", []), ("_DEAD", {}), ("_ALERTED", set())):  # restored after: a runner marked down here leaked into test_route
+        monkeypatch.setattr(check_tool, name, empty)
     ran, alerts = [], []
     state = {"down": set(), "local": GREEN, "back": set(), "remote_res": {}}
 

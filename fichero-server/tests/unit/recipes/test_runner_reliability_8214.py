@@ -78,7 +78,7 @@ def test_the_bulk_confidence_keeps_the_newest_reading_the_human_and_the_retracti
     assert runner.reading_confidence(db, page.id) == (0.9 + 1.0) / 2
 
 
-def test_a_run_stopped_after_page_247_recovers_those_pages_once_each_and_never_re_saves_them_in_the_detail(db):
+def test_a_run_stopped_after_page_247_recovers_those_pages_once_each_and_never_re_saves_them_in_the_detail(jobs_run_by_the_test, db):
     pages = [_page(db, f"{i}.jpg") for i in range(300)]
     job_id = runner.enqueue(db, {"runs": [NAMES], "skipped": []}, documents=[p.id for p in pages], started_by="owner")
     detail = {"runs": [NAMES], "steps": [{"state": "running"}]}
