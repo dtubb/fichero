@@ -1,5 +1,6 @@
 """engine.loop-never-blocks (#8436): planning Start reads every page; with 200 pages a health request made while the
-plan runs still answers at once. Do not loosen the bound to make it pass."""
+plan runs still answers at once. Green on base: `_plan_once` already plans in a thread, so this is a regression guard that never went red first.
+Do not loosen the bound to make it pass."""
 from __future__ import annotations
 
 import asyncio
