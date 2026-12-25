@@ -112,7 +112,7 @@ async def review_page(
 
     ``store`` is the page's own saved verdicts (the caller keeps it on the page's document, so it survives a restart and
     has no life of its own): a verdict found there for the same page text, statements, model and version is reused and
-    the model is not called; a new verdict is written into it, and the caller saves it. None asks every time."""
+    the model is not called; a new verdict replaces whatever was there (one key at most), and the caller saves it. None asks every time."""
     if not claims or not (text or "").strip():
         return list(claims), []
     reviewed_by = f"{config.provider}:{config.model}"
@@ -135,5 +135,6 @@ async def review_page(
                                      "verdict": "unreviewed", "reason": why}} for c in claims], []
         verdicts = [v.model_dump() for v in (getattr(result, "items", None) or [])]
         if store is not None:
+            store.clear()  # only the current reading is kept, so the page's row does not grow with every rerun
             store[key] = verdicts
     return apply_verdicts(claims, verdicts, proposed_by=proposed_by, reviewed_by=reviewed_by, check=check)

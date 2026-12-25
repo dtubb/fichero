@@ -8,20 +8,16 @@ untouched. Nothing is moved silently and nothing is dropped."""
 from __future__ import annotations
 
 import re
-import unicodedata
 from difflib import SequenceMatcher
 from typing import Any
 
 from fichero_server.knowledge.statement_revisions import changing
+from fichero_server.knowledge.svo_quality import fold
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.models.statement_shape import EvidenceSpan
 
 #: How alike two readings of the same words must be to count as a spelling difference, not other words.
 SPELLING_TOLERANCE = 0.85
-
-
-def _fold(text: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", text.casefold()) if not unicodedata.combining(c))
 
 
 def locate(words: str, text: str) -> tuple[int, int, str] | None:
@@ -31,12 +27,12 @@ def locate(words: str, text: str) -> tuple[int, int, str] | None:
         return at, at + len(words), "exact"
     tokens = [m.span() for m in re.finditer(r"\S+", text)]
     n = len(words.split())
-    want = _fold(words)
+    want = fold(words)
     best: tuple[float, int, int] | None = None
     for size in {max(n - 1, 1), n, n + 1}:
         for i in range(len(tokens) - size + 1):
             start, end = tokens[i][0], tokens[i + size - 1][1]
-            score = SequenceMatcher(None, want, _fold(text[start:end])).ratio()
+            score = SequenceMatcher(None, want, fold(text[start:end])).ratio()
             if score >= SPELLING_TOLERANCE and (best is None or score > best[0]):
                 best = (score, start, end)
     return (best[1], best[2], "tolerance") if best else None
