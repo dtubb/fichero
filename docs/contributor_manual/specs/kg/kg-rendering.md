@@ -164,15 +164,17 @@ For the graph find bar, the path chain and the graph List toggle.
   subject is a date (`api/routes/document/inspector.py`; `EntityKind.date`,
   `KnowledgeGraphSupport.swift`). Not built: listing a date-subject statement under its real
   subject, and the timeline strip.
-- `kg.render.graph-shows-chosen-kinds` — **[GAP]** (#5032, #6774; the control is
+- `kg.render.graph-shows-chosen-kinds` — **[OK]** (#5032, #6774; the control is
   `explore.network.kinds-of-node`) the graph has a kinds control (People, Places,
-  Organisations, Events, Keywords) and remembers it. Today the legend lists kinds and filters
-  nothing; the comment in `ForceDirectedGraphView.swift` says kinds are filtered "upstream",
-  and its one host passes every entity of the document. The default is people, organisations
-  and places; events and keywords are off until asked for.
-- `kg.render.first-focus-is-a-person` — **[GAP]** (#5032, #6774) with nothing chosen, the graph
-  opens on the document's most connected person, else its most connected name. Today it opens
-  on the first entity in the list whatever its kind (`load()`, `entities.first`).
+  Organisations, Events, Keywords) and remembers it. The default is people, organisations
+  and places; events and keywords are off until asked for. Built: `GraphKind` (`GraphKinds.swift`),
+  a Kinds menu in `ForceDirectedGraphView`, stored in `ontology.graph.kinds`; `GraphSimulation.rebuild`
+  draws the focus and the neighbours of the chosen kinds. Tests:
+  `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::theGraphDrawsOnlyTheChosenKinds.
+- `kg.render.first-focus-is-a-person` — **[OK]** (#5032, #6774) with nothing chosen, the graph
+  opens on the document's most corroborated person, else its most corroborated name of a
+  shown kind (`GraphKind.firstFocus`; corroboration count stands for "most connected").
+  Tests: `GraphKindsTests.swift`::firstFocusIsTheMostCorroboratedPersonNotTheFirstEntity.
 - `kg.render.an-object-that-is-not-a-name-stays-in-the-sentence` — **[PARTIAL]** (#5032, #6772, #6773) a
   statement whose object is a phrase ("sold a share of the mine") is still seen from the graph:
   the focus node's card lists its statements, and the count of them is a badge on the node. It

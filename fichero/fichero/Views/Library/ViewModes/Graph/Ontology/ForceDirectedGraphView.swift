@@ -3,7 +3,7 @@ import SwiftUI
 
 // Force-directed graph over entities and their co-occurrence in claims.
 //
-// Nodes = entities (filtered by `hiddenKinds` upstream), edges = "appear
+// Nodes = entities of the kinds the kinds control has on, edges = "appear
 // together in the same claim" with weight = co-occurrence count. Layout
 // is a Coulomb/Hooke simulation that converges in ~4 seconds and then
 // freezes — no continued CPU after that. Click within ~18pt of a node to
@@ -72,6 +72,9 @@ struct ForceDirectedGraphView: View {
     private let maxScale: CGFloat = 4.0
     private let neighborLimit = 30
     @State private var hops: Int = 1
+    /// The kinds control's choice, remembered across launches (#6774).
+    @AppStorage("ontology.graph.kinds") private var kindsRaw: String?
+    private var shownKinds: Set<GraphKind> { GraphKind.decode(kindsRaw) }
 
     var body: some View {
         ZStack {
@@ -152,13 +155,34 @@ struct ForceDirectedGraphView: View {
                     handleTap(at: location, in: geo.size)
                 }
 
-                legend
-                    .padding(8)
+                VStack(alignment: .leading, spacing: 6) {
+                    kindsControl
+                    legend
+                }
+                .padding(8)
                 viewportControls
                     .padding(8)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
+    }
+
+    private var kindsControl: some View {
+        Menu("Kinds") {
+            ForEach(GraphKind.allCases) { kind in
+                Toggle(kind.label, isOn: Binding(
+                    get: { shownKinds.contains(kind) },
+                    set: { on in
+                        var next = shownKinds
+                        if on { next.insert(kind) } else { next.remove(kind) }
+                        kindsRaw = GraphKind.encode(next)
+                    }
+                ))
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .accessibilityLabel("Kinds shown in the graph")
     }
 
     // Small kind→color legend. Compact so it doesn't crowd the canvas
@@ -279,9 +303,9 @@ struct ForceDirectedGraphView: View {
     /// filter). The neighborhood endpoint is bounded + cached on the
     /// backend so this is cheap (sub-100ms on warm cache per #990).
     private var entitiesKey: String {
-        let focus = selectedEntityId ?? entities.compactMap(\.id).first ?? ""
+        let focus = selectedEntityId ?? GraphKind.firstFocus(among: entities, shown: shownKinds) ?? ""
         let signature = entities.count
-        return "\(focus):\(signature):\(hops)"
+        return "\(focus):\(signature):\(hops):\(GraphKind.encode(shownKinds))"
     }
 
     // MARK: - Data loading
@@ -293,12 +317,12 @@ struct ForceDirectedGraphView: View {
         defer { isLoading = false }
 
         // Focus selection: use the bound selectedEntityId; fall back to
-        // the first entity in the filtered set so the view has something
+        // the document's most corroborated person (else name) so the view has something
         // to render when nothing is selected. With the focus-neighborhood
         // model the global "draw all entities in a circle" is gone —
         // graph mode shows ONE focus + its k-hop neighbors. (#976/#977)
         guard let focusId = selectedEntityId.flatMap(GraphSimulation.entityFocusId(forTapped:))
-                ?? entities.compactMap(\.id).first else {
+                ?? GraphKind.firstFocus(among: entities, shown: shownKinds) else {
             sim.nodes = []
             sim.edges = []
             graphRevision += 1
@@ -316,7 +340,7 @@ struct ForceDirectedGraphView: View {
                 limit: neighborLimit,
                 rank: "edge_weight"
             )
-            sim.rebuild(from: response)
+            sim.rebuild(from: response, shownKinds: shownKinds)
             graphRevision += 1
         } catch {
             loadError = error.localizedDescription
