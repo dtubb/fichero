@@ -918,7 +918,7 @@ a field). Counts below are that project's, as found.
   *Test (to write):* test_date_cleanup_pass.py (a claim with a year subject and a page giving a day and month: the
   proposal moves it to a date field with role, precision day, the quoted date words and a span; nothing is written
   until accepted).
-- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[BUILT]** (#8360) the entity extractor reads the chosen
+- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[PARTIAL]** (#8360) the entity extractor reads the chosen
   reading only and anchors each name (page and offset) in that same text; a modernised form is stored as a second name;
   a name that cannot be anchored is reported as a defect, not a note. Found: 33 of 91 supports (29 of 66 entities) had
   no anchor, "the name is not written in the page text", and names came from the noisier reading when a cleaner one

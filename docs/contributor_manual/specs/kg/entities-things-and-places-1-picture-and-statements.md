@@ -1108,7 +1108,7 @@ here names the same identifier and does not restate it.
 - `etp.colonial.dates-in-date-fields` — **[GAP]** (#8359) a date lives in a date field with its role, precision and
   quoted words, never as a subject or an entity; a reviewed model pass proposes it and a person accepts each row.
   Full: `kg.review.dates-live-in-date-fields-with-role-and-source`. *Test (to write):* test_date_cleanup_pass.py.
-- `etp.colonial.names-anchored-in-the-chosen-reading` — **[BUILT]** (#8360) the entity extractor reads the chosen
+- `etp.colonial.names-anchored-in-the-chosen-reading` — **[PARTIAL]** (#8360) the entity extractor reads the chosen
   reading only and anchors each name by page and offset; an unanchorable name is a defect row. Full:
   `kg.review.extractor-reads-and-anchors-the-chosen-reading`. *Test:* test_entity_anchor_in_chosen_reading.py.
 - `etp.colonial.taxonomy-seeded-for-the-period` — **[GAP]** (#8361; builder #7929) a taxonomy tree for colonial
