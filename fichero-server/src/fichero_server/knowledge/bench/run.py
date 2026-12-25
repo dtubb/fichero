@@ -6,7 +6,6 @@ functions on the same text. A language the free tier has no model for is reporte
 """
 from __future__ import annotations
 
-import re
 from typing import Any
 
 from fichero_server.knowledge import svo_gold
