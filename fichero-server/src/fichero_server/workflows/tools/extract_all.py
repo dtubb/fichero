@@ -45,6 +45,7 @@ from fichero_server.knowledge.svo_quality import (
     trim_predicate,
     ungrounded_span,
 )
+from fichero_server.workflows.tools._entity_only_schema import _EntityOnly
 from fichero_server.loaders.rtf_text import to_plain_text
 from fichero_server.models import Artifact, Document, DocType, FileType
 from fichero_server.workflows.node_context import artifact_provenance
@@ -317,17 +318,6 @@ class _Extraction(BaseModel):
 # These compact schemas get good name coverage from Apple Intelligence.
 # Stage 2 runs per-entity claim extraction for grounded SVO.
 
-class _EntityOnly(BaseModel):
-    """Compact entity representation for Stage 1 (NER-only pass)."""
-    name: str
-    aliases: list[str] = Field(default_factory=list)
-    # Optional with a sensible default so the Apple grammar stays permissive
-    # per element. Making entity_type required (#1272) forced fm-bridge to
-    # satisfy a nested all-required grammar on every chunk; on-device
-    # FoundationModels can't, so the constrained decoder collapsed to `{}`.
-    entity_type: str = "other"  # "person", "place", "organization", etc.
-
-
 class _EntitiesOnly(BaseModel):
     """Stage 1 result: all entity names extracted."""
     # All fields optional (default_factory=list) so _pydantic_to_apple_schema
@@ -451,6 +441,8 @@ def _build_entity_only_instructions(output_language: str) -> str:
         f"- events: named or described occurrences\n"
         f"\nNever return a month, a day or a date as a person, place or organization name, nor a title or office on its own "
         f"(agent, judge, secretary), nor a title joined to a person's name as an organization. "
+        f"Return each name exactly as the text writes it (its name field), copied from the text. When the text "
+        f"spells it in an older form, give the modern spelling as its modernised field. "
         f"Return the entity names and any alternative spellings found."
     )
 

@@ -43,7 +43,13 @@ from fichero_server.workflows.tools.extract_all import (
     _entities_only_is_empty,
     _entity_schema_in_prompt,
 )
-from fichero_server.workflows.tools.extractors import _SECTIONS, name_spans, not_on_page_sentence, write_mentions
+from fichero_server.workflows.tools.extractors import (
+    _SECTIONS,
+    NAME_NOT_WRITTEN,
+    name_spans,
+    not_on_page_sentence,
+    write_mentions,
+)
 from fichero_server.workflows.tools.import_artifacts import _coerce_documents
 from fichero_server.workflows.tools._together import ahead_of_run, extract_width
 from fichero_server.workflows.tools.progress import emit_progress_event
@@ -471,6 +477,7 @@ async def extract_entities_only(
     mentions_processed = 0
     mentions_on_lines = 0
     names_not_on_page = 0
+    defects: list[dict[str, Any]] = []
     created = 0
     reused = 0
     suppressed = 0
@@ -602,18 +609,16 @@ async def extract_entities_only(
                 if section_key not in requested_sections:
                     continue
                 for entity in getattr(extraction, section_key, []):
-                    mentions.append(
-                        (
-                            str(entity.name or "").strip(),
-                            entity_type,
-                            list(getattr(entity, "aliases", []) or []),
-                            None,
-                            None,
-                        )
-                    )
+                    name = str(entity.name or "").strip()
+                    # The modern spelling is a second name; the name as the text writes it stays the anchor (#8360).
+                    modern = str(getattr(entity, "modernised", "") or "").strip()
+                    names = list(getattr(entity, "aliases", []) or [])
+                    if modern and modern != name:
+                        names.append(modern)
+                    mentions.append((name, entity_type, names, None, None))
 
         written_entity_ids: list[str] = []
-        before = (created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, len(created_ids))
+        before = (created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, len(created_ids), len(defects))
         try:
             lines = line_spans(db, record["doc_id"], text) if mentions else []
             # The writing has the page's time limit too, checked between names, so it stops for real: it runs here, on
@@ -647,6 +652,10 @@ async def extract_entities_only(
                     # Each place the name is written is a mention, on its line when the page is tied (#5488).
                     where = written if written is not None else name_spans(text, [canonical_name, *aliases])
                     names_not_on_page += not where
+                    if written is None and not name_spans(text, [canonical_name]):
+                        # The name the model gave is not written in the text it was given: a defect of the run (#8360).
+                        defects.append({"document_id": record["doc_id"], "name": canonical_name,
+                                        "why": NAME_NOT_WRITTEN})
                     mentions_on_lines += write_mentions(
                         db, entity_id, record["doc_id"], text, where,
                         lines, name=canonical_name, page_label=None, score=score,
@@ -663,10 +672,11 @@ async def extract_entities_only(
             processed -= 1
             # The page's transaction rolled back: its new entities do not exist, so they are neither counted, nor
             # marked, nor announced; only the ids that existed before the page may have changed.
-            created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, kept = before
+            created, reused, suppressed, mentions_processed, mentions_on_lines, names_not_on_page, kept, kept_defects = before
             new = set(created_ids[kept:])
             known_entity_ids.difference_update(new)
             del created_ids[kept:]
+            del defects[kept_defects:]
             # The rolled-back rows' pending embeds must not be flushed by a later page or step on this db.
             _PENDING_EMBED_FLUSH.set({k: v for k, v in (_PENDING_EMBED_FLUSH.get() or {}).items() if k != id(db)})
             existing = [i for i in written_entity_ids if i not in new]
@@ -713,6 +723,8 @@ async def extract_entities_only(
         # The share the maker lost to names the page does not write (`kg.teach.teacher-names-must-stand-on-the-page`).
         "names_not_on_page": names_not_on_page,
         "names_not_on_page_said": not_on_page_sentence(names_not_on_page, mentions_processed - suppressed),
+        # A name the text it was given does not write: a defect of the run, named with why, never a note (#8360).
+        "defects": defects,
         "entities_created": created,
         "entities_reused": reused,
         "entities_suppressed": suppressed,
