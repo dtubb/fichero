@@ -976,7 +976,17 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                                       **({"answers": {"asked": reads.asked, "unreadable": reads.unreadable}}
                                          if isinstance(reads, VisionReads) else {})}, why)
             if judged_page.get("read"):
-                judged_page.update(_whole_page(page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
+                # The whole-page read makes its own provider calls: its cost, seconds and memory join the page's.
+                whole_began = time.monotonic()
+                with collect_usage() as whole_usage:
+                    whole, whole_peak = read_peak(lambda: _whole_page(
+                        page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
+                judged_page.update(whole)
+                whole_seconds = time.monotonic() - whole_began
+                seconds += whole_seconds
+                judged_page["seconds"] = round(page_seconds + whole_seconds, 3)
+                judged_page["cost_usd"] = page_cost(c, [*usage, *whole_usage])
+                peak = max(peak, whole_peak) if on_this_mac_reader else 0
             pairs = _confidence_pairs(reference, reads)
             if pairs and judged_page.get("read"):
                 judged_page["calibration_pairs"] = pairs  # kept in the job for a resume; not written on the card

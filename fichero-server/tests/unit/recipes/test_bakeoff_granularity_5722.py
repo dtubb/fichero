@@ -259,3 +259,30 @@ def test_a_row_says_how_many_answers_were_not_readable_beside_its_cer(client, db
     region = by["region"]
     assert 0 < region["answers_unreadable"] < region["answers_asked"]  # one-line regions still answer in the list
     assert region["answers_note"] == f"{region['answers_unreadable']} of {region['answers_asked']} answers not readable"
+
+
+def test_the_whole_page_reads_calls_are_in_the_pages_cost(client, db, project,  # noqa: F811
+                                                          right_only_per_paragraph, monkeypatch):
+    """The whole-page read asks the model again: its calls are counted in the page's cost, not left out."""
+    from fichero_server import llm
+
+    held = [d.id for d in project["held"]]
+    plain = evaluation.ask_vision
+
+    async def counted(candidate, images, prompt):
+        llm._usage_collector.get().append({"provider": "omlx", "model": MODEL, "kind": "vision"})
+        return await plain(candidate, images, prompt)
+
+    def whole(page, found_lines, read):
+        read(page["lines"], page.get("frame"))
+        return {}
+
+    seen = []
+    real_cost = evaluation.page_cost
+    monkeypatch.setattr(evaluation, "ask_vision", counted)
+    monkeypatch.setattr(evaluation, "_whole_page", whole)
+    monkeypatch.setattr(evaluation, "page_cost", lambda c, usage: seen.append(len(usage)) or real_cost(c, usage))
+    _run(client, db, candidates=[{"model": MODEL, "reader": "vision"}], add_out_of_the_box=False,
+         held_out_ids=held, granularities_for_best=0)
+    first_read, with_whole_page = seen[0], seen[1]
+    assert with_whole_page == 2 * first_read
