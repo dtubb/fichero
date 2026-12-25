@@ -4808,6 +4808,13 @@ Beside the other stages. Fichero Server first, then the app.
 
 Fixture: two recorded job trees from the engine's route (a recipe run with two steps, one step retried on one page and re-run with another model; a second run touching one of the same pages), the run records behind them, and a pane list with one Activity leaf. Every test above reads these; none drives a live engine.
 
+## Decisions
+
+- 2026-11-28 owner: q.29 Split `activity-pane.md` and `models-chains-and-projects.md`, and merge the segment and training specs (6)? Answer: yes, one spec lane, in Phases 1 and 2. (moved from the questions list, #8514)
+- 2026-11-28 manager (#7119): The fix for the spinners is one source: the engine's job tree. Run, Step, File, Tool (#7118) needs an engine tool-level change first, then the outline. (moved from the master plan of 2026-11-28, §4.5, #8514)
+- 2026-12-13 owner: Ruled 2026-12-13: Activity says what is done and on what; the run's row is the recipe's name alone. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-10 owner: The main window hides the Activity pane and the Models pane, each in its own window only, with no windowing redesign; the 15 task routes fold into activity jobs, each start an action that reports as a job. (moved from the old build order, §In order, #8514)
+
 ## Open questions — answered (the review's proposals, accepted by the manager 2026-11-13 night)
 
 1. A FILE row is the document with its page count ("Register 3 · 120 pages"); pages under a disclosure.
@@ -4830,3 +4837,7 @@ Fixture: two recorded job trees from the engine's route (a recipe run with two s
 12. **A workspace saved with an Activity, Activity Graphs or Models leaf (2026-12-10).** Once no main window shows those panes, what does such a workspace do when it is restored? Recommended: it opens without that leaf, the neighbouring pane taking its room, and nothing else opens by itself.
 13. **The compact stack's Activity screen (2026-12-10).** An iPhone, and an iPad in one narrow window, have no second window to open. Does the compact stack keep its Activity screen there? Recommended: yes, on a device with one window only; the Mac's main window loses it with the mode.
 14. **The names of the job kinds (surface review 2026-12-10).** The table under "the job kinds and their names" proposes seven new names. Are they right, and should the two ids spelled with an underscore (`kg_metrics`, `vector_repair`) be respelled with a hyphen like the rest, which changes stored rows? Recommended: take the seven names; leave the two ids, which no person sees.
+
+## Open questions
+
+- The table of job kinds (52 kinds) has three draft lines the owner approves: one kind shows its id for a name, seven names are proposed. (asked 2026-12-11 in the old build order, §In order; moved #8514)

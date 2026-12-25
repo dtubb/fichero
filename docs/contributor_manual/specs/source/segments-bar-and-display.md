@@ -66,6 +66,13 @@ No engine change. The step first runs the session's six tests that were written 
 
 Split and Edit Points as buttons need `segment-editor-crud.md` Steps 1.6 and 1.25; Rename needs the engine's segment name (#6512). Until each lands its button is shown grey. The shortcuts and the pair's words wait for the owner's answers below.
 
+## Decisions
+
+- 2026-12-01 owner: q.43 #6518: where is a region's hue stored? Answer: Per region. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.44 #6509: which rendition do regions map onto? Answer: The selected rendition. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.45 #6514: the keys for Split and Edit Points? Answer: Split ⌥⌘S, Edit Points ⌥⌘E. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.46 #6522: the wording for whether a region is part of the text? Answer: "Part of the Text". (moved from the questions list, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

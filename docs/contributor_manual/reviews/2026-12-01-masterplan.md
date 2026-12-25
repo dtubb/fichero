@@ -20,9 +20,9 @@ Builder speed and the reuse-first rule (`specs/architecture/one-path.md`) run al
 
 | File | Change |
 |---|---|
-| `specs/build-order.md` | `source-model`, `recipes-run` and `activity` are first, each with its specs; `Builder` follows and runs beside; the rest keep their order. The header says where milestones 3 and 4 are planned. |
-| `specs/roadmap.yaml` | Phase 1 holds milestones 1 to 3 (segments as `planned:`); a new phase `things` plans milestone 4; a beside phase plans `one-path`; `engine-startup-lifecycle`, `preview-surface` and `reader-view` move from phase 1 to phase 2. |
-| `roadmap/master-plan-2026-11-28.md` | Section 1.0 lists the five milestones with each spec's status, step count, `[OK]` and not-OK counts and next step; section 7 gives the reasons; section 16 is the old `SPEC-PLAN.md`. |
+| the retired build order | `source-model`, `recipes-run` and `activity` are first, each with its specs; `Builder` follows and runs beside; the rest keep their order. The header says where milestones 3 and 4 are planned. |
+| the retired roadmap data | Phase 1 holds milestones 1 to 3 (segments as `planned:`); a new phase `things` plans milestone 4; a beside phase plans `one-path`; `engine-startup-lifecycle`, `preview-surface` and `reader-view` move from phase 1 to phase 2. |
+| the retired master plan of 2026-11-28 | Section 1.0 lists the five milestones with each spec's status, step count, `[OK]` and not-OK counts and next step; section 7 gives the reasons; section 16 is the old `SPEC-PLAN.md`. |
 | `specs/SPEC-PLAN.md` | Deleted; its five readers (four specs and `roadmap/research-pipeline.md`) cite section 16, and its nav line is gone. |
 | `architecture/fichero/reform_masterplan_2026-06.md` | Marked historical with pointers to the owning specs. Not deleted: eleven `scripts/check_*.py` guards cite it as their rule document. |
 | `design/embedded-local-models-plan.md` | Marked historical; `specs/ai/local-runtimes.md` owns it. |
@@ -46,7 +46,7 @@ Builder speed and the reuse-first rule (`specs/architecture/one-path.md`) run al
    phase milestone that is not on GitHub, so segments, structured data and one-path are `planned:`.
 4. **The milestone counts are approximate**, from tag counts that include legend lines; and no spec marks its built
    steps in a way that can be counted, so "next" is the first step of each build order.
-5. **`roadmap.yaml`'s `targets:` map** names spec files source-audit-1 folds away (`segment-representations.md` and
+5. **the retired roadmap data's `targets:` map** names spec files source-audit-1 folds away (`segment-representations.md` and
    others). It is left as it is until the audit lands.
 
 ## Open
@@ -54,8 +54,8 @@ Builder speed and the reuse-first rule (`specs/architecture/one-path.md`) run al
 - Land source-audit-1 and spec-approval-1, then recount milestones 1 and 3 in section 1.0.
 - Write runner-audit-1, then recount milestone 2.
 - Create the GitHub milestones for segments, structured data and one-path, move their issues there, and move their
-  names in `roadmap.yaml` from `planned:` to `milestones:` with a line each in `build-order.md`.
-- `rotate:` in `roadmap.yaml` still gives a slot to four paused areas; the header of 2026-11-30 says the other areas'
+  names in the retired roadmap data from `planned:` to `milestones:` with a line each in the retired build order.
+- `rotate:` in the retired roadmap data still gives a slot to four paused areas; the header of 2026-11-30 says the other areas'
   lanes are held. One of the two is to change.
 - Phase 1's `lane_ids` still name `launch`, whose milestone moved to phase 2.
 - `ui/iphone-ipad.md` has no line for whether an iPad embeds any of the engine.

@@ -11,12 +11,15 @@ gate, AND integrates/merges) and the **worker** (implements + tests its own diff
 Start with `/session-start-manager` or `/session-start-worker`. Work happens on
 the milestone branch this worktree is on — commit directly, no per-task branches.
 
-**The master order (owner, 2026-11-28).** The roadmap to 1.0 is `docs/contributor_manual/roadmap/master-plan-2026-11-28.md`.
-It sets the phases (Alpha 1 → Beta 1–3 → 1.0), what each phase builds and tests, the channel ladder, and the vocabulary:
-a Recipe has Steps; a Step is a graph of Tools; each Tool has its own instructions and typed inputs. The owner's answers
-to its questions are in `docs/contributor_manual/roadmap/questions.yaml`; an answered question there is a ruling.
-The order milestones are worked in is `docs/contributor_manual/specs/build-order.md` and nowhere else (owner, 2026-12-03); the phases'
-dates and releases are `docs/contributor_manual/specs/roadmap.yaml`; the plan holds the reasons.
+**The one plan (owner, 2026-12-23, #8513/#8514).** The plan is the public GitHub Project "Fichero 1.0"
+(https://github.com/users/dtubb/projects/16): one milestone per spec, in build order (each milestone's description
+starts "Build order: N of M"); inside a milestone the order of work is the issue order in the Project, and the builder
+tells each worker its step's place. `docs/contributor_manual/specs/milestones.txt` is a snapshot of that order,
+generated from GitHub so the guards run offline; never hand-edit it, and read it only through
+`fichero_builder.target_milestones`. The owner's rulings live in each spec's `## Decisions` section, dated; open
+questions in its `## Open questions`. Specs hold no build order, and there is no other plan file
+(`scripts/check_spec_milestones.py` refuses one). The vocabulary stands: a Recipe has Steps; a Step is a graph of Tools;
+each Tool has its own instructions and typed inputs.
 
 ---
 
@@ -112,9 +115,10 @@ surface, and a test tag of the same area name **front and back** — Swift `@Tag
 `scripts/check_specs_have_tests.py` binds spec↔test; `scripts/check_spec_milestones.py` binds
 spec↔milestone; `scripts/check_spec_manual_refs.py` binds spec↔manual.
 
-Approving a spec means: flip `Status: APPROVED`, declare `Milestone: <name>`, declare
-`Manual: <path>` (not TBD), create/rename that milestone, and cite the spec from ≥1 test.
-See `docs/contributor_manual/TEST-TEMPLATE.md` and `specs/_TEMPLATE.md`.
+Approving a spec means: flip `Status: APPROVED`, declare `Milestone: <name>` (a name on the target list,
+`docs/contributor_manual/specs/milestones.txt`) and `Phase: <1-7>`, declare `Manual: <path>` (not TBD), and cite the
+spec from ≥1 test. A spec carries no Build order: the order of work is the milestone's issue order in the GitHub
+Project. See `docs/contributor_manual/TEST-TEMPLATE.md` and `specs/_TEMPLATE.md`, the one spec template.
 
 **No orphans, both directions** (creative-director, 2026-09-17). The three checks above only look
 OUTWARD from a spec; they cannot see a milestone with no design behind it, or a shipped surface the
@@ -133,7 +137,7 @@ coverage table (milestone→spec→manual, and spec→milestone/manual). Rules o
 
 Read this first when you pick the work up from another session or another tool (Claude Code, OpenCode, Codex). Nothing below depends on one harness's memory.
 
-**Where state lives.** GitHub issues and milestones are the source of truth: the milestone is the spec, labels say order and kind within it (`step:N.M`, `type:*`, `priority:*`, `needs-spec`, `needs-your-decision`, `needs-your-test`, `status:blocked`), and `docs/contributor_manual/specs/build-order.md` says which milestone is worked first; the harness keeps all of it current after landing, never a person by hand (spec `docs/contributor_manual/specs/harness/issues-and-labels.md`). `STATE.md` (current state, "Next Session — Start Here"), `HISTORY.md` and `MEMORY.md` are gitignored and live in the repo-root checkout `~/code/fichero`. Branches: `integration` is what is tested and pushed; `main` is only ever fast-forwarded by the manager locally, and pushed to GitHub only by the maintainer. Unfinished work is kept as commits on its own branch (never merged half-done): `c-batch-store` (#5711 run-log lines; its fold at open is too slow), `b-residues` (#5713 WebKit test flake).
+**Where state lives.** GitHub issues and milestones are the source of truth: the milestone is the spec, labels say order and kind within it (`step:N.M`, `type:*`, `priority:*`, `needs-spec`, `needs-your-decision`, `needs-your-test`, `status:blocked`), and the milestones' build order (the GitHub Project; its offline snapshot `docs/contributor_manual/specs/milestones.txt`) says which milestone is worked first; the harness keeps all of it current after landing, never a person by hand (spec `docs/contributor_manual/specs/harness/issues-and-labels.md`). `STATE.md` (current state, "Next Session — Start Here"), `HISTORY.md` and `MEMORY.md` are gitignored and live in the repo-root checkout `~/code/fichero`. Branches: `integration` is what is tested and pushed; `main` is only ever fast-forwarded by the manager locally, and pushed to GitHub only by the maintainer. Unfinished work is kept as commits on its own branch (never merged half-done): `c-batch-store` (#5711 run-log lines; its fold at open is too slow), `b-residues` (#5713 WebKit test flake).
 
 **Commands that matter.**
 - Dev engine for the Xcode "Fichero (Dev Local)" scheme: `scripts/start_dev_local_engine.sh` (restarts it from this checkout; scratch base `~/Fichero Dev Test/state`). The maintainer runs the app from Xcode himself; you restart the engine, he presses ⌘R.
@@ -228,7 +232,7 @@ branch — a stash doesn't survive a worktree teardown. Baseline-diffing happens
 in a **separate worktree**, never stash-and-checkout in the same one.
 
 **Bring an agent up to speed with data, not a long-lived branch:**
-`agents/ROADMAP.md` + GitHub milestones for "what's next", `*_STATUS.md` /
+the GitHub Project and its milestones (`scripts/choose_next.py`) for "what's next", `*_STATUS.md` /
 fabel-review docs for "what's the current state", commit-scope grep (`git log
 --grep '(#1234)'`) for "what happened and why" — not a branch several agents
 keep rebasing onto.
@@ -246,11 +250,12 @@ part of the gate, not optional.
 
 ### Manager loop — use the scripts, don't improvise
 
-The manager drives work through these scripts. **Do not hand-pick issues, hand-edit ROADMAP order, or `gh issue create` by hand** — that is how duplicate/mis-placed milestones crept in.
+The manager drives work through these scripts. **Do not hand-pick issues, hand-edit the milestone order, or `gh issue create` by hand** — that is how duplicate/mis-placed milestones crept in.
 
 1. **Pick next work** — `python3 scripts/choose_next.py [--json]`: walks the
-   `## Tier` PRIORITY SPINE in `agents/ROADMAP.md` (foundations-first, ascending
-   due-date) and returns the highest-priority *ready, unclaimed* batch.
+   milestones in build order (`milestones.txt`, the snapshot of GitHub's order) and,
+   in the first with ready work, the Project's issue order; returns the *ready,
+   unclaimed* batch. With no network or token it names the first milestone.
 2. **Size each issue** — `python3 scripts/dispatch_advisor.py <issue#>` → `mini |
    regular | frontier` worker class.
 3. **Dispatch by lane label** — `backend` → codex · `client:swiftui` → claude ·
@@ -622,7 +627,7 @@ Start a session with `plan_turn { repo: ".", query: "<task>" }` for confidence +
 
 Conventional commits — `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `style:`
 — always referencing a GitHub issue: `feat: add tasks router (#420)`. GitHub Issues +
-Milestones is the source of truth for the backlog. **File issues with the templates** in `.github/ISSUE_TEMPLATE/` (Bug: the spec behaviour it breaks; Spec task: the behaviours it delivers, UX and server), and name milestones after their spec, as in `docs/contributor_manual/specs/_MILESTONE_TEMPLATE.md`. GitHub matches milestone names case-insensitively, so move issues by milestone NUMBER. Keeping GitHub tidy (legacy milestones folded, stale labels retired, fixed issues closed) is ongoing work in the `github-hygiene` milestone. **A commit that finishes an issue says `Fixes #N` in its body** (GitHub only auto-closes on main; `scripts/close_fixed_issues.py --apply`, run after each push to integration, closes them with a comment; then `scripts/issue_triage.py --check` must pass: every open issue older than 14 days is cited by a spec behaviour, or waits on the maintainer). Part still owed → label the issue `residue` and file the rest. Done but needing the maintainer's eyes on screen → label `needs-your-test`, saying what to try and which build has it. When the maintainer asks "what's the update?" or "what should I test?", answer by running `scripts/maintainer_queue.py` (deterministic, from GitHub): DECIDE (`needs-your-decision`: blocked on him: a ruling, token, credit or account), TEST (`needs-your-test`), OWED (`residue`) and CLOSED. Anything blocked on him gets `needs-your-decision` the moment it is found. Keep the tree clean as you go: every worktree's work merged into integration (or set aside with a reason on its issue), merged branches deleted locally and on GitHub, and no stray worktrees. **Before filing a bug or feature, search
+Milestones is the source of truth for the backlog. **File issues with the templates** in `.github/ISSUE_TEMPLATE/` (Bug: the spec behaviour it breaks; Spec task: the behaviours it delivers, UX and server), and name milestones after their spec, as in `docs/contributor_manual/specs/_TEMPLATE.md`. GitHub matches milestone names case-insensitively, so move issues by milestone NUMBER. Keeping GitHub tidy (legacy milestones folded, stale labels retired, fixed issues closed) is ongoing work in the `github-hygiene` milestone. **A commit that finishes an issue says `Fixes #N` in its body** (GitHub only auto-closes on main; `scripts/close_fixed_issues.py --apply`, run after each push to integration, closes them with a comment; then `scripts/issue_triage.py --check` must pass: every open issue older than 14 days is cited by a spec behaviour, or waits on the maintainer). Part still owed → label the issue `residue` and file the rest. Done but needing the maintainer's eyes on screen → label `needs-your-test`, saying what to try and which build has it. When the maintainer asks "what's the update?" or "what should I test?", answer by running `scripts/maintainer_queue.py` (deterministic, from GitHub): DECIDE (`needs-your-decision`: blocked on him: a ruling, token, credit or account), TEST (`needs-your-test`), OWED (`residue`) and CLOSED. Anything blocked on him gets `needs-your-decision` the moment it is found. Keep the tree clean as you go: every worktree's work merged into integration (or set aside with a reason on its issue), merged branches deleted locally and on GitHub, and no stray worktrees. **Before filing a bug or feature, search
 existing issues** (`gh issue list --search "<terms>"` / `--state all`) and comment on the match
 instead of opening a duplicate — the same reuse-don't-duplicate discipline we apply to code.
 
@@ -676,7 +681,7 @@ out of `nav` is still public at its URL, just unlinked (`/ROADMAP/`, `/CLAUDE/` 
 
 - **`docs/`** — durable documentation you are content to publish; anything added here is public, except what `mkdocs.yml` `exclude_docs` names (`docs/contributor_manual/` and `docs/contributors.md`: kept for the agents, never built).
 - **`agent-work/`** — AGENT scratch, never part of `docs/` or the build: session notes, handoffs, QA logs, reviews, audits, design explorations, proposals.
-- **`agents/`** — the harness: skills, prompts, `agents/ROADMAP.md` (the priority spine). Operational planning, not documentation.
+- **`agents/`** — the harness: skills and prompts. Operational, not documentation; the plan is the GitHub Project.
 - **delete** — pure crud or superseded material: `git rm` it.
 
 `scripts/check_docs_publication.py` enforces this: every built page must be reachable
@@ -767,7 +772,7 @@ Key Paths below. Pure crud or superseded material is `git rm`-ed, not parked at 
 | `fichero-cli/tests/`, `fichero-mcp/tests/` | Each product's own unit tests. Run directly (`pytest fichero-cli/tests`) — their conftest supplies the sibling `src/` paths. **Not yet in `verify_all`/`verify_python`, which name `fichero-server/tests/` explicitly** |
 | `test-fixtures/` | Shared specimen files, resolved only via `tests/fixture_paths.py` / `TestFixtures.swift` |
 | `docs/` | Published documentation — `docs/user_manual/` and `docs/contributor_manual/` (see Docs Placement above) |
-| `agents/` | Harness: skills, prompts, `agents/ROADMAP.md` (the priority spine) |
+| `agents/` | Harness: skills, prompts (the plan is the GitHub Project) |
 | `scripts/` | Repo-wide gates and tooling (`check_*.py`, `verify_*.sh`) |
 
 ---

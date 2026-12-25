@@ -1147,6 +1147,10 @@ Section J. Fichero Server first in each step, then the app.
 | `models.row.<id>.button` | the fix or state verb | the row's one action | `models.row.button.<verb>` | test |
 | `models.inspector.unloadIdle` | Unload Idle Models | Frees the memory of models nothing is using | `models.unloadIdle` | test |
 
+## Decisions
+
+- 2026-11-28 owner: q.24 Does the Models window search every step's models, or only reading, for 1.0? Answer: every step: the Models window searches online for every model-running step's models in 1.0. (moved from the questions list, #8514)
+
 ## Open questions for the owner
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the pane kind first. **Window or pane first?** Recommended: the pane kind first (Activity's own rule, `activity.window.views-are-panes`),
@@ -1181,4 +1185,4 @@ Section J. Fichero Server first in each step, then the app.
    Cluster…". This replaces the lines above that keep them in Settings (`models.settings.keeps-preferences`,
    question 2); those lines change when the section is built, and until then it is pending.
 10. **Ruled** (owner 2026-12-09): the Shared Fichero Projects section is built now, with the rest of its stage, and its
-    window milestone is pulled forward beside tier 1 on the owner-polish lane (`build-order.md`, `models-and-compute-window`).
+    window milestone is pulled forward beside tier 1 on the owner-polish lane (the retired build order, `models-and-compute-window`).

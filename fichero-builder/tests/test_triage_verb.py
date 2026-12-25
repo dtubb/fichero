@@ -1,6 +1,6 @@
 """dev-workflows.tool.triage: `builder triage` changes the repo's GitHub metadata directly, one journal row and one readable
 `gh` call per change; a fake gh records every call. The rules are the issues-and-labels spec's: the milestone is the spec,
-the label set is closed, needs-spec only inside a spec milestone, the build-order file is read never written."""
+the label set is closed, needs-spec only inside a spec milestone, milestones.txt is read never written."""
 from __future__ import annotations
 
 import json
@@ -78,16 +78,10 @@ performance = "type:bug"
 needs-design = "needs-spec"
 '''
 
-BUILD_ORDER = """# Build order
-
-## In order
-
-1. `cat` — the one lane. Spec: x/cataloguing.md
-2. `sharing` — next. Spec: x/sharing-two-macs.md
-
-## Parked
-
-- `Next release` — a grab-bag.
+BUILD_ORDER = """# the milestones in build order
+# parked: Next release
+cat
+sharing
 """
 
 
@@ -200,11 +194,12 @@ def test_assignees_are_the_owner_on_needs_your_only(world):
 
 
 def test_order_reads_the_build_order_file_and_proposes_a_diff_never_writes(world, capsys):
-    """Rule 5: `--order` reads docs/contributor_manual/specs/build-order.md; an open milestone with open issues the file does
+    """Rule 5: `--order` reads docs/contributor_manual/specs/milestones.txt; an open milestone with open issues the file does
     not place is printed as a proposed line; the file is not changed; no file at all is said."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
     assert world("--order") == 0
-    assert "no build-order file" in capsys.readouterr().out
-    bo = world.root / "docs" / "contributor_manual" / "specs" / "build-order.md"
+    assert "no milestones file" in capsys.readouterr().out
+    bo = world.root / "docs" / "contributor_manual" / "specs" / "milestones.txt"
     bo.write_text(BUILD_ORDER)
     assert world("--order") == 0
     out = capsys.readouterr().out
@@ -216,8 +211,9 @@ def test_order_reads_the_build_order_file_and_proposes_a_diff_never_writes(world
 
 
 def test_first_open_milestone_comes_from_the_build_order_file(world):
-    """`builder milestone` with no name: the first milestone under `## In order` that still has open issues, with its spec path."""
-    bo = world.root / "docs" / "contributor_manual" / "specs" / "build-order.md"
+    """`builder milestone` with no name: the first milestone in milestones.txt that still has open issues, with its spec path."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    bo = world.root / "docs" / "contributor_manual" / "specs" / "milestones.txt"
     bo.write_text(BUILD_ORDER)
     assert triage.first_open(world.root, world.gh) == ("cat", world.root / "docs" / "contributor_manual" / "specs" / "x" / "cataloguing.md")
     db = world.db()
@@ -234,7 +230,8 @@ def test_first_open_milestone_comes_from_the_build_order_file(world):
 
 
 def test_a_milestone_parked_in_the_build_order_file_owes_no_spec_issue(world):
-    (world.root / "docs" / "contributor_manual" / "specs" / "build-order.md").write_text("## In order\n\n## Parked\n\n- `orphan-ms` — later.\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    (world.root / "docs" / "contributor_manual" / "specs" / "milestones.txt").write_text("# parked: orphan-ms\n")
     assert world("--milestones") == 0
     assert not any(i["title"].startswith("spec: write ") for i in world.db()["issues"])
 
@@ -275,8 +272,9 @@ def test_labels_creates_a_missing_kept_target_and_skips_a_missing_spec_hint(worl
 
 
 def test_order_does_not_propose_what_the_file_already_lists_under_then(world, capsys):
-    bo = world.root / "docs" / "contributor_manual" / "specs" / "build-order.md"
-    bo.write_text(BUILD_ORDER.replace("## Parked", "## Then\n\n- `orphan-ms` — unordered.\n\n## Parked"))
+    bo = world.root / "docs" / "contributor_manual" / "specs" / "milestones.txt"
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    bo.write_text(BUILD_ORDER + "orphan-ms\n")
     assert world("--order") == 0
     proposed = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("+ ")]
     assert not any("`orphan-ms`" in ln for ln in proposed) and any("`Bugs - old`" in ln for ln in proposed)
@@ -296,8 +294,9 @@ def test_an_issue_its_current_milestones_spec_cites_stays_put_though_another_spe
 
 def test_a_parked_line_may_name_a_pattern_and_the_milestones_it_matches_owe_no_spec_and_are_not_proposed(world, capsys):
     """Ops buckets are parked by pattern (`UX - *`): fnmatch over the milestone title, for --milestones and --order alike."""
-    bo = world.root / "docs" / "contributor_manual" / "specs" / "build-order.md"
-    bo.write_text(BUILD_ORDER.replace("- `Next release` — a grab-bag.", "- `Next release` — a grab-bag.\n- `orphan-*`, `Bugs - *` — buckets."))
+    bo = world.root / "docs" / "contributor_manual" / "specs" / "milestones.txt"
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    bo.write_text(BUILD_ORDER.replace("# parked: Next release", "# parked: Next release\n# parked: orphan-*\n# parked: Bugs - *"))
     assert world("--milestones") == 0
     assert not any(i["title"].startswith("spec: write ") for i in world.db()["issues"]), "orphan-ms matches `orphan-*`"
     capsys.readouterr()

@@ -43,7 +43,7 @@ always is; only *which branch/worktree* differs.
    gate the combined diff there (`verify_all`, 0 failed). A single lane can gate on its own branch.
 4. **Land on `main` + push.** Fast-forward `main` to the gated commit and `git push origin main`.
    `main` is the only branch that reaches GitHub as the source of truth.
-5. **Keep updated:** workers pull "what's next" from **GitHub milestones + `agents/ROADMAP.md`**,
+5. **Keep updated:** workers pull "what's next" from **GitHub milestones + the retired June 2026 agents roadmap**,
    not a long-lived shared branch; they re-branch off fresh `origin/main`. Never keep several agents
    rebasing one branch (the failure mode this replaces).
 6. **Clean up.** Merged lane → `git worktree remove` (never `rm -rf` a sibling) + `git worktree

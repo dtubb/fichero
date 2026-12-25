@@ -576,3 +576,7 @@ Beside the other stages: the console stands on the query operation as built and 
 - Property-graph queries (SQL/PGQ) once DuckDB carries them in core.
 - The link table sorted by name id at rebuild, so DuckDB's zone maps skip most of it; worth
   measuring only past a million statements.
+
+## Open questions
+
+- Deleted lance-ext-migration drafts (moving vector search from the LanceDB client to DuckDB's Lance extension, gated on a go/no-go): not done and not specified; db/__init__.py still imports lancedb. The decision (do it, or not) has no home: one question in kg/kg-store-and-query.md or ui/search.md; after 1.0 unless search correctness needs it. (asked 2026-11-28 in the master plan of 2026-11-28, §15.2; moved #8514)

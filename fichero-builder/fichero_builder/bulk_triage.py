@@ -94,7 +94,7 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
         elif tags and all(t.strip("[]") == "OK" for _, t in tags):  # closure.owning's tags carry their brackets
             d = ("spec-ok", "a candidate, for the judge to read against the whole issue: spec line(s) " + ", ".join(f"{s} [{t.strip('[]')}]" for s, t in tags))
         elif i.get("milestone"):
-            d = ("keep", f"milestone {i['milestone']}: placed by roadmap.yaml (stage 1 moves nothing)")
+            d = ("keep", f"milestone {i['milestone']}: placed in its milestone (the one plan orders milestones; nothing moves)")
         else:
             d = ("question", "no milestone, no closing commit, no duplicate, no [OK] spec line: place it by hand")
         out.append({"issue": n, "title": i["title"], "class": d[0], "evidence": d[1], "action": "close" if d[0] in CLOSING else "keep"})

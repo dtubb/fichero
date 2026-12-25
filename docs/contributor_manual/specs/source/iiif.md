@@ -1173,6 +1173,10 @@ that changes how Fichero asks.
   rule again. (4) was not done first: import by reference was built without the one storage
   call, which is now Step 2.1.
 
+## Decisions
+
+- 2026-12-01 owner: q.49 The first interchange format? Answer: IIIF and the W3C annotation model. (moved from the questions list, #8514)
+
 ## Open questions
 
 For the owner, from the review of 2026-11-21:

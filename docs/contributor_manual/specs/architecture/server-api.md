@@ -220,7 +220,7 @@ entries.
 
 Not here: the removal batches (`architecture/one-path.md`), the server code moves (`harness/code-organization.md`),
 tasks into jobs as built (`ui/activity-pane.md`), and the specs the review found missing (each has its own line in
-`build-order.md`). A step that changes a route edits the specs that name it in the same step.
+the retired build order). A step that changes a route edits the specs that name it in the same step.
 
 ### Stage 1 — The guard holds the classes
 
@@ -304,6 +304,11 @@ tasks into jobs as built (`ui/activity-pane.md`), and the specs the review found
 | App (Swift) | n | nothing a person sees changes; a rename step's proof is that the generated client still builds and the app's tests pass unchanged | the app's existing suites |
 | CLI and MCP | y | groups and toolsets are the areas | `fichero-mcp/tests/test_mcp_generated.py` |
 
+## Decisions
+
+- 2026-12-10 manager: Why every server capability gets a spec with a server half and an app half and a guard flags what the app does not do yet: with no users, routes and server code are cleaned up now; landings follow the build order, tiers 1 and 2 first. Added from the owner's rulings of that day and two reviews (Fichero Server surface review; Recipes window and training proposal). (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-10 owner: The Fichero Server API as fifteen areas in the product's words, one name per thing, one door per write, and for every server capability a spec with a Fichero Server half and an app half; with it the surface guard (check_endpoint_coverage_matrix, a class on every entry): of 1,033 operations the app calls 706; 99 operations have no spec, a count that may only fall. After the guard come removal batches A (30 operations) and B (about 16): with no users yet, now is when routes are removed, merged and renamed. (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 Questions 1 to 6 are the surface review's, in its numbering; each gives the review's recommended answer, which the
@@ -338,3 +343,7 @@ lines above hold as the current position. Question 7 is this spec's.
   operations, which seeds the ledger.
 - `architecture/one-path.md` (the rule this spec applies to the API, and the removals).
 - `scripts/check_endpoint_coverage_matrix.py` (the guard as built, #1925).
+
+## Open questions
+
+- The spec is a draft the owner approves and its six questions are not ruled yet; removal batches A and B wait on the owner's answer to the surface review's question 1. (asked 2026-12-10 in the old build order, §In order; moved #8514)

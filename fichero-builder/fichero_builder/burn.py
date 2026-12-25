@@ -66,17 +66,19 @@ def batch(issues: list[dict], size: int = BATCH) -> list[dict]:
     return sorted((i for i in issues if not held(i)), key=lambda i: (len(i.get("body") or ""), i["number"]))[:size]
 
 
+TAGGED = re.compile(r"`[a-z][\w-]*\.[\w.-]+`\s*(?:—\s*)?\*{0,2}\[(?:OK|GAP|PARTIAL|BROKEN)\]")
+
+
 def spec_row(root, milestone: str) -> tuple[str, bool]:
-    """(the milestone's spec path, whether it is in the builder's format) from specs/build-order.md's table (`Spec` and `Builder format`
-    columns); ('', False) when it has no spec."""
-    f = Path(root) / "docs/contributor_manual/specs/build-order.md"
-    if milestone == NONE or not f.is_file():
+    """(the milestone's spec path, whether it is in the builder's format: a `> Milestone:` line and tagged behaviours) from the
+    specs' own `> Milestone:` lines (one plan, #8514); ('', False) when it has no spec."""
+    from fichero_builder import triage
+    if milestone == NONE:
         return "", False
-    for line in f.read_text().splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) > 3 and cells[0] == milestone and cells[2] not in ("", "-"):
-            return f"docs/contributor_manual/specs/{cells[2]}", cells[3] in ("yes", "converted")
-    return "", False
+    rel = triage.spec_of_milestone(root).get(milestone, "")
+    if not rel:
+        return "", False
+    return f"docs/contributor_manual/specs/{rel}", bool(TAGGED.search((Path(root) / triage.SPECS / rel).read_text()))
 
 
 def spec_of(root, milestone: str) -> str:
@@ -138,7 +140,7 @@ def spec_brief(*, lane_id: str, milestone: str, spec: str) -> str:
     return "\n".join([f"You are a worker in the dev harness. Lane {lane_id}, step spec-1. No push.", "",
                       f"{what}: a `> Milestone: {milestone}` line, tagged behaviours (`area.topic.name` ids with [OK], [GAP], [PARTIAL] or [BROKEN]) and a `## Build order` "
                       "of `#### Step N.M — title` steps with Behaviours, Tests, Depends on and Size. Read the milestone's open issues in the code and the "
-                      "existing specs; change nothing but the spec and its row in docs/contributor_manual/specs/build-order.md (the `Spec` and `Builder format` cells).",
+                      "existing specs; change nothing but the spec.",
                       "When all are committed print on its own line: DONE <short sha of branch head>, then the commits and the tests you ran.", ""])
 
 

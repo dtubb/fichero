@@ -1450,6 +1450,23 @@ pictures.
 The ask to correct lines asks the person to act, so it is a sheet on the window, shown once per hand (#7077); every
 other notice here is a status line in its pane.
 
+## Decisions
+
+- 2026-12-20 owner: The order: Latin first, private Jesuit material included and kept private; then under-resourced languages and scripts, Chinese in vertical lines among them. (moved from the master plan of 2026-11-28, §0.5 (2), #8514)
+- 2026-12-21 owner: For testing, an unchecked reading by a closed model may be the reference where no ground truth exists. Such a score is labelled 'against closed, unchecked', and the reading is never trained on until a person has checked it. (moved from the master plan of 2026-11-28, §0.5 (4), #8514)
+- 2026-12-21 manager (#8290): Remote reading uses the page's existing lines; proposed target: Hebrew end to end falls from about 57 per cent to under 10 on the same pages. (moved from the master plan of 2026-11-28, §0.5 (#8290), #8514)
+- 2026-12-21 owner: Teaching order item 5, Beat Kraken: a scoreboard of every reader on the project's corrected pages; vision-language readers as students; a fine-tune per collection; an ensemble whose low-confidence lines go to a person. Exit: on a collection's held-out corrected lines the best local reader's error is below the stock Kraken reader's by more than the gate's noise band. Widened 2026-12-21 (0.5, #8317): students are Kraken and an open vision-model adapter for each script and hand; the scoreboard is the reader bake-off; a student replaces a reader only when it wins on held-out pages. (moved from the master plan of 2026-11-28, §4.7, #8514)
+- 2026-12-21 owner: Owner 2026-12-20/21 (master plan 0.5): read any hand in any language and script, as data; Latin first, then under-resourced scripts. Engine and CLI first, each item's app half queued behind it. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8317): Read-any-hand item: Reader bake-off: engine (sample, candidates, agreement, check queue, scores to cards). Status 2026-12-21: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8317): Read-any-hand item: Reader bake-off: teach (Kraken and a vision-model LoRA, held-out pages, switch with Undo). Status: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8317): Read-any-hand item: Reader bake-off: the screen. Status: later. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8318): Read-any-hand item: Source model: script, language, direction and line progression stored; origin of each line; one reading order; audit command. Status: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8318): Read-any-hand item: Lossless PAGE, ALTO, hOCR and TEI round trips; import of tagged names as entities. Status: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8316): Read-any-hand item: Views: direction per line, wrong-script flag, ground-truth pass first, uncovered-lines warning; the nightly view harness. Status: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8290): Read-any-hand item: Remote reading uses the page's existing lines. Status: filed. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8314): Read-any-hand item: Reading-path speed. Status: filed; target set from the first measured baseline. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+- 2026-12-21 owner (#8315): Read-any-hand item: Priority lanes. Status: filed; target set from the first measured baseline. (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
+
 ## Open questions for the owner
 
 None open. All were ruled or answered:
@@ -1490,3 +1507,7 @@ None open. All were ruled or answered:
 2. **A taught reader measured on too few held-out pages to switch by itself (fewer than 15).** Recommended: it is
    never switched to by itself; the figure is shown with its range and page count, and the person is offered Use
    This Reader. The alternative, lowering 15, weakens the noise band's rule for everyone.
+
+## Open questions
+
+- Publishing Fichero's comparison by script, which would fill the gap of public leaderboards for handwritten historical text, is the owner's call. (asked 2026-12-21 in the master plan of 2026-11-28, §0.5 (evidence); moved #8514)

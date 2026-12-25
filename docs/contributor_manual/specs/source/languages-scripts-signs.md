@@ -604,10 +604,16 @@ Comparison
 
 To be filled at approval.
 
+## Decisions
+
+- 2026-12-01 owner (#1798): Bilingual text is kept, and tagged. (moved from the master plan of 2026-11-28, §0.1 (Q47), #8514)
+
 ## Open questions
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
+- Step 3.5 (the library's languages, one setting resolved page, then project, then library) is after question 1, still unanswered. (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)
+- Step 0.4 (replace the fixtures that look private or copyrighted) is after question 2, still unanswered. (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)
 
 ## Rulings
 

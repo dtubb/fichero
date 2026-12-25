@@ -15,7 +15,7 @@ dependencies = []
 
 [project.optional-dependencies]
 history = ["duckdb>=1.4"]
-roadmap = ["PyYAML>=6"]  # roadmap.yaml and questions.yaml (fichero_builder/roadmap.py)  # the console's history index (fichero_builder/history.py); everything else stays stdlib-only
+roadmap = ["PyYAML>=6"]  # code-areas.yaml (fichero_builder/roadmap.py)  # the console's history index (fichero_builder/history.py); everything else stays stdlib-only
 
 [project.scripts]
 builder = "fichero_builder.__main__:main"

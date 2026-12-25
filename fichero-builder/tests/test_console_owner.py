@@ -167,9 +167,10 @@ def test_every_milestone_issue_and_step_issue_number_is_a_link_to_the_issue(tmp_
     """builder-console.milestones.issue-links: clicking Milestones, then an issue, changed nothing."""
     from fichero_builder import milestone as ms
     spec_dir = tmp_path / "docs" / "contributor_manual" / "specs"
-    spec_dir.mkdir(parents=True)
-    (spec_dir / "build-order.md").write_text("# Build order\n\n## In order\n\n1. `Alpha` Spec: alpha.md\n")
-    (spec_dir / "alpha.md").write_text("> Milestone: alpha\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    (spec_dir / "x").mkdir(parents=True)
+    (spec_dir / "milestones.txt").write_text("Alpha\n")
+    (spec_dir / "x" / "alpha.md").write_text("> Milestone: Alpha\n")
     gh = tmp_path / "gh"
     gh.write_text("#!/bin/sh\necho '[{\"title\":\"Alpha\",\"open_issues\":1,\"closed_issues\":0}]'\n")
     gh.chmod(0o755)

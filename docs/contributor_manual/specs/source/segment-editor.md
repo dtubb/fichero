@@ -2019,6 +2019,11 @@ the click-around leg is still to be filled at approval):
 | `stale-keeps-your-words` | `representation.create` `expected_counting_id` → 409 (decided 2026-09-28 by the lead as a default) | `test_stale_keeps_your_words.py` (3 tests: stale write writes nothing and names what counts; Keep Mine against the new basis lands; no token = today, a token without a segment refused) + `test_textedit_engine_primitives.py::TestWithoutTheTokenTwoCorrectionsBothLand` |
 | `backspace-joins-in-reading-order` | `segment.merge` | `test_segments_write_actions.py::TestMergeRefusesAcrossRegions` (3 tests: two different regions refused, one region + one no-region refused, same region still merges) |
 
+## Decisions
+
+- 2026-11-28 owner: q.23 Find Words in 1.0 as Beta; characters Alpha; strokes after 1.0? Answer: yes: Find Words Beta, characters Alpha, strokes after 1.0. (moved from the questions list, #8514)
+- 2026-11-28 manager: Spec merge: ui/segment-editor.md into source/segment-editor.md as its Tools chapter, ids kept; segment-actions.md into the crud spec (source/segment-editor-crud.md); segment-representations.md to a pointer. Approved by question 29 (one spec lane, Phases 1 and 2). (moved from the master plan of 2026-11-28, §6, #8514)
+
 ## Open questions
 
 **Answered** (source/source-model.md Rulings 2026-09-19 item 18 + Still open 1 (approved 2026-09-27)): Segments pane approved, built with slice 13. Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in

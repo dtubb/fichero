@@ -795,8 +795,9 @@ def test_milestones_without_a_build_order_go_by_commit_count_and_the_order_is_re
     issues = {**ISSUES, 20: {**ISSUES[20], "state": "closed"}}
     body = rg.build_notes(commits, issues, [], [])
     assert body.index("### sidebar-crud") < body.index("### importer")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt.
     assert rg.milestone_order(
-        "1. `dev-workflows` — x\n2. `importer` — y\n- `no` — z\n"
+        "# a comment\n# parked: no\ndev-workflows\n\nimporter\n"
     ) == ["dev-workflows", "importer"]
 
 

@@ -313,6 +313,12 @@ slice-0 proves the pattern and the creative director approves.
 - **Answered by what is built (2026-10-04):** ALTO and PAGE XML both export today
   (`fichero_server/api/routes/document/page_export.py`; `formats/alto.py`, `formats/pagexml.py`).
 
+## Decisions
+
+- 2026-12-01 owner: segment-representations: slice 0 is approved; it may merge into source-model. (moved from the master plan of 2026-11-28, §0.1 (Q31), #8514)
+- 2026-12-01 manager: source-audit-1 folds segment-representations.md into segments-and-geometry.md, line-editor.md into editable-reader.md, and segment-editor-crud.md into segment-editor.md; segment issues move off source-model to their own milestone. (moved from the master plan of 2026-11-28, §1.0, #8514)
+- undated manager: segment-representations is tier 3, not tier 1: none of its 17 issues adds to the segment store; slice 0 is approved and the milestone may merge into source-model (question 31). (moved from the old build order, §In order, #8514)
+
 ## Open questions for the creative director
 None outstanding; all three are answered (see Rulings).
 - **Answered** (design lead 2026-10-04, applying the spec's own lean): Both, a file payload and a metadata row. Where do representations physically live?

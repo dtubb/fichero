@@ -254,6 +254,10 @@ Built: `vllm_reader` with `ReadStep.engine` against a fake `vllm`; reading at sc
 | Image | y | worker image builds for amd64 in CI, passes the import check, published for `apptainer pull` | `fichero-server/tests/unit/remote_read/test_worker_image.py` |
 | MCP / CLI | y | plan and submit through the generated tools | `fichero-mcp/tests/` |
 
+## Decisions
+
+- 2026-11-02 manager: ACENet is parked: not worked now (lead ruling 2026-11-02). (moved from the old build order, §Parked, #8514)
+
 ## Open questions (for the critique and for ACENET)
 
 The questions sent to ACENET are on the shared page (automation nodes, Globus Compute, large-model GPU
