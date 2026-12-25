@@ -14,17 +14,15 @@ from fichero_server.models import DocType, Document, FileType
 from fichero_server.models.knowledge import EntityType, KnowledgeClaim, KnowledgeEntity
 from fichero_server.workflows.runtime import build_initial_state
 from fichero_server.workflows.tools import extract_svo_only as svo
-from fichero_server.workflows.tools.extract_all import _build_page_claim_instructions
 
 LATIN = "Ego Marcus Tullius testamentum scripsi et filio meo Lucio domum reliqui in Roma."
 ITALIAN = "Io Marco Tullio ho scritto il testamento e ho lasciato la casa a mio figlio Lucio."
 
 
-def test_the_prompt_carries_the_pages_language_and_script():
-    text = _build_page_claim_instructions("Latin", {}, None, source_language="Latin", source_script="Latin script")
-    assert "The page is written in Latin (script: Latin script)." in text
-    assert "never in another language" in text
-    assert "written in" not in _build_page_claim_instructions("Latin", {}, None)
+def test_the_note_carries_the_pages_language_and_script():
+    assert "The page is written in Latin (script: Latin script)." in svo._source_language_note("Latin", "Latin script")
+    assert "never in another language" in svo._source_language_note("Latin", None)
+    assert svo._source_language_note(None, "Latin script") == ""
 
 
 @pytest.mark.parametrize("page,language", [(LATIN, "Latin"), (ITALIAN, "Italian")])
