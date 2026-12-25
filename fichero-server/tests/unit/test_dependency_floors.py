@@ -135,36 +135,22 @@ def test_security_floor_is_declared(list_name, package):
     )
 
 
-def test_mcp_is_capped_below_2_in_both_lists():
-    """mcp 2.0 deleted ``mcp.server.fastmcp``, which fichero-mcp imports.
-
-    Without the ceiling a fresh unbounded install resolves 2.x and the MCP
-    product stops importing entirely. Lifting the cap is a port to
-    ``mcp.server.mcpserver``, not a version bump.
-    """
+def test_mcp_is_floored_at_2_and_capped_below_3_in_both_lists():
+    """fichero-mcp imports ``mcp.server.mcpserver``, which mcp 1.x does not have (#6941)."""
     for list_name, requirements in _shipped_lists().items():
         specifier = _requirement_map(requirements).get("mcp")
         assert specifier is not None, f"mcp missing from {list_name}"
-        assert "<2" in specifier.replace(" ", ""), (
-            f"{list_name} declares mcp{specifier} with no <2 ceiling — mcp 2.x "
-            "removed mcp.server.fastmcp and fichero-mcp fails to import."
+        compact = specifier.replace(" ", "")
+        assert ">=2.3.0" in compact and "<3" in compact, (
+            f"{list_name} declares mcp{specifier}; it needs >=2.3.0,<3 for mcp.server.mcpserver."
         )
 
 
-def test_installed_mcp_still_exposes_fastmcp():
-    """The thing the ceiling protects is actually there at the resolved version.
+def test_installed_mcp_exposes_mcpserver():
+    """The class fichero-mcp builds on is there at the resolved version; asserted, never skipped."""
+    from mcp.server.mcpserver import MCPServer
 
-    Asserted rather than skipped: if this environment's ``mcp`` cannot provide
-    ``FastMCP``, every fichero-mcp tool module is already broken and the run
-    should say so instead of quietly passing.
-    """
-    from mcp.server.fastmcp import FastMCP
-
-    assert callable(FastMCP), (
-        "mcp.server.fastmcp.FastMCP is not usable — the resolved mcp version "
-        "has moved on (2.x renames it to mcp.server.mcpserver.MCPServer) and "
-        "fichero_mcp.{server,full,simple} cannot import."
-    )
+    assert callable(MCPServer), "mcp.server.mcpserver.MCPServer is not usable; fichero_mcp.server cannot import."
     # The client half fichero_server.mcp.manager depends on is separate and
     # survived the 2.0 reshuffle; assert it too so a future cap change cannot
     # break one side unnoticed.
