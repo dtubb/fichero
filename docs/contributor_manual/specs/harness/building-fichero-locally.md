@@ -738,9 +738,9 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   opened in a running tmux server gets the server's environment, not the starter's. Tests
   `fichero-builder/tests/test_lane_role.py::test_a_workers_command_starts_in_a_directory_it_made_with_tmpdir_and_pytest_basetemp_inside_it`,
   `fichero-builder/tests/test_adapters.py::test_the_workers_tmpdir_and_pytest_basetemp_reach_the_session_command_not_the_tmux_servers_environment`.
-  Test file fix 2026-12-24 (#8211): in `test_lane_role.py` the handoff fake's ended session reports its own turns and tokens,
-  since `run.run` skips a reading equal to them; this bullet's tests are unchanged.
   Serves: reliable.
+  Tests: test file fix 2026-12-24 (#8211): in `test_lane_role.py` the handoff fake's ended session reports its own turns
+  and tokens, since `run.run` skips a reading equal to them; this bullet's tests are unchanged.
 - `local.queue.batch.one-step-many-parts` [OK] (#6589; owner 2026-11-24: one landing costs about 10 minutes of checks, a review and a rebase) — `[queue].batch_max`
   (default 4). `builder queue add` with a brief that names one issue, on a lane whose next queued step has fewer than `batch_max` issues,
   appends the brief to that step as a new part instead of making a step: the step's one brief file gains a `## PART <n> (#<issue>)`
