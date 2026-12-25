@@ -47,7 +47,7 @@
     "fichero-server/src/fichero_server/workflows/builder.py": 2830,
     "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2667,
     "fichero-server/src/fichero_server/workflows/tools/catalogue.py": 1653,
-    "fichero-server/src/fichero_server/workflows/tools/extract_all.py": 2781,
+    "fichero-server/src/fichero_server/workflows/tools/extract_all.py": 2780,
     "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3505,
     "fichero-server/src/fichero_server/workflows/tools/llm_base.py": 1552,
     "fichero-server/src/fichero_server/workflows/tools/sources.py": 1622,
