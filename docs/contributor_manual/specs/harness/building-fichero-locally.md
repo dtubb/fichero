@@ -6540,12 +6540,13 @@ Running at once:
   the landed files can reach, by the reach the train already computes. A merge conflict, or a red guard on the merge, still restarts it.
   Built (#8567): a shared file cancels the running run once (`area_trains.rebase`, the train's files kept for `train_rebase.PENDING`);
   `train_rebase.restart_on_tip` then merges the train's steps onto the tip as it is now and runs again with the green rungs the landed
-  files do not reach passed (`reach_of`: Swift rungs read the train's Swift files, Python rungs its Python files, other rungs all its
-  files). A conflict or a red guard on that merge boards the steps again. Journal row `train-restart`. Tests:
+  files do not reach passed (`reach_of`: a Swift rung reads every train file but the Python ones, a Python rung every one but the Swift ones, other rungs all
+  of them, so a shared project file, resource or fixture reaches both). A conflict or a red guard on that merge boards the steps again. Journal row `train-restart`. Tests:
   `fichero-builder/tests/test_train_rebase.py` (reach, restart, conflict, red guard, unreadable files) and
   `fichero-builder/tests/test_train_queue.py::test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_new_tip`.
   The queue's `train_run` calls the restart in place of its return; the harness calls it the same way, so the queue line itself is not run by a test.
-  Spec-change: a landing that touches a step's file keeps the running train: it merges onto the new tip and keeps its green rungs the landing did not reach, rerunning only the rungs the landed files can reach; a merge conflict or a red guard on the merge still restarts it. Ruled by the manager 2026-12-24 (builder-trains train-survives-8567; technical builder spec, no owner decision needed). The ruling's text, as printed in the brief, ends at "an overlappi" and is not reconstructed here.
+  A restart acts only on a run that ended cancelled. Not yet built, for the disjoint case: the kept train does not re-merge onto the new tip mid-run;
+  it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
   Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (Swift, engine,
   builder) may go straight to a build step, so a red in one area does not hold the others; the "Not yet" condition

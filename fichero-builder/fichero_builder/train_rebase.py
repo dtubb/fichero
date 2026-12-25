@@ -8,8 +8,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable, Iterable
 
-SWIFT_RUNGS = ("build", "swift-core", "swift-compile", "swift-tests", "ui", "ui-smoke")  # the rungs that need the app build (train.SWIFT_CHAIN)
-PYTHON_RUNGS = ("guards", "whole-tests", "unit", "security")  # the rungs over the Python tree (train.REUSED_RUNGS)
+from fichero_builder import train
+
 PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
 
 
@@ -41,11 +41,12 @@ def decide(rungs: Iterable[Rung], landed: Iterable[str], *, merge_conflict: bool
 
 
 def reach_of(name: str, train_files: frozenset) -> frozenset:
-    """The files a rung reads: a Swift rung the train's Swift files, a Python rung its Python files, any other rung all of the train's files."""
-    if name in SWIFT_RUNGS:
-        return frozenset(f for f in train_files if f.endswith(".swift"))
-    if name in PYTHON_RUNGS:
-        return frozenset(f for f in train_files if f.endswith(".py"))
+    """The files a rung reads: a Swift rung (train.SWIFT_CHAIN) every train file but the Python ones, a Python rung (train.REUSED_RUNGS) every one
+    but the Swift ones, so a shared project file, resource or fixture reaches both; any other rung all of the train's files."""
+    if name in train.SWIFT_CHAIN:
+        return frozenset(f for f in train_files if not f.endswith(".py"))
+    if name in train.REUSED_RUNGS:
+        return frozenset(f for f in train_files if not f.endswith(".swift"))
     return frozenset(train_files)
 
 
@@ -53,9 +54,9 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
     (`run_again(resume)`). `runners()` -> (merge, guards_ok) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
-    from fichero_builder import journal, train
+    from fichero_builder import journal
     pend = PENDING.pop(tid, None)
-    if pend is None or pend[1] is None:
+    if res.result != "cancelled" or pend is None or pend[1] is None:  # a run that finished keeps its result
         return res
     landed, train_files = pend
     merge, guards_ok = runners()
