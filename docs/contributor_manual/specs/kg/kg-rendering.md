@@ -174,7 +174,7 @@ For the graph find bar, the path chain and the graph List toggle.
 - `kg.render.first-focus-is-a-person` — **[OK]** (#5032, #6774) with nothing chosen, the graph
   opens on the document's most corroborated person, else its most corroborated name of a
   shown kind (`GraphKind.firstFocus`; corroboration count stands for "most connected").
-  Tests: `GraphKindsTests.swift`::firstFocusIsTheMostCorroboratedPersonNotTheFirstEntity.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::firstFocusIsTheMostCorroboratedPersonNotTheFirstEntity.
 - `kg.render.an-object-that-is-not-a-name-stays-in-the-sentence` — **[PARTIAL]** (#5032, #6772, #6773) a
   statement whose object is a phrase ("sold a share of the mine") is still seen from the graph:
   the focus node's card lists its statements, and the count of them is a badge on the node. It

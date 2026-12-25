@@ -209,9 +209,9 @@ final class GraphSimulation {
         }
         var peripheral: [Peripheral] = []
         // The focus is always drawn; a neighbour of a kind the control has off is not (#6774).
-        let shown = response.neighbors.filter {
-            Self.isEntityId($0.id)
-                && GraphKind.shows($0.entityType.flatMap { Components.Schemas.EntityTypeOutput(rawValue: $0) }, in: shownKinds)
+        let shown = response.neighbors.filter { neighbor in
+            let type = neighbor.entityType.flatMap { Components.Schemas.EntityTypeOutput(rawValue: $0) }
+            return Self.isEntityId(neighbor.id) && GraphKind.shows(type, in: shownKinds)
         }
         for neighbor in shown.prefix(maxNeighbors) {
             peripheral.append(Peripheral(

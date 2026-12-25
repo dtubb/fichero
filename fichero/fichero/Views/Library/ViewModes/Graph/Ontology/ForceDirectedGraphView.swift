@@ -71,10 +71,9 @@ struct ForceDirectedGraphView: View {
     private let minScale: CGFloat = 0.4
     private let maxScale: CGFloat = 4.0
     private let neighborLimit = 30
-    @State private var hops: Int = 1
+    @State var hops: Int = 1
     /// The kinds control's choice, remembered across launches (#6774).
-    @AppStorage("ontology.graph.kinds") private var kindsRaw: String?
-    private var shownKinds: Set<GraphKind> { GraphKind.decode(kindsRaw) }
+    @AppStorage("ontology.graph.kinds") var kindsRaw: String?
 
     var body: some View {
         ZStack {
@@ -165,24 +164,6 @@ struct ForceDirectedGraphView: View {
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
-    }
-
-    private var kindsControl: some View {
-        Menu("Kinds") {
-            ForEach(GraphKind.allCases) { kind in
-                Toggle(kind.label, isOn: Binding(
-                    get: { shownKinds.contains(kind) },
-                    set: { on in
-                        var next = shownKinds
-                        if on { next.insert(kind) } else { next.remove(kind) }
-                        kindsRaw = GraphKind.encode(next)
-                    }
-                ))
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .accessibilityLabel("Kinds shown in the graph")
     }
 
     // Small kind→color legend. Compact so it doesn't crowd the canvas
@@ -296,16 +277,6 @@ struct ForceDirectedGraphView: View {
             RoundedRectangle(cornerRadius: 4)
                 .stroke(Color.secondary.opacity(0.3), lineWidth: 0.5)
         )
-    }
-
-    /// Re-fetch the neighborhood whenever the focus entity changes OR
-    /// the upstream entities list changes (i.e. user changed search /
-    /// filter). The neighborhood endpoint is bounded + cached on the
-    /// backend so this is cheap (sub-100ms on warm cache per #990).
-    private var entitiesKey: String {
-        let focus = selectedEntityId ?? GraphKind.firstFocus(among: entities, shown: shownKinds) ?? ""
-        let signature = entities.count
-        return "\(focus):\(signature):\(hops):\(GraphKind.encode(shownKinds))"
     }
 
     // MARK: - Data loading

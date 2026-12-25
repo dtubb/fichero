@@ -51,7 +51,7 @@ struct GraphKindsTests {
         let list = [
             try entity("paris", "location", corroboration: 9),
             try entity("minor", "person", corroboration: 1),
-            try entity("major", "person", corroboration: 5),
+            try entity("major", "person", corroboration: 5)
         ]
         #expect(GraphKind.firstFocus(among: list, shown: GraphKind.defaults) == "major")
     }
@@ -60,7 +60,7 @@ struct GraphKindsTests {
         let list = [
             try entity("battle", "event", corroboration: 9),
             try entity("rome", "location", corroboration: 2),
-            try entity("paris", "location", corroboration: 4),
+            try entity("paris", "location", corroboration: 4)
         ]
         #expect(GraphKind.firstFocus(among: list, shown: GraphKind.defaults) == "paris")
     }
