@@ -1165,6 +1165,14 @@ math, not a mounted pane" lesson.
 - `panes.compare.two-images-plus-inspector` — **[GAP, RULED]** (#4877) the Compare workspace
   should be two columns of images side by side, plus the Inspector as the third element —
   replacing the current composition's reading pane. Not built as ruled.
+Compare shows which reading is best (owner 2026-12-21, #8387; related #8348 three readers, #8342 model cards; DRAFT). Owner: "it's hard to know which is the best hand." Today Compare on a page shows two identical Source Read panes of the same image and one Reader pane with one reading: no reader name, no second reading, no agreement or score.
+
+- `panes.compare.one-column-per-pass` **[GAP]** (#8387) — one column per reading pass on the page, each headed with the reader (model, where it ran, device, date, cost) and line-aligned to the page's lines. Test (to write): test_compare_columns_name_their_readers_8387: two passes on a page give two columns with reader names.
+- `panes.compare.disagreement-and-score` **[GAP]** (#8387) — disagreements are marked per line, with the agreement between passes as a percentage, and CER and WER against a checked pass when one exists. Test (to write): test_checked_pass_gives_cer_per_column_8387.
+- `panes.compare.ranking-and-use-reader` **[GAP]** (#8387, #8373, #8383, #8342) — a ranking for the page and for the folder ("best so far: X, CER n%, on k checked pages") and one click to use that reader for the folder's recipe step. Test (to write): test_folder_ranking_matches_page_scores_and_use_reader_sets_the_step_8387.
+- `panes.compare.pass-picker-one-image` **[GAP]** (#8387) — a pass picker chooses which readings sit side by side, and the image appears once. Test (to write): test_pass_picker_and_single_image_8387.
+- `panes.compare.line-finding-faults-visible` **[GAP]** (#8387) — a line-finding fault seen on the same page (a round stamp taken as lines 37 to 38, small margin pieces as lines 10, 12 and 29, a reading order that jumps diagonally 33 to 37) is visible in the aligned columns, not hidden by them. Test (to write): test_aligned_columns_show_line_finding_faults_8387.
+
 - `panes.builtin.read-unchanged` — **[OK]** the Read workspace (`[ library(docs,table) ·
   reading ] beside preview(image)`, §"The built-in workspaces" table above) is right as built;
   the maintainer confirmed it on screen and ruled it should not be touched. Pinned:
@@ -1812,6 +1820,12 @@ Bug fixes, so they may run first.
 - Tests: ToolbarGroupingTests.swift
 - Depends on: 12.1
 - Size: S
+
+#### Step 12.4 — the Compare workspace shows one column per reading pass, with agreement and a ranking (#8387)
+- Behaviours: `panes.compare.one-column-per-pass`, `panes.compare.disagreement-and-score`, `panes.compare.ranking-and-use-reader`, `panes.compare.pass-picker-one-image`, `panes.compare.line-finding-faults-visible`
+- Tests: test_compare_columns_name_their_readers_8387.py (to write), CompareWorkspaceColumnsTests.swift (to write)
+- Depends on: 8.1
+- Size: M
 
 ## Known bugs to fix (already observed by the creative director)
 
