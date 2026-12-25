@@ -601,6 +601,17 @@ Comparison
 - `source.compare.side-by-side` — **[GAP]** (#4939) two sources can be shown side by side with matching
   characters or signs aligned.
 
+### Language, script and direction are set once and guessed (owner 2026-12-21, #8321, #8350; DRAFT)
+
+- `source.settings.set-once-inherit` **[GAP]** (#8321) — language, script and direction are never set per item by hand: the person sets them once on a folder or the project and every item below inherits; the Info pane says where each value came from (the file, a folder by name, the project, or a guess). Test (to write): test_settings_inherit_and_say_where_8321.
+- `source.settings.guess-and-say-so` **[GAP]** (#8321) — Fichero guesses what is missing: script and direction from the image (a cheap script-ID pass at import or on first view), language from the text once a reading exists. A guess is a suggestion the person accepts once for the whole folder, never applied silently. Test (to write): test_guess_is_a_suggestion_accepted_per_folder_8321.
+- `source.settings.guess-never-overrides` **[GAP]** (#8321) — a guess never replaces a value the file, the folder or the person stated. The script-derived direction can be wrong for a script whose pages run another way (#8339); the person's value wins. Test (to write): test_guess_never_overrides_stated_value_8321.
+- `source.settings.original-location-shown` **[GAP]** (#8321) — Source Folder and Source Path show the original location the person chose, or nothing; never the temporary copy path of a drag-in. Test (to write): test_info_pane_never_shows_a_temporary_import_path_8321.
+- `source.settings.picker-one-search-field` **[GAP]** (#8350) — the Language control is one single-line, full-width search field: as the person types it lists the languages already used in this project and this folder first, then the full list (ISO 639-3 and Glottolog, found by English name, own name from CLDR, or code). Choosing sets the value at once: no Set button, no colour well or other stray control. Test (to write): test_language_picker_lists_used_languages_first_and_finds_glottolog_8350, and a snapshot of the Language group at the Inspector's narrowest width.
+- `source.settings.picker-script-direction` **[GAP]** (#8350) — Script (ISO 15924, scripts already used first) and Direction use the same picker. Test (to write): test_script_and_direction_use_the_same_picker_8350.
+- `source.settings.picker-scope` **[GAP]** (#8350) — the picker writes to the item, or to the folder or project when the person chooses "for the whole folder" (the #8321 line above). Test (to write): test_picker_writes_to_the_chosen_scope_8350.
+- `source.settings.picker-inherit-first` **[GAP]** (#8350) — the picker's first choice is Inherit, worded with what it would inherit and from where ("Inherit (from folder Yi: Yi)", "from project: Spanish", "not set above"); choosing it clears the item's own value. Same for Script and Direction. Test (to write): test_inherit_choice_names_source_and_clears_own_value_8350.
+
 ## Test matrix
 
 To be filled at approval.

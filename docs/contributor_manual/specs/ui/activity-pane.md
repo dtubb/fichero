@@ -2342,6 +2342,8 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   mirror, so it is more than a column), cost for priced runs,
   the provider of a job row (only its model is recorded), and job rows whose subject is not a document
   id (a page read from a file with no document names the file).
+- `activity.document.outcome-per-entry` **[GAP]** (#8349) — each entry of "What has been run" shows its outcome: done; failed, with the one-line reason and a way to open the run in Activity; stopped or paused; running. A failed run never reads as done, and "No reading yet" stays true for a page whose runs all failed. Counts ("3 runs") separate done from failed. Owner report 2026-12-21: every Transcribe run on a page had failed (#8348, a model not installed) yet all were listed as having run. Test (to write): test_run_history_shows_each_outcome_and_failed_runs_leave_reading_state_8349: a page with one done and two failed runs shows three entries with the right outcome and reason, and the page's reading state is unchanged.
+
 - `activity.window.measures` — **[PARTIAL]** (#5415) the measures that matter, per run, step and
   page, rolled up the tree, are the table's main columns: **time to run, cost, greenhouse gas, images
   run and steps run**. Built in the engine: each node of `GET /api/activity/jobs/{id}` has `seconds`,

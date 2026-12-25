@@ -614,6 +614,52 @@ they were closed unbuilt: #1157 (an agent that searches configured archives, wit
 #4043 (an agent-driven visible browser), #4044 (an activity area for agents). To file: "Research agent: search
 libraries and archives online", on milestone `research-agent`.
 
+## The project agent: one agent that runs a project to a good result (#8500; DRAFT until the owner rules)
+
+The owner's request of 2026-12-23 (paraphrased, #8500): the way the builder and its manager work (a task list, a loop that runs steps, checks results, asks only real questions, keeps going and reports what changed like commits) is what Fichero's users need for their own projects. A **project agent** runs a project to a good result (readings done and reviewed, the project organised, models trained per step, names and statements extracted) with Fichero's own tools and recipes (this Mac, the cloud, Hugging Face Jobs, HPC), not chat alone. It works on any project, any kind of document and any language. Read from `origin/integration` with `git grep`; nothing was run. This section extends the research agent's grant, audit and sandbox lines (K, L above: `research.mcp.*`, `research.sandbox.*`), the recipe run (`source/recipes-run.md`), Activity and run history (`ui/activity-pane.md`) and the spend caps (`llm/spend.py`, `recipes/cloud_cap.py`); it does not copy them. A research folder is one kind of project the agent can work.
+
+**Exists.** The in-app chat loops over the engine's tools (`actions/chat_tools.py` `chat_agent_tools`, `api/routes/system/chat.py`); one MCP server, `fichero-mcp`, exposes about 240 generated tools including recipes assemble and Activity recipes (`fichero-mcp/src/fichero_mcp/openapi_tools_generated.py`); every project has a spend cap and a daily cap (`llm/spend.py` `CAP_KEY`, `DAILY_CAP_KEY`); a capped recipe run resumes (`runner.resume_capped_runs`); the Keychain holds secrets (`security/keychain.py`); Activity lists recipe runs with their steps (`workflows/activity_recipes.py`). No project task list, no project history and no per-project agent workspace exist.
+
+### 1. One agent, two doors
+
+- `agent.doors.one-tool-list` [PARTIAL] (#8500) — the in-app chat and an outside MCP client (Claude Code, Codex, another) are served one tool list built from one source, grouped as: recipes (start, status, redo a step, stop), readings (compare, accept), training per step, names and statements, Hugging Face Jobs and HPC runs, search, organise. Today the chat builds its list in `chat_agent_tools` and the MCP server from the OpenAPI file, so the two can differ. Test (to write, under tests/unit): test_agent_tool_list_is_the_mcp_list_8500 fails when a tool is in one door and not the other, unless the grant withholds it.
+- `agent.doors.mcp-is-documented` [GAP] (#8500) — the MCP door has a contributor and user page: how to start `fichero-mcp`, how a grant's token is made (`research.mcp.grant-per-folder`), the tool groups above and one worked run (start a recipe, read its status, accept a reading). Test (to write, under tests/unit): test_mcp_page_lists_every_tool_group_8500.
+- `agent.doors.same-permissions-both-doors` [GAP] (#8500) — a call is allowed or refused by the one workspace grant (section 2) whichever door it came through; the refusal names the rule. Test (to write, under tests/unit): test_both_doors_same_refusals_8500.
+
+### 2. The workspace: scoped permissions, audited, secrets in the Keychain
+
+- `agent.workspace.per-project-grant` [GAP] (#8500, #6992) — an agent works inside a per-project workspace set by a grant that names which libraries, the spend cap for the agent's own work, whether cloud is allowed, which providers, which compute places (this Mac, Hugging Face Jobs, HPC) and an expiry; with no grant it is served nothing. This generalises `research.mcp.grant-per-folder` from a research folder to any project. Test (to write, under tests/unit): test_workspace_grant_scopes_every_call_8500.
+- `agent.workspace.no-access-outside` [GAP] (#8500) — a call that reaches a library, provider or place outside the grant is refused with the rule's name and writes nothing. Test (to write, under tests/unit): test_workspace_refuses_outside_8500.
+- `agent.workspace.cap-is-the-projects-own` [PARTIAL] (#8500) — the agent spends through the same `llm/spend` reserve as a person, so the project's monthly and daily caps (`CAP_KEY`, `DAILY_CAP_KEY`) and the grant's own cap all apply and the lowest wins; a refusal offers the fixes of `recipes/cloud_cap.py` to the person, never to the agent. Test (to write, under tests/unit): test_agent_spend_obeys_every_cap_8500.
+- `agent.workspace.secrets-stay-in-the-keychain` [PARTIAL] (#8500) — a token or key is read from the Keychain by the engine on a call; no tool result, task, history entry or audit row holds one. Test (to write, under tests/unit): test_no_secret_in_agent_output_8500 (a marker secret appears nowhere).
+- `agent.workspace.every-action-audited` [PARTIAL] (#8500, #4161) — every write is an audit row (account, client name, grant, task) and every refusal a row with its rule, as `research.mcp.audit-log` says, for any project and either door. Test (to write, under tests/unit): test_agent_actions_audited_8500.
+
+### 3. The task manager and the loop
+
+- `agent.tasks.a-visible-plan` [GAP] (#8500) — each project has a plan of tasks the person can read (for example: read these folders, review the disagreements, train the reader for this hand, extract names). A task has an id, a one-line title, the recipe or tool that does it, its inputs (folders, pages, a step), and one state. The agent proposes the plan; the person can edit, reorder, remove or add a task. This reuses the Plan table of `research.plan.five-views-one-table` and the recipe's steps; it adds no second step list. Test (to write, under tests/unit): test_task_plan_is_visible_and_editable_8500.
+- `agent.tasks.five-states` [GAP] (#8500) — a task is exactly one of queued, running, waiting on you, done, failed; a change of state is stored with its time. Test (to write, under tests/unit): test_task_states_8500.
+- `agent.loop.runs-the-plan` [GAP] (#8500) — a loop takes the next queued task whose inputs are ready, starts it through the recipe or tool (one idempotent start, `step.shared.idempotent-start` in `source/steps/shared-mechanisms.md`), checks the result against the task's check (for example every page has a reading and the unsure lines are counted), and goes on. It keeps going without the chat open. Test (to write, under tests/unit): test_loop_runs_tasks_in_order_8500.
+- `agent.loop.caps` [GAP] (#8500) — the loop stops by itself at the first of: the grant's spend cap, the project's caps, a step count, a time limit and the person's Stop; it says which. Test (to write, under tests/unit): test_loop_stops_at_a_cap_8500.
+- `agent.loop.retries-resume` [PARTIAL] (#8500) — a failed or interrupted task is retried a bounded number of times and continues from the pages done (`step.shared.step-result`), never from page one; a capped recipe run already resumes (`runner.resume_capped_runs`). Test (to write, under tests/unit): test_retry_resumes_not_restarts_8500.
+- `agent.loop.questions-are-batched` [GAP] (#8500) — a decision only the person can make (a reading to accept, a cap to raise, a cloud model to allow) puts its task in waiting on you and joins one batch of questions; the loop carries on with other tasks and asks the batch once, never one question at a time and never silently stalled. Test (to write, under tests/unit): test_questions_batched_never_stall_8500.
+- `agent.loop.survives-a-quit` [GAP] (#8500) — after a quit or crash the plan, task states and the batch of questions are as they were and the loop goes on from the next task. Test (to write, under tests/unit): test_plan_survives_restart_8500.
+
+### 4. What changed: the project history
+
+- `agent.history.one-entry-per-task-outcome` [GAP] (#8500) — each finished task writes one entry, a sentence like a commit message in the person's language ("Read 75 pages of General Cuentas: 2 readers + review, 12 lines need you, $1.80"), built from the task's real counts and cost, never from the model's own claim. Test (to write, under tests/unit): test_history_entry_from_counts_8500.
+- `agent.history.links-to-evidence` [GAP] (#8500) — an entry links to its run in Activity, the readings or the review it made, and the audit rows. Test (to write, under tests/unit): test_history_entry_links_8500.
+- `agent.history.undoable` [GAP] (#8500) — an entry has Undo where the task's writes can be reversed (readings accepted, names or statements landed), through the landing's undo set (`research.console.step-states-and-landing`); an entry that cannot be undone says why. Test (to write, under tests/unit): test_history_undo_8500.
+- `agent.history.is-the-record` [GAP] (#8500) — the history, not the chat, is the project's record: the chat can be cleared and the history stays; both doors write to the same history. Test (to write, under tests/unit): test_history_survives_chat_clear_8500.
+
+### 5. Notifications
+
+- `agent.notify.real-decisions-only` [GAP] (#8500) — a notification is posted once per batch of questions and once when the plan is done or stopped by a cap or a failure; progress and ordinary task outcomes are history entries and never notifications. It reuses the Questions list and system notification of `research.console.questions-notify`. Test (to write, under tests/unit): test_notifications_only_for_decisions_8500.
+
+### 6. Reuse and what comes first
+
+- `agent.reuse.no-second-engine` [GAP] (#8500) — the agent starts work only through recipes, cards, workflows and tools that exist; it adds no runner, price path, cap, activity list or reading store. Test (to write, under tests/unit): test_agent_uses_the_existing_runners_8500 (the loop's calls all go through the recipe start route).
+- `agent.build.order` [GAP] (#8500) — after an independent review of this section (Opus or Fable), the order is: the one tool list (`agent.doors.*`), the workspace grant and audit, the task states and loop, the history, then notifications; each part gets test-to-spec steps.
+
 ## Build order
 
 Smallest first, engine before the app. Every step is 25 files or fewer. A step that rides a step of `ui/research.md`
