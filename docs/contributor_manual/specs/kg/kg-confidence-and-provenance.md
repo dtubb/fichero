@@ -784,7 +784,7 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   Job and cluster places. *Test:* fichero-server/tests/unit/knowledge/test_spacy_names_trainer.py (a twelve-page fixture set
   trains on CPU in the test, the pipeline loads from the store by its pin, its card holds set, base and scores; a
   small set is refused in words).
-- `kg.teach.extractor-lora-on-this-mac` — **[GAP]** (#5240, #6385; → #6795 "A small language model taught to find
+- `kg.teach.extractor-lora-on-this-mac` — **[PARTIAL]** (#5240, #6385; → #6795 "A small language model taught to find
   names and statements: LoRA with mlx-lm on this Mac, the same set as a PEFT job elsewhere") engine. A small open
   language model is taught to answer the names prompt (and, from the statements set, the statements prompt) by an
   adapter: on an Apple-silicon Mac with MLX's trainer as a job in the local lane, on Hugging Face Jobs or a cluster
@@ -793,9 +793,17 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `kg.statements.grounded`) before they are scored. The adapter lands as a model the step can choose, merged and
   converted as the vision student is (`training/mlx_landing.py`, `compute.tune.convert-for-mlx`). It is offered when
   the tagger's score on the held-out pages is below the teacher's by more than the bar, never by default: it is the
-  costlier student. *Test (to write):* test_extractor_lora_set_and_landing.py (a recording stand-in for the trainer:
-  the chat lines it is given match the set; the adapter it returns lands with a card; an answer naming a string not
-  on the page is dropped before scoring).
+  costlier student.
+ *Built:* `training/extractor_lora_local.py` (kind `train-extractor-on-this-mac`, model `mlx-lm:train`, `Gentle`
+  polled while `mlx_lm.lora` runs as a child under the MLX runtime's Python, which exists only outside the app): writes the set and its chat lines, hands
+  `train.jsonl` and `valid.jsonl` to the trainer, lands the adapter under `extractor-lora/<name>` in the model store
+  with `card.json` (set sha, base, seed, chat line counts, settings); `start` refuses fewer than 30 training pages or
+  no validation page holding a name; `ground_answer` places a model's answer on its page and returns the strings the
+  page does not write, which `score_names` takes as `not_on_page`. *Not built:* running inside the app (in the bundled app the MLX runtime refuses a separate Python, so the job fails at training there; `convert_for_mlx`'s in-process path is not followed); an action or route that starts it;
+  merging and converting the adapter as the vision student is; the statements prompt; the offer by the tagger's
+  held-out gap; the Hugging Face Job and cluster places; the memory read before it starts; resuming a stopped run.
+  *Test:* fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py (the trainer is given lines that
+  match the set; the adapter lands with a card; a name not on the page is dropped and counted; a refusal in words).
 - `kg.teach.statements-set-and-scorer` — **[PARTIAL]** (#5545, #5637, #6386) engine. The statements set is the claims a
   person curated on pages marked checked for statements, each as subject, verb and object with their spans and the
   entities they resolve to; rejected claims are kept as counted wrong answers. A predicted statement is right when its
@@ -1030,7 +1038,7 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 
 #### Step 8.7 — a small language model taught by an adapter, here and elsewhere; the card for publishing (#6795, #5240, #5971)
 - Behaviours: `kg.teach.extractor-lora-on-this-mac`, `kg.teach.runs-anywhere-and-is-published`
-- Tests: fichero-server/tests/unit/training/test_vision_lora_trainer.py, test_extractor_lora_set_and_landing.py (not yet written), test_names_model_card_for_publishing.py (not yet written)
+- Tests: fichero-server/tests/unit/training/test_vision_lora_trainer.py, fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py, test_names_model_card_for_publishing.py (not yet written)
 - Depends on: 8.4, 8.5
 - Size: M
 
