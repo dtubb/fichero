@@ -5114,9 +5114,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
     if heartbeat and threading.current_thread() is threading.main_thread():  # #8562: the stop is the loop's, whatever [train] says
         def stop_loop(_sig, _frame):  # local.loop.stop-starts-nothing: nothing new starts; the work in flight ends, at most 600 s
             train.INTERRUPT.set()  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
-            threading.Thread(target=lambda: journal.append("loop", state="stopping", detail=f"SIGTERM: starts nothing new; waits for {', '.join(loop_stop.in_flight((TRAIN_THREAD[0], SECOND.get('thread'), HOSTED.get('thread')), chains)) or 'nothing in flight'}"), daemon=True).start()  # a thread: the handler may have interrupted a journal write
-            for _ in range(3000):
-                loop_stop.in_flight((TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")), chains) and time.sleep(0.2)  # at most 600 s, in 0.2 s steps
+            trains = lambda: (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread"))  # read afresh: a train may end while we wait
+            # writes the `stopping` row, then waits at most 600 s for what is in flight
+            loop_stop.wait(trains, chains)
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_loop)
     tick_at = 0.0

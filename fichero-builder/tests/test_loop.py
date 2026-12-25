@@ -3862,3 +3862,5 @@ def test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when
     assert signalled, "the check ran and sent the signal"
     assert calls == ["1.1"], "after SIGTERM no check starts: the second step's check never ran"
     assert fake.sent == [] and fake.starts == [("m1", "1.1", 1)], "after SIGTERM no step is sent and no session starts"
+    rows = [r for r in journal.read() if r.get("event") == "loop" and r.get("state") == "stopping"]
+    assert len(rows) == 1 and "check" in rows[0]["detail"], "one stopping row naming the check in flight"
