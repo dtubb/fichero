@@ -147,6 +147,15 @@ def _spacy_page_claims(text: str, model: str) -> list[dict[str, Any]]:
              "epistemic_status": "", "claim_type": "", "date": "", "place": ""} for t in kept]
 
 
+def _source_language_note(language: str | None, script: str | None) -> str:
+    """What the source model says the page is written in, for the claims prompt: the verbatim spans stay in it
+    (`kg.statement.source-language`)."""
+    if not language:
+        return ""
+    return (f"The page is written in {language}" + (f" (script: {script})" if script else "")
+            + ". Write the verb and the object in that language and script, as the page has them; never in another language.")
+
+
 def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dict]:
     """The dates-pass rows whose date is WRITTEN on the page (#8456, `kg.dates.date-rows-grounded`): its year is among
     the page's four-digit numbers, or its words as written are on the page (a yearless heading whose year the volume
@@ -448,9 +457,9 @@ async def extract_svo_only(
                     for section_key, entities in page_entities.items()
                     if section_key in requested_sections
                 },
-                document_context or None,
-                source_language=resolution.language if resolution.is_known else None,
-                source_script=resolve_script(document=document, text=record["text"] or "").language,
+                " ".join(filter(None, [document_context, _source_language_note(
+                    resolution.language if resolution.is_known else None,
+                    resolve_script(document=document, text=record["text"] or "").language)])) or None,
             )
             if parser:
                 # On a worker thread: the parse waits for the spaCy turn (`runtime.spacy.never-blocks`).
