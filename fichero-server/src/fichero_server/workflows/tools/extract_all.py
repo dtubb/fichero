@@ -339,6 +339,7 @@ class _SVOClaim(BaseModel):
     subject: str
     verb: str = Field(description="Specific predicate verb phrase.")
     object: str = Field(description="Specific object or complement.")
+    relation: str = Field(default="", description="Exactly one relation label from the list in the instructions.")
     verb_en: str = Field(
         default="",
         description=(
@@ -1661,11 +1662,9 @@ def _build_entity_items_for_section(
             "alternative_spellings": getattr(entity, "aliases", []),
             "verb": c.get("verb", ""),
             "object": c.get("object", ""),
-            "verb_en": c.get("verb_en", ""),
-            "object_en": c.get("object_en", ""),
+            "verb_en": c.get("verb_en", ""), "object_en": c.get("object_en", ""), "relation": c.get("relation", ""),
             "source_text": c.get("source_text", ""),
-            "date_normalized": c.get("date_normalized", ""),
-            "claim_location": c.get("claim_location", ""),
+            "date_normalized": c.get("date_normalized", ""), "claim_location": c.get("claim_location", ""),
         }
         for c in claims
     ]

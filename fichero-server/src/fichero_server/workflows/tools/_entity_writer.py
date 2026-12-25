@@ -2371,8 +2371,8 @@ def save_claim(
     # write time. Unknown verbs → None (honest absence over guessed mapping); new
     # vocabulary in kg/_common.py reaches
     # every writer for free.
-    from fichero_server.knowledge._common import canonical_verb as _canonical_verb
-    pred_canonical = _canonical_verb(sv)
+    from fichero_server.knowledge.relations import relation_of as _canonical_verb
+    pred_canonical = _canonical_verb(sv, meta.get("relation"))
 
     incoming_svo_subject = svo_subject if svo_subject is not None else sc
     from fichero_server.knowledge.svo_quality import raise_if_date_subject

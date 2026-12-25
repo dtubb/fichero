@@ -251,6 +251,17 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   on the page (a translation) is not stored and is recorded with its reason, per page, in the run's summary
   (`dropped_subjects`). *Not built:* the relation vocabulary (#8579) and the translation field's
   "machine, from <language>" label. *Test:* `fichero-server/tests/unit/workflows/test_kg_language_8584.py`.
+- `kg.statement.relation-and-object-are-not-span-fragments` — **[PARTIAL]** (#8579) a statement has a relation from a
+  closed vocabulary (paid, delivered, signed, owns, ...) in `predicate_canonical`, kept next to the page's words
+  (`predicate_verb`); the object is a noun phrase that does not repeat the relation. *Built:*
+  `knowledge/relations.py` (the vocabulary as data, the surface forms, `relation_rejection`); the claims prompt
+  asks for one `relation` label from it; a statement whose verb is a span of more than four words, ends in a
+  function word, is repeated in its object, or has no vocabulary relation is not written and is recorded with its
+  reason in the run's summary (`dropped_subjects`); `predicate_canonical` is filled from the relation. The parser
+  tier is exempt from the vocabulary rule. *Not built:* a relation proposed for review, a "statement-less note"
+  store (the drop is recorded, not noted), and the removal of `trim_predicate`'s overflow into the object (its
+  tests pin it; the model path now rejects before it). *Test:*
+  `fichero-server/tests/unit/workflows/test_kg_relation_b.py`.
 - `kg.statements.grounded` — **[OK]** the verb and object are spans on the page, the object
   at most 25 words, a place or date is kept only when the page states it
   (`svo_quality.claim_rejection`, `ungrounded_span`, `_date_is_on_the_page`). *Test:*
