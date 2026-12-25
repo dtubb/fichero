@@ -47,7 +47,7 @@ def test_balinese_has_a_font_entry():
 def test_a_font_is_the_noto_family_never_the_iso_names_bracketed_aliases():
     expected = {"Beng": "Noto Sans Bengali", "Deva": "Noto Sans Devanagari", "Geor": "Noto Sans Georgian",
                 "Mymr": "Noto Sans Myanmar", "Orya": "Noto Sans Oriya", "Ethi": "Noto Sans Ethiopic",
-                "Hrkt": "Noto Sans JP", "Cprt": "Noto Sans Cypriot", "Latf": "Noto Sans"}
+                "Hrkt": "Noto Sans JP", "Cprt": "Noto Sans Cypriot", "Geok": "Noto Sans Georgian"}
     fonts = script_map._fonts()
     assert {code: fonts[code][0] for code in expected} == expected
     for line in names.SCRIPTS_FILE.read_text(encoding="utf-8").splitlines():
