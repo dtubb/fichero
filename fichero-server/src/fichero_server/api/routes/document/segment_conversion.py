@@ -285,15 +285,12 @@ def live_rows_in_order(db: Any, pass_id: str) -> list[Segment]:
     the translation of the app's box positions into rows. Two orderings would
     mean the app moving box 3 and the engine moving a different one.
     """
-    # The sort key lives beside the seam that reads it. Imported, never
-    # copied: a second copy of this rule is exactly how the app's positions
-    # and the engine's rows would drift apart.
-    # TODO(#4924 step 5): move `_segment_row_sort_key` down to
-    # `models/segments.py`, beside `Segment`, and import it from there.
-    from fichero_server.api.routes.document.segments import _segment_row_sort_key
+    # Box order, the key the segments route serves (`page_segments`, #8185). Imported, never copied: a
+    # second copy of this rule is exactly how the app's positions and the engine's rows would drift apart.
+    from fichero_server.api.routes.document.segment_readings import segment_order_key
 
     rows = [row for row in db.query(Segment, pass_id=pass_id) if row.deleted_at is None]
-    rows.sort(key=_segment_row_sort_key)
+    rows.sort(key=segment_order_key)
     return rows
 
 

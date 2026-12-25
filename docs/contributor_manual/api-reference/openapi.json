@@ -100713,6 +100713,11 @@
             "type": "integer",
             "nullable": true,
             "title": "Rank"
+          },
+          "conversion_problem": {
+            "type": "string",
+            "nullable": true,
+            "title": "Conversion Problem"
           }
         },
         "type": "object",
