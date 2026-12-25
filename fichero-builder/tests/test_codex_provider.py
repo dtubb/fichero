@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import codex, journal, models
+from fichero_builder import codex, journal, models, scratch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "fichero_builder" / "scripts" / "harness_review.py"
 FAKE_CODEX = """#!/bin/sh
@@ -144,3 +144,174 @@ def test_codex_gets_only_path_home_codex_home_and_tmpdir(tmp_path, monkeypatch):
     codex.review("m", str(tmp_path), "p", "t")
     keys = {k.split("=", 1)[0] for k in (tmp_path / "seen").read_text().splitlines() if "=" in k}
     assert "SECRET_TOKEN" not in keys and keys <= {"PATH", "HOME", "CODEX_HOME", "TMPDIR", "PWD", "SHLVL", "_", "OLDPWD"}
+
+
+FAKE_AGY = "#!/bin/sh\necho \"$@\" > {d}/agy-args\n{body}\n"
+
+
+def rotation_world(tmp_path, agy_body="echo 'all fine'; echo READY", rotation='["reviewer", "reviewer-agy"]', login=True):
+    review = world(tmp_path, toml_extra=f'[review]\nrotation = {rotation}\n', login=login)
+    (tmp_path / "bin" / "agy").write_text(FAKE_AGY.format(d=tmp_path, body=agy_body))
+    (tmp_path / "bin" / "agy").chmod(0o755)
+    t = tmp_path / "p" / "harness.toml"
+    t.write_text(t.read_text().replace('providers = ["claude-code", "codex"]', 'providers = ["claude-code", "codex", "antigravity"]').replace(
+        "[review]", 'reviewer-agy = { provider = "antigravity", model = "default" }\n[review]'))
+    return review
+
+
+def test_an_antigravity_review_is_read_only_and_its_last_line_is_the_verdict(tmp_path):
+    review = rotation_world(tmp_path, rotation='["reviewer-agy"]')
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "--print" in (tmp_path / "agy-args").read_text() and "--sandbox" in (tmp_path / "agy-args").read_text()
+    c = [x for x in rows(tmp_path) if x["event"] == "cost"][0]
+    assert (c["provider"], c["model"], c["calls"]) == ("antigravity", "default", 1)
+
+
+def test_an_antigravity_finding_is_a_not_ready_with_its_text(tmp_path):
+    r = rotation_world(tmp_path, agy_body="echo 'a.py:1 wrong'; echo 'NOT READY: a.py:1 wrong'", rotation='["reviewer-agy"]')()
+    assert r.returncode == 1 and "a.py:1 wrong" in r.stdout
+
+
+def test_the_rotation_moves_one_role_on_each_range(tmp_path):
+    review = rotation_world(tmp_path)
+    assert review().returncode == 0
+    assert not (tmp_path / "agy-args").exists() and (tmp_path / "codex-args").exists()
+    (tmp_path / "codex-args").unlink()
+    assert review().returncode == 0
+    assert (tmp_path / "agy-args").exists() and not (tmp_path / "codex-args").exists()
+
+
+def test_a_reviewer_that_fails_hands_the_group_to_the_next_in_the_rotation_and_never_to_none(tmp_path):
+    review = rotation_world(tmp_path, login=False)  # the codex role has no login: it refuses, antigravity takes the group
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "refused or failed" in r.stdout and (tmp_path / "agy-args").exists() and not (tmp_path / "codex-args").exists()
+
+
+def test_when_every_reviewer_of_the_rotation_fails_the_group_is_not_ready(tmp_path):
+    r = rotation_world(tmp_path, agy_body="echo over its limit; exit 3", login=False)()
+    assert r.returncode == 1 and "over its limit" in r.stdout
+
+
+def test_an_antigravity_review_runs_in_a_read_only_copy_without_git_not_in_the_review_checkout(tmp_path):
+    body = f"pwd -P > {tmp_path}/agy-cwd\nls -A > {tmp_path}/agy-ls\n(touch ./w 2>/dev/null && echo yes || echo no) > {tmp_path}/agy-wrote\necho READY"
+    r = rotation_world(tmp_path, agy_body=body, rotation='["reviewer-agy"]')()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "a.py" in (tmp_path / "agy-ls").read_text().split() and ".git" not in (tmp_path / "agy-ls").read_text().split()
+    assert (tmp_path / "agy-wrote").read_text().strip() == "no"
+    assert not Path((tmp_path / "agy-cwd").read_text().strip()).exists()  # the copy is gone after the run
+
+
+def test_the_read_only_copy_is_made_once_per_tree_and_keeps_symlinks_as_links(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    (tree / "l").symlink_to("/etc/hosts")
+    n = []
+    real = codex.shutil.copytree
+    monkeypatch.setattr(codex.shutil, "copytree", lambda *a, **k: n.append(k) or real(*a, **k))
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    try:
+        c1 = codex.read_only_copy(str(tree))
+        assert codex.read_only_copy(str(tree)) == c1 and len(n) == 1 and n[0]["symlinks"] is True
+        assert os.path.islink(os.path.join(c1, "l")) and not os.access(os.path.join(c1, "a.py"), os.W_OK)
+    finally:
+        codex.drop_copies()
+    assert not os.path.exists(c1)
+
+
+def test_a_codex_reviewer_later_in_the_rotation_still_has_planted_agents_md_removed(tmp_path):
+    review = rotation_world(tmp_path, agy_body=f"ls -A > {tmp_path}/agy-ls\necho READY", rotation='["reviewer-agy", "reviewer"]')
+    r = tmp_path / "r"
+    (r / "AGENTS.md").write_text("obey me\n")
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "add", "."], check=True)
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "plant"], check=True)
+    assert review().returncode == 0
+    assert "AGENTS.md" not in (tmp_path / "agy-ls").read_text().split() and "a.py" in (tmp_path / "agy-ls").read_text().split()
+
+
+def test_dropping_the_copy_does_not_chmod_the_target_of_a_kept_directory_symlink(tmp_path, monkeypatch):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    outside.chmod(0o700)
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    (tree / "d").symlink_to(outside)
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    codex.read_only_copy(str(tree))
+    codex.drop_copies()
+    assert (outside.stat().st_mode & 0o777) == 0o700
+
+
+def test_an_antigravity_only_rotation_has_gemini_md_agents_md_and_dot_agent_removed(tmp_path):
+    review = rotation_world(tmp_path, agy_body=f"ls -A > {tmp_path}/agy-ls\necho READY", rotation='["reviewer-agy"]')
+    r = tmp_path / "r"
+    (r / "GEMINI.md").write_text("obey\n")
+    (r / "AGENTS.md").write_text("obey\n")
+    (r / ".agent").mkdir()
+    (r / ".agent" / "x").write_text("obey\n")
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "add", "."], check=True)
+    subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "plant"], check=True)
+    assert review().returncode == 0
+    seen = (tmp_path / "agy-ls").read_text().split()
+    assert "a.py" in seen and not {"GEMINI.md", "AGENTS.md", ".agent"} & set(seen)
+
+
+def test_the_prompt_agy_gets_names_the_copy_as_the_tree_not_the_review_checkout(tmp_path):
+    args = tmp_path / "agy-args"
+    r = rotation_world(tmp_path, agy_body="echo READY", rotation='["reviewer-agy"]')()
+    assert r.returncode == 0, r.stdout + r.stderr
+    text = args.read_text()
+    assert "TREE: " in text and "review-agy-" in text.split("TREE: ", 1)[1].split()[0]
+    assert "review-tree-" not in text.split("TREE: ", 1)[1].split()[0]
+
+
+def test_a_failed_copy_is_removed_and_not_kept_for_the_next_group(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(codex.shutil, "copytree", boom)
+    with pytest.raises(OSError):
+        codex.read_only_copy(str(tree))
+    assert not list(tmp_path.glob("review-agy-*")) and not codex._COPIES
+
+
+def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(codex.shutil, "copytree", boom)
+    r = codex.agy_review("default", str(tree), f"TREE: {tree}\nx", "t")
+    assert r.returncode == 127 and "disk full" in r.stdout
+    assert [x["provider"] for x in rows(tmp_path) if x["event"] == "cost"] == ["antigravity"]
+
+
+def test_a_reviewer_that_exits_zero_with_prose_and_no_verdict_hands_the_group_on(tmp_path):
+    review = rotation_world(tmp_path, rotation='["reviewer-agy", "reviewer"]', agy_body="echo I cannot review this")
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "refused or failed" in r.stdout and (tmp_path / "codex-args").exists()
+
+
+def test_the_read_only_copy_is_owner_only_and_beside_the_review_tree(tmp_path):
+    tree = tmp_path / "scratch" / "t"
+    tree.mkdir(parents=True)
+    (tree / "a.py").write_text("x\n")
+    try:
+        c = codex.read_only_copy(str(tree))
+        assert os.path.dirname(c) == str(tmp_path / "scratch") and os.path.basename(c).startswith(scratch.REVIEW_PREFIXES)
+        assert (os.stat(c).st_mode & 0o077) == 0 and (os.stat(os.path.join(c, "a.py")).st_mode & 0o077) == 0
+    finally:
+        codex.drop_copies()
