@@ -82,7 +82,7 @@ def test_a_red_guard_on_the_merge_restarts_the_train_and_runs_nothing():
     res, out = Res(), []
     runners, _calls = _runners(guards=False)
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
-    assert out == [] and "red" in res.why
+    assert out == [] and "not green" in res.why
 
 
 def test_an_unreadable_landing_restarts_with_no_rung_kept():
