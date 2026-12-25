@@ -72,13 +72,18 @@ def checked(procs, tid: str, res, spec: list):
     return res
 
 
-def merge_check(heads: list, merge, rung) -> str:
-    """"" when `heads` merge cleanly (`merge`, over the tip) and the guards are green on the merge; else why not."""
+def merged(heads: list, merge, rung) -> tuple:
+    """(candidate, why): `heads` merged over the tip (`merge`) and the guards run on the merge; `why` is "" when it is clean and green."""
     cand, conflicts = merge(heads)
     if conflicts:
-        return "the merge conflicts: " + "; ".join(conflicts.values())
+        return cand, "the merge conflicts: " + "; ".join(conflicts.values())
     ok, out = rung("guards", cand)
-    return "" if ok else f"guards on the merge are not green: {out[-400:]}"
+    return cand, "" if ok else f"guards on the merge are not green: {out[-400:]}"
+
+
+def merge_check(heads: list, merge, rung) -> str:
+    """"" when `heads` merge cleanly (`merge`, over the tip) and the guards are green on the merge; else why not."""
+    return merged(heads, merge, rung)[1]
 
 
 def guard_data(spec: list, repo: str) -> dict:
