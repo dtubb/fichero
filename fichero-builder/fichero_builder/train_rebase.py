@@ -9,6 +9,7 @@ from typing import Callable
 
 from fichero_builder import train
 
+MOVED = "the tip moved"  # the start of the reason area_trains gives a train it cancels for a landing
 PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
 
 
@@ -29,6 +30,9 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     from fichero_builder import journal
     pend = PENDING.pop(tid, None)
     if res.result != "cancelled" or pend is None or pend[1] is None:  # a run that finished keeps its result
+        return res
+    cancel = train.CANCEL.get(tid)
+    if not cancel or not cancel().startswith(MOVED):  # the loop timed the train out, or its base failed: that cancel stands, no restart
         return res
     landed, train_files = pend
     merge, rung = runners()

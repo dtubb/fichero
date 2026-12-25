@@ -9,12 +9,18 @@ from fichero_builder import journal, train_rebase as tr
 @pytest.fixture(autouse=True)
 def _state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    tr.train.CANCEL.pop("t1", None)
 
 
 class Res:
     """A stand-in for train.Result: the fields the restart reads and writes."""
     def __init__(self):
         self.result, self.why, self.bisect = "cancelled", "the tip moved", ["cancelled 3 s in: the tip moved"]
+
+
+def _moved(tid="t1", landed=frozenset({"app/Fichero/A.swift"})):
+    tr.PENDING[tid] = (landed, TRAIN_FILES)
+    tr.train.CANCEL[tid] = lambda: f"{tr.MOVED}: t0 landed in the app area"
 
 
 def _runners(conflicts=None, guards=True):
@@ -53,7 +59,7 @@ def test_a_cancelled_train_with_no_pending_landing_is_returned_as_it_was():
 
 
 def test_an_overlapping_clean_landing_restarts_on_the_new_tip_with_the_unreached_rungs_passed():
-    tr.PENDING["t1"] = (frozenset({"app/Fichero/A.swift"}), TRAIN_FILES)
+    _moved()
     passed = {"swift-tests": {"name": "swift-tests"}, "unit": {"name": "unit"}}
     res, out = Res(), []
     runners, calls = _runners()
@@ -64,7 +70,7 @@ def test_an_overlapping_clean_landing_restarts_on_the_new_tip_with_the_unreached
 
 
 def test_a_merge_conflict_on_the_new_tip_restarts_the_train_and_runs_nothing():
-    tr.PENDING["t1"] = (frozenset({"app/Fichero/A.swift"}), TRAIN_FILES)
+    _moved()
     res, out = Res(), []
     runners, _calls = _runners(conflicts={"h2": "conflict in h2"})
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
@@ -72,7 +78,7 @@ def test_a_merge_conflict_on_the_new_tip_restarts_the_train_and_runs_nothing():
 
 
 def test_a_red_guard_on_the_merge_restarts_the_train_and_runs_nothing():
-    tr.PENDING["t1"] = (frozenset({"app/Fichero/A.swift"}), TRAIN_FILES)
+    _moved()
     res, out = Res(), []
     runners, _calls = _runners(guards=False)
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
@@ -103,9 +109,20 @@ def test_a_run_that_did_not_end_cancelled_is_never_restarted():
 
 
 def test_a_landing_outside_the_train_files_keeps_every_green_rung():
-    tr.PENDING["t1"] = (frozenset({"fichero-builder/fichero_builder/train.py"}), TRAIN_FILES)
+    _moved(landed=frozenset({"fichero-builder/fichero_builder/train.py"}))
     passed = {"swift-tests": {"name": "swift-tests"}, "unit": {"name": "unit"}}
     res, out = Res(), []
     runners, _calls = _runners()
     tr.restart_on_tip(res, "t1", ["h2"], passed, runners, _run_again(out))
     assert out[0]["passed"] == passed
+
+
+@pytest.mark.parametrize("reason", ["timed out by the loop", "its base t0 did not land (red)"])
+def test_a_train_the_loop_timed_out_or_whose_base_failed_is_never_restarted(reason):
+    _moved()
+    tr.train.CANCEL["t1"] = lambda: reason
+    res, out = Res(), []
+    runners, calls = _runners()
+    assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
+    assert out == [] and calls == []
+    tr.train.CANCEL.pop("t1", None)
