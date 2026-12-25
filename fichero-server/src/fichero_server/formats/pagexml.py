@@ -533,7 +533,9 @@ def read(data: bytes) -> SourcePage:
                 plain_el = next((c for c in child if _tag(c) == "PlainText"), None)
                 if plain_el is not None and (plain_el.text or "").strip():
                     plain.append(plain_el.text)
-                if text.strip():
+                # A whitespace-only `<Unicode>` is a recorded reading (an ideographic space is text);
+                # whitespace around an absent `<Unicode>` is only the file's indentation.
+                if text.strip() or (text_el is not None and text):
                     equivs.append((_int_or(child.get("index"), len(equivs)), len(equivs), text, _conf(child.get("conf"))))
 
         # `index` is the file's own rank of its TextEquivs (0 first): read in that order, ties and
