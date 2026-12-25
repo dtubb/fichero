@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import codex, journal, models
+from fichero_builder import codex, journal, models, scratch
 
 SCRIPT = Path(__file__).resolve().parents[1] / "fichero_builder" / "scripts" / "harness_review.py"
 FAKE_CODEX = """#!/bin/sh
@@ -300,7 +300,6 @@ def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash
 
 def test_a_reviewer_that_exits_zero_with_prose_and_no_verdict_hands_the_group_on(tmp_path):
     review = rotation_world(tmp_path, rotation='["reviewer-agy", "reviewer"]', agy_body="echo I cannot review this")
-    (tmp_path / "bin" / "agy").write_text(FAKE_AGY.format(d=tmp_path, body="echo I cannot review this"))
     r = review()
     assert r.returncode == 0, r.stdout + r.stderr
     assert "refused or failed" in r.stdout and (tmp_path / "codex-args").exists()
@@ -312,7 +311,7 @@ def test_the_read_only_copy_is_owner_only_and_beside_the_review_tree(tmp_path):
     (tree / "a.py").write_text("x\n")
     try:
         c = codex.read_only_copy(str(tree))
-        assert os.path.dirname(c) == str(tmp_path / "scratch")
+        assert os.path.dirname(c) == str(tmp_path / "scratch") and os.path.basename(c).startswith(scratch.REVIEW_PREFIXES)
         assert (os.stat(c).st_mode & 0o077) == 0 and (os.stat(os.path.join(c, "a.py")).st_mode & 0o077) == 0
     finally:
         codex.drop_copies()
