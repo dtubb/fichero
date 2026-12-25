@@ -28,7 +28,17 @@ from fichero_server.recipes.assemble import Answers
 from fichero_server.recipes.cards import all_seed_cards
 from fichero_server.training import evaluation
 from fichero_server.workflows import transcription_accuracy
-from tests.unit.training.test_kraken_training_set import _page
+from tests.unit.training.test_kraken_training_set import _page as _imported_page
+
+
+def _page(db, tmp_path, name, folder, **kw):
+    """An imported page that is a model's reading only: the import now files a pass its file calls corrected as
+    ground truth (#8394), so the page is marked not ground truth, as the model's reading it stands for."""
+    doc = _imported_page(db, tmp_path, name, folder, **kw)
+    for made in db.query(SegmentPass, document_id=doc.id):
+        made.ground_truth = False
+        db.save(made)
+    return doc
 
 #: The three readers the rules rank for Latin-script Spanish handwriting, in rule order: PP-OCRv6 has a
 #: published CER; the two CATMuS readers tie on everything else and fall to their card ids.
