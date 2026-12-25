@@ -66052,6 +66052,48 @@
         "title": "AlsoMentionedIn",
         "description": "A statement that names the entity without being about it: listed, never narrated."
       },
+      "Amount": {
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/AmountPart"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "as_written": {
+            "type": "string",
+            "title": "As Written",
+            "default": ""
+          },
+          "total_smallest_unit": {
+            "type": "number",
+            "nullable": true,
+            "title": "Total Smallest Unit"
+          }
+        },
+        "type": "object",
+        "title": "Amount",
+        "description": "What a source pays or counts: parts of one unit system, the words as written, and the total in the smallest unit."
+      },
+      "AmountPart": {
+        "properties": {
+          "number": {
+            "type": "number",
+            "title": "Number"
+          },
+          "unit_id": {
+            "type": "string",
+            "title": "Unit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "unit_id"
+        ],
+        "title": "AmountPart"
+      },
       "AnchorBasis": {
         "type": "string",
         "enum": [
@@ -78650,6 +78692,20 @@
         ],
         "title": "DatasetSort"
       },
+      "DateCalendar": {
+        "type": "string",
+        "enum": [
+          "gregorian",
+          "julian",
+          "hijri",
+          "french_republican",
+          "regnal",
+          "feast",
+          "other",
+          "unknown"
+        ],
+        "title": "DateCalendar"
+      },
       "DecisionBody": {
         "properties": {
           "category_key": {
@@ -84139,6 +84195,66 @@
           "step_type"
         ],
         "title": "EvidenceChainItem"
+      },
+      "EvidenceSpan": {
+        "properties": {
+          "part": {
+            "type": "string",
+            "title": "Part",
+            "description": "subject, verb, object, a role key, date, speaker, status, polarity or amount"
+          },
+          "reading_id": {
+            "type": "string",
+            "title": "Reading Id",
+            "description": "id of the stored text the offsets are in"
+          },
+          "reading_level": {
+            "type": "string",
+            "title": "Reading Level",
+            "description": "level of that text (e.g. page, line, transcription)"
+          },
+          "char_start": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Char Start"
+          },
+          "char_end": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Char End"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text",
+            "description": "the slice itself, never edited after it is read"
+          },
+          "matched_by": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "tolerance"
+            ],
+            "title": "Matched By",
+            "default": "exact"
+          },
+          "derived_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Derived By",
+            "description": "the rule, model or person that made the reading"
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "reading_id",
+          "reading_level",
+          "char_start",
+          "char_end",
+          "text"
+        ],
+        "title": "EvidenceSpan",
+        "description": "The words of the page one part of a statement rests on; the reading is held beside it, never in its place."
       },
       "EvidentialDateRange": {
         "properties": {
@@ -91745,7 +91861,7 @@
             "type": "string",
             "nullable": true,
             "title": "Time Precision",
-            "description": "'year' | 'month' | 'day' | 'range' | 'unknown'"
+            "description": "'year' | 'month' | 'day' | 'range' | 'decade' | 'century' | 'unknown'"
           },
           "date_values": {
             "items": {
@@ -96687,6 +96803,19 @@
         "title": "MissingOriginals",
         "description": "Linked pages whose originals are not where the project says, said once (#5672)."
       },
+      "Modality": {
+        "type": "string",
+        "enum": [
+          "stated",
+          "reported",
+          "hearsay",
+          "conditional",
+          "intended",
+          "obliged"
+        ],
+        "title": "Modality",
+        "description": "How a statement stands to the source (#7937): one value, never mixed into `epistemic_status`."
+      },
       "ModeRequest": {
         "properties": {
           "mode": {
@@ -101577,6 +101706,15 @@
         },
         "type": "object",
         "title": "PlanUpdateRequest"
+      },
+      "Polarity": {
+        "type": "string",
+        "enum": [
+          "affirmed",
+          "denied"
+        ],
+        "title": "Polarity",
+        "description": "`denied` is what the source says did not happen; it is not a rejection of the statement."
       },
       "PolicyAction": {
         "type": "string",
@@ -109347,6 +109485,25 @@
             "description": "Where this claim's evidence sits on the page, naming the coordinate space and the rendition it belongs to.",
             "nullable": true
           },
+          "evidence_anchors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAnchor-Output"
+            },
+            "type": "array",
+            "title": "Evidence Anchors",
+            "description": "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."
+          },
+          "component_anchors": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceAnchor-Output"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Component Anchors",
+            "description": "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. A component whose words are not found once inside the clause has no entry."
+          },
           "source_type": {
             "$ref": "#/components/schemas/SourceType",
             "default": "document"
@@ -109900,6 +110057,16 @@
         ],
         "title": "ReviewSummaryResponse",
         "description": "Compact queue status for badge/UI polling."
+      },
+      "ReviewVerdict": {
+        "type": "string",
+        "enum": [
+          "keep",
+          "fix",
+          "reject",
+          "none"
+        ],
+        "title": "ReviewVerdict"
       },
       "ReviewWaiting": {
         "properties": {
@@ -112057,7 +112224,7 @@
             "type": "string",
             "nullable": true,
             "title": "Time Precision",
-            "description": "'year' | 'month' | 'day' | 'range' | 'unknown'"
+            "description": "'year' | 'month' | 'day' | 'range' | 'decade' | 'century' | 'unknown'"
           },
           "date_values": {
             "items": {
@@ -118985,6 +119152,118 @@
           "categories"
         ],
         "title": "StarterTreeRow"
+      },
+      "StatementRevision": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "claim_id": {
+            "type": "string",
+            "title": "Claim Id"
+          },
+          "revision_of": {
+            "type": "string",
+            "nullable": true,
+            "title": "Revision Of",
+            "description": "the revision of this statement before this one"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "extraction",
+              "review",
+              "edit",
+              "merge",
+              "re-extraction",
+              "revert",
+              "reanchor"
+            ],
+            "title": "Kind",
+            "default": "edit"
+          },
+          "before": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Before",
+            "description": "the statement as it was before the change, whole"
+          },
+          "changed_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Changed By",
+            "description": "the person, or the model; none when nobody recorded it"
+          },
+          "changed_by_kind": {
+            "type": "string",
+            "enum": [
+              "model",
+              "person",
+              "process"
+            ],
+            "nullable": true,
+            "title": "Changed By Kind"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prompt Version"
+          },
+          "verdict": {
+            "type": "string",
+            "nullable": true,
+            "title": "Verdict"
+          },
+          "reason_code": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason Code"
+          },
+          "reason_text": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claim_id",
+          "before"
+        ],
+        "title": "StatementRevision",
+        "description": "One change to a statement: the whole earlier shape, who or what changed it, the verdict and the reason (#7972)."
+      },
+      "StatementRevisionList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StatementRevision"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "count"
+        ],
+        "title": "StatementRevisionList"
       },
       "Status": {
         "type": "string",
