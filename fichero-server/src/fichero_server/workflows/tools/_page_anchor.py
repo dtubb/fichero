@@ -113,3 +113,27 @@ def _ordered_evidence(
     for anchor in [*line_anchors(lines, document_id, start, end), *(a for c in components.values() for a in c)]:
         by_place.setdefault((order[anchor.segment_id], anchor.char_start, anchor.char_end), anchor)
     return [by_place[key] for key in sorted(by_place)], components
+
+
+def anchor_from_line_map(
+    db: Any, document_id: str, start: int | None, end: int | None, given: SourceAnchor | None = None,
+) -> SourceAnchor | None:
+    """The line a character span of a page's text sits on, from the page's stored line map
+    (`kg.statement.source-is-the-line`, #8577), merged into `given` (a rectangle the model gave) when there is one. `given`
+    when the span is missing, the page has no map, or its text is no longer the one the map was made for: no line
+    beats a wrong one."""
+    if given is not None and given.segment_id is not None or start is None or not document_id:
+        return given
+    from fichero_server.actions.page_text_cache import cached_line_map
+    from fichero_server.models import Document
+
+    page = db.get(Document, document_id)
+    text = (page.page_content or "") if page is not None else ""
+    runs = cached_line_map(db, document_id, text) if text else None
+    stop = end if end is not None and end > start else start + 1
+    for run in runs or []:
+        if run["char_start"] <= start < run["char_end"]:
+            line = {"segment_id": run["segment_id"], "representation_id": run.get("representation_id"),
+                    "char_start": start - run["char_start"], "char_end": min(stop, run["char_end"]) - run["char_start"]}
+            return given.model_copy(update=line) if given is not None else SourceAnchor(document_id=document_id, **line)
+    return given
