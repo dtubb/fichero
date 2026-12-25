@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+SWIFT_GATE = "swift-launch"  # flock file in the slots dir: held exclusively while a Swift test host launches here, no new test slot is given meanwhile
 WAIT_SAY_S = 30.0
 POLL_S = 1.0
 _installed: set[tuple[str, int]] = set()  # wrappers already written by this process
@@ -29,6 +30,29 @@ def _holders(dfd: int, n: int) -> str:
                 if t := f.read().strip():
                     out.append(t)
     return "; ".join(out) or "?"
+
+
+def _open_file(dfd: int, name: str, d) -> int:
+    fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
+        os.close(fd)
+        raise OSError(f"{name} in {d} is not a regular file with one link")
+    with contextlib.suppress(OSError):
+        os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
+    return fd
+
+
+def _swift_launching(dfd: int, d) -> bool:
+    """#8262 xdist-small: true while a Swift test host launches on this Mac (`swift_launch` holds the gate file exclusively)."""
+    fd = _open_file(dfd, SWIFT_GATE, d)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False
+    except BlockingIOError:
+        return True
+    finally:
+        os.close(fd)  # closing drops a shared lock too
 
 
 def _open_dir(d: Path) -> int:
@@ -49,14 +73,14 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
         t0 = last = clock()
         first = True
         while True:
+            if _swift_launching(dfd, d):  # heavy Python admission pauses; a run already holding a slot goes on
+                if first or clock() - last >= WAIT_SAY_S:
+                    say(f"waiting: a Swift test host is launching on this Mac; {int(clock() - t0)} s so far")
+                    first, last = False, clock()
+                sleep(POLL_S)
+                continue
             for i in range(1, n + 1):
-                fd = os.open(f"slot-{i}", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
-                st = os.fstat(fd)
-                if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
-                    os.close(fd)
-                    raise OSError(f"slot-{i} in {d} is not a regular file with one link")
-                with contextlib.suppress(OSError):
-                    os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file
+                fd = _open_file(dfd, f"slot-{i}", d)
                 try:
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -76,6 +100,26 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
                 say(f"waiting for a test slot ({n} in all, held by {_holders(dfd, n)}); {int(clock() - t0)} s so far")
                 first, last = False, clock()
             sleep(POLL_S)
+    finally:
+        os.close(dfd)
+
+
+@contextlib.contextmanager
+def swift_launch(j) -> Iterator[None]:
+    """Held by a Swift test run on this Mac from its start (the test host launches) to its end (the canary or the suite has run): a test run that
+    asks for a slot meanwhile waits and resumes after. No jail or no workroot = no gate."""
+    if j is None or not j.workroot:
+        yield
+        return
+    d = Path(j.workroot) / ".test-slots"
+    dfd = _open_dir(d)
+    try:
+        fd = _open_file(dfd, SWIFT_GATE, d)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            yield
+        finally:
+            os.close(fd)
     finally:
         os.close(dfd)
 

@@ -127,3 +127,26 @@ def test_a_hard_link_planted_as_a_slot_is_refused_and_its_target_left_alone(tmp_
     with pytest.raises(OSError), test_slots.slot(d, 2, "x"):
         pass
     assert victim.read_text() == "keep" and victim.stat().st_mode & 0o777 == 0o600
+
+
+def test_no_test_slot_is_given_while_a_swift_test_host_launches_and_it_resumes_after(tmp_path):
+    j = jail.Jail(user="u", workroot=str(tmp_path), test_slots=2)
+    said, now = [], [0.0]
+    gate = test_slots.swift_launch(j)
+
+    def sleep(_s):
+        now[0] += 10
+        if now[0] >= 30:
+            gate.__exit__(None, None, None)  # the canary has run: the Swift run lets go
+
+    gate.__enter__()
+    with test_slots.slot(tmp_path / ".test-slots", 2, "w", say=said.append, clock=lambda: now[0], sleep=sleep) as i:
+        assert i == 1
+    assert said[0].startswith("waiting: a Swift test host is launching") and now[0] == 30
+
+
+def test_a_slot_already_held_goes_on_when_a_swift_run_starts(tmp_path):
+    j = jail.Jail(user="u", workroot=str(tmp_path), test_slots=2)
+    with test_slots.slot(tmp_path / ".test-slots", 2, "a"):
+        with test_slots.swift_launch(j):
+            pass
