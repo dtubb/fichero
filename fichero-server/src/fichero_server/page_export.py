@@ -98,20 +98,14 @@ def page_from_library(
     (`source.reading.normalized-text-is-a-level`), so its old rows are exported as that level.
     """
     from fichero_server.api.routes.document.segment_readings import (
-        ReadingMeasures,
-        counting_by_kind,
-        _readings_for_live_rows,
-        counting_by_kind_and_level,
         document_text,
         is_unconverted_pass,
-        retired_readings_of,
     )
-    from fichero_server.models import Document, Segment
+    from fichero_server.models import Document
     from fichero_server.models.readings import (
         CountingBasis,
         canonical_reading_level,
         counting_level,
-        project_record_rule,
         reading_kind_filter,
     )
     from fichero_server.models.reading_orders import AS_WRITTEN, ReadingOrder, ReadingOrderEntry
@@ -158,13 +152,12 @@ def page_from_library(
         reading_kind=reading_kind,
     )
 
-    from fichero_server.api.routes.document.segment_readings import segment_order_key
+    from fichero_server.api.routes.document.segment_resolver import page_segments
 
-    # The page's order, the same key as its text (#5137): the database's row order is none.
-    rows = sorted(
-        (r for r in db.query(Segment, pass_id=derived.pass_id) if r.deleted_at is None),
-        key=segment_order_key,
-    )
+    # The engine's one resolver (`source.store.one-resolver`, #8185): the rows in box order, the same key as the
+    # page's text (#5137), each with its readings of the kind and level asked and the one that counts.
+    page_rows = page_segments(db, document_id, derived.pass_id, kind=reading_kind, level=reading_level)
+    rows = [p.row for p in page_rows]
     ids = {r.id for r in rows}
     # A georeferencing pass (#5122, maps C3): each GCP's two ends and the mask it controls, from the
     # library -- the point anchor, the counted `world-point` reading, the `controls` link.
@@ -177,55 +170,25 @@ def page_from_library(
                 controls[link.from_id] = link.to_id
     # The kind and level exported: an older kind is the kind at its level (`normalized_text` is a
     # transcription, regularised); a level named is that level of the kind.
-    want_kind, want_level = reading_kind_filter(reading_kind)
+    _want_kind, want_level = reading_kind_filter(reading_kind)
     if reading_level is not None:
         want_level = canonical_reading_level(reading_level)
     if want_level is not None:
         choices.notes.append(f"reading level: {want_level}")
     segments: list[PageSegment] = []
-    rule = project_record_rule(db)
-    retired_memo: dict[tuple[str, str], set[str]] = {}
     on_lines = _record_on_lines(db, document_id)   # the page's names and dates, by line (#5603)
-    measures = ReadingMeasures(db)   # which machine reading counts, looked up once for the page (#5558)
-    # Each of these is read for the whole page in one query and handed to its line: a query a line grew the
-    # page's cost with its lines (#6804).
+    # Read for the whole page in one query and handed to its line: a query a line grew the page's cost (#6804).
     from fichero_server.models.editorial import EditorialFact
-    from fichero_server.models.readings import ReadingChoice
 
-    readings_by_row = _readings_for_live_rows(db, rows, document_id, {})
-    choices_by_row: dict[str, list[Any]] = {}
-    for choice in db.query_in(ReadingChoice, "segment_id", sorted(ids)):
-        choices_by_row.setdefault(choice.segment_id, []).append(choice)
     facts_by_row: dict[str, list[Any]] = {}
     for fact in db.query_in(EditorialFact, "segment_id", sorted(ids)):
         facts_by_row.setdefault(fact.segment_id, []).append(fact)
-    # One pass, asked once: on a pass a person marked ground truth the file's readings are theirs (#5513).
-    on_ground_truth = bool(pass_row is not None and pass_row.ground_truth)
-    for row in rows:
-        # A word its line's edit took out is written with its shape and no text, and its
-        # retired readings are not alternatives either (#5190, `retired-words-in-the-export`).
-        retired = retired_readings_of(db, row.id, want_kind, rule, retired_memo, row)
-        items = [
-            i for i in readings_by_row[row.id]
-            if i.kind == want_kind and (want_level is None or counting_level(i.level) == want_level)
-            and not i.retracted and i.id not in retired
-        ]
-        # A run that writes its pass keeps its artifact too, so the read seam offers a line's
-        # stored reading AND its artifact echo. The export writes the words once: an echo that a
-        # stored reading says word for word is dropped; a correction keeps the machine's original.
-        said = {i.content for i in items if not i.provisional}
-        items = [i for i in items if not (i.provisional and i.content in said)]
-        counting = dict(rule=rule, retired_memo=retired_memo, on_ground_truth=on_ground_truth, measures=measures,
-                        choices=choices_by_row.get(row.id, []), segment=row)
-        counted = (
-            None if not items
-            else counting_by_kind(db, row.id, items, **counting).get(want_kind) if want_level is None
-            else counting_by_kind_and_level(db, row.id, items, **counting).get((want_kind, want_level))
-        )
-        counting_id = counted.representation_id if counted else None
+    for page_row in page_rows:
+        # A word its line's edit took out is written with its shape and no text, and its retired readings are not
+        # alternatives either (#5190, `retired-words-in-the-export`): `page_segments` leaves them out.
+        row, items, counted = page_row.row, page_row.readings, page_row.counted
         if row.kind == "line" and counted is not None and counted.basis is CountingBasis.newest_machine_unchosen:
             choices.machine_made_unchosen += 1
-        items.sort(key=lambda i: (i.id != counting_id, i.created_at))
         anchor = row.anchor
         # A segment its file placed nowhere is written with no shape: its whole-page anchor is
         # where the library keeps it, not a place anybody drew (`format_import.SHAPE_UNSTATED`).
@@ -305,8 +268,8 @@ def page_from_library(
     if not orders:
         # No named order was recorded: the order is box order, and it is written as one so the
         # format's reading order is never silently absent.
-        ordered = sorted(rows, key=segment_order_key)
-        orders.append(PageOrder(name=AS_WRITTEN, refs=[r.id for r in ordered if r.kind == "region"] or [r.id for r in ordered]))
+        # `rows` are in box order already (`page_segments`).
+        orders.append(PageOrder(name=AS_WRITTEN, refs=[r.id for r in rows if r.kind == "region"] or [r.id for r in rows]))
         choices.notes.append("no named reading order is recorded for this pass; box order was written")
 
     width = document.width
