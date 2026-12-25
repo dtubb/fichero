@@ -43,7 +43,7 @@ def rebase(cfg, procs, tid: str, area: str, res, live: set, started: dict, base_
             continue
         RESTARTED.update({k: RESTARTED.get(k, 0) + 1 for k in keys})
         train_rebase.PENDING[other] = (frozenset(got[0]), frozenset(got[1])) if got else (frozenset(), None)  # restart_on_tip keeps the unreached rungs
-        train.CANCEL[other] = lambda a=area, t=tid: f"the tip moved: {t} landed in the {a} area"
+        train.CANCEL[other] = lambda a=area, t=tid: f"{train_rebase.MOVED}: {t} landed in the {a} area"
         journal.append("train", id=other, state="train-rebase", detail=f"{tid} landed in the {area} area: {other} ({oarea}) restarts on the new tip")
 
 
