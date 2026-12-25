@@ -4012,8 +4012,11 @@ Setup
   `..._candidate_the_job_did_not_measure_keeps_nothing`, `..._record_without_scripts_keeps_nothing`, `..._job_that_is_not_a_bakeoff_keeps_nothing`).*
 - `source.recipe.candidates-by-script.step-menu-fit` — **[PARTIAL]** (#8373) every candidate in a step's model menu on
   Set Up's plan carries the same `script_fit` as the models finder (not-read, measured, stated, unstated). *Pinned by
-  `fichero-server/tests/unit/recipes/test_step_menu_script_fit_8373.py`.* Not yet: the menu ordering by fit then cost,
-  the Recipes window and setup labels, and the Swift `StepChoiceMenu` fields.
+  `fichero-server/tests/unit/recipes/test_step_menu_script_fit_8373.py`.* Not yet: the Recipes window and setup
+  labels, and the Swift `StepChoiceMenu` fields.
+- `source.recipe.candidates-by-script.step-menu-order` — **[OK]** (#8373) a step's model menu on Set Up's plan lists its
+  candidates in the CLI's rules order (`assemble.rank_key`), a card that does not read the script last. *Pinned by
+  `fichero-server/tests/unit/recipes/test_step_menu_script_fit_8373.py::test_the_step_menu_orders_its_candidates_as_the_cli_ranks_them`.*
 - `source.recipe.cheapest-local-first` — **[PARTIAL]** (#4950, #4951; RETIRED 2026-10-17, the code changed in 4ffd86b01 and `assemble._choose` now ranks every passing candidate best first; replaced by `source.recipe.candidates-fallback-chain` and
   `source.recipe.placement-by-scale` below, ruled by the maintainer) the bulk reader is the BEST MEASURED candidate, not the cheapest local one.
   What stood here (pinned by `fichero-server/tests/unit/recipes/test_assemble_by_rule.py`, `assemble._choose` choosing the best LOCAL candidate and a remote
