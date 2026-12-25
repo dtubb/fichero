@@ -738,6 +738,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   opened in a running tmux server gets the server's environment, not the starter's. Tests
   `fichero-builder/tests/test_lane_role.py::test_a_workers_command_starts_in_a_directory_it_made_with_tmpdir_and_pytest_basetemp_inside_it`,
   `fichero-builder/tests/test_adapters.py::test_the_workers_tmpdir_and_pytest_basetemp_reach_the_session_command_not_the_tmux_servers_environment`.
+  Test file fix 2026-12-24 (#8211): in `test_lane_role.py` the handoff fake's ended session reports its own turns and tokens,
+  since `run.run` skips a reading equal to them; this bullet's tests are unchanged.
   Serves: reliable.
 - `local.queue.batch.one-step-many-parts` [OK] (#6589; owner 2026-11-24: one landing costs about 10 minutes of checks, a review and a rebase) — `[queue].batch_max`
   (default 4). `builder queue add` with a brief that names one issue, on a lane whose next queued step has fewer than `batch_max` issues,
@@ -1652,6 +1654,8 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   (the reconcile step owns that file). Tests:
   `fichero-builder/tests/test_try_run.py::test_gate_route_skips_host_marked_down`,
   `fichero-builder/tests/test_remote_list.py::test_a_host_whose_probe_timed_out_is_probed_once_per_window`.
+  Test file fix 2026-12-24 (#6589): `test_remote_list.py`'s fixture patches the runner-down marks (`_DOWN`, `_DEAD`,
+  `_ALERTED`) instead of clearing them, so a host marked down there no longer leaks into other test files.
 - `local.flow.check-slots-from-runners` [OK] (#6589; built 2026-11-26; on with [check].slots_from_runners (default off: [check].parallel, as before); the count reads the pinned copy's [check], as the ladders do; a host with two gate dirs is probed once) — the number of ladders that run at once is counted each tick from
   the runners, not read as a fixed number. Each runner in `[check].remote` writes one `runner` row a tick (reachable,
   cores, 1-minute load, free memory, free disk, free `/tmp`, swap in use). A host gives `[check].slots_per_runner` slots (default 1) once, however many of its gate dirs are listed in `[check].remote` and count (they share one CPU, #8091), while its
