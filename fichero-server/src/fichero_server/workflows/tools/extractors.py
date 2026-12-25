@@ -3249,7 +3249,7 @@ def _write_kg_rows(
             or item.get("ortografias_alternativas")
             or []
         )
-        meta["subject"] = canonical
+        meta.update(subject=canonical, **({"relation": item["relation"]} if item.get("relation") else {}))
         # Claim text reads as a real sentence: "{name} {verb} {object}.".
         # When verb+object are missing (legacy path), fall back to the
         # older "{name}: {context}" shape rather than producing a noun

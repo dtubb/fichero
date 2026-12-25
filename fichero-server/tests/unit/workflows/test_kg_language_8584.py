@@ -40,7 +40,7 @@ def test_a_translated_statement_is_flagged_not_stored(tmp_path, monkeypatch, pag
     async def stub_model(page_text, llm_config, instructions, extraction_sem):
         seen.append(instructions)
         subject = "Marcus Tullius" if page is LATIN else "Marco Tullio"
-        return [{"subject": subject, "verb": "firmó", "object": "la escritura", "source_text": page}]
+        return [{"subject": subject, "verb": "firmó", "object": "la escritura", "relation": "signed", "source_text": page}]
 
     monkeypatch.setattr(svo, "_extract_page_claims", stub_model)
     state = build_initial_state({"selected_doc_ids": ["pg-8584"]}, library_path=str(path))

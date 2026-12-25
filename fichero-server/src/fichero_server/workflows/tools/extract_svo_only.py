@@ -46,6 +46,7 @@ from fichero_server.llm.language_policy import (
     resolve_language,
     resolve_script,
 )
+from fichero_server.knowledge.relations import relation_of, relation_rejection, relation_vocabulary
 from fichero_server.models import Document
 from fichero_server.workflows.registry import register_tool
 from fichero_server.workflows.tools.extract_all import (
@@ -145,6 +146,12 @@ def _spacy_page_claims(text: str, model: str) -> list[dict[str, Any]]:
     kept, _rejected = filter_proposals(propose_triples(text, language=language), text)
     return [{"subject": t.subject, "verb": t.verb, "object": t.object, "source_text": t.sentence,
              "epistemic_status": "", "claim_type": "", "date": "", "place": ""} for t in kept]
+
+
+def _relation_note() -> str:
+    """The closed relation vocabulary for the claims prompt: `relation` is one label from it; `verb` stays the page's words."""
+    return ("For each claim set `relation` to exactly one of these labels: " + ", ".join(relation_vocabulary())
+            + ". Keep `verb` as the page's own words, and never repeat the verb in `object`.")
 
 
 def _source_language_note(language: str | None, script: str | None) -> str:
@@ -457,7 +464,7 @@ async def extract_svo_only(
                     for section_key, entities in page_entities.items()
                     if section_key in requested_sections
                 },
-                " ".join(filter(None, [document_context, _source_language_note(
+                " ".join(filter(None, [document_context, _relation_note(), _source_language_note(
                     resolution.language if resolution.is_known else None,
                     resolve_script(document=document, text=record["text"] or "").language)])) or None,
             )
@@ -540,6 +547,19 @@ async def extract_svo_only(
                                              "reason": "subject is not one of the page's entities"})
                     continue
                 _section_key, entity = hit
+                # A verb that is a copied span, an object that repeats it, or a relation outside the vocabulary is
+                # not a statement (`kg.statement.relation-and-object-are-not-span-fragments`): recorded, never welded
+                # into the object.
+                relation = relation_of(page_claim.get("verb", ""), page_claim.get("relation"))
+                if parser:
+                    why = None
+                else:
+                    why = relation_rejection(page_claim.get("verb", ""), page_claim.get("object", "")) or (
+                        None if relation else "relation is not in the vocabulary — a text fragment, not a relation")
+                if why:
+                    dropped_subjects.append({"document_id": doc_id, "page": _page_label(documents[record["index"]]) or "",
+                                             "subject": entity.name, "reason": why})
+                    continue
                 verb, obj = trim_predicate(
                     page_claim.get("verb", ""), page_claim.get("object", "")
                 )
@@ -568,6 +588,7 @@ async def extract_svo_only(
                         "name": entity.name,
                         "verb": verb,
                         "object": obj,
+                        "relation": relation or "",
                         "verb_en": (page_claim.get("verb_en") or "").strip(),
                         "object_en": (page_claim.get("object_en") or "").strip(),
                         "source_text": _annotate_pronoun_source(
