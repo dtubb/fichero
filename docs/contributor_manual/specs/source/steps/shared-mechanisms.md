@@ -25,7 +25,7 @@ Today the steps do the same jobs in different ways, which is behind #8494, #8499
 - `step.shared.status-snapshot` [GAP] (#8506) — run status is served from a snapshot written at each page boundary, never from the live run lock. Test: test_status_never_waits_8508 (to write).
 - `step.shared.one-translator` [GAP] (#8494) — one translate step (Stage 20 of `source/recipe-designer.md`); `translate.json` and the `text_translate` tool are deleted in the same step that moves their callers. Test: test_one_translator_8508 (to write).
 
-## Order of work
+## Where each mechanism is built
 
 1. `step.shared.page-image`, `images-per-prompt`, `batching`, `model-ref`, `one-price-source`, `unpriced-asked-once` (the four reading and cost bugs).
 2. `step.shared.registry`, then `step-result`.

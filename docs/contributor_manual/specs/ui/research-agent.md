@@ -655,7 +655,7 @@ The owner's request of 2026-12-23 (paraphrased, #8500): the way the builder and 
 
 - `agent.notify.real-decisions-only` [GAP] (#8500) — a notification is posted once per batch of questions and once when the plan is done or stopped by a cap or a failure; progress and ordinary task outcomes are history entries and never notifications. It reuses the Questions list and system notification of `research.console.questions-notify`. Test (to write, under tests/unit): test_notifications_only_for_decisions_8500.
 
-### 6. Reuse and the order of work
+### 6. Reuse and what comes first
 
 - `agent.reuse.no-second-engine` [GAP] (#8500) — the agent starts work only through recipes, cards, workflows and tools that exist; it adds no runner, price path, cap, activity list or reading store. Test (to write, under tests/unit): test_agent_uses_the_existing_runners_8500 (the loop's calls all go through the recipe start route).
 - `agent.build.order` [GAP] (#8500) — after an independent review of this section (Opus or Fable), the order is: the one tool list (`agent.doors.*`), the workspace grant and audit, the task states and loop, the history, then notifications; each part gets test-to-spec steps.
