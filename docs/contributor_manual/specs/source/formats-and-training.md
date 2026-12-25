@@ -420,7 +420,7 @@ what the loss report named), one for each format that goes both ways:
   and nesting, language, script and direction, the text byte for byte, shapes and baselines to the pixel, the reading
   order and words inside their line come back, each compared with the model page and not with the writer's output
   (`tests/unit/formats/test_tei.py::TestTheRoundTripHolds`); a TEI file another project wrote is written back, validates
-  and keeps its lines and shapes
+  and keeps its lines and shapes; (#8318) a rich probe file keeps its marginal note, marks its deletion and addition apart, and records its expansion, root language and responsibility statement, pinned by `tests/unit/formats/test_tei_roundtrip_8318.py`; persName, placeName and date stay inline tags, not entity mentions (import-entities)
   (`::TestARealFileAnotherProjectWrote::test_written_back_it_validates_and_the_lines_and_shapes_survive`). MEI is
   `source.format.mei-in` and `source.format.mei-out`, not this line.
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
