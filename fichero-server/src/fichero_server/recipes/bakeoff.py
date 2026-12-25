@@ -309,7 +309,7 @@ def _live_passes(db: Any) -> list[Any]:
     """Every live pass, the columns the counts ask of it: every Start plan and every finished step counts them (`counted`)."""
     from fichero_server.models.segments import SegmentPass
 
-    return db.query_fields(SegmentPass, ("document_id", "provenance_kind", "ground_truth", "import_format", "model", "created_at"),
+    return db.query_fields(SegmentPass, ("id", "document_id", "provenance_kind", "ground_truth", "import_format", "model", "created_at"),
                            deleted_at=None)
 
 
@@ -339,16 +339,63 @@ def unmarked_import_pages(db: Any) -> int:
 
 
 def ground_truth(db: Any, page_ids: list[str] | None) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """(the sample pages with their corrected lines counted, the pages left out and why)."""
-    from fichero_server.training.evaluation import reference_page
+    """(the sample pages with their corrected lines counted, the pages left out and why).
 
+    Counted from the stored lines and readings in a fixed number of queries, whatever the page count: no page
+    is exported or reparsed (`recipes.start-plan.cost-does-not-grow-with-pages`, #8478), so a page whose export
+    would fail (#8471) is still counted. `reference_page` stays the one that hands a page's lines to a run.
+
+    ponytail: the counting reading is the newest as-written one, a person's over a machine's; a reading a person
+    chose by hand (`ReadingChoice`) is not looked up. The upgrade is the page derivation's batch counting.
+    """
+    from fichero_server.models import ContentRepresentation, Document
+    from fichero_server.models.segments import Segment, made_by_a_person
+    from fichero_server.models.knowledge import ProvenanceKind
+    from fichero_server.training.kraken_set import line_flag
+
+    wanted = list(dict.fromkeys(page_ids or person_made_pages(db)))
+    live = _live_passes(db)
+    names = {d.id: d.name for d in db.query_fields(Document, ("id", "name"))}
+    segments: dict[str, list[Any]] = {}
+    for seg in db.query_fields(Segment, ("id", "document_id", "pass_id", "kind"), deleted_at=None):
+        if seg.kind == "line":
+            segments.setdefault(seg.pass_id, []).append(seg)
+    counted: dict[str, tuple[bool, str]] = {}  # segment id -> (a person's, the text)
+    for row in sorted(db.query_fields(ContentRepresentation, ("segment_id", "kind", "level", "content", "provenance_kind",
+                                                              "retracted_at", "created_at"), not_null=("segment_id",)),
+                      key=lambda r: r.created_at):
+        if row.kind != "transcription" or row.retracted_at is not None or (row.level or "as_written") != "as_written":
+            continue
+        human = row.provenance_kind == ProvenanceKind.human.value
+        if human or not counted.get(row.segment_id, (False, ""))[0]:
+            counted[row.segment_id] = (human, row.content or "")
+
+    def lines_of(pass_id: str, only_people: bool) -> int:
+        return sum(1 for seg in segments.get(pass_id, ())
+                   if seg.id in counted and (counted[seg.id][0] or not only_people)
+                   and line_flag(counted[seg.id][1], False) is None)
+
+    by_page: dict[str, list[Any]] = {}
+    for p in live:
+        by_page.setdefault(p.document_id, []).append(p)
     pages, left_out = [], []
-    for page_id in dict.fromkeys(page_ids or person_made_pages(db)):
-        page, why = reference_page(db, page_id, None)
-        if page is None:
-            left_out.append({"document_id": page_id, "why": str(why)})
+    for page_id in wanted:
+        if page_id not in names:
+            left_out.append({"document_id": page_id, "why": "no such page"})
+            continue
+        passes = by_page.get(page_id, [])
+        chosen = [p for p in passes if made_by_a_person(p)]
+        only_people = not chosen
+        if only_people:  # no person-made pass: the newest pass holding lines a person corrected (#5499)
+            chosen = [p for p in passes if lines_of(p.id, True)]
+        if not chosen:
+            left_out.append({"document_id": page_id, "why": f"no pass {'made by a person'}"})
+            continue
+        lines = lines_of(max(chosen, key=lambda p: p.created_at).id, only_people)
+        if not lines:
+            left_out.append({"document_id": page_id, "why": "the pass made by a person has no read lines"})
         else:
-            pages.append({"document_id": page_id, "name": page["name"], "lines": len(page["lines"])})
+            pages.append({"document_id": page_id, "name": names[page_id], "lines": lines})
     return pages, left_out
 
 
