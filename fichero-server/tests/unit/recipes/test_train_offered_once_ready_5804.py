@@ -20,7 +20,7 @@ NONE = {"pages": [], "unmarked": 0, "region_pages": 0, "names_refusal": "no page
 def _ready_counts():
     page = {"id": "p", "lines": 1200, "name": "p"}
     return {"pages": [page, {**page, "id": "q"}], "unmarked": 0, "region_pages": 2,
-            "teacher": "kraken", "scope_ids": ["root"], "names_refusal": None}
+            "teacher": "kraken", "scope_ids": ["root"], "names_refusal": None, "left_out": []}
 
 
 def test_below_the_threshold_there_is_no_offer_at_all():
