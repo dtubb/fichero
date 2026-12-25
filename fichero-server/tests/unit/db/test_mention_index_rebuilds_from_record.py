@@ -91,7 +91,8 @@ def test_the_statement_counts_read_from_the_index_stay_as_they_were(tmp_path):
 
 
 @pytest.mark.source_model
-def test_dropping_and_rebuilding_gives_the_same_rows_and_the_page_export_is_unchanged(db, tmp_path):
+def test_dropping_and_rebuilding_gives_the_same_rows_and_the_page_export_is_unchanged(tmp_path):
+    db = Database(tmp_path / "t.duckdb")  # its own library: the whole table is compared
     doc = Document(name="0074.jpg", doc_type=DocType.file, file_type=FileType.image,
                    path=str(tmp_path / "0074.jpg"), status=Status.completed)
     db.save(doc)
@@ -115,3 +116,4 @@ def test_dropping_and_rebuilding_gives_the_same_rows_and_the_page_export_is_unch
     assert _rows(db) == written
     assert stats["kg_mentions"] == len(written)
     assert export_page(db, doc.id, "pagexml").data == before
+    db.close()
