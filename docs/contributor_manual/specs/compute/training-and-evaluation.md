@@ -491,9 +491,11 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   rows are what the folder's corrections support: corrected lines → Kraken reader and vision LoRA; corrected
   regions → YOLO layout; confirmed names → names tagger; each with its count. The plan comes from one engine
   `GET`; the app draws it (`compute.tune.start-sheet` is the sheet's home; this line is what fills it).
-- `training.propose.greyed-until-enough` — **[GAP]** (#5536, #5440) a row below its kind's minimum is greyed
+- `training.propose.greyed-until-enough` — **[PARTIAL]** (#5536, #5440) a row below its kind's minimum is greyed
   with its count and how many more it needs, in the readiness sentence's form (`bakeoff.readiness`); it is
-  offered again when there are enough.
+  offered again when there are enough. Built: the Start plan's offers (`recipes/train_offers.py`), including the names
+  offer, whose readiness is the names set's own refusal (`spacy_names_local.refusal`); tested in
+  `fichero-server/tests/unit/recipes/test_train_offers_5660.py` and `test_names_train_offer.py`. Not built: the sheet row.
 - `training.propose.at-threshold` — **[GAP]** (#5440, #5941; owner, 2026-12-08, the learning loop) when a step has gathered its kind's
   threshold of new corrections since its last training (a number per kind, 200 lines for a Kraken reader to start; boxes for YOLO, units
   for normalise), Fichero offers "Train a better reader for this project" (named for the step), saying the time, the place (this
