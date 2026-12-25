@@ -7,7 +7,7 @@ import Foundation
 public nonisolated enum BoxResize {
     /// A resize under way: the box (its position in the full list), the handle pressed, the box as it is now.
     public struct Drag: Equatable {
-        public init(index: Int, handle: Int, bbox: [Double], indices: [Int] = [], origins: [[Double]] = [], live: [[Double]] = [], start: [Double] = [], axis: Axis?) {
+        public init(index: Int, handle: Int, bbox: [Double], indices: [Int] = [], origins: [[Double]] = [], live: [[Double]] = [], start: [Double] = [], axis: Axis? = nil) {
             self.index = index
             self.handle = handle
             self.bbox = bbox
