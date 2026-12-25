@@ -420,6 +420,12 @@ end-to-end acceptance passes.
 - Depends on: 4.11
 - Size: M
 
+#### Step 4.13 — blocking routes are plain defs, off the event loop (#8466)
+- Behaviours: `engine.no-sync-work-on-loop`
+- Tests: fichero-server/tests/unit/api/test_compare_readers_off_the_loop_8466.py
+- Depends on: 4.12
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
