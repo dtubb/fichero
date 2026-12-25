@@ -3,56 +3,56 @@ import Foundation
 /// What a step's Teach view says, worded from `GET /api/training/tree` and `GET /api/training/steps/{id}/trend`
 /// (`training-window.stage.truth-listed-with-links`, `.measure-fits-the-stage`, `.trend`, #7714). Pure, so each line the
 /// person reads is testable without a rendered view. A figure the engine did not give is a sentence, never a dash.
-struct TeachViewFacts: Equatable {
+public struct TeachViewFacts: Equatable {
     /// One kept evaluation: the model, when, how many examples and the range around its error per step.
-    struct Point: Equatable {
-        let model: String
-        let date: String
-        let pages: Int
-        let errorPerStep: Double
-        let range: ClosedRange<Double>?
+    public struct Point: Equatable {
+        public let model: String
+        public let date: String
+        public let pages: Int
+        public let errorPerStep: Double
+        public let range: ClosedRange<Double>?
         /// The worst held-out examples of this evaluation, when the engine kept them.
-        let worst: [WorstLine]
+        public let worst: [WorstLine]
         /// What hovering the point names: its model, date, examples and range.
-        var help: String {
+        public var help: String {
             "\(model), \(date), \(Self.examples(pages)), \(TeachViewFacts.rangeWords(range))"
         }
-        static func examples(_ pages: Int) -> String { pages == 1 ? "1 page" : "\(pages) pages" }
+        public static func examples(_ pages: Int) -> String { pages == 1 ? "1 page" : "\(pages) pages" }
     }
 
     /// The points on one held-out set; a later line says why it began.
-    struct Line: Equatable {
-        let points: [Point]
-        let newBecause: String?
+    public struct Line: Equatable {
+        public let points: [Point]
+        public let newBecause: String?
     }
 
     /// A switch of the step's model, shown as a mark on the trend.
-    struct Switch: Equatable {
-        let date: String
-        let from: String
-        let replacement: String
-        let madeBy: String
+    public struct Switch: Equatable {
+        public let date: String
+        public let from: String
+        public let replacement: String
+        public let madeBy: String
     }
 
-    let stepName: String
+    public let stepName: String
     /// The tree row's id, the path of the trend read.
-    let stepId: String
-    let unit: String?
-    let stateText: String
-    let reason: String?
+    public let stepId: String
+    public let unit: String?
+    public let stateText: String
+    public let reason: String?
     /// The editors' ground truth counted, and the answers other people gave.
-    let truthPages: Int
-    let truthLines: Int
-    let othersCount: Int
-    let measureName: String?
-    let lines: [Line]
-    let switches: [Switch]
+    public let truthPages: Int
+    public let truthLines: Int
+    public let othersCount: Int
+    public let measureName: String?
+    public let lines: [Line]
+    public let switches: [Switch]
 
-    static let noTruthSentence = "No corrected examples yet, so nothing can be scored."
-    static let noEvaluationSentence = "Not measured yet: this step has no kept evaluation."
+    public static let noTruthSentence = "No corrected examples yet, so nothing can be scored."
+    public static let noEvaluationSentence = "Not measured yet: this step has no kept evaluation."
 
     /// The tree's row for this step by name, with the project's truth; nil when the tree has no such step.
-    init?(tree: [String: Any], trend: [String: Any]?, stepName: String) {
+    public init?(tree: [String: Any], trend: [String: Any]?, stepName: String) {
         let rows = tree["rows"] as? [[String: Any]] ?? []
         guard let row = rows.first(where: { ($0["name"] as? String)?.lowercased() == stepName.lowercased() }) else { return nil }
         self.stepName = stepName
@@ -92,7 +92,7 @@ struct TeachViewFacts: Equatable {
                      })
     }
 
-    static func rangeWords(_ range: ClosedRange<Double>?) -> String {
+    public static func rangeWords(_ range: ClosedRange<Double>?) -> String {
         guard let range else { return "too few pages to give a range" }
         return "between \(percent(range.lowerBound)) and \(percent(range.upperBound))"
     }
@@ -100,18 +100,18 @@ struct TeachViewFacts: Equatable {
     private static func percent(_ value: Double) -> String { String(format: "%.1f%%", value * 100) }
 
     /// The ground truth in the step's unit, the editors' only; the others are one line beneath.
-    var truthLine: String {
+    public var truthLine: String {
         guard truthPages > 0 else { return Self.noTruthSentence }
         return "\(truthLines) corrected lines on \(truthPages) pages, by the project's editors"
     }
 
     /// "Kept, not ground truth" with the count; nil when nobody else answered.
-    var othersLine: String? {
+    public var othersLine: String? {
         othersCount > 0 ? "\(othersCount) answers from other people: kept, not ground truth" : nil
     }
 
     /// The latest kept evaluation said in plain words with what it rests on, or the sentence for a step never measured.
-    var measureLine: String {
+    public var measureLine: String {
         guard let last = lines.last?.points.last else { return Self.noEvaluationSentence }
         let name = measureName ?? "Error per step"
         return "\(name): \(Self.percent(last.errorPerStep)) for \(last.model), \(Self.rangeWords(last.range)), "
