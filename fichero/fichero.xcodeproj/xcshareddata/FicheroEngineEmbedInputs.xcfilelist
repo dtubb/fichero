@@ -967,6 +967,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tool_outputs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_annotation_input.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_doc_lookup.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_only_schema.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_writer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_page_anchor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_together.py
