@@ -237,6 +237,17 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   PUT, which does not take a language. Built: `--language` in `docs_update` (`fichero-cli/src/fichero_cli/__main__.py`). Not built: `--script`. The engine has no setter for a document's
   script (`Document.script` is set by detection only), so the flag waits for the owner's ruling on a route.
   Test: `fichero-cli/tests/test_cli_library_option_8442.py::test_docs_update_takes_a_language_and_sends_it_as_the_action_the_app_uses`.
+  Its `--script` is now the route in `docs.set-language-script` below.
+- `docs.set-language-script` **[OK]** (#8460) a document's language (BCP 47 tag in, the engine's canonical name stored)
+  and script (ISO 15924 code in, stored as the code) are settable per document and in bulk: `PATCH /api/documents/language-script`
+  takes `document_ids`, `folder_id` (every document inside, at any depth) or `name_prefix`, with `language`
+  and/or `script`; an unknown language or script is refused 422 and nothing is written; the change is the
+  undoable action `document.set_language_script` and a person's setting, so detection does not overwrite it.
+  The recipe resolver reads a document's own tag before the project's language. CLI: `docs set-language-script
+  --language it --script Latn --ids a,b` (or `--folder`, `--name-prefix`); MCP: the generated
+  `fichero_documents_set_language_script`. Not built: `docs create` takes neither field.
+  Tests: `fichero-server/tests/unit/api/test_document_language_script_8460.py`,
+  `fichero-cli/tests/test_docs_language_script_8460.py`.
 
 ### C. Driving the app: AppleScript and App Intents
 
