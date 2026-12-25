@@ -23,7 +23,8 @@ def test_the_step_menu_orders_its_candidates_as_the_cli_ranks_them(client, proje
     # plan (and so the Recipes window) must rank the same cards the same way (#8373 expected item 4).
     choice = _read_choice(_plan(client))
     menu = [c["card"] for c in choice["candidates"]]
-    cli = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "es",
+    # the project's own answers (the fixture's mac_memory_gb), so both rankings read the same machine
+    cli = client.get("/api/recipes/candidates", params={"scripts": "Latn", "languages": "es", "mac_memory_gb": 32,
                                                         "material": "handwriting", "job": "read-a-line"})
     assert cli.status_code == 200, cli.text
     cli_order = [i["id"] for i in cli.json()["items"]]
