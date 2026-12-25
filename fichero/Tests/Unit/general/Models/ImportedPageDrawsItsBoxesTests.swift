@@ -1561,7 +1561,7 @@ final class ImportedPageDrawsItsBoxesTests: XCTestCase {
         let rows = InspectorStatements.rows(answer)
         XCTAssertEqual(rows.map(\.title), ["Abraham begat Isaac", "Abraham"])
         XCTAssertEqual(rows.map(\.isClaim), [true, false])
-        XCTAssertEqual(rows.first?.detail, "unreviewed · anchored here · “ܐܒܪܗܡ ܐܘܠܕ”")
+        XCTAssertEqual(rows.first?.detail, "unreviewed · confidence 50% · anchored here · “ܐܒܪܗܡ ܐܘܠܕ”")
 
         let focus = KGFocusState()
         focus.focusClaim(claimId: rows[0].targetId, entityId: nil, sourceDocumentId: "doc-0001")
