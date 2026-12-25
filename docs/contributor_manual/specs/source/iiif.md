@@ -717,7 +717,7 @@ Out:
   and claims go as separate, labelled annotation pages. *Built: a canvas names an annotation page
   of its working pass's lines (`GET /api/iiif/iiif/lines/{id}`), read through the one page
   exporter; pinned by `fichero-server/tests/unit/api/test_iiif_segments_as_annotations.py`. Not
-  built: other readings, notes and claims as their own labelled pages.*
+  built: other readings, notes and claims as their own labelled pages.* **Not built 2026-12-24 (#8185):** `test_iiif_segments_as_annotations.py`'s page records its lines' words as readings the way conversion does (one store: the export reads readings, never the artifact's box); this behaviour is unchanged.
 - `iiif.export.ids-are-absolute-and-resolve` — **[OK]** (#5326, #6806) every `id` in an exported manifest, canvas,
   annotation page and annotation is an absolute HTTP(S) URI, as Presentation 3.0 requires, and
   the manifest's own `id` is the address it is served at. Today every id is a bare path

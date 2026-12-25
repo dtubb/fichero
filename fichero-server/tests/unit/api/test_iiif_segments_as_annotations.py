@@ -44,6 +44,10 @@ def _remote_page_with_lines(db) -> Document:
         db.save(row)
     art.geometry_superseded_by_pass_id = pass_row.id
     db.save(art)
+    # Conversion records each row's words as its reading (#8185, one store): the export reads those, never the box.
+    from fichero_server.maintenance.converted_readings import record_missing_readings
+
+    record_missing_readings(db)
     return doc
 
 
