@@ -42,8 +42,11 @@ def test_each_record_kind_declares_its_fields_in_order(db, key):
     assert all(declared[f].labels.get("en") for f in RECORD_KINDS[key])  # a heading per field
 
 
-def test_every_record_kind_has_a_date_field_with_the_date_role(db):
+def test_every_dated_record_kind_has_a_date_field_with_the_date_role(db):
+    # The inventory line has no date in the ruling (item, quantity, weight or measure, condition, place).
     for key in RECORD_KINDS:
+        if "date" not in RECORD_KINDS[key]:
+            continue
         declared = attribute_declarations(_kinds(db)[key].attributes)
         assert declared["date"].type == "date" and declared["date"].role == "date", key
 
