@@ -24189,49 +24189,6 @@
         }
       }
     },
-    "/api/recipes/languages/{tag}/scripts": {
-      "get": {
-        "tags": [
-          "recipes"
-        ],
-        "summary": "Language Scripts",
-        "description": "Every script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).",
-        "operationId": "language_scripts_api_recipes_languages__tag__scripts_get",
-        "parameters": [
-          {
-            "name": "tag",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Tag"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LanguageScripts"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/recipes/project/cloud-cap": {
       "put": {
         "tags": [
@@ -25042,6 +24999,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProviderModelSearch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/languages/{tag}/scripts": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Language Scripts",
+        "description": "Every script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).",
+        "operationId": "language_scripts_api_recipes_languages__tag__scripts_get",
+        "parameters": [
+          {
+            "name": "tag",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 35,
+              "pattern": "^[A-Za-z0-9-]+$",
+              "title": "Tag"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LanguageScripts"
                 }
               }
             }

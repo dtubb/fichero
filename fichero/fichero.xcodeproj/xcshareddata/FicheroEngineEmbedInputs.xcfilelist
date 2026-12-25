@@ -183,6 +183,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/changes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/chat.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/conversion.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/fonts.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/language_scripts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/locations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/migrations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/prepare_images.py

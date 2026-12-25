@@ -22,28 +22,6 @@ from fichero_server.recipes.cloud_cap import CloudCapChange, CloudCapChanged
 router = APIRouter(prefix="/recipes")
 
 
-class ScriptEntry(BaseModel):
-    code: str = Field(description="ISO 15924 code")
-    name: str
-    ranges: list[list[int]] = Field(description="Unicode code point ranges [low, high], inclusive (Scripts.txt)")
-    font: str = Field(description="a font family that renders the script (Noto)")
-    fallback_font: str
-
-
-class LanguageScripts(BaseModel):
-    language: str
-    scripts: list[ScriptEntry] = Field(description="every script the language is written in, the usual one first")
-
-
-@router.get("/languages/{tag}/scripts", response_model=LanguageScripts)
-async def language_scripts(tag: str) -> LanguageScripts:
-    """Every script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt
-    and CLDR (`languages.script-map`, #8431)."""
-    from fichero_server.recipes.script_map import scripts_for_language
-
-    return LanguageScripts(language=tag, scripts=[ScriptEntry(**s) for s in scripts_for_language(tag)])
-
-
 @router.put("/project/cloud-cap", response_model=CloudCapChanged, responses={422: {"model": _ErrorDetail,
                     "description": "the cap is refused, in one sentence"}})
 async def change_cloud_cap(
