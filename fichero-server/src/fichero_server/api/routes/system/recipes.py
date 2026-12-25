@@ -2352,7 +2352,8 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
     return step_choices(setup["recipe"], setup["answers"], _offered_cards(a), may_leave=may_leave, pages=pages,
                         places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters),
                         fits=(lambda c: script_fit(c, a, material)) if a is not None else None,
-                        rank=lambda j, c: rank_key(j, c, material, a))
+                        rank=lambda j, c, picked: (c.id != picked, _offered_order(c)[0] != 0, rank_key(j, c, material, a),
+                                                   _offered_order(c), c.id))  # the candidates route's own order (#8373)
 
 
 def _reader_notes(runs: list[dict[str, Any]]) -> list[str]:
