@@ -785,3 +785,34 @@ def test_daily_snapshots_keep_the_newest_ten_and_a_pinned_one(tmp_path: Path, mo
     snapshots = storage_snapshots.list_snapshots(library_name="TenAndPinned")
     assert pinned.id in {s.id for s in snapshots}
     assert len([s for s in snapshots if not s.is_pinned]) == 10
+
+
+def test_scheduler_ticks_open_the_registry_once_and_list_the_same_libraries(tmp_path: Path, monkeypatch) -> None:
+    """engine.idle-no-repeat-migrations (#8468): N ticks reuse one open registry; no per-tick migrations."""
+    from fichero_server.db.manager import db_manager
+
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Idle.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path)
+    registry_path = storage_snapshots.settings.global_library_path / "fichero.duckdb"
+    expected = [library.path for library in storage_snapshots._list_known_libraries()]
+    assert expected == [str(library_path.resolve())]
+
+    opens: list[str] = []
+    real_init = Database.__init__
+
+    def counting_init(self, path=None, *args, **kwargs):
+        if path is not None and Path(path).resolve() == registry_path.resolve():
+            opens.append(str(path))
+        real_init(self, path, *args, **kwargs)
+
+    monkeypatch.setattr(Database, "__init__", counting_init)
+    try:
+        for _ in range(5):
+            listed = [library.path for library in storage_snapshots._list_known_libraries()]
+            assert listed == expected
+    finally:
+        monkeypatch.undo()
+        db_manager.close_database(storage_snapshots.settings.global_library_path)
+    assert len(opens) <= 1, f"the registry was reopened {len(opens)} times in 5 ticks"
