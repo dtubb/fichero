@@ -446,9 +446,13 @@ level it was made for.
   `_write_kg_rows` whose words are found on the page (exactly or by the closest real span) fills
   `segment_id`, `representation_id` and the span within that reading on its anchor, the line its words
   start on, when the page is tied (#5488; pinned by `test_names_as_mentions.py::
-  test_a_statement_rests_on_the_line_its_words_start_on`). Not built: a statement spanning several
-  lines names only the first; a statement resting on the mentions it joins (no link from claim to
-  mention rows).* A statement rests on the mentions it joins and on the segment span of its evidence.
+  test_a_statement_rests_on_the_line_its_words_start_on`). Built since (#7939, recorded under
+  `etp.statement.evidence-anchors-are-ordered` in `kg/entities-things-and-places-1-picture-and-statements.md`): a
+  statement spanning several lines keeps one anchor per line in `evidence_anchors`, and its subject and object, the
+  mentions it joins, are anchored on their lines in `component_anchors`, so no claim-to-mention table is made
+  (`etp.statement.mention-index-is-not-the-evidence`: no second mention store); tested by
+  `fichero-server/tests/unit/workflows/test_evidence_anchors_are_ordered.py`. Not built: the roles, the date's words,
+  the speaker and the amount as components, and the lists of claims stored before #7939 (both owned by that bullet).* A statement rests on the mentions it joins and on the segment span of its evidence.
 - `source.extract.quotes-on-their-words` — **[OK]** (#5598) a quotation is a span on the
   quoted words themselves, with its speaker as a mention; the surrounding sentence is context, not
   the anchor. *Built (#5598): the quotes writer (`extractors._anchor_quotation`, the quotes section of
