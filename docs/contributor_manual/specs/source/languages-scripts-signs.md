@@ -623,6 +623,16 @@ The owner's ruling: if bugs are found for Yi they will be found for every script
 - `source.unit.corpus-audit` **[GAP]** (#8335, #8321) — the corpus harness audits every test-corpus set after import and after each reading: units missing language, script or direction; characters outside the expected inventory; signs with no code point; word counts against the set's ground truth; non-NFC text. Results go to a report per set, and gaps become issues. Test (to write): test_harness_audits_units_per_set_8335.
 - `source.unit.named-acceptance-sets` **[GAP]** (#8335) — the acceptance sets are Yi (unencoded classical signs), Mongolian (vertical, columns left to right), Japanese (vertical, right to left), Tibetan (tsheg), Ethiopic, Balinese and Latin with abbreviations; each passes the audit above. Test (to write): test_named_acceptance_sets_pass_the_audit_8335.
 
+### Fichero sets language, script and direction itself, at import (owner 2026-12-21, #8355; DRAFT)
+
+Today a manager script wrote each test set's language, script and direction onto its folder, and the app did nothing on its own even where the source states them. The app takes them from what the source already says, at import, through the one import the app uses (`iiif.md` for manifests), never by hand through the CLI. Each value is kept with its source (manifest, file, folder file, guessed, person), shown in the app and editable with the picker (`source.settings.picker-one-search-field`).
+
+- `source.import.settings-from-iiif-manifest` **[GAP]** (#8355) — a IIIF manifest's `metadata` Language and Scripts (for example "Old Javanese", "Balinese"), its `viewingDirection`, and its `rights` and `requiredStatement` become the item's or folder's language (ISO 639-3 and Glottocode, matched by name), script (ISO 15924), direction and licence, with source "manifest". Test (to write): test_iiif_manifest_sets_language_script_direction_licence_8355.
+- `source.import.settings-from-text-formats` **[GAP]** (#8355, #8321, #8339) — PAGE, ALTO, TEI and hOCR state language and direction (`primaryLanguage`, `LANG` with three-letter codes, `xml:lang`, `readingDirection`, `textLineOrder`); import takes them instead of dropping or ignoring them, with source "file". Test (to write): test_alto_lang_urd_sets_urdu_8355.
+- `source.import.settings-from-folder-file` **[GAP]** (#8355, #8327) — a folder's metadata file (`set.yaml` beside the files, as the test corpus has) gives its languages, scripts, direction, material, period, licence and use as folder settings on import of that folder, with source "folder file". Test (to write): test_set_yaml_sets_folder_settings_8355.
+- `source.import.unstated-is-a-suggestion` **[GAP]** (#8355, #8321) — what nothing states is guessed (script and direction from the image, language from the text) and offered for the person to accept for the whole folder; it is never a silent value, and never replaces a stated one. Test (to write): test_nothing_stated_gives_a_suggestion_not_a_value_8355.
+- `source.import.settings-shown-with-source` **[GAP]** (#8355) — every imported value shows its source in the Info pane and can be changed with the picker. Test (to write): test_imported_settings_show_their_source_8355.
+
 ## Test matrix
 
 To be filled at approval.
