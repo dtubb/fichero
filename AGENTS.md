@@ -62,7 +62,7 @@ Each file is in `docs/contributor_manual/agents/`:
 - [verify-all-and-gate.md](docs/contributor_manual/agents/verify-all-and-gate.md): `verify_all`, `gate part`, perf ratchet
 - [releasing.md](docs/contributor_manual/agents/releasing.md): DMG, notarize, TestFlight
 - [pydantic-openapi.md](docs/contributor_manual/agents/pydantic-openapi.md): schema discipline, timestamps
-- [architecture.md](docs/contributor_manual/agents/architecture.md): two-stack rule, architecture, route tiers
+- [architecture.md](docs/contributor_manual/agents/architecture.md): two-stack rule, architecture, route tiers (**22 route groups are tier-gated**)
 - [mcp-tools.md](docs/contributor_manual/agents/mcp-tools.md): MCP servers, `gh` over MCP
 - [pitfalls.md](docs/contributor_manual/agents/pitfalls.md): common pitfalls
 - [code-navigation.md](docs/contributor_manual/agents/code-navigation.md): jcodemunch routing
