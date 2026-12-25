@@ -38,6 +38,10 @@ final class ModelFinderStore {
     private(set) var query: Query?
     private(set) var candidates: [Components.Schemas.ModelCandidate] = []
     private(set) var sources: [Components.Schemas.CandidateSource] = []
+    /// Set when no card states or measures the asked script (`coverage` none, #8373): the engine's sentence and its
+    /// bake-off offer.
+    private(set) var scriptGap: String?
+    private(set) var bakeoffOffer: String?
     /// The online search the last read named (`search_job`), while it is waiting or running.
     private(set) var searchJob: Components.Schemas.SearchJob?
     /// What the running search is doing, from its Activity row's reason.
@@ -67,13 +71,20 @@ final class ModelFinderStore {
         self.downloads = downloads ?? ModelDownloads(client: client)
         self.htrUnited = HtrUnitedStore(client: client)
         if let list {
-            candidates = list.items
-            sources = list.sources
+            take(list)
         }
         // A model downloaded here is now on this Mac: the cards say so (their `installed` and `download`).
         self.downloads.onFinished = { [weak self] _ in
             Task { await self?.reload() }
         }
+    }
+
+    /// The answer's cards and script gap, as the engine gave them.
+    private func take(_ list: Components.Schemas.ModelCandidateList) {
+        candidates = list.items
+        sources = list.sources
+        scriptGap = list.coverage == "none" ? list.scriptGap : nil
+        bakeoffOffer = list.coverage == "none" ? list.bakeoffOffer : nil
     }
 
     /// Read the list again for the same query (a download finished), never searching online.
@@ -230,8 +241,7 @@ final class ModelFinderStore {
             switch response {
             case .ok(let success):
                 let list = try success.body.json
-                candidates = list.items
-                sources = list.sources
+                take(list)
                 errorMessage = nil
                 follow(list.searchJob)
             case .unprocessableContent:

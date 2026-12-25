@@ -1495,6 +1495,12 @@ that day). How to read it:
 - Lines in: `languages-scripts-signs.md`
 - Size: M
 
+#### Step 5.1c — Every source-model field is exposed on every surface (#8401)
+- Behaviours: `source.lang.every-source-field-is-exposed`
+- Tests: fichero-server/tests/unit/scripts/test_source_model_exposure_8401.py
+- Lines in: `languages-scripts-signs.md`
+- Size: S
+
 #### Step 5.2 — Direction: per segment, top-to-bottom, above the line, logical order stored (#5087, #5173, #5006)
 - Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
 - Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py, tests/unit/formats/test_pagexml_read.py
