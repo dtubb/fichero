@@ -853,6 +853,7 @@
         <div id="engine-banner" class="engine-banner" role="status" hidden></div>
         <div id="edit-notice" class="engine-banner" role="status" hidden></div>
         <section id="transcript-panel" class="panel"></section>
+        {% if kg_error %}<div id="kg-error" class="engine-banner" role="status">The knowledge graph could not be read for this document: {{ kg_error }}</div>{% endif %}
         <section id="digest-panel" class="panel hidden"></section>
         <section id="graph-panel" class="panel hidden"></section>
         <section id="timeline-panel" class="panel hidden"></section>

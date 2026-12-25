@@ -6,6 +6,7 @@ import csv
 import difflib
 import io
 import json
+import logging
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,6 +18,8 @@ from fichero_server.db import Database
 from fichero_server.models.knowledge import Annotation, KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, FileType, Segment
 from fichero_server.core.off_loop import off_loop
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/view", tags=["views"])
 #: A whole page of HTML for the Reader: bulk by nature, never trimmed for an agent (`openapi.mcp.answers-fit-an-agent`).
@@ -924,6 +927,57 @@ def _document_scoped_entities(
     return scoped
 
 
+def _document_kg_payloads(
+    db: Database, doc_scope: set[str]
+) -> tuple[list[dict[str, object]], list[dict[str, object]], str | None]:
+    """The document view's entities and claims, or empty lists and the reason they could not be read (#8393)."""
+    try:
+        claims = db.query_in(KnowledgeClaim, "source_document_id", doc_scope)
+        entities = _document_scoped_entities(db, doc_scope, claims)
+        entities_by_id = {entity.id: entity for entity in entities}
+        entity_payload = [
+            {
+                "id": entity.id,
+                "canonical_name": entity.canonical_name,
+                "entity_type": entity.entity_type.value,
+                "aliases": list(entity.aliases or []),
+                "date_values": [
+                    {
+                        "id": value.id,
+                        "start": value.start,
+                        "end": value.end,
+                        "label": value.label,
+                        "precision": value.precision,
+                        "basis": value.basis.value,
+                        "confidence": value.confidence,
+                    }
+                    for value in (entity.date_values or [])
+                ],
+                "place_values": [
+                    {
+                        "id": value.id,
+                        "label": value.label,
+                        "lat": value.lat,
+                        "lon": value.lon,
+                        "precision_m": value.precision_m,
+                        "geometry_type": value.geometry_type.value,
+                        "basis": value.basis.value,
+                        "confidence": value.confidence,
+                        "places": list(value.places or []),
+                    }
+                    for value in (entity.place_values or [])
+                ],
+                "source_document_ids": list(entity.source_document_ids or []),
+                "metadata": dict(entity.metadata or {}),
+            }
+            for entity in entities
+        ]
+        return entity_payload, _claim_payload(claims, entities_by_id), None
+    except Exception as exc:
+        logger.exception("document view: the knowledge graph could not be read")
+        return [], [], f"{type(exc).__name__}: {exc}"
+
+
 @router.get("/document/{doc_id}", response_class=HTMLResponse, openapi_extra=BULK)
 @off_loop
 def document_view(
@@ -967,10 +1021,9 @@ def document_view(
     if selected_page_ids is not None:
         # Selection view: the parent's own claims plus the selected pages'.
         doc_scope = {document.id} | (set(doc_scope) & selected_page_ids)
-    claims = db.query_in(KnowledgeClaim, "source_document_id", doc_scope)
-
-    entities = _document_scoped_entities(db, doc_scope, claims)
-    entities_by_id = {entity.id: entity for entity in entities}
+    # The knowledge graph is read in its own guard (#8393): a failure there is reported beside the text
+    # (`kg_error`), never in place of it.
+    entity_payload, claim_payload, kg_error = _document_kg_payloads(db, doc_scope)
 
     # The reader's section list: page children when the document has them,
     # else its region children — the ONE WebKit renderer carries both
@@ -1114,45 +1167,9 @@ def document_view(
         # The compare view (ruling 6): non-null ONLY under
         # ?representation=compare — labeled columns with word-diff tokens.
         "compare": compare_payload,
+        # Why the knowledge graph is missing from this view, or null (#8393).
+        "kg_error": kg_error,
     }
-    entity_payload = [
-        {
-            "id": entity.id,
-            "canonical_name": entity.canonical_name,
-            "entity_type": entity.entity_type.value,
-            "aliases": list(entity.aliases or []),
-            "date_values": [
-                {
-                    "id": value.id,
-                    "start": value.start,
-                    "end": value.end,
-                    "label": value.label,
-                    "precision": value.precision,
-                    "basis": value.basis.value,
-                    "confidence": value.confidence,
-                }
-                for value in (entity.date_values or [])
-            ],
-            "place_values": [
-                {
-                    "id": value.id,
-                    "label": value.label,
-                    "lat": value.lat,
-                    "lon": value.lon,
-                    "precision_m": value.precision_m,
-                    "geometry_type": value.geometry_type.value,
-                    "basis": value.basis.value,
-                    "confidence": value.confidence,
-                    "places": list(value.places or []),
-                }
-                for value in (entity.place_values or [])
-            ],
-            "source_document_ids": list(entity.source_document_ids or []),
-            "metadata": dict(entity.metadata or {}),
-        }
-        for entity in entities
-    ]
-    claim_payload = _claim_payload(claims, entities_by_id)
 
     return _templates().TemplateResponse(
         request=request,
@@ -1163,6 +1180,7 @@ def document_view(
             "document_json": _json_for_script(document_payload),
             "entities_json": _json_for_script(entity_payload),
             "claims_json": _json_for_script(claim_payload),
+            "kg_error": kg_error,
         },
     )
 
