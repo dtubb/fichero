@@ -1027,7 +1027,7 @@ def adopt_trained(db: Any, result: dict[str, Any]) -> dict[str, Any] | None:
 
     because = f"trained on your corrections: {said}, beyond the project's noise band ({band})"
     cycle.set_trained_on_step(db, recipe, step, trained["model"], cer=cer, policy=policy, because=because,
-                              by=ADOPTED_BY,
+                              by=ADOPTED_BY, from_cer=base["scores"][policy]["cer"],
                               ctx=ActionContext(actor="evaluation", library_path=str(library), is_bootstrap=True))
     return {"adopted": trained["model"], "step": step["id"], "gain": round(gain, 6), "noise_band": band,
             "why": because}
