@@ -68,3 +68,25 @@ def test_the_keys_load_and_runner_sync_installs_xdist(tmp_path):
     assert (c.pytest_workers, c.pytest_runner_spare) == (2, 2)
     assert (check_tool.Config().pytest_workers, check_tool.Config().pytest_runner_spare) == (0, -1)
     assert "pytest-xdist" in measure.TEST_PLUGINS, "`builder machines sync` puts it in each runner's venv"
+
+
+def _small(tmp_path, files, package=""):
+    code = check_tool.pytest_argv(tmp_path, files, check_tool.Config(), package=package)[-1]
+    return next(ln for ln in code.splitlines() if ln.startswith("a = ")).rpartition("SMALL = ")[2]
+
+
+def test_a_selection_below_the_file_floor_runs_without_xdist_a_larger_or_whole_one_keeps_it(tmp_path):
+    n = check_tool.XDIST_MIN_FILES
+    assert _small(tmp_path, [f"tests/t{i}.py" for i in range(n - 1)]) == "True"
+    assert _small(tmp_path, [f"tests/t{i}.py" for i in range(n)]) == "False"
+    assert _small(tmp_path, [], package="fichero-builder") == "False"
+
+
+def test_the_small_flag_turns_xdist_off_even_where_cores_allow_it(monkeypatch):
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda n, *a: object() if n == "xdist" else real(n, *a))
+    for small, words in ((True, []), (False, ["-n", "8", "--dist", "loadfile"])):
+        fake = types.SimpleNamespace(environ={check_tool.WORKERS_ENV: "runner-2"}, cpu_count=lambda: 10)
+        ns = {"os": fake, "a": ["-q", "t.py"], "SMALL": small}
+        exec(check_tool.XDIST_CODE, ns)  # noqa: S102
+        assert ns["a"][:-2] == words

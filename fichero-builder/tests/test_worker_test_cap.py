@@ -1,4 +1,4 @@
-"""#6887 item 2: a worker's own test runs are capped from [jail].test_workers (default 2), and its session runs at nice 10 under
+"""#6887 item 2: a worker's own test runs are capped from [jail].test_workers (default 1, #8262 xdist-small), and its session runs at nice 10 under
 taskpolicy -b, so the pytest it starts inherits both."""
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ def _jail_toml(tmp_path, extra=""):
     return J.load(tmp_path)
 
 
-def test_test_workers_defaults_to_two_and_is_read_from_the_jail(tmp_path):
-    assert _jail_toml(tmp_path).test_workers == 2
+def test_test_workers_defaults_to_one_and_is_read_from_the_jail(tmp_path):
+    assert _jail_toml(tmp_path).test_workers == 1
     assert _jail_toml(tmp_path, "test_workers = 3\n").test_workers == 3
     with pytest.raises(ValueError):
         _jail_toml(tmp_path, "test_workers = 0\n")
