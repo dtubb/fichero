@@ -4173,7 +4173,8 @@ def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict 
         journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
         return None
     argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
-    with build_lock(cfg):
+    from fichero_builder import jail as _jail, test_slots
+    with build_lock(cfg), test_slots.swift_launch(_jail.load(root)):  # #8262: heavy Python admission pauses while the test host launches and the run goes
         src = _stable_build_tree(root, cfg)
         r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
     return {"ok": r["ok"], "skipped": False, "results": [r]}
