@@ -955,7 +955,7 @@ Every step has its own contract file under `source/steps/`, and the mechanisms t
 | `make-a-vector` | Make a vector | none (bespoke card) | none | partial | `source/steps/make-a-vector.md` |
 | `pull-out-passages` | Pull out passages | none (bespoke card) | none | partial | `source/steps/pull-out-passages.md` |
 
-- `designer.steps.one-spec-per-step` [PARTIAL] (#8508) — each step id above has one file under `source/steps/` following one template, and the index lists every step id in `recipes/seed/topics.yaml`. Test: `fichero-server/tests/unit/recipes/test_step_specs_cover_every_step_8508.py`.
+- `designer.steps.one-spec-per-step` [PARTIAL] (#8508) — each step id above has one file under `source/steps/` following one template, and the index lists every step id in `recipes/seed/topics.yaml`. Test: test_step_specs_cover_every_step_8508 (to write).
 - `designer.steps.use-the-shared-mechanisms` [GAP] (#8508) — no step builds its own image path, lines-per-call, model resolution, result type or progress sentence; each uses its `step.shared.*` mechanism. Test: the same file.
 
 ### 6c. The Statements recipe (#8024; R51, R52)
