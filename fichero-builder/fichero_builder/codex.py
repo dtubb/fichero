@@ -49,7 +49,7 @@ def read_only_copy(tree: str) -> str:
     """One copy of the checkout per tree for the whole process, with no `.git`, owner-only and no write bits (agy has no read-only mode); symlinks
     stay links. Made on the first Antigravity review, reused by the next, removed by drop_copies()."""
     if tree not in _COPIES:
-        copy = tempfile.mkdtemp(prefix="agy-review-", dir=os.path.dirname(tree))  # beside the review tree: the owner-only scratch dir, swept with it
+        copy = tempfile.mkdtemp(prefix="review-agy-", dir=os.path.dirname(tree))  # beside the review tree, under a prefix `builder sweep-scratch` matches
         try:
             shutil.copytree(tree, copy, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns(".git"))
             for root, dirs, files in os.walk(copy):
