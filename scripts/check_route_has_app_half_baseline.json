@@ -83,6 +83,8 @@
   "GET /api/segments/document/{doc_id}/join-rows-preview",
   "GET /api/sources",
   "GET /api/sources/{source_id}",
+  "GET /api/taxonomy/kinds",
+  "GET /api/taxonomy/starter-trees",
   "GET /api/triggers/{trigger_id}",
   "GET /api/workflow-execution/threads/{thread_id}/history",
   "GET /api/workflows/tools/{tool_name}",
@@ -142,8 +144,13 @@
   "POST /api/search/embed/{doc_id}",
   "POST /api/search/reindex",
   "POST /api/sources",
+  "POST /api/taxonomy/category-decision",
+  "POST /api/taxonomy/entities/{entity_id}/memberships",
+  "POST /api/taxonomy/entities/{entity_id}/memberships/decision",
+  "POST /api/taxonomy/starter-trees/{tree_id}/import",
   "POST /api/workflows/tools/{tool_name}/create-node",
   "PUT /api/documents/{doc_id}/column-choice",
   "PUT /api/kg/entity-curation/authority/settings",
-  "PUT /api/sources/{source_id}"
+  "PUT /api/sources/{source_id}",
+  "PUT /api/taxonomy/entities/{entity_id}/kinds"
 ]
