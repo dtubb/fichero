@@ -19,8 +19,8 @@ import sys
 
 import httpx
 import pytest
-from mcp import types
-from mcp.server.fastmcp import FastMCP
+from mcp import Client, types
+from mcp.server.mcpserver import MCPServer
 
 from fichero_cli import FicheroClient
 from fichero_mcp import openapi_runtime
@@ -53,7 +53,7 @@ def _contract_operations() -> set[tuple[str, str]]:
     }
 
 
-def _names(server: FastMCP) -> set[str]:
+def _names(server: MCPServer) -> set[str]:
     return {tool.name for tool in asyncio.run(server.list_tools())}
 
 
@@ -128,11 +128,11 @@ def test_a_picture_route_answers_the_agent_with_an_image(monkeypatch):
         return httpx.Response(200, content=png, headers={"content-type": "image/png"})
 
     monkeypatch.setattr(mcp_server, "_client", _transport_client(answer))
-    server = FastMCP("probe")
+    server = openapi_runtime.AgentServer("probe")
     server.add_tool(generated.fichero_canvas_get_folder_picture, name="fichero_canvas_get_folder_picture")
     result = asyncio.run(server.call_tool("fichero_canvas_get_folder_picture", {"folder_id": "f1", "max_size": 800}))
-    (block,) = result[0] if isinstance(result, tuple) else result
-    assert block.type == "image" and block.mimeType == "image/png"
+    (block,) = result.content
+    assert block.type == "image" and block.mime_type == "image/png"
     assert base64.b64decode(block.data) == png
     assert seen[0].url.path == "/api/canvas/folders/f1/canvas-picture"
     assert seen[0].url.params["max_size"] == "800"
@@ -147,24 +147,24 @@ def test_description_and_parameter_docs_come_from_the_route():
     doc = generated.fichero_training_start_kraken.__doc__
     assert op["summary"] in doc and op["description"].split("\n")[0] in doc
     assert "POST /api/training/kraken" in doc and "toolset `training`" in doc
-    server = FastMCP("probe")
+    server = MCPServer("probe")
     server.add_tool(generated.fichero_ingest_folder, name="fichero_ingest_folder")
     (tool,) = asyncio.run(server.list_tools())
-    mode = tool.inputSchema["properties"]["mode"]
+    mode = tool.input_schema["properties"]["mode"]
     assert "link" in mode["description"] and "move" in mode["description"], mode
-    assert tool.inputSchema["required"] == ["path"]
+    assert tool.input_schema["required"] == ["path"]
 
 
 def test_every_generated_tool_has_a_usable_schema():
     """WHY: a malformed inputSchema is not a crash; a client just silently refuses to call the tool.
     All of them are registered once here, as `--toolsets all` would."""
-    server = FastMCP("all")
+    server = MCPServer("all")
     names = mcp_server.select_toolsets(mcp_server.parse_toolsets("all"), server)
     tools = asyncio.run(server.list_tools())
     assert len(tools) == len(set(names))
     for tool in tools:
         assert (tool.description or "").strip(), tool.name
-        schema = tool.inputSchema
+        schema = tool.input_schema
         assert schema["type"] == "object" and isinstance(schema.get("properties", {}), dict), tool.name
         assert set(schema.get("required", [])) <= set(schema.get("properties", {})), tool.name
 
@@ -173,7 +173,7 @@ def test_every_generated_tool_has_a_usable_schema():
 def test_toolsets_list_only_the_chosen_tags_tools():
     """WHY (openapi.mcp.toolsets-by-tag): an agent must see the tools for its job, not all of them;
     a toolset that leaked another tag's tools would defeat the point."""
-    server = FastMCP("probe")
+    server = MCPServer("probe")
     names = set(mcp_server.select_toolsets(["hpc"], server))
     hpc = {tool.name for tool in generated.TOOLS if tool.tag == "hpc"}
     assert hpc and hpc <= names
@@ -266,6 +266,12 @@ def test_every_operator_alias_points_at_a_generated_tool():
 
 
 # -- A5 and A6: who calls, and what a refusal looks like -----------------------------------
+async def _call_in_process(server, name: str, arguments: dict) -> types.CallToolResult:
+    """One tools/call through an in-process MCP client, as an agent makes it (errors come back as `is_error`)."""
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
+
+
 def _transport_client(handler):
     def build() -> FicheroClient:
         return FicheroClient(base_url="http://test", library_path="/tmp/L.fichero", token="t",
@@ -281,13 +287,8 @@ def test_a_refused_call_is_a_typed_tool_error_never_an_empty_result(monkeypatch)
         return httpx.Response(422, json={"detail": "nothing to run: the recipe fails its check"})
 
     monkeypatch.setattr(mcp_server, "_mutating_client", _transport_client(refuse))
-    handler = mcp_server.mcp._mcp_server.request_handlers[types.CallToolRequest]
-    request = types.CallToolRequest(
-        method="tools/call",
-        params=types.CallToolRequestParams(name="fichero_recipes_start_project", arguments={}),
-    )
-    result = asyncio.run(handler(request)).root
-    assert result.isError is True
+    result = asyncio.run(_call_in_process(mcp_server.mcp, "fichero_recipes_start_project", {}))
+    assert result.is_error is True
     text = result.content[0].text
     payload = json.loads(text[text.index("{"):])
     assert payload == {
@@ -309,10 +310,7 @@ def test_an_unreachable_engine_is_a_typed_error_too(monkeypatch):
 
 
 def _call_through_mcp(name: str, arguments: dict) -> types.CallToolResult:
-    handler = mcp_server.mcp._mcp_server.request_handlers[types.CallToolRequest]
-    request = types.CallToolRequest(method="tools/call",
-                                    params=types.CallToolRequestParams(name=name, arguments=arguments))
-    return asyncio.run(handler(request)).root
+    return asyncio.run(_call_in_process(mcp_server.mcp, name, arguments))
 
 
 @pytest.mark.parametrize("answer", [[], None, [{"id": "m1"}, {"id": "m2"}]], ids=["empty-list", "null", "list"])
@@ -330,7 +328,7 @@ def test_an_empty_or_list_answer_reaches_the_agent_as_one_json_block(monkeypatch
         result = _call_through_mcp("fichero_machines_list", {})
     finally:
         mcp_server.select_toolsets(mcp_server.DEFAULT_TOOLSETS)
-    assert result.isError is False
+    assert result.is_error is False
     assert len(result.content) == 1, result.content
     assert json.loads(result.content[0].text) == answer
 

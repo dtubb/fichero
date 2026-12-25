@@ -73,7 +73,7 @@ def test_shipped_surface_tools_have_descriptions(surface):
 @pytest.mark.parametrize("surface", sorted(FASTMCP_SURFACES))
 def test_surface_tool_schemas_are_well_formed(surface):
     for tool in _tools(FASTMCP_SURFACES[surface]):
-        _assert_schema_is_usable(tool.inputSchema, f"{surface}:{tool.name}")
+        _assert_schema_is_usable(tool.input_schema, f"{surface}:{tool.name}")
 
 
 def test_server_surface_covers_the_documented_families():

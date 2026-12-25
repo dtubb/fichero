@@ -17,7 +17,7 @@ import json
 
 import httpx
 import pytest
-from mcp import types
+from mcp import Client, types
 from PIL import Image
 
 from fichero_cli import FicheroClient
@@ -42,14 +42,15 @@ def agent(client, test_package, monkeypatch):
     monkeypatch.setattr(mcp_server, "_mutating_client", build)
     return mcp_server.mcp
 
+async def _call_in_process(server, name: str, arguments: dict) -> types.CallToolResult:
+    """One tools/call through an in-process MCP client, as an agent makes it (errors come back as `is_error`)."""
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
+
 
 def _call(server, name: str, arguments: dict) -> types.CallToolResult:
-    handler = server._mcp_server.request_handlers[types.CallToolRequest]
-    request = types.CallToolRequest(
-        method="tools/call", params=types.CallToolRequestParams(name=name, arguments=arguments),
-    )
-    result = asyncio.run(handler(request)).root
-    assert result.isError is False, (name, result.content)
+    result = asyncio.run(_call_in_process(server, name, arguments))
+    assert result.is_error is False, (name, result.content)
     return result
 
 
@@ -110,7 +111,7 @@ def test_an_agent_groups_types_lays_out_looks_and_ungroups(agent, db):
     # LOOK: the answer is an image the agent can see.
     look = _call(agent, "fichero_canvas_get_folder_picture", {"folder_id": "sentencias", "max_size": 800})
     (block,) = look.content
-    assert block.type == "image" and block.mimeType == "image/png"
+    assert block.type == "image" and block.mime_type == "image/png"
     picture = Image.open(io.BytesIO(base64.b64decode(block.data)))
     assert max(picture.size) <= 800 and picture.size[0] > picture.size[1], "a wide board, as laid out"
 

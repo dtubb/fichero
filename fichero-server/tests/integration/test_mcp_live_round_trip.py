@@ -34,5 +34,5 @@ async def test_the_mcp_server_lists_its_tools_and_answers_health_from_a_live_eng
             names = {tool.name for tool in tools.tools}
             assert "fichero_health" in names and len(names) > 50, sorted(names)[:10]
             answer = await session.call_tool("fichero_health", {})
-            assert not answer.isError, answer
+            assert not answer.is_error, answer
             assert "healthy" in str(answer.content).lower() or "status" in str(answer.content).lower(), answer.content

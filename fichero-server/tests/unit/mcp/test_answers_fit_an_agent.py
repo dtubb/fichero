@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 import pytest
-from mcp import types
+from mcp import Client, types
 
 from fichero_mcp import server as mcp_server
 from fichero_mcp.openapi_tools_generated import TOOLS
@@ -28,12 +28,14 @@ CONTRACT = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "open
 NETWORK = re.compile(r"(huggingface|/hf/|online|enrich|external|authorit|wikidata|geonames|remote|download|"
                      r"/stream|/events|/browse|/discover|/fetch|/integrations/)", re.I)
 
+async def _call_in_process(server, name: str, arguments: dict) -> types.CallToolResult:
+    """One tools/call through an in-process MCP client, as an agent makes it (errors come back as `is_error`)."""
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
+
 
 def _call(name: str, arguments: dict) -> types.CallToolResult:
-    handler = mcp_server.mcp._mcp_server.request_handlers[types.CallToolRequest]
-    request = types.CallToolRequest(method="tools/call",
-                                    params=types.CallToolRequestParams(name=name, arguments=arguments))
-    return asyncio.run(handler(request)).root
+    return asyncio.run(_call_in_process(mcp_server.mcp, name, arguments))
 
 
 def _text(result: types.CallToolResult) -> str:
@@ -51,7 +53,7 @@ def every_tool(mcp_on_the_real_app):  # noqa: F811
                                   "fichero_actions_list_registered", "fichero_workflows_list"])
 def test_the_four_large_lists_answer_an_agent_a_lean_summary(every_tool, client, tool):
     result = _call(tool, {})
-    assert result.isError is False, _text(result)
+    assert result.is_error is False, _text(result)
     text = _text(result)
     assert len(text) < LIMIT, (tool, len(text))
     assert '"config_schema": {' not in text.replace('"config_schema": {}', ""), "no tool schema in a summary"

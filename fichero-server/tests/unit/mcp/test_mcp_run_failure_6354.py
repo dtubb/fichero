@@ -131,10 +131,10 @@ def test_the_run_tool_takes_wait_beside_every_argument_of_the_generated_tool():
     from fichero_mcp.openapi_tools_generated import fichero_workflow_execution_execute as generated
 
     tool = next(t for t in asyncio.run(server.mcp.list_tools()) if t.name == "fichero_workflow_run")
-    properties = tool.inputSchema["properties"]
+    properties = tool.input_schema["properties"]
     assert properties["wait"]["type"] == "boolean" and "wait_seconds" in properties
     assert set(inspect.signature(generated).parameters) <= set(properties)
-    assert tool.inputSchema["required"] == ["workflow_id"]
+    assert tool.input_schema["required"] == ["workflow_id"]
 
 
 def test_run_with_wait_on_a_run_that_fails_is_an_error_carrying_the_failure_and_naming_the_tools(monkeypatch):

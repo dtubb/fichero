@@ -35,7 +35,7 @@ from typing import Annotated, Any, Iterable, Optional
 
 from pydantic import Field
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from fichero_cli import FicheroClient, FicheroError
 from fichero_mcp import openapi_runtime, ui_control
@@ -43,7 +43,7 @@ from fichero_mcp.openapi_tools_generated import TAGS, TOOLS
 
 logger = logging.getLogger(__name__)
 
-mcp = FastMCP("fichero")
+mcp = openapi_runtime.AgentServer("fichero")
 
 # Populated by main() from CLI args; None means "discover from environment",
 # which FicheroClient already does.
@@ -190,7 +190,7 @@ def parse_toolsets(value: str | Iterable[str]) -> tuple[str, ...]:
     return tuple(names)
 
 
-def select_toolsets(toolsets: Iterable[str], server: FastMCP | None = None) -> list[str]:
+def select_toolsets(toolsets: Iterable[str], server: MCPServer | None = None) -> list[str]:
     """Register the generated tools of ``toolsets`` (and the operator aliases) on ``server``.
 
     Replaces whatever an earlier call registered, so ``main`` can narrow or widen the default.

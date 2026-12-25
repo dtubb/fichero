@@ -1,8 +1,8 @@
-"""A real MCP server for the client round-trip test: FastMCP over stdio. `echo` says it only reads; `shout` does not say."""
-from mcp.server.fastmcp import FastMCP
+"""A real MCP server for the client round-trip test: MCPServer over stdio. `echo` says it only reads; `shout` does not say."""
+from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-server = FastMCP("echoer")
+server = MCPServer("echoer")
 
 
 @server.tool(annotations=ToolAnnotations(readOnlyHint=True))

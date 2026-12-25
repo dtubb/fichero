@@ -16,7 +16,7 @@ import json
 
 import httpx
 import pytest
-from mcp import types
+from mcp import Client, types
 
 from fichero_cli import FicheroClient
 from fichero_mcp import server as mcp_server
@@ -61,22 +61,25 @@ def agent(client, test_package, monkeypatch):
     monkeypatch.setattr(mcp_server, "_mutating_client", build)
     return mcp_server.mcp
 
+async def _call_in_process(server, name: str, arguments: dict) -> types.CallToolResult:
+    """One tools/call through an in-process MCP client, as an agent makes it (errors come back as `is_error`)."""
+    async with Client(server) as client:
+        return await client.call_tool(name, arguments)
+
 
 def _call(server, name: str, arguments: dict, *, refused: bool = False):
     """One tool call as an agent makes it: the tool is listed, its answer parses and is lean, and a refusal is
     words, never a traceback."""
     listed = {tool.name for tool in asyncio.run(server.list_tools())}
     assert name in listed, f"{name} is not on the MCP surface the journey uses"
-    handler = server._mcp_server.request_handlers[types.CallToolRequest]
-    result = asyncio.run(handler(types.CallToolRequest(
-        method="tools/call", params=types.CallToolRequestParams(name=name, arguments=arguments)))).root
+    result = asyncio.run(_call_in_process(server, name, arguments))
     text = "".join(getattr(c, "text", "") for c in result.content)
     assert "Traceback" not in text and 'File "' not in text, (name, text[:500])
     if refused:
-        assert result.isError, (name, text[:300])
+        assert result.is_error, (name, text[:300])
         assert len(text.split()) >= 4, f"{name} refused without saying why: {text!r}"
         return text
-    assert result.isError is False, (name, text[:500])
+    assert result.is_error is False, (name, text[:500])
     assert len(text.encode()) <= CEILING[name], f"{name} answered {len(text.encode()):,} bytes"
     return json.loads(text)
 

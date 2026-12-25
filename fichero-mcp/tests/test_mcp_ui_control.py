@@ -13,7 +13,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from fichero_mcp import server as mcp_server
 from fichero_mcp import ui_control
@@ -123,7 +123,7 @@ def test_osascript_failure_raises_contextual_error() -> None:
 def test_the_ui_toolset_lists_every_verb_and_only_when_chosen() -> None:
     """WHY (openapi.ui.mcp-reaches-the-verbs): `--toolsets ui` must give an agent every UI verb, with a
     usable schema, and an agent that did not ask for them must not see them."""
-    server = FastMCP("ui")
+    server = MCPServer("ui")
     names = mcp_server.select_toolsets(mcp_server.parse_toolsets("ui"), server)
     expected = {
         "fichero_ui_open_project", "fichero_ui_open_node", "fichero_ui_select_nodes", "fichero_ui_reveal_segments",
@@ -131,11 +131,11 @@ def test_the_ui_toolset_lists_every_verb_and_only_when_chosen() -> None:
     }
     assert expected <= set(names)
     tools = {tool.name: tool for tool in asyncio.run(server.list_tools())}
-    assert tools["fichero_ui_reveal_segments"].inputSchema["required"] == ["segment_ids", "page_id"]
-    assert tools["fichero_ui_screenshot"].inputSchema["required"] == ["path"]
+    assert tools["fichero_ui_reveal_segments"].input_schema["required"] == ["segment_ids", "page_id"]
+    assert tools["fichero_ui_screenshot"].input_schema["required"] == ["path"]
     assert "ui" in mcp_server.parse_toolsets("all")
 
-    other = FastMCP("hpc")
+    other = MCPServer("hpc")
     assert not expected & set(mcp_server.select_toolsets(["hpc"], other))
 
 
@@ -144,7 +144,7 @@ def test_a_tool_runs_its_verb(monkeypatch) -> None:
     the osascript the verb builds."""
     runner = RecordingRunner(stdout="/tmp/inspector.png\n")
     monkeypatch.setattr(ui_control.subprocess, "run", runner)
-    server = FastMCP("ui")
+    server = MCPServer("ui")
     mcp_server.select_toolsets(["ui"], server)
     asyncio.run(server.call_tool("fichero_ui_screenshot", {"path": "/tmp/inspector.png", "pane": "inspector"}))
     assert runner.scripts == ['tell application "Fichero" to screenshot "/tmp/inspector.png" of pane "inspector"']

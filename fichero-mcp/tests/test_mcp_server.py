@@ -83,7 +83,7 @@ def test_no_stale_tools_remain():
 def test_tools_have_descriptions_and_schemas():
     for tool in _list_tools():
         assert tool.description, f"{tool.name} has no description"
-        assert tool.inputSchema is not None
+        assert tool.input_schema is not None
 
 
 # -- argument passthrough --------------------------------------------------

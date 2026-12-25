@@ -31,7 +31,7 @@ def test_the_mcp_tool_answers_the_routes_problems(mcp_on_the_real_app, client, d
     assert expected["problems"], "the page has something to fix"
 
     result = _call(mcp_on_the_real_app, "fichero_segments_validate_document", {"doc_id": doc.id})
-    assert result.isError is False, result.content
+    assert result.is_error is False, result.content
     assert _payload(result) == expected
 
 

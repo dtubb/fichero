@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from fichero_cli import FicheroClient, FicheroError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 
 ClientFactory = Callable[[], FicheroClient]
 
@@ -40,6 +42,20 @@ class EngineError(Exception):
         self.detail = detail
         self.route = route
         super().__init__(json.dumps({"status": status, "detail": detail, "route": route}, default=str))
+
+
+class AgentServer(MCPServer):
+    """An MCPServer whose tool failures reach the agent with their own text, as they did under mcp 1.x.
+
+    mcp 2.1 hands a client only "Error executing tool <name>" for an exception that is not a ToolError, so an
+    engine refusal (`EngineError`'s status, detail and route), a missing session or a bad UI argument would read
+    as the same blank failure. The text is `Error executing tool <name>: <the exception>`, the 1.x form (#6941)."""
+
+    async def call_tool(self, name, arguments, context=None):
+        try:
+            return await super().call_tool(name, arguments, context)
+        except UnexpectedToolError as exc:
+            raise ToolError(f"Error executing tool {name}: {exc.__cause__}") from exc.__cause__
 
 
 def configure(read: ClientFactory, write: ClientFactory) -> None:
@@ -176,7 +192,7 @@ def image(method: str, path: str, *, params: dict | None = None) -> Any:
     a thumbnail). An answer that is not a picture (some of these routes answer JSON instead) is
     returned parsed; a refusal raises :class:`EngineError` as :func:`call` does.
     """
-    from mcp.server.fastmcp import Image
+    from mcp.server.mcpserver import Image
 
     factory = _CLIENTS["read"]
     if factory is None:

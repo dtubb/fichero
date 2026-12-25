@@ -64,9 +64,7 @@ async def call(mcp, name: str, arguments: dict, allow_empty: bool = False):
     FastMCP may emit one content block per list element, so a list-returning
     tool comes back as several TextContent items — re-assembled here.
     """
-    contents = await mcp.call_tool(name, arguments)
-    if isinstance(contents, tuple):  # newer FastMCP: (content, structured)
-        contents = contents[0]
+    contents = (await mcp.call_tool(name, arguments)).content
     payloads = []
     for content in contents:
         text = getattr(content, "text", None)
