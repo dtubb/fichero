@@ -4198,6 +4198,7 @@ The recipe and its format
   (a training job waiting, running, paused or done stops another), never on Hugging Face, and a refusal never fails the
   step; after a training here failed or was stopped it starts again only on more corrected lines than it began on (or the
   person's press), and the Start plan's setting says why it waits (`held_after_failure`): `train_offers.start_when_ready`, `fichero-server/tests/unit/recipes/test_training_starts_by_setting_5440.py`.
+  The names tagger joins the ready offers that start here (#8125, `test_names_train_offer.py`).
   Not built: `huggingface` starting by itself (its pages leave only on the person's yes); training again on later
   corrections (#5441)*) training runs by itself only per
   the onboarding setting (`answers.training`: here, huggingface or offered, defaulting by machine; see `source.onboard.auto.train-offer-comes`); with
