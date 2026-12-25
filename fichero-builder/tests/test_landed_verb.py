@@ -989,4 +989,7 @@ def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carr
               "steps": [{"step": "s1", "state": "sent", "brief": ""}]},
              {"id": "m", "cursor": 1, "session_pin": str(world.pinned_dir / f"pinned-{shas[1][:7]}"),
               "steps": [{"step": "a", "state": "landed", "brief": ""}, {"step": "b", "state": "queued", "brief": ""}]}]
-    assert landed.pins_in_use(lanes) == {f"pinned-{shas[0][:7]}", f"pinned-{shas[1][:7]}"}
+    landed.pin(world.engine, shas[-1], world.pinned_dir, keep=landed.pins_in_use(lanes))
+    left = {p.name for p in world.pinned_dir.glob("pinned-*")}
+    assert {f"pinned-{shas[0][:7]}", f"pinned-{shas[1][:7]}"} <= left, left
+    assert f"pinned-{shas[2][:7]}" not in left, left  # an older pin no session or step names is pruned
