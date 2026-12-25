@@ -717,7 +717,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   (`provider_keys.py`'s `_invalidate_llm_cache`) bust on every write/supply/forget. Pinned:
   `test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
   `::test_delete_api_key_invalidates_cache`,
-  `test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
+  `test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`. **Built note (#8220):** `chat_structured` marks the shared system prompt cacheable; the resolution described here is unchanged.
 
 ### Test matrix
 
