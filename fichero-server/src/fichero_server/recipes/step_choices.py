@@ -130,12 +130,12 @@ def _candidate(card: Any, job: str, *, picked: str | None, recommended: str | No
 def step_choices(recipe: dict[str, Any] | None, answers: dict[str, Any] | None, cards: list[Any], *, may_leave: bool,
                  pages: int | None = None, places_of: Callable[[Any], list[dict[str, Any]]] | None = None,
                  fits: Callable[[Any], str | None] | None = None,
-                 rank: Callable[[str, Any], tuple] | None = None) -> list[dict[str, Any]]:
+                 rank: Callable[[str, Any, str | None], tuple] | None = None) -> list[dict[str, Any]]:
     """One entry per choosable step of `recipe`: its candidates over `cards` (every card the finder knows, local and cloud);
     `places_of(card)` lists every place the card can run (`where_it_runs.places_it_can_run`), none when not given;
     `fits(card)` is how the card stands on the project's script (`assemble.script_fit`), none when not given;
-    `rank(job, card)` is the rules' order the CLI uses (`assemble.rank_key`): the menu sorts by it, a card that does not
-    read the script last, and keeps the list's order when not given."""
+    `rank(job, card, picked)` is the order the CLI lists candidates in (the route's own key, the step's pick first); the
+    menu sorts by it and keeps the list's order when not given."""
     from fichero_server.recipes.discovery import step_candidates
 
     def _cand(card: Any, j: str, **kw: Any) -> dict[str, Any]:
@@ -154,7 +154,7 @@ def step_choices(recipe: dict[str, Any] | None, answers: dict[str, Any] | None, 
         picked = (override or {}).get("card") or own
         listed = step_candidates(cards, job, frozenset({picked} if picked else ()))
         if rank is not None:
-            listed = sorted(listed, key=lambda c: (fits is not None and fits(c) == "not-read", rank(job, c)))
+            listed = sorted(listed, key=lambda c: rank(job, c, picked))
         # `recommended` is Set Up's pick, known only while it stands: under a person's choice the pick is not stored, so
         # nothing is marked (taking the choice back, use-setup-pick, shows it again) rather than guessing one.
         recommended = None if override else own
