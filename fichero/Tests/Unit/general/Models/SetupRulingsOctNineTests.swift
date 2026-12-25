@@ -152,6 +152,39 @@ struct SetupRulingsOctNineTests {
         #expect(unknown.scripts.isEmpty, "no usual script on record proposes nothing")
     }
 
+    /// WHY (#8431, `languages.script-map`): Old Javanese is written in Javanese too. A script a second language's
+    /// map proposes stays while that language is chosen, even when the first language put it in.
+    @Test("a script the map proposes for a second language stays when the first language goes")
+    func everyScriptRecordsEachLanguage() async {
+        let java = #"{"code":"Java","name":"Javanese","ranges":[[43392,43487]],"#
+            + #""font":"Noto Sans Javanese","fallback_font":"Noto Sans"}"#
+        let bali = #"{"code":"Bali","name":"Balinese","ranges":[[6912,7039]],"#
+            + #""font":"Noto Sans Balinese","fallback_font":"Noto Sans"}"#
+        let store = makeStore { request in
+            switch request.url?.path {
+            case "/api/recipes/languages/jv/scripts":
+                return (200, #"{"language":"jv","scripts":["# + java + "]}")
+            case "/api/recipes/languages/kaw/scripts":
+                return (200, #"{"language":"kaw","scripts":["# + bali + "," + java + "]}")
+            default:
+                return (404, "{}")
+            }
+        }
+        let javanese = RecipeSetupStore.CodeChoice(code: "jv", name: "Javanese", detail: nil, usualScript: "Java",
+                                                   usualScriptName: "Javanese")
+        let oldJavanese = RecipeSetupStore.CodeChoice(code: "kaw", name: "Old Javanese", detail: nil,
+                                                      usualScript: "Bali", usualScriptName: "Balinese")
+        store.add(javanese, toScripts: false)
+        await store.proposeEveryScript(for: javanese)
+        store.add(oldJavanese, toScripts: false)
+        await store.proposeEveryScript(for: oldJavanese)
+        #expect(Set(store.scripts) == ["Java", "Bali"])
+
+        store.remove("jv", fromScripts: false)
+        #expect(store.scripts.contains("Java"), "Old Javanese still proposes Javanese")
+        #expect(store.scripts.contains("Bali"))
+    }
+
     /// WHY: the script comes from the engine's language search (CLDR likely subtags), never a table in the app.
     @Test("a language match carries the engine's usual script")
     func searchCarriesTheScript() async {
