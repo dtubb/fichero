@@ -3752,7 +3752,10 @@ Setup
   `names.usual_script`); choosing a language in setup adds that script as a token unless it is there, and says
   so under the scripts; taking the language out takes out a script only it proposed
   (`RecipeSetupStore.proposedScripts`); pinned by `test_setup_rulings_2026_10_09.py` and
-  `SetupRulingsOctNineTests.swift`. a language chosen proposes the script it is usually written in (ISO 15924:
+  `SetupRulingsOctNineTests.swift`. **Built 2026-12-25 (app, #8431):** every script the language-to-scripts map
+  proposes records each language that proposed it, as the usual script does, so taking out one language keeps a
+  script another chosen language still proposes; pinned by `everyScriptRecordsEachLanguage` in
+  `fichero/Tests/Unit/general/Models/SetupRulingsOctNineTests.swift`. a language chosen proposes the script it is usually written in (ISO 15924:
   English → Latin, Russian → Cyrillic, Classical Syriac → Syriac), instead of asking; the person removes it or
   adds another like any token; a language with no usual script on record proposes nothing (never a guess); a
   script the person chose is never taken out with a language. *Test:* English gives `Latn`, Russian `Cyrl`,
