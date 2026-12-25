@@ -146,6 +146,21 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
   a new entity, and the pair goes into the entity review queue for a person to accept or reject, with what made
   them similar (method `embedding_cosine` or `similar_name`, and the score) in its reason. A person creating an
   entity is unchanged.
+- `kg.entity.a-model-proposes-merges` — **[PARTIAL]** (#8576 F2; manager ruling 2026-12-24 (b): the model value, the
+  evidence field, the contract and the app; built: the server half, `fichero-server/src/fichero_server/knowledge/merge_proposals.py`
+  `candidate_groups` and `propose_merges`, `PendingMatchMethod.model`, `EntityMatchCandidate.evidence`; tested in
+  `fichero-server/tests/unit/kg/test_kg_merge_proposals_f2.py`. Not yet: a route or recipe step that runs it with the
+  library's model, `evidence` in the review queue's answer and the contract, the app's review card showing where a pair came
+  from, and decided pairs kept as the prompt's examples) a model reads each group of same-type names with the lines they came
+  from and proposes which are the same entity; a person accepts or rejects each, with the evidence shown. No merge is made
+  without the person. The groups come from cheap signals, no model and no word list, in any language or script: the same name
+  once case, accents and punctuation are set aside or a name both hold, the same spelling key, one name's words inside the
+  other's (an initial standing for the word it opens), every word sharing its opening letters (a case ending: `Marcus Tullius`
+  and `Marci Tullii`), a vector neighbour at or above 0.75 (a name in two scripts), or the same page with a word in common; at
+  most 12 names a group. One model call a group, capped a run; its answer is checked against the group (an id outside it, an
+  `unsure` cluster or a missing reason is dropped, the confidence clamped to 0..1); each member it joins is one review pair
+  (method `model`, the confidence as the score, the model's reason, and `evidence`: up to three lines of each side, with the
+  page). A pair ever queued (pending, accepted or rejected) is never proposed again, and a group with no new pair costs no call.
 - `kg.entity.says-who-made-it` — **[OK]** (#4869, #4868; built: `KnowledgeEntity.add_attribution`, `upsert_entity(asserted_by=)` from the names card and `_write_kg_rows`, the `editor` entry in `entity.create`/`entity.update`, `GET /api/entities?run_id=`, `entity.take_back_run` in `api/routes/kg/nlp_draft_purge.py`; tested in `fichero-server/tests/unit/kg/test_entity_says_who_made_it_to_spec.py`. Not yet naming their run: the citation and book-index writers, extract-all's additional entities, and merge/dedup's re-upsert; the import-time NLP draft names spaCy and its model but has no run) every entity says who put it in the knowledge graph,
   in its `attribution_chain`, the field that already says who asserted a claim: a model run as an `extractor`
   entry naming the provider, the model, the run (`run_id`) and when (`at`); a person as an `editor` entry naming
