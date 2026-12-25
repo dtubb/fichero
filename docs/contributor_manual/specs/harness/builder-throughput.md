@@ -221,6 +221,12 @@ and a new file for the rollback. Serves: reliable.
   The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused; a slot file that is not a regular file with one link, such as a planted hard link, is refused), made sticky (1777) only when this user owns it,
   and the wrapper is written through a temp name and `os.replace` into a `.bin` that must be this user's own directory (otherwise no wrapper is installed and the run takes no slot). Not guarded: a jailed run can hold every slot and stall the owner's check rung.
   Built: `fichero_builder/test_slots.py`. Tests: `fichero-builder/tests/test_test_slots.py`.
+- `local.builder.xdist-small` [PARTIAL] (#8262) — a pytest rung that names fewer than `check_tool.XDIST_MIN_FILES` (4) test files runs as one
+  process, no xdist (each child is a full interpreter plus fixtures); a larger selection and a whole-tests run keep xdist. A worker's
+  `-n auto` is held to `[jail].test_workers` (default 1). Heavy Python admission pauses while a Swift test host launches on this Mac:
+  `_swift_here` holds the `swift-launch` gate file of the test-slots dir exclusively for the run, a new test slot waits (and says so) until it ends, a run already in a slot goes on.
+  A Swift run on a runner never asks (no Python slot is taken there). Not measured: no journal was readable on the Mac that built it (swap growth, pytest p95, local fallbacks a day, steps an hour are owed).
+  Built: `check_tool.XDIST_MIN_FILES`, `test_slots.swift_launch`. Tests: `fichero-builder/tests/test_runner_cores.py`, `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and
