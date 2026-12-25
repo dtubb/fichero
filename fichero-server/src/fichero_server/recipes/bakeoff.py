@@ -389,7 +389,7 @@ def ground_truth(db: Any, page_ids: list[str] | None) -> tuple[list[dict[str, An
         if only_people:  # no person-made pass: the newest pass holding lines a person corrected (#5499)
             chosen = [p for p in passes if lines_of(p.id, True)]
         if not chosen:
-            left_out.append({"document_id": page_id, "why": f"no pass {'made by a person'}"})
+            left_out.append({"document_id": page_id, "why": "no pass made by a person"})
             continue
         lines = lines_of(max(chosen, key=lambda p: p.created_at).id, only_people)
         if not lines:

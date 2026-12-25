@@ -311,16 +311,7 @@ def _answered_by(db: Any, document_id: str, provider: str, model: str) -> set[st
             if r.segment_id and r.derived_from_artifact_id in made and not getattr(r, "retracted_at", None)}
 
 
-def page_photo(page: Any, file_path: str | None) -> str:
-    """The image file a page is reviewed on: its stored path, else the file the step was handed. A PDF page has no
-    stored path of its own, and opening it as None failed every page with `'NoneType' object has no attribute 'read'` (#8434)."""
-    photo = page.path or file_path
-    if not photo:
-        raise ValueError(f"the page {getattr(page, 'id', '')} has no image file to review it on")
-    return str(photo)
-
-
-def _lines_on_current_image(db: Any, page: Any, asked: list[dict[str, Any]], frame: str | None, file_path: str | None = None
+def _lines_on_current_image(db: Any, page: Any, asked: list[dict[str, Any]], frame: str | None
                             ) -> tuple[str, list[dict[str, Any]], str | None]:
     """What `re_ask` is given: the page's current image (`media/current_image.py`, #6296: edits applied, else the newest
     rendition, else the photograph) with the lines' outlines carried onto it, and the frame to open it in. The photograph, the
@@ -330,7 +321,7 @@ def _lines_on_current_image(db: Any, page: Any, asked: list[dict[str, Any]], fra
     current = current_page_image(db, page)
     current = current.for_geometry() if current is not None else None  # lines are carried onto it: needs a known frame
     if current is None or current.is_original:
-        return page_photo(page, file_path), asked, frame
+        return page.path, asked, frame
     moved, opened_in = current.carry_lines(asked, frame)
     return current.path, moved, opened_in
 
@@ -377,8 +368,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
             return out
         page = db.get(Document, str(doc_id))
         texts = counting_texts(db, rows.lines)
-        photo = page_photo(page, file_path)
-        with Image.open(photo) as img:
+        with Image.open(page.path) as img:
             width, height = rows.page_size(img)
         # a forced re-run (`skip_if_artifact_exists` False) asks every unsure line again
         done = (_answered_by(db, str(doc_id), llm_config.provider, llm_config.model)
@@ -392,7 +382,7 @@ async def _review_unsure_lines(prior_text: Any, documents: list, files: list, ll
             out["results"].append({"file": file_path, "text": "", "value": None,
                                    "lines": "every unsure line was already answered by this model"})
             return out
-        cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame, file_path)
+        cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame)
         # the model's own pool: a hosted model draws from the remote slots and never waits on Kraken's memory gate
         async with vision_slot(remote=_is_remote_model(llm_config)):
             got, missing = await re_ask(cut_from, asked, "", llm_config, frame=cut_frame,
@@ -662,18 +652,13 @@ async def _re_ask_pages(result: dict[str, Any], artifact_ids: list[str], library
             if _bar and head.strip() in {r.id for r in rows.lines}:
                 answered[head.strip()] = rest.strip()
         left = [r for r in rows.lines if r.id not in answered]
-        from pathlib import Path
-
-        from fichero_server.workflows.tools.sources import _resolve_abs_path
-
-        photo = page_photo(page, _resolve_abs_path(page, str(Path(db.path).parent)))
-        with Image.open(photo) as img:
+        with Image.open(page.path) as img:
             width, height = rows.page_size(img)
         by_id = segments_with_ancestors(db, rows.lines)
         asked = [{"id": r.id, "text": texts.get(r.id, ""), "polygon": in_pixels(r, width, height)["polygon"],
                   "orientation": effective_orientation(r, by_id)}
                  for r in left]
-        cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame, photo)
+        cut_from, asked, cut_frame = _lines_on_current_image(db, page, asked, rows.frame)
         got, missing = await re_ask(cut_from, asked, artifact.content or "", llm_config, frame=cut_frame,
                                 batch=lines_per_request_for(str(getattr(llm_config, "model", ""))) or LINES_PER_CALL)
         if missing:
