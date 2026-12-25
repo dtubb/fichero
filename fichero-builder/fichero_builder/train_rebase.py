@@ -2,7 +2,7 @@
 
 A landing that touches a step's file does not cancel the running train. It merges onto the new tip; on a clean merge the green
 rungs the landed files do not reach stand, and only the reached rungs run again. A merge conflict or a red guard on the merge
-restarts the train. Pure: the caller supplies each green rung's reach (the files it reads, by the reach the train computes)."""
+restarts the train. A restart acts only on a cancel for a moved tip, and journals `train-restart`."""
 from __future__ import annotations
 
 from typing import Callable
