@@ -260,6 +260,8 @@ def land_shard(db: Any, job_id: str, folder: Path, *, pass_name: str, actor: str
     import fichero_server.api.routes.document.format_import  # noqa: F401  (registers format.import)
 
     outcome = json.loads((folder / "_outcome.json").read_text(encoding="utf-8"))
+    target = ((_row(db, job_id)[1].get("request") or {}).get("target"))
+    ran_on = "Hugging Face Jobs" if target == TARGET else f"cluster {target}"
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent), run_id=job_id)
     counts = {"landed": 0, "already": 0, "unread": 0, "set_aside": 0, "lines_only": 0}
     for source_id, result in sorted(outcome.get("sources", {}).items()):
@@ -273,14 +275,26 @@ def land_shard(db: Any, job_id: str, folder: Path, *, pass_name: str, actor: str
             counts["already"] += 1
             continue
         try:
-            registry.invoke(db, "format.import", {"document_id": source_id, "path": str(xml), "name": pass_name}, ctx)
+            imported = registry.invoke(db, "format.import", {"document_id": source_id, "path": str(xml), "name": pass_name}, ctx)
         except HTTPException as exc:
             if exc.status_code != 404:
                 raise
             counts["set_aside"] += 1  # its page was deleted while the job ran (`compute.land.orphans-set-aside`)
             continue
         counts["lines_only" if lines_only else "landed"] += 1
+        _list_as_transcription(db, source_id, imported, ran_on, pass_name, job_id)
     return counts
+
+
+def _list_as_transcription(db: Any, document_id: str, imported: Any, ran_on: str, pass_name: str, job_id: str) -> None:
+    """A landed page is also a transcription artifact naming where it ran and its pass, so the Inspector lists it
+    beside a reading made here (#8393). The text is the page's, as the import left it."""
+    from fichero_server.models import Artifact, Document
+
+    page = db.get(Document, document_id)
+    db.save(Artifact(document_id=document_id, artifact_type="transcription", content=(page.page_content if page else None),
+                     data={"pass_id": imported.get("pass_id"), "ran_on": ran_on}, provider=ran_on, model=pass_name,
+                     run_id=job_id))
 
 
 def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[float], None] = time.sleep,
