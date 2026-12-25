@@ -1133,6 +1133,7 @@ segments and giving passes, `source.chain.segments-to-any-reader` and
 Every behaviour in the set is tagged **[GAP]** and cites one of 35 grouped issues on milestone
 `source-model` (322), filed 2026-09-19: one issue for each coherent piece of work, not one for
 each behaviour. Four of them are marked BLOCKED on the maintainer.
+- `source.unit.four-answers-and-words` **[GAP]** (#8321, #8335) — the units, characters, words and audit lines of `languages-scripts-signs.md` (`source.unit.*`) hold for the segment model here: every segment carries language, script and direction with their origin and confidence, and its characters. Test (to write): test_segments_carry_the_four_answers_8321.
 
 ## Build order
 
@@ -1543,6 +1544,12 @@ that day). How to read it:
 - Behaviours: `source.fonts.set-in-set-up-recipe-and-inspector`, `source.fonts.pane-keeps-size-only`, `source.fonts.drawn-the-same-everywhere`
 - Tests: FontChoiceSurfacesTests, ReadingFontEverywhereTests (fichero/Tests/Unit/general/Models/, to write); fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift, fichero/Tests/Unit/general/Models/TranscriptionFontWiringShapeTests.swift (changed)
 - Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.7's resolver)
+- Size: M
+
+#### Step 5.9 — Every unit answers language, script, direction and characters (#8321, #8335)
+- Behaviours: `source.unit.four-answers-and-words`
+- Tests: test_segments_carry_the_four_answers_8321.py (to write)
+- Lines in: `languages-scripts-signs.md` ("Every unit answers four questions": `source.unit.*`)
 - Size: M
 
 ### Stage 6 — Formats (slice 11)
