@@ -26,6 +26,7 @@ from fichero_server.models import (
     FileType,
     KnowledgeClaim,
     KnowledgeEntity,
+    Segment,
 )
 from fichero_server.db.storage import resolve_edited_source
 from fichero_server.knowledge._common import stated_confidence
@@ -317,6 +318,34 @@ def iter_export_records(
             "workflow_runs": doc.workflow_runs,
             **document_record_columns(db, doc),
         }
+
+    # Each live segment of each page, in its document's scope: the one stream carries segments (#4943).
+    for doc in documents:
+        scope = _scope_for_document(doc, by_id, root_id, granularity)
+        for segment in sorted(db.query(Segment, document_id=doc.id), key=lambda s: (s.pass_id, s.id)):
+            if segment.deleted_at is not None:
+                continue
+            yield {
+                "record_type": "segment",
+                "granularity": granularity,
+                **scope,
+                **_document_export_provenance(doc, by_id, root_id),
+                "id": segment.id,
+                "segment_id": segment.id,
+                "document_id": segment.document_id,
+                "pass_id": segment.pass_id,
+                "parent_segment_id": segment.parent_segment_id,
+                "kind": segment.kind,
+                "kind_raw": segment.kind_raw,
+                "anchor": segment.anchor.model_dump(mode="json", exclude_none=True),
+                "baseline": segment.baseline,
+                "language": segment.language,
+                "script": segment.script,
+                "direction": segment.direction,
+                "confidence": segment.confidence,
+                "provenance_kind": getattr(segment.provenance_kind, "value", segment.provenance_kind),
+                "metadata": segment.metadata or None,
+            }
 
     entities, claims = _knowledge_graph_rows(
         db, documents, include_unsourced=target_id is None
@@ -1702,7 +1731,7 @@ def export_jsonl(
         raise FileExistsError(f"Export file already exists: {output_file}")
     output_file.parent.mkdir(parents=True, exist_ok=True)
 
-    counts = {"document": 0, "entity": 0, "claim": 0, "mention": 0}
+    counts = {"document": 0, "entity": 0, "claim": 0, "mention": 0, "segment": 0}
     with output_file.open("w", encoding="utf-8") as export_file:
         for record in iter_export_records(db, target_id=target_id, recursive=recursive):
             export_file.write(json.dumps(record, ensure_ascii=False, default=str))
@@ -1733,7 +1762,7 @@ def export_parquet(
         )
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    records_by_type = {"document": [], "entity": [], "claim": [], "mention": []}
+    records_by_type = {"document": [], "entity": [], "claim": [], "mention": [], "segment": []}
     for record in iter_export_records(db, target_id=target_id, recursive=recursive):
         records_by_type[record["record_type"]].append(record)
 
@@ -1744,6 +1773,7 @@ def export_parquet(
             "entity": "entities",
             "claim": "claims",
             "mention": "mentions",
+            "segment": "segments",
         }.items()
     }
     for record_type, records in records_by_type.items():
@@ -1872,6 +1902,23 @@ def _write_parquet_records(
             "made_by": None,
             "confidence": None,
             "curation_state": None,
+        },
+        "segment": {
+            **common_fields,
+            "record_type": "segment",
+            "segment_id": None,
+            "document_id": None,
+            "pass_id": None,
+            "parent_segment_id": None,
+            "kind": None,
+            "kind_raw": None,
+            "anchor": None,
+            "baseline": None,
+            "language": None,
+            "script": None,
+            "direction": None,
+            "confidence": None,
+            "provenance_kind": None,
         },
         "mention": {
             **common_fields,
