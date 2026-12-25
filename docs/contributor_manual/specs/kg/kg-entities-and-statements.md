@@ -918,12 +918,13 @@ a field). Counts below are that project's, as found.
   *Test (to write):* test_date_cleanup_pass.py (a claim with a year subject and a page giving a day and month: the
   proposal moves it to a date field with role, precision day, the quoted date words and a span; nothing is written
   until accepted).
-- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[GAP]** (#8360) the entity extractor reads the chosen
+- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[BUILT]** (#8360) the entity extractor reads the chosen
   reading only and anchors each name (page and offset) in that same text; a modernised form is stored as a second name;
   a name that cannot be anchored is reported as a defect, not a note. Found: 33 of 91 supports (29 of 66 entities) had
   no anchor, "the name is not written in the page text", and names came from the noisier reading when a cleaner one
-  existed. *Test (to write):* test_entity_anchor_in_chosen_reading.py (a page with a modernised and a raw reading: the
-  name is anchored in the chosen one; an unanchorable name is a defect row).
+  existed. *Built:* the name pass takes each name as the text writes it (`name`) and a modern spelling as `modernised`, stored
+  as a second name and never used to anchor; the run summary's `defects` lists each name the page does not write,
+  with why, and a page that fails undoes its defects with its names. *Test:* test_entity_anchor_in_chosen_reading.py.
 - `kg.review.taxonomy-for-colonial-property-and-religious-records` — **[GAP]** (#8361, builder #7929) a taxonomy tree
   seeded for the period gives types and subtypes: religious house, hacienda or estate, parish, chapel; priest, brother,
   administrator, royal official, bidder or buyer, enslaved person; body (junta, council, treasury); object or lot, book
