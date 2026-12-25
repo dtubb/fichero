@@ -559,10 +559,8 @@ extension RecipeSetupStore {
             path: .init(tag: language.code)),
               let entries = try? okResponse.body.json.scripts else { return }
         guard languages.contains(language.code) else { return }
-        for entry in entries where !scripts.contains(entry.code) {
-            names[entry.code] = entry.name
-            scripts.append(entry.code)
-            proposedScripts[entry.code] = [language.code]
+        for entry in entries {
+            propose(script: entry.code, name: entry.name, by: language.code)
         }
     }
 
@@ -571,12 +569,18 @@ extension RecipeSetupStore {
     /// another like any token; a language with no usual script on record proposes nothing.
     private func proposeScript(for language: CodeChoice) {
         guard let script = language.usualScript else { return }
+        propose(script: script, name: language.usualScriptName ?? script, by: language.code)
+    }
+
+    /// Put in a script a language proposes, unless it is there, and record the language as one of its proposers;
+    /// a script the person chose (no proposer entry) stays unrecorded, so it never goes with a language.
+    private func propose(script: String, name: String, by language: String) {
         if !scripts.contains(script) {
-            names[script] = language.usualScriptName ?? script
+            names[script] = name
             scripts.append(script)
             proposedScripts[script] = []
         }
-        proposedScripts[script]?.insert(language.code)
+        proposedScripts[script]?.insert(language)
     }
 
     /// What the person typed and pressed Return on: the engine's best answer becomes the token
