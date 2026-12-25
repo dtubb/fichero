@@ -228,6 +228,13 @@ One table, so a budget always names its scenario. The engine scenarios extend th
   the new SearchTypingTests file in fichero/Tests/Unit/general/Models.
 - `speed.app.window-resizes-smoothly` **[GAP]** (#6548) — W19: no frame over **33 ms** during a live resize with
   5,000 rows listed. *Measured* before (#6548): frames averaging 88 to 371 ms. Test: named in #6548.
+- `speed.app.preview-does-no-work-nothing-asked-for` **[OK]** (#8285) — no cursor report while the magnifier and hover
+  text are off; a pinch or a loupe move re-applies a PDF page's OCR boxes and region marks only when their inputs
+  changed; four panes asking for one source file make one request. Acceptance: 60 applies at one scale rebuild once,
+  four concurrent source reads make one request. Tests: `fichero/Tests/Unit/general/Views/Preview/PDFRebuildMemoTests.swift`,
+  `fichero/Tests/Unit/general/Views/Preview/TrackingImageViewCursorTests.swift`,
+  `fichero/Tests/Unit/general/Services/StorageServiceTests.swift`. The source-file read reuses `InFlightCoalescer`; the
+  byte caches themselves are unchanged (`ByteCappedCache`).
 
 ### The rung
 
