@@ -272,6 +272,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/document_tree.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embed_process.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embedding_choice.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embeddings.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/kg_mentions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/library_paths.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/manager.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/migrations/__init__.py
