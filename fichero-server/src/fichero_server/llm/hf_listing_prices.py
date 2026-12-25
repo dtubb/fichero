@@ -20,6 +20,7 @@ TTL_SECONDS = 3600
 FETCH_TIMEOUT_SECONDS = 10
 
 _PRICES: dict[str, dict[str, float]] = {}  # model id -> per-token costs, as `usage` reads them
+_VISION: set[str] = set()  # model ids whose listing says they read pictures
 _FETCHED_AT = 0.0
 _LOCK = threading.Lock()
 
@@ -47,10 +48,22 @@ def parse(payload: dict[str, Any]) -> dict[str, dict[str, float]]:
     return table
 
 
+def parse_vision(payload: dict[str, Any]) -> set[str]:
+    """The models of a listing payload that take pictures as input, priced or not."""
+    return {e["id"] for e in payload.get("data") or []
+            if e.get("id") and "image" in ((e.get("architecture") or {}).get("input_modalities") or [])}
+
+
+def vision_models() -> dict[str, dict[str, float]]:
+    """The priced models that read pictures: id -> per-token costs."""
+    refresh()
+    return {m: _PRICES[m] for m in sorted(_VISION) if m in _PRICES}
+
+
 def refresh() -> None:
     """Fetch the listing when the table is older than an hour. A failed fetch keeps the table as it was (empty at first),
     so the models stay unpriced rather than priced from nothing."""
-    global _PRICES, _FETCHED_AT
+    global _PRICES, _VISION, _FETCHED_AT
     from fichero_server.core.egress import EgressRefused, check_egress
     from fichero_server.core.tls import https_context
 
@@ -68,7 +81,7 @@ def refresh() -> None:
         except Exception as exc:  # no network, a refused request, a page that is not JSON: no prices, not a guess
             logger.info("Hugging Face price listing not read (%s): its models stay unpriced", exc)
             return
-        _PRICES = parse(payload)
+        _PRICES, _VISION = parse(payload), parse_vision(payload)
 
 
 def price_entry(name: str) -> dict[str, float] | None:

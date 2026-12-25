@@ -46,3 +46,19 @@ def test_the_remote_reader_cards_offer_them_beside_the_frontier_ones(monkeypatch
     (card,) = cards
     assert card.pin["model"] == "openrouter/qwen/qwen3-vl-8b" and card.offered_only and card.from_catalogue
     assert "open-weight" in card.offered_because
+
+
+def test_a_huggingface_row_offers_the_routers_open_weight_readers(monkeypatch):
+    from types import SimpleNamespace
+
+    from fichero_server.recipes import discovery
+
+    row = SimpleNamespace(id="row2", name="Hugging Face", enabled=True, api_base=None, provider_type=SimpleNamespace(value="huggingface"))
+    app = SimpleNamespace(list_providers=lambda: [row], list_models=lambda rid: [])
+    monkeypatch.setattr("fichero_server.db.app.get_app_db", lambda: app)
+    monkeypatch.setattr("fichero_server.llm.places.place_of", lambda config: "provider")
+    monkeypatch.setattr("fichero_server.llm.places.PROVIDER", "provider")
+    monkeypatch.setattr(discovery, "frontier_catalog_models", lambda ptype: [])
+    monkeypatch.setattr(ow, "hf_router_models", lambda: ["Qwen/Qwen2.5-VL-7B-Instruct"])
+    (card,) = [c for c in discovery.remote_reader_cards() if c.pin.get("cloud") == "huggingface"]
+    assert card.pin["model"] == "Qwen/Qwen2.5-VL-7B-Instruct" and card.offered_only

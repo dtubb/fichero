@@ -62,3 +62,19 @@ def open_weight_catalog_models(provider: str, listed: list[dict[str, Any]] | Non
         if prefix not in best or (price, m["model_id"]) < best[prefix]:
             best[prefix] = (price, m["model_id"])
     return [model for _price, model in sorted(best.values())]
+
+
+def hf_router_models() -> list[str]:
+    """Open weights the Hugging Face router serves that read pictures: one cheapest-per-page default per open-weight family, priced by
+    the router's own listing (`llm.hf_listing_prices`), never a not-a-default one, never one the listing gives no price."""
+    from fichero_server.llm import hf_listing_prices
+    from fichero_server.recipes.provider_search import price_per_page
+
+    best: dict[str, tuple[float, str]] = {}
+    for model_id, cost in hf_listing_prices.vision_models().items():
+        prefix = open_weight_prefix("huggingface", model_id)
+        price = price_per_page({"input_cost_per_million": cost["input_cost_per_token"] * 1e6,
+                                "output_cost_per_million": cost["output_cost_per_token"] * 1e6})
+        if prefix and price is not None and is_default_candidate(model_id) and (prefix not in best or (price, model_id) < best[prefix]):
+            best[prefix] = (price, model_id)
+    return [model for _price, model in sorted(best.values())]
