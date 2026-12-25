@@ -218,7 +218,7 @@ twelve hours or costs more than its estimate.
   (`remote_read/job.py` `run`) asks the far side once more and lands every shard it had finished before cancelling the
   rest, so none is lost; shards landed earlier stay. Not built: a result that arrives after the cancel was sent is not
   fetched, and the cloud-batch and local steps are not covered. Tests:
-  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`
+  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` (#8393: also a landed page's transcription artifact names where it ran)
   (`test_a_stop_lands_the_shards_the_far_side_finished_and_cancels_only_the_rest`). Also (#8391): a read on Hugging Face is refused under a $0 or unset cap, and a failed packaging is kept on the run as `package_error` and shown by status (`test_a_read_on_hugging_face_is_refused_without_a_cap_and_says_how_to_set_it_8391`).
 - `compute.recipe.folder-shows-steps-done` — **[PARTIAL]** (#5642, PROPOSED) each folder shows which steps are done on it,
   current while tasks land. Built for local steps as `activity.run.folder-steps-done` (ui/activity-pane.md,

@@ -381,7 +381,7 @@ All [GAP]: designed, not built.
   no forwarding note) is kept in `<server state dir>/compute/jobs/<job_id>/set-aside.jsonl`,
   counted on the job with the reason, and never dropped silently. *Test:* delete one of three
   sources while the job is away.
-- `compute.land.completed-means-landed` — **[PARTIAL]** (#5239; built for reading at scale (#5398): a shard is `landed` only after its pages landed; the run is done when every shard landed or failed) a job is *done* only when its result package has been
+- `compute.land.completed-means-landed` — **[PARTIAL]** (#5239; built for reading at scale (#5398): a shard is `landed` only after its pages landed; the run is done when every shard landed or failed) a job is *done* only when its result package has been Also (#8393): a landed page is listed as a transcription naming where it ran (`remote_read/job.py` `_list_as_transcription`; test `test_a_landed_remote_page_is_listed_as_a_transcription_saying_where_it_ran_8393`).
   fetched, verified and landed. Built as a pure rule for Slurm (VERIFIED
   `remote_jobs.py:281-293`); this id makes it true for every kind of target. *Test:* the state
   machine never reaches *done* from *finished there* without a landing record.

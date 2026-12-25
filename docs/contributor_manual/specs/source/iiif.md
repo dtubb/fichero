@@ -662,7 +662,7 @@ Seeing a remote page:
 - `iiif.coords.canvas-space` — **[PARTIAL]** (#5324) segments on a remote page are stored in canvas coordinates and stay
   put whatever resolution was fetched. *Built (b6fd6a8bb): a remote run's lines are scaled from
   the fetched size to the canvas on landing; pinned by
-  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` and
+  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` and (#8393: also a landed page's transcription artifact names where it ran)
   `fichero-server/tests/unit/remote_read/test_reading_at_scale.py`. Not built: pinned for
   segments drawn in the app on a remote page. Same file (#8391): a file Pillow cannot identify is skipped as not an image while a real read error shows.*
 
