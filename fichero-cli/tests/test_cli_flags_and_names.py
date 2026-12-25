@@ -141,3 +141,19 @@ def test_openapi_cli_names_from_the_handler__hand_written_command_still_answers(
     """Edge: `docs inspector` is hand-written; the generated inspector route took another name, not this one."""
     commands = _group("docs").commands
     assert commands["inspector"].callback.__module__ == "fichero_cli.__main__"
+
+
+def test_evaluation_stress_fetch_hands_its_flags_to_the_engine_module(monkeypatch):
+    """`fichero evaluation stress-fetch` is a local command: it runs fichero_server.evaluation.stress_corpus (#8300)."""
+    import subprocess
+
+    from typer.testing import CliRunner
+
+    from fichero_cli.__main__ import app
+
+    seen = {}
+    monkeypatch.setattr(subprocess, "run", lambda argv: seen.setdefault("argv", argv) and type("R", (), {"returncode": 3})())
+    result = CliRunner().invoke(app, ["evaluation", "stress-fetch", "--cells", "script", "--cache", "c", "--scratch", "s", "--rebuild"])
+    assert result.exit_code == 3
+    assert seen["argv"][1:] == ["-m", "fichero_server.evaluation.stress_corpus", "fetch", "--cells", "script", "--cache", "c",
+                                "--scratch", "s", "--rebuild"]
