@@ -87,7 +87,7 @@ class Trained:
         passed = {}  # the rows the run reports as passed: a train a landing cancelled restarts with the unreached ones (#8567, as queue.train_run)
         res = train.run_train(spec, merge=self.merge, rung=self.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid=tid, resume=resume,
                               on_progress=lambda kind, value: passed.__setitem__(value["name"], value) if kind == "passed" else None)
-        return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], passed, lambda: (self.merge, lambda c: self.rung("guards", c)[0]),
+        return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], passed, lambda: (self.merge, self.rung),
                                            lambda r: self.run_train(spec, tid, area=area, resume=r))
 
     def go(self, n=4):
