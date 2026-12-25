@@ -6373,7 +6373,7 @@ def real_procs(root) -> Procs:
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
-            return res
+            return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: train_rebase.tip_runners(repo, branch, root, tid, spec, area, TRAIN[0]), lambda resume: train_run(spec, tid, base, resume, area, hosted))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)
