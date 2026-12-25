@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 from tests.unit.recipes.test_step_choices_on_the_plan import _plan, _read_choice, claude_row, project  # noqa: F401  (fixtures)
 
 FITS = {"not-read", "measured", "stated", "unstated"}
