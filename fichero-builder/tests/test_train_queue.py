@@ -2493,7 +2493,8 @@ def test_a_landing_with_disjoint_files_leaves_the_other_train_running_and_rechec
 
 def test_a_landing_with_a_shared_file_restarts_the_other_train(world):
     t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["a.py", "both.py"], "h2": ["both.py"]})
-    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    restarts = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-restart"]
+    assert len(restarts) == 1 and cancelled == [] and t.trains.count(["l2/2"]) == 2
     assert checks == [] and set(states().values()) == {"landed"}
 
 
@@ -2517,7 +2518,8 @@ def test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_ne
     """local.train.areas-run-at-once (#8567): a shared file cancels the running run once; the train restarts on the new tip (its own steps
     merged onto it) and lands. Its unreached green rungs are passed on the restart (train_rebase tests)."""
     t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.py", "shared.py"], "h2": ["shared.py"]})
-    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"], "the cancel is the one run's, not the train's"
+    restarts = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-restart"]
+    assert len(restarts) == 1 and cancelled == [], "one restart on the tip, and no cancelled result of the train"
     assert t.trains.count(["l2/2"]) == 2 and checks == [] and set(states().values()) == {"landed"}
     assert t.resumes[-1] == {"candidate": "h2", "passed": {}, "conflicts": {}}, "the restart merges the train's steps onto the tip as it is now"
 

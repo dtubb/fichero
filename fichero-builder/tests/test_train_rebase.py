@@ -1,7 +1,14 @@
 """local.train.areas-run-at-once (#8567): what a running train keeps when another area lands on its tip. Pure: no processes."""
 from __future__ import annotations
 
-from fichero_builder import train_rebase as tr
+import pytest
+
+from fichero_builder import journal, train_rebase as tr
+
+
+@pytest.fixture(autouse=True)
+def _state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
 
 
 SWIFT = tr.Rung("swift-tests", frozenset({"app/Fichero/A.swift", "app/Fichero/B.swift"}))
@@ -49,7 +56,7 @@ def test_no_rungs_and_no_landing_is_a_clean_keep_of_nothing():
 class Res:
     """A stand-in for train.Result: the fields the restart reads and writes."""
     def __init__(self):
-        self.result, self.why = "cancelled", "the tip moved"
+        self.result, self.why, self.bisect = "cancelled", "the tip moved", ["cancelled 3 s in: the tip moved"]
 
 
 def _runners(conflicts=None, guards=True):
