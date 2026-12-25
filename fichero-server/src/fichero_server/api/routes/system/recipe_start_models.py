@@ -384,6 +384,9 @@ class StepCandidate(BaseModel):
     places: list[PlaceOption] = Field(default_factory=list, description="every place it can run, as the finder lists them")
     cost_usd: Optional[TryCost] = Field(default=None, description="its cost for the whole set before Start; null until priced")
     measured: str = Field(description="what is measured on this project's pages, or that it is not yet")
+    script_fit: Optional[str] = Field(default=None, description=(
+        "how the card stands on the project's script (#8373), the models finder's words: not-read, measured, stated, "
+        "unstated; null when no script is asked"))
 
 
 class StepTurnOn(BaseModel):

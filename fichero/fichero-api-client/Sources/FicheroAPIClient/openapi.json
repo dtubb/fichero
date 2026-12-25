@@ -118216,6 +118216,12 @@
             "type": "string",
             "title": "Measured",
             "description": "what is measured on this project's pages, or that it is not yet"
+          },
+          "script_fit": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script Fit",
+            "description": "how the card stands on the project's script (#8373), the models finder's words: not-read, measured, stated, unstated; null when no script is asked"
           }
         },
         "type": "object",
