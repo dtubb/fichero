@@ -1,0 +1,147 @@
+"""A model proposes entity merges; a person decides them (#8576 F2, `kg.entity.a-model-proposes-merges`).
+
+1. `candidate_groups`: same-type names joined by cheap signals, no model: the same folded name or a name both hold,
+   the same `spelling_key`, one name's words inside the other's (an initial standing for a word), every word sharing
+   its opening letters (a case ending: `Marcus Tullius` / `Marci Tullii`), a vector neighbour at or above
+   `VECTOR_FLOOR` (`near`: `entity_vectors.find_similar` in a run), or the same page with a word in common. No word list or language table: any script.
+2. `propose_merges`: one model call per group (`ask`), its answer checked against the group, and one
+   `EntityMatchCandidate` (method `model`) per proposed member, with the model's reason and the lines each side was read
+   from. Never a merge: the review queue's accept and reject decide. A pair ever queued (pending, accepted, rejected) is
+   not proposed again, and a group with no new pair costs no call.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from fichero_server.knowledge.dedupe import _Union, _entity_survivor_rank, normalize_name, spelling_key
+from fichero_server.models.knowledge import (
+    EntityCurationState,
+    EntityMatchCandidate,
+    KnowledgeClaim,
+    KnowledgeEntity,
+    PendingMatchMethod,
+)
+
+GROUP_CAP = 12  # names a model reads at once; ponytail: a bigger component is cut in name order, a split by signal strength is the upgrade
+LINES_PER_NAME = 3
+VECTOR_FLOOR = 0.75
+PROMPT = ("These names were read from the same documents. Which refer to the same real entity? Answer each cluster with a "
+          "reason that quotes the evidence, or 'unsure'. A different person who shares a surname or first name is not the "
+          "same. Do not translate names. Answer JSON: {\"clusters\": [{\"members\": [ids], \"reason\": str, "
+          "\"quote_ids\": [ids], \"confidence\": 0..1}]}")
+
+
+def _words_match(a: str, b: str) -> bool:
+    return a == b or (len(a) == 1 and b.startswith(a)) or (len(b) == 1 and a.startswith(b))
+
+
+def _inside(short: list[str], long: list[str]) -> bool:
+    """Every word of `short` stands for a different word of `long`, in order (an initial for the word it opens)."""
+    i = 0
+    for w in long:
+        if i < len(short) and _words_match(short[i], w):
+            i += 1
+    return bool(short) and i == len(short)
+
+
+def _same_openings(a: list[str], b: list[str]) -> bool:
+    """As many words, each pair sharing its opening letters up to two short of the shorter word (a case ending)."""
+    if len(a) != len(b):
+        return False
+    for x, y in zip(a, b):
+        need = max(3, min(len(x), len(y)) - 2)
+        if x != y and (min(len(x), len(y)) < 3 or x[:need] != y[:need]):
+            return False
+    return True
+
+
+def _joined(a: KnowledgeEntity, b: KnowledgeEntity, pages: dict[str, set[str]], close: set) -> bool:
+    ka, kb = normalize_name(a.canonical_name), normalize_name(b.canonical_name)
+    wa, wb = ka.split(), kb.split()
+    names_a = {normalize_name(n) for n in [a.canonical_name, *a.aliases]} - {""}
+    names_b = {normalize_name(n) for n in [b.canonical_name, *b.aliases]} - {""}
+    if names_a & names_b or (spelling_key(a.canonical_name) and spelling_key(a.canonical_name) == spelling_key(b.canonical_name)):
+        return True
+    if _inside(wa, wb) or _inside(wb, wa) or _same_openings(wa, wb):
+        return True
+    if frozenset((a.id, b.id)) in close:
+        return True
+    return bool(pages.get(a.id, set()) & pages.get(b.id, set())) and bool(set(wa) & set(wb))
+
+
+def _lines(db) -> dict[str, list[KnowledgeClaim]]:
+    out: dict[str, list[KnowledgeClaim]] = {}
+    for c in db.query(KnowledgeClaim):
+        if c.merged_into_id is None:
+            for eid in dict.fromkeys([*c.entity_ids, *([c.subject_entity_id] if c.subject_entity_id else [])]):
+                out.setdefault(eid, []).append(c)
+    return out
+
+
+Near = Callable[[KnowledgeEntity], list[tuple[str, float, str]]]  # an entity's vector neighbours: (id, similarity, name)
+
+
+def candidate_groups(db, *, near: Near | None = None, lines: dict | None = None) -> list[list[KnowledgeEntity]]:
+    """Same-type live entities joined by any cheap signal, each group at most `GROUP_CAP` names."""
+    lines = _lines(db) if lines is None else lines
+    pages = {eid: {c.source_document_id for c in cs if c.source_document_id} for eid, cs in lines.items()}
+    live = [e for e in db.query(KnowledgeEntity) if e.merged_into_id is None and e.curation_state != EntityCurationState.rejected]
+    close = {frozenset((e.id, hit)) for e in live for hit, score, _ in (near(e) if near else []) if score >= VECTOR_FLOOR}
+    groups: list[list[KnowledgeEntity]] = []
+    for kind in sorted({e.entity_type.value for e in live}):
+        same = sorted((e for e in live if e.entity_type.value == kind), key=lambda e: (e.canonical_name, e.id))
+        uf = _Union(parent=list(range(len(same))))
+        for i, a in enumerate(same):  # ponytail: every pair of a type; blocking by word or opening is the upgrade past a few thousand names
+            for j in range(i + 1, len(same)):
+                if uf.find(i) != uf.find(j) and _joined(a, same[j], pages, close):
+                    uf.union(i, j, "normalized-name")
+        parts: dict[int, list[KnowledgeEntity]] = {}
+        for i, e in enumerate(same):
+            parts.setdefault(uf.find(i), []).append(e)
+        for members in parts.values():
+            groups += [members[k:k + GROUP_CAP] for k in range(0, len(members), GROUP_CAP) if len(members[k:k + GROUP_CAP]) > 1]
+    return groups
+
+
+def _evidence(e: KnowledgeEntity, lines: dict) -> list[dict]:
+    return [{"entity_id": e.id, "page": c.source_document_id, "excerpt": c.source_excerpt or c.text}
+            for c in lines.get(e.id, [])[:LINES_PER_NAME]]
+
+
+def propose_merges(db, ask: Callable[[dict], dict], *, near: Near | None = None, max_calls: int | None = None) -> dict:
+    """One `ask` per candidate group with a pair never queued; each cluster it returns (two or more of the group's own
+    ids, not 'unsure') is one review row per member against the member most likely to stay; at most `max_calls` calls
+    (the run's cap). {groups, asked, proposed}."""
+    lines = _lines(db)
+    seen = {frozenset((c.survivor_entity_id, c.candidate_entity_id)) for c in db.query(EntityMatchCandidate)}
+    groups = candidate_groups(db, near=near, lines=lines)
+    asked = proposed = 0
+    for group in groups:
+        if all(frozenset((a.id, b.id)) in seen for i, a in enumerate(group) for b in group[i + 1:]):
+            continue
+        if max_calls is not None and asked >= max_calls:
+            break
+        by_id = {e.id: e for e in group}
+        asked += 1
+        answer = ask({"prompt": PROMPT, "entity_type": group[0].entity_type.value, "names": [
+            {"id": e.id, "name": e.canonical_name, "aliases": list(e.aliases),
+             "lines": [{"page": ev["page"], "text": ev["excerpt"]} for ev in _evidence(e, lines)]} for e in group]})
+        for cluster in (answer or {}).get("clusters") or []:
+            members = list(dict.fromkeys(cluster.get("members") or []))
+            reason = str(cluster.get("reason") or "").strip()
+            if len(members) < 2 or any(m not in by_id for m in members) or not reason or reason.lower() == "unsure":
+                continue  # the model's answer is checked against the group it was given, never trusted
+            try:
+                score = min(1.0, max(0.0, float(cluster.get("confidence", 0.5))))
+            except (TypeError, ValueError):
+                score = 0.5
+            keep, *others = sorted((by_id[m] for m in members), key=_entity_survivor_rank, reverse=True)
+            for other in others:
+                if frozenset((keep.id, other.id)) in seen:
+                    continue
+                db.save(EntityMatchCandidate(survivor_entity_id=keep.id, candidate_entity_id=other.id, score=score,
+                                             method=PendingMatchMethod.model, reason=reason,
+                                             evidence=_evidence(keep, lines) + _evidence(other, lines)))
+                seen.add(frozenset((keep.id, other.id)))
+                proposed += 1
+    return {"groups": len(groups), "asked": asked, "proposed": proposed}

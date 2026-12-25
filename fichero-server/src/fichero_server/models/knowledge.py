@@ -1665,6 +1665,7 @@ class PendingMatchMethod(str, Enum):
     #: An entity carried into this project by a transfer, matched by authority id or by name (#5657,
     #: `transfer.entities.match-is-proposed`): proposed, never merged by the transfer.
     transfer = "transfer"
+    model = "model"  #: A model read the names with their lines and said these are one (#8576, `kg.entity.a-model-proposes-merges`).
 
 
 class EntityMatchCandidate(BaseModel):
@@ -1697,15 +1698,10 @@ class EntityMatchCandidate(BaseModel):
     )
     method: PendingMatchMethod = PendingMatchMethod.embedding_cosine
     state: PendingMatchState = PendingMatchState.pending
-    reason: str | None = Field(
-        default=None,
-        description=(
-            "Optional human-readable explanation of why the pair was "
-            "flagged — useful when reviewing later. Examples: 'name "
-            "token-set similarity 0.82', 'embedded description "
-            "cosine 0.88'."
-        ),
-    )
+    reason: str | None = Field(default=None, description=(
+        "Optional human-readable explanation of why the pair was flagged — useful when reviewing later. "
+        "Examples: 'name token-set similarity 0.82', 'embedded description cosine 0.88'."))
+    evidence: list[dict] = Field(default_factory=list)  #: The lines each side was read from: [{entity_id, page, excerpt}] (#8576).
     decided_by: str | None = None
     decided_at: datetime | None = None
     created_at: datetime = Field(default_factory=utc_now)
