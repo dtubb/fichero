@@ -153,13 +153,17 @@ For the graph find bar, the path chain and the graph List toggle.
   `fichero-server/tests/unit/knowledge/test_neighborhood_edge_carries_time_and_place.py`::test_a_place_that_is_not_a_known_name_has_no_entity_link.
   Not built: no surface draws the place with the statement, and the inline editor has no place
   field.
-- `kg.render.dates-are-not-a-kind-of-name` — **[BROKEN]** (→ #5008, #6774) no list of names
-  has a "Dates" group. Today the document inspector's knowledge section groups by kind with a
-  synthetic `date` kind made by the engine for statements whose subject is a date
-  (`api/routes/document/inspector.py`; `EntityKind.date`, `KnowledgeGraphSupport.swift`), so
-  dates sit as rows beside People and Places. The intended drawing: those statements are listed
-  under their real subject with the date as the qualifier; the document's dates are offered as
-  a small timeline strip at the head of the section, each mark opening its statement.
+- `kg.render.dates-are-not-a-kind-of-name` — **[PARTIAL]** (→ #5008, #6774) a statement whose
+  subject is a real entity is listed under that subject, with its date as the qualifier. A date
+  claim with no entity keeps its own "Dates" group in the document inspector's knowledge
+  section; the engine's `date` group stays, and
+  `test_groups_all_kinds_including_dates` (#1068) is unchanged. The document's dates are also
+  offered as a small timeline strip at the head of the section, each mark opening its
+  statement; the strip is an addition (#5008), not a replacement for the group. Today the
+  inspector groups by kind with a synthetic `date` kind made by the engine for statements whose
+  subject is a date (`api/routes/document/inspector.py`; `EntityKind.date`,
+  `KnowledgeGraphSupport.swift`). Not built: listing a date-subject statement under its real
+  subject, and the timeline strip.
 - `kg.render.graph-shows-chosen-kinds` — **[GAP]** (#5032, #6774; the control is
   `explore.network.kinds-of-node`) the graph has a kinds control (People, Places,
   Organisations, Events, Keywords) and remembers it. Today the legend lists kinds and filters
