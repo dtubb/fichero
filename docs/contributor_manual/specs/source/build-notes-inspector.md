@@ -235,3 +235,11 @@ Owner report on an imported page of vertical Chinese: the Info tab is long, repe
 - `inspector.info.empty-groups-collapse` **[GAP]** (#8353) — a group with nothing in it (no related claims, no attributes declared) collapses to one line or is hidden; it takes no more room than that. Test (to write): test_empty_groups_collapse_8353.
 - `inspector.info.waits-are-one-line` **[GAP]** (#8353) — a long wait shows one line ("Waiting: memory tight") with the detail on hover, never a paragraph. Test (to write): test_wait_state_is_one_line_with_detail_on_hover_8353.
 - `inspector.info.narrow-width` **[GAP]** (#8353) — the Info tab holds its layout at the Inspector's narrowest width. Test (to write): a snapshot of page Info at narrow and wide widths, test_page_info_snapshot_narrow_and_wide_8353.
+
+## Following an entity's mentions keeps the entity selected (owner 2026-12-21, #8386, #8374; DRAFT)
+
+Owner report: with an entity selected (in the entity list or the Inspector), clicking one of its locations opens that page but clears the selected entity, so the person loses the entity they were following and cannot step through its mentions.
+
+- `inspector.entity.following-a-mention-keeps-it` **[GAP]** (#8386) — clicking a location of the selected entity opens that page with the entity still selected in the Inspector and the entity list, the clicked mention highlighted and the entity's other mentions on that page marked. Test (to write): test_following_a_location_keeps_the_entity_selected_8386.
+- `inspector.entity.step-through-mentions` **[GAP]** (#8386) — next and previous mention move through the entity's locations without losing the entity; Back returns to the previous page and to the selection held there. Test (to write): test_next_previous_mention_keeps_entity_and_back_restores_8386.
+- `inspector.entity.selection-changes-only-by-the-person` **[GAP]** (#8386) — the selected entity changes only when the person picks another entity or clears it; opening a page, following a link or stepping never changes it. Test (to write): test_entity_selection_changes_only_when_the_person_changes_it_8386.
