@@ -551,6 +551,17 @@ def text_separates_words(text: str | None) -> bool:
     return script_of_text(text) not in _scripts_without_word_spaces()
 
 
+def _project_yields_to_text(project: Any, text: str | None) -> bool:
+    """The project's default is the weakest value (#8321): text whose letters are another script than the
+    project's stated script is that script, and the project's script and direction do not reach it.
+    """
+    if project is None:
+        return False
+    project_script = getattr(project, "script", None)
+    text_script = script_of_text(text)
+    return bool(project_script and text_script and text_script != project_script)
+
+
 def resolve_script(
     *,
     requested: str | None = None,
@@ -613,7 +624,7 @@ def resolve_script(
         # `ProjectFacts` record read once by the caller -- so adding a level cost
         # this walk one line and no new way of reading a fact. There is still no
         # project SCRIPT POLICY: the project states a script or it does not.
-        (project, LEVEL_PROJECT, "project"),
+        (None if _project_yields_to_text(project, text) else project, LEVEL_PROJECT, "project"),
     ):
         if holder is None:
             continue
@@ -1171,7 +1182,7 @@ def resolve_direction(
     for holder, level, noun in (
         (document, LEVEL_DOCUMENT, "document"),
         (source, LEVEL_DOCUMENT, "source"),
-        (project, LEVEL_PROJECT, "project"),
+        (None if _project_yields_to_text(project, text) else project, LEVEL_PROJECT, "project"),
     ):
         if holder is None:
             continue
