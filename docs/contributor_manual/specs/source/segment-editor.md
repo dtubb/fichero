@@ -993,6 +993,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   (`testPreviewTheSegmentsListAndTheReaderNameTheSamePassOnAPageWithTwoPasses`,
   `testAPassChangeEventMovesThatPagesSegmentsListToTheNewWorkingPassInPlace`). PARTIAL until seen on
   screen: a Detect Segments run finishing on an open page.
+  Built: the test file's statement-row case reads the recorded claim with no confidence (#7410); the case this bullet names is unchanged.
 - `source.editor.library-lists-segments` — **[PARTIAL]** (#4941) the Library can list segments as rows, so
   project-wide questions about segments are ordinary Library searches.
   **Genuinely absent on BOTH sides, and the engine side blocks the app side** (read on disk
