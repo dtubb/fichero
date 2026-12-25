@@ -187,6 +187,9 @@ def read(data: bytes) -> SourcePage:
             values = [float(v) for v in props["bbox"].split()]
             if len(values) == 4:
                 x0, y0, x1, y1 = values
+                # Page-relative: the page's own `bbox` need not start at 0,0.
+                x0, x1 = x0 - bbox[0], x1 - bbox[0]
+                y0, y1 = y0 - bbox[1], y1 - bbox[1]
                 segment.rect = [
                     x0 / width, y0 / height, (x1 - x0) / width, (y1 - y0) / height
                 ]
