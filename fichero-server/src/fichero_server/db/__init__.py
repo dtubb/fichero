@@ -82,6 +82,7 @@ from fichero_server.db.embeddings import (
 )
 from fichero_server.db.manager import DatabaseManager, db_manager  # noqa: F401
 from fichero_server.db.busy_evidence import watch_statement
+from fichero_server.db.kg_mentions import claim_mention_rows, delete_entity_mentions, write_entity_mentions
 from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
 from fichero_server.db.read_expanders import expand
@@ -2549,7 +2550,7 @@ class Database(DatabaseEmbeddingMixin):
                     else f"INSERT INTO {sql_table} ({', '.join(cols)}) VALUES ({placeholders})"
                 )
                 self._execute(sql, data)
-                if is_claim:
+                if is_claim or type(obj).__name__ == "KnowledgeEntity":
                     self._write_kg_mentions([obj])
 
         if type(obj).__name__ == "SavedSearch":
@@ -2685,7 +2686,7 @@ class Database(DatabaseEmbeddingMixin):
                                 )
                                 with watch_statement(sql):
                                     self.conn.execute(sql, [value for row in batch for value in row])
-                            if first_type.__name__ == "KnowledgeClaim":
+                            if first_type.__name__ in ("KnowledgeClaim", "KnowledgeEntity"):
                                 self._write_kg_mentions(objs)
                 return len(param_rows)
             except duckdb.Error as exc:
@@ -2730,25 +2731,13 @@ class Database(DatabaseEmbeddingMixin):
                 # a library whose statements were saved before the table existed
                 self.rebuild_kg_mentions()
 
-    @staticmethod
-    def _kg_mention_rows(claim: Any) -> list[tuple[str, str, str | None, str]]:
-        """The rows one statement owes: its subject id as `subject`, its object id as `object`, every other id in `entity_ids` as `named`."""
-        subject = getattr(claim, "subject_entity_id", None)
-        obj = getattr(claim, "object_entity_id", None)
-        ids = dict.fromkeys(str(e) for e in (claim.entity_ids or []))
-        for end in (subject, obj):
-            if end:
-                ids.setdefault(str(end))
-        page = getattr(claim, "source_page_label", None)
-        return [
-            (e, claim.id, page, "subject" if e == subject else "object" if e == obj else "named") for e in ids
-        ]
-
-    def _write_kg_mentions(self, claims: Sequence[Any]) -> None:
-        """Replace the rows of these statements; the caller holds the statements' transaction."""
+    def _write_kg_mentions(self, objs: Sequence[Any]) -> None:
+        """Replace the rows of these statements and entities; the caller holds the lock (and the statements' transaction)."""
         self._ensure_kg_mentions()
+        write_entity_mentions(self.conn, [o for o in objs if type(o).__name__ == "KnowledgeEntity"])
+        claims = [o for o in objs if type(o).__name__ == "KnowledgeClaim"]
         self._delete_kg_mentions([c.id for c in claims])
-        rows = [r for c in claims for r in self._kg_mention_rows(c)]
+        rows = [r for c in claims for r in claim_mention_rows(c)]
         for start in range(0, len(rows), 500):
             batch = rows[start : start + 500]
             placeholders = ", ".join("(?, ?, ?, ?)" for _ in batch)
@@ -2768,7 +2757,7 @@ class Database(DatabaseEmbeddingMixin):
     def entity_claim_counts(self, *, limit: int | None = None, entity_type: str | None = None) -> list[tuple[str, int]]:
         """Statements per name from `kg_mentions`, most first (ties by id); with `limit` or `entity_type`, only names that have an entity row."""
         self._ensure_kg_mentions()
-        sql = "SELECT m.entity_id, COUNT(DISTINCT m.claim_id) AS n FROM kg_mentions m"
+        sql = "SELECT m.entity_id, COUNT(DISTINCT m.claim_id) AS n FROM (FROM kg_mentions WHERE claim_id IS NOT NULL) m"
         params: list[Any] = []
         if limit is not None or entity_type is not None:
             sql += " JOIN knowledgeentitys e ON e.id = m.entity_id"
@@ -2844,7 +2833,7 @@ class Database(DatabaseEmbeddingMixin):
         if not ids:
             return {}
         marks = ", ".join("?" for _ in ids)
-        sql = f"SELECT entity_id, COUNT(DISTINCT claim_id) FROM kg_mentions WHERE entity_id IN ({marks})"
+        sql = f"SELECT entity_id, COUNT(DISTINCT claim_id) FROM kg_mentions WHERE claim_id IS NOT NULL AND entity_id IN ({marks})"
         params: list[Any] = list(ids)
         hidden = list(outside_documents)
         if hidden:
@@ -2857,11 +2846,12 @@ class Database(DatabaseEmbeddingMixin):
             return {r[0]: int(r[1]) for r in self.conn.execute(sql + " GROUP BY entity_id", params).fetchall()}
 
     def rebuild_kg_mentions(self) -> int:
-        """Throw the link table away and remake it from the statements table in one statement; returns its row count."""
+        """Throw the link table away and remake it from the statements and the entities; returns its row count."""
         from fichero_server.models.knowledge import KnowledgeClaim
 
         self._ensure_table(KnowledgeClaim)
         self._ensure_kg_mentions()
+        entities = self._legacy_all_knowledge_entity_rows()
         with self.transaction():
             self._ensure_transaction_started()
             with self._transaction_gate, self._lock:
@@ -2884,6 +2874,7 @@ class Database(DatabaseEmbeddingMixin):
                     JOIN knowledgeclaims c ON c.id = e.id
                     """
                 )
+                write_entity_mentions(self.conn, entities)
                 return self.conn.execute("SELECT count(*) FROM kg_mentions").fetchone()[0]
 
     def _backfill_claim_object_ids(self) -> None:
@@ -4826,6 +4817,10 @@ class Database(DatabaseEmbeddingMixin):
             self._execute(f"DELETE FROM {sql_table} WHERE id = $id", {"id": obj.id})
             if type(obj).__name__ == "KnowledgeClaim":
                 self._delete_kg_mentions([obj.id])
+            elif type(obj).__name__ == "KnowledgeEntity":
+                self._ensure_kg_mentions()
+                with self._lock:
+                    delete_entity_mentions(self.conn, [obj.id])
         if type(obj).__name__ == "SavedSearch":
             self._delete_saved_search_document(obj.id)
         if type(obj).__name__ == "KnowledgeEntity":
