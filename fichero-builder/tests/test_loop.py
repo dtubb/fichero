@@ -3834,3 +3834,48 @@ def test_go_on_does_its_git_work_once_per_change_not_on_every_tick(state, tmp_pa
     lane = queue.load()[0]
     assert pieces.go_on(lane, lane["steps"][1], queue)["step"] == "batch-2" and not calls, "nothing changed: no git"
     assert len([r for r in journal.read() if r.get("state") == "piece-waits"]) == 1
+
+
+def test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends(state):
+    """#8562 local.loop.stop-starts-nothing: after SIGTERM the loop sends no step and starts no check; it waits for the check in
+    flight, then exits (SystemExit) with the second step never sent."""
+    lane(state)
+    fake = Fake()
+    base_chain = fake.procs.chain
+    calls, signalled = [], []
+
+    def chain(lane_, step, stage):
+        calls.append(step["step"])
+        out = base_chain(lane_, step, stage)  # the check in flight when the signal comes
+        if not signalled:
+            signalled.append(len(fake.sent))
+            os.kill(os.getpid(), signal.SIGTERM)
+            time.sleep(0.5)  # the stop runs while this check is still in flight
+        return out
+    fake.procs.chain = chain
+    before = signal.signal(signal.SIGTERM, lambda *_: None)  # a run that does not stop must fail, not kill pytest
+    try:
+        with pytest.raises(SystemExit):
+            queue.run(fake.procs, workers_n=1, push=False, heartbeat=True, out=lambda s: None)
+    finally:
+        signal.signal(signal.SIGTERM, before)
+    assert signalled, "the check ran and sent the signal"
+    assert calls == ["1.1"], "after SIGTERM no check starts: the second step's check never ran"
+    assert fake.sent == [] and fake.starts == [("m1", "1.1", 1)], "after SIGTERM no step is sent and no session starts"
+    rows = [r for r in journal.read() if r.get("event") == "loop" and r.get("state") == "stopping"]
+    assert len(rows) == 1 and "check" in rows[0]["detail"], "one stopping row naming the check in flight"
+
+
+def test_a_stop_cancels_a_check_queued_in_the_pool_and_waits_only_for_the_running_one():
+    """#8562 local.loop.stop-starts-nothing: a stage check queued behind a busy worker is cancelled, not started after SIGTERM."""
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from fichero_builder import loop_stop
+    pool, go, started = ThreadPoolExecutor(max_workers=1), threading.Event(), []
+    running = pool.submit(go.wait)
+    queued = pool.submit(lambda: started.append("queued"))
+    chains = {"pool": pool, "a": running, "b": queued}
+    threading.Timer(0.3, go.set).start()
+    loop_stop.wait(lambda: (), chains)
+    assert queued.cancelled() and started == [] and running.done(), "the queued check never ran; the running one was waited for"
+

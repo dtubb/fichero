@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
+from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 
 ROUNDS, RESTARTS = 2, 2
@@ -5111,12 +5111,12 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         retry_rules_blocked(out)
         if getattr(procs, "root", ""):  # presubmit judges with the live loop's checkout, whoever runs `builder done`
             (journal.STATE / "live-root").write_text(str(Path(procs.root).resolve()) + "\n")
-    if heartbeat and TRAIN[0].infra_is_not_red and threading.current_thread() is threading.main_thread():
-        def stop_loop(_sig, _frame):  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
-            train.INTERRUPT.set()
-            for t in (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")):
-                if t is not None and t.is_alive():
-                    t.join(20)
+    if heartbeat and threading.current_thread() is threading.main_thread():  # #8562: the stop is the loop's, whatever [train] says
+        def stop_loop(_sig, _frame):  # local.loop.stop-starts-nothing: nothing new starts; the work in flight ends, at most 600 s
+            train.INTERRUPT.set()  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
+            def trains():  # read afresh: a train may end while we wait
+                return TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")
+            loop_stop.wait(trains, chains)  # writes the `stopping` row, then waits at most 600 s for what is in flight
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_loop)
     tick_at = 0.0
