@@ -7147,6 +7147,7 @@ A rules edit, a restart:
   fault row. Tests: `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_names_the_last_started_unfinished_test_and_is_red_not_a_runner_fault`,
   `fichero-builder/tests/test_stuck_runner.py::test_a_killed_run_with_no_test_started_stays_a_runner_fault`,
   `fichero-builder/tests/test_stuck_runner.py::test_the_swift_test_plan_enables_test_timeouts`.
+- `local.reliable.swift-tests-own-budget` [OK] (#8596, train-20261224-222133: one hung Swift test ran the rung 3854 s of the 4503 s train limit) — `[check].swift_tests` carries `-test-timeouts-enabled YES -default-test-execution-time-allowance 120 -maximum-test-execution-time-allowance 300`, kept on a run from a kept `.xctestrun`. The test run has its own budget, `[check].swift_tests_budget_s` (1200 s), when that is shorter than the train's time left. A run the budget kills is red `swift-tests over budget`, names the test running at the time in `failing`, and goes to the base like any red, so a test that hangs on the base too is a known red, not a train loss. Built: `hung_test.over_budget`. Tests: `fichero-builder/tests/test_swift_budget.py`.
 - `local.reliable.stuck-run-says-why` [OK] (#8422, #8426; Swift runs killed as an idle tree on 12-22 left only the CPU fact) — before the idle
   watcher kills a stuck run it records each process of the tree with its state and command; the `build-remote-stuck` row then carries the
   last 40 lines of the run's output (`last_lines`), those processes (`procs`) and the phase read from the output (`phase`: resolve, build,

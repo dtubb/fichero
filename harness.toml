@@ -132,7 +132,11 @@ parallel_builds = false  # manager 2026-12-21 OWNER: parallel builds bad idea (l
 # The Swift unit tests (the merge train runs them once per train, never per step): `builder` appends build-for-testing, then
 # test-without-building, and runs both on [check].build_remote in the runner's one kept derived data. The UI test target stays out.
 swift_tests = ["xcodebuild", "-project", "fichero/fichero.xcodeproj", "-scheme", "Fichero (Dev Local)", "-destination", "platform=macOS",
-               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO"]
+               "-testPlan", "fichero", "-jobs", "10", "-skipPackagePluginValidation", "CODE_SIGNING_ALLOWED=NO",
+               "-test-timeouts-enabled", "YES", "-default-test-execution-time-allowance", "120", "-maximum-test-execution-time-allowance", "300"]
+# #8596: the swift-tests rung's own budget for its test run (the 2026-12-24 train: one hung test ran 3854 s of the 4503 s train limit; a normal run is 7-8 min).
+# Past it the rung is red "swift-tests over budget", names the test running, and goes to the base like any red.
+swift_tests_budget_s = 1200
 # Only the owner's process takes this lock, so it lives in the owner's own state dir (~ expands), not the shared area.
 build_lock = "~/.local/state/fichero-builder/build.lock"
 # manager 2026-12-19, OWNER: use all the machines (#8257): one build lock and one stable tree per build runner entry (and per Mac / iOS tree), so a compile, a Swift test run and an iOS build on different gate dirs stop waiting on one lock. build_remotes stays the iMac only (owner 2026-12-06).
