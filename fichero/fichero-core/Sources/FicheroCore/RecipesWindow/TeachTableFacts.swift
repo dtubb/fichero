@@ -4,40 +4,46 @@ import Foundation
 /// `.switch.offered-within-the-margin`, #7715). Pure, worded from the trend's latest held-out line and the offers the
 /// engine holds; nothing here knows a kind of step, so a reader, a segmenter or a step the app has never seen draws the
 /// same (`training-window.one-mechanism`).
-struct TeachTableFacts: Equatable {
+public struct TeachTableFacts: Equatable {
     /// A model offered for the step: the engine writes one only when its gate passed (`distill.gate.one-rule`).
-    struct Offer: Equatable {
-        let stepId: String
-        let model: String
-        let words: String
+    public struct Offer: Equatable {
+        public let stepId: String
+        public let model: String
+        public let words: String
+
+        public init(stepId: String, model: String, words: String) {
+            self.stepId = stepId
+            self.model = model
+            self.words = words
+        }
     }
 
-    struct Row: Equatable {
-        let model: String
-        let isCurrent: Bool
+    public struct Row: Equatable {
+        public let model: String
+        public let isCurrent: Bool
         /// The error in words, with its range.
-        let score: String
+        public let score: String
         /// "2.1 points better than mybase", empty on the current model's own row.
-        let difference: String
+        public let difference: String
         /// The gate's verdict in words; for a row that can be switched to, the engine's own sentence.
-        let verdict: String
-        let offer: Offer?
+        public let verdict: String
+        public let offer: Offer?
         /// Use This is offered only on a row whose gate passed.
-        var canUse: Bool { offer != nil }
-        var lost: Bool { !isCurrent && offer == nil }
+        public var canUse: Bool { offer != nil }
+        public var lost: Bool { !isCurrent && offer == nil }
     }
 
     /// The result in one sentence, above the table.
-    let headline: String
-    let rows: [Row]
+    public let headline: String
+    public let rows: [Row]
     /// The worst held-out examples of the latest evaluation, ten at most.
-    let worst: [WorstLine]
+    public let worst: [WorstLine]
 
-    static let noCandidateSentence = "No candidate has been measured beside the current model yet."
-    static let noWorstSentence = "No worst examples are kept for this evaluation."
+    public static let noCandidateSentence = "No candidate has been measured beside the current model yet."
+    public static let noWorstSentence = "No worst examples are kept for this evaluation."
 
     /// `current` is the model the step reads with now; nil when its history names none.
-    init(facts: TeachViewFacts, offers: [Offer]) {
+    public init(facts: TeachViewFacts, offers: [Offer]) {
         let latest = facts.lines.last?.points ?? []
         let current = facts.switches.last?.replacement
         var newest: [String: TeachViewFacts.Point] = [:]
@@ -81,36 +87,5 @@ struct TeachTableFacts: Equatable {
         guard let base else { return "The step's current model has no evaluation on these examples to compare with." }
         return point.errorPerStep < base.errorPerStep
             ? "Better, but not past the noise band: not offered." : "Not better than the current model: not offered."
-    }
-}
-
-/// One held-out example the model got wrong: the editor's answer and the model's reading.
-struct WorstLine: Equatable {
-    let segment: String
-    let truth: String
-    let reading: String
-
-    /// The two texts one above the other with every differing character in square brackets in both, so the marks do not
-    /// rest on colour (rule 3 of "How a score is shown"): "the" against "tbe" gives "t[h]e" and "t[b]e".
-    var marked: (truth: String, reading: String) {
-        let truthText = Array(truth), readText = Array(reading)
-        let steps = readText.difference(from: truthText)
-        var gone = Set<Int>(), added = Set<Int>()
-        for step in steps {
-            switch step {
-            case .remove(let offset, _, _): gone.insert(offset)
-            case .insert(let offset, _, _): added.insert(offset)
-            }
-        }
-        return (Self.bracket(truthText, gone), Self.bracket(readText, added))
-    }
-
-    private static func bracket(_ text: [Character], _ marked: Set<Int>) -> String {
-        var out = "", open = false
-        for (index, character) in text.enumerated() {
-            if marked.contains(index) != open { out += open ? "]" : "["; open.toggle() }
-            out.append(character)
-        }
-        return open ? out + "]" : out
     }
 }
