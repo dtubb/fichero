@@ -1133,6 +1133,7 @@ segments and giving passes, `source.chain.segments-to-any-reader` and
 Every behaviour in the set is tagged **[GAP]** and cites one of 35 grouped issues on milestone
 `source-model` (322), filed 2026-09-19: one issue for each coherent piece of work, not one for
 each behaviour. Four of them are marked BLOCKED on the maintainer.
+- `source.unit.four-answers-and-words` **[GAP]** (#8321, #8335) — the units, characters, words and audit lines of `languages-scripts-signs.md` (`source.unit.*`) hold for the segment model here: every segment carries language, script and direction with their origin and confidence, and its characters. Test (to write): test_segments_carry_the_four_answers_8321.
 
 ## Build order
 

@@ -612,6 +612,17 @@ Comparison
 - `source.settings.picker-scope` **[GAP]** (#8350) — the picker writes to the item, or to the folder or project when the person chooses "for the whole folder" (the #8321 line above). Test (to write): test_picker_writes_to_the_chosen_scope_8350.
 - `source.settings.picker-inherit-first` **[GAP]** (#8350) — the picker's first choice is Inherit, worded with what it would inherit and from where ("Inherit (from folder Yi: Yi)", "from project: Spanish", "not set above"); choosing it clears the item's own value. Same for Script and Direction. Test (to write): test_inherit_choice_names_source_and_clears_own_value_8350.
 
+### Every unit answers four questions (owner 2026-12-21, #8335, #8321; DRAFT)
+
+The owner's ruling: if bugs are found for Yi they will be found for every script, so the source model must carry language, script, characters and words properly for any document. The sign lines above (`source.sign.*`) are the inventory this section relies on; it does not copy them.
+
+- `source.unit.four-answers` **[GAP]** (#8321, #8335) — every unit of text (page, region, line, word, sign) answers four questions, each with where the answer came from (file, folder, project, person, guess) and how sure: language (ISO 639-3, or Glottolog), script (ISO 15924), direction (inline direction and line or column progression, including vertical text with columns right to left or left to right), and its characters. Test (to write): test_every_unit_answers_four_questions_with_source_and_confidence_8321.
+- `source.unit.character-kinds` **[GAP]** (#8335) — every character is exactly one of: a Unicode code point (stored NFC); a sign with no code point (an image, a private id, a description and an optional mapping to an encoded form); a variant of an encoded character. Display, search and export keep all three. Test (to write): test_character_kinds_survive_display_search_export_8335.
+- `source.unit.inventory-per-script` **[GAP]** (#8335) — the project keeps a character and sign inventory per script with counts, built from the readings. Test (to write): test_inventory_per_script_counts_8335.
+- `source.unit.words-by-script-rule` **[GAP]** (#8335) — a word is found by the script's rule, not by spaces alone: spaceless scripts (Han, Japanese, Thai, Lao, Burmese, Khmer, Balinese, Javanese, Yi), the Tibetan tsheg, the Ethiopic wordspace, Syriac and Arabic joining, Mongolian vertical text, and abbreviations and MUFI characters in Latin. The rule is data per script, never code per language. Test (to write): test_word_rules_are_data_per_script_8335.
+- `source.unit.corpus-audit` **[GAP]** (#8335, #8321) — the corpus harness audits every test-corpus set after import and after each reading: units missing language, script or direction; characters outside the expected inventory; signs with no code point; word counts against the set's ground truth; non-NFC text. Results go to a report per set, and gaps become issues. Test (to write): test_harness_audits_units_per_set_8335.
+- `source.unit.named-acceptance-sets` **[GAP]** (#8335) — the acceptance sets are Yi (unencoded classical signs), Mongolian (vertical, columns left to right), Japanese (vertical, right to left), Tibetan (tsheg), Ethiopic, Balinese and Latin with abbreviations; each passes the audit above. Test (to write): test_named_acceptance_sets_pass_the_audit_8335.
+
 ## Test matrix
 
 To be filled at approval.
