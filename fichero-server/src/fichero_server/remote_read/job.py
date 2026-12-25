@@ -293,7 +293,7 @@ def _list_as_transcription(db: Any, document_id: str, imported: Any, ran_on: str
 
     page = db.get(Document, document_id)
     db.save(Artifact(document_id=document_id, artifact_type="transcription", content=(page.page_content if page else None),
-                     data={"pass_id": imported.get("pass_id"), "ran_on": ran_on}, provider=ran_on, model=pass_name,
+                     data={"pass_id": imported.result.get("pass_id"), "ran_on": ran_on}, provider=ran_on, model=pass_name,
                      run_id=job_id))
 
 
