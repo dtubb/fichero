@@ -29768,6 +29768,84 @@
         }
       }
     },
+    "/api/documents/language-script": {
+      "patch": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Set Language Script Documents",
+        "description": "Set the language (BCP 47) and/or script (ISO 15924) of documents, by id, folder or name prefix (#8460).",
+        "operationId": "set_language_script_documents_api_documents_language_script_patch",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentLanguageScriptRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentLanguageScriptResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/documents/{doc_id}/prototype": {
       "put": {
         "tags": [
@@ -70182,12 +70260,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70205,6 +70285,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -80313,6 +80394,68 @@
           "catalogue"
         ],
         "title": "DocumentKnowledgeGraphResponse"
+      },
+      "DocumentLanguageScriptRequest": {
+        "properties": {
+          "document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "nullable": true,
+            "title": "Document Ids",
+            "description": "The documents to change, by id."
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id",
+            "description": "Every document inside this folder, at any depth."
+          },
+          "name_prefix": {
+            "type": "string",
+            "nullable": true,
+            "title": "Name Prefix",
+            "description": "Every document whose name starts with this."
+          },
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language",
+            "description": "The language, a BCP 47 tag (e.g. 'it') or a language name."
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "The script, an ISO 15924 code (e.g. 'Latn') or a script name."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DocumentLanguageScriptRequest",
+        "description": "docs.set-language-script (#8460): the documents to change, by id, folder or name prefix, and what to set.\n\n`language` is a BCP 47 tag (or a language name); `script` is an ISO 15924 code (or a script name). The\nstored values are the engine's own: the language's canonical name, the script's code. A person's setting,\nso it survives re-detection like `document.set_language` does."
+      },
+      "DocumentLanguageScriptResponse": {
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "title": "Updated"
+          },
+          "document_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Document Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "updated",
+          "document_ids"
+        ],
+        "title": "DocumentLanguageScriptResponse"
       },
       "DocumentNote": {
         "properties": {

@@ -3550,6 +3550,16 @@
         "response_model": "InIcloud"
       },
       {
+        "method": "PATCH",
+        "path": "/documents/language-script",
+        "operation_id": "set_language_script_documents_api_documents_language_script_patch",
+        "summary": "Set Language Script Documents",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "DocumentLanguageScriptRequest",
+        "response_model": "DocumentLanguageScriptResponse"
+      },
+      {
         "method": "GET",
         "path": "/documents/missing-originals",
         "operation_id": "missing_originals_api_documents_missing_originals_get",
