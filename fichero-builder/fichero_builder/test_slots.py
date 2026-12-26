@@ -33,13 +33,13 @@ def _holders(dfd: int, n: int) -> str:
 
 
 def _open_file(dfd: int, name: str, d) -> int:
-    fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666, dir_fd=dfd)
+    fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o660, dir_fd=dfd)
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
         os.close(fd)
         raise OSError(f"{name} in {d} is not a regular file with one link")
     with contextlib.suppress(OSError):
-        os.fchmod(fd, 0o666)  # the owner's and the jail user's runs share the file  # nosec B103 -- the lock file holds no data and both users must lock it (#8262)
+        os.fchmod(fd, 0o660)  # the owner's and the jail user's runs share the file through the workroot's group
     return fd
 
 
@@ -60,7 +60,7 @@ def _open_dir(d: Path) -> int:
     d.mkdir(parents=True, exist_ok=True)
     dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     if os.fstat(dfd).st_uid == os.getuid():
-        os.fchmod(dfd, 0o1777)  # sticky: the jail user cannot remove or rename the owner's slot files  # nosec B103 -- sticky bit set, the jail user must create its slot files here (#8262)
+        os.fchmod(dfd, 0o1770)  # sticky, group-shared: the jail user cannot remove or rename the owner's slot files
     return dfd
 
 
