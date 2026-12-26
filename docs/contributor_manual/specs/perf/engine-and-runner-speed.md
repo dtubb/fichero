@@ -417,16 +417,19 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   `--mode local` over every ground-truth set through a scratch engine and Fichero's CLI and appends one row per set to the
   history file beside the sets; a set whose error rate rose past the threshold exits 1. Not a train rung. Built: the script;
   not built: the nightly scheduler entry that calls it (harness.toml is a pinned file).
-- `testbench.run.engine-benchmark-driver` — **[PARTIAL]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
+- `testbench.run.engine-benchmark-driver` — **[GAP]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
   (`python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE --history FILE`) runs the five workloads
   (kraken, mlx, cloud-replay, entities, embed) over the 100-page corpus of `fichero-server/scripts/bench_corpus.py`, puts
   speed, SQL, memory, tokens, cost and CER, entity F1 or recall@5 in each row, appends one record to the history file (newest
   1000 kept) and prints one `PERF-RESULT` line last with `ok`, `reds` and `void`. It judges with `perf_trial`'s thermal sets and
   `compare`, the tolerances of the baseline file (`fichero-server/scripts/bench_baseline.json` is the template) and
   `{"median": x}` entries keyed `workload|metric|model`: counted figures and quality on any machine, timed figures only when
-  idle and not throttled (else VOID), a first figure recorded, no model, no thermal reading or no tolerance REFUSED. Not built:
-  the real readings source (the engine CLI returns no text, entities or ranked pages per page: the run is REFUSED, never red),
-  the route, the CLI command and the MCP tool. Test: `tests/unit/evaluation/test_engine_bench.py`.
+  idle and not throttled (else VOID), a first figure recorded, no model, no thermal reading or no tolerance REFUSED; the
+  thermal reading is the engine's own (`throttle.thermal_state_level`). Given an engine that returns readings. Test:
+  `tests/unit/evaluation/test_engine_bench.py`.
+- `testbench.run.engine-benchmark-readings` — **[GAP]** (#8263 folded into #8272) the real engine returns the text, entities
+  and ranked pages per page to the driver (the engine CLI has no command for it: every real run is REFUSED, never red), and the
+  bench is started by `POST /api/evaluation/bench`, the generated CLI command and the MCP tool.
 - `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
   perf on the check runner: it makes the corpus in a clean clone, runs the driver 4 times (1 cold, 3 warm; a failed trial fails
   the run), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
