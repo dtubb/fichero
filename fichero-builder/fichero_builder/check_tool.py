@@ -612,7 +612,7 @@ def _ring(cfg: Config) -> tuple:
     """The runners the ladder slots are dealt over: `[check].remote` without those outside their `[check].runner_hours` (#7762); all of
     them when that leaves none."""
     r = _runners(cfg)
-    return tuple(x for x in r if not out_of_hours(cfg, x)) or r
+    return machines_.interleave(tuple(x for x in r if not out_of_hours(cfg, x)) or r)  # #8288: slot i and i+1 start on different machines
 
 
 def _runners_for_slot(cfg: Config) -> tuple:

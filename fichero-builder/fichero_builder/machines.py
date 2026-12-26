@@ -13,6 +13,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from itertools import zip_longest
 
 from fichero_builder import journal
 
@@ -290,6 +291,15 @@ def eligible(cfg, names: tuple, rows: dict) -> tuple:
     runs the router had refused). A runner with no fresh row stays: unknown is not unfit."""
     from . import check_tool
     return tuple(x for x in names if not ((r := rows.get(x)) is not None and check_tool.runner_unfit(r, cfg)))
+
+
+def interleave(entries: tuple) -> tuple:
+    """local.flow.ring-interleave (#8288): `entries` (runner `host:dir` names) dealt round-robin by host, each host's own order kept, hosts in first-seen
+    order, so the ladder slots (slot i starts on entry i mod n) span the machines before any one machine's second directory is used."""
+    by_host: dict = {}
+    for e in entries:
+        by_host.setdefault(e.partition(":")[0], []).append(e)
+    return tuple(x for row in zip_longest(*by_host.values()) for x in row if x is not None)
 
 
 _RESERVED: dict = {}  # runner -> heavy dispatches in flight that picked it (#8288: no atomic reservation between the pick and the run)
