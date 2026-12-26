@@ -185,11 +185,3 @@ def test_a_region_keeps_its_text_line_order(db, tmp_path):
     assert [s.line_progression for s in db.query(Segment, document_id=doc.id) if s.line_progression] == ["rtl"]
     root, _ = _export(db, doc, "pagexml")
     assert root.xpath("//p:TextRegion[@id and @textLineOrder='right-to-left']/@type", namespaces=NS) == ["paragraph"]
-
-
-def test_what_a_library_cannot_write_back_of_the_page_probe_is_named_on_export(db, tmp_path):
-    doc = _import(db, tmp_path, PAGE_PROBE)
-    _root, report = _export(db, doc, "pagexml")
-    named = " | ".join(loss.what for loss in report.losses)
-    for what in ("page textLineOrder", "Comments", "reading-order groups"):
-        assert what in named, (what, named)

@@ -779,15 +779,6 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                 "first are not written",
             )
 
-    # What the library keeps no place for, so a file written from it cannot carry it (#8318): the import
-    # names the same three in `not_imported`.
-    for what, why in (
-        ("page textLineOrder", "the library stores line progression per region, not per page"),
-        ("Comments", "the library does not keep a PAGE file's Metadata Comments"),
-        ("reading-order groups", "the library keeps one flat order, so unordered and nested groups are written as one ordered group"),
-    ):
-        report.note(what, 1, f"{why}; a PAGE file imported with it is written without it")
-
     by_ref: dict[str, Any] = {}
     for index, segment in enumerate(page.segments):
         element_name = KIND_ELEMENTS.get(segment.kind)
