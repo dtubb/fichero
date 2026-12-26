@@ -8,8 +8,6 @@ import time
 
 import httpx
 
-from fichero_server.api.auth import initialize_token
-
 from tests.unit.api.test_chat_never_blocks_the_loop import worst_health_wait
 from fichero_server.models import DocType, Document, FileType
 
@@ -33,8 +31,7 @@ def test_planning_start_on_200_pages_does_not_hold_the_loop(client, db, monkeypa
     monkeypatch.setattr(recipes, "_start_plan", slow_plan)
 
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test",
-                                     headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test") as c:
             library = dict(client.headers)
             assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
             assert (await c.get("/api/recipes/project/start", headers=library, timeout=60)).status_code == 200  # first use imports lazily
