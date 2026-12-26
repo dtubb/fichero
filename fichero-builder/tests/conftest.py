@@ -38,6 +38,14 @@ def no_runner_marks():
     check_tool.SLOT[0] = 0
 
 
+@pytest.fixture(autouse=True)
+def no_loop_stop():
+    """Every test starts with the loop's stop flag clear: test_loop's SIGTERM test (#8562) runs the real stop_loop, which sets
+    train.INTERRUPT for the whole process, and every later train in the same xdist worker ended `interrupted` (the base canary at e32ae728e)."""
+    from fichero_builder import train
+    train.INTERRUPT.clear()
+
+
 def pytest_collection_modifyitems(config, items):
     """#8091: a test marked macos_only (a macOS tool such as plutil or launchctl) is skipped off macOS with its reason, never deleted;
     the Macs, where the loop runs this suite, still run it."""
