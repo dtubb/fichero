@@ -2456,7 +2456,7 @@ def fichero_documents_set_language_script(
     name_prefix: Annotated[Optional[str], Field(description='Every document whose name starts with this.')] = None,
     script: Annotated[Optional[str], Field(description="The script, an ISO 15924 code (e.g. 'Latn') or a script name.")] = None,
 ) -> Any:
-    'Set Language Script Documents\n\nSet the language (BCP 47) and/or script (ISO 15924) of documents, by id, folder or name prefix (#8460).\n\nRoute: PATCH /api/documents/language-script (toolset `documents`; changes data, as the agent account when one exists).'
+    'Set Language Script Documents\n\nSet the language (BCP 47) and/or script (ISO 15924) of documents, by id, folder or name prefix.\n\nRoute: PATCH /api/documents/language-script (toolset `documents`; changes data, as the agent account when one exists).'
     return _rt.call("PATCH", "/api/documents/language-script", json=_rt.body({"document_ids": document_ids, "folder_id": folder_id, "language": language, "name_prefix": name_prefix, "script": script}))
 
 
