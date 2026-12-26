@@ -378,6 +378,31 @@ With no stronger model on call, quality is whatever the gates enforce. These are
 - `local.new-route-has-a-spec` — **[OK]** (#7067) `check_endpoint_coverage_matrix.py` fails a route whose path or operation id no spec
   names, unless it is in `check_endpoint_coverage_matrix_no_spec_baseline.json` (694 at landing). Test:
   `fichero-server/tests/unit/scripts/test_report_engine_ux_coverage.py::test_the_matrix_fails_a_route_no_spec_names_unless_it_is_baselined`.
+- `plan.cursor.committed-line` — **[PARTIAL]** (#8622; review G1, 2026-12-26; GitHub's rank stays the order until the owner
+  rules on finding 16) the build cursor is one comment line of `docs/contributor_manual/specs/milestones.txt`, `# cursor: <name>`,
+  read only by `fichero_builder.target_milestones.cursor`; with no such line the cursor is the first name in build order, and
+  a cursor naming a milestone that is not on the list raises. "At or before the cursor" is the names up to and including it
+  (`target_milestones.through_cursor`). `order.rewrite` keeps the line, as it keeps every comment. Built: the reader. Not yet:
+  the cursor moves only by a commit that the family guard passes for the new milestone. Tests:
+  `fichero-builder/tests/test_target_milestones_cursor.py::test_the_cursor_is_the_committed_line_else_the_first_name`,
+  `::test_a_cursor_off_the_list_raises`, `::test_at_or_before_is_the_names_up_to_the_cursor`,
+  `::test_a_rewrite_of_the_order_keeps_the_cursor_line`.
+- `plan.guard.one-spec-per-topic` — **[PARTIAL]** (#8622; owner 2026-12-26: "a guard to make sure we don't have multiple specs and
+  they're properly combined"; review rulings f, i, j and G2) `scripts/check_spec_families.py` reads each spec's `> Milestone:`
+  line (the reader `check_spec_milestones.py` uses) and, for the family of every milestone at or before the cursor
+  (`plan.cursor.committed-line`), lists: a family of two or more specs with no index spec (its stem is the milestone's slug, or it
+  has a `## Family` section) or with two; a member not listed in the index's `## Family` section, or a listed path that does
+  not exist; one behaviour id defined in two spec files; two specs on one topic (the same first heading, or stems or headings
+  that differ only by a `-v2`, `-new`, `-draft`, `-notes` or `-plan` suffix or by a date); and a build-order or steps heading
+  outside the index spec. A family after the cursor gets one report line and never fails. The family rules live only here
+  (ruling i: one guard per rule; `check_spec_milestones.py` keeps the milestone-line and plan-file rules); merges keep every id,
+  with no aliases (ruling j). Report-only for its first 48 hours (G2): while `STRICT` is false it prints what it would fail and
+  exits 0; a later commit sets it, and from then a violation at or before the cursor fails, with no baseline. Not yet: strict,
+  and the consolidate step that clears a family when the cursor reaches it (G6). Tests:
+  `fichero-server/tests/unit/scripts/test_check_spec_families.py::test_a_clean_family_passes`,
+  `::test_a_family_of_several_specs_needs_exactly_one_index`, `::test_the_index_lists_every_member_and_only_files_that_exist`,
+  `::test_one_id_defined_in_two_files_fails`, `::test_two_specs_on_one_topic_fail`, `::test_a_build_order_outside_the_index_fails`,
+  `::test_a_violation_after_the_cursor_is_a_report_line_and_at_or_before_it_fails`, `::test_report_only_exits_zero_until_strict`.
 - `local.review-screen-lens` — **[OK]** (#7067) the reviewer prompt's third lens (`review_lenses.APP_SCREEN`) makes a step whose
   behaviours contain the word `app` NOT READY when the diff adds no Window/openWindow id, menu command or pane kind reaching the feature.
   Test: `fichero-builder/tests/test_perf_sweep.py::test_the_reviewer_refuses_an_app_step_whose_diff_adds_no_screen_reaching_the_feature`.
