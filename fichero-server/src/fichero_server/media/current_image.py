@@ -392,6 +392,19 @@ def current_page_image(db: Any, doc: Any, *, library_root: Path | str | None = N
     return PageImage(str(photograph), ORIGINAL, str(photograph), why="no edit, no rendition")
 
 
+class MissingPageImage(ValueError):
+    """A page whose stored image is not on disk: that page fails with this message, and the run goes on (#8504)."""
+
+
+def current_page_image_or_fail(db: Any, doc: Any) -> PageImage | None:
+    """`current_page_image`, except that a page whose stored image is gone raises `MissingPageImage` (#8504)."""
+    page_image = current_page_image(db, doc)
+    stored = str(doc.path or "")
+    if page_image is None and stored and Path(stored).suffix.lower() != ".pdf" and not Path(stored).exists():
+        raise MissingPageImage(f"missing image: {doc.name or doc.id} is not on disk at {stored}; this page is not read")
+    return page_image
+
+
 def _upright_image(path: Path) -> Any:
     from fichero_server.media.upright import open_in_frame
 
