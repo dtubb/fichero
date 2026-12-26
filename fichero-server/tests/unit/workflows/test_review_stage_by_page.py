@@ -108,3 +108,23 @@ def test_the_same_page_statements_and_versions_are_never_asked_twice(tmp_path, m
 def test_without_the_review_input_no_second_model_is_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(review, "REVIEW_VERSION", review.REVIEW_VERSION)  # the module exists and is importable
     assert review.review_requested({}) is False and review.review_requested({"review": True}) is True
+
+
+def _fix_then_reject(statements):
+    return [{"index": statements[0]["index"], "verdict": "fix", "reason_code": "relation_wrong", "reason": "r",
+             "fix": {"verb": "pagó", "object": "diez pesos a Lucio Perez", "relation": "paid",
+                     "source_text": "Matheo Roman pagó diez pesos a Lucio Perez"}},
+            {"index": statements[1]["index"], "verdict": "reject", "reason_code": "not_supported",
+             "reason": "no deed is signed here"}]
+
+
+def test_a_stored_fix_and_a_stored_reject_are_applied_again_on_a_re_run_without_asking(tmp_path, monkeypatch):
+    first, _, asked_first = _run(tmp_path, monkeypatch, _fix_then_reject)
+    assert len(asked_first) == 1
+    assert {c.object_phrase for c in first} == {"diez pesos a Lucio Perez"}
+    second, summary, asked_second = _run(tmp_path, monkeypatch, _fix_then_reject, reuse=True)
+    assert asked_second == []                      # the same page text, statements and versions are not asked again
+    assert {c.object_phrase for c in second} == {"diez pesos a Lucio Perez"}
+    assert {c.metadata["review_verdict"] for c in second} == {"fix"}
+    rejected = [d for d in summary["dropped_subjects"] if "review" in d["reason"]]
+    assert len(rejected) == 1 and "no deed is signed here" in rejected[0]["reason"]

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 from fichero_server.knowledge.relations import relation_of, relation_rejection
 from fichero_server.knowledge.svo_quality import claim_rejection
 from fichero_server.llm import LLMConfig, chat_structured_with_fallback
+from fichero_server.models.knowledge import LibrarySetting
 
 #: Bumped when the review prompt or the checks change, so a changed reviewer asks again.
 REVIEW_VERSION = "1"
@@ -87,16 +89,19 @@ async def _ask_reviewer(page_text: str, statements: list[dict], llm_config: LLMC
     return [v.model_dump() for v in (getattr(result, "items", None) or [])]
 
 
-def _known_verdicts(db, doc_id: str) -> dict[str, dict[str, Any]]:
-    """Verdicts already stored for this page's statements, by review key (superseded rows included)."""
-    from fichero_server.models.knowledge import KnowledgeClaim
+def _setting_id(doc_id: str) -> str:
+    return f"statement-review.{doc_id}"
 
-    known: dict[str, dict[str, Any]] = {}
-    for claim in db.query(KnowledgeClaim, source_document_id=doc_id):
-        meta = claim.metadata or {}
-        if meta.get("review_key") and meta.get("review_verdict") in ("keep", "fix", "reject"):
-            known[meta["review_key"]] = meta
-    return known
+
+def _known_verdicts(db, doc_id: str) -> dict[str, dict[str, Any]]:
+    """The verdicts stored for this page, by review key: keep, fix (with its fix) and reject (which writes no row)."""
+    row = db.get(LibrarySetting, _setting_id(doc_id))
+    return json.loads(row.value) if row is not None and row.value else {}
+
+
+def _store_verdicts(db, doc_id: str, known: dict[str, dict[str, Any]], fresh: dict[str, dict[str, Any]]) -> None:
+    if fresh:
+        db.save(LibrarySetting(id=_setting_id(doc_id), value=json.dumps({**known, **fresh})))
 
 
 def _fix_problem(fix: _Fix | dict, subject: str, page_text: str) -> str | None:
@@ -128,11 +133,10 @@ async def review_page(db, doc_id: str, page_text: str, claims_by_entity: dict[st
             verdicts = {}
     kept: dict[str, list[dict]] = {}
     rejected: list[dict[str, str]] = []
+    to_store: dict[str, dict[str, Any]] = {}
     for s in statements:
         name = s["name"]
-        stored = known.get(s["review_key"])
-        v = stored and {"verdict": stored["review_verdict"], "reason_code": stored.get("review_reason_code", "other"),
-                        "reason": stored.get("review_reason", ""), "fix": None} or verdicts.get(s["index"])
+        v = known.get(s["review_key"]) or verdicts.get(s["index"])
         out = {k: x for k, x in s.items() if k != "index"}
         if v is None or v.get("verdict") not in ("keep", "fix", "reject"):
             out["review_verdict"] = "unreviewed"
@@ -140,6 +144,7 @@ async def review_page(db, doc_id: str, page_text: str, claims_by_entity: dict[st
             out.update(review_verdict=v["verdict"], review_reason_code=v.get("reason_code") or "other",
                        review_reason=v.get("reason") or "", review_model=model)
             if v["verdict"] == "reject":
+                to_store[s["review_key"]] = v
                 rejected.append({"subject": name, "reason": f"review rejected it: {v.get('reason') or v.get('reason_code')}"})
                 continue
             if v["verdict"] == "fix":
@@ -148,7 +153,11 @@ async def review_page(db, doc_id: str, page_text: str, claims_by_entity: dict[st
                     out.update(review_verdict="unreviewed", review_reason_code="other",
                                review_reason="a fix the page does not support was refused")
                 else:
+                    to_store[s["review_key"]] = v
                     out.update(verb=fix["verb"], object=fix["object"], source_text=fix.get("source_text") or s.get("source_text", ""),
                                relation=relation_of(fix["verb"], fix.get("relation")) or "")
+            else:
+                to_store[s["review_key"]] = v
         kept.setdefault(name, []).append(out)
+    await asyncio.to_thread(_store_verdicts, db, doc_id, known, {k: v for k, v in to_store.items() if k not in known})
     return kept, rejected
