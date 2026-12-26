@@ -104,32 +104,45 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
         os.close(dfd)
 
 
-@contextlib.contextmanager
-def swift_launch(j, wait_s: float = 120.0) -> Iterator[None]:
-    """Held by a Swift test run on this Mac from its start (the test host launches) to its end (the canary or the suite has run): a test run that
-    asks for a slot meanwhile waits and resumes after. No jail or no workroot = no gate."""
-    if j is None or not j.workroot:
-        yield
-        return
+def _take_gate(j, wait_s: float) -> tuple[int, int] | None:
+    """(dir fd, gate fd) with the gate locked, or None when it cannot be taken within `wait_s` or its file is not ours to open: the gate only
+    pauses Python admission, so a jail user who holds or replaces it must never fail a Swift run."""
+    from fichero_builder import journal
     d = Path(j.workroot) / ".test-slots"
-    dfd = _open_dir(d)
+    dfd = fd = -1
     try:
+        dfd = _open_dir(d)
         fd = _open_file(dfd, SWIFT_GATE, d)
-        try:
-            end = time.monotonic() + wait_s
-            while True:  # a bounded wait: a jailed process holding the gate cannot stall every Swift build
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= end:
-                        raise TimeoutError(f"the Swift launch gate {d / SWIFT_GATE} was held for over {wait_s:g} s") from None
-                    time.sleep(0.5)
-            yield
-        finally:
-            os.close(fd)
+        end = time.monotonic() + wait_s
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return dfd, fd
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    raise TimeoutError(f"held for over {wait_s:g} s") from None
+                time.sleep(0.5)
+    except (OSError, TimeoutError) as e:
+        for x in (fd, dfd):
+            if x >= 0:
+                os.close(x)
+        print(f"the Swift launch gate is skipped: {e}", file=sys.stderr, flush=True)
+        with contextlib.suppress(OSError):
+            journal.append("lock", state="gate-skipped", name="swift-launch", detail=str(e))
+        return None
+
+
+@contextlib.contextmanager
+def swift_launch(j, wait_s: float = 5.0) -> Iterator[None]:
+    """Held by a Swift test run on this Mac from its start (the test host launches) to its end (the canary or the suite has run): a test run that
+    asks for a slot meanwhile waits and resumes after. No jail or no workroot = no gate; a gate that cannot be taken is logged and the run goes
+    ahead without it."""
+    got = _take_gate(j, wait_s) if j is not None and j.workroot else None
+    try:
+        yield
     finally:
-        os.close(dfd)
+        for x in got or ():
+            os.close(x)
 
 
 def hold_jail(j, what: str) -> contextlib.AbstractContextManager:

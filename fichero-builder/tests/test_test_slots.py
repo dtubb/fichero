@@ -152,8 +152,15 @@ def test_a_slot_already_held_goes_on_when_a_swift_run_starts(tmp_path):
             pass
 
 
-def test_the_swift_gate_wait_is_bounded_when_another_process_holds_it(tmp_path):
+def test_a_swift_gate_held_elsewhere_or_planted_as_a_link_never_fails_the_run(tmp_path):
     j = jail.Jail(user="u", workroot=str(tmp_path), test_slots=2)
     with test_slots.swift_launch(j):
-        with pytest.raises(TimeoutError), test_slots.swift_launch(j, wait_s=0.6):
-            pass
+        with test_slots.swift_launch(j, wait_s=0.6):  # held: the run goes ahead ungated
+            ran = True
+    assert ran
+    gate = tmp_path / ".test-slots" / test_slots.SWIFT_GATE
+    gate.unlink()
+    gate.symlink_to(tmp_path / "elsewhere")  # a planted link: refused, logged, the run goes on
+    with test_slots.swift_launch(j):
+        ran = "again"
+    assert ran == "again"
