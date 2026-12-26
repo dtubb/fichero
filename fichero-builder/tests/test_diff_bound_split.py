@@ -14,9 +14,9 @@ def g(cwd, *a):
 def repo(tmp_path):
     wt = tmp_path / "wt"
     wt.mkdir()
-    g(wt, "init", "-q", "-b", "main")
+    g(wt, "init", "-q", "-b", "base")
     (wt / "a").write_text("base")
-    g(wt, "add", "."), g(wt, "commit", "-qm", "base")
+    g(wt, "add", "."), g(wt, "commit", "-qm", "base"), g(wt, "tag", "base")
     return wt
 
 
@@ -42,8 +42,8 @@ def test_a_60_file_range_of_six_issue_pairs_is_cut_to_the_first_four_pairs_under
         heads.append(commit(wt, [f"tests/test_p{i}_{j}.py" for j in range(5)], f"test(x): case {i} (#{100 + i})"))
         heads.append(commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})"))
     head = heads[-1]
-    assert len(g(wt, "diff", "--name-only", "main", head).split()) == 60
-    sha, why = pieces.first_piece(str(wt), "main", head, files_fit(wt, 40))
+    assert len(g(wt, "diff", "--name-only", "base", head).split()) == 60
+    sha, why = pieces.first_piece(str(wt), "base", head, files_fit(wt, 40))
     assert why == "" and sha == heads[7], "the first piece is pairs 1-4, ending on pair 4's fix"
 
 
@@ -53,7 +53,7 @@ def test_a_test_commit_is_never_split_from_the_fix_that_cites_its_issue(tmp_path
     wt = repo(tmp_path)
     commit(wt, [f"tests/t{j}.py" for j in range(20)], "test(x): pair (#7)")
     fix = commit(wt, [f"src/f{j}.py" for j in range(10)], "fix(x): pair (#7)")
-    sha, why = pieces.first_piece(str(wt), "main", fix, files_fit(wt, 25))
+    sha, why = pieces.first_piece(str(wt), "base", fix, files_fit(wt, 25))
     assert sha == "" and "never split" in why, why
 
 
@@ -62,7 +62,7 @@ def test_a_test_commit_is_a_boundary_when_the_fix_cites_another_issue(tmp_path):
     wt = repo(tmp_path)
     test = commit(wt, [f"tests/t{j}.py" for j in range(20)], "test(x): pair (#7)")
     fix = commit(wt, [f"src/f{j}.py" for j in range(10)], "fix(x): other (#8)")
-    assert pieces.first_piece(str(wt), "main", fix, files_fit(wt, 25)) == (test, "")
+    assert pieces.first_piece(str(wt), "base", fix, files_fit(wt, 25)) == (test, "")
 
 
 def test_a_test_commit_touching_only_test_files_is_a_test_whatever_its_subject(tmp_path):
@@ -70,7 +70,7 @@ def test_a_test_commit_touching_only_test_files_is_a_test_whatever_its_subject(t
     wt = repo(tmp_path)
     commit(wt, [f"tests/t{j}.py" for j in range(20)], "feat(x): cases (#7)")
     commit(wt, [f"src/f{j}.py" for j in range(10)], "fix(x): cases (#7)")
-    sha, why = pieces.first_piece(str(wt), "main", g(wt, "rev-parse", "HEAD"), files_fit(wt, 25))
+    sha, why = pieces.first_piece(str(wt), "base", g(wt, "rev-parse", "HEAD"), files_fit(wt, 25))
     assert sha == "" and "never split" in why, why
 
 
@@ -78,5 +78,5 @@ def test_a_single_commit_over_the_bound_is_refused_and_never_cut(tmp_path):
     """One commit of 50 files cannot be split by the loop: the writer's split, the reviewer must see all of it."""
     wt = repo(tmp_path)
     head = commit(wt, [f"src/f{j}.py" for j in range(50)], "feat(x): big (#9)")
-    sha, why = pieces.first_piece(str(wt), "main", head, files_fit(wt, 40))
+    sha, why = pieces.first_piece(str(wt), "base", head, files_fit(wt, 40))
     assert sha == "" and "alone is over the bound" in why and head[:9] in why, why
