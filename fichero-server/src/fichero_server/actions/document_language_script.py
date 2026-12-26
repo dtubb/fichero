@@ -40,6 +40,7 @@ class DocumentLanguageScriptRequest(BaseModel):
 class DocumentLanguageScriptResponse(BaseModel):
     updated: int
     document_ids: list[str]
+    audit_id: str | None = Field(default=None, description="The audited action: undoing it puts each document's language and script back.")
 
 
 def _row(db: Database, document_id: str) -> Document:
