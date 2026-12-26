@@ -594,13 +594,21 @@ A move is a move: no behaviour changes in the batch that moves a file.
   goes into an extension file beside the views that use it (`Views/<Feature>/Type+SwiftUI.swift`) and the type itself
   is free to move. The count is a committed baseline that never rises (#1944; issue to file). Test (built):
   `check_swift_layer_direction` rule 2, baselined at 54, with a `--self-test`.
-- `code-org.core.guards-scan-the-package` [GAP] — Every Swift guard that reads `fichero/fichero` reads
+- `code-org.core.guards-scan-the-package` [PARTIAL] — Every Swift guard that reads `fichero/fichero` reads
   `fichero/fichero-core` too, so a moved file keeps its rules: `check_folder_organization` (the 18-file cap and the
   test mirror, inside the package), `check_dead_files`, `check_swift_one_type_per_file`, `check_file_placement`,
   `check_comment_hygiene`, SwiftLint with the one root config, the per-file lint ratchet, and the guard inputs in
   `harness.toml` (`[check.guard_inputs]`), which name the package so a diff there runs them (#1944; issue to file).
   Test (to write): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
   temp tree with one offending file under the package, reports it).
+  Built (#8260): SwiftLint's one config includes `fichero/fichero-core/Sources` and the lint ratchet's `--since` diffs
+  it; `check_dead_files` lists and counts the package's sources; `check_folder_organization` holds the 18-file cap and
+  the test mirror inside the package; `check_dead_files` and `check_folder_organization` name `fichero/fichero-core` in
+  `[check.guard_inputs]`. Each guard's own pytest plants one offending package file: `test_check_swiftlint_warning_ratchet.py`
+  (`test_a_warning_the_item_adds_in_the_core_package_fails_it`), `test_check_dead_files.py` (`TestTheCorePackageIsScanned`),
+  `test_check_folder_organization.py` (`test_a_package_folder_over_the_cap_is_a_finding`,
+  `test_a_package_test_folder_with_no_source_folder_is_a_finding`), all under `fichero-server/tests/unit/scripts/`. Not yet:
+  `check_swift_one_type_per_file`, `check_file_placement`, `check_comment_hygiene`.
 - `code-org.core.hostless-share` [GAP] — One number says how far this has gone: the share of Swift unit test
   declarations that run with no app host (both packages' tests over all unit tests), printed with the two counts by
   `check_swift_hostless_share` and held in a committed baseline that never falls; a batch that moves a test back into
