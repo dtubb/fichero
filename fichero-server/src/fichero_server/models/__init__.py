@@ -343,7 +343,7 @@ class Document(BaseModel):
     source_authority: SourceAuthority = SourceAuthority.unknown
 
     # Bibliographic metadata (#908). Populated by the bibliography
-    # extractor workflow tool (PyMuPDF for PDF metadata, LLM for
+    # extractor workflow tool (pypdf for PDF metadata, LLM for
     # cover-page extraction, optional DOI lookup at #910). Used by
     # the citation renderer (#912) to emit BibTeX / Chicago / APA /
     # MLA. Stored as a dict because Document already lives in DuckDB
