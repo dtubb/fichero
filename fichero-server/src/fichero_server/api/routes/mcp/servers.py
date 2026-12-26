@@ -357,7 +357,7 @@ async def take_migrated_mcp_secrets(_owner: None = Depends(_require_owner_or_boo
     until the app supplies them (`PUT .../secrets`), which is what moves them out (#8070)."""
     from fichero_server.security import mcp_secrets
 
-    return MCPMigratedSecretsResponse(servers=mcp_secrets.legacy_values(get_app_db().conn))
+    return MCPMigratedSecretsResponse(servers=mcp_secrets.legacy_values_locked(get_app_db()))
 
 
 @router.put("/mcp-servers/{server_id}/secrets", response_model=MCPServerResponse)
@@ -372,7 +372,7 @@ async def supply_mcp_server_secrets(
     app_db = get_app_db()
     if not app_db.get_mcp_server(server_id):
         raise HTTPException(status_code=404, detail=f"Server not found: {server_id}")
-    legacy = server_id in mcp_secrets.legacy_values(app_db.conn)
+    legacy = server_id in mcp_secrets.legacy_values_locked(app_db)
     mcp_secrets.supply(server_id, request.env, request.headers)
     server = app_db.get_mcp_server(server_id)
     if legacy:  # the app now holds the values: the row keeps references, a note names it, the file is checkpointed
