@@ -19,6 +19,8 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.api.routes.claim.claims import _descendant_doc_ids, delete_claim_impl, restore_claim_impl
 from fichero_server.db import Database
 from fichero_server.db.kg_mentions import claim_mention_rows
+from fichero_server.knowledge import entity_vectors
+from fichero_server.knowledge.rebuild import rebuild_kg
 from fichero_server.models.knowledge import (
     ClaimCurationState,
     EntityCurationState,
@@ -105,6 +107,8 @@ def _action_clear(db: Database, params: KgClearParams, ctx: ActionContext):
     for entity in doomed_entities:
         deleted_entities.append(entity.model_dump(mode="json"))
         db.delete(entity)
+        entity_vectors.remove(db=db, entity_id=entity.id)
+    rebuild_kg(db, vectors=False, triples=True)
 
     spec = ChangeSpec(
         domains=["kg"],
@@ -124,13 +128,17 @@ def _action_clear(db: Database, params: KgClearParams, ctx: ActionContext):
 
 @action("kg.clear.restore", KgClearRestoreParams, domains=["kg"], undoable=False)
 def _action_restore_clear(db: Database, params: KgClearRestoreParams, ctx: ActionContext):
-    """Write back the rows `kg.clear` removed: entities first, then claims and their links."""
-    for snapshot in params.entities:
-        db.save(KnowledgeEntity.model_validate(snapshot))
+    """Write back the rows `kg.clear` removed: entities, claims, links; then re-embed entities and rebuild kg.nt."""
+    entities = [KnowledgeEntity.model_validate(snapshot) for snapshot in params.entities]
+    for entity in entities:
+        db.save(entity)
+    if entities:
+        db.embed_entities(entities)
     for snapshot in params.claims:
         restore_claim_impl(db, snapshot=snapshot)
     for link in params.deleted_links:
         db.save(KnowledgeClaimLink.model_validate(link))
+    rebuild_kg(db, vectors=False, triples=True)
     spec = ChangeSpec(
         domains=["kg"],
         target_ids=[row["id"] for row in params.claims + params.entities],
