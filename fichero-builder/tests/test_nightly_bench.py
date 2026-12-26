@@ -73,8 +73,5 @@ def test_the_real_bench_runner_makes_the_corpus_chains_four_trials_and_keeps_its
     (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga"]\n')
     seen.clear()
     rc, out = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").bench("c" * 40)
-    assert seen == [] and bench_verdict_refused(out)
+    assert seen == [] and nightly.bench_verdict(out) == "refused"
 
-
-def bench_verdict_refused(out):
-    return nightly.bench_verdict(out) == "refused"
