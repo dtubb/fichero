@@ -96959,29 +96959,6 @@
             "title": "Size",
             "description": "its size in words: '1.2 GB', or 'size not stated' (never 0.0 GB, #5594)"
           },
-          "measurement": {
-            "$ref": "#/components/schemas/CandidateMeasurement",
-            "nullable": true,
-            "description": "its measurement on the project's pages from Test on these pages, for the project's languages and scripts; null: not tested (source.try.test-on-your-material)"
-          },
-          "coverage": {
-            "type": "string",
-            "title": "Coverage",
-            "description": "its coverage band for the project's languages and scripts: covered, unknown or poor (designer.filter.coverage-band, #4948)",
-            "default": "unknown"
-          },
-          "coverage_source": {
-            "type": "string",
-            "title": "Coverage Source",
-            "description": "where the band came from: loove (tokenizer coverage), character-set (a codec against the glyphs) or heuristic (unknown)",
-            "default": "heuristic"
-          },
-          "coverage_words": {
-            "type": "string",
-            "title": "Coverage Words",
-            "description": "the band in one sentence, with its source",
-            "default": ""
-          },
           "cer_published": {
             "type": "number",
             "nullable": true,
