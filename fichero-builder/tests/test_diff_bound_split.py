@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import subprocess
 
-from fichero_builder import pieces
+import pytest
+
+from fichero_builder import journal, pieces, queue
+from test_queue_verb import Fake
 
 
 def g(cwd, *a):
@@ -80,3 +83,83 @@ def test_a_single_commit_over_the_bound_is_refused_and_never_cut(tmp_path):
     head = commit(wt, [f"src/f{j}.py" for j in range(50)], "feat(x): big (#9)")
     sha, why = pieces.first_piece(str(wt), "base", head, files_fit(wt, 40))
     assert sha == "" and "alone is over the bound" in why and head[:9] in why, why
+
+
+@pytest.fixture
+def state(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "b1.1").write_text("brief 1.1")
+    (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[loop]\nlanes = 1\nrounds = 1\n')
+    return tmp_path
+
+
+def lane_repo(tmp_path):
+    """An external lane's clone of an origin whose integration branch holds the base; the bound is 40 files (harness.toml on origin,
+    so no commit of a test carries it)."""
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    g(seed, "init", "-q", "-b", "integration")
+    (seed / "harness.toml").write_text("[check]\nmax_files = 40\nmax_lines = 2500\n")
+    (seed / "a").write_text("base")
+    g(seed, "add", "."), g(seed, "commit", "-qm", "base")
+    g(tmp_path, "clone", "-q", "--bare", str(seed), "origin.git")
+    wt = tmp_path / "lane-x"
+    g(tmp_path, "clone", "-q", str(tmp_path / "origin.git"), str(wt))
+    return wt
+
+
+def steps_of(lane_id):
+    return next(x for x in queue.load() if x["id"] == lane_id)["steps"]
+
+
+def test_done_over_the_bound_hands_in_the_first_pairs_and_records_the_rest(state, tmp_path):
+    """Six pairs of 5+5 files (60 in all): done hands in the first four pairs (40 files) and records the original head as the rest."""
+    wt = lane_repo(tmp_path)
+    heads = []
+    for i in range(1, 7):
+        heads.append(commit(wt, [f"tests/test_p{i}_{j}.py" for j in range(5)], f"test(x): case {i} (#{100 + i})"))
+        heads.append(commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})"))
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("lane-x") == ""
+    s = steps_of("lane-x")[0]
+    assert s["state"] == "done" and s["head"] == heads[7] and s["rest"] == heads[-1], s
+
+
+def test_done_refuses_a_lone_commit_over_the_bound_and_raises_an_alert(state, tmp_path):
+    """One commit of 50 files cannot be cut: done returns why, and the alert names the commit for the manager."""
+    wt = lane_repo(tmp_path)
+    head = commit(wt, [f"src/f{j}.py" for j in range(50)], "feat(x): big (#9)")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    why = queue.done("lane-x")
+    assert "alone is over the bound" in why and head[:9] in why, why
+    assert any(r.get("event") == "alert" and r.get("lane") == "lane-x" and "alone is over the bound" in r.get("what", "")
+               for r in journal.alert_rows())
+    assert "rest" not in steps_of("lane-x")[0]
+
+
+def test_a_pair_over_the_bound_together_is_refused_and_never_split(state, tmp_path):
+    """A test commit of 25 files and its fix of 20 (#7): each fits alone, the pair does not, and a pair is never split."""
+    wt = lane_repo(tmp_path)
+    commit(wt, [f"tests/t{j}.py" for j in range(25)], "test(x): pair (#7)")
+    commit(wt, [f"src/f{j}.py" for j in range(20)], "fix(x): pair (#7)")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    why = queue.done("lane-x")
+    assert "never split" in why, why
+    assert "rest" not in steps_of("lane-x")[0]
+
+
+def test_after_the_first_piece_lands_the_rest_is_handed_in_again_at_the_original_head(state, tmp_path):
+    """The first piece lands (queue.run with the fake processes): the rest is queued as the lane's next batch at the original head."""
+    wt = lane_repo(tmp_path)
+    heads = []
+    for i in range(1, 7):
+        heads.append(commit(wt, [f"tests/test_p{i}_{j}.py" for j in range(5)], f"test(x): case {i} (#{100 + i})"))
+        heads.append(commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})"))
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("lane-x") == ""
+    fake = Fake()
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert len(fake.landed_calls) == 1, fake.landed_calls
+    rest = next(x for x in steps_of("lane-x") if x["step"] == "batch-2")
+    assert rest["why"] == f"DONE {heads[-1]} (external)", rest
+    assert any(r.get("event") == "queue" and r.get("state") == "rest-queued" for r in journal.read())
