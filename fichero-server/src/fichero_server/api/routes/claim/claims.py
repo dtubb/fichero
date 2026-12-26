@@ -26,6 +26,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     EpistemicStatus,
+    empty_anchor_reason,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
@@ -520,6 +521,8 @@ def patch_claim_impl(
     ):
         data["subject_canonical"] = db.get(KnowledgeEntity, new_subject_id).canonical_name
     _apply_claim_patch(claim, data, typed=typed)
+    if (reason := empty_anchor_reason(claim)) is not None:  # set field by field, so the model's check did not run
+        raise HTTPException(status_code=422, detail=reason)
 
     # A patch that only touches, say, curation_state has not corrected any
     # reading, so it leaves no superseded entry — the guard must fire on

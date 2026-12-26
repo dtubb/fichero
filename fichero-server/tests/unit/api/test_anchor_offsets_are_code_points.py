@@ -55,3 +55,38 @@ def test_the_apps_selection_and_the_engines_slice_give_the_same_two_integers():
     line = "José \U0001F600 שלום"
     assert line[8:12] == "שלום"
     assert (_u16(line, 8), _u16(line, 12)) == (9, 13)
+
+
+def test_a_statements_anchor_may_not_be_empty():
+    """`start == end` names no characters: a statement is refused one, by its offsets or by any of its anchors.
+    A segment's anchor is not a statement's: a line read as blank keeps its empty span (ruling 2026-12-26)."""
+    from fichero_server.models.knowledge import KnowledgeClaim
+
+    doc_id = "d" * 32
+    for empty in (
+        {"source_char_start": 5, "source_char_end": 5},
+        {"source_anchor": SourceAnchor(document_id=doc_id, char_start=5, char_end=5)},
+        {"evidence_anchors": [SourceAnchor(document_id=doc_id, char_start=5, char_end=5)]},
+        {"component_anchors": {"subject": [SourceAnchor(document_id=doc_id, char_start=5, char_end=5)]}},
+    ):
+        with pytest.raises(ValueError, match="empty"):
+            KnowledgeClaim(text="José paid", source_document_id=doc_id, **empty)
+    # `end` may equal the text's length.
+    claim = KnowledgeClaim(text="the notary", source_document_id=doc_id,
+                           source_char_start=len(_TEXT) - 6, source_char_end=len(_TEXT))
+    assert _TEXT[claim.source_char_start:claim.source_char_end] == "notary"
+    assert SourceAnchor(document_id=doc_id, char_start=5, char_end=5).char_end == 5
+
+
+def test_the_claim_route_refuses_an_empty_anchor(db, client):
+    from fichero_server.models.knowledge import KnowledgeClaim
+
+    doc = Document(name="deed", page_content=_TEXT)
+    db.save(doc)
+    claim = KnowledgeClaim(text="José paid", source_document_id=doc.id, source_char_start=0, source_char_end=4)
+    db.save(claim)
+    response = client.patch(f"/api/claims/{claim.id}", json={"source_char_start": 5, "source_char_end": 5})
+    assert response.status_code == 422, response.text
+    assert "empty" in response.text
+    kept = db.get(KnowledgeClaim, claim.id)
+    assert (kept.source_char_start, kept.source_char_end) == (0, 4)
