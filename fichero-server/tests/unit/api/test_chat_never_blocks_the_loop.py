@@ -9,9 +9,10 @@ import time
 
 import httpx
 
-from fichero_server.api.auth import initialize_token
 from fichero_server.models import Conversation
+from tests.signed_in import signed_in_client
 from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
+from tests.unit.security.test_sharing_probe_2026_10_01 import _multiuser_on, harness  # noqa: F401
 
 SLOW = 2.0
 DELAY = [0.0]  # the stubs' sleep: nothing while the chat warms up, SLOW while it is timed
@@ -30,11 +31,12 @@ async def worst_health_wait(c, running: asyncio.Task) -> float:
     return worst
 
 
-def _health_during(client, post_json: dict) -> tuple[int, float]:
+def _health_during(harness, post_json: dict, owner) -> tuple[int, float]:  # noqa: F811
+    session = signed_in_client(harness, owner)
+    library = {**harness.lib_header, **session.headers}
+
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test",
-                                     headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
-            library = dict(client.headers)
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=harness.app), base_url="http://test") as c:
             assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
             assert (await c.post("/api/chat", json=post_json, headers=library, timeout=60)).status_code == 200  # first use imports lazily
             DELAY[0] = SLOW
@@ -45,7 +47,7 @@ def _health_during(client, post_json: dict) -> tuple[int, float]:
     return asyncio.run(run())
 
 
-def test_a_slow_usage_record_and_conversation_save_do_not_hold_the_loop(client, db, monkeypatch):
+def test_a_slow_usage_record_and_conversation_save_do_not_hold_the_loop(harness, db, monkeypatch):  # noqa: F811
     monkeypatch.setattr("fichero_server.api.routes.system.chat._get_langchain_llm", lambda *_a, **_k: _FakeLLM())
     _slept: list = []
     monkeypatch.setattr("fichero_server.llm.record_call_usage", lambda *_a, **_k: _slept.append(time.sleep(DELAY[0])))
@@ -57,7 +59,8 @@ def test_a_slow_usage_record_and_conversation_save_do_not_hold_the_loop(client, 
         return real_save(self, obj, *a, **k)
 
     monkeypatch.setattr(type(db), "save", slow_save)
-    status, took = _health_during(client, {"message": "Hello?", "provider": "openai", "model": "gpt-4o-mini"})
+    owner = _multiuser_on(harness, monkeypatch)["owner"]
+    status, took = _health_during(harness, {"message": "Hello?", "provider": "openai", "model": "gpt-4o-mini"}, owner)
     assert status == 200
     assert len(_slept) == 4, "the usage record and the conversation save were reached by the warm-up and by the timed chat"
     assert took < 0.5, f"health waited {took:.2f}s behind a chat"
