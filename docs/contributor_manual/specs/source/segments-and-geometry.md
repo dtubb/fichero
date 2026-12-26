@@ -1369,6 +1369,11 @@ picture to the shape.
   the lines' metadata cost 13 to 30 ms a lookup at 500,000 lines and kept a 200,000-segment page read over its 200 ms.
   A library whose words were packed before that index existed gets its missing `PackedWord` rows once, when it opens
   (`backfill_packed_word_index`, marked done in `librarysettings`; a second open adds nothing).
+  **Built 2026-12-25 (#5489; manager ruling 2026-12-24):** a word nested in the line holding it (conversion nests by
+  containment, `source.model.one-line-pass`) is still packed: its entry says the line is its parent, it unpacks with
+  that parent, and a read of the line's children (`parent_segment_id`) finds it once, from that line alone; an entry
+  packed before keeps no parent. A word whose parent is another segment stays a row.
   Test:
-  `fichero-server/tests/unit/models/test_words_packed_per_line_5395.py`. **Not yet:** each packed word still has a
+  `fichero-server/tests/unit/models/test_words_packed_per_line_5395.py`,
+  `fichero-server/tests/unit/api/test_nesting_by_containment_5489.py`. **Not yet:** each packed word still has a
   reading, a box origin and a reading-order entry of its own, one row each.

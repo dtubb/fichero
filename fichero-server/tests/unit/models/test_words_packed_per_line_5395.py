@@ -171,7 +171,9 @@ class TestEveryReadSeesPackedWords:
         by_page_words = {row.id for row in db.query(Segment, document_id=doc.id, kind="word")}
         assert set(PACKED) <= by_pass and set(PACKED) <= by_page_words
         assert not set(PACKED) & {row.id for row in db.query(Segment, document_id=doc.id, kind="line")}
-        assert not set(PACKED) & {row.id for row in db.query(Segment, parent_segment_id=kept[0].id)}
+        # A word nested in its line is packed with its line as its parent (manager ruling 2026-12-24, #5489).
+        children = [row.id for row in db.query(Segment, parent_segment_id=kept[0].id)]
+        assert set(PACKED) <= set(children) and len(children) == len(set(children)), "found by their line, once each"
 
     def test_query_in_by_id_and_by_pass(self, db):
         _, kept = _stored_page(db)
@@ -222,9 +224,12 @@ def _seen(client, doc_id: str) -> list[dict]:
     """What the app is given for the page, less what every conversion changes."""
     response = client.get(f"/api/segments/document/{doc_id}")
     assert response.status_code == 200, response.text
+    segments = response.json()["segments"]
+    place = {segment["id"]: segment["box_index"] for segment in segments}  # a parent by its place: its id changes too
     return sorted(({**{k: v for k, v in segment.items() if k not in _CONVERSION_FIELDS},
+                    "parent_segment_id": place.get(segment["parent_segment_id"], segment["parent_segment_id"]),
                     "metadata": {k: v for k, v in segment["metadata"].items() if k not in ("box_index", "page_index")}}
-                   for segment in response.json()["segments"]), key=lambda segment: segment["box_index"])
+                   for segment in segments), key=lambda segment: segment["box_index"])
 
 
 class TestConversionPacksTheWords:

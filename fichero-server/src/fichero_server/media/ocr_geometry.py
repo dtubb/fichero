@@ -1355,15 +1355,14 @@ def _join_line_or_word_text(boxes: list[OCRGeometryBox]) -> str:
     return "\n".join(lines) if lines else _join_box_text(boxes)
 
 
-#: How coarse a box's level is: a line nests in a region or block. A page box holds none. A word is left out: packing
-#: (`source.words.packed-per-line`, `models/packed_words.py`) packs only a word with no parent, so a word in its line
-#: waits on a ruling between the two designs.
-_NESTING_RANK = {"region": 0, "block": 0, "line": 1}
+#: How coarse a box's level is: a box nests in one of a coarser level (word in line in region; manager ruling 2026-12-24,
+#: a word in its line is still packed onto it, `models/packed_words.py`). A page box holds none.
+_NESTING_RANK = {"region": 0, "block": 0, "line": 1, "word": 2}
 
 
 def nested_by_containment(boxes: list[OCRGeometryBox]) -> list[OCRGeometryBox]:
-    """The boxes, each naming the box it sits in (`parent_box_index`) where its producer named none (#5489: a vision
-    model's lines and regions): the smallest box of a coarser level on the same page holding more than half of its
+    """The boxes, each naming the box it sits in (`parent_box_index`) where its producer named none (#5489: Apple's
+    words and lines, a vision model's boxes): the smallest box of a coarser level on the same page holding more than half of its
     area. A box with a parent named (Kraken's lines) keeps it, and one in no such box stays at the top;
     the boxes given are not changed. Conversion turns the index into the segment's parent (`models/segments.py`).
     ponytail: every pair is compared, fine for a page's hundreds of boxes; a page of tens of thousands needs a grid."""

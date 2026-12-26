@@ -1,6 +1,7 @@
 """A converted result nests by containment (`source.model.one-line-pass`, #5489; the ruled design: word in line in
-region, the regions a model found kept). Kraken names each line's region; a vision model's lines and regions come flat,
-and a line is nested here in the region it sits in. A word stays beside its line (packing; a ruling is asked)."""
+region, the regions a model found kept). Kraken names each line's region; Apple's lines and words and a vision model's
+boxes come flat, and are nested here by where they sit; a word nested in its line is still packed onto it (manager
+ruling 2026-12-24)."""
 from __future__ import annotations
 
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryResult
@@ -45,11 +46,32 @@ class TestAFlatResultIsNestedByWhereItsBoxesSit:
         assert _convert(db, monkeypatch).pages_converted == 1
         assert _tree(client, doc.id) == expected, "the converted rows keep it"
 
-    def test_apple_s_words_stay_beside_their_lines_for_packing(self, client, db, monkeypatch):
-        """Packing (`source.words.packed-per-line`) keeps a word with no parent; a word in its line waits on a ruling."""
-        doc = _page(db, [OCRGeometryBox(text="Anno domini", bbox=list(FIRST), level="line"),
-                         OCRGeometryBox(text="Anno", bbox=[0.1, 0.1, 0.25, 0.05], level="word")], "apple_vision")
-        assert _tree(client, doc.id)[(0.1, 0.1, 0.25, 0.05)] == ("word", None)
+    def test_apple_s_words_sit_in_their_lines_and_are_still_packed(self, client, db, monkeypatch):
+        """Manager ruling 2026-12-24 (sm-1.3b (a)): word in line in region; packing keeps the line as a packed
+        word's parent and gives it back on unpack."""
+        from fichero_server.db.read_expanders import plain_reads
+        from fichero_server.models import Segment
+        from fichero_server.models.packed_words import PACKED_WORDS_KEY, words_of_line
+
+        words = [(0.1, 0.1, 0.25, 0.05), (0.4, 0.1, 0.3, 0.05), (0.1, 0.2, 0.3, 0.05)]
+        doc = _page(db, [OCRGeometryBox(text="Anno domini", bbox=list(FIRST), level="line", char_start=0, char_end=11),
+                         OCRGeometryBox(text="quinto die", bbox=list(SECOND), level="line", char_start=12, char_end=22),
+                         *[OCRGeometryBox(text=t, bbox=list(b), level="word", char_start=s, char_end=e)
+                           for t, b, (s, e) in zip(["Anno", "domini", "quinto"], words, [(0, 4), (5, 11), (12, 18)])]],
+                    "apple_vision")
+        expected = {FIRST: ("line", None), SECOND: ("line", None),
+                    words[0]: ("word", FIRST), words[1]: ("word", FIRST), words[2]: ("word", SECOND)}
+        assert _tree(client, doc.id) == expected, "the provisional page nests its words"
+        assert _convert(db, monkeypatch).pages_converted == 1
+        assert _tree(client, doc.id) == expected, "the converted rows keep it"
+        with plain_reads():
+            stored = [s for s in db.query(Segment, document_id=doc.id) if s.deleted_at is None]
+        assert {s.kind for s in stored} == {"line"}, "the words are packed onto their lines, no row of their own"
+        first = next(s for s in stored if round(s.anchor.rect[1], 3) == FIRST[1])
+        assert len(first.metadata[PACKED_WORDS_KEY]) == 2
+        children = db.query(Segment, parent_segment_id=first.id)
+        assert sorted(round(c.anchor.rect[0], 3) for c in children) == [0.1, 0.4], "found by their parent, once each"
+        assert [w.parent_segment_id for w in words_of_line(db, first)] == [first.id, first.id]
 
     def test_a_parent_the_model_named_stands_and_a_box_half_outside_everything_stays_flat(self, client, db):
         other = (0.05, 0.5, 0.9, 0.45)

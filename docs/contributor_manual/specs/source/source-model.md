@@ -270,14 +270,14 @@ the page, (4) a loose artifact, (5) nothing kept.
 | Producer | Writes | Gap | Issue |
 |---|---|---|---|
 | File import (PAGE, ALTO, hOCR, TEI, plain, YOLO, IIIF) | 1 + 2, full hierarchy, letters from PAGE Glyph | TEI names do not become names | — |
-| Line finding (Kraken, Apple, VLM boxes) | 1; Kraken's lines nested in its regions (#5487, 2026-10-06), VLM lines nested in their regions by containment (#5489, 2026-12-24) | Apple's words beside their lines, not in them (packing keeps a word with no parent) | #5489 |
+| Line finding (Kraken, Apple, VLM boxes) | 1; Kraken's lines nested in its regions (#5487, 2026-10-06), Apple's and VLM boxes nested by containment, word in line in region (#5489, 2026-12-24/25) | none | — |
 | Reading lines (Kraken reader, line reader) | 2, readings on the working pass's lines (#5487, 2026-10-06); 1 + 2 only on a page with no lines | none | — |
 | Reading a page (LLM Transcribe) | 4, page text; tied onto the lines by the `tie-text-to-lines` job, queued after every page reading on a page with lines (#5444, #5558, 2026-10-06) | the cluster reader drops Kraken's regions; older tie passes stay | #5558 |
 | Correcting (Review the Reading) | 4, page text, AND readings on the working pass's lines (`source.job.correct-onto-lines`, #5654) | the page text is still overwritten by the last round | #5486 |
 | Checking | 2, verdicts and corrections on segments | none: the model for the rest | — |
 | Names | 3, tied to the document only | spans discarded; no mention on a segment | #5488 |
 | Statements | 3, page text offsets and an optional rect | no segment anchor | #4932 |
-| Conversion of results (#5222) | 1 + 2, nested: the producer's parent, else a line in its region by containment (#5489, 2026-12-24) | words not in their lines; no letter level | #5489 |
+| Conversion of results (#5222) | 1 + 2, nested: the producer's parent, else by containment (#5489, 2026-12-24/25) | no letter level | #5489 |
 | Translation, dates, places, catalogue, tables, speech | 4 (no recipe card for 17 jobs) | loose artifacts | #5490 |
 | DOCX, Markdown, slip box, Fichero 1.0 | 4, page text | no pass | #5222 |
 
@@ -1135,12 +1135,12 @@ pass. Everything else is in the slices.
   `fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py`. Built 2026-12-24 (#5487): the cluster reader (`remote_read/runner.py`) keeps Kraken's regions: each line it
   finds carries its region, its PAGE XML has one `TextRegion` per region (its outline and kind) holding its lines, and
   the landing nests them (`fichero-server/tests/unit/remote_read/test_cluster_reader_keeps_regions_5487.py`).
-  Built 2026-12-24 (#5489), lines in regions: a result whose producer names no parent (a vision model's boxes)
-  nests a line in the smallest region or block on its page holding more than half of it, and a parent the producer
-  named stands (`media/ocr_geometry.py`, `nested_by_containment`, read by `segments_from_result`, so the provisional
-  page and its converted rows agree; `fichero-server/tests/unit/api/test_nesting_by_containment_5489.py`). Not built:
-  the other producers in the table; a word in its line (Apple's words), which waits on a ruling: packing
-  (`source.words.packed-per-line`) packs only a word with no parent.* Finding lines makes the page's one line pass;
+  Built 2026-12-24 and 2026-12-25 (#5489; manager ruling 2026-12-24): a result whose producer names no parent
+  (Apple's lines and words, a vision model's boxes) nests by containment: each box sits in the smallest box of a
+  coarser level (word in line in region) on its page holding more than half of it, and a parent the producer named
+  stands (`media/ocr_geometry.py`, `nested_by_containment`, read by `segments_from_result`, so the provisional page and
+  its converted rows agree); a word in its line is still packed onto it (`source.words.packed-per-line`)
+  (`fichero-server/tests/unit/api/test_nesting_by_containment_5489.py`). Not built: the other producers in the table.* Finding lines makes the page's one line pass;
   every reading after it adds readings to those lines and never makes a second line pass, and a model's
   regions stay the parents of the lines found in them.
 

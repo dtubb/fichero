@@ -11,7 +11,8 @@ for a word row and its reading), so finding a packed word by its id is one read 
 packing lines are read through the segment table's own indexes.
 
 Only a word that unpacks to exactly the row it was is packed: a word with a shape, a baseline, a label or a note of its
-own, a parent, or a maker other than its line's, stays a row. Coordinates are millionths of the page, the tolerance
+own, a parent other than the line holding it, or a maker other than its line's, stays a row; a word whose parent is
+its line (nested by containment, #5489) is packed with that said, and unpacks with its parent. Coordinates are millionths of the page, the tolerance
 anchors are matched at (`_ANCHOR_TOLERANCE`), so a coordinate moves by half a millionth at most.
 """
 
@@ -26,13 +27,14 @@ from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.segments import Segment, bbox_and_tile_from_anchor
 
 #: The line row's metadata key holding its words: one entry per word,
-#: ``[id, box_index, x, y, w, h, char_start, char_end, confidence]``, coordinates in `UNIT`ths of the page.
+#: ``[id, box_index, x, y, w, h, char_start, char_end, confidence]``, coordinates in `UNIT`ths of the page, and a tenth
+#: element, 1, when the line is the word's parent (#5489); an entry of nine, packed before, has no parent.
 PACKED_WORDS_KEY = "packed_words"
 UNIT = 1_000_000
 #: What a packable word's metadata may hold: the two keys conversion writes on every row.
 _CONVERSION_KEYS = {"box_index", "page_index"}
 #: Fields a packable word must leave at their defaults, so unpacking gives back the same row.
-_UNSET_FIELDS = ("parent_segment_id", "kind_raw", "baseline", "language", "script", "language_meta", "script_meta",
+_UNSET_FIELDS = ("kind_raw", "baseline", "language", "script", "language_meta", "script_meta",
                  "direction", "direction_meta", "line_progression", "orientation", "ground_truth_by",
                  "ground_truth_at", "deleted_at", "deleted_by")
 #: The lines that pack words, deleted or not (a Vision word never belonged to its line, so it outlives it); ANDed with
@@ -53,8 +55,11 @@ def _packable(word: Segment, line: Segment) -> bool:
     anchor = word.anchor
     return (
         word.kind == "word" and word.version == 1 and not word.is_furniture and word.mark_state == "none"
+        and word.parent_segment_id in (None, line.id)
+        and word.metadata.get("parent_box_index", line.metadata.get("box_index")) == line.metadata.get("box_index")
+        and ("parent_box_index" in word.metadata) == (word.parent_segment_id is not None)
         and all(getattr(word, name) is None for name in _UNSET_FIELDS)
-        and set(word.metadata) <= _CONVERSION_KEYS and word.metadata.get("page_index") == line.metadata.get("page_index")
+        and set(word.metadata) <= _CONVERSION_KEYS | {"parent_box_index"} and word.metadata.get("page_index") == line.metadata.get("page_index")
         and anchor.rect is not None and anchor.model_dump(exclude={"rect", "char_start", "char_end"}) == _bare_anchor(
             line.anchor, None, None, None).model_dump(exclude={"rect", "char_start", "char_end"})
         and (word.pass_id, word.provenance_kind, word.created_by, word.created_at, word.updated_at)
@@ -90,7 +95,8 @@ def pack_line_words(rows: list[Segment]) -> list[Segment]:
             continue
         x, y, w, h = (round(value * UNIT) for value in row.anchor.rect)
         packed.setdefault(line.id, []).append(
-            [row.id, row.metadata["box_index"], x, y, w, h, row.anchor.char_start, row.anchor.char_end, row.confidence])
+            [row.id, row.metadata["box_index"], x, y, w, h, row.anchor.char_start, row.anchor.char_end, row.confidence]
+            + ([1] if row.parent_segment_id == line.id else []))
     return [row.model_copy(update={"metadata": {**row.metadata, PACKED_WORDS_KEY: packed[row.id]}})
             if row.id in packed else row for row in kept]
 
@@ -142,14 +148,17 @@ def packing_lines(db: Any, scope: dict[str, Any]) -> list[Segment]:
 def unpack_words(line: Segment) -> list[Segment]:
     """The line's packed words as the rows conversion would have written for them, in packed order."""
     words = []
-    for word_id, box_index, x, y, w, h, start, end, confidence in line.metadata.get(PACKED_WORDS_KEY, []):
+    for word_id, box_index, x, y, w, h, start, end, confidence, *parented in line.metadata.get(PACKED_WORDS_KEY, []):
         anchor = _bare_anchor(line.anchor, [x / UNIT, y / UNIT, w / UNIT, h / UNIT], start, end)
         bbox_x, bbox_y, bbox_w, bbox_h, tile = bbox_and_tile_from_anchor(anchor)
         metadata: dict[str, Any] = {"box_index": box_index}
         if "page_index" in line.metadata:
             metadata["page_index"] = line.metadata["page_index"]
+        if parented and parented[0]:
+            metadata["parent_box_index"] = line.metadata["box_index"]
         words.append(Segment(
             id=word_id, document_id=line.document_id, pass_id=line.pass_id, kind="word", anchor=anchor,
+            parent_segment_id=line.id if parented and parented[0] else None,
             bbox_x=bbox_x, bbox_y=bbox_y, bbox_w=bbox_w, bbox_h=bbox_h, tile=tile, doc_kind=f"{line.document_id}:word",
             confidence=confidence, provenance_kind=line.provenance_kind, created_by=line.created_by,
             created_at=line.created_at, updated_at=line.updated_at, metadata=metadata,
@@ -175,7 +184,14 @@ def _packed_matching(db: Any, filters: dict[str, Any]) -> list[Segment]:
     """Every packed, not-stored word the filters (scalars, or sets of allowed values) select."""
     if filters.get("kind", "word") != "word" and not (isinstance(filters.get("kind"), set) and "word" in filters["kind"]):
         return []
-    lines = lines_packing(db, [filters["id"]]) if isinstance(filters.get("id"), str) else packing_lines(db, filters)
+    if isinstance(filters.get("id"), str):
+        lines = lines_packing(db, [filters["id"]])
+    elif isinstance(filters.get("parent_segment_id"), str):  # a line's words: only that line can pack them
+        with plain_reads():
+            parent = db.get(Segment, filters["parent_segment_id"])
+        lines = [parent] if parent is not None and parent.metadata.get(PACKED_WORDS_KEY) else []
+    else:
+        lines = packing_lines(db, filters)
     return _not_stored(db, [word for line in lines for word in unpack_words(line) if _matches(word, filters)])
 
 
@@ -209,7 +225,8 @@ def expand_count(db: Any, found: int, filters: dict[str, Any]) -> int:
 
 def words_of_line(db: Any, line: Segment) -> list[Segment]:
     """THE read of a line's words: its packed words, then its live word rows, each once."""
-    real = [row for row in db.query(Segment, parent_segment_id=line.id) if row.kind == "word" and row.deleted_at is None]
+    with plain_reads():  # the packed words are added once, below, not again by the read expander
+        real = [row for row in db.query(Segment, parent_segment_id=line.id) if row.kind == "word" and row.deleted_at is None]
     return _not_stored(db, unpack_words(line)) + real
 
 
