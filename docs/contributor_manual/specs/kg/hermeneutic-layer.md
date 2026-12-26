@@ -262,7 +262,7 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   three reasons that keep #4869 and #4868 open: the app's claim card still badges from words in
   `created_by` and has not yet been moved to this field; search results and export paths embed
   a claim and do not yet apply the derivation; and "agent" is identified by the surface an
-  action came through, not by a verified property of the account. Built note (#7162): `test_claim_provenance_kind.py` imports the claim request models from their new module; its assertions are unchanged.
+  action came through, not by a verified property of the account. Built: (#7162) `test_claim_provenance_kind.py` imports the claim request models from their new module; its assertions are unchanged.
 
 - `hermeneutic.reading.human-only-written-by-the-server` — **[GAP]** (#8183) an interpretation is a person's: the
   server refuses to write one whose author is not a signed-in person, whatever the request's `created_by` says (the
