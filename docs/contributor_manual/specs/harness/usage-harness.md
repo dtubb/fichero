@@ -345,3 +345,7 @@ Waits for the model-quality loop's experiment record and gate, and for the cards
 3. Which hosted home for the Linux-capable parts, and may it hold a provider key?
 4. May the harness file issues by itself, or does it write proposals that the manager files?
 5. Is the newcomer given the user manual, or nothing, on its first session?
+
+## See also (#8409)
+
+The campaign queue that runs the language matrix over every test set is owned by `ui/research-operations.md`, "K. Campaigns"; this harness's goals and users are scenarios it runs, not a second queue.

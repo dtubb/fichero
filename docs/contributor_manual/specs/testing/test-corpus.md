@@ -114,3 +114,7 @@ Print is where readers are good and imports are large; it tests speed, layout (c
 ## One owner (#8407)
 
 Corpus spec and manifest (#8300, #8327): one corpus catalogue, this spec. Execution harness (#8302, #8307, #8335, #8367): one harness, in which audits, user runs and app runs are scenarios; #8307's module exists, so check it before adding another. The other issues are closed into these as their work lands.
+
+## See also (#8409)
+
+The campaign that imports, sets, reads, scores and reports on every set here is owned by `ui/research-operations.md`, "K. Campaigns"; the harness filters of step 3 above feed it.
