@@ -1419,22 +1419,6 @@ def ready(root, cfg: Config, timeout_s: float = 600) -> dict:
     return _run("ready", argv, root, timeout_s, cfg, extra={"FICHERO_LADDER_RUNGS": "1"})  # #8560: spec-touched and diff-bound are its own rungs
 
 
-def pinned_ready(wt, head: str, pinned, cfg: Config, timeout_s: float, data_from_head: tuple = (), stricter_from_head: tuple = ()) -> tuple[bool, str]:
-    """The ready check's one verdict over the PINNED copy (#8484): `[check].ready` without `--no-guards`, run in a scratch tree of `head`
-    with the pinned check files laid over it, so the script, its guards, the spec and diff rungs and their bounds are the pinned copy's.
-    `builder done`'s presubmit and `lane_ready_check.sh --pinned` both call this, so a lane's READY is the hand-in's verdict.
-    (ok, what it said). RuntimeError: the scratch tree refused `wt`. subprocess.TimeoutExpired: the run passed `timeout_s`."""
-    argv = [x for x in cfg.ready if x != "--no-guards"]
-    tree = None
-    try:
-        tree = _scratch_tree(wt, head, pinned, cfg, data_from_head=data_from_head, stricter_from_head=stricter_from_head)
-        r = subprocess.run(["bash", *argv], cwd=tree, capture_output=True, text=True, timeout=timeout_s,
-                           env={**os.environ, "FICHERO_PYTHON_BIN": sys.executable})
-        return r.returncode == 0, (r.stdout + r.stderr).strip()
-    finally:
-        drop_tree(wt, tree)  # a worktree of the lane's repo, or the shared clone made when its git dir was not writable
-
-
 def _top_package(root, f: str) -> bool:
     """True when `f` sits under a top-level folder of the tree that is itself an importable package (pipeline/)."""
     try:
