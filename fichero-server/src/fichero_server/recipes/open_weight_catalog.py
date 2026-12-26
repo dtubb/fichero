@@ -62,3 +62,8 @@ def open_weight_catalog_models(provider: str, listed: list[dict[str, Any]] | Non
         if prefix not in best or (price, m["model_id"]) < best[prefix]:
             best[prefix] = (price, m["model_id"])
     return [model for _price, model in sorted(best.values())]
+
+
+def models(provider: str) -> list[str]:
+    """The open-weight vision models a provider's row offers: the price list's for OpenRouter, none else."""
+    return open_weight_catalog_models(provider) if provider == "openrouter" else []

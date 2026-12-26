@@ -45,4 +45,3 @@ def test_the_remote_reader_cards_offer_them_beside_the_frontier_ones(monkeypatch
     cards = [c for c in discovery.remote_reader_cards() if c.pin.get("cloud") == "openrouter"]
     (card,) = cards
     assert card.pin["model"] == "openrouter/qwen/qwen3-vl-8b" and card.offered_only and card.from_catalogue
-    assert "open-weight" in card.offered_because

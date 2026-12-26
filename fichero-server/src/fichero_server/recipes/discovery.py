@@ -556,9 +556,9 @@ def remote_reader_cards() -> list[Card]:
         # frontier vision models from the vendored price list, one per family not already saved.
         # A retired model saved long ago covers nothing: its family's current model is offered (#6259).
         from fichero_server.llm.model_types import retired_because
-
+        from fichero_server.recipes.open_weight_catalog import models as open_weights  # open weights too, one cheap default a family (#8572)
         covered = {_family(m.model_id) for m in saved if m.enabled and not retired_because(m.model_id)}
-        for model_id in frontier_catalog_models(ptype):
+        for model_id in (*frontier_catalog_models(ptype), *open_weights(ptype)):
             if (_family(model_id) in covered and _saved_as_new(model_id, saved)) or any(m.model_id == model_id for m in saved):
                 continue
             out.append(Card(id=f"{ptype}:{model_id}@{row.id}", pin={"cloud": ptype, "model": model_id},
@@ -566,18 +566,6 @@ def remote_reader_cards() -> list[Card]:
                             runs_on=f"cloud:{ptype}", note=f"{row.name}: {model_id}", short_name=model_id, source="remote",
                             offered_only=True, from_catalogue=True,
                             offered_because=f"a vision model {row.name} serves"))
-        if ptype == "openrouter":
-            # Open-weight vision models OpenRouter serves, one cheap default per family, never a Pro one (#8572).
-            from fichero_server.recipes import open_weight_catalog
-
-            for model_id in open_weight_catalog.open_weight_catalog_models(ptype):
-                if any(m.model_id == model_id for m in saved):
-                    continue
-                out.append(Card(id=f"{ptype}:{model_id}@{row.id}", pin={"cloud": ptype, "model": model_id},
-                                jobs=READER_JOBS, scripts=None, languages=None, material=frozenset(),
-                                runs_on=f"cloud:{ptype}", note=f"{row.name}: {model_id}", short_name=model_id, source="remote",
-                                offered_only=True, from_catalogue=True,
-                                offered_because=f"an open-weight vision model {row.name} serves"))
         for model in saved:
             # The tri-state rule (`llm._configured_vision_model_suggestions`): a model saved with no capabilities, as a
             # Gemini model added with a key is, inherits its provider's vision support.

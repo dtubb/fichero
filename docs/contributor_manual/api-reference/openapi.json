@@ -96535,6 +96535,29 @@
       },
       "ModelCandidate": {
         "properties": {
+          "measurement": {
+            "$ref": "#/components/schemas/CandidateMeasurement",
+            "nullable": true,
+            "description": "its measurement on the project's pages from Test on these pages, for the project's languages and scripts; null: not tested here; it outranks the coverage band"
+          },
+          "coverage": {
+            "type": "string",
+            "title": "Coverage",
+            "description": "its coverage band for the project's languages and scripts: covered, unknown or poor",
+            "default": "unknown"
+          },
+          "coverage_source": {
+            "type": "string",
+            "title": "Coverage Source",
+            "description": "where the band came from: loove (tokenizer coverage), character-set (a codec against the glyphs) or heuristic (unknown)",
+            "default": "heuristic"
+          },
+          "coverage_words": {
+            "type": "string",
+            "title": "Coverage Words",
+            "description": "the band in one sentence, with its source",
+            "default": ""
+          },
           "id": {
             "type": "string",
             "title": "Id",

@@ -32,7 +32,7 @@ from fichero_server.api.routes.document.format_import import ErrorDetail as _Err
 from fichero_server.db import Database
 from fichero_server.db.embeddings import search_embedder
 
-from fichero_server.recipes import places, start_repeat
+from fichero_server.recipes import candidate_evidence, places, start_repeat
 from fichero_server.recipes.cloud_cap import (
     cap_refusals,
     catalogue_runs,
@@ -1412,21 +1412,7 @@ def _mlx_model_of(card: Any) -> Any:
                            download_size_bytes=int(card.size_gb * GIB), kv_bytes_per_token=None)
 
 
-class CandidateMeasurement(BaseModel):
-    """What "Test on these pages" measured for this model, for the project's language and script (`source.try.test-on-your-material`)."""
-
-    score: float = Field(description="the model's score, lower is better: CER plus the script-sanity penalty (at most 1); it outranks the coverage band")
-    cer: float = Field(description="the character error rate against the corrected reading, or against the two readers' reference")
-    penalty: float = Field(description="the share of characters the script-sanity check flagged, added to the CER")
-    penalty_reason: str = Field(description="what was flagged, in words; empty when nothing was")
-    pages: int
-    cost_per_page: float = Field(description="US$ a page cost in the test; 0 on this Mac")
-    seconds_per_page: float
-    reference: str = Field(description="corrected (against a person's corrected reading), consensus (two readers and a reviewer) or mixed")
-    date: str
-
-
-class ModelCandidate(BaseModel):
+class ModelCandidate(candidate_evidence.EvidenceFields):
     """One reader candidate as a card: where it came from, why it is offered, what it states, and what
     the rules make of it for the project's scripts, languages and material."""
 
@@ -1446,10 +1432,6 @@ class ModelCandidate(BaseModel):
     size_gb: Optional[float] = Field(default=None, description="its download size; null: not stated (#5594)")
     memory_gb: Optional[float] = Field(default=None, description="the memory it needs; null: not stated")
     size: str = Field(description="its size in words: '1.2 GB', or 'size not stated' (never 0.0 GB, #5594)")
-    measurement: Optional[CandidateMeasurement] = Field(default=None, description="its measurement on the project's pages from Test on these pages, for the project's languages and scripts; null: not tested (source.try.test-on-your-material)")
-    coverage: str = Field(default="unknown", description="its coverage band for the project's languages and scripts: covered, unknown or poor (designer.filter.coverage-band, #4948)")
-    coverage_source: str = Field(default="heuristic", description="where the band came from: loove (tokenizer coverage), character-set (a codec against the glyphs) or heuristic (unknown)")
-    coverage_words: str = Field(default="", description="the band in one sentence, with its source")
     cer_published: Optional[float] = Field(default=None, description="a published CER the rules rank on (only "
                                             "where the record names the project's languages)")
     cer_measured_here: Optional[float] = None
@@ -1808,16 +1790,9 @@ async def model_candidates(
     cards = step_candidates(cards, job, frozenset({chosen_id} if chosen_id else ()))
     if chosen_id and chosen_id not in {c.id for c in cards}:
         from fichero_server.recipes.discovery import known_cards
-
         # Only a model that does the step's job: a cloud model added by hand is not a line finder (#5838).
         cards += [c for c in known_cards(None, include_not_built=True) if c.id == chosen_id and job in c.jobs][:1]
-    from fichero_server.recipes.coverage_band import with_coverage
-
-    cards = with_coverage(cards, a)  # each card's band for the project, before the filters and the rank read it (#4948)
-    from fichero_server.recipes.material_measurements import measurement_for, overlay as measurements_overlay
-
-    library = Path(library_path) if library_path else None
-    cards = measurements_overlay(cards, library, a, material)  # a measurement on the project's pages outranks the band
+    cards = candidate_evidence.apply(cards, a, library_path, material)  # each card's band, then a measurement outranking it (#4948, #2116)
     # Filtered to the project (owner 2026-10-23): a model refused for the script or the language is not listed at all, so
     # a Chinese reader shows only for Chinese. One for another material stays, ranked last: the finder asks with one
     # material where a project may have several. The step's own model stays, said as refused.
@@ -1895,8 +1870,7 @@ async def model_candidates(
         languages=sorted(c.languages) if c.languages is not None else None, licence=c.licence,
         open_licence=c.open_licence, size_gb=c.size_gb or None,
         memory_gb=None if not c.memory_gb and c.source == "hugging-face" else c.memory_gb,
-        size=size_words(c.size_gb), measurement=_measurement_of(measurement_for(library, c.id, a, material)), coverage=c.coverage, coverage_source=c.coverage_source, coverage_words=c.coverage_words,
-        cer_published=c.cer_published,
+        size=size_words(c.size_gb), cer_published=c.cer_published, **candidate_evidence.fields(c, library_path, a, material),
         cer_measured_here=c.cer_measured_here, measured=measured(c), in_recipe_rules=not c.offered_only and not offered_to_compare(c, material),
         rule_rank=rank.get(c.id), refused=refused(c), needs_permission=needs_permission(c, a),
         installed=candidate_installed(c), download=downloads[c.id],
@@ -1918,12 +1892,6 @@ async def model_candidates(
         **coverage,
         search_job=SearchJob(id=search["id"], state=search["state"], reason=search.get("reason"))
         if search else None)
-
-
-def _measurement_of(row: Optional[dict[str, Any]]) -> Optional[CandidateMeasurement]:
-    return None if row is None else CandidateMeasurement(
-        score=row["score"], cer=row["cer"], penalty=row["penalty"], penalty_reason=row["penalty_reason"], pages=row["pages"],
-        cost_per_page=row["cost_per_page"], seconds_per_page=row["seconds_per_page"], reference=row["reference"], date=str(row["date"]))
 
 
 def _nothing_here_yet(items: list[Any]) -> tuple[str | None, str | None]:
