@@ -135,6 +135,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/interpretation/hermen
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/claim_analysis.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/claim_search.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/clear.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/comments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/curation_rules.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/entity_curation.py
