@@ -95,6 +95,8 @@ enum ActionVerbRows1 {
         "claim update link": "claim.update_link",
         "classification create": "classification.create",
         "classification delete": "classification.delete",
+        "classification merge": "classification.merge",
+        "classification merge restore": "classification.merge_restore",
         "classification patch": "classification.patch",
         "classification reapply copy": "classification.reapply_copy",
         "classification restore": "classification.restore",
@@ -150,9 +152,7 @@ enum ActionVerbRows1 {
         "editorial withdraw many": "editorial.withdraw_many",
         "entity add geometry": "entity.add_geometry",
         "entity add name": "entity.add_name",
-        "entity add relative place": "entity.add_relative_place",
-        "entity adopt boundary": "entity.adopt_boundary",
-        "entity batch curation": "entity.batch_curation"
+        "entity add relative place": "entity.add_relative_place"
     ]
 }
 #endif

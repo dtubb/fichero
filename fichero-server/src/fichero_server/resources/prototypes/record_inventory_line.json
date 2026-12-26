@@ -1,0 +1,47 @@
+{
+ "key": "inventory_line",
+ "label": "Inventory line",
+ "parent_key": null,
+ "attributes": {
+  "item": {
+   "type": "long_text",
+   "labels": {
+    "en": "Item",
+    "es": "Objeto"
+   },
+   "order": 1
+  },
+  "quantity": {
+   "type": "number",
+   "labels": {
+    "en": "Quantity",
+    "es": "Cantidad"
+   },
+   "order": 2
+  },
+  "weight_or_measure": {
+   "type": "text",
+   "labels": {
+    "en": "Weight or measure",
+    "es": "Peso o medida"
+   },
+   "order": 3
+  },
+  "condition": {
+   "type": "text",
+   "labels": {
+    "en": "Condition",
+    "es": "Estado"
+   },
+   "order": 4
+  },
+  "place": {
+   "type": "text",
+   "labels": {
+    "en": "Place",
+    "es": "Lugar"
+   },
+   "order": 5
+  }
+ }
+}

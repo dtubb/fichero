@@ -1,0 +1,40 @@
+{
+ "key": "letter",
+ "label": "Letter",
+ "parent_key": null,
+ "attributes": {
+  "sender": {
+   "type": "entity_ref",
+   "labels": {
+    "en": "Sender",
+    "es": "Remitente"
+   },
+   "order": 1
+  },
+  "recipient": {
+   "type": "entity_ref",
+   "labels": {
+    "en": "Recipient",
+    "es": "Destinatario"
+   },
+   "order": 2
+  },
+  "date": {
+   "type": "date",
+   "labels": {
+    "en": "Date",
+    "es": "Fecha"
+   },
+   "role": "date",
+   "order": 3
+  },
+  "place": {
+   "type": "text",
+   "labels": {
+    "en": "Place",
+    "es": "Lugar"
+   },
+   "order": 4
+  }
+ }
+}
