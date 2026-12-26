@@ -193,3 +193,51 @@ def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool
     if not fits(base, commits[0]):
         return "", f"commit {commits[0][:9]} alone is over the bound: split the commit, the reviewer must see all of it"
     return "", f"the test commit {commits[0][:9]} and its fix are over the bound together, and a test and its fix are never split"
+
+
+def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[str], str]) -> tuple[str, str, str]:
+    """#6589: a hand-in over the diff bound is cut to its first piece. Only an external lane's readable head is cut (`head_of` reads
+    the worktree's HEAD when `sha` is empty). (piece, rest, why): rest is the original head when cut, '' when it fits."""
+    if lane is None or lane.get("kind") != "external" or not os.path.isdir(lane["worktree"]):
+        return sha, "", ""
+    sha = sha or head_of(lane["worktree"])
+    if not sha:
+        return sha, "", ""
+    return _cut(lane, sha, base_ref)
+
+
+def _cut(lane: dict, sha: str, base_ref: str) -> tuple[str, str, str]:
+    """#6589: a hand-in over the diff bound is cut to its first piece (pieces.first_piece). Measured from the newest lane head it
+    descends from, so stacked heads are not counted twice."""
+    from fichero_builder import check_tool
+    wt = lane["worktree"]
+    cfg = check_tool.load(wt)
+
+    def fits(prev: str, c: str) -> bool:
+        return check_tool.diff_bound(wt, prev, c, cfg)["ok"]
+    base = next((h for x in reversed(lane["steps"]) if (h := x.get("piece_head") or x.get("head")) and h != sha
+                 and subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "merge-base", "--is-ancestor", h, sha], capture_output=True).returncode == 0), base_ref)
+    if fits(base, sha):
+        return sha, "", ""
+    piece, why = first_piece(wt, base, sha, fits)
+    return piece, "" if why else sha, why
+
+
+def keep_rest(s: dict, split: str, why: str, save: Callable[[], None]) -> None:
+    """#6589: a cut hand-in that landed its piece (no `why`) keeps its rest on the step; the rest is handed in when the piece lands."""
+    if split and not why:
+        s["rest"] = split
+        save()
+
+
+def hand_rest(lane_id: str, step: str, rest: str, done: Callable[[str, str], str], append: Callable[..., None],
+              alert: Callable[..., None]) -> str:
+    """#6589: the rest of an over-bound hand-in (`rest`, the original head) is handed in again once its first piece landed: the lane's
+    next batch. A refusal is journalled and alerted. '' when there was no rest or it was taken."""
+    if not rest:
+        return ""
+    why = done(lane_id, rest)
+    append("queue", lane=lane_id, step=step, state="rest-queued" if not why else "rest-refused", detail=why or rest[:9])
+    if why:
+        alert(lane_id, step, why, lane_id, [])
+    return why
