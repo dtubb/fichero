@@ -1,3 +1,4 @@
+@testable import Fichero
 import FicheroCore
 import Foundation
 import simd
