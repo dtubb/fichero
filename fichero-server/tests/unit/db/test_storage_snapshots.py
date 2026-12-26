@@ -816,3 +816,23 @@ def test_scheduler_ticks_open_the_registry_once_and_list_the_same_libraries(tmp_
         monkeypatch.undo()
         db_manager.close_database(storage_snapshots.settings.global_library_path)
     assert len(opens) <= 1, f"the registry was reopened {len(opens)} times in 5 ticks"
+
+
+def test_scheduler_skips_a_missing_library_without_opening_it(tmp_path: Path, monkeypatch) -> None:
+    """(#8413) A registered library whose package is gone makes no snapshot and opens no database."""
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Gone.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path)
+    shutil.rmtree(library_path)
+
+    opened: list[str] = []
+    real_init = Database.__init__
+
+    def counting_init(self, path=None, *args, **kwargs):
+        opened.append(str(path))
+        real_init(self, path, *args, **kwargs)
+
+    monkeypatch.setattr(Database, "__init__", counting_init)
+    assert storage_snapshots.run_due_scheduled_snapshots() == []
+    assert not [p for p in opened if "Gone.fichero" in p]
