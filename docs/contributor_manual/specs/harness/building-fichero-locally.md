@@ -2890,7 +2890,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   opens and lists, two levels deep, `scripts/` whole); a guard that starts a subprocess or lists the root stays undeclared
   (the whole tree), and the skipped guards are left out. So a batch that touches only `fichero/` reuses the greens of the
   guards that never read it. Ceiling: a read by `.exists()` alone is not seen, so such a guard can be reused stale; the
-  nightly verify-all runs every guard uncached. Test `fichero-builder/tests/test_guard_inputs.py::test_every_declared_guard_exists_and_every_input_is_in_the_tree`.
+  nightly verify-all runs every guard uncached. A guard that is widened to a new tree names it in the same change
+  (#8260: `check_dead_files` and `check_folder_organization` read `fichero/fichero-core` and declare it).
+  Test `fichero-builder/tests/test_guard_inputs.py::test_every_declared_guard_exists_and_every_input_is_in_the_tree`.
   Test `fichero-server/tests/unit/workflows/test_check_tool.py::test_a_guard_green_is_reused_for_the_same_inputs_and_runs_again_when_one_changes`.
   Soak fixes 11:40 (manager): one approve carries every reason the refusal listed (maintainer, weakened, pinned-new, red: an
   approve had re-run with maintainer only and refused again on the weakened tests it listed); an external lane's red offers
