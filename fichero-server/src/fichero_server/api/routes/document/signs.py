@@ -10,7 +10,7 @@ the sign's code point, found by ONE query, not by reading the project page by pa
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
