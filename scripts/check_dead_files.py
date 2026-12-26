@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Dead Swift file guardrail — flag files whose primary types are unreferenced.
 
-Rule (#1945): a Swift source file under `fichero/fichero` is a candidate dead file
+Rule (#1945): a Swift source file under `fichero/fichero` or the FicheroCore package's
+`fichero/fichero-core/Sources` (#8260) is a candidate dead file
 when its primary struct/class/enum type names are never referenced by any other
 Swift file.
 
@@ -95,8 +96,19 @@ def code_only(text: str) -> str:
     return "\n".join(LINE_COMMENT.sub("", line) for line in text.splitlines())
 
 
+def core_root() -> Path:
+    """The FicheroCore package's sources, beside the app folder; a moved file keeps this rule (#8260)."""
+    return SWIFT_ROOT.parent / "fichero-core" / "Sources"
+
+
 def swift_files() -> list[Path]:
-    return sorted(scan_rglob(SWIFT_ROOT, "*.swift"))
+    core = core_root()
+    return sorted([*scan_rglob(SWIFT_ROOT, "*.swift"), *(scan_rglob(core, "*.swift") if core.is_dir() else [])])
+
+
+def rel_path(path: Path) -> str:
+    """An app file relative to `fichero/fichero`, a package file relative to `fichero` (`fichero-core/Sources/...`)."""
+    return (path.relative_to(SWIFT_ROOT) if path.is_relative_to(SWIFT_ROOT) else path.relative_to(SWIFT_ROOT.parent)).as_posix()
 
 
 def primary_types(path: Path, source: str) -> list[str]:
@@ -109,7 +121,7 @@ def is_preview_type(name: str) -> bool:
 
 
 def is_entry_or_generated(path: Path, source: str, names: list[str]) -> bool:
-    rel = path.relative_to(SWIFT_ROOT).as_posix()
+    rel = rel_path(path)
     if "@main" in source:
         return True
     if rel.startswith("App/") or path.name in {"FicheroApp.swift"}:
@@ -166,7 +178,7 @@ def scan() -> dict[str, list[str]]:
             continue
 
         if unreferenced and len(unreferenced) == len(names):
-            rel = path.relative_to(SWIFT_ROOT).as_posix()
+            rel = rel_path(path)
             found[rel] = [f"primary type(s) only declared here: {', '.join(unreferenced)}"]
 
     return found
@@ -187,7 +199,7 @@ def test_only_types(prod: dict[str, str], tests: dict[str, str]) -> dict[str, li
     found: dict[str, list[str]] = {}
     for rel, src in prod.items():
         names = [n for n in primary_types(Path(rel), src) if "Preview" not in n]
-        if not names or is_entry_or_generated(SWIFT_ROOT / rel, src, names):
+        if not names or is_entry_or_generated(SWIFT_ROOT.parent / rel if rel.startswith("fichero-core/") else SWIFT_ROOT / rel, src, names):
             continue
         if all(total[n] == own[rel][n] for n in names) and any(in_tests[n] for n in names):
             found[rel] = [n for n in names if in_tests[n]]
@@ -200,7 +212,7 @@ def main() -> int:
         return 0
 
     if "--test-only" in sys.argv[1:]:
-        prod = {p.relative_to(SWIFT_ROOT).as_posix(): p.read_text(errors="ignore") for p in swift_files()}
+        prod = {rel_path(p): p.read_text(errors="ignore") for p in swift_files()}
         tests = {p.relative_to(TEST_ROOT).as_posix(): p.read_text(errors="ignore") for p in scan_rglob(TEST_ROOT, "*.swift")}
         found = test_only_types(prod, tests)
         print(f"Production types named only by fichero/Tests ({len(found)} files):")
@@ -224,7 +236,7 @@ def main() -> int:
     new = sorted(set(found) - known)
     stale = sorted(known - set(found))
 
-    print(f"Dead-file guardrail: scanned {SWIFT_ROOT.relative_to(ROOT)}")
+    print(f"Dead-file guardrail: scanned {SWIFT_ROOT.relative_to(ROOT)} and {core_root().relative_to(ROOT)}")
     # #4487 scan floor: on files ENUMERATED — candidates reaching zero is
     # the goal state; an empty enumeration is blindness.
     require_scan_floor(
@@ -281,5 +293,5 @@ def _require_scan_roots_4382(*roots):
 
 
 if __name__ == "__main__":
-    _require_scan_roots_4382(SWIFT_ROOT)
+    _require_scan_roots_4382(SWIFT_ROOT, core_root())
     raise SystemExit(main())
