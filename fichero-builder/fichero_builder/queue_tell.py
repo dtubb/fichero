@@ -20,22 +20,28 @@ def tell(a) -> int:
     with journal.Lock("queue"):
         lanes = queue.load()
         lane = next((x for x in lanes if x["id"] == a.lane), None)
-        if lane is None or not lane.get("feed") or not text:
-            why = f"no lane {a.lane!r}" if lane is None else ("no text" if not text else "no live session: the finding goes in the next fix brief")
+        if lane is None or not text:
+            why = f"no lane {a.lane!r}" if lane is None else "no text"
             print(f"REFUSED: {why}")
             journal.append("queue", lane=a.lane, step="-", state="tell-refused", detail=why)
             return 1
         cur = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
         want = getattr(a, "step", None)
         if want and (cur is None or cur["step"] != want):
-            other = next((x for x in lane["steps"] if x["step"] == want), None)
-            if other is None:
-                print(f"REFUSED: no step {want!r} in lane {a.lane}")
-                journal.append("queue", lane=a.lane, step=want, state="tell-refused", detail="no such step")
+            idx = next((i for i, x in enumerate(lane["steps"]) if x["step"] == want), None)
+            if idx is None or idx < lane["cursor"]:
+                why = "no such step" if idx is None else "step already done"
+                print(f"REFUSED: {why} {want!r} in lane {a.lane}")
+                journal.append("queue", lane=a.lane, step=want, state="tell-refused", detail=why)
                 return 1
-            _append(other, text, "queued for this step")
+            _append(lane["steps"][idx], text, "queued for this step")
             journal.append("queue", lane=a.lane, step=want, state="tell-queued", detail=text[:300])
             return 0
+        if not lane.get("feed"):
+            why = "no live session: the finding goes in the next fix brief"
+            print(f"REFUSED: {why}")
+            journal.append("queue", lane=a.lane, step="-", state="tell-refused", detail=why)
+            return 1
         lane["seq"] += 1
         p = Path(lane["feed"]) / f"msg-{lane['seq']}.txt"
         p.write_text(text.rstrip("\n") + "\n")
