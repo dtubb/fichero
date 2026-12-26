@@ -179,7 +179,13 @@ def test_a_count_mismatch_is_saved_partially_with_the_unaligned_marked_8389():
         "fichero_server.api.routes.document.segment_conversion.live_geometry",
         return_value=regions,
     ):
-        aligned, artifact = svc.align_and_build_artifact(None, art, "a" * 40 + "\n" + "b" * 40)
+        refused, none_saved = svc.align_and_build_artifact(None, art, "a" * 40 + "\n" + "b" * 40)
+        aligned, artifact = svc.align_and_build_artifact(
+            None, art, "a" * 40 + "\n" + "b" * 40, allow_partial=True
+        )
+    # Align to Layout's default keeps the refusal: never a partial fit.
+    assert refused.metadata[STATUS_KEY] == AlignmentStatus.COUNT_MISMATCH.value
+    assert none_saved is None
     assert aligned.metadata[STATUS_KEY] == AlignmentStatus.PARTIAL.value
     assert artifact is not None
     assert artifact.data["unaligned_baselines"] == [1]
