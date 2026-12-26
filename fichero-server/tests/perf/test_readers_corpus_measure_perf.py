@@ -6,9 +6,10 @@ Run on purpose, not in a gate. It needs the test corpus on the machine, named by
 the checked lines (CER on given lines), finds the lines and reads the page as a run does (page CER, order kept) and
 writes one row: CER on lines, page CER, share of neighbours kept in order, seconds a page and peak engine memory in
 bytes. The rows go to READERS_BASELINE_OUT (default: printed only) as the baseline later reader changes are judged
-against. Without READERS_CORPUS the corpus test FAILS: it measures nothing, and says so.
+against. Without READERS_CORPUS the command exits with an error: it measures nothing, and says so. It is run as a command,
+not collected as a test, so no gate meets a missing corpus.
 
-    READERS_CORPUS=corpus.json READERS_BASELINE_OUT=out.json pytest tests/perf/test_readers_corpus_measure_perf.py
+    READERS_CORPUS=corpus.json READERS_BASELINE_OUT=out.json PYTHONPATH=src:. python tests/perf/test_readers_corpus_measure_perf.py
 """
 from __future__ import annotations
 
@@ -67,12 +68,13 @@ def test_a_cell_is_one_row_with_the_five_figures(monkeypatch):
     assert row["seconds_per_page"] >= 0 and row["peak_bytes"] == 123
 
 
-def test_the_corpus_measure_writes_a_row_per_script_and_reader():
+def main() -> int:
+    """The corpus run: not a collected test, so no gate meets a missing corpus."""
     from fichero_server.llm import kraken_runtime
 
     corpus = os.environ.get("READERS_CORPUS")
     if not corpus:
-        pytest.fail("READERS_CORPUS names no corpus file: nothing was measured")
+        raise SystemExit("READERS_CORPUS names no corpus file: nothing was measured")
     cells = json.loads(Path(corpus).read_text(encoding="utf-8"))["cells"]
     rows = [measure_cell(c, lambda page, ls, c=c: evaluation.read_with_kraken(page["photo"], c["reader"], ls,
                                                                               page.get("frame"))[0],
@@ -80,5 +82,9 @@ def test_the_corpus_measure_writes_a_row_per_script_and_reader():
     out = os.environ.get("READERS_BASELINE_OUT")
     if out:
         Path(out).write_text(json.dumps({"rows": rows}, indent=2), encoding="utf-8")
-    print("\n" + json.dumps(rows, indent=2))
-    assert len(rows) == len(cells)
+    print(json.dumps(rows, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
