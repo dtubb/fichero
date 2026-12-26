@@ -10,6 +10,7 @@ from fichero_server.importers.derivatives import EMBED_KIND
 from fichero_server.importers.embed_hold import release_held_embeds
 from fichero_server.llm.working_lines import write_readings
 from fichero_server.models import DocType, Document
+from tests.unit.jobs.conftest import fresh_scheduler  # noqa: F401  (the jobs folder's reset this test relied on before its move)
 
 pytest_plugins = ["tests._embed_hold_8112"]  # live_run: a running workflow, released on teardown
 

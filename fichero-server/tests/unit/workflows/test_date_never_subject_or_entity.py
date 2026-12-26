@@ -16,6 +16,7 @@ from fichero_server.api.routes.claim.claims import (
 )
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.workflows.tools._entity_writer import save_claim
+from tests.unit.spacy_caches import _no_spacy_pipeline_carried_between_tests  # noqa: F401
 
 BAD_SUBJECTS = ["1933", "2026", "42", "1933-07-23", "23 de julio de 1933"]
 
