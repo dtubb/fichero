@@ -285,3 +285,29 @@ class TestTestOnlyReport:
 
     def test_a_type_nothing_names_is_dead_not_test_only(self):
         assert self._types({"Models/Cache.swift": "struct CacheModel {}"}, {"T.swift": "let x = 1"}) == {}
+
+
+class TestTheCorePackageIsScanned:
+    """code-org.core.guards-scan-the-package (#8260): a file moved into FicheroCore keeps the dead-file rule."""
+
+    def _tree(self, tmp_path, monkeypatch, files: dict[str, str]) -> dict[str, list[str]]:
+        for rel, text in files.items():
+            path = tmp_path / "fichero" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        monkeypatch.setattr(dead, "SWIFT_ROOT", tmp_path / "fichero" / "fichero")
+        return dead.scan()
+
+    def test_a_package_type_nothing_names_is_reported(self, tmp_path, monkeypatch):
+        found = self._tree(tmp_path, monkeypatch, {
+            "fichero/App/Host.swift": "struct Host { let x = 1 }\n",
+            "fichero-core/Sources/FicheroCore/Orphan.swift": "public struct OrphanModel { }\n",
+        })
+        assert found == {"fichero-core/Sources/FicheroCore/Orphan.swift": ["primary type(s) only declared here: OrphanModel"]}
+
+    def test_a_package_type_the_app_names_is_not(self, tmp_path, monkeypatch):
+        found = self._tree(tmp_path, monkeypatch, {
+            "fichero/App/Host.swift": "struct Host { let m = UsedModel() }\n",
+            "fichero-core/Sources/FicheroCore/Used.swift": "public struct UsedModel { }\n",
+        })
+        assert found == {}
