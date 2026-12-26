@@ -449,9 +449,9 @@ Sign lists:
 Parts of signs:
 - `decipher.parts.recorded` — **[PARTIAL]** (#4935) a sign's components are recorded as sub-segments or
   features. **Built:** features from open lists, engine side (`source.letterform.features`).
-- `decipher.parts.distribution-test` — **[GAP]** (#5331) two forms that differ by a component are
+- `decipher.parts.distribution-test` — **[PARTIAL]** (#5331) two forms that differ by a component are
   compared by position and neighbours, and the tool reports complementary, overlapping or
-  contrastive distribution, with the evidence and the amount of data.
+  contrastive distribution, with the evidence and the amount of data. **Built:** `GET /api/signs/sequences/distribution` compares two signs by position in the line and the signs beside them, reports contrastive, overlapping or complementary with the shared contexts and each form's occurrence count, and gives no verdict below a minimum of data (`fichero-server/tests/unit/api/test_sign_sequence_counts_5333.py`). **Not built:** a form that differs by a component recorded as a sub-segment or feature (a form is one sign here).
 - `decipher.parts.covariates` — **[GAP]** (#5331) the same comparison runs against site, period,
   object type, hand and scribe.
 
@@ -482,8 +482,8 @@ Models:
   a cluster, and their results land as passes.
 
 Sequences:
-- `decipher.seq.counts` — **[GAP]** (#5333) frequency, rank and frequency, hapaxes, and position
-  within a line or entry, for any page set read through any list.
+- `decipher.seq.counts` — **[PARTIAL]** (#5333) frequency, rank and frequency, hapaxes, and position
+  within a line or entry, for any page set read through any list. **Built:** `GET /api/signs/sequences/counts` over chosen pages: frequency, rank, hapaxes and how often a sign opens or closes a line (`fichero-server/tests/unit/api/test_sign_sequence_counts_5333.py`). **Not built:** reading through a chosen list (#5330).
 - `decipher.seq.ngrams` — **[GAP]** (#5333) n-grams and the probability of a sign given those before
   it, with the instances behind each number.
 - `decipher.seq.recurring-groups` — **[GAP]** (#5333) recurring sign groups are proposed as possible
@@ -496,8 +496,8 @@ Sequences:
   flagged for checking.
 - `decipher.seq.compare-lists` — **[GAP]** (#5333) rival lists and hypotheses are scored by how well
   they explain held-out text.
-- `decipher.seq.baselines` — **[GAP]** (#5333) every statistic is shown beside a shuffled corpus,
-  any reference corpora, and each rival list; a result that does not stand clear says so.
+- `decipher.seq.baselines` — **[PARTIAL]** (#5333) every statistic is shown beside a shuffled corpus,
+  any reference corpora, and each rival list; a result that does not stand clear says so. **Built:** line-edge counts beside a seeded shuffle of the corpus, with `stands_clear` (`test_sign_sequence_counts_5333.py`). **Not built:** reference corpora and rival lists.
 
 Known subsystems and hypotheses:
 - `decipher.known.values` — **[GAP]** (#5334) known values (a number system) can be entered for
