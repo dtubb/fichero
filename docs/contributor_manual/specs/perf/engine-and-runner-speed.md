@@ -365,12 +365,19 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
 - `testbench.cloud.every-call-kind-replays` — **[PARTIAL]** (#8272, #8263, #8267) vision, chat, structured chat and audio
   transcription calls inside a bench run are answered from the recorded book, keyed by the call kind plus the call's
   existing cache key (provider, model, prompt, content digests, `max_tokens`, `temperature`), switched on for the engine
-  process by `FICHERO_LLM_REPLAY`. Built: vision only, through `through_the_seam`, set by a ContextVar.
+  process by `FICHERO_LLM_REPLAY`. Built (#8267): chat, structured chat and audio transcription are answered from the same
+  book through `provider_batch.replayed` (`llm/__init__.py` `_replayed`, before any egress check or client), under the key
+  `<kind>|<_vision_cache_key>` (vision keeps its bare key); the book is the seam's ContextVar book or the strict book named by
+  `FICHERO_BENCH_REPLAY_BOOK`. Not built: the `FICHERO_LLM_REPLAY` name and the books directory. Test:
+  `fichero-server/tests/unit/llm/test_replay_every_call_kind.py`.
 - `testbench.cloud.miss-fails-loudly` — **[GAP]** (#8272) in a bench run, a call whose key has no recorded line raises a
   replay miss naming the step, the page and the key, and no request leaves the engine.
-- `testbench.cloud.faults-are-cases` — **[GAP]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
+- `testbench.cloud.faults-are-cases` — **[PARTIAL]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
   are recorded lines; each model-calling step has a case per fault asserting its failure kind, its page row, no saved
-  artifact and the completed pages kept.
+  artifact and the completed pages kept. Built (#8267): a book line fails the call as the provider does (`why` `timeout` raises
+  `asyncio.TimeoutError`, `429` raises `ProviderQuotaError`; a `content_filter` finish, an empty text and a malformed JSON text
+  for chat, structured chat, vision and audio), tested in `test_replay_every_call_kind.py`; not built: the case per model-calling
+  step.
 - `testbench.cloud.no-network` — **[GAP]** (#8272) a bench run refuses every socket connect other than the engine's own Unix
   socket.
 - `testbench.cloud.recording-is-explicit-and-budgeted` — **[GAP]** (#8272) new answers are recorded only by the record
