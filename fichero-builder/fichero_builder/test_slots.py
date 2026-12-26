@@ -105,7 +105,7 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
 
 
 @contextlib.contextmanager
-def swift_launch(j) -> Iterator[None]:
+def swift_launch(j, wait_s: float = 120.0) -> Iterator[None]:
     """Held by a Swift test run on this Mac from its start (the test host launches) to its end (the canary or the suite has run): a test run that
     asks for a slot meanwhile waits and resumes after. No jail or no workroot = no gate."""
     if j is None or not j.workroot:
@@ -116,7 +116,15 @@ def swift_launch(j) -> Iterator[None]:
     try:
         fd = _open_file(dfd, SWIFT_GATE, d)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            end = time.monotonic() + wait_s
+            while True:  # a bounded wait: a jailed process holding the gate cannot stall every Swift build
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= end:
+                        raise TimeoutError(f"the Swift launch gate {d / SWIFT_GATE} was held for over {wait_s:g} s") from None
+                    time.sleep(0.5)
             yield
         finally:
             os.close(fd)
