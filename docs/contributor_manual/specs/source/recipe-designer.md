@@ -2260,12 +2260,14 @@ The names table itself (one name per step, a run per target, the rename table, t
 
 ### A model named on the command line is part of the plan (owner 2026-12-22, #8464)
 
-- `recipes.override-is-in-the-plan` — **[GAP]** (#8464) a `--model provider/model` Start is given is part of the plan's cloud
+- `recipes.override-is-in-the-plan` — **[OK]** (#8464) a `--model provider/model` Start is given is part of the plan's cloud
   cap line: a cloud model it names with no listed price is in `cloud_cap.unpriced_models`, so `--accept-unpriced` for that model
   is accepted and the run goes on, and an accept for a model the plan does not name is still refused. *Test:*
-  `fichero-server/tests/unit/recipes/test_override_is_in_the_plan_8464.py`.
-- `recipes.unpriced-hf-assumed-price` — **[GAP]** (#8464) a Hugging Face serverless model gets the price its provider's listing
+  `fichero-server/tests/unit/recipes/test_override_is_in_the_plan_8464.py`. *Built:* `_start_plan(model=...)` adds the given pair
+  to the plan's cloud models (`cloud_spend.given_model_pairs`); Start's accept and `project.start` pass it through.
+- `recipes.unpriced-hf-assumed-price` — **[OK]** (#8464) a Hugging Face serverless model gets the price its provider's listing
   gives (`hf_listing_prices`, the router's `/v1/models`, the highest price among the providers serving it, never a lower one);
   where the listing gives none it stays unpriced: the plan lists it apart at the assumed price per call, it is booked at that
   assumed price once accepted, and it is counted against the cap. *Test:*
-  `fichero-server/tests/unit/llm/test_hf_listing_price_8464.py`.
+  `fichero-server/tests/unit/llm/test_hf_listing_price_8464.py`. *Built:* `llm/hf_listing_prices.py` is the fallback in
+  `usage.py` after the price registry; `spend.py` reads the listing before the plan names the unpriced models.

@@ -27,7 +27,7 @@ from fichero_cli.commands.evaluation import evaluation_app
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
-from fichero_cli.recipe_start import refuse_unknown_steps
+from fichero_cli.recipe_start import wrap_recipe_commands
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
     no_args_is_help=True,
@@ -632,7 +632,7 @@ register_generated_openapi_commands(
     },
 )
 
-refuse_unknown_steps(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
+wrap_recipe_commands(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
 
 @auth_app.command("login")
