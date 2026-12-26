@@ -425,7 +425,7 @@ def _label(read: SegmentRead, reading: Any, answer: Any, source_artifact_id: str
     Where none counts (`answer` None) the label names `reading`, the newest person's, and `text` is not claimed."""
     read.counting_basis = answer.basis.value if answer is not None else "none"
     read.counting_level = reading.level
-    read.read_by = reading.producer_model or reading.created_by
+    read.read_by = reading.producer_model or reading.created_by or "unknown"
     if answer is None:
         return
     # A reading from another result than the one the pass came from (a later reader, a person) counts over the

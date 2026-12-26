@@ -89,6 +89,10 @@ def _run(db: Any, package_path: Path, stop_event: threading.Event) -> None:
         from fichero_server.maintenance.converted_readings import record_missing_readings
 
         record_missing_readings(db, should_stop=stop_event.is_set)
+        # #8318: imported readings stamped with the person who ran the import lose that maker, once.
+        from fichero_server.maintenance.converted_readings import clear_import_actor
+
+        clear_import_actor(db)
         # #5433: lines a words-only import left unread get their words joined, once. The same
         # path the import takes now, one transaction per chunk of lines, stopping between chunks;
         # a line with a reading is never touched again, so the next open carries on.

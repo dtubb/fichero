@@ -80,3 +80,12 @@ def record_missing_readings(db: Any, *, should_stop: Any = None) -> int:
     if written:
         logger.info("Converted readings: %d row(s) converted before readings were written got their words", written)
     return written
+
+
+def clear_import_actor(db: Any) -> None:
+    """Readings a file import stamped with the person who ran it (#8318): that person did not read them. Their maker is
+    cleared (a reading with none shows as "unknown"), and they say a file import made them. Idempotent: it touches only
+    imported readings that still name a maker and no producer, and a person a file names is a human reading, never one."""
+    db.execute("UPDATE contentrepresentations SET created_by = NULL, producer_tool = 'file-import' "
+               "WHERE provenance_kind = 'external_import' AND created_by IS NOT NULL AND producer_tool IS NULL "
+               "AND producer_model IS NULL")

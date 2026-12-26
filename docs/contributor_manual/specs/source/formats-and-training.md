@@ -527,6 +527,7 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   import restores a person's authorship persistently; until it is built the first export names
   the loss.
   **Built:** (#6802; `tests/unit/core/test_who_made_it_round_trips_6802.py`) a person's maker on a line's first reading comes back as a human reading by that name, in PAGE XML, ALTO and TEI. **Not built:** a machine's maker is not restored on import; TEI's `sourceDesc` and the ids still differ.
+  **Built:** (#8318; `tests/unit/core/test_import_origin_8318.py`) an import never names the person who ran it as a line's maker: a reading the file does not sign has no maker and says `file-import` as its tool, and a segment list shows its `read_by` as `unknown`. Opening a library clears the importing person from readings imported before. Checked stays its own flag (`ReadingCandidate.checked`), never inferred from `read_by`.
 - `source.format.reimport-adds-no-reading` — **[PARTIAL]** (#4943, → #6803) importing a file
   Fichero exported adds no reading the file does not hold. Today a line whose reading carries
   abbreviation markup gets a plain reading derived at import (`formats/abbreviation_markup.py`),
