@@ -86,7 +86,9 @@ def test_a_second_write_for_the_same_target_replaces_it_and_the_audit_keeps_the_
     got = client.get(f"/api/claims/{claim_id}").json()["translations"]
     by_target = {entry["target"]: entry for entry in got}
     assert sorted(by_target) == ["translation:en", "translation:fr"]
-    _same_record(by_target["translation:en"], corrected)
+    # corrected_by / corrected_at are the server's (test_a_client_sent_corrected_by_is_ignored).
+    _same_record(by_target["translation:en"], {k: v for k, v in corrected.items() if k not in ("corrected_by", "corrected_at")})
+    assert by_target["translation:en"]["corrected_by"] and by_target["translation:en"]["corrected_at"]
     _same_record(by_target["translation:fr"], other)
 
     audits = [
