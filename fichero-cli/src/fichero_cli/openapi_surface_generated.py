@@ -5349,8 +5349,8 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
-    @target_app.command("set-language-script-documents-language-script")
-    def documents_set_language_script_documents_language_script_patch(
+    @target_app.command("set-language-script")
+    def documents_set_language_script_patch(
         ctx: typer.Context,
         document_ids: Optional[list[str]] = typer.Option(None, '--document-ids', help='The documents to change, by id. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Every document inside this folder, at any depth.'),
