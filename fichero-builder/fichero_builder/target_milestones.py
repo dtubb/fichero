@@ -33,6 +33,19 @@ def parked(root=None) -> list[str]:
     return [ln.strip()[len(PARKED):].strip() for ln in text.splitlines() if ln.strip().startswith(PARKED)]
 
 
+CURSOR = "# cursor:"
+
+
+def cursor(root=None) -> str:
+    """The current milestone: the one `# cursor: NAME` line of milestones.txt (#8622), committed and moved only by a commit.
+    Raises ValueError when the line is missing, repeated, empty, or names a milestone not in the build order."""
+    text = (Path(root or REPO) / PATH).read_text(encoding="utf-8")
+    found = [ln.strip()[len(CURSOR):].strip() for ln in text.splitlines() if ln.strip().startswith(CURSOR)]
+    if len(found) != 1 or not found[0] or found[0] not in parse(text):
+        raise ValueError(f"{PATH} needs exactly one `{CURSOR} NAME` line naming a milestone in the build order, got {found!r}")
+    return found[0]
+
+
 def position(name: str, root=None) -> tuple[int, int] | None:
     """(1-based place, count) of a milestone in the build order, for telling a worker its step's place; None when not listed."""
     ns = names(root)
