@@ -14,9 +14,9 @@ import asyncio
 import pytest
 from starlette.requests import Request
 
-import fichero_server.api.routes.kg.clear  # noqa: F401  (registers kg.clear)
-import fichero_server.api.routes.kg.clear as clear_module
-from fichero_server.api.routes.kg.clear import preview_clear
+import fichero_server.api.routes.kg.clear  # noqa: F401  (mounts the route, registers kg.clear)
+import fichero_server.actions.kg_clear as clear_module
+from fichero_server.actions.kg_clear import preview_clear
 from fichero_server.knowledge import entity_vectors
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.routes.system.actions_registry import undo_action
