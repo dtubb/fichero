@@ -65,8 +65,19 @@
   re-embeds the restored entities. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`, mounted at `POST /api/kg/clear`
   and `GET /api/kg/clear/preview`; the CLI and MCP commands are generated from them. The app has a "Clear graph" menu in the
   knowledge graph inspector (this folder and its subfolders, or the whole library), with an "Also my edits" tick that sets
-  `include_edits`, and a confirm that shows the preview counts. *Test:*
-  `fichero-server/tests/unit/api/test_kg_clear.py`.
+  `include_edits`, and a confirm that shows the preview counts. A clear is one "Clear Graph" step on the window's undo
+  stack (⌘Z restores it). *Test:* `fichero-server/tests/unit/api/test_kg_clear.py`,
+  `fichero/Tests/Unit/general/Models/ClaimStoreClearTests.swift`.
+
+#### What the person sees (Clear graph)
+- Opener: the Clear graph menu in the knowledge graph inspector toolbar ("This folder and its subfolders" or "Whole
+  library", plus an "Also my edits" tick); choosing one opens a confirm alert.
+- Loading: the menu is disabled while the preview counts or the clear is running.
+- Empty: a scope with nothing to remove shows a confirm with zero claims and entities.
+- Error: a failed count or clear shows "Couldn't count the graph to clear" or "Couldn't clear the graph" in the
+  inspector's message line, in the engine's words.
+- Acceptance: the confirm names the claims and entities to go and what is kept; after the clear the inspector is empty
+  of them and ⌘Z brings them back.
 
 ### Standards coverage (is it all in the design?)
 - Anchors → W3C Media Fragments / Web Annotation (#4635); Claims/entities → RDF, JSON-LD,
