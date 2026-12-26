@@ -417,13 +417,13 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   `--mode local` over every ground-truth set through a scratch engine and Fichero's CLI and appends one row per set to the
   history file beside the sets; a set whose error rate rose past the threshold exits 1. Not a train rung. Built: the script;
   not built: the nightly scheduler entry that calls it (harness.toml is a pinned file).
-- `testbench.run.engine-benchmark-driver` — **[GAP]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
+- `testbench.run.engine-benchmark-driver` — **[PARTIAL]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
   (`python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE --history FILE`) runs the five workloads
   (kraken, mlx, cloud-replay, entities, embed) over the 100-page corpus of `fichero-server/scripts/bench_corpus.py`, puts
   speed, SQL, memory, tokens, cost and CER, entity F1 or recall@5 in each row, appends one record to the history file (newest
   1000 kept) and prints one `PERF-RESULT` line last with `ok`, `reds` and `void`. It judges with `perf_trial`'s thermal sets and
   `compare`, the tolerances of the baseline file (`fichero-server/scripts/bench_baseline.json` is the template) and
-  `{"median": x}` entries keyed `workload|metric|model`: counted figures and quality on any machine, timed figures only when
+  `{"median": x}` entries keyed `metric|workload|model`: counted figures and quality on any machine, timed figures only when
   idle and not throttled (else VOID), a first figure recorded, no model, no thermal reading or no tolerance REFUSED; the
   thermal reading is the engine's own (`throttle.thermal_state_level`). Given an engine that returns readings. Test:
   `tests/unit/evaluation/test_engine_bench.py`.
