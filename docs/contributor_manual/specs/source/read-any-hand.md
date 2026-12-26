@@ -588,7 +588,7 @@ Reading order is scored by `readers.page.order-is-scored`; time and memory besid
 - `hands.app.train-offer-shows-the-curve` — **[PARTIAL]** (#5440 → #6977) the Train offer says where the hand stands
   on its curve and what more lines should buy, from this hand's measured points or, before it has any, the nearest
   hand's: the count of corrected lines, the page error now, and the expected error after a named number more. An
-  estimate is labelled as one. *Test:* `fichero-server/tests/unit/recipes/test_train_offers_5660.py` (the count).
+  estimate is labelled as one. *Test:* `fichero-server/tests/unit/recipes/test_train_offers_5660.py` (the count; the names offer's readiness is covered in `test_names_train_offer.py`, #8125).
   **Built:** a Train offer says how many more corrected lines or pages it needs before it is offered
   (`recipes/train_offers.py`). **Not built:** the offer's page error now, the expected error after a named number
   more lines, the nearest hand's points before a hand has its own, and the "estimate" label; no code reads a measured
