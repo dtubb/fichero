@@ -81,5 +81,13 @@ class TestSignListRoutes:
         whole = client.get(f"/api/signs/lists/{first}").json()
         assert len(whole["entries"]) == 2
 
+    def test_the_lists_are_paged_with_a_total(self, client, db):
+        for n in range(3):
+            _import(db, f"List {n}", "Auth", CUNEIFORM)
+        page = client.get("/api/signs/lists?limit=2&offset=1").json()
+        assert page["total"] == 3
+        assert [i["name"] for i in page["items"]] == ["List 1", "List 2"]
+        assert all(i["entry_count"] == 2 for i in page["items"])
+
     def test_an_unknown_list_is_404(self, client):
         assert client.get("/api/signs/lists/nope").status_code == 404
