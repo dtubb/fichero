@@ -15611,6 +15611,79 @@
         }
       }
     },
+    "/api/signs/sequences/counts": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Sign Counts",
+        "operationId": "sign_counts_api_signs_sequences_counts_get",
+        "parameters": [
+          {
+            "name": "document_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The pages whose lines are the corpus.",
+              "title": "Document Ids"
+            },
+            "description": "The pages whose lines are the corpus."
+          },
+          {
+            "name": "shuffles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 0,
+              "description": "Shuffled corpora to compare with; 0 for none.",
+              "default": 100,
+              "title": "Shuffles"
+            },
+            "description": "Shuffled corpora to compare with; 0 for none."
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "The shuffle's seed: the same seed gives the same baseline.",
+              "default": 0,
+              "title": "Seed"
+            },
+            "description": "The shuffle's seed: the same seed gives the same baseline."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignCountsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signs": {
       "post": {
         "tags": [
@@ -115224,6 +115297,91 @@
           "paired_device_count"
         ],
         "title": "SharingStateResponse"
+      },
+      "SignCount": {
+        "properties": {
+          "sign": {
+            "type": "string",
+            "title": "Sign"
+          },
+          "code_point": {
+            "type": "string",
+            "title": "Code Point"
+          },
+          "frequency": {
+            "type": "integer",
+            "title": "Frequency"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "hapax": {
+            "type": "boolean",
+            "title": "Hapax"
+          },
+          "first": {
+            "type": "integer",
+            "title": "First"
+          },
+          "last": {
+            "type": "integer",
+            "title": "Last"
+          },
+          "baseline": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Baseline"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sign",
+          "code_point",
+          "frequency",
+          "rank",
+          "hapax",
+          "first",
+          "last"
+        ],
+        "title": "SignCount"
+      },
+      "SignCountsResponse": {
+        "properties": {
+          "signs": {
+            "items": {
+              "$ref": "#/components/schemas/SignCount"
+            },
+            "type": "array",
+            "title": "Signs"
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines"
+          },
+          "shuffles": {
+            "type": "integer",
+            "title": "Shuffles"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "signs",
+          "lines",
+          "shuffles",
+          "seed"
+        ],
+        "title": "SignCountsResponse"
       },
       "SignInClient": {
         "properties": {
