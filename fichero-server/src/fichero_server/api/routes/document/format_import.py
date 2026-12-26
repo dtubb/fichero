@@ -908,7 +908,9 @@ def write_page_into_library(
                         document_id=document_id, granularity=segment.kind
                     ),
                     provenance_kind=ProvenanceKind.human if person else imported,
-                    created_by=person["name"] if person else ctx.actor or None,
+                    # The person running the import did not read the line: only a person the file names is its maker.
+                    created_by=person["name"] if person else None,
+                    producer_tool=None if person else "file-import",
                 )
             )
     readings.extend(_expanded_readings(readings, {ids_by_ref[ref]: segment for ref, segment in order}))
