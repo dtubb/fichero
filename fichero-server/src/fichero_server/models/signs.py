@@ -101,6 +101,10 @@ class SignList(BaseModel):
     authority: str
     #: One dict per row: `number`, `name`, `code_point` (None when the row has none).
     entries: list[dict[str, Any]] = Field(default_factory=list)
+    #: Kept beside `entries` so a listing never reads them.
+    entry_count: int = 0
+    #: Casefolded authority and name: one imported list per key.
+    key: str = ""
     source_format: str = "csv"
     provenance_kind: ProvenanceKind = ProvenanceKind.unknown
     created_by: str | None = None
