@@ -255,6 +255,16 @@ stress corpus:
 - `trust.measure.rate-per-model-and-script` — **[GAP]** (#8305, #8293) a model's rate of invented text per script is an
   evidence row on its card with its pages.
 
+### Fit to the page, no leading prompts, a person's spot-check (DRAFT 2026-12-26, #8411)
+
+Found 2026-12-21: a model given a cropped block of a Balinese palm leaf and a prompt naming the work (Kakawin Bhāratayuddha) returned four fluent lines unrelated to the page, and other models returned other-script text and looping output, all saved as done (#8382). These lines add to the signals above; they do not make a second check.
+
+- `trust.check.fit-to-the-image` — **[GAP]** (#8411, #8382) a reading is compared with what the page shows, independently of the model: the number of lines against the segmenter's, each line's length and ink width against its characters (`ink-extent`), and the ratio of characters to ink. A reading that does not fit is flagged "may not be read from this page" at `check` or worse, and is not saved as done. *Test (to write):* test_fluent_reading_with_wrong_line_count_is_flagged_8411, test_wrong_script_reply_is_flagged_8411, test_looping_reply_is_not_saved_as_done_8382.
+- `trust.check.unchecked-agreement-is-unverified` — **[GAP]** (#8411, #8387) low agreement between independent readers on a hand nobody has checked marks the reading "unverified", the closed-unchecked label of `source/read-any-hand.md`; such a reading is never used as a reference, a ground truth or a training target. Readers that agree only where one has seen a known text are suspect, not confirmed. *Test (to write):* test_low_agreement_on_unchecked_hand_is_unverified_and_not_a_reference_8411.
+- `trust.check.possible-recall` — **[GAP]** (#8411) when a reading matches a known published text (the library's editions, `echo-of-an-edition`) much better than the other readers agree with each other, the reading is flagged "possible recall". The flag is a signal, weak alone, as `echo-of-an-edition` is. *Test (to write):* test_reading_closer_to_an_edition_than_readers_are_to_each_other_is_flagged_8411.
+- `trust.prompt.no-leading-text` — **[GAP]** (#8411, #8408) the prompt of a reading step never contains the work's title, an author or any expected text; it may name the script and language the person set. Edition-guided checking is a separate step, labelled as that, whose output is never saved as a plain reading. *Test (to write):* test_reading_prompt_never_carries_the_works_title_8411.
+- `trust.app.spot-check-three-lines` — **[GAP]** (#8411) before a new reader's output on a new hand counts (as a reference, in a figure or in a training set), the app asks a person to confirm three lines against the image; the answer, who and when are recorded on those lines, and a "wrong" answer keeps the reader's output at `check`. Confirming clears those lines under `trust.record.cleared-only-by-a-person-or-a-named-step`. *Test (to write):* test_new_reader_on_new_hand_needs_three_lines_confirmed_8411, ReaderSpotCheckTests.
+
 ## Build order
 
 ### Stage 1 — The record and the checks (engine)
@@ -321,6 +331,25 @@ Waits for the measure views of #8298 and the cards of #8293.
 - Size: M
 
 Waits for the usage harness's watchers (its step 1.3) and the stress corpus's cells.
+
+### Stage 4 — Fit, leading prompts and the spot-check (DRAFT 2026-12-26, #8411)
+
+#### Step 4.1 — Fit to the image, unverified agreement, possible recall (#8411)
+- Behaviours: `trust.check.fit-to-the-image`, `trust.check.unchecked-agreement-is-unverified`, `trust.check.possible-recall`
+- Tests: test_fluent_reading_with_wrong_line_count_is_flagged_8411, test_wrong_script_reply_is_flagged_8411, test_low_agreement_on_unchecked_hand_is_unverified_and_not_a_reference_8411, test_reading_closer_to_an_edition_than_readers_are_to_each_other_is_flagged_8411
+- Depends on: 1.2, 1.3
+- Size: M
+
+#### Step 4.2 — No leading prompts (#8408)
+- Behaviours: `trust.prompt.no-leading-text`
+- Tests: test_reading_prompt_never_carries_the_works_title_8411
+- Size: S
+
+#### Step 4.3 — A person confirms three lines of a new reader on a new hand (#8411)
+- Behaviours: `trust.app.spot-check-three-lines`
+- Tests: test_new_reader_on_new_hand_needs_three_lines_confirmed_8411, ReaderSpotCheckTests
+- Depends on: 1.1, 2.1
+- Size: M
 
 ## Open questions for the owner and the reviewers
 
