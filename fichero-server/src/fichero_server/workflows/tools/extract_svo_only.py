@@ -20,6 +20,7 @@ from collections import Counter, defaultdict
 from typing import Any
 
 from fichero_server.db import db_manager
+from fichero_server.knowledge.date_context import year_in_dating_context, year_is_plausible
 from fichero_server.knowledge.dedupe import normalize_name
 from fichero_server.knowledge.spacy_svo import predicate_problem
 from fichero_server.knowledge.svo_cleanup import (
@@ -164,10 +165,11 @@ def _source_language_note(language: str | None, script: str | None) -> str:
             + ". Write the verb and the object in that language and script, as the page has them; never in another language.")
 
 
-def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dict]:
+def ground_date_items(date_items: list[dict], page_text: str | None, volume_years: list[int] | None = None) -> list[dict]:
     """The dates-pass rows whose date is WRITTEN on the page (#8456, `kg.dates.date-rows-grounded`): its year is among
     the page's four-digit numbers, or its words as written are on the page (a yearless heading whose year the volume
-    note placed). A date only the prompt's note held is never kept."""
+    note placed). A date only the prompt's note held is never kept. A year counts only in a dating context and within
+    the volume's period: a folio or page number at the page's edge is no date (`kg.dates.page-numbers-are-not-dates`)."""
     if not (page_text or "").strip():
         return list(date_items)
     page = fold(page_text)
@@ -178,8 +180,10 @@ def ground_date_items(date_items: list[dict], page_text: str | None) -> list[dic
             continue
         written = fold(item.get("date") or "").strip()
         on_page = _date_is_on_the_page(item.get("date_normalized") or item.get("date") or "", page_text)
-        if on_page and re.search(r"\d{4}", item.get("date_normalized") or ""):
-            kept.append(item)
+        years = re.findall(r"\d{4}", item.get("date_normalized") or "")
+        if on_page and years:
+            if any(year_in_dating_context(y, page_text) and year_is_plausible(int(y), volume_years or []) for y in years):
+                kept.append(item)
         elif written and written in page:
             kept.append(item)
     return kept
@@ -399,7 +403,8 @@ async def extract_svo_only(
             dates_section = _SECTION_BY_KEY["dates"]
             # The page's own date and its volume's years (#5514 K9): without
             # them a yearless heading left the model echoing "YYYY".
-            date_note = page_date_note(document, volume_years_for(db, document))
+            volume_years = volume_years_for(db, document)
+            date_note = page_date_note(document, volume_years)
             dates_system = _build_section_prompt(dates_section, instruction_key)
             if date_note:
                 dates_system = f"{dates_system}\n\n{date_note}"
@@ -415,7 +420,7 @@ async def extract_svo_only(
                     )
                 return ground_date_items(
                     [item.model_dump() for item in (getattr(dates_result, "items", None) or [])],
-                    record["text"],
+                    record["text"], volume_years,
                 )
             except ProviderQuotaError:
                 raise
@@ -582,7 +587,8 @@ async def extract_svo_only(
                 if place and ungrounded_span(place, record["text"]):
                     place = ""
                 date = (page_claim.get("date") or "").strip()
-                if date and not _date_is_on_the_page(date, record["text"]):
+                if date and not (_date_is_on_the_page(date, record["text"]) and all(
+                        year_in_dating_context(y, record["text"]) for y in re.findall(r"\d{4}", date))):
                     date = ""
                 claims_by_entity[entity.name].append(
                     {
