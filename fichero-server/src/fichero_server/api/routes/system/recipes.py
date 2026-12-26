@@ -32,7 +32,7 @@ from fichero_server.api.routes.document.format_import import ErrorDetail as _Err
 from fichero_server.db import Database
 from fichero_server.db.embeddings import search_embedder
 
-from fichero_server.recipes import places
+from fichero_server.recipes import places, start_repeat
 from fichero_server.recipes.cloud_cap import (
     cap_refusals,
     catalogue_runs,
@@ -2794,7 +2794,7 @@ async def start_project(
             finally:
                 _PLAN_READS.reset(token)
 
-        await asyncio.to_thread(accept_then_start)
+        await asyncio.to_thread(start_repeat.start_once, _library(db), http.headers, request, accept_then_start)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     clusters = _cluster_names(http)
