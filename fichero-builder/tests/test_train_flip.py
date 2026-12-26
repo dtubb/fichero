@@ -72,3 +72,22 @@ def test_a_behaviour_trailer_naming_no_spec_id_is_refused_before_the_review(tmp_
     rgit(r, "add", "-A"), rgit(r, "commit", "-qm", "feat: more (#1)\n\nBehaviour: no.such-id")
     ok, text = _review(r)
     assert not ok and "no.such-id" in text and ran == []
+
+
+def test_a_step_head_with_no_part_of_line_for_one_of_its_issues_is_one_warning_and_still_reviewed(tmp_path, monkeypatch):
+    """plan.land.commit-cites-step (#8622): a warning while plan.file.step-issue-is-the-owner is not [OK], never a refusal."""
+    from types import SimpleNamespace
+
+    from fichero_builder import work
+    from test_review_spec_first import _git as rgit, _repo as rrepo
+    r, ran = rrepo(tmp_path, monkeypatch, edit_spec=True, trailer=True)
+    rgit(r, "commit", "-q", "--allow-empty", "-m", "more\n\nPart of #2")
+    rows = []
+    monkeypatch.setattr(work.journal, "append", lambda event, **f: rows.append((event, f)))
+    try:
+        work.do_review(SimpleNamespace(name="l", pinned=str(r), issues=[2, 3]), str(r), rgit(r, "rev-parse", "HEAD"), "ladder", "verdicts", "m")
+    except RuntimeError as e:
+        assert "reviewer was called" in str(e)
+    assert len(ran) == 1, "a warning, not a refusal"
+    warn = [f for e, f in rows if e == "cites-step"]
+    assert len(warn) == 1 and warn[0]["missing"] == [3] and warn[0]["lane"] == "l"

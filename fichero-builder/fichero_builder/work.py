@@ -712,6 +712,15 @@ def flip_refusals(repo: str, head: str) -> list[str]:
     return out
 
 
+def uncited_issues(repo: str, head: str, issues) -> list[int]:
+    """plan.land.commit-cites-step (#8622): the step's issues no commit of its range names on a `Part of`, `Fixes` or `Closes` line."""
+    base = _git(repo, "merge-base", head, f"origin/{client.land_branch()}").stdout.strip()
+    if not base or not issues:
+        return []
+    named = {c["number"] for c in landed.cited_issues(repo, base, head) if c["kind"] != "already built"}
+    return sorted(int(n) for n in issues if int(n) not in named)
+
+
 def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, holder: dict | None = None) -> tuple[bool, str]:
     """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2). A `Behaviour:` trailer whose
     spec bullet is unchanged is refused first, with no reviewer call (#8481)."""
@@ -720,6 +729,8 @@ def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, h
                        "to [OK] (or [PARTIAL] if not all built) and add a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
     if bad := flip_refusals(repo, head):
         return False, "NOT READY: " + "; ".join(bad) + "."
+    if missing := uncited_issues(repo, head, getattr(a, "issues", ())):  # plan.land.commit-cites-step: a warning until step issues own their bullets
+        journal.append("cites-step", lane=a.name, head=head, missing=missing)
     key = f"review {head[:9]}"
     journal.append("activity", kind="review", key=key, state="start", lane=a.name, model=model)  # which reviewer (6a)
     argv = [sys.executable, "-B", str(client.script(a.pinned, "harness_review.py", SCRIPTS / "harness_review.py")), repo, head, "--pinned", a.pinned, "--verdicts", verdicts, "--ladder", ladder, "--model", model]
