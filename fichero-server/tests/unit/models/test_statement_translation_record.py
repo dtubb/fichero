@@ -13,6 +13,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from fichero_server.models import ActionAudit
 from fichero_server.models.knowledge import EntityName, KnowledgeEntity
+from tests.unit.spacy_caches import _no_spacy_pipeline_carried_between_tests  # noqa: F401
 
 RECORD = {
     "target": "translation:en",

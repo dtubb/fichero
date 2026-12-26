@@ -10,6 +10,7 @@ from __future__ import annotations
 from fichero_server.models import DocType, Document, FileType
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.workflows.tools import extractors
+from tests.unit.spacy_caches import _no_spacy_pipeline_carried_between_tests  # noqa: F401
 
 PAGE = "rerun-page-1"
 STEP = "people"
