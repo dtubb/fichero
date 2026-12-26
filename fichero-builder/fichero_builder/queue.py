@@ -4954,8 +4954,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
-    DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
-    lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("blocked_free_minutes", 20))  # #8635
+    DONE_STALE_H[0], lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("done_stale_hours", 6)), float(cfg.get("blocked_free_minutes", 20))  # #8635
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
