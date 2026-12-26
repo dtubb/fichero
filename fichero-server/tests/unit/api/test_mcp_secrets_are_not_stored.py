@@ -79,3 +79,14 @@ def test_an_update_after_a_restart_keeps_the_names_the_app_has_not_supplied_yet(
     again.description = "edited"
     app_db.save_mcp_server(again)
     assert set(json.loads(app_db.conn.execute("SELECT headers FROM mcp_servers").fetchone()[0])) == {"Authorization", "X-Other"}
+
+
+def test_take_migrated_returns_only_the_legacy_row_through_the_route(client, app_db):
+    """#8569: the route reads through `get_app_db().conn`; it answers 200 with exactly the row still holding values."""
+    _legacy_row(app_db)
+    app_db.conn.execute(
+        "INSERT INTO mcp_servers (id, name, transport, env, headers) VALUES ('moved', 'moved', 'stdio', ?, ?)",
+        [json.dumps({"API_KEY": "secret:env:API_KEY"}), json.dumps({"Authorization": "secret:headers:Authorization"})])
+    response = client.post("/api/mcp-servers/secrets/take-migrated")
+    assert response.status_code == 200, response.text
+    assert response.json() == {"servers": {"old": {"env": {"API_KEY": TOKEN}, "headers": {"Authorization": TOKEN}}}}
