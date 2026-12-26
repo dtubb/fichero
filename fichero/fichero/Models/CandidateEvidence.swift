@@ -16,19 +16,19 @@ nonisolated struct CandidateEvidence: Equatable {
     let privacy: String
 
     static func of(_ candidate: Components.Schemas.ModelCandidate) -> CandidateEvidence {
-        let band = candidate.coverage_words.isEmpty ? "Coverage not known" : candidate.coverage_words
+        let band = candidate.coverageWords.isEmpty ? "Coverage not known" : candidate.coverageWords
         let measurement = candidate.measurement
         let measured = measurement.map { m -> String in
             let percent = Int((m.score * 100).rounded())
             let pages = m.pages == 1 ? "1 page" : "\(m.pages) pages"
             let base = "Measured on \(pages): \(percent)% errors"
-            return m.penalty_reason.isEmpty ? base : "\(base) (\(m.penalty_reason))"
+            return m.penaltyReason.isEmpty ? base : "\(base) (\(m.penaltyReason))"
         }
-        let cost: String? = measurement.map { String(format: "$%.4f a page", $0.cost_per_page) }
+        let cost: String? = measurement.map { String(format: "$%.4f a page", $0.costPerPage) }
             ?? (candidate.cost.isEmpty ? nil : candidate.cost)
-        let privacy: String = switch candidate.runs_where {
-        case .this_mac: "Stays on this Mac"
-        case .own_machine: "Runs on your own machine"
+        let privacy: String = switch candidate.runsWhere {
+        case .thisMac: "Stays on this Mac"
+        case .ownMachine: "Runs on your own machine"
         case .provider: "Sent to the provider"
         }
         return CandidateEvidence(band: band, measured: measured, cost: cost, privacy: privacy)

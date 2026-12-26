@@ -4153,6 +4153,10 @@ Setup
   the job reads them with the same page reader, a 429 (`ProviderQuotaError`) backing off then falling back
   (`test_hf_router_candidates_8572.py`, `test_open_weight_catalog_8572.py`). Not built: an HF Jobs batch runner for models the
   router does not serve.
+  The app half: `Models/MaterialTestStore.swift` sends the corrected pages and a spend cap (`POST .../material-tests`) and says
+  the engine's refusal or its plan; `BakeoffSection` shows "Test on These Pages" under the comparison; `CandidateEvidence` says
+  each candidate's band, measured score, cost per page and where it runs (`CandidateEvidenceTests.swift`,
+  `MaterialTestStoreTests.swift`; written, not compiled or run here: the train runs Swift).
   Left: adding an OpenRouter model by its address (a `provider:model` address is still refused with "add it on the
   provider's page"), the readers themselves (HF Jobs, OpenRouter), and the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or

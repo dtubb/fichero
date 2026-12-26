@@ -17,6 +17,8 @@ struct BakeoffSection: View {
         let folders: [BakeoffStore.Folder]
         /// The line finders' comparison, for Find lines (#5660 item 7); nil where there is none.
         var lineStore: BakeoffStore?
+        /// Test on these pages (#2116); nil where there is none.
+        var materialTest: MaterialTestStore?
 
         /// The context for a step's own comparison: the readers' for a reading step, the line finders' for Find
         /// lines; nil for a step nothing compares.
@@ -101,6 +103,7 @@ struct BakeoffSection: View {
                 }
                 Text(Self.basis(comparison, lines: store.comparesLines)).font(.caption).foregroundStyle(.secondary)
                 if store.comparesLines { lineTable(comparison) } else { table(comparison) }
+                if !store.comparesLines, let test = context.materialTest { materialTestRow(test, pages: comparison.pages.map(\.documentId)) }
                 if let why = comparison.noWinnerWhy {
                     Text(why).font(.caption).foregroundStyle(.secondary)
                 }
@@ -114,6 +117,21 @@ struct BakeoffSection: View {
                 Label(error, systemImage: "exclamationmark.triangle").font(.body).foregroundStyle(.orange)
             }
         }
+    }
+
+    /// Test on these pages (#2116): the best candidates read the same corrected pages, each kept as its measurement for this
+    /// language and script; the engine refuses in words, before any paid call, without a cap or past it.
+    @ViewBuilder
+    private func materialTestRow(_ test: MaterialTestStore, pages: [String]) -> some View {
+        HStack {
+            Button("Test on These Pages") { Task { await test.start(pages: pages, capUSD: MaterialTestStore.defaultCapUSD) } }
+                .controlSize(.small)
+                .disabled(test.isStarting || pages.isEmpty)
+            if test.isStarting { ProgressView().controlSize(.small) }
+        }
+        if let started = test.started { Text(MaterialTestStore.summary(started)).font(.caption).foregroundStyle(.secondary) }
+        if let refusal = test.refusal { Text(refusal).font(.callout).foregroundStyle(.secondary) }
+        if let error = test.errorMessage { Label(error, systemImage: "exclamationmark.triangle").font(.body).foregroundStyle(.orange) }
     }
 
     @ViewBuilder
@@ -239,7 +257,7 @@ extension BakeoffSection.Context {
     init(project: LibraryManager.LibraryReference) {
         self.init(store: project.bakeoffStore, activity: project.activityStore,
                   folders: BakeoffStore.Folder.folders(in: project.documentStore.collections),
-                  lineStore: project.lineBakeoffStore)
+                  lineStore: project.lineBakeoffStore, materialTest: project.materialTestStore)
     }
 }
 
