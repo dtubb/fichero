@@ -17,7 +17,14 @@ the ``batch_id`` for batch-level cancel.
 
 from __future__ import annotations
 
+import logging
 import threading
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from fichero_server.db import Database
+
+logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _events: dict[str, threading.Event] = {}
@@ -162,3 +169,20 @@ def clear_pause(run_id: str | None) -> None:
         return
     with _lock:
         _pause_events.pop(run_id, None)
+
+
+def recipe_step_run(db: Database, thread_id: str) -> str | None:
+    """The step run a `run-a-recipe` job is waiting on (its running child job), or None when the id is no recipe job.
+    A recipe's id is not a workflow thread, so a Stop on it must reach the step run it is parked on (#8505)."""
+    from fichero_server.execution import jobs  # noqa: PLC0415
+
+    try:
+        kind, _state = jobs._job_row(db, thread_id)
+    except KeyError:
+        return None
+    except Exception as lookup_exc:  # pragma: no cover - defensive, as the run lookup in cancel_workflow
+        logger.debug("recipe lookup failed for %s: %s", thread_id, lookup_exc)
+        return None
+    if kind != "run-a-recipe":
+        return None
+    return jobs.running_child(db, thread_id)
