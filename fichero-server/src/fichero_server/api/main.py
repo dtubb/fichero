@@ -2895,6 +2895,7 @@ if TYPE_CHECKING:
     from fichero_server.api.routes.mcp import integrations
     from fichero_server.api.routes.kg import claim_analysis as kg_claim_analysis
     from fichero_server.api.routes.kg import claim_search as kg_claim_search
+    from fichero_server.api.routes.kg import clear as kg_clear
     from fichero_server.api.routes.kg import comments as kg_comments
     from fichero_server.api.routes.kg import curation_rules as kg_curation_rules
     from fichero_server.api.routes.kg import entity_curation as kg_entity_curation
@@ -3055,6 +3056,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (entity_inspector.router, "/api", ["entities"]),
     (kg_search.router, "/api", ["knowledge-graph"]),
     # kg.interact.comment (#4643): a human comment on a claim, entity, source or segment.
+    # kg.clear (#8582): clears a library's or one folder's stored graph; the action is undoable.
+    (kg_clear.router, "/api", ["knowledge-graph"]),
     (kg_comments.router, "/api", ["knowledge-graph"]),
     (entities.router, "/api", ["entities"]), (entity_taxonomy_routes.router, "/api", ["taxonomy"]),
     (export.router, "/api", ["export"]),
