@@ -32,4 +32,13 @@ struct CandidateEvidenceTests {
         #expect(e.measured == "Measured on 6 pages: 4% errors (3 lines with Latin letters)")
         #expect(e.cost == "$0.0040 a page")
     }
+
+    @Test("the row says the measurement first, then the band, then the cost and where it runs")
+    func lines() throws {
+        let m = #"{"score":0.042,"cer":0.03,"penalty":0.012,"penalty_reason":"","pages":1,"cost_per_page":0.004,"seconds_per_page":2.0,"reference":"corrected","date":"2026-12-24"}"#
+        let tested = CandidateEvidence.of(try Self.candidate(runs: "provider", measurement: m)).lines
+        #expect(tested == ["Measured on 1 page: 4% errors", "Covers the script (Loove)", "$0.0040 a page · Sent to the provider"])
+        let untested = CandidateEvidence.of(try Self.candidate(runs: "this_mac")).lines
+        #expect(untested == ["Covers the script (Loove)", "Stays on this Mac"])
+    }
 }

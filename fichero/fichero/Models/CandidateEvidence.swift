@@ -15,6 +15,12 @@ nonisolated struct CandidateEvidence: Equatable {
     /// "Stays on this Mac", "Runs on your own machine" or "Sent to the provider".
     let privacy: String
 
+    /// What the candidate row says under its name, in order: the measurement on the project's pages (it outranks the band), the
+    /// coverage band, then the cost and where it runs on one line.
+    var lines: [String] {
+        [measured, band, [cost, privacy].compactMap { $0 }.joined(separator: " · ")].compactMap { $0 }
+    }
+
     static func of(_ candidate: Components.Schemas.ModelCandidate) -> CandidateEvidence {
         let band = candidate.coverageWords.isEmpty ? "Coverage not known" : candidate.coverageWords
         let measurement = candidate.measurement

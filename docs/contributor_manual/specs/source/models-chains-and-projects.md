@@ -4155,7 +4155,7 @@ Setup
   router does not serve.
   The app half: `Models/MaterialTestStore.swift` sends the corrected pages and a spend cap (`POST .../material-tests`) and says
   the engine's refusal or its plan; `BakeoffSection` shows "Test on These Pages" under the comparison; `CandidateEvidence` says
-  each candidate's band, measured score, cost per page and where it runs (`CandidateEvidenceTests.swift`,
+  each candidate's band, measured score, cost per page and where it runs, as the lines under a name in `StageCandidateChooser` (`CandidateEvidenceTests.swift`,
   `MaterialTestStoreTests.swift`; written, not compiled or run here: the train runs Swift).
   An OpenRouter model is added by its address, `openrouter:vendor/model`, read by the one parser (`discovery.parse_model_address`,
   #8614) and kept as a bookmarked cloud card (`recipes/provider_address.py`, `test_add_openrouter_model_by_address_8572.py`); another

@@ -80,6 +80,9 @@ struct StageCandidateChooser: View {
             )) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(candidate.shortName ?? candidate.name).fixedSize(horizontal: false, vertical: true).help(candidate.name)
+                    ForEach(CandidateEvidence.of(candidate).lines, id: \.self) { line in
+                        Text(line).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(candidate.availabilityWords).font(.caption).foregroundStyle(.secondary)
                         if let link = candidate.link, let url = URL(string: link) {
