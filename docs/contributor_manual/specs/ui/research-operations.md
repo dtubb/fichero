@@ -482,6 +482,19 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
 - `research.ops.stops.confirmed-in-the-app-on-every-route` — **[GAP]** (#6957, #6992) a protected decision (approving a brief, accepting, landing findings, a login, a cap, a merge, a note) called through AppleScript, the MCP `ui` toolset, `fichero_actions_invoke`, the API or a scheduled run opens a confirmation in the Mac app showing the exact change, and waits. A script that opens the sheet has not approved it; only the person's click does. The record holds the client that asked and the person who approved. *Today:* AppleScript verbs go straight to the action route as the person (`fichero/fichero/Services/AppleScript/FicheroActionCommand.swift:8-28`). *Tests:* test_research_stops_confirm_in_app.py (each route opens the sheet; a scripted press of the sheet's button is refused).
 - `research.ops.caps.reserved-before-concurrent-work` — **[GAP]** (#6957, #6993) before a step starts, the engine reserves its estimated maximum cost against the caps in one atomic write, counting retries, translation, second readings and the critic; after the step it reconciles to what was spent. Concurrent steps cannot together pass a cap. An outside agent's own model spending is not under Fichero's money cap and the run says so; the step, request, byte and duration caps still hold for it. *Tests:* test_research_caps_reserved.py (two concurrent steps cannot pass the cap; reconcile returns the unspent part).
 
+### K. Campaigns: one queue of tasks over many sets (DRAFT 2026-12-26, #8409)
+
+**Ruling for the model (one model, not two):** a campaign is a research project (`ui/research-operations.md`, "The project model") whose leads are the sets of a corpus (`testing/test-corpus.md`) or the sources of a researcher, and whose steps are Activity jobs with the caps, the journal, the lease and the stops already written above. The language-matrix test is the first campaign, run by the usage harness (`harness/usage-harness.md`) as a scenario; it is not a second engine. The `campaigns` routes and CLI group that exist today answer "which campaigns touched this document, reading or segment" and are not this queue; nothing here reuses their name for a second meaning, and the queue is spoken of as a campaign run.
+
+- `research.ops.campaign.queue-of-tasks` — **[GAP]** (#8409, #8302, #8335, #8367) a campaign has, for each set or source, an ordered queue of tasks: import (at the largest size) → set language, script and direction → propose recipe and candidates (#8373) → split, regions, lines → read with N candidates (local Kraken or MLX, HF Jobs, cloud within a cap) → score → screenshot → record findings. Each task is one Activity job with a state (queued, running, done, failed, needs-a-person), a retry count, a budget and a log. *Test (to write):* test_campaign_queue_order_and_states.py (a set's tasks run in order; a failed task stops its set only).
+- `research.ops.campaign.resumes-after-quit` — **[GAP]** (#8409) the queue is stored with the research folder; after the app or the engine quits, a running task returns to queued with its log kept and a retry counted, and nothing already done runs again. *Test (to write):* test_campaign_resumes_after_restart.py.
+- `research.ops.campaign.budget-and-cloud-cap` — **[GAP]** (#8409) every task reserves its cost against the caps before it starts (`research.ops.caps.reserved-before-concurrent-work`); a campaign's cloud reads stay inside its cap and a task that would pass it is needs-a-person, not run. *Test (to write):* test_campaign_cloud_cap_holds.py.
+- `research.ops.campaign.score-says-its-evidence` — **[GAP]** (#8409, #8317) a read is scored against ground truth where the set has it; where it has none, candidates are compared with each other and the figure is labelled "agreement, closed-unchecked", never as accuracy. *Test (to write):* test_campaign_unchecked_agreement_is_labelled.py.
+- `research.ops.campaign.screenshots-follow-licence` — **[GAP]** (#8409) a screenshot task runs only where the set's licence in its `set.yaml` allows it; for a set that forbids it (the EAP sets) the task is skipped and says why. *Test (to write):* test_campaign_no_screenshot_where_licence_forbids.py.
+- `research.ops.campaign.report-and-draft-issues` — **[GAP]** (#8409, #8406) the findings of a campaign become a report; for the developer channel each finding may become a draft issue, redacted by the one redaction (#8406) and filed only by a person's yes. *Test (to write):* test_campaign_findings_report_and_redacted_drafts.py.
+- `research.ops.campaign.agents-drive-it-by-mcp` — **[GAP]** (#8409) a campaign is started, stopped, inspected and resumed through the CLI and the research MCP tool set, one route for the three; an agent has no other way in (`research.ops.driving.*`). *Test (to write):* test_campaign_cli_and_mcp_one_route.py.
+- `research.ops.campaign.researcher-campaign` — **[GAP]** (#8409, #8405) the same engine runs a researcher's campaign over their own sources: a question, a reading and a coding step in place of the test steps, with the same states, caps and stops. *Test (to write):* test_research_campaign_over_own_sources.py.
+
 ## What this amends in `ui/research.md`
 
 That spec's 2026-11-21 revision is not landed; it is not edited here. When it lands, these are the differences to
@@ -646,6 +659,32 @@ Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
 - Behaviours: `research.ops.findings.ratchets`, `research.ops.findings.recheck-what-rests-on-a-change`
 - Tests: test_research_findings_ratchets.py, test_research_findings_recheck.py
 - Depends on: 4.3
+- Size: M
+
+### Stage 5 — E: campaigns (DRAFT 2026-12-26, #8409)
+
+#### Step 5.1 — The campaign queue, its states, resume and budget
+- Behaviours: `research.ops.campaign.queue-of-tasks`, `research.ops.campaign.resumes-after-quit`, `research.ops.campaign.budget-and-cloud-cap`
+- Tests: test_campaign_queue_order_and_states.py, test_campaign_resumes_after_restart.py, test_campaign_cloud_cap_holds.py
+- Depends on: 4.1
+- Size: L
+
+#### Step 5.2 — The campaign's CLI and MCP route
+- Behaviours: `research.ops.campaign.agents-drive-it-by-mcp`
+- Tests: test_campaign_cli_and_mcp_one_route.py
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — The language-matrix campaign, scoring, screenshots and the report
+- Behaviours: `research.ops.campaign.score-says-its-evidence`, `research.ops.campaign.screenshots-follow-licence`, `research.ops.campaign.report-and-draft-issues`
+- Tests: test_campaign_unchecked_agreement_is_labelled.py, test_campaign_no_screenshot_where_licence_forbids.py, test_campaign_findings_report_and_redacted_drafts.py
+- Depends on: 5.1, 5.2
+- Size: L
+
+#### Step 5.4 — A researcher's campaign over their own sources
+- Behaviours: `research.ops.campaign.researcher-campaign`
+- Tests: test_research_campaign_over_own_sources.py
+- Depends on: 5.1
 - Size: M
 
 ## Risks, and what contains each
