@@ -156,9 +156,11 @@ def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
             labelled = True
         url = gh("issue", "create", "--milestone", MILESTONE, "--title", _title(r), "--body", _body(r, run), "--label", LABEL).strip()
         new.append(int(url.rstrip("/").rsplit("/", 1)[-1]))
+    own = closure.owning() if open_by_key else {}  # plan.close.not-done-needs-no-open-bullet, read once per pass
     for key, issue in open_by_key.items():
         _, source, platform, _kind = key.split(":", 3)
-        if key not in live and (source, platform) in measured and (d := closure.decide(labels=[x["name"] for x in issue["labels"]], why="measured")).action == "close":
+        if key not in live and (source, platform) in measured and (d := closure.decide(labels=[x["name"] for x in issue["labels"]], why="measured",
+                                                                                       behaviours=own.get(issue["number"], []))).action == "close":
             gh(*closure.close_argv(issue["number"], d, comment=f"This kind reached zero in run {run}."))  # #8414: a held (needs-your-test) issue stays
     return new
 

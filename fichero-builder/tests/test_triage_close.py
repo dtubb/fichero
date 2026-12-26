@@ -68,3 +68,15 @@ def test_an_approved_close_of_a_needs_your_test_issue_is_held(gh, capsys):
     calls = [json.loads(x) for x in log.read_text().splitlines()]
     assert not [c for c in calls if c[1] == "close"] and "held" in capsys.readouterr().out
     assert [r["what"] for r in journal.read() if r["event"] == "triage"] == ["held"]
+
+
+def test_a_close_of_an_issue_an_open_bullet_owns_is_held_and_names_the_bullet(gh, monkeypatch):
+    """plan.close.not-done-needs-no-open-bullet (#8622): `builder triage --close N --as duplicate` holds while an open bullet owns N."""
+    from fichero_builder import closure
+    monkeypatch.setattr(closure, "owning", lambda *a, **k: {6025: [("plan.x", "[GAP]")]})
+    g, log = gh
+    assert go(g, "--close", "6025", "--reason", "Duplicate of #6100", "--as", "duplicate", "--owner-approved") == 0
+    calls = [json.loads(x) for x in log.read_text().splitlines()]
+    assert not [c for c in calls if c[:2] == ["issue", "close"]], "held: no close call"
+    row = [r for r in journal.read() if r["event"] == "triage"][-1]
+    assert row["what"] == "held" and "plan.x" in row.get("held_by", "")
