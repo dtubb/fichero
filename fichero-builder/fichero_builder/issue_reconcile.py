@@ -334,7 +334,7 @@ def _already_said(number: int, left_lines: str) -> bool:
 
 
 def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_comments: bool = False, ref: str = "",
-               partly_only: bool = False) -> dict[str, int]:
+               partly_only: bool = False, acted: list | None = None) -> dict[str, int]:
     """Closes CLOSE-A/B with a comment; with `milestones` the KEEP milestone edits; with `keep_comments` the one KEEP comment."""
     counts = {"closed": 0, "kept-milestone": 0, "kept-commented": 0, "errors": 0}
     known: set[str] = set()
@@ -351,13 +351,18 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
                 continue
             c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=close_comment(r, landed, ref or landed))
             k = _run_gh(*closure.close_argv(r.number, d, extra=("-R", REPO)))
-            counts["closed" if c.returncode == 0 and k.returncode == 0 else "errors"] += 1
+            ok = c.returncode == 0 and k.returncode == 0
+            counts["closed" if ok else "errors"] += 1
+            if ok and acted is not None:
+                acted.append({"issue": r.number, "action": "closed"})
         elif r.cls == "KEEP":
             if keep_comments and not (partly_only and len(r.left) == len(r.spec_ids)):  # partly_only: a row with a done line
                 body = keep_comment(r, landed)
                 if not _already_said(r.number, "\n".join(f"- {x}" for x in r.left) or f"- {r.note}"):
                     c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=body)
                     counts["kept-commented" if c.returncode == 0 else "errors"] += 1
+                    if c.returncode == 0 and acted is not None:
+                        acted.append({"issue": r.number, "action": "commented"})
             if milestones and r.milestone:
                 if r.milestone not in known:
                     counts["errors"] += 1
@@ -405,15 +410,16 @@ def after_landing(numbers: list[int], ref: str, landed: str) -> list[dict]:
 
 
 def nightly(ref: str, tsv: str) -> dict:
-    """(b) every open issue: the dry-run TSV, a summary, and only CLOSE-A/B closed."""
+    """(b) every open issue: the dry-run TSV, a summary; CLOSE-A/B closed, a partly done KEEP given its one 'what is left' comment."""
     issues = open_issues()
     rows = reconcile(issues, ref)
     write_tsv(tsv, rows)
     counts: dict[str, int] = {}
     for r in rows:
         counts[r.cls] = counts.get(r.cls, 0) + 1
-    applied = apply_rows([r for r in rows if r.cls in ("CLOSE-A", "CLOSE-B")], milestones=False, ref=ref)
-    return {"ref": ref, "open": len(issues), **counts, **applied}
+    acted: list[dict] = []  # #8622: each close and each comment, for the one journal row the queue writes
+    applied = apply_rows([r for r in rows if r.cls in ("CLOSE-A", "CLOSE-B", "KEEP")], milestones=False, keep_comments=True, partly_only=True, ref=ref, acted=acted)
+    return {"ref": ref, "open": len(issues), **counts, **applied, "actions": acted}
 
 
 # ---- link audit (report only; the safe milestone moves are applied by --link-apply) -----------

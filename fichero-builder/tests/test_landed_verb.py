@@ -1063,3 +1063,22 @@ def test_the_landing_route_closes_a_step_issue_no_commit_cites_when_a_trailer_fi
                      "--state", str(world.tmp / "s"), "--push"]) == 0
     assert any(x.startswith("issue close 9 ") for x in world.gh_log.read_text().splitlines())
     assert any(r["step"] == "issues" and "#9 closed" in r.get("detail", "") for r in rows())
+
+
+def test_a_spec_status_flip_without_a_behaviour_trailer_is_found(tmp_path, monkeypatch):
+    """#8622 (4): a commit that turns a bullet's open tag into [OK]/[BUILT] must carry `Behaviour: <id>` for it; a flip it names, a flip
+    in another direction and an edit that keeps the tag are fine."""
+    for k, v in {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}.items():
+        monkeypatch.setenv(k, v)
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "h" / "x.md"
+    spec.parent.mkdir(parents=True)
+    _g(tmp_path, "init", "-q", "-b", "main")
+    spec.write_text("- `x.one` [GAP] (#1) — a\n- `x.two` [PARTIAL] (#2) — b\n- `x.three` [OK] (#3) — c\n")
+    _g(tmp_path, "add", "."), _g(tmp_path, "commit", "-qm", "base")
+    base = _g(tmp_path, "rev-parse", "HEAD")
+    spec.write_text("- `x.one` [OK] (#1) — a\n- `x.two` [PARTIAL] (#2) — b, more\n- `x.three` [OK] (#3) — c\n")
+    _g(tmp_path, "commit", "-qam", "docs: flip x.one")
+    spec.write_text("- `x.one` [OK] (#1) — a\n- `x.two` **[BUILT]** (#2) — b, more\n- `x.three` [GAP] (#3) — c\n")
+    _g(tmp_path, "commit", "-qam", "docs: flip x.two\n\nBehaviour: x.two")
+    got = landed.untrailed_spec_flips(tmp_path, landed.commits_of(tmp_path, base, "HEAD"))
+    assert got == [(_g(tmp_path, "rev-parse", "HEAD~1")[:7], "x.one")]
