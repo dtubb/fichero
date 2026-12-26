@@ -241,7 +241,7 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
     # already holds origin/<branch> is taken as it is, merge commit and all (a train merges it, a landing is its fast-forward)
     cmd = (f"{g} -C {wt} fetch -q origin && {{ {g} -C {wt} merge-base --is-ancestor origin/{q(branch)} HEAD && echo {ON_BASE} || "
            f"{g} -C {wt} rebase -q --autostash origin/{q(branch)}; }}")
-    if time.time() < _NET_DOWN["until"]:
+    if raises and time.time() < _NET_DOWN["until"]:  # only the queue's tick waits out the pause; a check chain's own rebase really tries the network
         return _net_down(f"the last rebase met a network error; the next try is in {int(_NET_DOWN['until'] - time.time())} s", raises)
     r = as_worker(a, cmd)
     if r.returncode and NETWORK_BLIP.search(r.stderr or r.stdout or ""):  # manager 2026-11-08: a GitHub blip is not a conflict; once more

@@ -1319,9 +1319,12 @@ def test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_wit
     why = work.do_rebase(scratch.a, "integration")
     assert why.startswith(work.NETWORK_DOWN) and "conflict" not in why and work.REBASE_CONFLICT not in why
     assert len(calls) == 2 and sleeps == [work.NETWORK_RETRY_S], "one retry, the one short sleep"
-    assert work.do_rebase(scratch.a, "integration").startswith(work.NETWORK_DOWN) and len(calls) == 2 and sleeps == [work.NETWORK_RETRY_S], "inside the pause: nothing runs, nothing sleeps"
     with pytest.raises(RuntimeError, match=work.NETWORK_DOWN):
         work.do_rebase(scratch.a, "integration", raises=True)
-    now[0] += 61
-    assert work.do_rebase(scratch.a, "integration").startswith(work.NETWORK_DOWN) and len(calls) == 4, "after the pause it tries again"
-    assert work._NET_DOWN["until"] - now[0] == 120, "and the pause doubled"
+    assert len(calls) == 2 and sleeps == [work.NETWORK_RETRY_S], "the tick inside the pause: nothing runs, nothing sleeps"
+    assert work.do_rebase(scratch.a, "integration").startswith(work.NETWORK_DOWN) and len(calls) == 4, "a check chain's rebase inside the pause really tries the network"
+    now[0] += 200
+    with pytest.raises(RuntimeError, match=work.NETWORK_DOWN):
+        work.do_rebase(scratch.a, "integration", raises=True)
+    assert len(calls) == 6, "after the pause the tick tries again"
+    assert work._NET_DOWN["until"] - now[0] == 240, "and the pause doubled"
