@@ -94,3 +94,47 @@ def test_a_missing_or_tagged_suite_or_an_existing_destination_is_refused(repo):
 
 def test_a_file_outside_models_and_services_is_refused(repo):
     assert "not a Swift file under" in _run(repo, CALLER).stdout
+
+
+BARE = """import Foundation
+
+nonisolated enum Thing {
+    struct Box: Equatable {
+        let index: Int
+        var names: [String] = []
+        let label = "x"
+        var open: Bool { index > 0 }
+    }
+
+    static let limit = 3
+    @MainActor static var count = 0
+
+    static func make(_ box: Box,
+                     twice: Bool) -> Int {
+        var local = 0
+        local += 1
+        return local
+    }
+}
+"""
+
+
+def test_promote_adds_public_and_the_memberwise_init_and_the_result_passes_the_move_check(repo):
+    _put(repo, SRC, BARE)
+    assert _run(repo, SRC, check=True).returncode == 1
+    done = subprocess.run([sys.executable, str(_SCRIPT), "--root", str(repo), "--promote", SRC], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stdout + done.stderr
+    out = (repo / SRC).read_text()
+    assert "public nonisolated enum Thing {" in out
+    assert "public struct Box: Equatable {" in out
+    assert "        public init(index: Int, names: [String] = []) {\n            self.index = index\n            self.names = names\n        }\n" in out
+    assert "public var open: Bool" in out and "public static let limit = 3" in out
+    assert "@MainActor public static var count = 0" in out
+    assert "public static func make(_ box: Box,\n                            twice: Bool) -> Int {\n        var local = 0" in out  # a body's locals stay as they are
+    assert _run(repo, SRC, check=True).returncode == 0, _run(repo, SRC, check=True).stdout
+
+
+def test_a_tag_declared_in_the_package_tests_lets_the_suite_move(repo):
+    (repo / TEST).write_text(SUITE + "@Test(.tags(.paleography)) func f() {}\n")
+    _put(repo, "fichero/fichero-core/Tests/FicheroCoreTests/CoreTestTags.swift", "import Testing\nextension Tag {\n    @Tag static var paleography: Self\n}\n")
+    assert _run(repo, SRC, check=True).returncode == 0
