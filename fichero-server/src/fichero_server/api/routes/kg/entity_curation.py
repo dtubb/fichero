@@ -35,6 +35,7 @@ from fichero_server.models.knowledge import (
 )
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
+from fichero_server.workflows.tools._entity_run_index import save_indexed
 
 if TYPE_CHECKING:
     from fichero_server.knowledge.dedupe import EntityMergeGroup
@@ -449,7 +450,7 @@ def merge_entities_impl(
 
         if changed:
             claim.updated_at = now
-            db.save(claim)
+            save_indexed(db, claim)
             repointed_claim_ids.append(claim.id)
 
     alias_changes["claim_field_repoints"] = claim_field_repoints
@@ -459,9 +460,7 @@ def merge_entities_impl(
     record = _record(
         EntityMergeOperationType.merge, [e.id for e in absorbed], absorber.id, alias_changes, actor, now
     )
-    for ent in absorbed:
-        db.save(ent)
-    db.save(absorber)
+    save_indexed(db, *absorbed, absorber)  # a merge inside a run (merge_dedup_only) updates the run's index (#8220)
 
     return record, [absorber.id, *sorted(absorbed_ids)], repointed_claim_ids
 
@@ -506,7 +505,7 @@ def batch_set_entity_curation_state_impl(
             continue
         entity.curation_state = request.curation_state
         entity.updated_at = now
-        db.save(entity)
+        save_indexed(db, entity)
         updated_ids.append(entity.id)
 
     return BatchEntityCurationResponse(updated=len(updated_ids), entity_ids=updated_ids)
@@ -587,12 +586,12 @@ def split_entity_impl(
             )
         sp.merged_into_id = None
         sp.updated_at = now
-        db.save(sp)
+        save_indexed(db, sp)
         split_ids.append(sp.id)
         alias_changes["moved_to"][sp.id] = []
 
     record = _record(EntityMergeOperationType.split, split_ids, primary.id, alias_changes, actor, now)
-    db.save(primary)
+    save_indexed(db, primary)
     return record
 
 
@@ -687,7 +686,7 @@ def undo_entity_operation_impl(
                 )
             ent.merged_into_id = None
             ent.updated_at = now
-            db.save(ent)
+            save_indexed(db, ent)
             for alias, target in alias_changes.get("moved_to", {}).items():
                 if target == absorber.id and alias in ent.aliases:
                     restored.append(alias)
@@ -695,7 +694,7 @@ def undo_entity_operation_impl(
         absorber.drop_names(absorbed_aliases)
         absorber.aliases = [a for a in absorber.aliases if a not in absorbed_aliases]
         absorber.updated_at = now
-        db.save(absorber)
+        save_indexed(db, absorber)
 
         # #4859: restore EXACTLY the (claim, field) pairs this merge
         # repointed — never `entity_ids` (there is no restoration for that
@@ -733,7 +732,7 @@ def undo_entity_operation_impl(
                 continue
             setattr(claim, field, record["old_entity_id"])
             claim.updated_at = now
-            db.save(claim)
+            save_indexed(db, claim)
             restored_claim_fields.append({"claim_id": claim.id, "field": field})
 
         undo = _record(
@@ -765,7 +764,7 @@ def undo_entity_operation_impl(
                                            if row.get("text") not in have)]
         primary.aliases = sorted(set(primary.aliases) | set(moved))
         primary.updated_at = now
-        db.save(primary)
+        save_indexed(db, primary)
         undo = _record(
             EntityMergeOperationType.undo_split,
             source_entity_ids,
