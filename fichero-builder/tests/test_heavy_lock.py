@@ -716,7 +716,7 @@ def test_the_pytest_run_row_names_the_proposed_the_actual_the_refused_and_the_lo
         ssh.append(rem)
         if rem.startswith("m4"):
             check_tool._DEAD[rem] = time.time()  # the real timeout marks the runner down
-        return None if rem.startswith("m4") else {"ok": True, "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 5, "lock_wait_s": 12.0}
+        return None if rem.startswith("m4") else {"ok": True, "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 5, "lock_wait_s": 12.0, "remote": True, "runner": rem}
     monkeypatch.setattr(check_tool, "_remote_run", fake_remote_run)
     res = check_tool._run("pytest", ["pytest", "x"], ".", 60, cfg, remote=True)
     assert ssh == ["m4:~/g", "imac:~/g"], ssh
