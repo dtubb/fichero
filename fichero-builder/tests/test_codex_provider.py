@@ -203,7 +203,9 @@ def test_an_antigravity_review_runs_in_a_read_only_copy_without_git_not_in_the_r
     assert not Path((tmp_path / "agy-cwd").read_text().strip()).exists()  # the copy is gone after the run
 
 
-def test_the_read_only_copy_is_made_fresh_each_call_keeps_symlinks_as_links_and_is_removed_by_drop_copy(tmp_path, monkeypatch):
+def test_the_read_only_copy_is_made_once_per_tree_and_keeps_symlinks_as_links(tmp_path, monkeypatch):
+    """Kept under its landed name. Once per tree now means once per review, by the caller (spec, codex-provider bullet): read_only_copy keeps no
+    cache, so each call is its own copy, `test_a_review_in_several_groups_makes_one_copy_for_all_of_them_and_removes_it` holds the once."""
     tree = tmp_path / "t"
     tree.mkdir()
     (tree / "a.py").write_text("x\n")
