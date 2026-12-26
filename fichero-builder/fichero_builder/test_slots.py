@@ -33,13 +33,16 @@ def _holders(dfd: int, n: int) -> str:
 
 
 def _open_file(dfd: int, name: str, d) -> int:
-    fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o660, dir_fd=dfd)
+    try:
+        fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644, dir_fd=dfd)
+    except PermissionError:  # the other user's file: flock needs no write access, only the holder note is lost
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=dfd)
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:  # a planted hard link would let the fchmod/ftruncate below hit another user's file
         os.close(fd)
         raise OSError(f"{name} in {d} is not a regular file with one link")
     with contextlib.suppress(OSError):
-        os.fchmod(fd, 0o660)  # the owner's and the jail user's runs share the file through the workroot's group
+        os.fchmod(fd, 0o644)  # the jail user locks it read-only; flock needs no write access
     return fd
 
 
@@ -60,7 +63,7 @@ def _open_dir(d: Path) -> int:
     d.mkdir(parents=True, exist_ok=True)
     dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
     if os.fstat(dfd).st_uid == os.getuid():
-        os.fchmod(dfd, 0o1770)  # sticky, group-shared: the jail user cannot remove or rename the owner's slot files
+        os.fchmod(dfd, 0o755)  # the jail user opens the owner's slot files but cannot create, remove or rename any
     return dfd
 
 
@@ -86,14 +89,16 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
                 except BlockingIOError:
                     os.close(fd)
                     continue
-                os.ftruncate(fd, 0)
-                os.pwrite(fd, f"{os.getpid()} {what}".encode(), 0)
+                with contextlib.suppress(OSError):  # a read-only handle (the jail user's) holds the lock without the note
+                    os.ftruncate(fd, 0)
+                    os.pwrite(fd, f"{os.getpid()} {what}".encode(), 0)
                 if not first:
                     say(f"test slot {i} taken after {int(clock() - t0)} s")
                 try:
                     yield i
                 finally:
-                    os.ftruncate(fd, 0)
+                    with contextlib.suppress(OSError):
+                        os.ftruncate(fd, 0)
                     os.close(fd)  # closing releases the flock
                 return
             if first or clock() - last >= WAIT_SAY_S:
@@ -183,6 +188,13 @@ def install_wrapper(workroot: str, n: int) -> str:
         print(f"test slots: {b} is not a directory of this user's: no pytest wrapper, the test run takes no slot", file=sys.stderr)
         _installed.add((workroot, n))  # said once
         return ""
+    dfd = _open_dir(Path(workroot) / ".test-slots")  # made here, by the owner, so the jail user only ever opens existing files
+    try:
+        for name in (SWIFT_GATE, *(f"slot-{i}" for i in range(1, n + 1))):
+            with contextlib.suppress(OSError):  # a planted file is refused when a slot is taken
+                os.close(_open_file(dfd, name, workroot))
+    finally:
+        os.close(dfd)
     script = ("#!/bin/sh\n"
               'd=$(cd "$(dirname "$0")" && pwd)\n'
               'rest=$(printf %s "$PATH" | tr ":" "\\n" | grep -vxF "$d" | paste -sd: -)\n'
