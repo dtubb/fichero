@@ -48,7 +48,10 @@ def _open_file(dfd: int, name: str, d) -> int:
 
 def _swift_launching(dfd: int, d) -> bool:
     """#8262 xdist-small: true while a Swift test host launches on this Mac (`swift_launch` holds the gate file exclusively)."""
-    fd = _open_file(dfd, SWIFT_GATE, d)
+    try:
+        fd = _open_file(dfd, SWIFT_GATE, d)
+    except FileNotFoundError:  # a gate this user cannot create: nobody has made it, so no Swift run holds it
+        return False
     try:
         fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
         return False
@@ -82,8 +85,13 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
                     first, last = False, clock()
                 sleep(POLL_S)
                 continue
+            absent = 0
             for i in range(1, n + 1):
-                fd = _open_file(dfd, f"slot-{i}", d)
+                try:
+                    fd = _open_file(dfd, f"slot-{i}", d)
+                except FileNotFoundError:  # the owner made fewer slots than asked and this user cannot create one
+                    absent += 1
+                    continue
                 try:
                     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 except BlockingIOError:
@@ -100,6 +108,10 @@ def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda
                     with contextlib.suppress(OSError):
                         os.ftruncate(fd, 0)
                     os.close(fd)  # closing releases the flock
+                return
+            if absent == n:  # no slot file exists and none can be made: run without the semaphore, saying so
+                say(f"no test slot files in {d} and none can be created by this user: running without a slot")
+                yield 0
                 return
             if first or clock() - last >= WAIT_SAY_S:
                 say(f"waiting for a test slot ({n} in all, held by {_holders(dfd, n)}); {int(clock() - t0)} s so far")

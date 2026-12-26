@@ -164,3 +164,38 @@ def test_a_swift_gate_held_elsewhere_or_planted_as_a_link_never_fails_the_run(tm
     with test_slots.swift_launch(j):
         ran = "again"
     assert ran == "again"
+
+
+def test_install_wrapper_makes_the_slots_dir_gate_and_slot_files_as_the_owner(tmp_path):
+    test_slots.install_wrapper(str(tmp_path), 3)
+    d = tmp_path / ".test-slots"
+    assert stat.S_IMODE(d.stat().st_mode) == 0o755
+    assert sorted(p.name for p in d.iterdir()) == ["slot-1", "slot-2", "slot-3", test_slots.SWIFT_GATE]
+    assert all(stat.S_IMODE(p.stat().st_mode) == 0o644 for p in d.iterdir())
+
+
+def test_a_slot_file_the_caller_cannot_write_is_still_locked_and_yields(tmp_path):
+    d = tmp_path / ".test-slots"
+    test_slots.install_wrapper(str(tmp_path), 1)
+    (d / "slot-1").chmod(0o444)
+    if os.access(d / "slot-1", os.W_OK):
+        pytest.skip("running as a user that ignores file modes")
+    with test_slots.slot(d, 1, "ro") as i:
+        assert i == 1
+        with pytest.raises(OSError):  # held: a second taker would wait
+            fd = os.open(d / "slot-1", os.O_RDONLY)
+            try:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+
+
+def test_slot_files_this_user_cannot_create_run_without_a_slot_and_say_so(tmp_path, monkeypatch):
+    def missing(dfd, name, d):  # the jail user in the owner's 755 dir: create is refused, the read-only open finds nothing
+        raise FileNotFoundError(name)
+    monkeypatch.setattr(test_slots, "_open_file", missing)
+    said = []
+    with test_slots.slot(tmp_path / ".test-slots", 2, "x", say=said.append) as i:
+        assert i == 0
+    assert said and "running without a slot" in said[0]
