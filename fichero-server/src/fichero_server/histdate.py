@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from convertdate import french_republican, hebrew, islamic, julian
+from fichero_server import calendars
 from jdcal import gcal2jd, jd2gcal
 
 # ---------------------------------------------------------------------------
@@ -84,19 +84,19 @@ def days_in_month(year: int, month: int, *, julian_calendar: bool = False) -> in
 
 
 def julian_to_jdn(year: int, month: int, day: int) -> int:
-    return int(julian.to_jd(year, month, day) + 0.5)
+    return calendars.to_jdn("julian", year, month, day)
 
 
 def french_republican_to_jdn(an: int, month: int, day: int) -> int:
-    return int(french_republican.to_jd(an, month, day) + 0.5)
+    return calendars.to_jdn("french_republican", an, month, day)
 
 
 def hebrew_to_jdn(year: int, month: int, day: int) -> int:
-    return int(hebrew.to_jd(year, month, day) + 0.5)
+    return calendars.to_jdn("hebrew", year, month, day)
 
 
 def islamic_to_jdn(year: int, month: int, day: int) -> int:
-    return int(islamic.to_jd(year, month, day) + 0.5)
+    return calendars.to_jdn("islamic", year, month, day)
 
 
 # THE document_date ordering (#3322): defined once, used by Database.search's
