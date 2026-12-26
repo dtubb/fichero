@@ -27,7 +27,6 @@ from pathlib import Path
 import duckdb
 from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers, rebuild_secondary_indexes
 from pydantic import BaseModel
-from fichero_server.db import app_backup
 from fichero_server.db.storage import settings
 from fichero_server.security import mcp_secrets
 from fichero_server.models import (
@@ -188,6 +187,7 @@ class AppDatabase:
         Args:
             path: Path to app database file. Defaults to ~/Library/Application Support/com.fichero.fichero/app.duckdb
         """
+        from fichero_server.db import app_backup  # lazy: off the app import (#8119)
         if path is None:
             path = settings.app_db_path
         else:

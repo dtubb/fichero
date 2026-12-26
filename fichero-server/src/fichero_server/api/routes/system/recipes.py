@@ -44,7 +44,6 @@ from fichero_server.recipes.cloud_cap import (
     only_if_set,
 )
 from fichero_server.recipes.assemble import PURPOSE_PARENT, PURPOSE_STEPS, PURPOSES, READING_JOBS, Answers, assemble
-from fichero_server.recipes.names import with_aliases
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, SkippedStep
 from fichero_server.api.routes.system.recipe_start_models import (
     TryCost,
@@ -1929,6 +1928,7 @@ def _worth(c: "ModelCandidate") -> bool:
 
 def _fits_project(c: "ModelCandidate", languages: frozenset[str]) -> bool:
     """A card the rules rank for the project, made for its period (or stating none), and naming one of its languages."""
+    from fichero_server.recipes.names import with_aliases  # lazy: off the app import (#8119)
     return (bool(languages) and c.rule_rank is not None and not c.other_period and c.in_recipe_rules
             and c.languages is not None and bool(set(c.languages) & with_aliases(languages)))
 
@@ -1953,6 +1953,7 @@ def for_the_project(cards: list[Any], job: str, a: Any, material: str, chosen_id
     """The cards for the project: none refused for its script or language (`_OFF_PROJECT`), and none whose card names
     languages that share none with the project's (the rules do not refuse a reader for its language, so a German reader
     was listed for Spanish pages). A card naming no language stays. The step's own card always stays."""
+    from fichero_server.recipes.names import with_aliases  # lazy: off the app import (#8119)
     from fichero_server.recipes.assemble import _refusal
 
     def fits(c: Any) -> bool:
