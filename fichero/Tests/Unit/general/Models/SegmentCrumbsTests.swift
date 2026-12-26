@@ -27,6 +27,14 @@ struct SegmentCrumbsTests {
         #expect(SegmentCrumbs.trail(selected: ["r1"], in: page).map(\.title) == ["Region 1"])
     }
 
+    @Test("with the page's name, the region names its page: \"Region 1 of 002.jpg\"; the page head reads \"Page 002.jpg\" (#8402)")
+    func namedByPage() {
+        #expect(SegmentCrumbs.trail(selected: ["r1"], in: page, pageName: "002.jpg").map(\.title) == ["Region 1 of 002.jpg"])
+        #expect(SegmentCrumbs.trail(selected: ["l2"], in: page, pageName: "002.jpg").map(\.title) == ["Region 2 of 002.jpg", "Line 2"])
+        #expect(SegmentCrumbs.pageTitle("002.jpg") == "Page 002.jpg")
+        #expect(SegmentCrumbs.pageTitle(nil) == "Page")
+    }
+
     @Test("several share their path and then say how many, by kind")
     func several() {
         #expect(SegmentCrumbs.trail(selected: ["l1", "l3"], in: page).map(\.title) == ["Region 2", "2 lines"])

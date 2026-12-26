@@ -18,6 +18,7 @@ struct SegmentInspectorView: View {
     @Environment(ActionStore.self) private var actionStore: ActionStore?
     @Environment(WindowSteps.self) private var windowSteps: WindowSteps?
     @Environment(WindowState.self) private var windowState: WindowState?
+    @Environment(DocumentStore.self) private var documentStore: DocumentStore?
     @State private var level: Level = .selection
     @State private var text: InspectorText?
     /// The form the engine words for the inspected segment, or for the whole selection (`GET /api/segments/inspect`).
@@ -364,12 +365,25 @@ extension SegmentInspectorView {
 // MARK: - The path head
 
 extension SegmentInspectorView {
+    /// The page's own name, as the library lists it ("002.jpg"); nil while the document store has not loaded it.
+    private var pageName: String? {
+        documentStore?.currentDocuments.first { $0.id == documentId }?.name
+    }
+
+    /// The chain from the page's top region down to the inspected segment, each named for the page it is on (#8402).
+    private var headTrail: [SegmentCrumbs.Crumb] {
+        inspected.map { SegmentCrumbs.trail(selected: [$0], in: segments, pageName: pageName) } ?? []
+    }
+
     private var pathHead: some View {
         HStack(spacing: 4) {
-            crumb("Page", selected: inspected == nil) { level = .page }
-            ForEach(path?.crumbs ?? []) { crumb in
-                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
-                self.crumb(crumb.label, selected: inspected == crumb.segmentId) { level = .segment(crumb.segmentId) }
+            // The page names itself ("Page 002.jpg") and a region names its page ("Region 1 of 002.jpg") (#8402).
+            crumb(SegmentCrumbs.pageTitle(pageName), selected: inspected == nil) { level = .page }
+            ForEach(Array(headTrail.enumerated()), id: \.offset) { _, crumb in
+                if let id = crumb.segmentId {
+                    Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
+                    self.crumb(crumb.title, selected: inspected == id) { level = .segment(id) }
+                }
             }
             Spacer(minLength: 0)
             addMenu
