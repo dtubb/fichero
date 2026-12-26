@@ -168,13 +168,16 @@ class AsyncDuckDBCheckpointer(BaseCheckpointSaver):
     def shared_for(cls, db_path: str | Path) -> "AsyncDuckDBCheckpointer":
         """The library's one checkpointer, made on first use. A shared one whose connection has closed is replaced.
 
-        Every access to a checkpointer is already serialised on its own lock, so one instance serves all requests."""
+        Every access to a checkpointer is already serialised on its own lock, so one instance serves all requests.
+        It is the default-options checkpointer (`keep_last_only=False`, tables set up); a caller needing other options uses
+        `from_db_path`. A closed one leaves the cache on `close`/`__exit__`."""
         key = str(Path(db_path).expanduser())
         with _SHARED_LOCK:
             existing = _SHARED.get(key)
             if existing is not None:
                 try:
-                    existing.conn.execute("SELECT 1")
+                    with existing._lock:  # the probe waits for a request mid-transaction, as every other use of the connection does
+                        existing.conn.execute("SELECT 1")
                     return existing
                 except duckdb.Error:  # the connection is closed or broken: make a new one below
                     pass
@@ -634,6 +637,14 @@ class AsyncDuckDBCheckpointer(BaseCheckpointSaver):
     def __exit__(self, *args):
         with self._lock:
             self.conn.close()
+        self._forget()
+
+    def _forget(self) -> None:
+        """A closed checkpointer leaves the shared cache, so it holds no entry for a library nobody uses."""
+        with _SHARED_LOCK:
+            for key, value in list(_SHARED.items()):
+                if value is self:
+                    del _SHARED[key]
 
     async def __aenter__(self):
         return self
@@ -642,6 +653,7 @@ class AsyncDuckDBCheckpointer(BaseCheckpointSaver):
         def _close() -> None:
             with self._lock:
                 self.conn.close()
+            self._forget()
 
         await asyncio.to_thread(_close)
 
