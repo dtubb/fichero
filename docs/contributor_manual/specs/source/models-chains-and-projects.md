@@ -3155,7 +3155,7 @@ Profiles (the defaults section of a recipe)
   dedupe alike (copy is how the file is stored); a deliberate second page is Duplicate, or the same file imported into
   another folder. *Tests:*
   `fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py` (`test_unchanged_material_imported_again_is_not_read_again`, `test_a_deliberate_second_page_is_duplicate_or_another_folder`).
-- `source.recipe.redo-replaces-the-steps-earlier-output` — **[GAP]** (#8485) a redo of a step supersedes (hides, never
+- `source.recipe.redo-replaces-the-steps-earlier-output` — **[OK]** (#8485; `curation_guard.supersede_earlier_runs`; `fichero-server/tests/unit/workflows/test_statements_redo_replaces_8485.py`) a redo of a step supersedes (hides, never
   deletes) that step's earlier statements on the pages it covers, those written before runs were recorded
   included (the origin names them: made by the step, no person's curation). A row a person made, confirmed, edited
   or rejected stays live; a second identical redo leaves the same rows.
