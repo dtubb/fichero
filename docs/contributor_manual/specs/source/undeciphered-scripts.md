@@ -435,7 +435,7 @@ Marks and identifications:
 Sign lists:
 - `decipher.list.several` — **[PARTIAL]** (#5330) a project holds several sign lists, its own and
   imported ones, each attributed.
-  **Built:** `SignList` records with their authority, listed by `GET /api/signs/lists` and read whole by `GET /api/signs/lists/{id}` (`tests/unit/api/test_sign_lists_5330.py`).
+  **Built:** `SignList` records with their authority, listed by `GET /api/signs/lists` and read whole by `GET /api/signs/lists/{list_id}` (`tests/unit/api/test_sign_lists_5330.py`).
 - `decipher.list.versioned` — **[GAP]** (#5330) a merge, split or renumbering makes a new version
   of a list, and earlier versions stay readable and citable.
 - `decipher.list.import` — **[PARTIAL]** (#5330) a published list imports from CSV, TEI `<charDecl>`,
