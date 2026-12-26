@@ -433,8 +433,8 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
 - `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
   perf on the check runner: it makes the corpus in a clean clone, runs the driver once (it discards a cold run, runs 3 warm ones and judges and records each figure's median), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
   (busy: no alert), `bench-refused` (not exactly one result line, or no readings source) or `bench-red`; only a result that is red against
-  the baseline sends one alert. Not built: the `[nightly]` table is off in harness.toml (a pinned file), and the one-line
-  `builder measure --machine m4` profile for the Air. Test: `fichero-builder/tests/test_nightly_bench.py`.
+  the baseline sends one alert. Not built: the `[nightly]` table is off in harness.toml (a pinned file), and and the Air profile is a person's
+  call, not the nightly's: `builder measure --lane <lane> --machine m4 --sha <sha> -- fichero-server/src/fichero_server/evaluation/engine_bench.py` (one `measure` row with the PERF-RESULT line). Test: `fichero-builder/tests/test_nightly_bench.py`.
 - `testbench.app.results-are-visible` — **[GAP]** (#8272, #8293) every bench row is written to the step-outcome ledger; the
   app's Recipes window measure view shows each step's quality and speed per language against baseline, and a model's row
   and reading card in the Models window show its bench score, corpus version and date. No second store.
