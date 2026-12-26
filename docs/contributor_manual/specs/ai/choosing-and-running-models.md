@@ -327,6 +327,12 @@ landed page: 0 duplicate calls on resume in the fault cases.
   challenger, compared on one held-out sample of at least 100 lines on 2 pages (reading) or 50 checked items (F1
   steps), drawn once and never trained on. Acceptance: a second challenger is refused while one is open; a sample of
   60 lines is "not measured".
+- `ai.choice.ab.exactly-two-readers` — **[OK]** (#8278) a comparison of two named readers runs those two and no other:
+  no reader is added to the selection, no print baseline, and no granularity trial. Acceptance: with six readers
+  eligible, a bake-off started with `exact` and two named readers runs exactly those two; `exact` with none, one or
+  three named is refused in words. Built: `exact` on `POST /api/recipes/project/bakeoffs` (`recipes/bakeoff.py`
+  `candidates` and `start`); tested by
+  `fichero-server/tests/unit/recipes/test_bakeoff_exact_two_8278.py`.
 - `ai.choice.ab.replay-costs-nothing` — **[GAP]** (#8278, #8272) when both sides hold recorded answers for every item
   the comparison makes no provider call and opens no connection. Acceptance: a comparison over recorded answers runs
   with the network refused and books $0; one missing answer fails naming the item.
