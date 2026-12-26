@@ -11,7 +11,6 @@ import os
 import subprocess
 import sys
 
-import pytest
 
 # Hidden groups whose helpers a route the release tier exposes imports at module level. They load with that route;
 # moving the helper out of the route module is what removes a name from this table.
