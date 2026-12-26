@@ -123,6 +123,22 @@ struct SegmentDrawLevelTests {
         ).canChangeKind)
     }
 
+    @Test("Change Kind on regions offers the region types the page has; a line or a mixed selection offers none (#8402)")
+    func regionTypeOffers() {
+        let types = [
+            RegionTypeChoice(label: "text block", zone: nil, subtype: nil, onPage: true),
+            RegionTypeChoice(label: "marginalia", zone: nil, subtype: nil, onPage: false),
+        ]
+        let region = segment("r", kind: "region", rect: [0, 0, 1, 1])
+        let other = segment("r2", kind: "region", rect: [0, 0, 1, 1])
+        let line = segment("l", kind: "line", rect: [0, 0, 1, 0.1])
+        #expect(SegmentShapes.regionTypeChoices(for: [region], types: types).map(\.label) == ["text block", "marginalia"])
+        #expect(SegmentShapes.regionTypeChoices(for: [region, other], types: types).count == 2)
+        #expect(SegmentShapes.regionTypeChoices(for: [line], types: types).isEmpty)
+        #expect(SegmentShapes.regionTypeChoices(for: [region, line], types: types).isEmpty)
+        #expect(SegmentShapes.regionTypeChoices(for: [], types: types).isEmpty)
+    }
+
     @Test("the parent line of a line made a word is the other line holding most of it, never itself")
     func wordParent() {
         let outer = segment("outer", kind: "line", rect: [0.1, 0.1, 0.8, 0.1])
