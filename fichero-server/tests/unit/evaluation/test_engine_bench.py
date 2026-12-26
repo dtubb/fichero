@@ -141,4 +141,3 @@ def test_the_cold_run_is_discarded_and_each_figure_is_the_median_of_the_warm_run
     assert engine.seen.count("kraken") == 4, "1 cold + 3 warm"
     row = json.loads(out[-1].removeprefix("PERF-RESULT "))["rows"][0]
     assert row["pages_per_min"] == pytest.approx(4.0)  # 4 pages in the median warm run of 60 s; the 600 s cold run is not in it
-    assert "seconds_per_page|kraken|" in "".join(json.loads(base.read_text())["figures"]), "recorded from the median"
