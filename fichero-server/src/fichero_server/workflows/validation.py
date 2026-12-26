@@ -295,9 +295,9 @@ def _node_model_profile_ref(node: NodeDef) -> str:
         return str(ref)
 
     provider, _model = _node_provider_model(node)
-    from fichero_server.llm import extract_model_profile_reference
+    from fichero_server.workflows.model_record import profile_reference
 
-    return extract_model_profile_reference(provider) or ""
+    return profile_reference(provider) or ""
 
 
 def _require_provider_credentials(provider: str) -> None:

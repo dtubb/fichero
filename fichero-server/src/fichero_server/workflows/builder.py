@@ -294,16 +294,14 @@ def _resolve_node_llm_config_inner(
         or node_def.config.get("model_profile")
     )
     if not profile_ref:
-        from fichero_server.llm import extract_model_profile_reference
+        from fichero_server.workflows.model_record import profile_reference
 
-        profile_ref = extract_model_profile_reference(node_provider)
+        profile_ref = profile_reference(node_provider)
     if profile_ref:
-        from fichero_server.llm import resolve_model_profile_for_capability
+        from fichero_server.workflows.model_record import resolve_profile_reference
 
-        return resolve_model_profile_for_capability(
-            str(profile_ref),
-            base_config=workflow_llm_config,
-            required_capability=required_capability,
+        return resolve_profile_reference(
+            profile_ref, base_config=workflow_llm_config, required_capability=required_capability,
         )
 
     if node_provider or node_model:
