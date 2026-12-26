@@ -453,47 +453,8 @@ struct FicheroApp: App {
         .defaultLaunchBehavior(Self.mainWindowLaunch)
         .restorationBehavior(Self.mainWindowRestoration)
         .commands {
-            #if os(macOS)
-            // Replace the default About item with one that opens the custom
-            // About window (#2557).
-            // The app menu in Apple's order (Daniel, 2026-10-11, reviewed against iTerm): About and Check for Updates,
-            // then Settings… with Set Up Fichero… beside it, Services and Hide, the one-time installers above Quit.
-            // Reference windows (Language Coverage, Feature Tiers) live in Help (ViewMenuPaneSections).
-            CommandGroup(replacing: .appInfo) {
-                AboutWindowMenuButton()
-                // Sparkle auto-update is the DMG/Developer-ID channel only. The Mac App Store forbids Sparkle's
-                // helpers and does its own updates, so the MAS build (APP_STORE, no Sparkle) hides this (#3340).
-                #if !APP_STORE
-                Button("Check for Updates…") {
-                    SparkleUpdater.shared.checkForUpdates()
-                }
-                #endif
-            }
-            #endif
-            CommandGroup(after: .appSettings) {
-                // The app's welcome, again: beside Settings, as File › Set Up New Project… is for a project.
-                SetUpFicheroButton(libraryManager: libraryManager)
-            }
-            CommandGroup(before: .appTermination) {
-                #if os(macOS)
-                // The BBEdit pattern (Daniel, 2026-08-27): install the fichero CLI and MCP launchers from the app.
-                // At the bottom, as iTerm keeps its installers: done once, out of the way.
-                Button("Install Command-Line & MCP Tools…") {
-                    openWindow(id: "install-tools")
-                }
-                #endif
-                // Log out of the multi-user session (#2021/#2022). Only shown when a session is active; clears the
-                // Keychain token and drops back to the login gate.
-                LogOutMenuButton(appState: appState)
-                Divider()
-            }
-
-            // The Models & Providers window has no commands of its own (a fourth `.newItem` replacement looped scenesDidChange).
-            // Its item sits in the singleton-windows section, directly under Activity's automatic item, with its own chord.
-            CommandGroup(after: .singleWindowList) {
-                ModelsWindowMenuButton()
-                RecipesWindowMenuButton()
-            }
+            // The app menu and the Window-menu items (#8515: one element, its own file).
+            AppAndWindowMenuCommands(libraryManager: libraryManager, appState: appState)
 
             // File menu - Database/Library management
             CommandGroup(replacing: .newItem) {
@@ -501,59 +462,8 @@ struct FicheroApp: App {
                     .environment(libraryManager)
             }
 
-            // Edit menu — ⌘Z drives the audited-action undo (#2015), replacing
-            // SwiftUI's view-local UndoManager items so there's exactly one Undo.
-            // ⌘⇧Z Redo added (menu audit 2026-09-17): this group previously
-            // supplied Undo only, so text editors had no way back once undone.
-            CommandGroup(replacing: .undoRedo) {
-                UndoLastActionButton()
-                RedoLastActionButton()
-            }
-
-            // Edit menu
-            // REPLACING, not after: `after: .pasteboard` left the system's own
-            // Select All in place, so the Edit menu showed TWO rows — ours with
-            // the shortcut and the system's disabled beneath it (Daniel, live
-            // 2026-08-23). One chord, one row, one owner. `.textEditing` is the
-            // group that carries Select All; the app has no menu-driven Find
-            // (its search surfaces own ⌘F themselves), so nothing else in the
-            // group is being displaced.
-            CommandGroup(replacing: .textEditing) {
-                // ⌘A, routed by focus (#4376). It disables itself whenever the
-                // app has no business claiming ⌘A — so the reader's WebKit
-                // surface still gets its own select-all through the responder
-                // chain.
-                SelectAllButton()
-
-                Divider()
-
-                FocusedRenameButton()
-
-                FocusedDeleteButton()
-                    .keyboardShortcut(.delete, modifiers: [.command])
-
-                // Exclude / Include, Bookmark…, Add to Workspace…: the context menus' own items (#5652).
-                FocusedItemOrganiseButtons()
-                // Proposed Document ▸ and Direction ▸: the Items list's own menus (#5652).
-                FocusedProposalAndDirectionMenus()
-
-                // The Trash's verbs (#5243): the same components the Trash pane's context menu shows.
-                FocusedPutBackButton()
-                FocusedEmptyTrashButton()
-
-                GroupItemsMenuSection()
-
-                // Edit › Segments ▸ (#6413; was Page › Segments).
-                SegmentsEditMenu()
-
-                Divider()
-
-                // Find section (CD 2026-09-16): ⌘F "Search" is the native library
-                // search field (`.searchable` owns ⌘F — no menu twin, so no second
-                // owner of the chord); ⌘⌥F "Find in Page" finds within the focused
-                // document. Two distinct finds, both here where macOS users expect them.
-                ShowFindBarButton()
-            }
+            // The Edit menu (#8515: one element, its own file).
+            EditMenuCommands()
 
             // View menu items
             CommandGroup(after: .toolbar) {
