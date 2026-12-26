@@ -87,7 +87,9 @@ def test_a_second_write_for_the_same_target_replaces_it_and_the_audit_keeps_the_
     got = client.get(f"/api/claims/{claim_id}").json()["translations"]
     by_target = {entry["target"]: entry for entry in got}
     assert sorted(by_target) == ["translation:en", "translation:fr"]
-    _same_record(by_target["translation:en"], corrected)
+    # corrected_by / corrected_at are the server's (test_a_client_sent_corrected_by_is_ignored).
+    _same_record(by_target["translation:en"], {k: v for k, v in corrected.items() if k not in ("corrected_by", "corrected_at")})
+    assert by_target["translation:en"]["corrected_by"] and by_target["translation:en"]["corrected_at"]
     _same_record(by_target["translation:fr"], other)
 
     audits = [
@@ -165,3 +167,21 @@ def test_a_merge_past_the_cap_is_refused():
 def test_a_null_translations_patch_is_refused(client):
     claim_id = _create(client)
     assert client.patch(f"/api/claims/{claim_id}", json={"translations": None}).status_code == 422
+
+
+def test_a_client_sent_corrected_by_is_ignored(client):
+    """`corrected_by` and `corrected_at` are the server's: a client names no one (#7162 review)."""
+    forged = {**RECORD, "state": "corrected", "corrected_by": "Someone Else", "corrected_at": "2001-01-01T00:00:00Z"}
+    claim_id = _create(client, translations=[forged, {**RECORD, "target": "modernised", "corrected_by": "X"}])
+
+    got = {t["target"]: t for t in client.get(f"/api/claims/{claim_id}").json()["translations"]}
+
+    assert got["translation:en"]["corrected_by"] not in (None, "Someone Else")
+    assert got["translation:en"]["corrected_at"] != "2001-01-01T00:00:00Z"
+    assert got["modernised"]["corrected_by"] is None
+
+    patched = client.patch(f"/api/claims/{claim_id}", json={"translations": [forged]})
+    assert patched.status_code == 200, patched.text
+    again = {t["target"]: t for t in patched.json()["translations"]}["translation:en"]
+    assert again["corrected_by"] != "Someone Else"
+    assert again["corrected_at"] != "2001-01-01T00:00:00Z"

@@ -87,3 +87,28 @@ def merge_translations(
     if len(merged) > MAX_TRANSLATIONS:
         raise ValueError(f"a statement holds at most {MAX_TRANSLATIONS} translations; this write makes {len(merged)}")
     return merged
+
+
+def stamp_corrections(
+    entries: list[StatementTranslation], actor: str, *, agent: bool
+) -> list[StatementTranslation]:
+    """The written entries with `corrected_by` and `corrected_at` set by the server.
+
+    A client-sent value is never kept: an entry in state `corrected` is attributed to the
+    authenticated actor (`agent:<actor>` when the write came through an agent surface), now; any other
+    entry carries neither."""
+    now = utc_now()
+    by = f"agent:{actor}" if agent else actor
+    return [
+        entry.model_copy(update={"corrected_by": by, "corrected_at": now})
+        if entry.state == "corrected"
+        else entry.model_copy(update={"corrected_by": None, "corrected_at": None})
+        for entry in entries
+    ]
+
+
+def stamp_request(request, actor: str, *, agent: bool):
+    """`request` (a claim create or patch) with the translations it sent stamped by `stamp_corrections`."""
+    if "translations" not in request.model_fields_set:
+        return request
+    return request.model_copy(update={"translations": stamp_corrections(request.translations, actor, agent=agent)})
