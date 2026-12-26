@@ -328,11 +328,8 @@ def close(gh: str, n: int, reason: str, as_: str, approved: bool, dry: bool) -> 
     labels = [] if dry else _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()  # #8414: rule (1) on the labels read now; --dry calls no gh
     own = closure.owning().get(n, [])  # plan.close.not-done-needs-no-open-bullet: an open owning bullet holds the close
     if (d := closure.decide(labels=labels, why=GH_REASON[as_], behaviours=own)).action != "close":
-        if open_ := ", ".join(b for b, tag in own if tag not in closure.DONE_TAGS):
-            journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip(), held_by=open_)
-            return f"#{n} held: the open bullet(s) {open_} own it; re-point their (#N) to the surviving issue first"
-        journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip())
-        return f"#{n} held: it is labelled {closure.HOLD_LABEL}, and only the owner's tick closes it"
+        journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip(), held_by=d.reason)
+        return f"#{n} held: {d.reason}"
     if not dry:
         _gh(gh, *closure.close_argv(n, d, reason=GH_REASON[as_], comment=body))
     journal.append("triage", what="close", dry=dry, issue=n, close_as=as_, reason=reason.strip())

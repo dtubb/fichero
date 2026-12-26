@@ -86,3 +86,16 @@ def test_a_duplicate_close_holds_while_an_open_bullet_owns_the_issue(monkeypatch
     monkeypatch.setattr(bulk_triage, "_gh", lambda gh, root, *a: "")
     d = bulk_triage.decision("gh", ".", {"issue": 7}, "duplicate", {7: [("plan.x", "[PARTIAL]")]})
     assert d.action == "hold", "the bulk triage's duplicate close goes through the same rule"
+
+
+def test_every_hold_says_why_and_an_open_bullet_hold_names_the_bullet_not_the_label(monkeypatch):
+    """Review of the #8622 stack: an open-bullet hold came back with no reason, and burn, bulk triage and apply_triage logged it as
+    "labelled needs-your-test". Every hold carries its `reason`; the callers say that reason."""
+    d = closure.decide(labels=[], why="not planned", behaviours=[("plan.x", "[GAP]")])
+    assert d.action == "hold" and "plan.x" in d.reason and "needs-your-test" not in d.reason and d.comment == ""
+    assert "needs-your-test" in closure.decide(labels=["needs-your-test"], why="duplicate").reason
+    assert closure.decide(labels=[], behaviours=[("plan.x", "[GAP]")], visible=True).reason, "a visible partial hold says what remains"
+    from fichero_builder import burn
+    monkeypatch.setattr(burn, "_state", lambda gh, cwd, n: {"state": "OPEN", "labels": []})
+    ok, why = burn.apply_one({"issue": 7, "verdict": "duplicate", "of": 8, "evidence": "same"}, gh="gh", cwd=".", own={7: [("plan.x", "[PARTIAL]")]})
+    assert not ok and "plan.x" in why and "needs-your-test" not in why

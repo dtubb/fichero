@@ -292,7 +292,7 @@ def apply_one(r: dict, *, gh: str, cwd, own: dict, head: str = "") -> tuple[bool
             return False, f"labelled {'/'.join(sorted(labels_of(cur) & set(OWNER_LABELS)))}: never closed by the builder"
         d = closure.decide(labels=labels_of(cur), why="done" if v == "done" else "not planned", behaviours=own.get(n, []))
         if d.action != "close":  # #8414: needs-your-test, residue, and done work whose owning bullets are not all [OK]
-            return False, d.comment or "labelled needs-your-test: only the owner's tick closes it"
+            return False, d.reason or d.comment or closure.LABEL_TEST_WHY
         if v == "duplicate":
             if not isinstance(r.get("of"), int) or r["of"] == n:
                 return False, "a duplicate names the other issue in `of`"

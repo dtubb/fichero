@@ -83,7 +83,7 @@ def close(number: str, why: str, reason: str, comment: str, own: dict, visible: 
     elif d.action == "close":
         gh(*closure.close_argv(number, d, reason=reason, comment=comment))
     else:
-        print(f"#{number}: left open ({d.comment or 'labelled needs-your-test'})")
+        print(f"#{number}: left open ({d.reason or d.comment or closure.LABEL_TEST_WHY})")
 
 
 def main() -> int:

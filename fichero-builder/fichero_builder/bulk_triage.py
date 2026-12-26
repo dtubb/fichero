@@ -395,7 +395,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", closure.HOLD_LABEL)  # rule (3): no comment; only the owner closes it
             journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], label=closure.HOLD_LABEL)
         elif dec.action != "close":
-            journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or "labelled needs-your-test")
+            journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.reason or dec.comment or closure.LABEL_TEST_WHY)
             held += 1
             continue
         else:

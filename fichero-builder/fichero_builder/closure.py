@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 HOLD_LABEL = "needs-your-test"  # master plan answer 14: only the owner's tick closes it
+LABEL_TEST_WHY = f"complete and visible: labelled {HOLD_LABEL}, only the owner's tick closes it"
 DONE_TAGS = ("[OK]", "[BUILT]")
 
 
@@ -14,6 +15,7 @@ DONE_TAGS = ("[OK]", "[BUILT]")
 class Decision:
     action: str  # "hold" (do nothing), "comment", "label-test" (add needs-your-test, no comment, stays open), "close"
     comment: str = ""
+    reason: str = ""  # why a hold does not close, for the caller's row or reply; never posted on the issue (LABEL_TEST_WHY: a label-test's)
 
 
 def owning(root=None, flipped=()) -> dict[int, list[tuple[str, str]]]:
@@ -41,16 +43,18 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review)."""
     labels = set(labels)
     if HOLD_LABEL in labels and why != "owner":
-        return Decision("hold")
+        return Decision("hold", reason=f"labelled {HOLD_LABEL}: only the owner's tick closes it")
     if why not in ("done", "owner"):  # plan.close.not-done-needs-no-open-bullet: an open owning bullet would be left with no open issue
-        return Decision("hold") if any(t not in DONE_TAGS for _, t in behaviours) else Decision("close" if closing else "comment")
+        if open_ := ", ".join(b for b, t in behaviours if t not in DONE_TAGS):
+            return Decision("hold", reason=f"the open bullet(s) {open_} own it: re-point their (#N) to the surviving issue first")
+        return Decision("close" if closing else "comment")
     if not closing:
-        return Decision("hold" if visible else "comment")
+        return Decision("hold", reason="visible work: only progress is reported, never commented") if visible else Decision("comment")
     left = ["it is labelled residue: part is still owed"] if "residue" in labels else []
     left += [f"{b} is {t}, not complete" for b, t in behaviours if t not in DONE_TAGS]
     if left:
         text = "Not closed: " + "; ".join(left) + "."
-        return Decision("hold") if visible or text in said else Decision("comment", text)
+        return Decision("hold", reason=text + (" (already commented)" if text in said else "")) if visible or text in said else Decision("comment", text)
     if why == "owner":
         return Decision("close")
     if visible:
