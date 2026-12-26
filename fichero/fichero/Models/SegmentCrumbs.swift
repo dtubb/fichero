@@ -35,7 +35,7 @@ enum SegmentCrumbs {
         let siblings = segments.filter { $0.parentSegmentId == segment.parentSegmentId && $0.kind == segment.kind }
         guard let place = siblings.firstIndex(where: { $0.id == id }) else { return kind }
         // A region names its page when the page's name is known: "Region 1 of 002.jpg" (#8402).
-        let of = segment.kind.lowercased() == "region" ? pageName.map { " of \($0)" } ?? "" : ""
-        return "\(kind) \(place + 1)\(of)"
+        let pageSuffix = segment.kind.lowercased() == "region" ? pageName.map { " of \($0)" } ?? "" : ""
+        return "\(kind) \(place + 1)\(pageSuffix)"
     }
 }
