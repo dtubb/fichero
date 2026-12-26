@@ -2851,6 +2851,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     source_settings as document_source_settings,
     sources,
     typed_links as document_typed_links,
+    sign_sequences as document_sign_sequences,
     signs as document_signs,
     transfer as document_transfer,
     rights as document_rights,
@@ -2995,6 +2996,8 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # Slice 15 (#5122): a georeferencing pass's transformation and its worked-out transform.
     (document_georeference.router, "/api", ["georeference"]),
     # Slice 14 (#4939): declared signs -- the project sign list and every instance of a sign.
+    # Sign sequences first: `/signs/sequences/counts` must not read as `/signs/{sign_id}/...`.
+    (document_sign_sequences.router, "/api", ["signs"]),
     (document_signs.router, "/api", ["signs"]),
     # Slice 14 (#4953): rights and consent records, and what applies to a target (tighten-only).
     (document_rights.router, "/api", ["rights"]),
