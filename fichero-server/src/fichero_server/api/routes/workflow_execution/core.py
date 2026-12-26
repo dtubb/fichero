@@ -672,7 +672,7 @@ async def resume_workflow(
         # Imported here rather than at module scope: pulls langgraph (#3950).
         from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
 
         # A run that is live is not resumed again: two workers on one checkpoint thread
         # (`activity.run.resume-once`, #5373).
@@ -845,7 +845,7 @@ async def get_thread_status(
         # Imported here rather than at module scope: pulls langgraph (#3950).
         from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
 
         # Get checkpoint
         config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
