@@ -149,7 +149,7 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
 - `kg.entity.a-model-proposes-merges` — **[PARTIAL]** (#8576 F2; manager ruling 2026-12-24 (b): the model value, the
   evidence field, the contract and the app; built: the server half, `fichero-server/src/fichero_server/knowledge/merge_proposals.py`
   `candidate_groups` and `propose_merges`, `PendingMatchMethod.model`, `EntityMatchCandidate.evidence`; tested in
-  `fichero-server/tests/unit/kg/test_kg_merge_proposals_f2.py`; the run: `POST /api/kg/review/propose` (action
+  `fichero-server/tests/unit/knowledge/test_model_proposes_merges_8576.py`; the run: `POST /api/kg/review/propose` (action
   `review.propose`, so a generated CLI command and MCP tool) queues one `propose-merges` job on the remote lane with the
   library's text model unless one is named, and `GET /api/kg/review/pairs` answers each pair's `evidence`; tested in the same
   file. Not yet: the app's review card showing where a pair came from, and decided pairs kept as the prompt's examples) a model reads each group of same-type names with the lines they came
