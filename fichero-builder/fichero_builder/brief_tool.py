@@ -182,15 +182,18 @@ def cluster_for(root, need_tests: bool = False):
     return functools.partial(cluster, template=template_text(root), need_tests=need_tests)
 
 
+TRAILER_LINES = "Every commit of a step carries `Part of #<step issue>`; the commit that completes a spec bullet carries `Behaviour: <id>`."  # plan.land.trailers-documented: AGENTS.md and _TEMPLATE.md say it in these words
+
+
 def _CODE_PREAMBLE(numbers: str) -> list[str]:  # noqa: N802 (the default words, as they always were)
-    return [f"This step owes {numbers}. Put `Fixes #N` on its own line on the commit that finishes issue N, and `Part of #N` on any commit before that: "
-             "an issue closes only through that line when the step lands.",
+    return [f"This step owes {numbers}. Put `Fixes #N` on its own line on the commit that finishes issue N: an issue closes only "
+             "through that line when the step lands. " + TRAILER_LINES,
              "Test first, see it fail, then fix. If the behaviour is already in place, do not commit a test alone: commit the "
-             "proving test with the line `Already built: #N <test path>::<test name>` in the message (that test passes on "
+             "proving test with the line `Already built: #N <test path>::<test name>` in the message (it passes on "
              "the base by design, so the check owes it no red; the landing comments the issue with the test).",
              "When all are committed print on its own line: DONE <short sha of branch head>, then the list of commits and "
-             "which tests you ran. If the only thing left is the manager's approval of a pinned-file change or of tests deleted with the "
-             "code they test, that is not a reason to wait: the approval is the manager's, so print DONE.", ""]
+             "which tests you ran. A manager's approval still owed (a pinned-file change, tests deleted with their code) is no "
+             "reason to wait: print DONE.", ""]
 
 
 OWNER_PATH = re.compile(r"(?<![\w/])(?:~/[\w./-]+|/Users/(?!Shared/)[\w./-]+)")  # what a jail user cannot read (queue.brief_preflight refuses it)

@@ -36,6 +36,7 @@
 > Hygiene: each open issue cites a behaviour here, or is the task of writing one; issues close through
 > `fichero_builder.closure.decide` as their behaviours turn [OK]; `needs-your-test` and `needs-your-decision` surface
 > through `scripts/maintainer_queue.py`. Labels: `specs/harness/issues-and-labels.md`.
+> Commits: Every commit of a step carries `Part of #<step issue>`; the commit that completes a spec bullet carries `Behaviour: <id>`.
 
 ## Intent (the design)
 
