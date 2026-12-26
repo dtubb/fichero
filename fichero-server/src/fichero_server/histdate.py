@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from fichero_server import calendars
+from fichero_server.knowledge import calendars
 from jdcal import gcal2jd, jd2gcal
 
 # ---------------------------------------------------------------------------

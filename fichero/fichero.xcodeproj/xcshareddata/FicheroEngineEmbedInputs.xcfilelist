@@ -228,7 +228,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/bibliography/importers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/bookmarks.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/page_offset.py
-$(SRCROOT)/../fichero-server/src/fichero_server/calendars.py
 $(SRCROOT)/../fichero-server/src/fichero_server/canvas_picture.py
 $(SRCROOT)/../fichero-server/src/fichero_server/catalogue_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/__init__.py
@@ -387,6 +386,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/calendars.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/cross_archive.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/date_and_place.py

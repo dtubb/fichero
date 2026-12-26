@@ -331,12 +331,12 @@ combination, with nothing hardcoded per language or per calendar. Links: `../exp
 (`explore.time.*`, how a date's precision is drawn), `../kg/kg-entities-and-statements.md`
 (`EvidentialDateRange`, the date on a claim).
 
-- `histnorm.dates.calendar-is-part-of-every-date` — **[GAP]** a date holds what was written (the
+- `histnorm.dates.calendar-is-part-of-every-date` — **[GAP]** (#8482) a date holds what was written (the
   exact words), the calendar and era it is in, its parts in that calendar (year, month, day, any
   missing), precision and uncertainty as EDTF / ISO 8601-2 express them, and a Julian Day Number
   range as the one pivot for sorting and comparing. Gregorian is one calendar. Claims today hold
   Gregorian ISO strings only (`EvidentialDateRange`).
-- `histnorm.dates.one-date-type` — **[GAP]** one date type in documents, segments, claims, the
+- `histnorm.dates.one-date-type` — **[GAP]** (#8482) one date type in documents, segments, claims, the
   catalogue (its EDTF derived from it), timelines and export: `histdate.HistoricalDate` is the
   base, and `EvidentialDateRange` gains `calendar`, `as_written` and `jdn`/`jdn_end`, its ISO
   strings derived from them.
@@ -344,12 +344,12 @@ combination, with nothing hardcoded per language or per calendar. Links: `../exp
   and from a JDN behind one interface (`calendars.Calendar`); the standard calendars (Gregorian,
   Julian, Hebrew, Islamic, French Republican, Persian, Coptic, Bahai, Indian civil) come from
   `convertdate` (MIT), and every conversion between two calendars goes through the JDN, never a
-  Gregorian string. An unknown calendar is an error. Built: `fichero-server/src/fichero_server/calendars.py`.
+  Gregorian string. An unknown calendar is an error. Built: `fichero-server/src/fichero_server/knowledge/calendars.py`.
   Tests: `fichero-server/tests/unit/workflows/test_calendars_8482.py`.
   Not built: calendars no library has (regnal years, indictions, Roman kalends, ides and nones,
   liturgical and feast reckoning, local eras) as a seed table of reigns and eras, each with its JDN
   span and source (today five reigns and two eras in `histdate.py`).
-- `histnorm.dates.words-from-cldr` — **[GAP]** month, weekday, era and day-period names for every
+- `histnorm.dates.words-from-cldr` — **[GAP]** (#8482) month, weekday, era and day-period names for every
   locale and calendar come from Unicode CLDR through a dependency that ships it (Babel, BSD),
   never from our own lists; historical forms CLDR lacks (abbreviations, Latin ordinals, old
   spellings) are a seed data file per language beside `recipes/seed/feast-days.yaml`, which a
@@ -358,7 +358,7 @@ combination, with nothing hardcoded per language or per calendar. Links: `../exp
   `fichero-server/src` outside data files. Today `histdate.py`, `knowledge/svo_quality.py`,
   `recipes/catalogue_step.py` and `workflows/tools/diary_entries.py` hardcode English and Spanish
   names and a few French Republican months.
-- `histnorm.dates.model-reads-code-converts` — **[GAP]** reading a written date is a model step
+- `histnorm.dates.model-reads-code-converts` — **[GAP]** (#8482) reading a written date is a model step
   that returns the exact words, calendar, era and parts (partial allowed) with its evidence; the
   rule-based parser is a fast path for unambiguous numeric and CLDR-named forms only; conversion to
   a JDN is always deterministic code; a date the model cannot place is kept as written, calendar

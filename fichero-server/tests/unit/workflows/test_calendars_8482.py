@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server import calendars
+from fichero_server.knowledge import calendars
 from fichero_server.histdate import gregorian_to_jdn, jdn_to_gregorian
 
 
