@@ -483,7 +483,7 @@ def _resolved_for(db: Database, segment_id: Optional[str], document_id: Optional
                 source=resolution.source,
                 basis=resolution.basis,
                 level=resolution.level,
-                segment_id=getattr(resolution, "segment_id", None),
+                segment_id=resolution.segment_id,
             )
             for key, resolution in (
                 ("language", language),
