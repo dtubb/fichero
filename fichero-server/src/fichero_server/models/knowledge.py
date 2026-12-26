@@ -5,6 +5,7 @@ from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.category_membership import CategoryMembership
+from fichero_server.models.statement_translation import StatementTranslations
 from enum import Enum
 from uuid import uuid4
 
@@ -852,6 +853,7 @@ class EntityName(BaseModel):
     provenance_kind: ProvenanceKind = ProvenanceKind.unknown
     created_by: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+    translations: StatementTranslations = Field(default_factory=list)  # kg.lang.translation-is-a-field-on-the-statement
 
 
 class KnowledgeEntity(BaseModel):
@@ -2095,13 +2097,10 @@ class KnowledgeClaim(BaseModel):
             "the extractor writes both."
         ),
     )
+    translations: StatementTranslations = Field(default_factory=list, description="One record per target (#7162).")
     translation_chain: list[str] = Field(
         default_factory=list,
-        description=(
-            "Translation history as 'lang:source' tags, e.g. "
-            "['es:original', 'en:apple-translate', 'en:human-edit']. "
-            "Empty list means the text is in its original language."
-        ),
+        description="'lang:source' tags such as 'es:original'; holds no text, retired into `translations`.",
     )
     audience: str | None = Field(
         default=None,

@@ -73570,6 +73570,14 @@
             "type": "array",
             "title": "Translation Chain"
           },
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Translations"
+          },
           "audience": {
             "type": "string",
             "nullable": true,
@@ -74200,6 +74208,14 @@
             "type": "array",
             "nullable": true,
             "title": "Translation Chain"
+          },
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Translations"
           },
           "audience": {
             "type": "string",
@@ -83214,6 +83230,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Translations"
           }
         },
         "additionalProperties": true,
@@ -91798,13 +91822,22 @@
             "title": "Source Language",
             "description": "Original language of THIS claim's source text (ISO 639-1). May differ from the document's primary language when a doc contains multilingual passages \u2014 a 17c Spanish record may embed a Latin formula. Mirrors `language` for back-compat; the extractor writes both."
           },
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Translations",
+            "description": "One record per target (#7162)."
+          },
           "translation_chain": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Translation Chain",
-            "description": "Translation history as 'lang:source' tags, e.g. ['es:original', 'en:apple-translate', 'en:human-edit']. Empty list means the text is in its original language."
+            "description": "'lang:source' tags such as 'es:original'; holds no text, retired into `translations`."
           },
           "audience": {
             "type": "string",
@@ -111485,13 +111518,22 @@
             "title": "Source Language",
             "description": "Original language of THIS claim's source text (ISO 639-1). May differ from the document's primary language when a doc contains multilingual passages \u2014 a 17c Spanish record may embed a Latin formula. Mirrors `language` for back-compat; the extractor writes both."
           },
+          "translations": {
+            "items": {
+              "$ref": "#/components/schemas/StatementTranslation"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "title": "Translations",
+            "description": "One record per target (#7162)."
+          },
           "translation_chain": {
             "items": {
               "type": "string"
             },
             "type": "array",
             "title": "Translation Chain",
-            "description": "Translation history as 'lang:source' tags, e.g. ['es:original', 'en:apple-translate', 'en:human-edit']. Empty list means the text is in its original language."
+            "description": "'lang:source' tags such as 'es:original'; holds no text, retired into `translations`."
           },
           "audience": {
             "type": "string",
@@ -118156,6 +118198,90 @@
         ],
         "title": "StarterTreeRow"
       },
+      "StatementTranslation": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^(translation:[A-Za-z0-9]{1,8}(-[A-Za-z0-9]{1,8})*|[a-z][a-z0-9_-]{0,31})$",
+            "title": "Target"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 10000,
+            "nullable": true,
+            "title": "Subject"
+          },
+          "verb": {
+            "type": "string",
+            "maxLength": 10000,
+            "nullable": true,
+            "title": "Verb"
+          },
+          "object": {
+            "type": "string",
+            "maxLength": 10000,
+            "nullable": true,
+            "title": "Object"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 10000,
+            "nullable": true,
+            "title": "Text"
+          },
+          "producer": {
+            "$ref": "#/components/schemas/TranslationProducer"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "of": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Of"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "machine",
+              "corrected",
+              "stale"
+            ],
+            "title": "State",
+            "default": "machine"
+          },
+          "corrected_by": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Corrected By"
+          },
+          "corrected_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Corrected At"
+          },
+          "was": {
+            "type": "string",
+            "maxLength": 10000,
+            "nullable": true,
+            "title": "Was"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "target",
+          "producer"
+        ],
+        "title": "StatementTranslation",
+        "description": "One translation of a statement, or of a name form, into one target (#7162).\n\nThe original stays the record; this is derived from it. `of` is a hash of the original's\nsubject, verb and object as they stood when it was made."
+      },
       "Status": {
         "type": "string",
         "enum": [
@@ -122195,6 +122321,56 @@
           "transformation"
         ],
         "title": "TransformationBody"
+      },
+      "TranslationProducer": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "tool",
+              "model",
+              "person"
+            ],
+            "title": "Kind"
+          },
+          "tool": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Tool"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Model"
+          },
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Prompt Version"
+          },
+          "step": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Step"
+          },
+          "run": {
+            "type": "string",
+            "maxLength": 256,
+            "nullable": true,
+            "title": "Run"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "TranslationProducer",
+        "description": "Who or what made a translation record (`kg.lang.translation-is-a-field-on-the-statement`)."
       },
       "TransliterationRequest": {
         "properties": {

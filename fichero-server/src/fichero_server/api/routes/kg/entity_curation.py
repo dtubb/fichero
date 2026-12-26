@@ -1607,7 +1607,7 @@ def enrich_import_impl(db: Database, body: "EnrichImportRequest") -> EnrichImpor
     outbound network is the opt-in gate this pipeline is built around); this
     function only writes claims from data the caller already has.
     """
-    from fichero_server.api.routes.claim.claims import ClaimCreateRequest, create_claim_impl
+    from fichero_server.api.routes.claim import claims, requests as claim_requests
     from fichero_server.knowledge.wikidata_enrich import (
         WikidataStatement,
         statement_to_claim_text,
@@ -1621,9 +1621,9 @@ def enrich_import_impl(db: Database, body: "EnrichImportRequest") -> EnrichImpor
     claim_ids: list[str] = []
     for item in body.statements:
         stmt = WikidataStatement(**item.model_dump())
-        claim = create_claim_impl(
+        claim = claims.create_claim_impl(
             db,
-            ClaimCreateRequest(
+            claim_requests.ClaimCreateRequest(
                 text=statement_to_claim_text(entity.canonical_name, stmt),
                 # WIKIDATA-SOURCED: no source_document_id — this is an external
                 # assertion, not something read in this corpus.

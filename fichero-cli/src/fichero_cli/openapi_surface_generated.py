@@ -4142,6 +4142,7 @@ def register_generated_openapi_commands(
         subject_of_inquiry_entity_id: Optional[str] = typer.Option(None, '--subject-of-inquiry-entity-id', help='Subject Of Inquiry Entity Id.'),
         text: str = typer.Option(..., '--text', help='Text.'),
         translation_chain: Optional[list[str]] = typer.Option(None, '--translation-chain', help='Translation Chain. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        translations: Optional[str] = typer.Option(None, '--translations', help='Translations. JSON.'),
     ) -> None:
         """Create Claim (POST /api/claims)."""
         def op_call(client: FicheroClient) -> Any:
@@ -4190,6 +4191,7 @@ def register_generated_openapi_commands(
                 "subject_of_inquiry_entity_id": subject_of_inquiry_entity_id,
                 "text": text,
                 "translation_chain": translation_chain,
+                "translations": translations,
             }, {
                 "audience": {'type': 'string', 'nullable': True, 'title': 'Audience', 'x-cli-required': False},
                 "claim_geo": {'properties': {'lat': {'type': 'number', 'maximum': 90.0, 'minimum': -90.0, 'title': 'Lat'}, 'lon': {'type': 'number', 'maximum': 180.0, 'minimum': -180.0, 'title': 'Lon'}, 'precision_m': {'type': 'number', 'nullable': True, 'title': 'Precision M', 'description': 'Radius of locational uncertainty in metres (None = exact).'}, 'place_name': {'type': 'string', 'nullable': True, 'title': 'Place Name'}, 'crs': {'type': 'string', 'const': 'EPSG:4326', 'title': 'Crs', 'default': 'EPSG:4326'}}, 'additionalProperties': True, 'type': 'object', 'required': ['lat', 'lon'], 'title': 'GeoPoint', 'description': "Lat/lon for the spatial scope a claim refers to.\n\nDistinct from entity locations (a claim about Pedro travelling from\nPopayán to Quito has a different geo scope than Pedro's birthplace).\nOptional precision_m lets the renderer draw a confidence radius\ninstead of a point pin when locations are imprecise.", 'x-cli-required': False},
@@ -4233,6 +4235,7 @@ def register_generated_openapi_commands(
                 "subject_of_inquiry_entity_id": {'type': 'string', 'nullable': True, 'title': 'Subject Of Inquiry Entity Id', 'x-cli-required': False},
                 "text": {'type': 'string', 'minLength': 1, 'title': 'Text', 'x-cli-required': True},
                 "translation_chain": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Translation Chain', 'x-cli-required': False},
+                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'maxItems': 64, 'title': 'Translations', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
@@ -4522,6 +4525,7 @@ def register_generated_openapi_commands(
         time_precision: Optional[str] = typer.Option(None, '--time-precision', help='Time Precision.'),
         time_start: Optional[str] = typer.Option(None, '--time-start', help='Time Start.'),
         translation_chain: Optional[list[str]] = typer.Option(None, '--translation-chain', help='Translation Chain. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        translations: Optional[str] = typer.Option(None, '--translations', help='Translations. JSON.'),
     ) -> None:
         """Patch Claim (PATCH /api/claims/{claim_id})."""
         def op_call(client: FicheroClient) -> Any:
@@ -4578,6 +4582,7 @@ def register_generated_openapi_commands(
                 "time_precision": time_precision,
                 "time_start": time_start,
                 "translation_chain": translation_chain,
+                "translations": translations,
             }, {
                 "audience": {'type': 'string', 'nullable': True, 'title': 'Audience', 'x-cli-required': False},
                 "claim_geo": {'properties': {'lat': {'type': 'number', 'maximum': 90.0, 'minimum': -90.0, 'title': 'Lat'}, 'lon': {'type': 'number', 'maximum': 180.0, 'minimum': -180.0, 'title': 'Lon'}, 'precision_m': {'type': 'number', 'nullable': True, 'title': 'Precision M', 'description': 'Radius of locational uncertainty in metres (None = exact).'}, 'place_name': {'type': 'string', 'nullable': True, 'title': 'Place Name'}, 'crs': {'type': 'string', 'const': 'EPSG:4326', 'title': 'Crs', 'default': 'EPSG:4326'}}, 'additionalProperties': True, 'type': 'object', 'required': ['lat', 'lon'], 'title': 'GeoPoint', 'description': "Lat/lon for the spatial scope a claim refers to.\n\nDistinct from entity locations (a claim about Pedro travelling from\nPopayán to Quito has a different geo scope than Pedro's birthplace).\nOptional precision_m lets the renderer draw a confidence radius\ninstead of a point pin when locations are imprecise.", 'x-cli-required': False},
@@ -4629,6 +4634,7 @@ def register_generated_openapi_commands(
                 "time_precision": {'type': 'string', 'nullable': True, 'title': 'Time Precision', 'x-cli-required': False},
                 "time_start": {'type': 'string', 'nullable': True, 'title': 'Time Start', 'x-cli-required': False},
                 "translation_chain": {'items': {'type': 'string'}, 'type': 'array', 'nullable': True, 'title': 'Translation Chain', 'x-cli-required': False},
+                "translations": {'items': {'$ref': '#/components/schemas/StatementTranslation'}, 'type': 'array', 'maxItems': 64, 'title': 'Translations', 'x-cli-required': False},
             }, required=True)
             return client.request("PATCH", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)

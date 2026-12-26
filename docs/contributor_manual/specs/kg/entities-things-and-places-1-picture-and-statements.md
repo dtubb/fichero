@@ -831,7 +831,7 @@ These are the only deterministic code in the path, and each is the same for ever
   matched to old ones by their spans; a statement a person confirmed, corrected or rejected is never replaced,
   re-asked or re-reviewed, and an old statement the new run no longer proposes is marked "not found by the
   current extractor", never deleted. *Use:* a better model does not undo a year of a historian's decisions.
-  *Built:* (audit 2026-12-20, #8183) a corrected statement is not added again by a re-run (`workflows/curation_guard.py`; `fichero-server/tests/unit/workflows/test_claim_edit_survives_reextraction.py::test_reextraction_of_the_pre_edit_reading_is_not_re_added`). *Not built:* matching by spans, and "not found by the current extractor". *Test:* test_reextraction_keeps_decisions.py.
+  *Built:* (audit 2026-12-20, #8183) a corrected statement is not added again by a re-run (`workflows/curation_guard.py`; `fichero-server/tests/unit/workflows/test_claim_edit_survives_reextraction.py::test_reextraction_of_the_pre_edit_reading_is_not_re_added`). *Not built:* matching by spans, and "not found by the current extractor". *Test:* test_reextraction_keeps_decisions.py. Built note (#7162): `test_claim_edit_survives_reextraction.py` imports the claim request models from their new module; its assertions are unchanged.
 - `etp.extract.the-run-says-its-model-its-cost-and-its-fit` — **[PARTIAL]** (#7819; R43) extraction and review run
   on a model on this Mac by default, and on a cloud model only when the person chooses one, under the recipe's
   cloud cap and after the living-person check. Before a run starts it says how many pages, which model for each

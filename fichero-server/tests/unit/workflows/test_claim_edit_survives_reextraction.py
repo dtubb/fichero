@@ -26,7 +26,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from fichero_server.api.routes.claim.claims import ClaimPatchRequest, patch_claim_impl
+from fichero_server.api.routes.claim.claims import patch_claim_impl
+from fichero_server.api.routes.claim.requests import ClaimPatchRequest
 from fichero_server.db import Database
 from fichero_server.models import DocType, Document
 from fichero_server.models.knowledge import ClaimCurationState, KnowledgeClaim
