@@ -1182,6 +1182,7 @@ plan's peak memory across steps. Ready shows none of it.
   whole material on the strength of a published figure alone. The Start plan OFFERS a comparison on the sample,
   cost first, and never runs it by itself (ruled 2026-10-17, #5660 item 7); once run, its winner is the step's
   model and the bulk read waits for the person's Use This (the ruling of section 12, "Use the winner").
+- `recipes.start-plan.cost-does-not-grow-with-pages` — **[PARTIAL]** (#8478, #8471) the Start plan counts the project's corrected lines for the training offer from the stored lines and readings in a fixed number of queries, whatever the page count: it exports and reparses no page's PAGE XML, so a page whose export would fail is still counted. Built: `recipes/bakeoff.py` `ground_truth`; *Test:* `fichero-server/tests/unit/recipes/test_start_plan_count_does_not_grow_with_pages_8478.py` (`test_planning_makes_the_same_number_of_queries_over_10_and_over_1000_pages`). Not built: a reading a person chose by hand is not looked up.
 - `source.onboard.auto.reader-per-material` — **[PARTIAL]** (#5478, #5578; tested in
   `fichero-server/tests/unit/recipes/test_reader_per_material_to_spec.py`)
   each page is read by the reader for its kind. A cheap first job sorts the pages (handwriting, print,
