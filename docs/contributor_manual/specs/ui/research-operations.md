@@ -663,25 +663,37 @@ Waits for `kg/reconstruct-the-record.md` Step 0.2 (the one-in-ten hold-out).
 
 ### Stage 5 — E: campaigns (DRAFT 2026-12-26, #8409)
 
-#### Step 5.1 — The campaign queue, its states, resume and budget
-- Behaviours: `research.ops.campaign.queue-of-tasks`, `research.ops.campaign.resumes-after-quit`, `research.ops.campaign.budget-and-cloud-cap`
-- Tests: test_campaign_queue_order_and_states.py, test_campaign_resumes_after_restart.py, test_campaign_cloud_cap_holds.py
+#### Step 5.1 — The campaign queue and its states
+- Behaviours: `research.ops.campaign.queue-of-tasks`
+- Tests: test_campaign_queue_order_and_states.py
 - Depends on: 4.1
-- Size: L
+- Size: M
 
-#### Step 5.2 — The campaign's CLI and MCP route
+#### Step 5.2 — Resume after quit, and the budget
+- Behaviours: `research.ops.campaign.resumes-after-quit`, `research.ops.campaign.budget-and-cloud-cap`
+- Tests: test_campaign_resumes_after_restart.py, test_campaign_cloud_cap_holds.py
+- Depends on: 5.1
+- Size: M
+
+#### Step 5.3 — The campaign's CLI and MCP route
 - Behaviours: `research.ops.campaign.agents-drive-it-by-mcp`
 - Tests: test_campaign_cli_and_mcp_one_route.py
 - Depends on: 5.1
 - Size: M
 
-#### Step 5.3 — The language-matrix campaign, scoring, screenshots and the report
-- Behaviours: `research.ops.campaign.score-says-its-evidence`, `research.ops.campaign.screenshots-follow-licence`, `research.ops.campaign.report-and-draft-issues`
-- Tests: test_campaign_unchecked_agreement_is_labelled.py, test_campaign_no_screenshot_where_licence_forbids.py, test_campaign_findings_report_and_redacted_drafts.py
-- Depends on: 5.1, 5.2
-- Size: L
+#### Step 5.4 — The language-matrix campaign's scoring and screenshots
+- Behaviours: `research.ops.campaign.score-says-its-evidence`, `research.ops.campaign.screenshots-follow-licence`
+- Tests: test_campaign_unchecked_agreement_is_labelled.py, test_campaign_no_screenshot_where_licence_forbids.py
+- Depends on: 5.2, 5.3
+- Size: M
 
-#### Step 5.4 — A researcher's campaign over their own sources
+#### Step 5.5 — The report and the redacted draft issues
+- Behaviours: `research.ops.campaign.report-and-draft-issues`
+- Tests: test_campaign_findings_report_and_redacted_drafts.py
+- Depends on: 5.4
+- Size: M
+
+#### Step 5.6 — A researcher's campaign over their own sources
 - Behaviours: `research.ops.campaign.researcher-campaign`
 - Tests: test_research_campaign_over_own_sources.py
 - Depends on: 5.1
