@@ -482,7 +482,7 @@ Models:
   a cluster, and their results land as passes.
 
 Sequences:
-- `decipher.seq.counts` — **[PARTIAL]** (#5333) **Built:** `GET /api/signs/sequences/counts` over chosen pages: frequency, rank, hapaxes, and how often a sign opens or closes a line (`fichero-server/tests/unit/api/test_sign_sequence_counts_5333.py`); reading through a chosen list waits on #5330. Frequency, rank and frequency, hapaxes, and position
+- `decipher.seq.counts` — **[PARTIAL]** (#5333) frequency, rank and frequency, hapaxes, and position
   within a line or entry, for any page set read through any list. **Built:** `GET /api/signs/sequences/counts` over chosen pages: frequency, rank, hapaxes and how often a sign opens or closes a line (`fichero-server/tests/unit/api/test_sign_sequence_counts_5333.py`). **Not built:** reading through a chosen list (#5330).
 - `decipher.seq.ngrams` — **[GAP]** (#5333) n-grams and the probability of a sign given those before
   it, with the instances behind each number.
@@ -496,7 +496,7 @@ Sequences:
   flagged for checking.
 - `decipher.seq.compare-lists` — **[GAP]** (#5333) rival lists and hypotheses are scored by how well
   they explain held-out text.
-- `decipher.seq.baselines` — **[PARTIAL]** (#5333) **Built:** line-edge counts shown beside a seeded shuffle of the corpus, with `stands_clear` (`test_sign_sequence_counts_5333.py`); reference corpora and rival lists are not. Every statistic is shown beside a shuffled corpus,
+- `decipher.seq.baselines` — **[PARTIAL]** (#5333) every statistic is shown beside a shuffled corpus,
   any reference corpora, and each rival list; a result that does not stand clear says so. **Built:** line-edge counts beside a seeded shuffle of the corpus, with `stands_clear` (`test_sign_sequence_counts_5333.py`). **Not built:** reference corpora and rival lists.
 
 Known subsystems and hypotheses:
