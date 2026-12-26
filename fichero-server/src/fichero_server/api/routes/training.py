@@ -405,6 +405,92 @@ async def trained_model_inspector(
     return TrainedModelInspector(**node)
 
 
+class TrainingTree(BaseModel):
+    """`training-window.tree.one-read`: the project's recipe steps in run order, then each workflow that stands alone, every
+    row with its state, its contract and, when it cannot be trained, its reason; one bounded page."""
+
+    rows: list[dict[str, Any]]
+    total: int
+    offset: int
+    limit: int
+    next_offset: int | None = Field(None, description="Where the next page starts; null on the last.")
+    truth: dict[str, Any] = Field(description="The editors' ground truth counted (`editors_only`), and beside it the answers "
+                                  "other people gave, who and how many: kept, in no training set and no held-out set.")
+
+
+@router.get("/tree", response_model=TrainingTree, summary="The project's training tree: each row's state and the editors' truth")
+async def training_tree(offset: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=100),
+                        db: Database = Depends(get_library_database)) -> TrainingTree:
+    from pathlib import Path
+
+    from fichero_server.training.tree import training_tree as read_tree
+
+    return TrainingTree(**read_tree(db, Path(db.path).parent, offset=offset, limit=limit))
+
+
+class StepTrend(BaseModel):
+    """`training-window.trend.from-kept-evaluations`: a step's kept evaluations in time order, one line per held-out set, with the
+    switches of the step's model."""
+
+    step: str
+    policy: str = Field(description="The counting policy the error is measured under.")
+    lines: list[dict[str, Any]] = Field(description="One per held-out set, in the order each began; a line after the first says "
+                                        "in `new_because` that it was measured on different pages. Each point: model, date, "
+                                        "error per step, range (null when too few pages to measure one), pages.")
+    points: int
+    switches: list[dict[str, Any]] = Field(description="Where the step's model was switched or switched back, oldest first.")
+
+
+class StepSwitches(BaseModel):
+    """`training-window.switch.never-silent-always-undoable`: every switch of a step's model, newest first."""
+
+    step: str
+    switches: list[dict[str, Any]] = Field(description="Who or what made each (`by`), when, why, both scores (null where the "
+                                           "replaced model was not measured) and the model it replaced (`from`).")
+    can_switch_back: bool
+
+
+@router.get("/steps/{step_id}/trend", response_model=StepTrend, summary="A step's trend: its kept evaluations on the same held-out set")
+async def step_trend(step_id: str, db: Database = Depends(get_library_database)) -> StepTrend:
+    """404 when the recipe has no such step."""
+    from pathlib import Path
+
+    from fichero_server.training import trend
+
+    try:
+        return StepTrend(**trend.step_trend(Path(db.path).parent, step_id))
+    except trend.NoSuchStep as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+def _switch_rows(db: Database, step_id: str) -> StepSwitches:
+    from pathlib import Path
+
+    from fichero_server.training import switches
+
+    rows = switches.switch_history(Path(db.path).parent, step_id)
+    return StepSwitches(step=step_id, switches=rows, can_switch_back=bool(rows) and rows[0]["kind"] == switches.SWITCH)
+
+
+@router.get("/steps/{step_id}/switches", response_model=StepSwitches, summary="A step's switch history, newest first")
+async def step_switches(step_id: str, db: Database = Depends(get_library_database)) -> StepSwitches:
+    return _switch_rows(db, step_id)
+
+
+@router.post("/steps/{step_id}/switch-back", response_model=StepSwitches,
+             summary="Switch Back: restore the model the step's last switch replaced")
+async def step_switch_back(step_id: str, db: Database = Depends(get_library_database_for_write),
+                           ctx: ActionContext = Depends(action_context)) -> StepSwitches:
+    """409 when the step has no switch to undo. The trained model is kept; the switch back is a line in the history."""
+    from fichero_server.training import switches
+
+    try:
+        switches.switch_back(db, step_id=step_id, ctx=ctx)
+    except switches.NothingToSwitchBack as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return _switch_rows(db, step_id)
+
+
 class StartSheetPlace(BaseModel):
     """One place a training run could go, with what this project's newest finished training there took."""
 

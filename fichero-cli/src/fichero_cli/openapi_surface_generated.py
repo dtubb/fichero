@@ -20219,6 +20219,62 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("switch-back-restore-the-model-the-step-s-last-switch-replaced", hidden=True)
+    @target_app.command("step-switch-back")
+    def training_step_switch_back_post(
+        ctx: typer.Context,
+        step_id: str = typer.Argument(..., help='Step Id'),
+    ) -> None:
+        """Switch Back: restore the model the step's last switch replaced (POST /api/training/steps/{step_id}/switch-back)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/training/steps/{step_id}/switch-back"
+            params = None
+            return client.request("POST", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("a-step-s-switch-history-newest-first", hidden=True)
+    @target_app.command("step-switches")
+    def training_step_switches_get(
+        ctx: typer.Context,
+        step_id: str = typer.Argument(..., help='Step Id'),
+    ) -> None:
+        """A step's switch history, newest first (GET /api/training/steps/{step_id}/switches)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/training/steps/{step_id}/switches"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("a-step-s-trend-its-kept-evaluations-on-the-same-held-out-set", hidden=True)
+    @target_app.command("step-trend")
+    def training_step_trend_get(
+        ctx: typer.Context,
+        step_id: str = typer.Argument(..., help='Step Id'),
+    ) -> None:
+        """A step's trend: its kept evaluations on the same held-out set (GET /api/training/steps/{step_id}/trend)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/training/steps/{step_id}/trend"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("the-project-s-tree-each-row-s-state-and-the-editors-truth", hidden=True)
+    @target_app.command("tree")
+    def training_tree_get(
+        ctx: typer.Context,
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """The project's training tree: each row's state and the editors' truth (GET /api/training/tree)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/training/tree"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("train-a-vision-model-with-lora-on-hugging-face-jobs-landed-here-as-mlx", hidden=True)
     @target_app.command("start-vision-lora")
     def training_start_vision_lora_post(

@@ -11691,6 +11691,224 @@
         }
       }
     },
+    "/api/training/tree": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "The project's training tree: each row's state and the editors' truth",
+        "operationId": "training_tree_api_training_tree_get",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingTree"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/steps/{step_id}/trend": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "A step's trend: its kept evaluations on the same held-out set",
+        "description": "404 when the recipe has no such step.",
+        "operationId": "step_trend_api_training_steps__step_id__trend_get",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepTrend"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/steps/{step_id}/switches": {
+      "get": {
+        "tags": [
+          "training"
+        ],
+        "summary": "A step's switch history, newest first",
+        "operationId": "step_switches_api_training_steps__step_id__switches_get",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepSwitches"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/steps/{step_id}/switch-back": {
+      "post": {
+        "tags": [
+          "training"
+        ],
+        "summary": "Switch Back: restore the model the step's last switch replaced",
+        "description": "409 when the step has no switch to undo. The trained model is kept; the switch back is a line in the history.",
+        "operationId": "step_switch_back_api_training_steps__step_id__switch_back_post",
+        "parameters": [
+          {
+            "name": "step_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Step Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepSwitches"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/training/start-sheet": {
       "get": {
         "tags": [
@@ -118614,6 +118832,35 @@
         ],
         "title": "StepStatus"
       },
+      "StepSwitches": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "switches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Switches",
+            "description": "Who or what made each (`by`), when, why, both scores (null where the replaced model was not measured) and the model it replaced (`from`)."
+          },
+          "can_switch_back": {
+            "type": "boolean",
+            "title": "Can Switch Back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "switches",
+          "can_switch_back"
+        ],
+        "title": "StepSwitches",
+        "description": "`training-window.switch.never-silent-always-undoable`: every switch of a step's model, newest first."
+      },
       "StepTiming": {
         "properties": {
           "started_at": {
@@ -118688,6 +118935,51 @@
           "read_and_tag"
         ],
         "title": "StepTool"
+      },
+      "StepTrend": {
+        "properties": {
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "policy": {
+            "type": "string",
+            "title": "Policy",
+            "description": "The counting policy the error is measured under."
+          },
+          "lines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Lines",
+            "description": "One per held-out set, in the order each began; a line after the first says in `new_because` that it was measured on different pages. Each point: model, date, error per step, range (null when too few pages to measure one), pages."
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "switches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Switches",
+            "description": "Where the step's model was switched or switched back, oldest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "policy",
+          "lines",
+          "points",
+          "switches"
+        ],
+        "title": "StepTrend",
+        "description": "`training-window.trend.from-kept-evaluations`: a step's kept evaluations in time order, one line per held-out set, with the\nswitches of the step's model."
       },
       "StepTurnOn": {
         "properties": {
@@ -121790,6 +122082,52 @@
         ],
         "title": "TrainingStatus",
         "description": "Training job status."
+      },
+      "TrainingTree": {
+        "properties": {
+          "rows": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "offset": {
+            "type": "integer",
+            "title": "Offset"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "next_offset": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Next Offset",
+            "description": "Where the next page starts; null on the last."
+          },
+          "truth": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Truth",
+            "description": "The editors' ground truth counted (`editors_only`), and beside it the answers other people gave, who and how many: kept, in no training set and no held-out set."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "total",
+          "offset",
+          "limit",
+          "truth"
+        ],
+        "title": "TrainingTree",
+        "description": "`training-window.tree.one-read`: the project's recipe steps in run order, then each workflow that stands alone, every\nrow with its state, its contract and, when it cannot be trained, its reason; one bounded page."
       },
       "TransferCount": {
         "properties": {
