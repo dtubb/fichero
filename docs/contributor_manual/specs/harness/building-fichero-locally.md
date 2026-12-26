@@ -8528,7 +8528,7 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 17.3 — The snapshot is generated from GitHub's ranks, and can be rolled back
 - Behaviours: `plan.order.milestone-rank-is-github`, `plan.order.snapshot-generated`, `plan.order.snapshot-rollback`
-- Tests: fichero-builder/tests/test_sync.py, fichero-builder/tests/test_order_verb.py
+- Tests: test_sync.py (new, in fichero-builder/tests), fichero-builder/tests/test_order_verb.py
 - Size: M
 
 #### Step 17.4 — The family's tests to spec, and the micro rule
@@ -8553,7 +8553,7 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 18.3 — The four-rule guard as a nightly report
 - Behaviours: `plan.guard.four-rules`, `plan.guard.ratchet`
-- Tests: fichero-builder/tests/test_link_audit.py
+- Tests: test_link_audit.py (new, in fichero-builder/tests)
 - Depends on: 18.1
 - Size: M
 
@@ -8581,18 +8581,18 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 20.1 — The train writes the flips; proposal rows go
 - Behaviours: `plan.land.flip-in-the-train`
-- Tests: fichero-builder/tests/test_train_flip.py
+- Tests: test_train_flip.py (new, in fichero-builder/tests)
 - Size: M
 
 #### Step 20.2 — A hand flip, an unknown id and a flip with no test are refused
 - Behaviours: `plan.land.flip-is-the-only-flip`, `plan.land.unknown-id-refused`, `plan.land.behaviour-needs-a-test`
-- Tests: fichero-builder/tests/test_train_flip.py, fichero-builder/tests/test_landed_verb.py
+- Tests: test_train_flip.py (new, in fichero-builder/tests), fichero-builder/tests/test_landed_verb.py
 - Depends on: 20.1
 - Size: M
 
 #### Step 20.3 — A commit cites its step issue; the two lines are written down in one wording
 - Behaviours: `plan.land.commit-cites-step`, `plan.land.trailers-documented`
-- Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_brief_trailers.py
+- Tests: fichero-builder/tests/test_landed_verb.py, test_brief_trailers.py (new, in fichero-builder/tests)
 - Depends on: 19.1, 19.3
 - Size: S
 
@@ -8624,31 +8624,31 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 21.1 — `builder sync`: one writer, a dry run, a budget, every issue an item
 - Behaviours: `plan.sync.one-writer`, `plan.sync.when`, `plan.sync.rate-budget`, `plan.sync.adds-items`
-- Tests: fichero-builder/tests/test_sync.py
+- Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 17.3
 - Size: M
 
 #### Step 21.2 — Order, the display field, Unranked and the milestone's `Spec:` line
 - Behaviours: `plan.order.field-written-by-sync`, `plan.order.display-field`, `plan.order.unranked`, `plan.family.milestone-names-index`
-- Tests: fichero-builder/tests/test_sync.py
+- Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 18.1, 21.1
 - Size: M
 
 #### Step 21.3 — The order inside a milestone and its blocked-by links
 - Behaviours: `plan.order.inside-is-the-spec`, `plan.order.blocked-by-derived`
-- Tests: fichero-builder/tests/test_sync.py
+- Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 19.1, 21.2
 - Size: M
 
 #### Step 21.4 — Status and the Behaviours count
 - Behaviours: `plan.status.derived`, `plan.status.behaviours-count`
-- Tests: fichero-builder/tests/test_sync.py
+- Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 20.4, 21.1
 - Size: M
 
 #### Step 21.5 — The closed label set, one setter each
 - Behaviours: `plan.labels.closed-set`, `plan.labels.one-setter-each`
-- Tests: fichero-builder/tests/test_triage_tool.py
+- Tests: test_triage_tool.py (new, in fichero-builder/tests)
 - Depends on: 21.1
 - Size: M
 
@@ -8662,19 +8662,19 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 22.1 — The one reader: the active milestone only, held issues skipped
 - Behaviours: `plan.read.one-reader`, `plan.read.active-milestone-only`, `plan.read.skips-held`
-- Tests: fichero-builder/tests/test_plan_reader.py
+- Tests: test_plan_reader.py (new, in fichero-builder/tests)
 - Depends on: 21.3
 - Size: M
 
 #### Step 22.2 — Unblocked only, one milestone at a time, never idle silently
 - Behaviours: `plan.read.unblocked-only`, `plan.read.one-milestone-at-a-time`, `plan.read.never-idle-silently`
-- Tests: fichero-builder/tests/test_plan_reader.py
+- Tests: test_plan_reader.py (new, in fichero-builder/tests)
 - Depends on: 22.1
 - Size: M
 
 #### Step 22.3 — A stale snapshot warns and is still used
 - Behaviours: `plan.order.snapshot-age-guard`
-- Tests: fichero-builder/tests/test_plan_reader.py
+- Tests: test_plan_reader.py (new, in fichero-builder/tests)
 - Depends on: 22.1
 - Size: S
 
@@ -8694,19 +8694,19 @@ one landing at a time: most of them edit the train or the check logic, so
 
 #### Step 23.3 — The old labels are retired
 - Behaviours: `plan.cleanup.labels-retired`
-- Tests: fichero-builder/tests/test_triage_tool.py
+- Tests: test_triage_tool.py (new, in fichero-builder/tests)
 - Depends on: 19.2, 21.5
 - Size: S
 
 #### Step 23.4 — The Phase field is deleted
 - Behaviours: `plan.status.fields-removed`
-- Tests: fichero-builder/tests/test_sync.py
+- Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 21.4
 - Size: S
 
 #### Step 23.5 — The Builder milestone is triaged
 - Behaviours: `plan.cleanup.builder-milestone`
-- Tests: fichero-builder/tests/test_link_audit.py
+- Tests: test_link_audit.py (new, in fichero-builder/tests)
 - Depends on: 18.3, 20.6
 - Size: M
 

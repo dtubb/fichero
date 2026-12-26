@@ -25,8 +25,8 @@ One path, in one direction:
 
 Each arrow has one writer. The spec is the truth for what is owed and for the order inside a milestone. GitHub is the truth
 for the order of milestones. Everything else (the Project's fields, blocked-by links, the snapshot file, labels the sync
-sets) is derived by one script, `fichero_builder/sync.py`, and can be thrown away and rebuilt. The builder reads its next
-issue through one reader, `fichero_builder/plan.py`. A landing flips the bullets its commits name, inside the train, and
+sets) is derived by one script, `sync.py` (in `fichero_builder`, new), and can be thrown away and rebuilt. The builder reads its next
+issue through one reader, `plan.py` (in `fichero_builder`, new). A landing flips the bullets its commits name, inside the train, and
 the one closer (`fichero_builder/closure.py`) closes an issue when every bullet that owns it is done.
 
 What is wrong today (measured 2026-12-25):
@@ -94,7 +94,7 @@ What is wrong today (measured 2026-12-25):
 
 ### Handout
 
-- `plan.read.one-reader` [GAP] (#8554) — `fichero_builder/plan.py` is the only code that answers "what next": `plan.next(lane)` returns one issue, or a reason there is none. `choose_next.py`, `milestone.py`, the console and the queue call it; a test fails on a second projectV2 or milestone-order read in `fichero_builder` or `scripts`.
+- `plan.read.one-reader` [GAP] (#8554) — `plan.py` (in `fichero_builder`, new) is the only code that answers "what next": `plan.next(lane)` returns one issue, or a reason there is none. `choose_next.py`, `milestone.py`, the console and the queue call it; a test fails on a second projectV2 or milestone-order read in `fichero_builder` or `scripts`.
 - `plan.read.active-milestone-only` [GAP] (#8554) — a handout reads only the open issues of the active milestone (one paged call, cached 10 minutes), never the whole Project.
 - `plan.read.unblocked-only` [GAP] (#8613) — an issue blocked by an open issue is never handed out.
 - `plan.read.one-milestone-at-a-time` [GAP] (#8613) — a lane stays in its milestone while that milestone has a ready issue; the active milestone is the first by rank with one.
@@ -191,15 +191,15 @@ Ids in `harness/building-fichero-locally.md`; none is renamed or deleted.
 | Pure rule (Swift) | n | | |
 | Availability (Swift) | n | | |
 | Backend (pytest) | y | the family guard, offline half | `fichero-server/tests/unit/scripts/test_check_spec_milestones.py` |
-| Backend (pytest) | y | sync, order, handout, against a fake store | `fichero-builder/tests/test_sync.py` (new), `test_plan_reader.py` (new) |
-| Backend (pytest) | y | flip in the train, citation checks, closing | `fichero-builder/tests/test_train_flip.py` (new), `test_brief_trailers.py` (new), `test_landed_verb.py`, `test_closure.py` |
-| Backend (pytest) | y | the four-rule guard and its ratchet | `fichero-builder/tests/test_link_audit.py` (new) |
+| Backend (pytest) | y | sync, order, handout, against a fake store | `test_sync.py` (new, in fichero-builder/tests), `test_plan_reader.py` (new) |
+| Backend (pytest) | y | flip in the train, citation checks, closing | `test_train_flip.py` (new, in fichero-builder/tests), `test_brief_trailers.py` (new), `test_landed_verb.py`, `test_closure.py` |
+| Backend (pytest) | y | the four-rule guard and its ratchet | `test_link_audit.py` (new, in fichero-builder/tests) |
 | MCP | n | | |
-| CLI | y | `builder sync --dry`, `builder steps` | `fichero-builder/tests/test_sync.py` (new), `test_steps_verb.py`, `test_milestone_verb.py`, `test_order_verb.py` |
+| CLI | y | `builder sync --dry`, `builder steps` | `test_sync.py` (new, in fichero-builder/tests), `test_steps_verb.py`, `test_milestone_verb.py`, `test_order_verb.py` |
 | Click-around (XCUITest, Mac) | n | | |
 | iPhone (iOS) | n | | |
 | iPad | n | | |
-| Load (#4634) | y | one sync over 3,000 fake items stays under its API budget | `fichero-builder/tests/test_sync.py` |
+| Load (#4634) | y | one sync over 3,000 fake items stays under its API budget | `test_sync.py` (new, in fichero-builder/tests) |
 
 New files: `test_sync.py`, `test_plan_reader.py`, `test_train_flip.py`, `test_link_audit.py`, `test_triage_tool.py` and `test_brief_trailers.py`; the others exist. Every test runs against a fake `gh` (the `WorkStore` seam, `work_store.py:18-26`); none needs the network.
 
