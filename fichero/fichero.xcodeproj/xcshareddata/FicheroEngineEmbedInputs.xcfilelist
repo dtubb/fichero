@@ -311,6 +311,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/execution/pause_all.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/run_log.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/throttle.py
+$(SRCROOT)/../fichero-server/src/fichero_server/export_segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/export_service.py
 $(SRCROOT)/../fichero-server/src/fichero_server/feast_days.py
 $(SRCROOT)/../fichero-server/src/fichero_server/finddocs/__init__.py
