@@ -77,6 +77,14 @@ def count_signs(lines: list[str], shuffles: int = 100, seed: int = 0) -> list[di
     return rows
 
 
+class SignBaseline(BaseModel):
+    """A sign's line-edge counts averaged over the shuffled corpora, and whether the real counts stand clear."""
+
+    first_mean: float
+    last_mean: float
+    stands_clear: bool
+
+
 class SignCount(BaseModel):
     sign: str
     code_point: str
@@ -85,7 +93,7 @@ class SignCount(BaseModel):
     hapax: bool
     first: int
     last: int
-    baseline: Optional[dict] = None
+    baseline: Optional[SignBaseline] = None
 
 
 class SignCountsResponse(BaseModel):
@@ -98,9 +106,9 @@ class SignCountsResponse(BaseModel):
 
 
 @router.get("/counts", response_model=SignCountsResponse)
-async def sign_counts(
+def sign_counts(
     request: Request,
-    document_ids: list[str] = Query(..., description="The pages whose lines are the corpus."),
+    document_ids: list[str] = Query(..., max_length=500, description="The pages whose lines are the corpus."),
     shuffles: int = Query(100, ge=0, le=1000, description="Shuffled corpora to compare with; 0 for none."),
     seed: int = Query(0, description="The shuffle's seed: the same seed gives the same baseline."),
     x_fichero_library_path: str | None = Depends(optional_library_path),
@@ -109,6 +117,6 @@ async def sign_counts(
     readable = readable_documents(request, x_fichero_library_path, document_ids)
     lines = [content for _doc, _seg, content in db.live_reading_segments(readable)]
     return SignCountsResponse(
-        signs=count_signs(lines, shuffles, seed), lines=len(lines), shuffles=shuffles, seed=seed,
+        signs=[SignCount(**row) for row in count_signs(lines, shuffles, seed)], lines=len(lines), shuffles=shuffles, seed=seed,
         withheld=len(document_ids) - len(readable),
     )

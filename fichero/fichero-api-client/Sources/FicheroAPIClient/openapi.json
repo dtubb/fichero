@@ -15628,6 +15628,7 @@
               "items": {
                 "type": "string"
               },
+              "maxItems": 500,
               "description": "The pages whose lines are the corpus.",
               "title": "Document Ids"
             },
@@ -115298,6 +115299,30 @@
         ],
         "title": "SharingStateResponse"
       },
+      "SignBaseline": {
+        "properties": {
+          "first_mean": {
+            "type": "number",
+            "title": "First Mean"
+          },
+          "last_mean": {
+            "type": "number",
+            "title": "Last Mean"
+          },
+          "stands_clear": {
+            "type": "boolean",
+            "title": "Stands Clear"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_mean",
+          "last_mean",
+          "stands_clear"
+        ],
+        "title": "SignBaseline",
+        "description": "A sign's line-edge counts averaged over the shuffled corpora, and whether the real counts stand clear."
+      },
       "SignCount": {
         "properties": {
           "sign": {
@@ -115329,10 +115354,8 @@
             "title": "Last"
           },
           "baseline": {
-            "additionalProperties": true,
-            "type": "object",
-            "nullable": true,
-            "title": "Baseline"
+            "$ref": "#/components/schemas/SignBaseline",
+            "nullable": true
           }
         },
         "type": "object",
