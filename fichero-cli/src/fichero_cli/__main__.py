@@ -27,7 +27,7 @@ from fichero_cli.commands.evaluation import evaluation_app
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
-from fichero_cli.recipe_start import ask_before_cloud_is_on, refuse_a_missing_key, refuse_unknown_steps
+from fichero_cli.recipe_start import wrap_recipe_commands
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
     no_args_is_help=True,
@@ -632,9 +632,7 @@ register_generated_openapi_commands(
     },
 )
 
-refuse_unknown_steps(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
-refuse_a_missing_key(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # #8472: nothing starts without its key
-ask_before_cloud_is_on(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # #8472: turning cloud on asks first
+wrap_recipe_commands(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
 
 @auth_app.command("login")

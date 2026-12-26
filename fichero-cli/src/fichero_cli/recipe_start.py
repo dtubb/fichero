@@ -114,3 +114,11 @@ def refuse_a_missing_key(root: typer.Typer, get_client: Callable[[Any], Any], re
         return generated(**kwargs)
 
     command.callback = checked
+
+
+def wrap_recipe_commands(root: typer.Typer, get_client: Callable[[Any], Any], report_error: Callable[[Any, FicheroError], None]) -> None:
+    """Wrap the recipe commands the CLI checks before they reach the engine: `start-project` (unknown steps, missing keys) and
+    `allow-cloud` (the question before cloud is turned on) (#8472)."""
+    refuse_unknown_steps(root, get_client, report_error)
+    refuse_a_missing_key(root, get_client, report_error)
+    ask_before_cloud_is_on(root, get_client, report_error)
