@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, test_slots
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, placement, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, test_slots
 
 
 @dataclass(frozen=True)
@@ -1321,7 +1321,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or all(_dead(x) for x in runners or [""]) or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused, not dead: #8552 probed those) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
                 "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(_runners(cfg), _DOWN, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False))), "stderr_tail": "", "runner": ",".join(tried) or used}
-    res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
+    res = placement.record(name, pick, used, tried, runners, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False), res or _local(name, argv, root, timeout_s, cfg, extra, cwd))  # #8288
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and runner_trouble(res) and _KEY[0] not in RED_STOOD:

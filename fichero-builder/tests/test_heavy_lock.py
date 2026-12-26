@@ -698,3 +698,27 @@ def test_a_runner_row_without_load_an_unreachable_probe_or_a_sweep_row_sorts_las
     monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": {"reachable": False, "detail": "ssh"}, "pro:~/g": {"event": "runner"}, "m1:~/g": _row_of(0.4)})
     assert check_tool._runners_for_slot(cfg)[0] == "m1:~/g"
     assert check_tool.by_idleness(cfg.remotes, cfg)[0] == "m1:~/g"
+
+
+# local.flow.placement-row (#8288)
+def test_a_placement_row_names_the_proposed_the_actual_the_refused_and_the_lock_wait_apart(state, monkeypatch):
+    cfg = check_tool.Config(remotes=("m4:~/g", "imac:~/g"))
+    now = time.time()
+    rows = {"m4:~/g": {"reachable": True, "load": 0.1, "cores": 8, "free_ram_gb": 8.0, "free_gb": 50.0, "swap_mb": 0.0, "at": now}, "imac:~/g": {"reachable": True, "load": 0.2, "cores": 8, "free_ram_gb": 8.0, "free_gb": 50.0, "swap_mb": 0.0, "at": now}}
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: rows)
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    monkeypatch.setattr(check_tool.SLOT, "v", [0])
+    monkeypatch.setattr(check_tool, "route", lambda *a, **k: "m4:~/g")  # the router proposes the M4 ...
+    ssh = []
+
+    def fake_remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem):  # ... a fake ssh: the M4 does not answer, the iMac runs it after a 12 s lock wait
+        ssh.append(rem)
+        return None if rem.startswith("m4") else {"ok": True, "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 5, "lock_wait_s": 12.0}
+    monkeypatch.setattr(check_tool, "_remote_run", fake_remote_run)
+    res = check_tool._run.__wrapped__("pytest", ["pytest", "x"], ".", 60, cfg, remote=True) if hasattr(check_tool._run, "__wrapped__") else check_tool._run("pytest", ["pytest", "x"], ".", 60, cfg, remote=True)
+    assert ssh == ["m4:~/g", "imac:~/g"], ssh
+    assert res["ok"], res
+    row = next(r for r in journal.read() if r.get("event") == "placement")
+    assert (row["proposed"], row["actual"], row["moved"], row["tried"], row["lock_wait_s"]) == ("m4:~/g", "imac:~/g", True, ["imac:~/g", "m4:~/g"], 12.0)
+    assert row["refused"] == {}, "an answered-or-failed ssh is not an eligibility refusal"
