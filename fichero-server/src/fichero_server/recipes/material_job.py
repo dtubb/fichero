@@ -127,17 +127,21 @@ def start(db: Any, library: Path, a: Answers, cards: list[Card], request: Materi
             "estimated_cost_usd": prepared.plan.cost_usd, "cap_usd": prepared.plan.cap_usd, "pages": len(prepared.pages)}
 
 
-def _run(db: Any, subject: str) -> dict[str, Any]:
-    from fichero_server.api.routes.system.recipes import _answers, known_cards
-    from fichero_server.recipes.project import read_project_setup
+#: `(db) -> (the project's answers, the cards)`: set by the routes module that reads them (`api/routes/system/recipe_cloud_cap.py`), so the
+#: engine layer imports nothing from `api/` (`check_engine_package_layout`).
+LOADER: Any = None
 
+
+def _run(db: Any, subject: str) -> dict[str, Any]:
+    if LOADER is None:
+        raise RuntimeError("the routes are not loaded: the job cannot read the project's answers")
     job_id = jobs.job_id_for(db, KIND, subject)
     row = jobs.read_job(db, job_id)
     detail = json.loads(row["detail"] or "{}")
     request = MaterialTestRequest(**detail["request"])
     library = Path(db.path).parent
-    a = _answers(read_project_setup(library)["answers"])
-    prepared = prepare(db, library, a, known_cards(a, include_not_built=True), request)
+    a, cards = LOADER(db)
+    prepared = prepare(db, library, a, cards, request)
     jobs.save_detail(db, job_id, json.dumps(detail), reason="Reading your pages with each model")
     detail["result"] = run_prepared(db, library, prepared, request)
     best = detail["result"]["results"][0]["card"] if detail["result"]["results"] else None

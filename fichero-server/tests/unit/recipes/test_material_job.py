@@ -64,3 +64,9 @@ def test_a_card_with_no_cloud_reader_is_skipped_with_the_reason_not_dropped(tmp_
 def test_the_route_refuses_in_words_before_any_call(client, db, monkeypatch, tmp_path):
     r = client.post("/api/recipes/project/material-tests", json={"pages": ["nope"], "cap_usd": 1})
     assert r.status_code == 422 and r.json()["detail"]
+
+
+def test_the_routes_module_wires_the_job_hook_instead_of_the_engine_importing_the_api():
+    import fichero_server.api.routes.system.recipe_cloud_cap  # noqa: F401
+
+    assert material_job.LOADER is not None

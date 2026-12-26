@@ -756,11 +756,16 @@ def _counting_texts(db: Database, rows: list[Any]) -> dict[str, str]:
     return counting_texts(db, rows)
 
 
-def _wire_recipe_hooks() -> None:
-    """The engine module takes what only the routes layer can read through this hook (`check_engine_package_layout`)."""
-    from fichero_server.recipes import script_sanity_step
+def _job_answers_and_cards(db: Database) -> tuple[Any, list[Any]]:
+    a = _answers(read_project_setup(_library(db))["answers"])
+    return a, known_cards(a, include_not_built=True)
 
-    script_sanity_step.COUNTING_TEXTS = _counting_texts
+
+def _wire_recipe_hooks() -> None:
+    """The engine modules take what only the routes layer can read through these hooks (`check_engine_package_layout`)."""
+    from fichero_server.recipes import material_job, script_sanity_step
+
+    material_job.LOADER, script_sanity_step.COUNTING_TEXTS = _job_answers_and_cards, _counting_texts
 
 
 _wire_recipe_hooks()
