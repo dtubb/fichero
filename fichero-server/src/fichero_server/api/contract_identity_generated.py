@@ -8,8 +8,4 @@ is generated from, so both ends hash the same document.
 """
 
 CONTRACT_VERSION = "2026.12.17.2"
-<<<<<<< HEAD
-CONTRACT_SHA256 = "c0744589d19160ffc2ff8237a5e8d1c199283176ee5042f8097e50d4e100d0f9"
-=======
-CONTRACT_SHA256 = "01b35ab45f1875a2d3d81f578ccbff5491c4f5bea20d5afc6efd7de478edc876"
->>>>>>> c2b76cdfa1 (refactor(kg): keep claims.py and knowledge.py within their size baselines (#7162))
+CONTRACT_SHA256 = "cc9b1ce6445ac401561d44e5c437aa1de0a76ad34065fe9a5d588363bd0ef8a6"
