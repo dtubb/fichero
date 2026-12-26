@@ -1301,11 +1301,12 @@ def test_with_a_train_a_passed_check_whose_base_moved_goes_to_review_at_its_own_
         assert before and kinds.count("check") > 1, "no train: a range that cannot land is rebased and checked again first"
 
 
-def test_a_dns_outage_that_outlasts_the_retries_is_network_down_not_a_conflict(scratch, monkeypatch):
-    """#8634 (2026-12-25, 35 min without DNS): "Could not resolve host" is tried again with a backoff, then said as the network, never "conflict left to a person"."""
-    sleeps, calls = [], []
-    monkeypatch.setattr(work.time, "sleep", sleeps.append)
-    monkeypatch.setattr(work, "NETWORK_RETRY_S", 5)
+def test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_without_sleeping(scratch, monkeypatch):
+    """#8634 (2026-12-25, 35 min without DNS): "Could not resolve host" is retried once, then said as the network, never "conflict left to a
+    person"; the tries after it return at once (no tick sleeps), the pause doubling, and a try after the pause runs again."""
+    sleeps, calls, now = [], [], [1000.0]
+    monkeypatch.setattr(work, "time", types.SimpleNamespace(sleep=sleeps.append, time=lambda: now[0]))
+    monkeypatch.setitem(work._NET_DOWN, "until", 0.0), monkeypatch.setitem(work._NET_DOWN, "pause", 0)
     real = work.as_worker
 
     def down(a, cmd, *args, **kw):
@@ -1317,4 +1318,10 @@ def test_a_dns_outage_that_outlasts_the_retries_is_network_down_not_a_conflict(s
     monkeypatch.setattr(work, "as_worker", down)
     why = work.do_rebase(scratch.a, "integration")
     assert why.startswith(work.NETWORK_DOWN) and "conflict" not in why and work.REBASE_CONFLICT not in why
-    assert len(calls) == work.NETWORK_TRIES + 1 and sleeps == [5, 10, 15, 20], "tried again with a growing wait"
+    assert len(calls) == 2 and sleeps == [work.NETWORK_RETRY_S], "one retry, the one short sleep"
+    assert work.do_rebase(scratch.a, "integration").startswith(work.NETWORK_DOWN) and len(calls) == 2 and sleeps == [work.NETWORK_RETRY_S], "inside the pause: nothing runs, nothing sleeps"
+    with pytest.raises(RuntimeError, match=work.NETWORK_DOWN):
+        work.do_rebase(scratch.a, "integration", raises=True)
+    now[0] += 61
+    assert work.do_rebase(scratch.a, "integration").startswith(work.NETWORK_DOWN) and len(calls) == 4, "after the pause it tries again"
+    assert work._NET_DOWN["until"] - now[0] == 120, "and the pause doubled"

@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_rebase, train_size, runner_wait, runner_prep, pieces
+from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, net_outage, train_rebase, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -1378,10 +1378,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
                 if not s.get("stacked_on") and (why := procs.rebase(lane)):  # a stacked step stays on the head under it
-                    if why.startswith(work.NETWORK_DOWN):  # #8634: not a conflict and not the manager's: queued again, one alert an outage
-                        network_outage_alert(lane["id"], s["step"], why)
-                        move(s, "queued", why)
-                        return True
                     if work.REBASE_CONFLICT not in why:
                         if not s.get("rebase_auto"):  # rule rebase-boilerplate: the first rebase refusal is retried once by the rule; a second is the manager's
                             s["rebase_auto"] = True
@@ -1416,11 +1412,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     got = _follow_now(getattr(procs, "root", "") or "")
                     alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])
                 return True
-            if str(e).startswith(work.NETWORK_DOWN):  # #8634: the start's rebase met a network outage: queued again, one alert an outage
-                network_outage_alert(lane["id"], s["step"], str(e))
-                move(s, "queued", str(e))
-                return True
-            return block(s, f"the step could not start: {e}")
+            return net_outage.requeue(alert, move, lane["id"], s, str(e)) if str(e).startswith(work.NETWORK_DOWN) else block(s, f"the step could not start: {e}")  # #8634: an outage queues it again
         lane["session_step"], lane["session_head"] = s["step"], procs.head_of(lane)  # what an adopting loop checks (items: step and head must match)
         move(s, "sent", f"message {lane['seq']}")
         return True
@@ -1504,7 +1496,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
-        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
+        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  #6507: a retried batch's commits predate this session; #8259: told back once
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
@@ -2210,18 +2202,6 @@ def _answer_by_rule(aid: str, why: str) -> None:
         if pattern.match(why.strip()):
             journal.auto_answer(aid, rule, "dismiss", detail)
             break
-
-
-NET_OUTAGE_QUIET_S = 1800  # #8634: a network failure within this long of the last one is the same outage
-_NET_OUTAGE = [0.0]
-
-
-def network_outage_alert(lane_id: str, step: str, why: str) -> str:
-    """#8634: a rebase that ended on a network error (work.NETWORK_DOWN) leaves its step queued for a retry. The first one of an outage is
-    one alert; each later one inside NET_OUTAGE_QUIET_S of the last adds none. Returns the alert id, '' when this was not the first."""
-    first = time.time() - _NET_OUTAGE[0] > NET_OUTAGE_QUIET_S
-    _NET_OUTAGE[0] = time.time()
-    return alert(lane_id, step, f"{why.strip().splitlines()[0][:200]}; the steps wait queued and start again by themselves (one alert for this outage)", str(journal.path()), []) if first else ""
 
 
 # (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
@@ -6401,7 +6381,7 @@ def real_procs(root) -> Procs:
     procs = Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  handoff_of=lambda lane: handoff_newer(j, lane) if (j := jail.load(root)) else "",
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
-                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
+                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch, raises=True), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),

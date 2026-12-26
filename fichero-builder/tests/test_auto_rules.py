@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_builder import check_tool, journal, queue
+from fichero_builder import check_tool, journal, net_outage, queue
 from test_queue_verb import state as qstate  # noqa: F401  the queue verb tests' fixture
 
 
@@ -78,9 +78,10 @@ def test_a_rebase_refusal_is_retried_once_by_the_rule_and_the_second_is_the_mana
 
 def test_ten_steps_hit_by_one_network_outage_raise_one_alert(state, monkeypatch):
     """#8634: 24 steps failed to start in one outage and each was a person's alert."""
-    monkeypatch.setattr(queue, "_NET_OUTAGE", [0.0])
-    ids = [queue.network_outage_alert("l", f"1.{i}", "the network is down: the rebase onto origin/integration did not run: Could not resolve host") for i in range(10)]
-    assert len([i for i in ids if i]) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
+    monkeypatch.setattr(net_outage, "_LAST", [0.0])
+    for i in range(10):
+        assert net_outage.requeue(queue.alert, lambda *a: None, "l", {"step": f"1.{i}"}, "the network is down: the rebase onto origin/integration did not run: Could not resolve host")
+    assert len([r for r in journal.read() if r["event"] == "alert"]) == 1
 
 
 def test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked(qstate):  # noqa: F811
@@ -88,9 +89,9 @@ def test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked(qstate):
 
     import test_queue_verb as tq
     tq.lane(qstate)
-    queue._NET_OUTAGE[0] = 0.0
+    net_outage._LAST[0] = 0.0
     fake, said = tq.Fake(), ["the network is down: the rebase onto origin/integration did not run: Could not resolve host"] * 3
-    fake.procs = dataclasses.replace(fake.procs, rebase=lambda lane: said.pop() if said else "")  # three ticks down, then the network is back
+    fake.procs = dataclasses.replace(fake.procs, rebase=lambda lane: (_ for _ in ()).throw(RuntimeError(said.pop())) if said else "")  # three ticks down, then the network is back
     assert tq.run(fake) == 0
     assert tq.steps()["1.2"]["state"] == "landed" and not [r for r in journal.read() if r.get("rule") == "rebase-boilerplate"]
     assert len([r for r in journal.read() if r["event"] == "alert"]) == 1, "three failed ticks, one alert"
