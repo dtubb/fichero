@@ -203,7 +203,8 @@ def _document_cls():
 def effective_node_attributes(db, document: Any) -> dict[str, dict[str, Any]]:
     """Every field of a node with where its value came from.
 
-    ``{key: {value, origin: here|inherited|default|empty, from, source}}``. ``from`` is the ancestor's
+    ``{key: {value, origin: here|inherited|default|empty, from, source, no_longer_asked}}``; ``no_longer_asked``
+    is true for a kept value whose field the prototype no longer declares. ``from`` is the ancestor's
     id for ``inherited`` and the prototype key for ``default``. Only a declaration marked ``inherits``
     walks up; nothing inherited or defaulted is stored on the node.
     """
@@ -224,7 +225,10 @@ def effective_node_attributes(db, document: Any) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for key in keys:
         decl = decls.get(key)
-        entry: dict[str, Any] = {"value": None, "origin": "empty", "from": None, "source": None}
+        # A value kept on the node after its field was removed from the prototype reads as "no longer asked"
+        # (proto.taxonomy.edits-keep-what-rests-on-them): kept, shown, never dropped.
+        entry: dict[str, Any] = {"value": None, "origin": "empty", "from": None, "source": None,
+                                 "no_longer_asked": decl is None}
         if has(document, key):
             entry.update(value=own[key], origin="here", source=sources(document).get(key))
         elif decl is not None and decl.inherits:
