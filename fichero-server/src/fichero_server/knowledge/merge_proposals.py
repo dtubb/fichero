@@ -8,9 +8,14 @@
    `EntityMatchCandidate` (method `model`) per proposed member, with the model's reason and the lines each side was read
    from. Never a merge: the review queue's accept and reject decide. A pair ever queued (pending, accepted, rejected) is
    not proposed again, and a group with no new pair costs no call.
+3. The run: `start` queues one `propose-merges` job on the remote lane (`review.propose`, `POST /api/kg/review/propose`);
+   `run` asks the named model with `llm.chat` (its egress gate applies) and the entity vectors as `near`.
 """
 from __future__ import annotations
 
+import asyncio
+import json
+import uuid
 from collections.abc import Callable
 
 from fichero_server.knowledge.dedupe import _Union, _entity_survivor_rank, normalize_name, spelling_key
@@ -145,3 +150,44 @@ def propose_merges(db, ask: Callable[[dict], dict], *, near: Near | None = None,
                 seen.add(frozenset((keep.id, other.id)))
                 proposed += 1
     return {"groups": len(groups), "asked": asked, "proposed": proposed}
+
+
+KIND = "propose-merges"
+
+
+def start(db, *, provider: str, model: str, max_calls: int, started_by: str) -> dict[str, str]:
+    from fichero_server.execution import jobs
+
+    request = {"provider": provider, "model": model, "max_calls": max_calls}
+    job_id = jobs.enqueue_remote(db, KIND, f"{KIND}:{uuid.uuid4()}", target=provider, detail=json.dumps({"request": request}),
+                                 reason=f"Waiting to propose entity merges with {model}", started_by=started_by)
+    return {"job_id": job_id}
+
+
+def run(db, subject: str) -> dict:
+    """The job: `propose_merges` with the request's model; its counts are the row's reason."""
+    from fichero_server import llm
+    from fichero_server.execution import jobs
+    from fichero_server.knowledge import entity_vectors
+    from fichero_server.media.ocr_geometry import _first_json_value
+
+    job_id = jobs.job_id_for(db, KIND, subject)
+    request = json.loads(jobs.read_job(db, job_id)["detail"])["request"]
+    config = llm.LLMConfig(provider=request["provider"], model=request["model"])
+
+    def ask(group: dict) -> dict:
+        found = _first_json_value(asyncio.run(llm.chat(f"{group['prompt']}\n\n{json.dumps(group, ensure_ascii=False)}", config)))
+        return found if isinstance(found, dict) else {}  # no JSON object: no cluster, nothing queued
+
+    counts = propose_merges(db, ask, near=lambda e: entity_vectors.find_similar(db, e.canonical_name, e.entity_type),
+                            max_calls=request["max_calls"])
+    jobs.save_detail(db, job_id, json.dumps({"request": request, "result": counts}),
+                     reason=f"{counts['groups']} groups, {counts['asked']} asked, {counts['proposed']} proposed")
+    return counts
+
+
+def register_job_kinds() -> None:
+    from fichero_server.execution import jobs
+
+    if KIND not in jobs.KINDS:
+        jobs.register_kind(KIND, run, model=None, lane="remote", name="Propose entity merges")

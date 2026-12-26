@@ -51259,6 +51259,66 @@
         }
       }
     },
+    "/api/kg/review/propose": {
+      "post": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "Ask a model which entities are the same, for a person to decide",
+        "description": "Queue one `propose-merges` job: names of one type that cheap signals join are shown to the model in groups, with\nthe lines they came from; each pair it says are one entity goes into the review queue (method `model`, its reason, and\nthe evidence). Nothing is merged: accept or reject each pair. Through `review.propose`.",
+        "operationId": "propose_merges_api_kg_review_propose_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeMergesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Propose Merges Api Kg Review Propose Post"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/kg/review-precision": {
       "get": {
         "tags": [
@@ -102450,6 +102510,32 @@
         "title": "PromptResponse",
         "description": "Response with built prompt."
       },
+      "ProposeMergesRequest": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "title": "Provider",
+            "description": "The model's provider; the library's text model when neither is named."
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model",
+            "description": "The model; the library's text model when neither is named."
+          },
+          "max_calls": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Max Calls",
+            "description": "At most this many model calls, one per group of names.",
+            "default": 20
+          }
+        },
+        "type": "object",
+        "title": "ProposeMergesRequest"
+      },
       "ProposedDocument": {
         "properties": {
           "index": {
@@ -108980,6 +109066,31 @@
         ],
         "title": "RetryResponse"
       },
+      "ReviewEvidenceLine": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "page": {
+            "type": "string",
+            "nullable": true,
+            "title": "Page"
+          },
+          "excerpt": {
+            "type": "string",
+            "title": "Excerpt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity_id",
+          "page",
+          "excerpt"
+        ],
+        "title": "ReviewEvidenceLine",
+        "description": "A line one side of a pair was read from (#8576)."
+      },
       "ReviewInstruction": {
         "properties": {
           "lens": {
@@ -109096,6 +109207,14 @@
             "type": "string",
             "nullable": true,
             "title": "Reason"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewEvidenceLine"
+            },
+            "type": "array",
+            "title": "Evidence",
+            "description": "The lines each side was read from (method `model`)."
           },
           "created_at": {
             "type": "string",

@@ -113,3 +113,53 @@ def test_a_run_asks_at_most_its_cap(db):
         _person(db, f"{first[0]}. {last}", f"{first[0]}. {last} paid.", page=f"p-{last}")
     model = Model(_same())
     assert merge_proposals.propose_merges(db, model, max_calls=2)["asked"] == 2 and len(model.asked) == 2
+
+
+def _propose(client, db, monkeypatch, answer, **body):
+    """`POST /api/kg/review/propose`, then its job as the scheduler runs it; the model is stubbed at `llm.chat`."""
+    import json
+
+    import fichero_server.llm as llm
+    from fichero_server.execution import jobs
+
+    asked = []
+
+    async def chat(prompt, config, **kw):
+        asked.append({"provider": config.provider, "model": config.model, "prompt": prompt})
+        return "Here is my answer: " + json.dumps(answer)
+
+    monkeypatch.setattr(llm, "chat", chat)
+    monkeypatch.setattr(jobs._scheduler, "wake", lambda key: None)  # the test runs the job itself
+    r = client.post("/api/kg/review/propose", json=body)
+    assert r.status_code == 200, r.text
+    job_id = r.json()["job_id"]
+    subject = db.execute_fetchone("SELECT subject FROM jobs WHERE id = ?", [job_id])[0]
+    jobs.load_kinds(again=True)
+    jobs.KINDS["propose-merges"].run(db, subject)
+    return asked, jobs.read_job(db, job_id)
+
+
+def test_the_route_runs_the_named_model_and_the_queue_shows_each_sides_lines(client, db, monkeypatch):
+    a = _person(db, "Ottilie Brandvold", "Ottilie Brandvold paid the miller.")
+    b = _person(db, "O. Brandvold", "Received of O. Brandvold two crowns.")
+    answer = {"clusters": [{"members": [a.id, b.id], "reason": "the miller's widow in both", "confidence": 0.7}]}
+    asked, job = _propose(client, db, monkeypatch, answer, provider="openrouter", model="vendor/reader", max_calls=5)
+    assert [(x["provider"], x["model"]) for x in asked] == [("openrouter", "vendor/reader")], "one group, one call"
+    assert "Received of O. Brandvold two crowns." in asked[0]["prompt"], "the model reads the lines each name came from"
+    assert "1 proposed" in job["reason"]
+    items = client.get("/api/kg/review/pairs").json()["items"]
+    assert [(p["method"], p["reason"]) for p in items] == [("model", "the miller's widow in both")]
+    assert {(ev["entity_id"], ev["page"], ev["excerpt"]) for ev in items[0]["evidence"]} == {
+        (a.id, "page-1", "Ottilie Brandvold paid the miller."), (b.id, "page-1", "Received of O. Brandvold two crowns.")}
+    assert all(db.get(KnowledgeEntity, e.id).merged_into_id is None for e in (a, b)), "a run never merges"
+
+
+def test_a_run_with_no_model_named_uses_the_librarys_text_model(client, db, monkeypatch):
+    from fichero_server.db.app import get_app_db
+
+    _person(db, "Ottilie Brandvold", "Ottilie Brandvold paid the miller.")
+    _person(db, "O. Brandvold", "Received of O. Brandvold two crowns.")
+    defaults = get_app_db().get_ai_defaults()
+    asked, _job = _propose(client, db, monkeypatch, {"clusters": []})
+    assert [(x["provider"], x["model"]) for x in asked] == [
+        (defaults.get("default_text_provider") or "apple", defaults.get("default_text_model") or "apple-intelligence")]

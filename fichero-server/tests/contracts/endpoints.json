@@ -7723,6 +7723,16 @@
         "response_model": "RejectResponse"
       },
       {
+        "method": "POST",
+        "path": "/kg/review/propose",
+        "operation_id": "propose_merges_api_kg_review_propose_post",
+        "summary": "Ask a model which entities are the same, for a person to decide",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "ProposeMergesRequest",
+        "response_model": null
+      },
+      {
         "method": "GET",
         "path": "/kg/review/summary",
         "operation_id": "review_summary_api_kg_review_summary_get",

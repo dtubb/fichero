@@ -11090,6 +11090,30 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("ask-a-model-which-entities-are-the-same-for-a-person-to-decide", hidden=True)
+    @target_app.command("propose-merges")
+    def kg_propose_merges_post(
+        ctx: typer.Context,
+        max_calls: Optional[int] = typer.Option(None, '--max-calls', help='At most this many model calls, one per group of names. Default: 20.'),
+        model: Optional[str] = typer.Option(None, '--model', help="The model; the library's text model when neither is named."),
+        provider: Optional[str] = typer.Option(None, '--provider', help="The model's provider; the library's text model when neither is named."),
+    ) -> None:
+        """Ask a model which entities are the same, for a person to decide (POST /api/kg/review/propose)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/review/propose"
+            params = None
+            payload = _build_json_payload({
+                "max_calls": max_calls,
+                "model": model,
+                "provider": provider,
+            }, {
+                "max_calls": {'type': 'integer', 'maximum': 500.0, 'minimum': 1.0, 'title': 'Max Calls', 'description': 'At most this many model calls, one per group of names.', 'default': 20, 'x-cli-required': False},
+                "model": {'type': 'string', 'nullable': True, 'title': 'Model', 'description': "The model; the library's text model when neither is named.", 'x-cli-required': False},
+                "provider": {'type': 'string', 'nullable': True, 'title': 'Provider', 'description': "The model's provider; the library's text model when neither is named.", 'x-cli-required': False},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
     @target_app.command("review-queue-summary-for-badge-counts", hidden=True)
     @target_app.command("review-summary")
     def kg_review_summary_get(
