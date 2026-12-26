@@ -45,7 +45,7 @@ from fichero_server.workflows.tools._entity_writer import (
     _claim_suppression_action,
     upsert_entity,
 )
-from fichero_server.workflows.tools._entity_run_index import record_source_page
+from fichero_server.workflows.tools._entity_run_index import record_source_page, save_indexed
 from fichero_server.workflows.tools.import_artifacts import _coerce_documents
 from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.sources import files_tool
@@ -441,7 +441,7 @@ async def merge_dedup_only(
 
             if conflict_changed or stamp_changed:
                 claim.updated_at = utc_now()
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
             summary["claims_curated_preserved"] += 1
 
@@ -466,7 +466,7 @@ async def merge_dedup_only(
                 claim.confidence = next_confidence
                 claim.updated_at = utc_now()
                 stamp(claim, source=CurationSource.tool, basis="merge_dedup_only")
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
                 summary["claims_suppressed"] += 1
 
@@ -475,7 +475,7 @@ async def merge_dedup_only(
                 claim.curation_state = ClaimCurationState.rejected
                 claim.updated_at = utc_now()
                 stamp(claim, source=CurationSource.tool, basis="merge_dedup_only")
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
                 summary["claims_pruned_trivial"] += 1
 
@@ -511,7 +511,7 @@ async def merge_dedup_only(
                     reason="claim deduplication would absorb this claim",
                 ):
                     claim.updated_at = utc_now()
-                    db.save(claim)
+                    save_indexed(db, claim)
                     touched_claim_ids.append(claim.id)
                 summary["conflicts_recorded"] += 1
                 summary["claims_curated_preserved"] += 1

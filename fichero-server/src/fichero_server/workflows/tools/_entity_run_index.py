@@ -10,6 +10,7 @@ from fichero_server.db import Database
 from fichero_server.models.knowledge import (
     ClaimSuppressionRule,
     EntityCurationState,
+    KnowledgeClaim,
     EntityResolutionRule,
     KnowledgeEntity,
 )
@@ -126,6 +127,8 @@ class RunIndex:
         self._rules: list | None = None
         self._claim_rules: list | None = None
         self.authority: dict[str, float] = {}  # document id -> source-authority weight
+        self._claims: dict[str, list[KnowledgeClaim]] = {}  # document id -> its claims, in the order a query gives them
+        self._lowered: dict[str, str] | None = None  # lower-cased canonical name or alias -> entity id
 
     @staticmethod
     def _type_key(entity_type: Any) -> str:
@@ -183,8 +186,40 @@ class RunIndex:
             self._claim_rules = list(db.all(ClaimSuppressionRule))
         return self._claim_rules
 
+    def claims_of(self, db: Database, document_id: str) -> list[KnowledgeClaim]:
+        """What `db.query(KnowledgeClaim, source_document_id=...)` answers: read once a document a run, then kept
+        current by `claim_written`."""
+        if document_id not in self._claims:
+            self._claims[document_id] = list(db.query(KnowledgeClaim, source_document_id=document_id))
+        return self._claims[document_id]
+
+    def claim_written(self, claim: Any) -> None:
+        held = self._claims.get(claim.source_document_id)
+        if held is None:
+            return
+        for position, prior in enumerate(held):
+            if prior.id == claim.id:
+                held[position] = claim
+                return
+        held.append(claim)
+
+    def id_by_lowered_name(self, db: Database, lowered: str) -> str | None:
+        """What `db.entity_ids_by_lowered_name([lowered])` answers: an alias of the first row that has it, but a
+        canonical name wins over any alias."""
+        if self._lowered is None:
+            lowered_ids: dict[str, str] = {}
+            rows = self._load(db).values()
+            for row in rows:
+                for alias in row.aliases:
+                    lowered_ids.setdefault(alias.lower(), row.id)
+            for row in rows:
+                lowered_ids[row.canonical_name.lower()] = row.id
+            self._lowered = lowered_ids
+        return self._lowered.get(lowered)
+
     def entity_written(self, entity: Any) -> None:
         """An entity the writers inserted or changed: its row, and its names in its type's index, as they are now."""
+        self._lowered = None
         if self._rows is not None:
             old = self._rows.get(entity.id)
             if old is not None:
@@ -201,6 +236,7 @@ class RunIndex:
                 index.drop(entity.id)
 
     def entity_removed(self, entity_id: str) -> None:
+        self._lowered = None
         if self._rows is not None and entity_id in self._rows:
             self._unname(self._rows.pop(entity_id))
             del self._order[entity_id]
@@ -226,11 +262,32 @@ def index_entity_written(entity: Any) -> None:
         held.entity_written(entity)
 
 
-def save_indexed(db: Database, *entities: Any) -> None:
-    """Save each entity, and tell the run's index (a merge, split or curation change inside a run)."""
-    for entity in entities:
-        db.save(entity)
-        index_entity_written(entity)
+def save_indexed(db: Database, *rows: Any) -> None:
+    """Save each entity or claim, and tell the run's index (a merge, split or curation change inside a run)."""
+    for row in rows:
+        db.save(row)
+        if isinstance(row, KnowledgeClaim):
+            index_claim_written(row)
+        else:
+            index_entity_written(row)
+
+
+def index_claim_written(claim: Any) -> None:
+    held = run_index()
+    if held is not None:
+        held.claim_written(claim)
+
+
+def claims_of_document(db: Database, document_id: str) -> list:
+    """What `db.query(KnowledgeClaim, source_document_id=document_id)` answers; one read a document in a run."""
+    held = run_index()
+    return held.claims_of(db, document_id) if held is not None else list(db.query(KnowledgeClaim, source_document_id=document_id))
+
+
+def id_by_lowered_name(db: Database, lowered: str) -> str | None:
+    """What `db.entity_ids_by_lowered_name([lowered]).get(lowered)` answers."""
+    held = run_index()
+    return held.id_by_lowered_name(db, lowered) if held is not None else db.entity_ids_by_lowered_name([lowered]).get(lowered)
 
 
 def index_entity_removed(entity_id: str) -> None:

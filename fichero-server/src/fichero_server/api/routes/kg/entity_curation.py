@@ -450,7 +450,7 @@ def merge_entities_impl(
 
         if changed:
             claim.updated_at = now
-            db.save(claim)
+            save_indexed(db, claim)
             repointed_claim_ids.append(claim.id)
 
     alias_changes["claim_field_repoints"] = claim_field_repoints
@@ -732,7 +732,7 @@ def undo_entity_operation_impl(
                 continue
             setattr(claim, field, record["old_entity_id"])
             claim.updated_at = now
-            db.save(claim)
+            save_indexed(db, claim)
             restored_claim_fields.append({"claim_id": claim.id, "field": field})
 
         undo = _record(

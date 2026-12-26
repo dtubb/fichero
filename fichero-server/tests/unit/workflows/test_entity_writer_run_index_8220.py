@@ -149,3 +149,45 @@ def test_a_child_run_leaves_the_parents_index_in_place():
     finally:
         run_index.end_run_index(parent)
     assert run_index.run_index() is None
+
+
+def _scenario(db, tag: str, with_index: bool):
+    """The same mentions and claims under a name prefix; returns what they wrote with ids as ordinals."""
+    token = run_index.begin_run_index() if with_index else None
+    ordinal: dict[str, int] = {}
+
+    def num(entity_id):
+        return None if entity_id is None else ordinal.setdefault(entity_id, len(ordinal))
+
+    try:
+        ana = writer.upsert_entity(db, f"{tag} Ana Ruiz", EntityType.person, source_document_id=f"{tag}-d1")
+        out = [num(ana)]
+        out.append(num(writer.upsert_entity(db, f"{tag} ana ruiz", EntityType.person, source_document_id=f"{tag}-d2")))
+        pedro = writer.upsert_entity(db, f"{tag} Pedro Nieto", EntityType.person)
+        out.append(num(pedro))
+        merge_entities_impl(db, EntityMergeRequest(absorbing_entity_id=ana, absorbed_entity_ids=[pedro]))
+        out.append(num(writer.upsert_entity(db, f"{tag} Pedro Nieto", EntityType.person)))
+        out.append(num(writer.upsert_entity(db, f"{tag} Lima", EntityType.concept)))
+        out.append(num(writer.upsert_entity(db, f"{tag} Lima", EntityType.location)))
+        for n in range(6):  # repeats make mention_count and the claim dedup observable
+            out.append(num(writer.save_claim(
+                db, text=f"{tag} claim {n % 3}", source_document_id=f"{tag}-d{1 + n % 2}", entity_ids=[ana],
+                subject_canonical=f"{tag} Ana Ruiz", predicate_verb="signed", object_phrase=f"{tag} deed {n % 3}")))
+            out.append(num(writer.save_claim(db, text=f"{tag} loose {n % 2}", source_document_id=f"{tag}-d1",
+                                             entity_ids=[ana])))
+    finally:
+        if token is not None:
+            run_index.end_run_index(token)
+    entities = sorted(
+        (e.canonical_name.replace(tag, "").strip(), str(e.entity_type), sorted(a.replace(tag, "").strip() for a in e.aliases),
+         num(e.merged_into_id), [d.replace(tag, "") for d in sorted(e.source_document_ids or [])])
+        for e in db.all(KnowledgeEntity) if e.canonical_name.startswith(tag))
+    claims = sorted((c.text.replace(tag, "").strip(), c.mention_count, [num(i) for i in c.entity_ids])
+                    for c in db.all(KnowledgeClaim) if c.text.startswith(tag))
+    return out, entities, claims
+
+
+def test_a_run_with_the_index_writes_what_a_run_without_it_writes(db, no_vectors, no_vector_writes):
+    with_index = _scenario(db, "idx", with_index=True)
+    without = _scenario(db, "raw", with_index=False)
+    assert with_index == without

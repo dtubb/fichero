@@ -22,8 +22,8 @@ from typing import Optional
 
 from fichero_server.db import Database
 from fichero_server.workflows.tools._entity_run_index import (
-    claim_suppression_rules, entities_of_type, first_named, index_entity_removed, index_entity_written, is_rejected,
-    note_source_page, record_source_page, resolution_rules, row_of, run_index,
+    claim_suppression_rules, claims_of_document, entities_of_type, id_by_lowered_name, index_claim_written, first_named, index_entity_removed, index_entity_written, is_rejected,
+    note_source_page, record_source_page, resolution_rules, row_of, run_index, save_indexed,
 )
 from fichero_server.knowledge._common import is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
@@ -556,6 +556,8 @@ def _source_authority_weight(db: Database, doc_id: str) -> float:
     doc = db.get(Document, doc_id)
     if doc is None:
         _warn_missing_source_document(doc_id, context="source authority")
+        if held is not None:
+            held.authority[doc_id] = 1.0
         return 1.0
     authority = getattr(doc.source_authority, "value", doc.source_authority)
     if not isinstance(authority, str):
@@ -1274,7 +1276,7 @@ def attach_geocoded_places(
                     created_by="geocoder",
                 )
             ]
-            db.save(claim)
+            save_indexed(db, claim)
             placed_claim_ids.append(claim.id)
             updated += 1
 
@@ -1489,7 +1491,7 @@ def _corrected_claim_for_incoming(
     )
 
     candidates: list[tuple[KnowledgeClaim, list[dict]]] = []
-    for prior in db.query(KnowledgeClaim, source_document_id=source_document_id):
+    for prior in claims_of_document(db, source_document_id):
         if (
             source_page_label
             and prior.source_page_label
@@ -1597,7 +1599,7 @@ def _repoint_claim_entity_references(
                 changed = True
 
         if changed:
-            db.save(claim)
+            save_indexed(db, claim)
             repointed_claim_ids.append(claim.id)
 
     return repointed_claim_ids
@@ -2374,7 +2376,7 @@ def save_claim(
         if object_entity_id is not None or not resolve_object or not incoming_svo_object:
             return object_entity_id
         lowered = incoming_svo_object.strip().lower()
-        return db.entity_ids_by_lowered_name([lowered]).get(lowered)
+        return id_by_lowered_name(db, lowered)
 
     if source_document_id:
         # Page-scoped when the caller knows the page, document-scoped when it
@@ -2382,17 +2384,12 @@ def save_claim(
         # whole-document extraction — every non-paginated run — deduped against
         # nothing at all and re-wrote its rows on every pass.
         if source_page_label:
-            existing = db.query(
-                KnowledgeClaim,
-                source_document_id=source_document_id,
-                source_page_label=source_page_label,
-            )
+            existing = [prior for prior in claims_of_document(db, source_document_id)
+                        if prior.source_page_label == source_page_label]
         else:
             existing = [
                 prior
-                for prior in db.query(
-                    KnowledgeClaim, source_document_id=source_document_id
-                )
+                for prior in claims_of_document(db, source_document_id)
                 if not prior.source_page_label
             ]
         for prior in existing:
@@ -2621,17 +2618,11 @@ def save_claim(
         claim_recorded_at=claim_recorded_at,
     )
     if sc and sv and so:
-        existing = db.query(
-            KnowledgeClaim,
-            subject_canonical=sc,
-            predicate_verb=sv,
-            object_phrase=so,
-        )
         canonical = next(
             (
                 prior
-                for prior in existing
-                if prior.source_document_id == source_document_id
+                for prior in claims_of_document(db, source_document_id)
+                if (prior.subject_canonical, prior.predicate_verb, prior.object_phrase) == (sc, sv, so)
             ),
             None,
         )
@@ -2653,4 +2644,5 @@ def save_claim(
             return canonical.id
 
     db.save(claim)
+    index_claim_written(claim)
     return claim.id

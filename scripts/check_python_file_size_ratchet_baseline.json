@@ -44,13 +44,8 @@
     "fichero-server/src/fichero_server/recipes/discovery.py": 2459,
     "fichero-server/src/fichero_server/recipes/runner.py": 2389,
     "fichero-server/src/fichero_server/recipes/start.py": 1742,
-<<<<<<< HEAD
     "fichero-server/src/fichero_server/workflows/builder.py": 2828,
-    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2667,
-=======
-    "fichero-server/src/fichero_server/workflows/builder.py": 2830,
-    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2656,
->>>>>>> 51235d48a6 (refactor(entities): the run index lives in its own module; the size ratchets hold (#8220))
+    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2648,
     "fichero-server/src/fichero_server/workflows/tools/catalogue.py": 1653,
     "fichero-server/src/fichero_server/workflows/tools/extract_all.py": 2773,
     "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3508,
