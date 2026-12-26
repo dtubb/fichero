@@ -126,3 +126,34 @@ def test_a_folder_above_its_baseline_count_fails(monkeypatch, tmp_path) -> None:
     assert check_folder_organization.over_baseline(check_folder_organization.scan()) == {"Views/Big": "5 files, baseline 4"}
     monkeypatch.setattr(check_folder_organization, "KNOWN_VIOLATIONS", {"Views/Big": (5, "baseline")})
     assert check_folder_organization.over_baseline(check_folder_organization.scan()) == {}
+
+
+# spec: code-organization — code-org.core.guards-scan-the-package (#8260)
+
+
+def _core(tmp_path, files: dict[str, str]) -> None:
+    for rel, text in files.items():
+        target = tmp_path / "fichero" / "fichero-core" / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+
+def test_a_package_folder_over_the_cap_is_a_finding(monkeypatch, tmp_path) -> None:
+    _app(tmp_path, monkeypatch, {"Models/Thing/Thing.swift": "struct Thing {}\n"})
+    _core(tmp_path, {f"Sources/FicheroCore/Crowded/T{i}.swift": "struct T {}\n"
+                     for i in range(check_folder_organization.MAX_DIRECT_SWIFT_FILES + 1)})
+    found = check_folder_organization.scan()
+    rel = "fichero-core/Sources/FicheroCore/Crowded"
+    assert any("Swift files directly" in r for r in found[rel])
+    assert check_folder_organization.over_baseline(found) == {rel: "new"}
+
+
+def test_a_package_test_folder_with_no_source_folder_is_a_finding(monkeypatch, tmp_path) -> None:
+    _app(tmp_path, monkeypatch, {"Models/Thing/Thing.swift": "struct Thing {}\n"})
+    _core(tmp_path, {
+        "Sources/FicheroCore/Real/A.swift": "struct A {}\n",
+        "Tests/FicheroCoreTests/Real/ATests.swift": "x\n",
+        "Tests/FicheroCoreTests/Ghost/GTests.swift": "x\n",
+        "Tests/FicheroCoreTests/RootTests.swift": "x\n",
+    })
+    assert check_folder_organization.scan_test_mirror() == {"fichero-core/Tests/FicheroCoreTests/Ghost": 1}
