@@ -15107,6 +15107,7 @@ def register_generated_openapi_commands(
     @target_app.command("start-bakeoff")
     def recipes_start_bakeoff_post(
         ctx: typer.Context,
+        exact: Optional[bool] = typer.Option(None, '--exact/--no-exact', help='an A/B: only the two readers in `named` run, no reader is added and none is asked at other granularities (#8278) Default: false.'),
         named: Optional[list[str]] = typer.Option(None, '--named', help='card ids of readers the person named: each is asked a line, a region and a page at a time (#5722), whatever its score; the two best also are. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         page_ids: Optional[list[str]] = typer.Option(None, '--page-ids', help='the sample pages; none: every page with a pass a person made. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         step: Optional[str] = typer.Option(None, '--step', help='which step\'s models to compare: the readers (each scored by CER and WER against the checked text), or the line finders (each scored by how many checked lines it finds) (#5660 item 7) One of: read-a-line, find-lines. Default: "read-a-line".'),
@@ -15116,10 +15117,12 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/recipes/project/bakeoffs"
             params = None
             payload = _build_json_payload({
+                "exact": exact,
                 "named": named,
                 "page_ids": page_ids,
                 "step": step,
             }, {
+                "exact": {'type': 'boolean', 'title': 'Exact', 'description': 'an A/B: only the two readers in `named` run, no reader is added and none is asked at other granularities (#8278)', 'default': False, 'x-cli-required': False},
                 "named": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Named', 'description': 'card ids of readers the person named: each is asked a line, a region and a page at a time (#5722), whatever its score; the two best also are', 'x-cli-required': False},
                 "page_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Page Ids', 'description': 'the sample pages; none: every page with a pass a person made', 'x-cli-required': False},
                 "step": {'type': 'string', 'enum': ['read-a-line', 'find-lines'], 'title': 'Step', 'description': "which step's models to compare: the readers (each scored by CER and WER against the checked text), or the line finders (each scored by how many checked lines it finds) (#5660 item 7)", 'default': 'read-a-line', 'x-cli-required': False},

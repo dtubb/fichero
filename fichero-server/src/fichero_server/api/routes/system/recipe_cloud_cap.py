@@ -138,6 +138,9 @@ class BakeoffStartRequest(BaseModel):
     named: list[str] = Field(default_factory=list, description=(
         "card ids of readers the person named: each is asked a line, a region and a page at a time (#5722), "
         "whatever its score; the two best also are"))
+    exact: bool = Field(default=False, description=(
+        "an A/B: only the two readers in `named` run, no reader is added and none is asked at other granularities "
+        "(#8278)"))
 
 
 class BakeoffPage(BaseModel):
@@ -336,7 +339,7 @@ async def start_bakeoff(
         record = bakeoff.start(
             db, library, a, known_cards(a, include_not_built=True), page_ids=request.page_ids if request else None,
             volume=a.pages or count_pages(db), now=utc_now_iso(timespec="seconds"),
-            named=request.named if request else None,
+            named=request.named if request else None, exact=bool(request and request.exact),
             run_evaluation=lambda params: registry.invoke(db, "evaluation.run", params, ctx).result["job_id"])
         return BakeoffResult(**bakeoff.result(db, library, record["id"]))
     except ValueError as exc:
