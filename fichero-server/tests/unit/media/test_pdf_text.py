@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_server.media.pdf_render import PdfPages
+from fichero_server.media.pdf_render import PdfPages, PdfRenderError
 from fichero_server.media.pdf_text import PdfFile
 from tests.pdf_writer import PdfPage, pdf_bytes, write_pdf
 
@@ -85,7 +85,7 @@ def test_a_page_with_no_text_layer_has_no_words(tmp_path: Path):
 def test_a_file_that_is_not_a_pdf_raises(tmp_path: Path):
     path = tmp_path / "not.pdf"
     path.write_bytes(b"this is not a pdf")
-    with pytest.raises(Exception):
+    with pytest.raises(PdfRenderError):
         PdfFile(path)
 
 

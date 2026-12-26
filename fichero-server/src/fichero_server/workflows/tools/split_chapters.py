@@ -70,27 +70,30 @@ def _outline_rows(doc: Any) -> list[tuple[str, int]]:
     return rows
 
 
-def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
-    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through ``PdfPages.lines``."""
-    from fichero_server.media.pdf_render import PdfPages
+def _page_texts_from_pdf(path: Path, pdf: Any = None) -> list[PdfPageText]:
+    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through ``PdfPages.lines``.
+    ``pdf`` is an already open ``PdfPages``; without one the file is opened here."""
+    if pdf is None:
+        from fichero_server.media.pdf_render import PdfPages
 
+        with PdfPages(path) as opened:
+            return _page_texts_from_pdf(path, opened)
     pages: list[PdfPageText] = []
-    with PdfPages(path) as pdf:
-        for index in range(1, pdf.count + 1):
-            text = pdf.text(index - 1)
-            first_lines = tuple(
-                line.strip()
-                for line in text.splitlines()[:5]
-                if line.strip()
+    for index in range(1, pdf.count + 1):
+        text = pdf.text(index - 1)
+        first_lines = tuple(
+            line.strip()
+            for line in text.splitlines()[:5]
+            if line.strip()
+        )
+        pages.append(
+            PdfPageText(
+                sequence=index,
+                text=text,
+                first_lines=first_lines,
+                large_heading=_large_heading_from_lines(pdf.lines(index - 1)),
             )
-            pages.append(
-                PdfPageText(
-                    sequence=index,
-                    text=text,
-                    first_lines=first_lines,
-                    large_heading=_large_heading_from_lines(pdf.lines(index - 1)),
-                )
-            )
+        )
     return pages
 
 
@@ -172,15 +175,14 @@ def detect_chapter_ranges(pdf_path: str | Path) -> list[ChapterRange]:
     with PdfFile(path) as doc:
         page_count = doc.page_count
         outline_rows = _outline_rows(doc)
-    if outline_rows:
-        ranges = _ranges_from_starts(
-            [(title, page, "outline") for title, page in outline_rows],
-            page_count=page_count,
-        )
-        if ranges:
-            return ranges
-
-    pages = _page_texts_from_pdf(path)
+        if outline_rows:
+            ranges = _ranges_from_starts(
+                [(title, page, "outline") for title, page in outline_rows],
+                page_count=page_count,
+            )
+            if ranges:
+                return ranges
+        pages = _page_texts_from_pdf(path, doc)
     if pages:
         starts = _heading_starts_from_pages(pages)
         ranges = _ranges_from_starts(starts, page_count=len(pages))
