@@ -368,7 +368,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.
   Built: every Kraken reader that runs here and fits the project's script and material takes part; the cap of two
   stays for Apple Vision, MLX and cloud readers (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
-- `readers.bakeoff.the-whole-page-is-measured` — **[GAP]** (#5441, #6080 → #6822) beside the error on given lines, the
+- `readers.bakeoff.the-whole-page-is-measured` — **[OK]** (#5441, #6080 → #6822) beside the error on given lines, the
   bake-off measures the page as a run would make it (the project's line finder, the reader, the reading order)
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
   lines matched (so a bad order is told from bad reading). `training.eval.lines-found` scores the finder alone; this
