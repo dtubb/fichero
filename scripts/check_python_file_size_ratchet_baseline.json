@@ -45,7 +45,7 @@
     "fichero-server/src/fichero_server/recipes/runner.py": 2389,
     "fichero-server/src/fichero_server/recipes/start.py": 1742,
     "fichero-server/src/fichero_server/workflows/builder.py": 2830,
-    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2667,
+    "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": 2656,
     "fichero-server/src/fichero_server/workflows/tools/catalogue.py": 1653,
     "fichero-server/src/fichero_server/workflows/tools/extract_all.py": 2773,
     "fichero-server/src/fichero_server/workflows/tools/extractors.py": 3508,

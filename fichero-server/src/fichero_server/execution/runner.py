@@ -1216,11 +1216,12 @@ async def _run_workflow_body(
     activity_tracker = get_activity_tracker(str(db.path))
     start_time = datetime.now(timezone.utc)
     node_start_times: dict[str, datetime] = {}
+    from fichero_server.workflows.tools._entity_run_index import begin_run_index, end_run_index
+
     announced_parallel_nodes: set[str] = set()
     execution_log_lines = BoundedLog()  # the run's log, bounded in memory (#5376)
-    # How many of those lines the node-boundary flush has written (#5645): None until the first flush, which replaces
-    # the stored log as before; each later flush appends only the lines since, so a flush stays the same size however
-    # long the run's log grows.
+    # Lines the node-boundary flush has written (#5645): None until the first flush, which replaces the stored log;
+    # each later flush appends only the lines since.
     log_lines_flushed: list[int | None] = [None]
     progress_timeline: dict[str, Any] = {
         "nodes": {},
@@ -1276,7 +1277,6 @@ async def _run_workflow_body(
     # Predeclared so the terminal-path document finalizer (#4315) can reach the
     # checkpointer/config even when the failure happened before graph build.
     checkpointer = None
-    entity_index_token = None
     config: dict[str, Any] = {
         "configurable": {
             "thread_id": thread_id,
@@ -1284,10 +1284,7 @@ async def _run_workflow_body(
         }
     }
 
-    # Live token accounting, declared HERE rather than beside the stream loop
-    # so the cancel/pause finishers below can report what a stopped run had
-    # already spent. A run that was cancelled after three paid nodes cost
-    # money, and a record that omits it says otherwise (2026-09-03).
+    # Live token accounting, declared here so the cancel/pause finishers below report what a stopped run spent.
     usage_bucket: list[dict[str, Any]] = []
     # Model SUBSTITUTIONS this run performed (Daniel, 2026-09-05). Declared
     # beside the usage bucket and for the same reason: a fact the run
@@ -2037,14 +2034,8 @@ async def _run_workflow_body(
 
         stream_input = resume_input if is_resume else initial_state
 
-        # Live token accounting (2026-08-28, Daniel: "we should try to show the
-        # actual costs live and tokens live"). Every model call is already
-        # recorded — provider, model, in/out/total tokens — and nothing
-        # consumed it, so the numbers existed and never left the engine.
-        #
-        # One collector for the run, with a cursor per node: entries appended
-        # since the last node completion belong to that node. ContextVars flow
-        # into the graph's tasks, so parallel fan-out lands in the same bucket.
+        # Live token accounting: every model call is recorded; one collector for the run, with a cursor per node
+        # (entries since the last node completion belong to that node). ContextVars flow into the graph's tasks.
         from fichero_server.llm import (
             begin_fallback_collection,
             begin_usage_collection,
@@ -2075,9 +2066,7 @@ async def _run_workflow_body(
 
             return aggregate_usage(entries).to_activity_metadata()
 
-        # The run's entity index: the writers read the entity table once a run, not once a mention (#8220).
-        from fichero_server.workflows.tools._entity_writer import begin_run_index, end_run_index
-        entity_index_token = begin_run_index()
+        begin_run_index()  # the writers read the entity table once a run, not once a mention (#8220)
 
         # Stream execution events
         async for event in app.astream_events(
@@ -2161,12 +2150,9 @@ async def _run_workflow_body(
                     else:
                         await log_execution(f"Node '{original_id}' started")
 
-                    # A parallel node announces itself once, like on_chain_end skips each page's
-                    # `_process`: a page's start is a log line, not a job row, a timeline step and a frame (#8220).
-                    if node_name.endswith("_process"):
-                        if original_id in announced_parallel_nodes:
-                            continue
-                        announced_parallel_nodes.add(original_id)
+                    if node_name.endswith("_process") and original_id in announced_parallel_nodes:
+                        continue  # a parallel node announces once; a page's start is only a log line (#8220)
+                    announced_parallel_nodes.add(original_id)
 
                     # Log activity: node started
                     if of_a_child_run:  # a step of the sub-workflow's run: its row, under that run
@@ -2851,18 +2837,13 @@ async def _run_workflow_body(
 
     finally:
         peak_memory.stop()
-        if entity_index_token is not None:
-            from fichero_server.workflows.tools._entity_writer import end_run_index
-            end_run_index(entity_index_token)
+        end_run_index()
         if checkpointer is not None:
             await checkpointer.__aexit__(None, None, None)  # its own DuckDB connection closes with the run (#8220)
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).
         from fichero_server.importers.embed_hold import release_held_embeds
         release_held_embeds(thread_id)  # logs its own failure: the cleanup below and the stream end still run
-        # Stop the usage collector with the run. Guarded because the collector
-        # only exists once streaming has begun — an early failure reaches this
-        # block without it, and accounting bookkeeping must never be the thing
-        # that fails a run.
+        # Stop the usage collector with the run; guarded, as it only exists once streaming has begun.
         try:
             end_usage_collection(usage_token)
             end_fallback_collection(fallback_token)
