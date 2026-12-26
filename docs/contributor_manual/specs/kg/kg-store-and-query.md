@@ -542,6 +542,10 @@ Beside the other stages: the console stands on the query operation as built and 
 - Depends on: 2.1
 - Size: M
 
+### Partial runs are marked in the store (#8357)
+
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[PARTIAL]** (#8357) an entity a failed extraction run created carries `metadata.partial_run = {run_id, error}`, so a reader of the store tells it from a finished run's row. Not built: discarding a run's partial rows in one action. Full in section M of `kg-entities-and-statements.md`. *Test:* tests/unit/workflows/test_names_failed_run_marks_partial_8357.py (built).
+
 ## Test matrix (legs this surface touches)
 
 | Leg | This surface? | Pins | File |
