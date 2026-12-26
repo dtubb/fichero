@@ -114,3 +114,20 @@ def test_a_recipe_step_resolves_the_document_tag_over_the_project_language(clien
 
     assert resolved.language == "Italian"
     assert resolved.source == SOURCE_USER
+
+
+def test_patch_answers_the_audit_row_and_undoing_it_puts_the_old_values_back(client, db):
+    page = _page(db, "Diary page 9")
+    page.language = "Spanish"
+    page.script = "Latn"
+    db.save(page)
+
+    r = _patch(client, {"document_ids": [page.id], "language": "it", "script": "Grek"})
+
+    assert r.status_code == 200, r.text
+    audit_id = r.json()["audit_id"]
+    assert audit_id
+    undone = client.post(f"/api/actions/audit/{audit_id}/undo")
+    assert undone.status_code == 200, undone.text
+    stored = db.get(Document, page.id)
+    assert (stored.language, stored.script) == ("Spanish", "Latn")
