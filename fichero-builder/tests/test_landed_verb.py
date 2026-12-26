@@ -993,3 +993,73 @@ def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carr
     left = {p.name for p in world.pinned_dir.glob("pinned-*")}
     assert {f"pinned-{shas[0][:7]}", f"pinned-{shas[1][:7]}"} <= left, left
     assert f"pinned-{shas[2][:7]}" not in left, left  # an older pin no session or step names is pruned
+
+
+def _behaviour_world(tmp_path, spec_text, said=""):
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "h" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text(spec_text)
+    gh, log = tmp_path / "ghb", tmp_path / "ghb.log"
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && {{ case \"$*\" in *comments*) printf '%s' {shlex.quote(said)};; esac; exit 0; }}\nprintf '%s\\n' \"$*\" >> {log}\n")
+    gh.chmod(0o755)
+    return str(gh), log
+
+
+def _commit(sha, msg):
+    return {"sha": sha, "subject": "fix: x", "tests": ["t.py"], "files": ["a.py"], "message": msg}
+
+
+def test_a_behaviour_trailer_that_completes_a_step_issues_last_bullet_closes_it_though_no_commit_cites_it(tmp_path):
+    """#8622: the commit cites only an older sub-issue (#5); the step issue #7 owns x.one and x.two, and the trailer finishes x.one."""
+    gh, log = _behaviour_world(tmp_path, "# X\n- `x.one` [GAP] (#7) — a\n- `x.two` [OK] (#7) — b\n")
+    c = _commit("abcdef1234", "fix: x (#5)\n\nPart of #5\nBehaviour: x.one\n")
+    cited = [{"kind": "part of", "number": 5, "rest": "", "commit": c}]
+    extra = [e for e in landed.behaviour_issues(tmp_path, [c]) if e["number"] not in {5}]
+    assert [e["number"] for e in extra] == [7]
+    done = landed.update_issues(gh, cited + extra, "integration", "abcdef1234", {7}, set(), "t-1", root=tmp_path)
+    assert any(x.startswith("issue close 7 ") and "behaviour x.one, x.two" in x for x in log.read_text().splitlines())
+    assert "#7 closed: landed on integration at abcdef1 (train t-1)" in done
+
+
+def test_a_partly_done_step_issue_gets_one_remaining_comment_not_one_per_train(tmp_path):
+    spec = "# X\n- `x.one` [GAP] (#7) — a\n- `x.two` [GAP] (#7) — b\n"
+    gh, log = _behaviour_world(tmp_path, spec)
+    c = _commit("abcdef1234", "fix: x\n\nBehaviour: x.one\n")
+    landed.update_issues(gh, landed.behaviour_issues(tmp_path, [c]), "integration", "abcdef1234", {7}, set(), "t-1", root=tmp_path)
+    first = [x for x in log.read_text().splitlines() if x.startswith("issue comment 7 ")]
+    assert len(first) == 1 and "x.two is [GAP]" in first[0] and "issue close" not in log.read_text()
+    said = first[0]  # the second train's view of the issue already carries that comment
+    gh2, log2 = _behaviour_world(tmp_path / "again", spec, said=said)
+    c2 = _commit("1234567890", "fix: y\n\nBehaviour: x.one\n")
+    done = landed.update_issues(gh2, landed.behaviour_issues(tmp_path / "again", [c2]), "integration", "1234567890", {7}, set(), "t-2", root=tmp_path / "again")
+    assert not log2.exists() and "#7 held" in done[0]
+
+
+def test_a_behaviour_trailer_never_closes_a_needs_your_test_issue(tmp_path):
+    gh, log = _ghv(tmp_path, {7: "needs-your-test"})
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "h" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("# X\n- `x.one` [GAP] (#7) — a\n")
+    c = _commit("abcdef1234", "fix: x\n\nBehaviour: x.one\n")
+    done = landed.update_issues(gh, landed.behaviour_issues(tmp_path, [c]), "integration", "abcdef1234", {7}, set(), "t-1", root=tmp_path)
+    assert not log.exists() or not log.read_text().strip()
+    assert "#7 held: needs-your-test" in done[0]
+
+
+def test_the_landing_route_closes_a_step_issue_no_commit_cites_when_a_trailer_finishes_its_bullet(world):
+    """#8622 through `builder landed`: the commit cites only #6116; the trailer flips x.one, the last bullet #9 owns: #9 closes, one row says so."""
+    spec = world.tmp / "docs" / "contributor_manual" / "specs" / "h" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("- `x.one` [GAP] (#9) — the thing\n")
+    subprocess.run(["git", "init", "-q", str(world.tmp)], check=True)
+    _g(world.tmp, "add", "docs"), _g(world.tmp, "commit", "-qm", "specs")
+    (world.seed / "k").write_text("5")
+    _g(world.seed, "add", "k"), _g(world.seed, "commit", "-qm", "feat: x.one built\n\nPart of #6116\nBehaviour: x.one")
+    head = _g(world.seed, "rev-parse", "HEAD")
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-n1")
+    land_tool.write_verdict(world.store, world.engine, "integration", head)
+    journal.append("check", head=head, since=_g(world.engine, "rev-parse", "integration"), ok=True)
+    assert cli.main(["landed", head, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(world.tmp / "gh"),
+                     "--state", str(world.tmp / "s"), "--push"]) == 0
+    assert any(x.startswith("issue close 9 ") for x in world.gh_log.read_text().splitlines())
+    assert any(r["step"] == "issues" and "#9 closed" in r.get("detail", "") for r in rows())
