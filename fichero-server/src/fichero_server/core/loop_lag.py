@@ -33,6 +33,11 @@ DUMP_SECONDS = 30.0
 #: While a hold lasts, its record is rewritten this often (seconds held, the frame the loop is in now), so an engine killed
 #: after a long hold leaves the long figure, not the first one (## 517).
 RECORD_SECONDS = 2.0
+#: A loop held this long is not coming back on its own (#8568: one hold lasted eight hours with the engine silent): the engine
+#: ends, the stall record stays on disk, and the app's supervisor starts a new engine.
+RESTART_SECONDS = 60.0
+#: The exit status of an engine ended for a held loop (EX_TEMPFAIL), so a supervisor can tell it from a crash.
+RESTART_EXIT_CODE = 75
 
 
 STALL_FILE = "previous_stall.json"
@@ -125,8 +130,11 @@ def _arm_dump(seconds: float, file) -> None:
 
 def start(loop: asyncio.AbstractEventLoop, *, ping_seconds: float = PING_SECONDS,
           slow_seconds: float = SLOW_SECONDS, dump_seconds: float = DUMP_SECONDS, record_seconds: float = RECORD_SECONDS,
-          dump_file=None) -> threading.Event:
-    """Watch `loop` from a daemon thread until the returned event is set. The loop's thread is the one calling this."""
+          restart_seconds: float = RESTART_SECONDS, dump_file=None, exit_engine=os._exit) -> threading.Event:
+    """Watch `loop` from a daemon thread until the returned event is set. The loop's thread is the one calling this.
+
+    A hold longer than `restart_seconds` ends the engine through `exit_engine` (the process's `os._exit` by default: the loop
+    thread is blocked, so nothing else can end it). The stall record is written before that, so the next engine reports it."""
     stop = threading.Event()
     loop_thread = threading.get_ident()
     dump_file = sys.stderr if dump_file is None else dump_file  # the engine's stderr is its log
@@ -163,8 +171,13 @@ def start(loop: asyncio.AbstractEventLoop, *, ping_seconds: float = PING_SECONDS
             name = culprit(frame)
             record_stall(name, time.monotonic() - asked)  # now: the app may kill this engine before the loop is free
             while not answered.wait(record_seconds):
+                held = time.monotonic() - asked
                 name = culprit(sys._current_frames().get(loop_thread))
-                record_stall(name, time.monotonic() - asked)
+                record_stall(name, held)
+                if held >= restart_seconds:
+                    logger.error("the event loop has been held for %.0f s; ending the engine so it is restarted (#8568)", held)
+                    exit_engine(RESTART_EXIT_CODE)
+                    return
             clear_stall()  # recovered: a normal relaunch must not report it
             logger.warning("the event loop was held for %.1f s (health answers late); it was in:\n%s",
                            time.monotonic() - asked, where)

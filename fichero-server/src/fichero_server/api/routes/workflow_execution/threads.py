@@ -486,7 +486,7 @@ async def get_thread_history(
         # Get checkpointer
         from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
 
         # Check if thread exists
         config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
@@ -699,7 +699,7 @@ async def list_threads(
     try:
         from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
 
         thread_ids = await checkpointer.alist_threads(limit=limit)
 
@@ -1063,7 +1063,7 @@ async def delete_thread(
     try:
         from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
 
         # Check if thread exists in either canonical store. Accepted runs are
         # persisted before the first checkpoint, so delete must not depend on
@@ -1184,7 +1184,7 @@ async def _cancel_settled_run(
             finalize_run_documents,
         )
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        checkpointer = AsyncDuckDBCheckpointer.shared_for(db.path)
         tup = await checkpointer.aget_tuple(
             {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
         )

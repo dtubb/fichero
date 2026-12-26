@@ -76,6 +76,9 @@ class JsonCheckpointSerializer(SerializerProtocol):
 
 #: Files whose checkpoint tables a reader's `from_db_path(setup_once=True)` has made in this process.
 _TABLES_SET_UP: set[str] = set()
+#: One checkpointer per library file, shared by every request for it (#8568). Each request used to open a connection and run the DDL.
+_SHARED: dict[str, "AsyncDuckDBCheckpointer"] = {}
+_SHARED_LOCK = threading.Lock()
 
 
 class AsyncDuckDBCheckpointer(BaseCheckpointSaver):
@@ -160,6 +163,24 @@ class AsyncDuckDBCheckpointer(BaseCheckpointSaver):
         checkpointer = cls(conn, keep_last_only=keep_last_only, setup=first)
         _TABLES_SET_UP.add(key)
         return checkpointer
+
+    @classmethod
+    def shared_for(cls, db_path: str | Path) -> "AsyncDuckDBCheckpointer":
+        """The library's one checkpointer, made on first use. A shared one whose connection has closed is replaced.
+
+        Every access to a checkpointer is already serialised on its own lock, so one instance serves all requests."""
+        key = str(Path(db_path).expanduser())
+        with _SHARED_LOCK:
+            existing = _SHARED.get(key)
+            if existing is not None:
+                try:
+                    existing.conn.execute("SELECT 1")
+                    return existing
+                except duckdb.Error:  # the connection is closed or broken: make a new one below
+                    pass
+            checkpointer = cls.from_db_path(key)
+            _SHARED[key] = checkpointer
+            return checkpointer
 
     def _setup(self) -> None:
         """Create checkpoint tables if they don't exist."""
