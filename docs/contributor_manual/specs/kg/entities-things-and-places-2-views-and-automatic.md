@@ -204,8 +204,7 @@ set to none.
   subject holds in it, with a source number; attribution where someone other than the document speaks ("según X",
   "according to X"); whom they appear with, marked as appearing together and no more; the doubtful readings the
   review noted; and a numbered list of sources by archive, signature and folio. The sentences come from templates
-  keyed by kind of event and role, kept as data for each language (Spanish and English first; another language
-  uses the frame from locale data). **Where no template fits, the source is quoted**, with its number; nothing is
+  keyed by kind of event and role, kept as data for each language (any language: a language with no frame falls back to the broader type's frame, then to quoting the source; **`graph.biography.frames-as-data` in `kg/generic-graph.md`, #8479**). **Where no template fits, the source is quoted**, with its number; nothing is
   paraphrased without one. Grammatical gender is never guessed: the frames are impersonal ("se puso en subasta a
   <name>") unless the source's own words recorded it. A first mention is in full and later ones use the short
   form. A garbled passage is given by its stored reading, the quotation one click away. A date inherited from the

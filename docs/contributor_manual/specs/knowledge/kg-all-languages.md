@@ -41,7 +41,7 @@ module. What differs between languages is carried by:
 
 The language tables stay where they are and keep their one job, the words a paragraph prints:
 `fichero-server/src/fichero_server/knowledge/language_tables.py` loads
-`fichero-server/src/fichero_server/resources/language_tables/` (today `en.json` and `es.json`), as
+`fichero-server/src/fichero_server/resources/language_tables/` (today two files, a sample and not a list: any language is a data file, **#8479, `graph.lang.any-language-no-list` in `kg/generic-graph.md`**), as
 `kg-paragraph-realisation.md` (`kg.para.table-is-data`) says. The profile does not hold printed words; the tables do
 not hold segmentation or morphology.
 
@@ -91,7 +91,7 @@ inside a span, so a Latin formula in a Spanish deed is found and tagged as Latin
 | Agglutinative and polysynthetic words | tr, fi, hu, eu, qu (agglutinative); nah (polysynthetic) | An entity may be part of a word: a place name with a case suffix (Quechua `Cuzcopi`, "in Cuzco"), a Nahuatl place name with its locative (`-tlan`, `-co`). Entities are character spans that may start or end inside a whitespace word; merge compares the lemma the base model gives, and keeps the inflected form as a mention. Statements read the verb's person and object markers from the base model's morphological features, never from a suffix list in code. |
 | Clitics | ar, he; Romance contractions (es `del`, pt `no`, it `nella`) | Tokens splits clitics with the base model's multi-word-token expansion (UD's MWT, which Stanza and Trankit predict), so `وبالقاهرة` gives conjunction, preposition and the place. Offsets still point into the original word. |
 | Historical spelling and OCR noise | every historical variant; HTR output | The knowledge steps read the normalised form where one exists (the fold and the normalisation representation, `historical-text-normalization.md`, section A) and point back to the diplomatic text for the mention's offsets. The bench scores each language twice where data allows, clean and noisy (HIPE for the noisy case), as the names bake-off already does for clean and HTR text (`kg.compare.names-candidates-on-the-check-set`). |
-| Name variants across scripts | any name met in two scripts: Greek and Latin, Cyrillic and Latin, Arabic and Latin (aljamiado), Mongolian and Cyrillic | Merge uses a romanised key to propose a pair, and only proposes: a cross-script pair is never merged without review. The key and the pairs are `histnorm.entities.cross-script-candidates` (#3323, #3313), which this spec consumes and does not redefine. |
+| Name variants across scripts | any name met in two scripts: Greek and Latin, Cyrillic and Latin, Arabic and Latin (aljamiado), Mongolian and Cyrillic | Merge uses a romanised key as one signal among several (**`graph.identity.candidates-from-evidence` in `kg/generic-graph.md`, #8479**) to propose a pair, and only proposes: a cross-script pair is never merged without review. The key and the pairs are `histnorm.entities.cross-script-candidates` (#3323, #3313), which this spec consumes and does not redefine. |
 
 ## 4. The coverage matrix
 
