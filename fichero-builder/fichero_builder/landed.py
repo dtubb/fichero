@@ -425,6 +425,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         else:
             _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}" if d.comment else body)
             done.append(f"#{n} " + (f"left open: {d.comment}" if d.comment else f"comment: {note}"))
+        journal.append("issue-close", issue=n, action={"label-test": "label"}.get(d.action, d.action),  # plan.close.journal-row, after the act
+                       bullets=[f"{b} {t}" for b, t in own.get(n, [])], sha=sha, train=train)
     return done
 
 
