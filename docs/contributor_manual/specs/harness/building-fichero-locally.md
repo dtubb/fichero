@@ -571,10 +571,13 @@ Spec-change: owner 2026-11-20.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.network-outage-is-infra` [PARTIAL] (#6589) — a network outage during a fetch, a rebase, a check or a GitHub call
   is infra: the step waits and the call is tried again until the network is back, with one row. It is never a conflict,
-  a red or an alert for a person. Built: the rebase tries once more after 20 seconds on a network error
-  (`fichero-builder/fichero_builder/work.py`), and a base run that cannot start is infra, not a verdict
-  (`fichero-builder/fichero_builder/check_tool.py`). Left: an outage longer than that one retry blocks the step with the
-  git error as if it were a conflict. Acceptance: with the remote unreachable for ten ticks a step in rebase stays in
+  a red or an alert for a person. Built: the rebase tries once more after 20 seconds on a network error, then says "the network is down"
+  (`fichero-builder/fichero_builder/work.py`); the next tries return at once, the pause doubling from 60 s to 600 s, so no tick
+  sleeps; the queue puts the step back to queued, with one alert per outage (`fichero-builder/fichero_builder/net_outage.py`), never a conflict or a block (#8634; tests
+  `fichero-builder/tests/test_work_verb.py::test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_without_sleeping`,
+  `fichero-builder/tests/test_auto_rules.py::test_ten_steps_hit_by_one_network_outage_raise_one_alert`,
+  `fichero-builder/tests/test_auto_rules.py::test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked`). A base run that cannot start is infra, not a verdict
+  (`fichero-builder/fichero_builder/check_tool.py`). Left: a push or a GitHub call that meets an outage. Acceptance: with the remote unreachable for ten ticks a step in rebase stays in
   one `infra-wait` state with one row and no alert, and goes on by itself when the remote answers. Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 
@@ -2288,7 +2291,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   the ladder is not run a second time (it doubled the pytest load against the one-pytest rule); `scripts/harness_land.py`
   keeps the ladder for a hand run. Tests: `fichero-builder/tests/test_work_verb.py::test_rebase_puts_the_worktree_on_top_of_the_branch_another_lane_moved`,
   `::test_a_rebase_conflict_is_aborted_and_said_never_resolved`,
-  `::test_a_github_blip_in_the_rebase_is_retried_once_not_called_a_conflict` (a fetch or rebase that fails with a network error (unable to access, could not resolve host, failed to connect, connection timed out or reset, early EOF) is retried once after 20 s, never reported as a conflict left to a person; #6116, manager 2026-11-08),
+  `::test_a_github_blip_in_the_rebase_is_retried_once_not_called_a_conflict` (a fetch or rebase that fails with a network error (unable to access, could not resolve host, failed to connect, connection timed out or reset, early EOF) is retried once after 20 s, and an outage that outlasts it is "the network is down", queued again with a growing pause (#8634), never reported as a conflict left to a person; #6116, manager 2026-11-08),
   `::test_a_ref_lock_race_in_the_fetch_is_retried_not_called_a_conflict` (a fetch that loses a race for the shared object repo's
   remote ref, "cannot lock ref ...: is at X but expected Y", is retried up to 3 times with a short backoff before anything is said;
   manager 2026-11-25, four such reds in one day),
