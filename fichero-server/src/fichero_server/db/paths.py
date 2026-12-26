@@ -125,3 +125,10 @@ def migrate_legacy_server_state(home: Path | None = None) -> int:
             migrated_entries += 1
     return migrated_entries
 
+
+def mtime_ns_or_none(path: Path) -> int | None:
+    """The file's modified time, or None when it is not there (a sweep can remove it between an exists() and a stat())."""
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
