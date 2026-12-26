@@ -398,7 +398,9 @@ async def refuse_at_the_door(http_request: Request, library_path: str, db: Datab
     try:
         refuse_unfit_selection(db, workflow.nodes, request.selection)
     except SelectionRefused as refused:
-        raise HTTPException(status_code=400, detail=str(refused)) from refused
+        # A typed refusal carries its reason beside the words, so the app shows the words and a client can branch on the reason.
+        detail = {"message": str(refused), "reason": refused.reason} if refused.reason else str(refused)
+        raise HTTPException(status_code=400, detail=detail) from refused
 
 
 @router.post("/execute", status_code=202, responses={400: {"model": ErrorDetail, "description": (

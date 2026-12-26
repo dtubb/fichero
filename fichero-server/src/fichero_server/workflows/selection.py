@@ -133,8 +133,33 @@ class SelectionRefused(ValueError):
 
     Raised before the run starts, with the words a person reads: a step that
     reads pages is never quietly run on the whole page when it was pointed at
-    one line of it.
+    one line of it. `reason` is the typed cause when the selection holds nothing a run can process
+    (`not-a-document`, `by-reference-no-file`, `missing`), else None.
     """
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
+_UNPROCESSABLE = {
+    "not-a-document": "this is an entity, not a page",
+    "by-reference-no-file": "this page links to a IIIF image Fichero hasn't fetched yet; fetch it first",
+    "missing": "this item no longer exists; the list was refreshed",
+}
+
+
+def _why_unprocessable(db, item_id: str) -> str | None:
+    """The typed reason a picked id is not something a run can process, or None when it may be."""
+    from fichero_server.models import DocType, Document  # noqa: PLC0415
+    from fichero_server.models.knowledge import KnowledgeEntity  # noqa: PLC0415
+
+    doc = db.get(Document, item_id)
+    if doc is None:
+        return "not-a-document" if db.get(KnowledgeEntity, item_id) is not None else "missing"
+    if doc.doc_type not in (DocType.folder, DocType.group) and not doc.path and (doc.metadata or {}).get("iiif_service"):
+        return "by-reference-no-file"
+    return None
 
 
 def live_segments(db, segment_ids: list[str]) -> list:
@@ -175,6 +200,11 @@ def refuse_unfit_selection(db, nodes: list[dict], selection: WorkflowSelection |
     a step that runs on pages is refused rather than run on the whole page.
     """
     if selection is None:
+        return
+    if selection.kind is SelectionKind.documents:
+        reasons = [_why_unprocessable(db, item_id) for item_id in selection.ids]
+        if all(reasons):
+            raise SelectionRefused(_UNPROCESSABLE[reasons[0]], reasons[0])
         return
     if selection.kind is SelectionKind.group:
         from fichero_server.models import DocType, Document  # noqa: PLC0415
