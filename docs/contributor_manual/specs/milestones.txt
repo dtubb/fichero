@@ -5,6 +5,7 @@
 # `builder file`, scripts/file_issue.sh, scripts/choose_next.py, the builder's triage, roadmap, order and console).
 # Parked (moved from the old build order's Parked list, #8514): grab-bags, ops buckets worked by bug and priority, and
 # buckets not worked now (lead ruling 2026-11-02). Never a lane, owed no spec. Patterns are fnmatch.
+# cursor: observable-data-layer
 # parked: Next release
 # parked: cand 16
 # parked: Bugs - *

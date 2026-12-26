@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import subprocess
 
+import pytest
+
 from fichero_builder import journal, order, queue
 
 TEXT = """# The target milestone list (header comment)
@@ -56,3 +58,17 @@ def test_save_commits_on_the_build_order_branch_queues_a_tiny_batch_and_refuses_
     rc, out = order.save(root, ["alpha", "beta", "gamma"], [])
     assert rc == 1 and "still saving" in out
     assert (root / order.FILE).read_text() == TEXT, "the checkout's own file is untouched: the loop uses the landed order"
+
+
+def test_cursor_is_the_committed_line_and_one_reader_returns_it(tmp_path):
+    """#8622 plan.order.cursor-is-committed: `# cursor: NAME` in milestones.txt, read only by target_milestones.cursor."""
+    from fichero_builder import target_milestones as tm
+    f = tmp_path / tm.PATH
+    f.parent.mkdir(parents=True)
+    f.write_text("# header\n# cursor: beta\n# parked: x\nalpha\nbeta\ngamma\n")
+    assert tm.cursor(tmp_path) == "beta" and tm.names(tmp_path) == ["alpha", "beta", "gamma"]
+    assert "# cursor: beta" in order.rewrite(f.read_text(), ["gamma", "beta"], []), "a reorder keeps the cursor line"
+    for text in ("alpha\n", "# cursor: alpha\n# cursor: beta\nalpha\nbeta\n", "# cursor: nowhere\nalpha\n", "# cursor:\nalpha\n"):
+        f.write_text(text)
+        with pytest.raises(ValueError):
+            tm.cursor(tmp_path)
