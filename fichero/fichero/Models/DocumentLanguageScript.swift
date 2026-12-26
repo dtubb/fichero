@@ -16,14 +16,14 @@ enum DocumentLanguageScript {
     @discardableResult
     static func set(
         documentIds: [String], language: String?, script: String?,
-        api: Client, service: (any UndoSetEngine)?, steps: WindowSteps?
+        api: Client, undo: (service: (any UndoSetEngine)?, steps: WindowSteps?)
     ) async throws -> Answer {
-        try await run(service: service, steps: steps) {
+        try await run(service: undo.service, steps: undo.steps) {
             let response = try await api.setLanguageScriptDocumentsApiDocumentsLanguageScriptPatch(
                 body: .json(.init(documentIds: documentIds, language: language, script: script)))
             switch response {
-            case .ok(let ok):
-                let body = try ok.body.json
+            case .ok(let reply):
+                let body = try reply.body.json
                 return Answer(documentIds: body.documentIds, auditId: body.auditId)
             case .unprocessableContent:
                 throw APIError.httpError(statusCode: 422, message: "The language or script is not known")
