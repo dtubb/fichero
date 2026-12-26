@@ -15,7 +15,7 @@ struct DocumentLanguageScriptTests {
     @Test("the change is one named step holding the audit row")
     func theChangeIsOneStep() async throws {
         let steps = WindowSteps()
-        let answer = try await DocumentLanguageScript.run(service: Engine(), steps: steps) {
+        let answer = try await UndoableChange.runLanguageScript(service: Engine(), steps: steps) {
             .init(documentIds: ["d1"], auditId: "a1")
         }
         #expect(answer.documentIds == ["d1"])
@@ -26,7 +26,7 @@ struct DocumentLanguageScriptTests {
     @Test("an answer with no audit row files no step")
     func noRowNoStep() async throws {
         let steps = WindowSteps()
-        try await DocumentLanguageScript.run(service: Engine(), steps: steps) { .init(documentIds: [], auditId: nil) }
+        try await UndoableChange.runLanguageScript(service: Engine(), steps: steps) { .init(documentIds: [], auditId: nil) }
         #expect(!steps.canUndo)
     }
 }
