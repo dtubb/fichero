@@ -19,7 +19,6 @@ from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.db import Database
 from fichero_server.db.embeddings import KG_CLAIM_EMBEDDINGS_TABLE
-from fichero_server.knowledge.trash_visibility import visible_claims
 from fichero_server.models import KGClaimSearchResponse, KGGraphListResponse
 from fichero_server.models.knowledge import (
     ClaimCurationState,
@@ -188,6 +187,7 @@ async def find_similar_claims(
     db: Database = Depends(get_library_database),
 ) -> KGGraphListResponse:
     """Find claims similar to a given claim (excludes the claim itself)."""
+    from fichero_server.knowledge.trash_visibility import visible_claims  # lazy: off the app import (#8119)
     # The database and LanceDB reads run in a thread (#5843): they wait on the transaction gate and the lancedb import.
     # A GET never runs a model (`activity.read.get-runs-no-model`): the claim's own STORED vector is the probe.
     def prepare():

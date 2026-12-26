@@ -15,12 +15,6 @@ from pydantic import BaseModel
 
 from fichero_server.api.main import whole_library_reader_only, get_library_database
 from fichero_server.db import Database
-from fichero_server.knowledge.trash_visibility import (
-    trashed_document_ids,
-    visible_annotations,
-    visible_claims,
-    visible_notes,
-)
 from fichero_server.models.knowledge import (
     Annotation,
     EntityType,
@@ -150,6 +144,7 @@ def inspector(
     entity_id: str,
     db: Database = Depends(get_library_database),
 ) -> EntityInspectorResponse:
+    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_annotations, visible_claims, visible_notes  # lazy: off the app import (#8119)
     entity = db.get(KnowledgeEntity, entity_id)
     if entity is None:
         raise HTTPException(404, f"Entity not found: {entity_id}")

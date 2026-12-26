@@ -18,7 +18,6 @@ from pydantic import BaseModel, Field
 
 from fichero_server.api.main import get_library_database, whole_library_reader_only
 from fichero_server.db import Database, _fold_for_search
-from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.models import Document
 from fichero_server.core.off_loop import off_loop
@@ -403,6 +402,7 @@ def get_search_metrics(
     db: Database = Depends(get_library_database),
 ) -> SearchMetricsSummary:
     """Get search system metrics."""
+    from fichero_server.knowledge.trash_visibility import trashed_document_ids, visible_claims  # lazy: off the app import (#8119)
     # In a real implementation, this would query a metrics store
     # For now, return placeholder metrics based on available data
 

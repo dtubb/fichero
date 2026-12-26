@@ -19,7 +19,6 @@ from fichero_server.api.main import get_library_database
 from fichero_server.api.routes.document.documents import _document_or_404, _normalize_document_id
 from fichero_server.core.naturalsort import in_folder_order
 from fichero_server.db import Database
-from fichero_server.knowledge.trash_visibility import live_claims
 from fichero_server.models.hermeneutics import Interpretation
 from fichero_server.models.knowledge import (
     Annotation,
@@ -110,6 +109,7 @@ def inspector(
     document_id: str,
     db: Database = Depends(get_library_database),
 ) -> DocumentInspectorResponse:
+    from fichero_server.knowledge.trash_visibility import live_claims  # lazy: off the app import (#8119)
     document_id = _normalize_document_id(document_id)
     doc = _document_or_404(db, document_id)
 
@@ -213,6 +213,7 @@ def document_outline(
     document_id: str,
     db: Database = Depends(get_library_database),
 ) -> DocumentOutlineResponse:
+    from fichero_server.knowledge.trash_visibility import live_claims  # lazy: off the app import (#8119)
     document_id = _normalize_document_id(document_id)
     _document_or_404(db, document_id)
 
@@ -365,6 +366,7 @@ def document_rollup(
     document_id: str,
     db: Database = Depends(get_library_database),
 ) -> DocumentRollupResponse:
+    from fichero_server.knowledge.trash_visibility import live_claims  # lazy: off the app import (#8119)
     doc = db.get(Document, document_id)
     if doc is None:
         raise HTTPException(404, f"Document not found: {document_id}")
@@ -719,6 +721,7 @@ def knowledge_graph(
     include_descendants: Annotated[bool, Query()] = True,
     db: Database = Depends(get_library_database),
 ) -> DocumentKnowledgeGraphResponse:
+    from fichero_server.knowledge.trash_visibility import live_claims  # lazy: off the app import (#8119)
     doc = db.get(Document, document_id)
     if doc is None:
         raise HTTPException(404, f"Document not found: {document_id}")
