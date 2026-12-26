@@ -18831,6 +18831,26 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("distribution")
+    def signs_distribution_get(
+        ctx: typer.Context,
+        document_ids: list[str] = typer.Option(..., '--document-ids', help='The pages whose lines are the corpus. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        form_a: str = typer.Option(..., '--form-a', help='One form: a sign.'),
+        form_b: str = typer.Option(..., '--form-b', help='The form it is compared with.'),
+        min_occurrences: Optional[int] = typer.Option(None, '--min-occurrences', help='Fewer occurrences of either form give no verdict.'),
+    ) -> None:
+        """Sign Distribution (GET /api/signs/sequences/distribution)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/signs/sequences/distribution"
+            params = {
+                "document_ids": _list_values(document_ids),
+                "form_a": form_a,
+                "form_b": form_b,
+                "min_occurrences": min_occurrences,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-instances")
     def signs_list_instances_get(
         ctx: typer.Context,
