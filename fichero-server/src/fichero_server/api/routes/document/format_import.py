@@ -62,7 +62,6 @@ from fichero_server.db import Database
 from fichero_server.formats import UnknownFormat, format_for, format_named, read_page
 from fichero_server.models.source_declarations import canonical_language
 from fichero_server.formats.harness import SourcePage
-from fichero_server.formats.w3c_annotation import UNPLACED_KEY as W3C_UNPLACED_KEY
 from fichero_server.models import ContentRepresentation, DocType, Document, Segment, Status
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import ProvenanceKind
@@ -322,6 +321,8 @@ def _action_format_import(db: Database, params: FormatImportParams, ctx: ActionC
         })
     # W3C: annotations that state no shape the engine can draw get no segment and stay in the kept
     # file. Counted in the answer, so a shorter page is never a silent one.
+    from fichero_server.formats.w3c_annotation import UNPLACED_KEY as W3C_UNPLACED_KEY  # lazy (#8119)
+
     result["annotations_left_out"] = len(page.foreign.get(W3C_UNPLACED_KEY, []))
     spec_change = ChangeSpec(
         domains=["segment", "representation"],

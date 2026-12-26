@@ -15,7 +15,6 @@ from fichero_server.actions.taxonomy import DecisionBody, KindsBody, MembershipB
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write, whole_library_reader_only
 from fichero_server.db import Database
-from fichero_server.knowledge import starter_trees
 from fichero_server.knowledge.trash_visibility import visible_entities
 from fichero_server.models import entity_taxonomy as tx
 from fichero_server.models.category_membership import CategoryMembership
@@ -130,6 +129,8 @@ async def post_decision(body: DecisionBody, entity_id: str = EntityId,
 @router.get("/starter-trees", summary="The starter trees the app carries (offered, never imposed)",
             response_model=StarterTreeList)
 async def list_starter_trees() -> dict:
+    from fichero_server.knowledge import starter_trees  # lazy: off the app import (#8119)
+
     return {"trees": [{"id": t["id"], "tree": t["tree"], "title": t["title"], "categories": len(t["categories"])}
                       for t in starter_trees.available()]}
 
@@ -139,6 +140,8 @@ async def list_starter_trees() -> dict:
 async def import_starter_tree(tree_id: str = Path(max_length=200), lang: str = Query("en", max_length=16),
                               db: Database = Depends(get_library_database_for_write),
                               ctx: ActionContext = Depends(action_context)) -> dict:
+    from fichero_server.knowledge import starter_trees  # lazy: off the app import (#8119)
+
     if tree_id not in {t["id"] for t in starter_trees.available()}:
         raise HTTPException(404, f"no starter tree {tree_id!r}")
     audit_ids: list[str] = []

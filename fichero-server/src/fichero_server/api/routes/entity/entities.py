@@ -21,7 +21,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.api.library_header import optional_library_path, require_library_path
 from fichero_server.api.change_stream import emit_change
-from fichero_server.knowledge.mentions import sync_source_documents
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.main import (
     document_reader,
@@ -58,6 +57,13 @@ from fichero_server.core.off_loop import off_loop
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/entities", tags=["entities"])
+
+
+def sync_source_documents(*args, **kwargs):
+    """`knowledge.mentions.sync_source_documents`, imported at the first call so the app import does not load it (#8119)."""
+    from fichero_server.knowledge.mentions import sync_source_documents as sync
+
+    return sync(*args, **kwargs)
 
 _BARE_DATE_NAME_RE = re.compile(r"^\d{4}(?:-\d{2}(?:-\d{2})?)?$")
 
