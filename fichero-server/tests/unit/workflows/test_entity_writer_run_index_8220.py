@@ -2,10 +2,7 @@
 reads the whole claim table."""
 from __future__ import annotations
 
-import cProfile
-import pstats
 import random
-import time
 
 import pytest
 
@@ -60,13 +57,14 @@ def _count(monkeypatch, db, model, method):
 
 
 def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeypatch, no_vectors, no_vector_writes):
+    """Counted, not timed (owner ruling 2026-12-26): a save is one database transaction whatever the writers read, so
+    seconds measure the machine; the reads are what the run index removes."""
     entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
+    entity_queries = _count(monkeypatch, db, KnowledgeEntity, "query")
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
+    claim_queries = _count(monkeypatch, db, KnowledgeClaim, "query")
 
     token = run_index.begin_run_index()
-    profile = cProfile.Profile()
-    started = time.perf_counter()
-    profile.enable()
     try:
         ids: dict[int, set[str]] = {i: set() for i in range(DISTINCT)}
         for n in range(MENTIONS):
@@ -74,25 +72,19 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
             entity_id = writer.upsert_entity(db, _spelling(i, n // DISTINCT), EntityType.person, source_document_id="doc")
             ids[i].add(entity_id)
         entity_ids = [next(iter(v)) for v in ids.values()]
-        entities_done = time.perf_counter()
         for n in range(CLAIMS):
             writer.save_claim(db, text=f"Claim {n} of the record", source_document_id=f"doc-{n % 50}",
                               entity_ids=[entity_ids[n % DISTINCT]], subject_canonical=_name(n % DISTINCT),
                               predicate_verb="signed", object_phrase=f"deed {n}")
     finally:
-        profile.disable()
         run_index.end_run_index(token)
-    elapsed = time.perf_counter() - started
-    split = f"mentions {entities_done - started:.1f}s, claims {elapsed - (entities_done - started):.1f}s"
 
-    stats = pstats.Stats(profile)
-    rows = sorted(stats.stats.items(), key=lambda kv: kv[1][2], reverse=True)[:8]
-    top = " | ".join(f"{f[0].rsplit('/', 1)[-1]}:{f[1]}({f[2]}) n={v[1]} t={v[2]:.1f}" for f, v in rows)
     assert all(len(v) == 1 for v in ids.values()), "every spelling of a name is the one entity"
     assert len({next(iter(v)) for v in ids.values()}) == DISTINCT
     assert entity_reads["n"] == 1, "the type is read once for the run, not once a mention"
+    assert entity_queries["n"] == 0, "no per-mention entity query"
     assert claim_scans["n"] == 0, "no whole-table claim read"
-    assert elapsed < 2.0, f"{MENTIONS} mentions and {CLAIMS} claims took {elapsed:.1f}s ({split}); top: {top}"
+    assert claim_queries["n"] <= 50, f"a document's claims are read once a run, not once a claim ({claim_queries['n']})"
 
 
 def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, no_vector_writes):
