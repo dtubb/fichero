@@ -138,3 +138,31 @@ def test_a_tag_declared_in_the_package_tests_lets_the_suite_move(repo):
     (repo / TEST).write_text(SUITE + "@Test(.tags(.paleography)) func f() {}\n")
     _put(repo, "fichero/fichero-core/Tests/FicheroCoreTests/CoreTestTags.swift", "import Testing\nextension Tag {\n    @Tag static var paleography: Self\n}\n")
     assert _run(repo, SRC, check=True).returncode == 0
+
+
+STORE = """import Foundation
+
+public final class Store {
+    private(set) var rows: [String] = []
+    public private(set) var count = 0
+
+    public func add(_ row: String) { rows.append(row) }
+}
+"""
+
+
+def test_a_private_set_getter_and_a_class_with_no_init_are_refused_and_promote_makes_both_public(repo):
+    """#8260: `private(set)` names the setter only, so the getter is internal; a class with no `init` has an internal one.
+    Both passed --check, and the moved suite then could not read the state or make the store."""
+    _put(repo, SRC, STORE)
+    done = _run(repo, SRC, check=True)
+    assert done.returncode == 1
+    assert "line 4: `private(set) var rows: [String] = []` has no access word" in done.stdout, done.stdout
+    assert "line 3: a class has no explicit `init` (its implicit one is internal)" in done.stdout, done.stdout
+    assert "line 5" not in done.stdout  # `public private(set)` is public to read
+    promoted = subprocess.run([sys.executable, str(_SCRIPT), "--root", str(repo), "--promote", SRC], capture_output=True, text=True, timeout=60)
+    assert promoted.returncode == 0, promoted.stdout + promoted.stderr
+    out = (repo / SRC).read_text()
+    assert "    public private(set) var rows: [String] = []\n" in out
+    assert "public final class Store {\n    public init() {}\n\n" in out
+    assert _run(repo, SRC, check=True).returncode == 0, _run(repo, SRC, check=True).stdout
