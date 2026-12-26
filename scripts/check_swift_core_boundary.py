@@ -13,7 +13,7 @@ Over `fichero/fichero-core/Sources` and `fichero/fichero-core/Tests`:
   4. duplicate  a test file name exists in `fichero/fichero-core/Tests` and in `fichero/Tests/Unit` (a moved test leaves the hosted tree).
   7. condition  a file under `Sources/` has a compile condition the package does not define (`#if FICHERO_APP_STORE`).
   6. changed    (`--since <base>`) a file renamed into `Sources/` differs from its old body by more than its access words and import lines.
-Rules 2 to 7 have a baseline of zero; rule 1 holds PIN_BASELINE, which only falls (Step 0.1 brings the pins to one set).
+Rules 2 to 7 have a baseline of zero; rule 1 holds PIN_BASELINE, which is 0 since Step 0.1 brought the pins to one set.
 
 Usage:
     python3 scripts/check_swift_core_boundary.py
@@ -44,7 +44,7 @@ PIN_FILES = (
     ROOT / "fichero" / "fichero-api-client" / "Package.resolved",
     ROOT / "fichero" / "fichero.xcodeproj" / "project.xcworkspace" / "xcshareddata" / "swiftpm" / "Package.resolved",
 )
-PIN_BASELINE = 21  # pins of the core and client packages whose version differs across the three files; never rises
+PIN_BASELINE = 0  # pins of the core and client packages whose version differs across the three files; never rises
 FLOOR = 2  # FicheroCore.swift and PackageShapeTests.swift, the package on the day the guard was written
 # The closed list of code-org.core.no-ui-imports plus the package's own name and its two test frameworks.
 # A new entry is added in its own commit with its reason.

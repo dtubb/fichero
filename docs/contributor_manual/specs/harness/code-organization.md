@@ -494,7 +494,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   milestone). Test (to write): the suite `PackageShapeTests` in the package's test target (the package builds
   and its one product is `FicheroCore`); guard `check_swift_core_boundary` rule 1 (the pins the three files share are equal: both packages' `Package.resolved` and the workspace's
   `fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; Step 0.1 first brings the client's file to the workspace's; no file name is in both trees), with a `--self-test`.
-  Built: the package, its project wiring and `PackageShapeTests` exist; `check_swift_core_boundary` rule 1 counts the pins that differ across the three `Package.resolved` files against `PIN_BASELINE` 21, which never rises (Step 0.1 of the pins brings it to 0), with a `--self-test` planting a differing pin (#7513).
+  Built: the package, its project wiring and `PackageShapeTests` exist; `check_swift_core_boundary` rule 1 counts the pins that differ across the three `Package.resolved` files against `PIN_BASELINE`, 0 since both packages' files carry the workspace's pins (#8260), with a `--self-test` planting a differing pin (#7513).
 - `code-org.core.settings-match-the-target` [PARTIAL] — The package compiles its sources as the `Fichero` target compiles
   them, and its tests as `FicheroTests` compiles them, so a file means the same thing on both sides of a move: sources
   in Swift language mode 6 with no default actor isolation and no upcoming feature the target does not set; tests in
