@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, test_slots
 
 
 @dataclass(frozen=True)
@@ -1392,7 +1392,6 @@ def runner_trouble(res: dict) -> bool:
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
-    from . import test_slots
     prep, env = _materialize(root), _env(root, cfg, extra)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     try:
         return {**test_slots.held_local(_JAIL, name, lambda: run_command(name, argv, cwd or root, timeout_s, env, log=log)), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
@@ -4173,8 +4172,7 @@ def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict 
         journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
         return None
     argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
-    from fichero_builder import jail as _jail, test_slots
-    with build_lock(cfg), test_slots.swift_launch(_jail.load(root)):  # #8262: heavy Python admission pauses while the test host launches and the run goes
+    with build_lock(cfg), test_slots.swift_launch(_JAIL):  # #8262, the loop's own jail never the head's harness.toml: heavy Python admission pauses while the test host launches and the run goes
         src = _stable_build_tree(root, cfg)
         r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
     return {"ok": r["ok"], "skipped": False, "results": [r]}

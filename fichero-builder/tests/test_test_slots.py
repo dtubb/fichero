@@ -150,3 +150,10 @@ def test_a_slot_already_held_goes_on_when_a_swift_run_starts(tmp_path):
     with test_slots.slot(tmp_path / ".test-slots", 2, "a"):
         with test_slots.swift_launch(j):
             pass
+
+
+def test_the_swift_gate_wait_is_bounded_when_another_process_holds_it(tmp_path):
+    j = jail.Jail(user="u", workroot=str(tmp_path), test_slots=2)
+    with test_slots.swift_launch(j):
+        with pytest.raises(TimeoutError), test_slots.swift_launch(j, wait_s=0.6):
+            pass
