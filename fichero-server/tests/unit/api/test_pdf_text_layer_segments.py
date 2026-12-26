@@ -108,9 +108,11 @@ def test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it():
     import re
     from pathlib import Path
 
+    from _scan_files import scan_rglob
+
     server = Path(__file__).resolve().parents[3]
     imports = re.compile(r"^\s*(?:import|from)\s+(?:fitz|pymupdf)\b", re.MULTILINE)
-    offenders = [str(path.relative_to(server)) for path in (server / "src").rglob("*.py")
+    offenders = [str(path.relative_to(server)) for path in scan_rglob(server / "src", "*.py")
                  if imports.search(path.read_text(encoding="utf-8"))]
     assert offenders == []
     lock = (server / "uv.lock").read_text(encoding="utf-8")
