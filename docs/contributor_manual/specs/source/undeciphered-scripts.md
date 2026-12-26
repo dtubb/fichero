@@ -433,13 +433,15 @@ Marks and identifications:
   (extends `source.sign.gather-instances`, which finds instances by code point only).
 
 Sign lists:
-- `decipher.list.several` — **[GAP]** (#5330) a project holds several sign lists, its own and
+- `decipher.list.several` — **[PARTIAL]** (#5330) a project holds several sign lists, its own and
   imported ones, each attributed.
+  **Built:** `SignList` records with their authority, listed by `GET /api/signs/lists` and read whole by `GET /api/signs/lists/{id}` (`tests/unit/api/test_sign_lists_5330.py`).
 - `decipher.list.versioned` — **[GAP]** (#5330) a merge, split or renumbering makes a new version
   of a list, and earlier versions stay readable and citable.
-- `decipher.list.import` — **[GAP]** (#5330) a published list imports from CSV, TEI `<charDecl>`,
+- `decipher.list.import` — **[PARTIAL]** (#5330) a published list imports from CSV, TEI `<charDecl>`,
   or another project's export (closes the "importing someone else's list" half of
   `source.sign.project-list`).
+  **Built:** CSV only (`sign.list.import`, `POST /api/signs/lists/import`); a row with a repeated number or a bad code point is refused naming its row. TEI and another project's export are not built.
 - `decipher.concordance.claims` — **[GAP]** (#5330) relations between signs in different lists
   (same, splits, merges, disputed) are claims with authors.
 - `decipher.list.read-through` — **[GAP]** (#5330) the corpus can be read through any list;
