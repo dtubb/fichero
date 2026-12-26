@@ -321,6 +321,13 @@ replaces the Kraken figure before #6212 is coded.
   queued run and for a RUNNING one (its step's child, the step run's record and log, its failed pages' names, what its
   page waits for, the queue rows, the timings and the list's parents read committed too; review b20). Left: the
   M4 run sampling `/api/health` within 1 s. Test: fichero-server/tests/unit/core/test_loop_lag_activity_polls.py.
+- `recipes-run.engine.status-answers-under-a-long-step` — **[GAP]** (#8506) while a run's step is running a long
+  write, `GET /api/recipes/project/runs` and `GET /api/recipes/project/runs/{job_id}` answer within 1 s. Measured on a
+  scratch engine with two libraries open and one run going: over 3 min to answer, repeatedly; at rest the
+  `recipes.recipe_runs` poll took 4.8 s. Acceptance: with a fake long-running step holding its write work (a
+  transaction writing the step's job, its pages and the run row for 3 s), run-status answers within 1 s, and the
+  listing does the same. Test: fichero-server/tests/unit/core/test_loop_lag_activity_polls.py
+  (`test_the_run_status_answers_while_a_step_writes`).
 - `recipes-run.engine.embedder-child-knows-its-model` — **[OK]** the search model's child registers a custom model
   (bge-m3) itself before loading it, since the seed it forks from never saw the engine's registration. A model this
   build cannot load (fastembed does not know it, onnxruntime says its file is missing or broken) is said once at error;
