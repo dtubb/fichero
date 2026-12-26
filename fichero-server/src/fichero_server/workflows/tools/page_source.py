@@ -3,6 +3,7 @@ a whole-page prompt ends with (#8408). Split from `vision_base` (its size ratche
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,14 @@ def page_reading_source(library_path: str | None, doc_id: str | None) -> dict[st
                                   source=stated_source(lambda i: db.get(Document, i), document, "script"))
         if resolved.status != STATUS_UNKNOWN and resolved.language:
             out["script"] = resolved.language
+    from fichero_server.recipes.assemble import READ_MATERIALS
+    from fichero_server.recipes.project import read_saved_answers
+
+    saved = read_saved_answers(Path(db.path).parent)
+    said = [m for m in (*(saved.get("materials") or ()), saved.get("material")) if m in READ_MATERIALS]
+    kinds = list(dict.fromkeys(said))
+    if kinds:
+        out["material"] = kinds[0] if len(kinds) == 1 else "mixed"
     return out
 
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from PIL import Image
 
 from fichero_server import llm
@@ -129,3 +130,41 @@ def test_the_page_does_not_ride_unless_asked(monkeypatch, tmp_path):
     batch answer out of order, so a cloud reader's lines go without it by default."""
     [call] = _calls(monkeypatch, tmp_path, ["a", "b", "c"])
     assert len(call["images"]) == 3 and not call["prompt"].startswith("Before")
+
+
+# `readers.kinds.prompt-names-the-material` (#6826): the line instruction says what the page is from the project's answers.
+@pytest.mark.parametrize("material, said", [
+    ("print", "a photographed printed page"), ("typescript", "a photographed typewritten page"),
+    ("handwriting", "a photographed handwritten page"), ("mixed", "a photographed page"), (None, "a photographed handwritten page"),
+])
+def test_the_line_prompt_names_the_material(material, said):
+    from fichero_server.llm.line_reader import prompt_for
+    from fichero_server.llm.re_ask_lines import _prompt
+
+    assert said in prompt_for(2, "de", material=material)
+    assert said in _prompt(["a"], "", "de", material=material)
+
+
+def test_a_material_with_no_words_is_refused():
+    from fichero_server.llm.line_reader import prompt_for
+
+    with pytest.raises(ValueError, match="no words for material"):
+        prompt_for(1, "de", material="parchment")
+
+
+@pytest.mark.parametrize("answers, said", [
+    ({"material": "print"}, {"material": "print"}), ({"materials": ["print", "typescript"]}, {"material": "mixed"}),
+    ({"materials": ["text", "typescript"]}, {"material": "typescript"}),
+])
+def test_a_page_takes_its_material_from_the_projects_answers(db, answers, said):
+    from pathlib import Path
+
+    from fichero_server.models import DocType, Document
+    from fichero_server.recipes.project import write_project_setup
+    from fichero_server.workflows.tools.page_source import page_reading_source
+
+    page = Document(name="p1.png", doc_type=DocType.file)
+    db.save(page)
+    write_project_setup(Path(db.path).parent, {"purpose": "transcribe", "languages": ["de"], "scripts": ["Latn"], **answers}, None)
+    got = page_reading_source(str(Path(db.path).parent), page.id)
+    assert got.get("material") == said["material"], got

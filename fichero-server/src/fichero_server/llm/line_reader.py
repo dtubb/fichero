@@ -28,7 +28,7 @@ from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, 
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
 from fichero_server.llm.script_guard import SCRIPT_SHARE_KEY, script_mark, script_share
 from fichero_server.llm.vision_call import ModelRefusedError
-from fichero_server.llm.reading_prompt import guide_note, source_hint
+from fichero_server.llm.reading_prompt import guide_note, page_words, source_hint
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
 from fichero_server.media.upright import frame_of, open_in_frame
 
@@ -57,7 +57,7 @@ NO_ANSWER = "the model gave no answer"
 PARTIAL_READ_KEY = "partial_read"
 
 PROMPT = (
-    "Each of the {n} images is one line cut from a photographed handwritten page{language}. "
+    "Each of the {n} images is one line cut from a photographed {page}{language}. "
     "For each image, in order, write exactly what is written on it: keep the spelling, "
     "abbreviations, punctuation and capitals as written; do not correct or modernise; leave out "
     "fragments of the lines above and below that show at the edges. If an image holds no "
@@ -130,10 +130,11 @@ REASK_NOTE = (" Your previous reply to these images ended in an empty answer, wh
 
 
 def prompt_for(n: int, language: str | None = None, page_context: bool = False, reask: bool = False,
-               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None) -> str:
+               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None,
+               material: str | None = None) -> str:
     """The instruction for n line pictures, with the language when it is known, and the page's place when it rides."""
     hint = source_hint(language, script, direction, hand)
-    return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint)
+    return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint, page=page_words(material))
             + guide_note(language, script) + (REASK_NOTE.format(n=n) if reask else "") + (f" {fragments}" if fragments else ""))
 
 
@@ -228,7 +229,8 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
                      apple: bool = False, granularity: str | None = None,
                      page_context: bool | None = None, page_image: Any = None,
                      fragments: str = "", working_image: str | None = None, script: str | None = None,
-                     direction: str | None = None, hand: str | None = None) -> OCRGeometryResult:
+                     direction: str | None = None, hand: str | None = None,
+                     material: str | None = None) -> OCRGeometryResult:
     """Kraken's lines (`segment_to_geometry`) with each one's text read by `config`'s vision model, or, with
     `apple`, by Apple Vision on each line's own picture (one line a call: its answer IS the reading, not a JSON
     array, and it is not checked for loops, as only a generative model loops).
@@ -272,7 +274,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
     async def ask(indices: list[int], with_page: bool = True, reask: bool = False) -> list[str | None] | None:
         rides = bool(page_uri) and with_page  # a retry of one line is a single picture: the page is not sent again
         prompt = prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
-                            script=script, direction=direction, hand=hand)
+                            script=script, direction=direction, hand=hand, material=material)
         if prompt not in prompts_used:
             prompts_used.append(prompt)  # every reading run records the prompts it sent (#8408)
         async with gate:

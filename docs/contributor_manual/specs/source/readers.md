@@ -170,7 +170,7 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 
 ### The kinds of reader
 
-- `readers.kinds.one-table` — **[PARTIAL]** (#5533, #5981 → #6821) every kind of reader the engine can run is one row of one
+- `readers.kinds.one-table` — **[OK]** (#5533, #5981 → #6821) every kind of reader the engine can run is one row of one
   list with what it is asked (a line on its baseline, a line's picture, a region's lines, a page), and every row can
   be read with in a recipe AND measured by the bake-off. Built: Kraken (LSTM and PP-OCRv6), Apple Vision, MLX and cloud
   vision models, in both (`tests/unit/recipes/test_bakeoff_readers.py`, `tests/unit/recipes/test_bakeoff_granularity_5722.py`).
@@ -179,19 +179,22 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   so a reader the recipe can run cannot be compared.
   Built since: a TrOCR pin is the `trocr` kind (read through `trocr_runtime.read_lines`), and a Kraken reader on the Hub
   and a reader Fichero trained are Kraken readers, each a row of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
-- `readers.kinds.trocr-is-measured-and-bounded` — **[GAP]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
+- `readers.kinds.trocr-is-measured-and-bounded` — **[OK]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
   kind, reads through `trocr_runtime.read_lines` there as in a run, and its batch is a run setting with the Kraken
   default of one (today a fixed 8 in `economy_htr.trocr_transcribe_lines`, with no knob in `model_run_settings.KNOBS`).
   Built: the batch is the `trocr` `batch_size` run setting (`model_run_settings.KNOBS`), one line by default; the workflow
-  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`).
+  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`). Built: a TrOCR pin is the `trocr` family of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py::test_a_trocr_a_hub_kraken_and_a_trained_pin_each_have_a_family_and_a_reader`).
 - `readers.kinds.page-reader-reads-the-page` — **[GAP]** (#5980) a page-level OCR model is given the page's picture
   (reduced to the model's own limit) and answers the page's text; its lines are tied to the found lines by the tie
   step. Today "asked by page" is every line's picture in one request (`evaluation.requests_for`), which such a model
   was not made for. Measured (the table above): a 0.9B page reader reads Fraktur print at 4.6% for the whole page,
   in order, where the line reader's page comes out 26% wrong; on a hand it reads 28 to 99%, so it is a print reader.
-- `readers.kinds.prompt-names-the-material` — **[GAP]** (#5533 → #6826) the instruction to a vision model says what the
+- `readers.kinds.prompt-names-the-material` — **[PARTIAL]** (#5533 → #6826) the instruction to a vision model says what the
   page is from the project's answers (print, typescript or a hand; the script; the direction). Today it always says
-  "a photographed handwritten page" (`line_reader.PROMPT`), for a newspaper too.
+  "a photographed handwritten page" (`line_reader.PROMPT`), for a newspaper too. Built: the line and re-ask prompts say
+  "printed page", "typewritten page" or "handwritten page" from the project's saved material, "page" when it ticked
+  several, and "handwritten page" when it saved none (`reading_prompt.page_words`, `page_source.page_reading_source`;
+  `tests/unit/llm/test_line_reader_refusal.py::test_the_line_prompt_names_the_material`). Not built: the whole-page prompt.
 - `readers.kinds.apple-vision-says-what-it-reads` — **[PARTIAL]** (#5715) Apple Vision is offered for the languages
   this Mac's Vision lists and refused in words for the rest (built: `VisionLocaleRefused`, "Apple Vision can't read
   Arabic on this Mac"; `tests/unit/workflows/test_refusal_for_every_page_fails_the_node_at_once_2026_10_19.py`). Not built: its card still lists
@@ -359,7 +362,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   Built: `bakeoff.recommend` orders price, local, pages an hour, `peak_memory_gb`, then CER, and does not weigh a local
   reader whose peak leaves less than `MEMORY_HEADROOM_GB` free on this Mac
   (`tests/unit/recipes/test_reader_tiers_recommendation_5922.py`).
-- `readers.bakeoff.every-measured-specialist-takes-part` — **[GAP]** (#5533 → #6821) every seeded reader measured for the
+- `readers.bakeoff.every-measured-specialist-takes-part` — **[OK]** (#5533 → #6821) every seeded reader measured for the
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.

@@ -20,6 +20,20 @@ def _language_words(language: str) -> str:
     return f"{name} (also called {also})" if also else name
 
 
+#: What a line picture is cut from, by the project's material (`readers.kinds.prompt-names-the-material`). A project that ticked
+#: several materials has no one word for its pages, so the instruction says only "page"; one that said nothing keeps "handwritten".
+_PAGE_OF = {"handwriting": "handwritten page", "print": "printed page", "typescript": "typewritten page", "mixed": "page"}
+
+
+def page_words(material: str | None) -> str:
+    """The noun phrase for the page the pictures are cut from; refuses a material it has no words for."""
+    if material in (None, ""):
+        return _PAGE_OF["handwriting"]
+    if material not in _PAGE_OF:
+        raise ValueError(f"no words for material {material!r}; known: {', '.join(_PAGE_OF)}")
+    return _PAGE_OF[material]
+
+
 def source_hint(language: str | None, script: str | None = None, direction: str | None = None, hand: str | None = None) -> str:
     """` (in <language>, <script>, written <direction>, <hand>)`, or "" when the language is unknown."""
     from fichero_server.recipes.names import script_name
