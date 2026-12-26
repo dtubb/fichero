@@ -156,3 +156,30 @@ def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_
     layers = [row for row in saved if isinstance(row, Artifact) and row.artifact_type == ingest.PDF_TEXT_GEOMETRY_ARTIFACT]
     assert [layer.content for layer in layers] == ["Marshall surveyed the river", "Second page of the report"]
     assert all(len(layer.ocr_geometry.boxes) == len(layer.content.split()) for layer in layers)
+
+
+def test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text(tmp_path, monkeypatch):
+    """#4609: with Kreuzberg yielding nothing, the page children come from pypdfium2 alone: one per page, each with the
+    text written on that page."""
+    import fichero_server.importers.ingest as ingest
+    from fichero_server.db.manager import db_manager
+    from fichero_server.models import DocType, Document
+    from tests.pdf_writer import PdfPage, write_pdf
+
+    monkeypatch.setenv("FICHERO_SKIP_DEFAULT_WORKFLOWS", "1")
+    monkeypatch.setattr(ingest, "_kreuzberg_pdf_pages", lambda _path: [])
+    texts = ["Marshall surveyed the river", "The second page names Quibdo", "A third page ends it"]
+    pdf = write_pdf(tmp_path / "book.pdf", [PdfPage(texts=[(72, 100, text, 12)]) for text in texts])
+    library = tmp_path / "Split.fichero"
+    library.mkdir()
+    try:
+        db = db_manager.get_database(str(library))
+        parent = Document(name="book.pdf", doc_type=DocType.file, path=str(pdf))
+        db.save(parent)
+
+        children = ingest._create_pdf_page_children(parent, pdf, db)
+
+        assert [child.sequence for child in children] == [1, 2, 3]
+        assert [(child.page_content or "").strip() for child in children] == texts
+    finally:
+        db_manager.close_all()
