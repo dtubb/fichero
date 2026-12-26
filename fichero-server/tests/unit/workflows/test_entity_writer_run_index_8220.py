@@ -3,20 +3,21 @@ reads the whole claim table."""
 from __future__ import annotations
 
 import cProfile
-import hashlib
 import pstats
+import random
 import time
 
 import pytest
 
 from fichero_server.models.knowledge import EntityType, KnowledgeClaim, KnowledgeEntity
+from fichero_server.workflows.tools import _entity_run_index as run_index
 from fichero_server.workflows.tools import _entity_writer as writer
 
 DISTINCT, MENTIONS, CLAIMS = 200, 2000, 1000
 
 
 def _name(i: int) -> str:
-    return "Persona " + hashlib.sha1(str(i).encode()).hexdigest()[:10].upper()
+    return "Persona " + format(random.Random(i).getrandbits(40), "010X")
 
 
 def _spelling(i: int, round_: int) -> str:
@@ -58,7 +59,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
 
-    token = writer.begin_run_index()
+    run_index.begin_run_index()
     profile = cProfile.Profile()
     started = time.perf_counter()
     profile.enable()
@@ -76,7 +77,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
                               predicate_verb="signed", object_phrase=f"deed {n}")
     finally:
         profile.disable()
-        writer.end_run_index(token)
+        run_index.end_run_index()
     elapsed = time.perf_counter() - started
     split = f"mentions {entities_done - started:.1f}s, claims {elapsed - (entities_done - started):.1f}s"
 
@@ -91,7 +92,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
 
 
 def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, no_vector_writes):
-    token = writer.begin_run_index()
+    run_index.begin_run_index()
     try:
         first = writer.upsert_entity(db, "Maria Lopez", EntityType.person)
         # a name another entity gains mid-run is found by that name, as the scan would have
@@ -104,26 +105,26 @@ def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch
         gone = db.get(KnowledgeEntity, other)
         gone.merged_into_id = first
         db.save(gone)
-        writer.index_entity_written(gone)
+        run_index.index_entity_written(gone)
         assert writer.upsert_entity(db, "Pedro Nieto", EntityType.person) == first or \
             writer.follow_merge_chain(db, other) == first
     finally:
-        writer.end_run_index(token)
+        run_index.end_run_index()
 
 
 def test_two_runs_do_not_share_an_index(db, no_vectors, no_vector_writes):
-    token = writer.begin_run_index()
+    run_index.begin_run_index()
     try:
-        first_run = writer._run_index()
+        first_run = run_index.run_index()
         writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
     finally:
-        writer.end_run_index(token)
-    assert writer._run_index() is None, "the index is dropped when the run ends"
+        run_index.end_run_index()
+    assert run_index.run_index() is None, "the index is dropped when the run ends"
 
-    token = writer.begin_run_index()
+    run_index.begin_run_index()
     try:
-        assert writer._run_index() is not first_run
+        assert run_index.run_index() is not first_run
         # the entity a first run wrote is read from the database by the second, not remembered
         assert writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
     finally:
-        writer.end_run_index(token)
+        run_index.end_run_index()

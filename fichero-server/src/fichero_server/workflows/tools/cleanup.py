@@ -43,7 +43,7 @@ from fichero_server.llm import (
 )
 from fichero_server.models import Artifact
 from fichero_server.workflows.registry import register_tool
-from fichero_server.workflows.tools._entity_writer import index_entity_written
+from fichero_server.workflows.tools._entity_run_index import index_entity_written
 from fichero_server.workflows.tools.catalogue import _resolve_write_target
 from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.llm_base import (

@@ -43,9 +43,9 @@ from fichero_server.workflows.registry import register_tool
 from fichero_server.workflows.tools._entity_writer import (
     _apply_entity_resolution_rules,
     _claim_suppression_action,
-    _record_source_page,
     upsert_entity,
 )
+from fichero_server.workflows.tools._entity_run_index import record_source_page
 from fichero_server.workflows.tools.import_artifacts import _coerce_documents
 from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.sources import files_tool
@@ -303,7 +303,7 @@ async def merge_dedup_only(
         if target_entity is None:
             continue
         for source_document_id in entity.source_document_ids or []:
-            _record_source_page(db, target_entity, source_document_id)
+            record_source_page(db, target_entity, source_document_id)
 
         # Imported here rather than at module scope: cycle via api.main (#3950).
         from fichero_server.api.routes.kg.entity_curation import EntityMergeRequest, merge_entities

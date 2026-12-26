@@ -283,3 +283,12 @@ def diagnostics_words(diagnostics: dict[str, str] | None, file_path: str, page_i
             size = ""
         facts.append(f"image: {size}{len(raw)} bytes")
     return "Diagnostics: " + "; ".join(facts) + ". "
+
+
+def empty_retry_cap(first_reason: str | None, max_tokens: int) -> int:
+    """The output cap for the retry after an empty answer (#8218). A model that ran out of room (or
+    reported no reason) gets the raised ceiling; one that stopped on its own with nothing to say (a
+    blank page) gets the same cap, so a pathological page does not buy another 8192 tokens."""
+    if first_reason and not is_truncation(first_reason):
+        return max_tokens
+    return max(8192, max_tokens * 2)
