@@ -224,7 +224,7 @@ and a new file for the rollback. Serves: reliable.
 - `local.builder.xdist-small` [PARTIAL] (#8262) — a pytest rung that names fewer than `check_tool.XDIST_MIN_FILES` (4) test files runs as one
   process, no xdist (each child is a full interpreter plus fixtures); a larger selection and a whole-tests run keep xdist. A worker's
   `-n auto` is held to `[jail].test_workers` (default 1). Heavy Python admission pauses while a Swift test host launches on this Mac:
-  `_swift_here` holds the `swift-launch` gate file of the test-slots dir exclusively for the run, a new test slot waits (and says so) until it ends, a run already in a slot goes on.
+  `_swift_here` holds the `swift-launch` gate file of the test-slots dir exclusively for the run, a new test slot waits (and says so) until it ends, a run already in a slot goes on. The wait for the gate is 5 s; a gate held longer, planted as a link or unopenable is logged (stderr and a `gate-skipped` journal row) and the Swift run goes on without it: the gate never fails a Swift rung.
   A Swift run on a runner never asks (no Python slot is taken there). Not measured: no journal was readable on the Mac that built it (swap growth, pytest p95, local fallbacks a day, steps an hour are owed).
   Built: `check_tool.XDIST_MIN_FILES`, `test_slots.swift_launch`. Tests: `fichero-builder/tests/test_runner_cores.py`, `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
