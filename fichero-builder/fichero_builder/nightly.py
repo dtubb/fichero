@@ -245,7 +245,7 @@ class Runners:
     probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
-    bench: Callable[[str], tuple] | None = None    # sha -> the engine benchmark, 1 cold + 3 warm trials, one PERF-RESULT line each, on check_runner when idle (#8263); None = off
+    bench: Callable[[str], tuple] | None = None    # sha -> the engine benchmark, 1 cold + 3 warm runs in one process, one PERF-RESULT line, on check_runner when idle (#8263); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -280,26 +280,18 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
 
 
-BENCH_TRIALS = 4  # 1 cold + 3 warm
 BENCH_S = 7200
 
 
 def bench_verdict(out: str) -> str:
-    """green / red / void / refused of a bench run's PERF-RESULT lines: no line, a garbled one or fewer than BENCH_TRIALS is refused; any void
-    trial voids the run; else red when any trial is not ok."""
-    trials = []
-    for text in perf_rung.PERF_LINE.findall(out):
-        try:
-            trials.append(json.loads(text))
-        except ValueError:
-            return "refused"
-    if len(trials) != BENCH_TRIALS or not all(isinstance(t, dict) for t in trials):
-        return "refused"
-    verdicts = [perf_rung.verdict(t) for t in trials]
-    for v in ("refused", "void", "red"):
-        if v in verdicts:
-            return v
-    return "green"
+    """green / red / void / refused of a bench run's one PERF-RESULT line (the driver discards its cold run and judges the median of the warm
+    ones): no line, a garbled one or more than one is refused."""
+    lines = perf_rung.PERF_LINE.findall(out)
+    try:
+        res = json.loads(lines[0]) if len(lines) == 1 else None
+    except ValueError:
+        res = None
+    return perf_rung.verdict(res)
 
 
 def _bench_part(r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> None:
@@ -520,8 +512,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             return no_gate()
         keep = '"$HOME"/fichero-bench'
         run = f"PYTHONPATH=fichero-server/src {py} -m fichero_server.evaluation.engine_bench --corpus bench-corpus --baseline {keep}/baseline.json --history {keep}/history.jsonl"
-        trials = " && ".join([run] * BENCH_TRIALS)  # && so a failed trial fails the run
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {{ [ -e {keep}/baseline.json ] || cp fichero-server/scripts/bench_baseline.json {keep}/baseline.json; }} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {trials}", BENCH_S, tail=None)
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {{ [ -e {keep}/baseline.json ] || cp fichero-server/scripts/bench_baseline.json {keep}/baseline.json; }} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {run}", BENCH_S, tail=None)
 
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
