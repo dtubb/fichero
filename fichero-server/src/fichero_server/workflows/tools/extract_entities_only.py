@@ -24,7 +24,7 @@ from typing import Any, Iterator
 from fichero_server.db import db_manager
 from fichero_server.db.embeddings import _PENDING_EMBED_FLUSH
 from fichero_server.execution.cancellation import WorkflowCancelled, cancellation_requested
-from fichero_server.knowledge.svo_quality import usable_entity_name
+from fichero_server.knowledge.svo_quality import entity_name_rejection, usable_entity_name
 from fichero_server.models.knowledge import KnowledgeEntity
 from fichero_server.llm import LLMConfig, chat_structured_with_fallback
 from fichero_server.loaders.rtf_text import to_plain_text
@@ -478,6 +478,7 @@ async def extract_entities_only(
     mentions_on_lines = 0
     names_not_on_page = 0
     defects: list[dict[str, Any]] = []
+    flagged_names: list[dict[str, Any]] = []  # names that are sentences or bare abbreviations, with why (#8585)
     created = 0
     reused = 0
     suppressed = 0
@@ -632,6 +633,10 @@ async def extract_entities_only(
                     if time.monotonic() > writing_until:
                         stalled_writing = True
                         break
+                    # A sentence or a bare abbreviation is flagged with its reason, never stored (#8585).
+                    if (why := entity_name_rejection(canonical_name, entity_type)) is not None:
+                        flagged_names.append({"document_id": record["doc_id"], "name": canonical_name, "reason": why})
+                        continue
                     # A month, a date, a bare role or a title-and-name is no entity of its type.
                     canonical_name = usable_entity_name(canonical_name, entity_type)
                     if canonical_name is None:
@@ -736,6 +741,8 @@ async def extract_entities_only(
         # Per folder: pages selected, read, extracted and failed with why (#8357), for the run's detail in Activity.
         "coverage": coverage,
     }
+    if flagged_names:
+        summary["flagged_names"] = flagged_names
     if failed:
         # A run with a failed page did not finish: what its other pages made is kept and marked partial, with
         # the run id and the error, and the review shows it as from a run that did not finish (#8357).

@@ -39,7 +39,7 @@ from fichero_server.knowledge.dedupe import normalize_name
 from fichero_server.knowledge.spacy_svo import predicate_problem
 from fichero_server.knowledge.svo_cleanup import collapse_near_duplicate_claims
 from fichero_server.knowledge.svo_quality import (
-    MAX_OBJECT_WORDS,
+    LEDGER_NAMES_NOTE, MAX_OBJECT_WORDS,
     MAX_VERB_WORDS,
     claim_rejection,
     trim_predicate,
@@ -444,7 +444,7 @@ def _build_entity_only_instructions(output_language: str) -> str:
         f"(agent, judge, secretary), nor a title joined to a person's name as an organization. "
         f"Return each name exactly as the text writes it (its name field), copied from the text. When the text "
         f"spells it in an older form, give the modern spelling as its modernised field. "
-        f"Return the entity names and any alternative spellings found."
+        f"Return the entity names and any alternative spellings found." + LEDGER_NAMES_NOTE
     )
 
 

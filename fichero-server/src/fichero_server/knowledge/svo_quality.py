@@ -202,6 +202,39 @@ def usable_entity_name(name: str, entity_type: Any) -> str | None:
     return text or None
 
 
+#: Added to the names prompt: lists and ledgers are read entry by entry, and a name is a name.
+LEDGER_NAMES_NOTE = (
+    " A page may be a list or a ledger, not prose: one entry per line, a name then an amount, a good or a date. "
+    "Read every line and return each name written in it, however short the page's sentences are. "
+    "A name is never a sentence or a clause, and never a bare abbreviation such as 'Sr.' on its own: "
+    "return a title with the name it belongs to ('Dn. Pedro Alva'), or leave it out."
+)
+
+#: A name longer than this is a sentence, not a name (the longest real names, a saint's title and a place, run to six).
+MAX_NAME_WORDS = 8
+
+
+def entity_name_rejection(name: str, entity_type: Any = None) -> str | None:
+    """Why ``name`` is no entity name (a sentence, a bare abbreviation), or ``None`` (`kg.entity.names-are-names`, #8585).
+
+    A sentence is more than ``MAX_NAME_WORDS`` words, or a clause that ends like one. A bare abbreviation is one
+    short token that stands for a word it does not spell ("Sr.", "D.", "Dn"); an abbreviation next to a name
+    ("Dn. Pedro Alva") has its expansion in the name and stands. The reason is kept by the caller."""
+    text = (name or "").strip()
+    words = text.split()
+    if len(words) > MAX_NAME_WORDS or (len(words) > 3 and text.endswith((".", "!", "?", ";"))):
+        return f"{len(words)} words — a sentence, not a name"
+    if len(words) == 1:
+        letters = [c for c in text if c.isalpha()]
+        if letters and len(letters) <= 3 and (text.endswith(".") or fold(text) in _BARE_TITLES):
+            return f"{text!r} is a bare abbreviation with no expansion"
+    return None
+
+
+#: Titles written short, which name nobody alone.
+_BARE_TITLES = frozenset("dn dr sr sra fr fra".split())
+
+
 _FUNCTION_WORDS = frozenset(
     "a al con de del e el en la las lo los me mi no o por que se si su u un una y ya".split()
 )
