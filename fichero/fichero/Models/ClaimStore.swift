@@ -55,11 +55,11 @@ final class ClaimStore: ObservableDomainStore {
 
     /// Monotonic counter bumped on every applied `claim.*` change event, regardless of scope. Views that keep
     /// their own differently-scoped claim load observe it and resync their own list (#1862; iterate, never replace).
-    private(set) var changeToken: Int = 0
+    internal(set) var changeToken: Int = 0
 
     // ─── Transport: the EXISTING generated wrappers, unchanged ───
     private let entityService: EntityService
-    private let kgCurationService: KGCurationService
+    let kgCurationService: KGCurationService
     private let libraryPath: String
     private let log = Logger(subsystem: "app.fichero.fichero", category: "ClaimStore")
 
@@ -286,16 +286,6 @@ final class ClaimStore: ObservableDomainStore {
         let response = try await kgCurationService.pruneTrivialClaims(scope: pruneScope)
         changeToken &+= 1
         return response
-    }
-
-    /// `kg.clear` preview (read-only) and the clear itself; a clear bumps `changeToken` like the prune does.
-    func clearPreview(folderId: String?, includeEdits: Bool) async throws -> (claims: Int, entities: Int) {
-        try await kgCurationService.clearPreview(folderId: folderId, includeEdits: includeEdits)
-    }
-
-    func clearGraph(folderId: String?, includeEdits: Bool) async throws {
-        try await kgCurationService.clearGraph(folderId: folderId, includeEdits: includeEdits)
-        changeToken &+= 1
     }
 
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
