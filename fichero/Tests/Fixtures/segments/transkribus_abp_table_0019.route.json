@@ -26,7 +26,8 @@
    "working_basis": "human-touched",
    "drawn": true,
    "shapeless": false,
-   "rank": 0
+   "rank": 0,
+   "conversion_problem": null
   }
  ],
  "segments": [

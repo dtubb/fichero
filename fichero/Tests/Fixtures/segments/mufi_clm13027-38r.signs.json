@@ -283,7 +283,7 @@
     "script": null,
     "level": null,
     "provenance_kind": "external_import",
-    "created_by": "historian",
+    "created_by": null,
     "machine_confidence": null,
     "char_confidences": null,
     "char_positions": null,
