@@ -379,7 +379,8 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
 - `readers.bakeoff.policy-follows-the-convention` — **[OK]** (#5441 → #6825) the ranking uses the policy that matches
   how the project's checked text is written, and the row shows every policy. A reader trained to a convention is not
   ranked down for it: the same reading scores 25% under the default policy and 7% without case and punctuation
-  (PP-OCRv6 on the hand-filled register). The per-policy figures are kept (`training.eval.policies-named`).
+  (PP-OCRv6 on the hand-filled register). Today the rank is always `layout-insensitive` (`evaluation.evaluate`,
+  `ranked_by`); the per-policy figures are kept (`training.eval.policies-named`).
   Built: `evaluation.ranking_policy` ranks by `lenient` when the checked text holds letters and no capital and no
   punctuation mark, else by `layout-insensitive`; `ranked_by` and the trained-reader gate use it
   (`fichero-server/tests/unit/training/test_evaluation_job.py::test_checked_text_without_case_or_punctuation_ranks_without_them`).
