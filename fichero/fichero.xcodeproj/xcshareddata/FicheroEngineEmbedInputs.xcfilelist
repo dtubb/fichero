@@ -311,7 +311,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/execution/pause_all.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/run_log.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/execution/throttle.py
-$(SRCROOT)/../fichero-server/src/fichero_server/export_segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/export_service.py
 $(SRCROOT)/../fichero-server/src/fichero_server/feast_days.py
 $(SRCROOT)/../fichero-server/src/fichero_server/finddocs/__init__.py
@@ -325,6 +324,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/finddocs/store.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/abbreviation_markup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/alto.py
+$(SRCROOT)/../fichero-server/src/fichero_server/formats/export_segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/harness.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/hocr.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/iiif_georef.py
