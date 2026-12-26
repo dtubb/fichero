@@ -81,3 +81,36 @@ def ask_before_cloud_is_on(root: typer.Typer, get_client: Callable[[Any], Any], 
 
     checked.__signature__ = inspect.signature(generated).replace(parameters=[*inspect.signature(generated).parameters.values(), yes])
     command.callback = checked
+
+
+_KEY_WORDS = "Needs a key for "
+
+
+def refuse_a_missing_key(root: typer.Typer, get_client: Callable[[Any], Any], report_error: Callable[[Any, FicheroError], None]) -> None:
+    """Wrap the generated `recipes start-project`: when no step would run and a step waits for a provider's key, the command
+    exits 1 before it starts, naming the provider. The engine's plan says which steps wait; nothing is sent (#8472)."""
+    command = _recipes_command(root, "start-project")
+    generated = command.callback
+
+    @functools.wraps(generated)
+    def checked(**kwargs: Any) -> None:
+        ctx = kwargs["ctx"]
+        wanted = _list_values(kwargs.get("steps")) or []
+        try:
+            with get_client(ctx) as client:
+                plan = client.request("GET", "/api/recipes/project/start", params={"steps": ",".join(wanted)} if wanted else None)
+        except FicheroError as exc:
+            report_error(ctx, exc)
+            raise typer.Exit(code=1) from exc
+        keyless = sorted({str(e.get("why", "")).split(_KEY_WORDS, 1)[1].strip()
+                          for e in (plan or {}).get("skipped") or []
+                          if isinstance(e, dict) and _KEY_WORDS in str(e.get("why", ""))})
+        if keyless and not (plan or {}).get("runs"):
+            typer.secho(
+                f"Nothing will run: no key is set for {', '.join(keyless)}. Add the key in Settings, or choose a model "
+                "this Mac runs, then run it again.",
+                fg=typer.colors.RED, err=True)
+            raise typer.Exit(code=1)
+        return generated(**kwargs)
+
+    command.callback = checked

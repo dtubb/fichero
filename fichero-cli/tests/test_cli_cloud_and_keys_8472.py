@@ -1,7 +1,8 @@
-"""`fichero recipes allow-cloud` asks first; `--yes` skips the question for a script (#8472).
+"""Turning cloud on from the CLI asks first, and `--yes` skips the question for a script; a start that cannot run for a
+missing provider key exits 1 with the provider named, before anything is started (#8472).
 
-WHY: turning cloud on from the CLI changed the project with no question, so a script could not tell a person was
-choosing it.
+WHY: `recipes allow-cloud` turned cloud on with no question, and `recipes start-project` printed 'started' while the
+engine refused every step for the missing key.
 """
 
 from __future__ import annotations
@@ -81,3 +82,32 @@ def test_turning_cloud_off_asks_nothing(client, monkeypatch):
     result = CliRunner().invoke(cli.app, ["recipes", "allow-cloud", "--no-allowed"])
     assert result.exit_code == 0, result.output
     assert client.posted == [("/api/recipes/project/allow-cloud", {"allowed": False})]
+
+
+# --- start-project names the missing key ---------------------------------------------------------------------------
+
+KEYLESS_PLAN = {
+    "runs": [],
+    "workflows": [],
+    "skipped": [{"step": "read-a-page", "why": "Read a page: Needs a key for OpenAI", "fix": "Add Key… in Settings"}],
+    "refusals": ["nothing in this recipe can run yet: every step is skipped (see why)"],
+}
+
+
+def test_a_start_with_no_key_exits_1_naming_the_provider_and_starts_nothing(monkeypatch):
+    fake = _Client(KEYLESS_PLAN)
+    monkeypatch.setattr(cli, "_client", lambda ctx: fake)
+    result = CliRunner().invoke(cli.app, ["recipes", "start-project"])
+    assert result.exit_code == 1, result.output
+    assert "no key is set for OpenAI" in result.output
+    assert "started" not in result.output.lower()
+    assert fake.posted == [], "nothing is sent to start when no step can run"
+
+
+def test_a_start_where_some_step_runs_is_not_refused_for_another_steps_key(monkeypatch):
+    plan = {**KEYLESS_PLAN, "runs": [{"id": "run-1"}]}
+    fake = _Client(plan)
+    monkeypatch.setattr(cli, "_client", lambda ctx: fake)
+    result = CliRunner().invoke(cli.app, ["recipes", "start-project"])
+    assert result.exit_code == 0, result.output
+    assert [p for p, _ in fake.posted] == ["/api/recipes/project/start"]
