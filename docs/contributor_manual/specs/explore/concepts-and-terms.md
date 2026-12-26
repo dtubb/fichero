@@ -425,6 +425,9 @@ sheet, whose rows show the term centred and open their document.
   and each open to them; a term's sheet lists the person's concepts that cite it. Fichero never proposes such a
   link. *Test (to write):* test_term_as_evidence_two_by_two.py.
 
+- `concepts.coding.concept-is-a-code` — **[GAP]** (#8405) a concept and a code are one record: a concept used to mark passages is a code of the codebook (`hermeneutic.coding.code-is-a-codebook-record`), its marks are codings (`Annotation` of kind `code`), and the attestation sheet, the concept's passages and the Codes sidebar read the same rows; no second store, no parallel list of "concept marks". Existing concept marks migrate to codings in one step, with a count and nothing lost. *Test (to write):* `test_concept_is_a_code_8405.py`.
+- `concepts.coding.suggestions-are-the-models-never-the-codebook` — **[GAP]** (#8405) a model may suggest codings of existing codes (`hermeneutic.coding.ai-suggests-person-accepts`); it never creates or words a code (`concepts.never-proposed-by-a-model` stands). *Test (to write):* the same file as that behaviour.
+
 ### D. Export for citation, and the private check
 
 - `cite.bundle.query-counts-passages` — **[GAP]** (#5034 → #7030) any counted view exports one bundle, as CSV and

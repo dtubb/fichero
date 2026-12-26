@@ -319,6 +319,25 @@ the record a historian's concept is kept in, and a pattern is that concept's pas
   point and never ranks entities by centrality or importance. *Test (to write):* test_agency_reading_is_a_persons.py
   (a model's account cannot write one; the reading links to a statement).
 
+### E. Qualitative coding on the one mark record (#8405; owner request 2026-12-21; DRAFT for review)
+
+Owner 2026-12-21: review the hermeneutic layer (annotations, notes, highlights; read and highlight "like in Preview") and add a qualitative coding layer on top of everything: code by hand or with AI, on text and also on statements, entities and the rest. Three independent reviews (Fable, Codex, Antigravity; the builder manager's briefs `herm-fable-1221`, `herm-codex-1221`, `herm-agy-1221`, which this lane could not open: the findings below are the issue's summary of them) agree on what is built and what is not.
+
+**What exists.** Marks are on one `Annotation` record (`models/knowledge.py`, `api/routes/document/annotations.py`): 8 kinds, colour, tags, segment targets with character ranges, links to claims, entities and notes; AppleScript and MCP reach them; there is no CLI group. Reading like Preview is about 70 %: select, highlight and note work in the Reader and on the image, but the Reader sends no colour and draws one, anchors to page offsets instead of segment targets (`PageContentPane+Annotations.swift`), silently drops a highlight that no longer fits although the engine re-anchors and flags it (`actions/highlight_reanchor.py`), records no pass, has no library-wide marks list (#4718), the list route filters in Python, and no export is reachable. Qualitative coding is not built; it is partly specified as "concepts" (`explore/concepts-and-terms.md` section C, all [GAP]): no code hierarchy or colours, no non-text targets, no co-occurrence or code × document matrices, no inter-coder agreement, no REFI-QDA.
+
+**One model, never three.** Free tags, concept marks and a new codes table would be three parallel systems. Instead: a **code** is a codebook record (the concept record of `concepts.record.owned-by-the-person`, extended, not a second store); a **coding** is an `Annotation` of kind `code` with a `code_id` and a typed target: a span, a segment, a region, a document, a claim, an entity, an event, or another annotation. Free tags stay tags.
+
+- `hermeneutic.coding.reader-highlights-have-colour-and-segment-targets` — **[GAP]** (#8405, slice 1) the Reader sends the chosen colour and draws each highlight in its own; a highlight anchors to segment targets with character ranges, not page offsets; a highlight the engine re-anchored or could not re-anchor is shown with the flag the engine records (never dropped silently); a highlight made in the Reader records the pass it was made on. *Acceptance:* a yellow and a green highlight on one page stay so after a reload; after an edit that moves the text the highlight follows it, and one that cannot is shown flagged. *Test (to write):* `test_highlight_colour_and_segment_target_8405.py`, `ReaderHighlightColourTests`.
+- `hermeneutic.coding.marks-list-cli-and-export` — **[GAP]** (#8405, #4718) one library-wide marks list (filter by kind, colour, code, document, person, in the database, not in Python), a `marks` CLI group (list, show, add, edit, remove, export) through the same route as the app, MCP and AppleScript, and an export of marks (CSV and JSON) the app can reach. *Test (to write):* `test_marks_cli_and_list_8405.py`.
+- `hermeneutic.coding.code-is-a-codebook-record` — **[GAP]** (#8405, slice 2) a code has a name, a colour, a definition, inclusion and exclusion rules, a parent (a hierarchy), versions kept (earlier versions never edited in place; each coding keeps the version it was made under, `concepts.record.versions-are-kept`) and memos; it is one record with the concept (`concepts.coding.concept-is-a-code`). A coding is an `Annotation` of kind `code` with `code_id`. *Test (to write):* `test_code_record_8405.py`.
+- `hermeneutic.coding.codings-on-any-object` — **[GAP]** (#8405) a person codes a span of text, a segment, a region of an image, a whole document, a claim, an entity, an event or another annotation, from the same gesture and the same route; the target type is checked and a target the person may not read is refused. *Test (to write):* `test_codings_on_any_target_8405.py`.
+- `hermeneutic.coding.retrieval-and-matrices` — **[GAP]** (#8405, slice 3) one retrieval route returns the codings of a code (with its descendants on request), of a document or of a target, with the passage and its context; CLI and MCP tools call the same route. Matrices follow: code × document counts, code co-occurrence (overlapping or within a distance), each cell opening its passages. *Test (to write):* `test_coding_retrieval_8405.py`, `test_coding_matrices_8405.py`.
+- `hermeneutic.coding.codes-sidebar` — **[GAP]** (#8405, slice 4) the Codes sidebar lists the codebook as a tree with each code's colour and count; picking a code shows its codings, dragging a code onto a selection codes it, and renaming, merging, moving or retiring a code is one audited action with undo. *Test (to write):* `CodesSidebarModelTests`.
+- `hermeneutic.coding.ai-suggests-person-accepts` — **[GAP]** (#8405; the owner's question 6 below is open; the default stands until it is answered) an AI coding is a **suggestion**: a recipe step (`recipes.*`, the step contract of `compute/correct-measure-distil.md`) runs a chosen model with its prompt over chosen targets and files proposed codings in the proposed state, each with the model, the prompt, the run and a confidence; a proposal is marked as the model's wherever it is shown, and counts in no retrieval, matrix or export until a person accepts it (one by one or all in a set), edits it or rejects it. The model never writes a code, a definition or a coding that counts (`hermeneutic.layer.only-a-person-writes`, `concepts.never-proposed-by-a-model`). Agreement between the person's accepted codings and the model's proposals is reported per code. *Acceptance:* a model's proposal appears marked, is absent from retrieval, and appears there after one accept. *Test (to write):* `test_ai_coding_suggestion_8405.py`.
+- `hermeneutic.coding.agreement-between-coders` — **[GAP]** (#8405) agreement between two coders (two people, or a person and a model's proposals) on the same targets is computed per code (percent agreement and Cohen's kappa, with the number of targets) and shown beside the codebook; fewer than the minimum targets says "too few to say". *Test (to write):* `test_coder_agreement_8405.py`.
+- `hermeneutic.coding.refi-qda-export-round-trips` — **[GAP]** (#8405) the codebook and the codings export as REFI-QDA `.qdpx` and import back to equal codes, codings and targets, proved on fixtures from at least two other tools; what the format cannot hold (a version, a memo kind) is listed in the export, never dropped silently. *Test (to write):* `test_refi_qda_round_trip_8405.py`.
+- `hermeneutic.coding.surface-cli-mcp-applescript` — **[GAP]** (#8405) every action above is one engine action reached by the app, a `codes` and `codings` CLI group, MCP tools and AppleScript commands (new codes and codings are AppleScript classes with the same properties), each in the capability reference; none exists in only one. *Test (to write):* `test_coding_surface_parity_8405.py`.
+
 ## Build order
 
 Added 2026-12-09 (review of predictions and kinds; the plan table had this milestone with no order). Sections A
@@ -373,6 +392,38 @@ passages in `explore/concepts-and-terms.md`, and an agent may read this layer an
 - Tests: test_hermeneutic_agent_proposal_marked.py
 - Depends on: 1.1
 - Size: S
+
+### Stage 4 — Qualitative coding, smallest slice first (#8405)
+
+#### Step 4.1 — Reader highlights with colour and segment targets, re-anchor flag shown
+- Behaviours: `hermeneutic.coding.reader-highlights-have-colour-and-segment-targets`
+- Tests: test_highlight_colour_and_segment_target_8405.py
+- Depends on: none
+- Size: M
+
+#### Step 4.2 — The `Code` record and `code_id` on a mark
+- Behaviours: `hermeneutic.coding.code-is-a-codebook-record`, `hermeneutic.coding.codings-on-any-object`
+- Tests: test_code_record_8405.py, test_codings_on_any_target_8405.py
+- Depends on: 4.1
+- Size: M
+
+#### Step 4.3 — One retrieval route with CLI and MCP; the marks list, CLI group and export
+- Behaviours: `hermeneutic.coding.retrieval-and-matrices` (retrieval first), `hermeneutic.coding.marks-list-cli-and-export`
+- Tests: test_coding_retrieval_8405.py, test_marks_cli_and_list_8405.py
+- Depends on: 4.2
+- Size: M
+
+#### Step 4.4 — The Codes sidebar
+- Behaviours: `hermeneutic.coding.codes-sidebar`
+- Tests: CodesSidebarModelTests
+- Depends on: 4.3
+- Size: M
+
+#### Step 4.5 — Matrices, agreement, AI suggestion, REFI-QDA, AppleScript parity
+- Behaviours: `hermeneutic.coding.retrieval-and-matrices` (matrices), `hermeneutic.coding.agreement-between-coders`, `hermeneutic.coding.ai-suggests-person-accepts`, `hermeneutic.coding.refi-qda-export-round-trips`, `hermeneutic.coding.surface-cli-mcp-applescript`
+- Tests: test_coding_matrices_8405.py, test_coder_agreement_8405.py, test_ai_coding_suggestion_8405.py, test_refi_qda_round_trip_8405.py, test_coding_surface_parity_8405.py
+- Depends on: 4.4
+- Size: L (split when started)
 
 ## Test matrix
 
@@ -437,3 +488,5 @@ readings.
    spec or to a claim-editing spec (`kg-tables.md`'s claim CRUD section)?** It's about the
    `KnowledgeClaim` model, not `Interpretation` — included here because #4692 framed it as part
    of the same "rich model, thin reach" finding, but it may belong split out.
+
+6. **OPEN (owner question, #8405): may an AI apply codes directly, or only suggest?** Default until answered: only suggest; a person accepts, edits or rejects each (`hermeneutic.coding.ai-suggests-person-accepts`), which keeps the ruling that the model never writes in this layer. The alternative the code makes cheap: a model applies codings itself in a proposed-but-counted state, marked as the model's, undoable in one step as a set, for large sets where accepting one by one is not feasible. Needs the owner's yes before any build.
