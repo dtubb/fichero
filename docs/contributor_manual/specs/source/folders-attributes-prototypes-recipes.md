@@ -299,7 +299,7 @@ disagree: where a field shows a fact, it reads the fact.
 - `source.records.shipped-record-kinds` — **[PARTIAL]** (#8364, #5365; Fichero Server; with
   `structured.schema.inventory-set-ships` and `catalogue.recipes-ship-prototypes`) the record kinds the ruling names
   ship as prototypes with their fields: auction lot, account entry, inventory line, letter, archival description.
-  *Built:* auction lot (`auction_lot`), account entry (`account_entry`), inventory line (`inventory_line`) and letter
+  Today letter and the three EAP kinds ship; the other four do not. *Built:* auction lot (`auction_lot`), account entry (`account_entry`), inventory line (`inventory_line`) and letter
   (`letter`) ship as JSON files in `resources/prototypes/`, with their fields in order, a heading per field, a date
   role on the date and entity links on people. *Not built:* the archival description kind (#8369), the prototype
   and record command group in the CLI. *Test:*
