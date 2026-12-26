@@ -13,7 +13,7 @@ from tests.unit.workflows.test_names_as_mentions import _ok, page  # noqa: F401 
 
 
 @pytest.mark.asyncio
-async def test_a_dates_statement_rests_on_its_line(client, db, test_package, page, reader):
+async def test_a_dates_statement_rests_on_its_line(client, db, test_package, page, reader):  # noqa: F811
     """#8620: a dates-pass statement has its segment anchor set; "exact" is only reported with one."""
     _run(client, db, page)
     line = [row.id for row in _lines(db, page["kraken"].id)]
