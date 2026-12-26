@@ -203,7 +203,7 @@ def test_an_antigravity_review_runs_in_a_read_only_copy_without_git_not_in_the_r
     assert not Path((tmp_path / "agy-cwd").read_text().strip()).exists()  # the copy is gone after the run
 
 
-def test_the_read_only_copy_is_made_once_per_tree_and_keeps_symlinks_as_links(tmp_path, monkeypatch):
+def test_the_read_only_copy_keeps_symlinks_as_links_and_is_removed_by_drop_copy(tmp_path, monkeypatch):
     tree = tmp_path / "t"
     tree.mkdir()
     (tree / "a.py").write_text("x\n")
@@ -214,10 +214,10 @@ def test_the_read_only_copy_is_made_once_per_tree_and_keeps_symlinks_as_links(tm
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     try:
         c1 = codex.read_only_copy(str(tree))
-        assert codex.read_only_copy(str(tree)) == c1 and len(n) == 1 and n[0]["symlinks"] is True
+        assert len(n) == 1 and n[0]["symlinks"] is True
         assert os.path.islink(os.path.join(c1, "l")) and not os.access(os.path.join(c1, "a.py"), os.W_OK)
     finally:
-        codex.drop_copies()
+        codex.drop_copy(c1)
     assert not os.path.exists(c1)
 
 
@@ -240,8 +240,7 @@ def test_dropping_the_copy_does_not_chmod_the_target_of_a_kept_directory_symlink
     (tree / "a.py").write_text("x\n")
     (tree / "d").symlink_to(outside)
     monkeypatch.setenv("TMPDIR", str(tmp_path))
-    codex.read_only_copy(str(tree))
-    codex.drop_copies()
+    codex.drop_copy(codex.read_only_copy(str(tree)))
     assert (outside.stat().st_mode & 0o777) == 0o700
 
 
@@ -279,7 +278,7 @@ def test_a_failed_copy_is_removed_and_not_kept_for_the_next_group(tmp_path, monk
     monkeypatch.setattr(codex.shutil, "copytree", boom)
     with pytest.raises(OSError):
         codex.read_only_copy(str(tree))
-    assert not list(tmp_path.glob("review-agy-*")) and not codex._COPIES
+    assert not list(tmp_path.glob("review-agy-*"))
 
 
 def test_a_failed_copy_is_a_failed_antigravity_run_with_its_cost_row_not_a_crash(tmp_path, monkeypatch):
@@ -314,4 +313,24 @@ def test_the_read_only_copy_is_owner_only_and_beside_the_review_tree(tmp_path):
         assert os.path.dirname(c) == str(tmp_path / "scratch") and os.path.basename(c).startswith(scratch.REVIEW_PREFIXES)
         assert (os.stat(c).st_mode & 0o077) == 0 and (os.stat(os.path.join(c, "a.py")).st_mode & 0o077) == 0
     finally:
-        codex.drop_copies()
+        codex.drop_copy(c)
+
+
+def test_agy_review_reuses_the_callers_copy_and_leaves_it_in_place(tmp_path, monkeypatch):
+    tree = tmp_path / "t"
+    tree.mkdir()
+    (tree / "a.py").write_text("x\n")
+    monkeypatch.setenv("TMPDIR", str(tmp_path))
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    made = []
+    monkeypatch.setattr(codex, "_run", lambda argv, stdin, cwd, timeout: made.append(cwd) or subprocess.CompletedProcess(argv, 0, "READY", ""))
+    copy = codex.read_only_copy(str(tree))
+    try:
+        for _ in range(2):
+            assert codex.agy_review("default", str(tree), f"TREE: {tree}\nx", "t", copy_of=lambda: copy).returncode == 0
+        assert made == [copy, copy] and os.path.isdir(copy)
+        codex.agy_review("default", str(tree), f"TREE: {tree}\nx", "t")
+        assert made[2] != copy and not os.path.exists(made[2])  # with no caller copy, one is made and removed
+    finally:
+        codex.drop_copy(copy)
