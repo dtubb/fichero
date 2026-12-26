@@ -213,6 +213,20 @@ and a new file for the rollback. Serves: reliable.
 - `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
   `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
+- `local.builder.test-semaphore` [PARTIAL] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test
+  runs go at once on the Mac. A slot is a flock file in the workroot's test-slots dir (a crash frees it). A jailed worker's `pytest`
+  is a wrapper first on the worker session's PATH (`work.run_cmd`, and `Jail.argv` for other jailed commands); the try's local fallback (`builder try`, kind tests) and the
+  check's pytest rung hold a slot while they run on this Mac (a rung placed on a runner holds none). A run that finds every slot taken waits and says so on stderr, naming the holders
+  (the holder-side wait is also a journal `lock` row); no workroot = no semaphore. `python -m pytest` bypasses the wrapper.
+  The workroot is writable by the jail user, so slot files are opened with `O_NOFOLLOW` (a non-regular file is refused), the slots dir is opened with `O_DIRECTORY|O_NOFOLLOW` and its files through that handle (a symlinked dir is refused; a slot file that is not a regular file with one link, such as a planted hard link, is refused), made sticky (1777) only when this user owns it,
+  and the wrapper is written through a temp name and `os.replace` into a `.bin` that must be this user's own directory (otherwise no wrapper is installed and the run takes no slot). Not guarded: a jailed run can hold every slot and stall the owner's check rung.
+  Built: `fichero_builder/test_slots.py`. Tests: `fichero-builder/tests/test_test_slots.py`.
+- `local.builder.xdist-small` [PARTIAL] (#8262) — a pytest rung that names fewer than `check_tool.XDIST_MIN_FILES` (4) test files runs as one
+  process, no xdist (each child is a full interpreter plus fixtures); a larger selection and a whole-tests run keep xdist. A worker's
+  `-n auto` is held to `[jail].test_workers` (default 1). Heavy Python admission pauses while a Swift test host launches on this Mac:
+  `_swift_here` holds the `swift-launch` gate file of the test-slots dir exclusively for the run, a new test slot waits (and says so) until it ends, a run already in a slot goes on. The wait for the gate is 5 s; a gate held longer, planted as a link or unopenable is logged (stderr and a `gate-skipped` journal row) and the Swift run goes on without it: the gate never fails a Swift rung.
+  A Swift run on a runner never asks (no Python slot is taken there). Not measured: no journal was readable on the Mac that built it (swap growth, pytest p95, local fallbacks a day, steps an hour are owed).
+  Built: `check_tool.XDIST_MIN_FILES`, `test_slots.swift_launch`. Tests: `fichero-builder/tests/test_runner_cores.py`, `fichero-builder/tests/test_test_slots.py`.
 - `local.train.size-has-a-floor` [OK] (#7762) — `[train].size_min` (unset = 1: no floor, the size halves down to 1 as
   `local.train.size-follows-the-last-result` has it). With it set, the size the memory keeps after a train's result is never
   under min(`size_min`, `max_steps`): a red, unresolved, timed-out or error train halves the size only down to the floor, and

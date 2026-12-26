@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, test_slots
 
 
 @dataclass(frozen=True)
@@ -1392,10 +1392,9 @@ def runner_trouble(res: dict) -> bool:
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
-    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
-    env = _env(root, cfg, extra)
+    prep, env = _materialize(root), _env(root, cfg, extra)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     try:
-        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
+        return {**test_slots.held_local(_JAIL, name, lambda: run_command(name, argv, cwd or root, timeout_s, env, log=log)), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
@@ -1432,7 +1431,8 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
     f"w = os.environ.pop({WORKERS_ENV!r}, '') or '0'; m = os.cpu_count() or 1\n"
     "n = m - int(w[7:]) if w.startswith('runner-') else min(int(w), m)\n"
     "import importlib.util\n"
-    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+    "if n > 1 and not globals().get('SMALL') and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+XDIST_MIN_FILES = 4  # #8262 xdist-small: a run naming fewer test files than this is one process (each xdist child is a full interpreter plus fixtures; a few files run no faster)
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
@@ -1473,7 +1473,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
             # (2026-12-01: 149 left on the M4 filled its internal disk; 230 on the M1 Air held 24 GB)
             "import glob, time; [shutil.rmtree(d, ignore_errors=True) for d in glob.glob(os.path.join(tempfile.gettempdir(), 'check-pyc-*')) if time.time() - os.path.getmtime(d) > 7200]\n"
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
-            f"a = {args!r}; c = {conf_at!r}\n"
+            f"a = {args!r}; c = {conf_at!r}; SMALL = {bool(files) and not pkg and len(files) < XDIST_MIN_FILES!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
             + XDIST_CODE
             + (f"F = {{R(f): f for f in {list(files)!r}}}; O = {{}}\n"
@@ -4172,7 +4172,7 @@ def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict 
         journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
         return None
     argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
-    with build_lock(cfg):
+    with build_lock(cfg), test_slots.swift_launch(_JAIL):  # #8262, the loop's own jail never the head's harness.toml: heavy Python admission pauses while the test host launches and the run goes
         src = _stable_build_tree(root, cfg)
         r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
     return {"ok": r["ok"], "skipped": False, "results": [r]}
