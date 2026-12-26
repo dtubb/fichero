@@ -6446,18 +6446,12 @@ def presubmit(lane_id: str, sha: str, pinned=None) -> tuple[bool, str]:
     stricter = check_tool.stricter_files(wt, base_ref, want, cfg, pinned)  # allowlist entries only removed: head's copy judges, as in the ladder
 
     def run(data: tuple = ()) -> tuple[bool, str]:
-        tree = None
-        try:
-            tree = check_tool._scratch_tree(wt, want, pinned, cfg, data_from_head=data, stricter_from_head=stricter)
-            r = subprocess.run(["bash", *ready], cwd=tree, capture_output=True, text=True,
-                               timeout=PRESUBMIT_TIMEOUT_S, env={**os.environ, "FICHERO_PYTHON_BIN": sys.executable})
-            return r.returncode == 0, (r.stdout + r.stderr).strip()
+        try:  # the same verdict `lane_ready_check.sh --pinned` gives (check_tool.pinned_ready, #8484)
+            return check_tool.pinned_ready(wt, want, pinned, cfg, PRESUBMIT_TIMEOUT_S, data_from_head=data, stricter_from_head=stricter)
         except subprocess.TimeoutExpired:
             return False, f"presubmit timed out after {PRESUBMIT_TIMEOUT_S} s"
         except RuntimeError as e:  # the scratch tree refused the lane's tree (a symlink out, ...): the ladder would too (review -89)
             return False, f"presubmit refused: {e}"
-        finally:
-            check_tool.drop_tree(wt, tree)  # a worktree of the lane's repo, or the shared clone made when its git dir was not writable
     step = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
     ok, said = run(guard_data_for({**step, "head": want} if step else None, str(wt)))  # a guard-data approval bound to the files' content holds here too
     if not ok and not said.startswith(("presubmit refused", "presubmit timed out")):
