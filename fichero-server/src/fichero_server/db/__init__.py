@@ -8380,7 +8380,6 @@ class Database(DatabaseEmbeddingMixin):
                 )
             elif sort_by == "name":
                 from fichero_server.core.naturalsort import natural_key
-
                 combined_results.sort(
                     key=lambda x: natural_key(x["metadata"].get("name", "")),
                     reverse=(sort_order == "desc"),

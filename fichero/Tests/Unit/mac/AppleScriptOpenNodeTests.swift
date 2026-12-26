@@ -9,12 +9,14 @@ final class AppleScriptOpenNodeTests: XCTestCase {
     private static let budget: TimeInterval = 5
 
     /// Runs one script line against this app and answers (the descriptor, the error, the seconds it took).
-    private func run(_ line: String) -> (result: NSAppleEventDescriptor?, error: NSDictionary?, seconds: TimeInterval) {
+    private struct Answer { let error: NSDictionary?; let seconds: TimeInterval }
+
+    private func run(_ line: String) -> Answer {
         let script = NSAppleScript(source: "tell current application to \(line)")
         var error: NSDictionary?
         let start = Date()
-        let result = script?.executeAndReturnError(&error)
-        return (result, error, Date().timeIntervalSince(start))
+        _ = script?.executeAndReturnError(&error)
+        return Answer(error: error, seconds: Date().timeIntervalSince(start))
     }
 
     /// WHY: a hang on a node id froze the app for minutes; an unknown id must come back, quickly, as an error.
@@ -28,7 +30,9 @@ final class AppleScriptOpenNodeTests: XCTestCase {
     /// WHY: the same promise for the other window verbs the exercise harness drives.
     func testWindowVerbsReturnWithinTheBudget() {
         executionTimeAllowance = 30
-        for line in ["select nodes {\"no-such-node-8371\"}", "show pane \"reader\"", "reveal segments {\"s\"} in page \"no-such-node-8371\""] {
+        let lines = ["select nodes {\"no-such-node-8371\"}", "show pane \"reader\"",
+                     "reveal segments {\"s\"} in page \"no-such-node-8371\""]
+        for line in lines {
             let answer = run(line)
             XCTAssertLessThan(answer.seconds, Self.budget, "\(line) did not return within \(Self.budget)s")
         }

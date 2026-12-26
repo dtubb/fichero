@@ -13,7 +13,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from fichero_server.api.main import get_library_database
-from fichero_server.api.routes.document.source_settings import _text_of
 from fichero_server.db import Database
 from fichero_server.llm import character_inventory as inventory
 from fichero_server.llm.language_policy import RESOLVED, resolve_script, stated_source
@@ -71,7 +70,7 @@ def _characters_for(db: Database, document_id: str) -> CharactersResponse:
     document = db.get(Document, document_id)
     if document is None:
         raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
-    text = _text_of(db, None, document) or ""
+    text = getattr(document, "page_content", None) or ""
     declared = declared_script(db, document)
     result = inventory.characterise(text, declared)
     flag = check_script(text, declared) if declared else None
