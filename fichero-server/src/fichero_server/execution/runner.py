@@ -1218,6 +1218,7 @@ async def _run_workflow_body(
     node_start_times: dict[str, datetime] = {}
     from fichero_server.workflows.tools._entity_run_index import begin_run_index, end_run_index
 
+    run_index_token = None
     announced_parallel_nodes: set[str] = set()
     execution_log_lines = BoundedLog()  # the run's log, bounded in memory (#5376)
     # Lines the node-boundary flush has written (#5645): None until the first flush, which replaces the stored log;
@@ -2066,7 +2067,7 @@ async def _run_workflow_body(
 
             return aggregate_usage(entries).to_activity_metadata()
 
-        begin_run_index()  # the writers read the entity table once a run, not once a mention (#8220)
+        run_index_token = begin_run_index()  # the writers read the entity table once a run, not once a mention (#8220)
 
         # Stream execution events
         async for event in app.astream_events(
@@ -2837,7 +2838,7 @@ async def _run_workflow_body(
 
     finally:
         peak_memory.stop()
-        end_run_index()
+        end_run_index(run_index_token)
         if checkpointer is not None:
             await checkpointer.__aexit__(None, None, None)  # its own DuckDB connection closes with the run (#8220)
         # The run stopped, however: the pages it saved are embedded once, on their final text (#8112).

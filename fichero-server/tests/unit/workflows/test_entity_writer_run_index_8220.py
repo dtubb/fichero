@@ -9,6 +9,10 @@ import time
 
 import pytest
 
+from fichero_server.api.routes.kg.entity_curation import (
+    EntityMergeRequest, merge_entities_impl, undo_entity_operation_impl,
+)
+from fichero_server.models import ActionAudit
 from fichero_server.models.knowledge import EntityType, KnowledgeClaim, KnowledgeEntity
 from fichero_server.workflows.tools import _entity_run_index as run_index
 from fichero_server.workflows.tools import _entity_writer as writer
@@ -59,7 +63,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
     entity_reads = _count(monkeypatch, db, KnowledgeEntity, "query_fields")
     claim_scans = _count(monkeypatch, db, KnowledgeClaim, "all")
 
-    run_index.begin_run_index()
+    token = run_index.begin_run_index()
     profile = cProfile.Profile()
     started = time.perf_counter()
     profile.enable()
@@ -77,7 +81,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
                               predicate_verb="signed", object_phrase=f"deed {n}")
     finally:
         profile.disable()
-        run_index.end_run_index()
+        run_index.end_run_index(token)
     elapsed = time.perf_counter() - started
     split = f"mentions {entities_done - started:.1f}s, claims {elapsed - (entities_done - started):.1f}s"
 
@@ -92,7 +96,7 @@ def test_a_run_reads_the_entity_table_once_and_the_claim_table_never(db, monkeyp
 
 
 def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch, no_vectors, no_vector_writes):
-    run_index.begin_run_index()
+    token = run_index.begin_run_index()
     try:
         first = writer.upsert_entity(db, "Maria Lopez", EntityType.person)
         # a name another entity gains mid-run is found by that name, as the scan would have
@@ -100,31 +104,48 @@ def test_the_index_follows_what_the_writers_write_within_the_run(db, monkeypatch
         ent = db.get(KnowledgeEntity, first)
         assert again == first and "MARIA LOPEZ" in ent.aliases
         assert writer.upsert_entity(db, "maria lopez", EntityType.person) == first
-        # a merged-away entity is no longer matched by name
+        # a merge through the real merge function: the merged-away entity is no longer matched by name
         other = writer.upsert_entity(db, "Pedro Nieto", EntityType.person)
-        gone = db.get(KnowledgeEntity, other)
-        gone.merged_into_id = first
-        db.save(gone)
-        run_index.index_entity_written(gone)
-        assert writer.upsert_entity(db, "Pedro Nieto", EntityType.person) == first or \
-            writer.follow_merge_chain(db, other) == first
+        record, _ids, _claims = merge_entities_impl(
+            db, EntityMergeRequest(absorbing_entity_id=first, absorbed_entity_ids=[other]))
+        assert writer.follow_merge_chain(db, other) == first
+        assert writer.upsert_entity(db, "Pedro Nieto", EntityType.person) == first
+        # undoing the merge brings it back as its own entity
+        audit = ActionAudit(action_name="entity.merge", after={"record": record})
+        db.save(audit)
+        undo_entity_operation_impl(db, audit.id)
+        assert db.get(KnowledgeEntity, other).merged_into_id is None
+        assert writer.upsert_entity(db, "Pedro Nieto", EntityType.person) == other
     finally:
-        run_index.end_run_index()
+        run_index.end_run_index(token)
 
 
 def test_two_runs_do_not_share_an_index(db, no_vectors, no_vector_writes):
-    run_index.begin_run_index()
+    token = run_index.begin_run_index()
     try:
         first_run = run_index.run_index()
         writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
     finally:
-        run_index.end_run_index()
+        run_index.end_run_index(token)
     assert run_index.run_index() is None, "the index is dropped when the run ends"
 
-    run_index.begin_run_index()
+    token = run_index.begin_run_index()
     try:
         assert run_index.run_index() is not first_run
         # the entity a first run wrote is read from the database by the second, not remembered
         assert writer.upsert_entity(db, "Ana Ruiz", EntityType.person)
     finally:
-        run_index.end_run_index()
+        run_index.end_run_index(token)
+
+
+def test_a_child_run_leaves_the_parents_index_in_place():
+    parent = run_index.begin_run_index()
+    try:
+        held = run_index.run_index()
+        child = run_index.begin_run_index()
+        assert run_index.run_index() is not held
+        run_index.end_run_index(child)
+        assert run_index.run_index() is held
+    finally:
+        run_index.end_run_index(parent)
+    assert run_index.run_index() is None

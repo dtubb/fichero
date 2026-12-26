@@ -430,6 +430,19 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   and dollars per landed step.
 - `testbench.run.nightly-report` — **[GAP]** (#8272, #8263) the nightly writes one Markdown report of every step and slice
   against baseline, moved figures first, VOID and INCONCLUSIVE with their reason, and the coverage line.
+- `perf.entity-writers.run-index` — **[OK]** (#8220) during a workflow run the entity and claim writers read the entity
+  table and the resolution rules once, not once a mention, and no claim write reads the whole claim table; 2,000 mentions
+  and 1,000 claims take under 2 s. The index lasts one run and a child run puts back its parent's; a merge, unmerge, split
+  or curation change made through `entity_curation` inside a run updates it, so a merged-away entity is not matched by name
+  again. Tests: `fichero-server/tests/unit/workflows/test_entity_writer_run_index_8220.py`.
+- `perf.failed-reads.two-reads` — **[OK]** (#8220) `failed_reads` takes the lines of all its pages in two reads (`lines_by_page`),
+  and sorting keeps a blank page set under the current rule (`material_rule` = `ink-1`) without opening its image again.
+  Test: `fichero-server/tests/unit/recipes/test_sorting_and_failed_reads_scale_8220.py`.
+- `perf.runner.parallel-announced-once` — **[OK]** (#8220) a parallel node is announced once, and the checkpointer's
+  connection closes with the run. Test: `fichero-server/tests/unit/api/test_runner_non_dict_output.py`.
+- `perf.vision.empty-retry-cap` — **[OK]** (#8218) an empty answer that stopped on its own is retried at the same output
+  cap; one that ran out of room (or gave no reason) gets the raised ceiling (`empty_retry_cap`). Test:
+  `fichero-server/tests/unit/workflows/test_reasoning_only_retry.py`.
 
 ## What this replaces, keeps and merges
 

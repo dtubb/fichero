@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import copy
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from types import SimpleNamespace
 from typing import Any, Optional
 
@@ -27,13 +27,15 @@ from fichero_server.models.knowledge import (
 _RUN_INDEX: ContextVar["RunIndex | None"] = ContextVar("entity_run_index", default=None)
 
 
-def begin_run_index() -> None:
-    """Start the run's entity index; `end_run_index` drops it when the run ends."""
-    _RUN_INDEX.set(RunIndex())
+def begin_run_index() -> Token:
+    """Start the run's entity index; hand the token to `end_run_index`, which puts back what was there (a parent run's
+    index when this is a child workflow's run)."""
+    return _RUN_INDEX.set(RunIndex())
 
 
-def end_run_index() -> None:
-    _RUN_INDEX.set(None)
+def end_run_index(token: Token | None) -> None:
+    if token is not None:
+        _RUN_INDEX.reset(token)
 
 
 def run_index() -> "RunIndex | None":
@@ -222,6 +224,13 @@ def index_entity_written(entity: Any) -> None:
     held = run_index()
     if held is not None:
         held.entity_written(entity)
+
+
+def save_indexed(db: Database, *entities: Any) -> None:
+    """Save each entity, and tell the run's index (a merge, split or curation change inside a run)."""
+    for entity in entities:
+        db.save(entity)
+        index_entity_written(entity)
 
 
 def index_entity_removed(entity_id: str) -> None:
