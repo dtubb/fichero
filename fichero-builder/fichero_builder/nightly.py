@@ -245,6 +245,7 @@ class Runners:
     probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
+    bench: Callable[[str], tuple] | None = None    # sha -> the engine benchmark, 1 cold + 3 warm trials, one PERF-RESULT line each, on check_runner when idle (#8263); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -261,6 +262,8 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
             tip.join()
     if r.perf:  # perf needs an idle machine (it is VOID under load): it runs last, when the parts and the tip run are done; a red is a row, never a red night
         _perf_part(r, sha, night)
+    if r.bench:  # the benchmark follows perf on the same idle machine: busy is a void row, only a genuine regression alerts
+        _bench_part(r, sha, night, alert)
     return published
 
 
@@ -275,6 +278,43 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
         log, out = "", f"{out}\nlog not kept: {e}"
     verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+
+
+BENCH_TRIALS = 4  # 1 cold + 3 warm
+BENCH_S = 7200
+
+
+def bench_verdict(out: str) -> str:
+    """green / red / void / refused of a bench run's PERF-RESULT lines: no line, a garbled one or fewer than BENCH_TRIALS is refused; any void
+    trial voids the run; else red when any trial is not ok."""
+    trials = []
+    for text in perf_rung.PERF_LINE.findall(out):
+        try:
+            trials.append(json.loads(text))
+        except ValueError:
+            return "refused"
+    if len(trials) != BENCH_TRIALS or not all(isinstance(t, dict) for t in trials):
+        return "refused"
+    verdicts = [perf_rung.verdict(t) for t in trials]
+    for v in ("refused", "void", "red"):
+        if v in verdicts:
+            return v
+    return "green"
+
+
+def _bench_part(r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> None:
+    try:
+        rc, out = r.bench(sha)
+    except (RuntimeError, OSError, ValueError) as e:
+        rc, out = 1, f"{type(e).__name__}: {e}"
+    try:
+        log = str(keep_log(night, "bench", out))
+    except OSError as e:
+        log, out = "", f"{out}\nlog not kept: {e}"
+    verdict = "red" if rc else bench_verdict(out)
+    journal.append("nightly", state=f"bench-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+    if verdict == "red" and not rc:  # a regression the trials found; a failed run is a row (like perf's), never an alert
+        alert(f"the nightly bench of {sha[:9]} found a regression: {(out.strip().splitlines() or [''])[-1][:200]}")
 
 
 def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
@@ -468,6 +508,18 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             py = _q(check_tool._gate_python(ccfg, gate))
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
+    def bench(sha):  # the perf part's clone and gate Python; 1 cold + 3 warm trials, each one PERF-RESULT line
+        t = tree(cfg.check_runner, "bench")
+        py = "python3" if cfg.check_runner == "local" else ""
+        if not py:
+            ccfg = check_tool.load(root)
+            gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
+            if not gate:
+                return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
+            py = _q(check_tool._gate_python(ccfg, gate))
+        run = f"{py} fichero-server/scripts/bench_engine.py --corpus {_q(t)}/bench-corpus --history bench-history.jsonl"
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && for i in 1 2 3 4; do {run}; done", BENCH_S, tail=None)
+
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
 
@@ -507,7 +559,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, probe=probe, perf=perf, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, perf=perf, bench=bench, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:
