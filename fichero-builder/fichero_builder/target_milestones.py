@@ -46,6 +46,12 @@ def cursor(root=None) -> str:
     return found[0]
 
 
+def through_cursor(root=None) -> list[str]:
+    """The names at or before the cursor, in build order: the milestones the strict guards judge."""
+    ns = names(root)
+    return ns[: ns.index(cursor(root)) + 1]
+
+
 def position(name: str, root=None) -> tuple[int, int] | None:
     """(1-based place, count) of a milestone in the build order, for telling a worker its step's place; None when not listed."""
     ns = names(root)
