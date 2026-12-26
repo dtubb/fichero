@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from fichero_server.core.timeutil import utc_now
 
@@ -74,7 +74,6 @@ def _one_translation_per_target(entries: list[StatementTranslation]) -> list[Sta
 StatementTranslations = Annotated[
     list[StatementTranslation], Field(max_length=MAX_TRANSLATIONS), AfterValidator(_one_translation_per_target)
 ]
-TranslationAdapter = TypeAdapter(StatementTranslations)
 
 
 def merge_translations(

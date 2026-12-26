@@ -9,7 +9,7 @@ the old one in the audit.
 from __future__ import annotations
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from fichero_server.models import ActionAudit
 from fichero_server.models.knowledge import EntityName, KnowledgeEntity
@@ -128,32 +128,37 @@ def _entries(count: int) -> list[dict]:
     return [{**RECORD, "target": f"translation:x-{n}"} for n in range(count)]
 
 
+def _adapter():
+    from fichero_server.models.statement_translation import StatementTranslations
+
+    return TypeAdapter(StatementTranslations)
+
+
 def test_the_list_and_its_strings_are_bounded():
     """A client cannot store an unbounded list or unbounded strings on a claim (#7162 review)."""
-    from fichero_server.models.statement_translation import MAX_TRANSLATIONS, TranslationAdapter
+    from fichero_server.models.statement_translation import MAX_TRANSLATIONS
 
-    assert len(TranslationAdapter.validate_python(_entries(MAX_TRANSLATIONS))) == MAX_TRANSLATIONS
+    assert len(_adapter().validate_python(_entries(MAX_TRANSLATIONS))) == MAX_TRANSLATIONS
     with pytest.raises(ValidationError):
-        TranslationAdapter.validate_python(_entries(MAX_TRANSLATIONS + 1))
+        _adapter().validate_python(_entries(MAX_TRANSLATIONS + 1))
     for bad in ({"target": "translation:" + "x" * 200}, {"target": "Spanish please"}, {"text": "x" * 100_001}):
         with pytest.raises(ValidationError):
-            TranslationAdapter.validate_python([{**RECORD, **bad}])
-    assert TranslationAdapter.validate_python([{**RECORD, "target": "modernised"}])[0].target == "modernised"
+            _adapter().validate_python([{**RECORD, **bad}])
+    assert _adapter().validate_python([{**RECORD, "target": "modernised"}])[0].target == "modernised"
 
 
 def test_a_merge_past_the_cap_is_refused():
     """The patch route merges by target; the merged list keeps the cap, or the claim would not load again."""
     from fichero_server.models.statement_translation import (
         MAX_TRANSLATIONS,
-        TranslationAdapter,
         merge_translations,
     )
 
-    current = TranslationAdapter.validate_python(_entries(MAX_TRANSLATIONS))
-    replaced = merge_translations(current, TranslationAdapter.validate_python([{**RECORD, "target": "translation:x-0"}]))
+    current = _adapter().validate_python(_entries(MAX_TRANSLATIONS))
+    replaced = merge_translations(current, _adapter().validate_python([{**RECORD, "target": "translation:x-0"}]))
     assert len(replaced) == MAX_TRANSLATIONS
     with pytest.raises(ValueError):
-        merge_translations(current, TranslationAdapter.validate_python([RECORD]))
+        merge_translations(current, _adapter().validate_python([RECORD]))
 
 
 def test_a_null_translations_patch_is_refused(client):
