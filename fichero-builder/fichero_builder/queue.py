@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -6448,8 +6448,8 @@ def presubmit(lane_id: str, sha: str, pinned=None) -> tuple[bool, str]:
     stricter = check_tool.stricter_files(wt, base_ref, want, cfg, pinned)  # allowlist entries only removed: head's copy judges, as in the ladder
 
     def run(data: tuple = ()) -> tuple[bool, str]:
-        try:  # the same verdict `lane_ready_check.sh --pinned` gives (check_tool.pinned_ready, #8484)
-            return check_tool.pinned_ready(wt, want, pinned, cfg, PRESUBMIT_TIMEOUT_S, data_from_head=data, stricter_from_head=stricter)
+        try:  # the same verdict `lane_ready_check.sh --pinned` gives (pinned_check.pinned_ready, #8484)
+            return pinned_check.pinned_ready(wt, want, pinned, cfg, PRESUBMIT_TIMEOUT_S, data_from_head=data, stricter_from_head=stricter)
         except subprocess.TimeoutExpired:
             return False, f"presubmit timed out after {PRESUBMIT_TIMEOUT_S} s"
         except RuntimeError as e:  # the scratch tree refused the lane's tree (a symlink out, ...): the ladder would too (review -89)

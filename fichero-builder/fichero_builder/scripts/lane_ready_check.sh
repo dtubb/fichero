@@ -166,13 +166,13 @@ run_pinned_ready() {  # $1 the pinned copy's folder, $2 rev: the presubmit's ver
   PYTHONPATH="$PKG" "$py" - "$1" "$2" <<'PYEOF'
 import subprocess, sys
 from pathlib import Path
-from fichero_builder import check_tool
+from fichero_builder import check_tool, pinned_check
 pinned, rev = sys.argv[1:3]
 want = subprocess.run(["git", "rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], capture_output=True, text=True).stdout.strip()
 if not want:
     print(f"FAIL: {rev} is not a commit of this tree"); sys.exit(1)
 try:
-    ok, said = check_tool.pinned_ready(Path(".").resolve(), want, pinned, check_tool.load(pinned), timeout_s=1200)  # the presubmit's PRESUBMIT_TIMEOUT_S
+    ok, said = pinned_check.pinned_ready(Path(".").resolve(), want, pinned, check_tool.load(pinned), timeout_s=1200)  # the presubmit's PRESUBMIT_TIMEOUT_S
 except subprocess.TimeoutExpired:
     print("FAIL: the pinned ready check timed out after 1200 s"); sys.exit(1)
 except (RuntimeError, ValueError, OSError) as e:  # said, never a traceback: a red the lane can read
