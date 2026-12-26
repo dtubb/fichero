@@ -15,6 +15,7 @@ from fichero_server.knowledge.svo_quality import _GROUNDING_STOPWORDS, MAX_VERB_
 EXTRA_RELATIONS = (
     "paid", "delivered", "owed", "gave", "lent", "borrowed", "charged", "sent", "bequeathed", "ordered",
     "authorized", "declared", "promised", "named", "attended", "lived_in", "worked_for", "accompanied",
+    "died", "hosted",
 )
 
 
@@ -27,6 +28,7 @@ RELATION_FORMS = {
     "otorgó": "granted", "otorgaron": "granted", "concessit": "granted", "concesse": "granted",
     "vendió": "sold", "vendieron": "sold", "vendidit": "sold", "vendette": "sold",
     "compró": "bought", "compraron": "bought", "emit": "bought", "comprò": "bought",
+    "murió": "died", "murieron": "died", "obiit": "died", "morì": "died",
     "debe": "owed", "debía": "owed", "debet": "owed", "deve": "owed",
 }
 

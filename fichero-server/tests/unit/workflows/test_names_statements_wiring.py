@@ -60,7 +60,8 @@ def test_the_statements_step_reads_the_page_across_its_line_breaks(tmp_path, mon
 
     async def page_claims(page_text, llm_config, instructions, extraction_sem):
         seen.append(page_text)
-        return [{"subject": "Lucas Pardo", "verb": "murió", "object": "en 1910", "source_text": page_text}]
+        # a statement carries a relation from the vocabulary (#8579): "murió" is a death, a relation the list names
+        return [{"subject": "Lucas Pardo", "verb": "murió", "object": "en 1910", "relation": "died", "source_text": page_text}]
 
     written: list[dict] = []
     monkeypatch.setattr(svo, "claim_rejection", lambda *a, **k: None)
@@ -81,7 +82,7 @@ def test_the_statements_step_reads_the_page_across_its_line_breaks(tmp_path, mon
 
 
 def test_a_dated_statement_goes_to_the_person_named_in_it(tmp_path, monkeypatch):
-    library_path, db = _library(tmp_path, "El auto fue dictado por Lucas Pardo en 1918.")
+    library_path, db = _library(tmp_path, "Lucas Pardo firmó el auto en 1918.")
     db.save(KnowledgeEntity(id="e1", canonical_name="Lucas Pardo", entity_type=EntityType.person,
                             source_document_ids=["d1"]))
 
@@ -90,8 +91,8 @@ def test_a_dated_statement_goes_to_the_person_named_in_it(tmp_path, monkeypatch)
 
     async def dates(**kwargs):
         schema = kwargs["schema"]
-        return schema(items=[{"date": "1918", "date_normalized": "1918", "verb": "fue dictado", "object": "el auto",
-                              "source_text": "El auto fue dictado por Lucas Pardo en 1918"}])
+        return schema(items=[{"date": "1918", "date_normalized": "1918", "verb": "firmó", "object": "el auto",
+                              "source_text": "Lucas Pardo firmó el auto en 1918"}])
 
     monkeypatch.setattr(svo, "_extract_page_claims", page_claims)
     monkeypatch.setattr(svo, "chat_structured_with_fallback", dates)

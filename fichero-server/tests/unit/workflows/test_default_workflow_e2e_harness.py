@@ -317,6 +317,7 @@ def _install_deterministic_workflow_stubs(
                 extract_all_module._Place(
                     name="Regression Place",
                     verb="hosted",
+                    relation="hosted",
                     object="the fixture signing",
                     source_text="in Regression Place",
                 )
@@ -393,6 +394,7 @@ def _install_deterministic_workflow_stubs(
                 "Regression Place": extract_all_module._SVOClaim(
                     subject="Regression Place",
                     verb="hosted",
+                    relation="hosted",
                     object="the fixture signing",
                     source_text="in Regression Place",
                     epistemic_status="established",
@@ -445,6 +447,7 @@ def _install_deterministic_workflow_stubs(
                         subject="Regression Place",
                         subject_type="place",
                         verb="hosted",
+                        relation="hosted",
                         object="the fixture signing",
                         source_text="in Regression Place",
                         epistemic_status="established",
@@ -966,6 +969,7 @@ def _install_twostage_stubs(monkeypatch: pytest.MonkeyPatch) -> None:
                         subject="Regression Place",
                         subject_type="place",
                         verb="hosted",
+                        relation="hosted",
                         object="the fixture signing",
                         source_text="in Regression Place",
                         epistemic_status="established",

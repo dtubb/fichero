@@ -70,3 +70,10 @@ def test_a_verb_that_is_a_text_fragment_is_not_a_statement(tmp_path, monkeypatch
     claims, summary = _run(tmp_path, monkeypatch, {"verb": "ſaiuo doctor et-eptimo colonella", "object": "diez pesos"})
     assert claims == []
     assert "relation" in summary["dropped_subjects"][0]["reason"]
+
+
+def test_the_page_claim_schema_carries_the_relation_the_model_chose():
+    """The model's `relation` label survives the structured answer: the field is on the page-claim schema."""
+    from fichero_server.workflows.tools.extract_all import _PageClaimItem
+
+    assert _PageClaimItem(subject="Matheo Roman", verb="pagó", relation="paid").model_dump()["relation"] == "paid"

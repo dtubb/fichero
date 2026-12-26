@@ -144,8 +144,10 @@ class TestEventsReachTheTimeline:
                         subject="The signing of the fixture deed",
                         subject_type="event",
                         verb="took place",
-                        object="in Regression Place",
-                        source_text="took place in Regression Place",
+                        relation="occurred_in",
+                        # The object does not repeat the relation's words (#8579): the place is its own field.
+                        object="on 10 April 1842",
+                        source_text="took place in Regression Place on 10 April 1842",
                         date="1842-04-10",
                         place="Regression Place",
                     )
@@ -194,6 +196,7 @@ class TestEventsReachTheTimeline:
                         subject="The signing of the fixture deed",
                         subject_type="event",
                         verb="took place",
+                        relation="occurred_in",
                         object="before the notary",
                         source_text="before the notary",
                         date="",

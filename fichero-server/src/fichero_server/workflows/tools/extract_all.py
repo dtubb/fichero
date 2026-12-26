@@ -688,9 +688,8 @@ class _PageClaimItem(BaseModel):
             "the agent of a person's action; an organization owns/operates."
         ),
     )
-    subject_type: str = Field(
-        default="", description="person | place | organization | river | event | mine"
-    )
+    subject_type: str = Field(default="", description="person | place | organization | river | event | mine")
+    relation: str = Field(default="", description="Exactly one relation label from the list in the instructions.")
     verb: str = Field(
         default="",
         description=(
