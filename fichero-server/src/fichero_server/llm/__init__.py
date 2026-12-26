@@ -1962,7 +1962,8 @@ async def chat(
     """
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    if not stream and (r := provider_batch.replayed_answer("chat", config, str(prompt))) is not None: return r
+    if not stream and (r := provider_batch.replayed_answer("chat", config, str(prompt))) is not None:
+        return r
     _enforce_local_only_provider(config, kind="chat")
 
     # Apple Intelligence (Foundation Models) lives outside LangChain — Swift-
@@ -2916,18 +2917,7 @@ async def vision(
             return _LLM_RESULT_CACHE[_cache_key]
     # A step sent as a provider batch: its calls captured, then answered from the batch's lines (#5940).
     if (seamed := provider_batch.through_the_seam(_cache_key, prompt, images)) is not None:
-        if isinstance(seamed, str): return seamed  # a capture's stand-in
-        from fichero_server.llm.read_guard import ModelText
-        provider_batch.raise_line_fault(seamed, config, "vision")
-        if tokens := seamed.usage:  # on the run's usage; the batch row already booked it against the cap, at its batch price
-            _record_usage(config.provider, config.model, "vision", place=_place_of(config), method="batch",
-                          input_tokens=tokens.get("input_tokens", 0), output_tokens=tokens.get("output_tokens", 0),
-                          total_tokens=tokens.get("input_tokens", 0) + tokens.get("output_tokens", 0))
-        result = ModelText(_strip_outer_code_fences(seamed.text or ""), seamed.finish or None)
-        if result.strip():
-            with _LLM_RESULT_CACHE_LOCK:
-                _LLM_RESULT_CACHE[_cache_key] = result
-        return result
+        return provider_batch.seamed_vision(seamed, config, _cache_key)
 
     # Every reading of a step's levels from one request for the page, on a cloud model (#7336).
     if not _runs_on_this_mac(config):
@@ -2963,7 +2953,8 @@ async def audio_transcription(
     language: str | None = None,
 ) -> str:
     """Transcribe audio through LangChain's OpenAI-compatible parser."""
-    if (r := provider_batch.replayed_answer("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None: return r
+    if (r := provider_batch.replayed_answer("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None:
+        return r
     from langchain_community.document_loaders.parsers.audio import OpenAIWhisperParser
     from langchain_core.document_loaders import Blob
 
@@ -3516,7 +3507,8 @@ async def chat_structured(
     extract_all + cleanup, where the model emitted free-form text we
     asked nicely to be JSON, then parsed and prayed.
     """
-    if (r := provider_batch.replayed_answer("structured", config, f"{prompt}\0{schema.__name__}", schema=schema)) is not None: return r
+    if (r := provider_batch.replayed_answer("structured", config, f"{prompt}\0{schema.__name__}", schema=schema)) is not None:
+        return r
     _enforce_local_only_provider(config, kind="structured chat")
 
     if config.provider == "apple":

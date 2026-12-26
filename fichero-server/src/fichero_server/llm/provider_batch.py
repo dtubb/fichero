@@ -384,6 +384,26 @@ def raise_line_fault(line: Any, config: Any, kind: str) -> None:
         raise RuntimeError(f"the recorded {kind} call failed: {line.why}")
 
 
+def seamed_vision(seamed: Any, config: Any, cache_key: str) -> Any:
+    """`llm.vision` answered from the seam: a capture's stand-in as it is, a line's text (or its fault) booked on the run's usage
+    (the batch row already booked it against the cap, at its batch price) and kept in the result cache."""
+    from fichero_server import llm
+    from fichero_server.llm.read_guard import ModelText
+
+    if isinstance(seamed, str):
+        return seamed
+    raise_line_fault(seamed, config, "vision")
+    if tokens := seamed.usage:
+        llm._record_usage(config.provider, config.model, "vision", place=llm._place_of(config), method="batch",
+                          input_tokens=tokens.get("input_tokens", 0), output_tokens=tokens.get("output_tokens", 0),
+                          total_tokens=tokens.get("input_tokens", 0) + tokens.get("output_tokens", 0))
+    result = ModelText(llm._strip_outer_code_fences(seamed.text or ""), seamed.finish or None)
+    if result.strip():
+        with llm._LLM_RESULT_CACHE_LOCK:
+            llm._LLM_RESULT_CACHE[cache_key] = result
+    return result
+
+
 def replayed_answer(kind: str, config: Any, prompt: str, images: list[str] | None = None, schema: Any = None) -> Any:
     """The recorded answer for a chat, structured or audio call (vision has its own hook in `llm.vision`), before any egress
     check or client: from the seam's book or the strict replay book, keyed by the call kind plus `_vision_cache_key`. None
