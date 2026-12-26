@@ -8542,13 +8542,15 @@ one landing at a time: most of them edit the train or the check logic, so
 
 ### Stage 17 — Unblock
 
+<!-- steps: file from Stage 17 -->
+
 #### Step 17.1 — An index spec may carry its steps; the template quote and the spec brief say so; the template drops `Phase:` and its guard stops requiring it (D5)
 - Behaviours: `plan.spec.index-holds-steps`, `plan.spec.template-entry`
 - Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
 - Size: S
 
 #### Step 17.2 — `steps.parse` reads a milestone name of several words
-- Behaviours: `plan.file.milestone-name-with-spaces`
+- Behaviours: `plan.file.milestone-name-with-spaces`, `plan.file.from-stage`
 - Tests: fichero-builder/tests/test_steps_verb.py
 - Depends on: 17.1
 - Size: S
@@ -8587,7 +8589,7 @@ one landing at a time: most of them edit the train or the check logic, so
 ### Stage 19 — From spec to issue
 
 #### Step 19.1 — Steps are filed on a spec landing; the step issue owns its bullets
-- Behaviours: `plan.file.steps-on-spec-landing`, `plan.file.step-issue-is-the-owner`, `plan.file.outside-a-step`
+- Behaviours: `plan.file.steps-on-spec-landing`, `plan.file.step-issue-is-the-owner`, `plan.file.outside-a-step`, `plan.file.step-ids-permanent`
 - Tests: fichero-builder/tests/test_steps_verb.py
 - Depends on: 17.2
 - Size: M
@@ -8607,7 +8609,7 @@ one landing at a time: most of them edit the train or the check logic, so
 ### Stage 20 — Landing and closing
 
 #### Step 20.1 — The train writes the flips; proposal rows go
-- Behaviours: `plan.land.flip-in-the-train`
+- Behaviours: `plan.land.flip-in-the-train`, `plan.land.flip-commit-last`
 - Tests: test_train_flip.py (new, in fichero-builder/tests)
 - Size: M
 
@@ -8624,7 +8626,7 @@ one landing at a time: most of them edit the train or the check logic, so
 - Size: S
 
 #### Step 20.4 — Close on bullets, with a journal row and batched reads
-- Behaviours: `plan.close.on-bullets`, `plan.close.journal-row`, `plan.close.batched-reads`
+- Behaviours: `plan.close.on-bullets`, `plan.close.journal-row`, `plan.close.batched-reads`, `plan.close.not-done-needs-no-open-bullet`
 - Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_closure.py
 - Depends on: 20.1
 - Size: M
@@ -8635,8 +8637,8 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 19.1, 20.4
 - Size: M
 
-#### Step 20.6 — The nightly pass; a milestone closes when it is done
-- Behaviours: `plan.close.nightly`, `plan.close.milestone`
+#### Step 20.6 — The nightly pass; a milestone closes when it is done; a model audit only proposes
+- Behaviours: `plan.close.nightly`, `plan.close.milestone`, `plan.close.model-proposes`, `plan.close.sample-check`
 - Tests: fichero-builder/tests/test_issue_reconcile.py, fichero-builder/tests/test_closure.py
 - Depends on: 20.4
 - Size: M
@@ -8650,7 +8652,7 @@ one landing at a time: most of them edit the train or the check logic, so
 ### Stage 21 — The sync
 
 #### Step 21.1 — `builder sync`: one writer, a dry run, a budget, every issue an item
-- Behaviours: `plan.sync.one-writer`, `plan.sync.when`, `plan.sync.rate-budget`, `plan.sync.adds-items`
+- Behaviours: `plan.sync.one-writer`, `plan.sync.when`, `plan.sync.rate-budget`, `plan.sync.adds-items`, `plan.sync.off-the-landing-path`
 - Tests: test_sync.py (new, in fichero-builder/tests)
 - Depends on: 17.3
 - Size: M
@@ -8693,8 +8695,8 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 21.3
 - Size: M
 
-#### Step 22.2 — Unblocked only, one milestone at a time, never idle silently
-- Behaviours: `plan.read.unblocked-only`, `plan.read.one-milestone-at-a-time`, `plan.read.never-idle-silently`
+#### Step 22.2 — Unblocked only, an active set of K milestones, standing lanes, never idle silently
+- Behaviours: `plan.read.unblocked-only`, `plan.read.one-milestone-at-a-time`, `plan.read.never-idle-silently`, `plan.read.standing-lanes`
 - Tests: test_plan_reader.py (new, in fichero-builder/tests)
 - Depends on: 22.1
 - Size: M
@@ -8705,15 +8707,21 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 22.1
 - Size: S
 
-### Stage 23 — One-off cleanup (manager scripts; each has a dry run and a journal row per write)
+#### Step 22.4 — The plan feeds the queue; overrides expire
+- Behaviours: `plan.read.queue-fed-by-plan`
+- Tests: test_plan_reader.py (new, in fichero-builder/tests)
+- Depends on: 22.2
+- Size: M
 
-#### Step 23.1 — Every spec names one milestone
+### Stage 23 — Cleanup (each has a dry run and a journal row per write; the spec families are fixed per milestone as the cursor reaches them, never by a mass script)
+
+#### Step 23.1 — Every spec of a milestone at or before the cursor names one milestone
 - Behaviours: `plan.cleanup.milestone-lines`
 - Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
 - Depends on: 18.1
 - Size: M
 
-#### Step 23.2 — Every milestone has its index spec; duplicate specs are merged
+#### Step 23.2 — Every milestone at or before the cursor has its index spec; duplicate specs are merged
 - Behaviours: `plan.cleanup.index-specs`, `plan.family.combine-only-duplicates`
 - Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
 - Depends on: 23.1
@@ -8737,18 +8745,12 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 18.3, 20.6
 - Size: M
 
-### Stage 24 — Macro review (two strong models, the whole family against the code)
+### Stage 24 — The done-check review (one strong model on the family's diff; review 2026-12-26 finding 11)
 
-#### Step 24.1 — The halfway macro review of the Builder family
-- Behaviours: `plan.review.macro-per-milestone`
+#### Step 24.2 — The done-check macro review, bounded, with a fallback reviewer
+- Behaviours: `plan.review.macro-per-milestone`, `plan.review.bounded`, `plan.review.reviewer-fallback`
 - Tests: fichero-builder/tests/test_steps_verb.py
-- Depends on: 20.6
-- Size: M
-
-#### Step 24.2 — The closing macro review of the Builder family
-- Behaviours: (placed in 24.1: the same review, run when the last step lands)
-- Tests: fichero-builder/tests/test_steps_verb.py
-- Depends on: 24.1, 23.5
+- Depends on: 20.6, 23.5
 - Size: M
 
 
