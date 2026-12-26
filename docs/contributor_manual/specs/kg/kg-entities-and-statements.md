@@ -314,7 +314,8 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   step. *Built:* (#8575; `curation_guard.supersede_earlier_runs`, `trash_visibility.visible_claims`;
   `fichero-server/tests/unit/workflows/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
   versions a recipe step yet, #6278); a step that finds nothing on a page on its re-run leaves the earlier
-  statements live; statements written before runs were recorded are not superseded.
+  statements live; a statement written before runs were recorded is superseded by origin alone (made by the step, a workflow
+  provenance, unreviewed, no citation entry; `source.recipe.redo-replaces-the-steps-earlier-output`).
 - `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
   timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
   is never a volume year; only a declared date or a name whose year stands alone or in a
