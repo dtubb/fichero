@@ -71,3 +71,8 @@ def test_a_missing_written_by_is_refused(tmp_path):
 def test_an_empty_commit_is_refused(tmp_path):
     rc, out = _ready(tmp_path, f"fix: x (#6589)\n\n{GOOD}\n", empty=True)
     assert rc == 1 and "empty commit" in out, out
+
+
+def test_behaviour_part_of_and_fixes_trailers_beside_one_written_by_are_ready(tmp_path):
+    rc, out = _ready(tmp_path, f"fix: x (#6589)\n\nPart of #6589\nBehaviour: plan.a.one\nBehaviour: plan.a.two\n{GOOD}\n")
+    assert rc == 0, out
