@@ -567,7 +567,8 @@ targets are at least 44 pt.
   has furniture, language, script and direction; a word has language, script and direction. Each row is `set`, `inherited`
   (with the level it came from), `mixed` (with every distinct value) or `none`, and carries its choices; ids the person may
   not read are counted as withheld. The app keeps no table of rows. *Built:* `segment_inspect_rows.py`, the route in
-  `segments.py`, `SegmentService.inspectForm`. *Tests:* `fichero-server/tests/unit/api/test_segment_inspect.py`,
+  `segments.py`, `SegmentService.inspectForm`. A line under a region that states a fact answers `inherited` from `parent`, not a 500 (#8413).
+  *Tests:* `fichero-server/tests/unit/api/test_segment_inspect.py`,
   `fichero/Tests/Unit/general/Models/SegmentInspectorFormTests.swift`.
 - `source.editor.inspector-form-edits-the-selection-at-once` — **[PARTIAL]** (→ #7074; app + engine) a change in the form
   is ONE `segment.update_many` over every selected segment (type, furniture, language, script, direction; a region's
