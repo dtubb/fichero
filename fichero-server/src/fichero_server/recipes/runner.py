@@ -1168,7 +1168,6 @@ def folder_scope(db: Any, folder_id: str, tree: _Tree | None = None) -> set[str]
 
 def _is_photograph(tree: _Tree, doc_id: str) -> bool:
     parent, kind, file_type = tree.get(doc_id, (None, "", ""))
-    # A picture, or a page of a PDF (the splitter renders it from its parent, #8109).
     return (kind == "file" and file_type == "image") or (kind == "page" and parent in tree and tree[parent][2] == "pdf")
 
 
