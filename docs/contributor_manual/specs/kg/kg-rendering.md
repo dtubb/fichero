@@ -167,7 +167,7 @@ For the graph find bar, the path chain and the graph List toggle.
 - `kg.render.graph-shows-chosen-kinds` — **[OK]** (#5032, #6774; the control is
   `explore.network.kinds-of-node`) the graph has a kinds control (People, Places,
   Organisations, Events, Keywords) and remembers it. The default is people, organisations
-  and places; events and keywords are off until asked for. Built: `GraphKind` (`GraphKinds.swift`),
+  and places; events and keywords are off until asked for. Built: `GraphKind` (`GraphKind.swift`),
   a Kinds menu in `ForceDirectedGraphView`, stored in `ontology.graph.kinds`; `GraphSimulation.rebuild`
   draws the focus and the neighbours of the chosen kinds. Tests:
   `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::theGraphDrawsOnlyTheChosenKinds.
