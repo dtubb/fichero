@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal, runner_wait, swift_reach, work
+from fichero_builder import journal, runner_wait, swift_reach, train_flip, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -1204,7 +1204,7 @@ def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = ()
             if r.returncode:
                 raise RuntimeError(f"no worktree for the train candidate: {r.stderr.strip()[-300:]}")
             for h in heads:
-                m = _git(repo, "merge", "--no-ff", "--no-edit", "-m", f"train: merge {h[:9]}", h, cwd=wt)
+                m = train_flip.merge(_git, repo, wt, h)  # plan.land.flip-in-the-train: the step's flips are amended into its merge
                 if m.returncode:
                     files = _git(repo, "diff", "--name-only", "--diff-filter=U", cwd=wt).stdout.split()
                     if files and rebake is not None and set(files) <= set(generated) and _rebaked(repo, wt, h, files, rebake, tid):
