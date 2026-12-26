@@ -1,0 +1,130 @@
+"""#8582: `kg.clear` clears a library's (or one folder's) stored knowledge graph in one audited action.
+
+Spec (kg-interactions.md, `kg.clear`): removes statements, entities and their mention rows for the scope; a merge
+candidate is computed on read, so it is gone with the rows it was read from. Rows a person confirmed (a claim
+`curated`, an entity `verified`) or edited (a claim `provenance_kind=human`) stay unless `include_edits` is set. Undo
+goes through the action layer: the action records the removed rows, and `kg.clear.restore` writes them back. No
+storage snapshot is taken.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+from starlette.requests import Request
+
+import fichero_server.api.routes.kg.clear  # noqa: F401  (registers kg.clear)
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.api.routes.system.actions_registry import undo_action
+from fichero_server.models import ActionAudit, DocType, Document
+from fichero_server.models.knowledge import (
+    ClaimCurationState,
+    EntityCurationState,
+    KnowledgeClaim,
+    KnowledgeEntity,
+    ProvenanceKind,
+)
+
+LIB = "/lib/test.fichero"
+
+
+def _ctx() -> ActionContext:
+    return ActionContext(actor="ui", library_path=LIB)
+
+
+def _undo(db, audit_id: str):
+    request = Request(
+        {
+            "type": "http",
+            "headers": [],
+            "client": ("127.0.0.1", 12345),
+            "scheme": "https",
+            "server": ("testserver", 443),
+            "path": f"/api/actions/audit/{audit_id}/undo",
+            "query_string": b"",
+        }
+    )
+    return asyncio.run(
+        undo_action(audit_id, request=request, db=db, x_fichero_library_path=LIB, x_fichero_origin_window=None)
+    )
+
+
+def _fixture(db) -> None:
+    """Two folders: D (page P1) and O (page Q). Claims C1, C2 and C3 (confirmed) on P1; C4 on Q.
+    Entities E1 (only on P1), E2 (only on Q) and E3 (verified, on P1)."""
+    db.save(Document(id="fold-d", title="D", doc_type=DocType.folder))
+    db.save(Document(id="fold-o", title="O", doc_type=DocType.folder))
+    db.save(Document(id="p1", title="P1", doc_type=DocType.page, parent_id="fold-d"))
+    db.save(Document(id="q", title="Q", doc_type=DocType.page, parent_id="fold-o"))
+    db.save(KnowledgeEntity(id="e1", canonical_name="Ana", source_document_ids=["p1"]))
+    db.save(KnowledgeEntity(id="e2", canonical_name="Bo", source_document_ids=["q"]))
+    db.save(
+        KnowledgeEntity(
+            id="e3", canonical_name="Cy", source_document_ids=["p1"], curation_state=EntityCurationState.verified
+        )
+    )
+    db.save(KnowledgeClaim(id="c1", text="one", source_document_id="p1", entity_ids=["e1"]))
+    db.save(KnowledgeClaim(id="c2", text="two", source_document_id="p1", entity_ids=["e1"]))
+    db.save(
+        KnowledgeClaim(
+            id="c3",
+            text="confirmed",
+            source_document_id="p1",
+            entity_ids=["e3"],
+            curation_state=ClaimCurationState.curated,
+        )
+    )
+    db.save(KnowledgeClaim(id="c4", text="four", source_document_id="q", entity_ids=["e2"]))
+
+
+def _ids(db, model) -> set[str]:
+    return {row.id for row in db.all(model)}
+
+
+def _mention_claims(db) -> set[str]:
+    return {row[0] for row in db.conn.execute("SELECT claim_id FROM kg_mentions WHERE claim_id IS NOT NULL").fetchall()}
+
+
+def _clear(db, **params):
+    return registry.invoke(db, "kg.clear", params, _ctx())
+
+
+def test_library_clear_removes_all_but_the_confirmed_claim(db):
+    _fixture(db)
+    _clear(db)
+    assert _ids(db, KnowledgeClaim) == {"c3"}
+    assert _ids(db, KnowledgeEntity) == {"e3"}
+    assert _mention_claims(db) <= {"c3"}
+
+
+def test_clear_records_an_audit_entry(db):
+    _fixture(db)
+    result = _clear(db)
+    audits = [row for row in db.all(ActionAudit) if row.action_name == "kg.clear"]
+    assert len(audits) == 1
+    assert audits[0].id == result.audit_id
+
+
+def test_include_edits_also_removes_the_confirmed_rows(db):
+    _fixture(db)
+    _clear(db, include_edits=True)
+    assert _ids(db, KnowledgeClaim) == set()
+    assert _ids(db, KnowledgeEntity) == set()
+
+
+def test_undo_restores_the_cleared_rows(db):
+    _fixture(db)
+    result = _clear(db)
+    _undo(db, result.audit_id)
+    assert _ids(db, KnowledgeClaim) == {"c1", "c2", "c3", "c4"}
+    assert _ids(db, KnowledgeEntity) == {"e1", "e2", "e3"}
+    assert {"c1", "c2", "c4"} <= _mention_claims(db)
+
+
+def test_clear_keeps_human_edited_claims(db):
+    _fixture(db)
+    claim = db.get(KnowledgeClaim, "c1")
+    claim.provenance_kind = ProvenanceKind.human
+    db.save(claim)
+    _clear(db)
+    assert _ids(db, KnowledgeClaim) == {"c1", "c3"}
