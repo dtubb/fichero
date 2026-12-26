@@ -271,7 +271,7 @@ Rules for every format
   its own (today `segment_readings.py` joins every piece with `" "`). Each piece's offsets in the composed text are
   recorded in the unit of `source.point.offsets-are-utf16`. Acceptance: Chinese and Thai words compose with no added
   character, Latin words with one space, and each word's offsets select that word. *Test (to write):*
-  `test_composed_keeps_the_separators_8185.py`.
+  `test_composed_keeps_the_separators_8185.py`. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.file-on-its-own-is-a-document` — **[OK]** (→ #5143, ruled 2026-10-01; on-screen check of the app's report pending) a TEI, PAGE
   or ALTO file imported **on its own** (File › Import, or a drop of the file alone: no folder of
   scans, no page to put it on) becomes **one document holding every page of the file**, in the
@@ -341,6 +341,10 @@ Rules for every format
   language NAMES, that `script` is `"Arab - Arabic"`, that the attribute is `primaryScript`, and
   that a region's `TextEquiv` must follow its lines — four defects an unvalidated writer would have
   shipped.
+- `source.format.pagexml-child-lines-valid` — **[OK]** (#8471) a line that has a child line (a gloss, an interlinear,
+  a sub-line) exports to PAGE XML that validates: PAGE 2019 has no `TextLine` inside a `TextLine`, so the child is written
+  as its own line beside its parent in the region, and the export reads back to the same lines and text.
+  *Test:* `fichero-server/tests/unit/formats/test_pagexml_child_lines_8471.py` (`test_a_line_with_a_child_line_exports_valid_with_no_line_inside_a_line`, `test_the_export_round_trips_to_the_same_lines`).
 - `source.format.validate-a-directory` — **[OK]** (→ #4943) one command answers the question that
   matters, **does OUR export validate?**, for every interchange file in a directory, offline:
   `PYTHONPATH=fichero-server/src .venv/bin/python scripts/validate_exports.py <dir> [-r] [--inputs]`.
@@ -394,7 +398,7 @@ Rules for every format
   finishable — no format carries everything. A writer that drops something silently fails its round
   trip; a writer that drops something and says so passes. So every future loss is a test change
   somebody has to write down, rather than a silent regression: **a loss discovered later is a bug, a
-  loss declared in advance is a specification.**
+  loss declared in advance is a specification.** **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 Round trips (export then import returns the same segments, shapes, orders and readings, less
 what the loss report named), one for each format that goes both ways:
 - `source.format.round-trip-pagexml` — **[OK]** (→ #4944) the PAGEXML round trip holds — **and it holds
@@ -416,7 +420,7 @@ what the loss report named), one for each format that goes both ways:
   and nesting, language, script and direction, the text byte for byte, shapes and baselines to the pixel, the reading
   order and words inside their line come back, each compared with the model page and not with the writer's output
   (`tests/unit/formats/test_tei.py::TestTheRoundTripHolds`); a TEI file another project wrote is written back, validates
-  and keeps its lines and shapes
+  and keeps its lines and shapes; (#8318) a rich probe file keeps its marginal note, marks its deletion and addition apart, and records its expansion, root language and responsibility statement, pinned by `tests/unit/formats/test_tei_roundtrip_8318.py`; persName, placeName and date stay inline tags, not entity mentions (import-entities)
   (`::TestARealFileAnotherProjectWrote::test_written_back_it_validates_and_the_lines_and_shapes_survive`). MEI is
   `source.format.mei-in` and `source.format.mei-out`, not this line.
 - `source.format.round-trip-hocr` — **[OK]** (→ #4944) the HOCR round trip holds, to a pixel of the
@@ -429,7 +433,10 @@ what the loss report named), one for each format that goes both ways:
   sequence and position — the rule that already applies everywhere, made unavoidable here. Pinned by
   `test_hocr_and_yolo.py::TestYoloIsHonestAboutLosingAlmostEverything::test_the_geometry_survives_and_that_is_what_round_trips`
   and `::test_the_centre_first_conversion_is_not_off_by_half_a_box`.
-- `source.format.round-trip-columnar` — **[GAP]** (#4946) the columnar round trip holds.
+- `source.format.round-trip-columnar` — **[OK]** (#4946) the columnar round trip holds.
+  Built: every record the Parquet bundle was written from reads back from it, and the manifest names each
+  file by its stem with the count read back (`export_service.export_parquet`). Pinned by
+  `tests/unit/formats/test_round_trip_columnar_4946.py`.
 - `source.format.export-choices` — **[OK]** (→ #4943) an export names the pass, reading order and reading kind
   it writes, with defaults. Pinned by
   `fichero-cli/tests/test_export_page_command.py::test_export_page_calls_the_one_route_with_the_choices`
@@ -499,7 +506,7 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   carry a `conf`.
   **Built:** (#6801; `tests/unit/formats/test_type_and_confidence_reach_the_writers_6801.py`) PAGE XML writes both; ALTO writes a reading's confidence on a word and on a line's own
   String and names the rest as lost; TEI's `@cert` is high, medium or low, not a number, so TEI names both as
-  lost. **Not built:** hOCR and YOLO.
+  lost. **Not built:** hOCR and YOLO. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.who-made-it-out` — **[PARTIAL]** (#4943, → #6802) a file says what made the pass and
   whether each line's reading is a person's or a machine's: ALTO `Processing` steps, PAGE
   `Metadata/Creator` and a per-line mark, TEI `respStmt` with `@resp` on the line. Today PAGE and
@@ -550,7 +557,7 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   pages in three formats is about 35 minutes. Target: the page built once for every format asked
   for, readings and facts read for the page in one query each, under 100 ms for a 150-line page.
   The first TEI export in a process also waits 7 to 8 s for the schema to compile.
-  **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target.
+  **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.format.names-in-every-tei` — **[PARTIAL]** (#5603, → #6805) every name and date the
   record holds on the page is written inline in TEI with its entity, what found it and how sure.
   Today only a mention anchored to a line is written (2 of the 21 mentions the free name-finder
@@ -628,9 +635,10 @@ Each format (one import and one export behaviour each)
   `::TestText::test_a_line_the_engine_wrote_comes_back_with_its_reading_maker_and_baseline`,
   `::TestText::test_a_comment_is_kept_as_the_annotation_said_it_and_is_not_a_reading`,
   `::TestItImportsAsAPass::test_the_lines_land_on_the_page_at_its_recorded_size`.
+  *Built:* 2026-12-21, the import's answer counts the annotations left without a segment (`annotations_left_out`;
+  they stay in the kept file). *Test:* `::TestItImportsAsAPass::test_the_answer_counts_the_annotations_left_without_a_segment`.
   **Not built:** writing through the harness (`w3c-out`: the IIIF routes write annotations, no format
-  writer does); for reading, the import's answer does not count the annotations left without a segment (they stay in the
-  kept file); a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
+  writer does); for reading, the app's import report does not show that count; a comment or tag as a person's mark on its segment (`source.mark.any-level`); notes on notes; an
   annotation matched to the segment it was exported from by its id (`iiif.round-trip`); a curved outline. No
   file from another tool is in the tests: the cases are written in the shapes IIIF Cookbook recipes 0261 and
   0306 publish, and the cookbook states no licence to vendor under.
@@ -689,6 +697,7 @@ Training
 - `source.train.output-is-pass` — **[GAP]** (#4947) a fine-tuned model's output arrives as a new pass and new
   readings.
 - `source.train.projection-only` — **[GAP]** (#4947) a training set is made on demand and is never the record.
+- `source.import.pass-provenance-from-the-file` — **[GAP]** (#8394; owner ruling 2026-12-21; found: a CC-BY Latin set imported with its ALTO ground truth made passes the evaluation would not score, "none of the held-out pages has a reading made by a person", until each was marked with `segments set-pass-ground-truth`) when an imported file **describes** how its text was made, the import files the pass accordingly and keeps the file's own description on the pass. Read: ALTO `<Description>` (`OCRProcessing`/`Processing`: `processingSoftware` with its version, `processingStepDescription`, `processingCategory` contentGeneration, contentModification or postOperation, dates), PAGE `<Metadata>` (Creator, Comments, `MetadataItem type="processingStep"`), hOCR `ocr-system`, TEI `<revisionDesc>` and `<encodingDesc>`. One function in the engine reads a file's description to a kind (**machine** with software and version, or **checked / ground truth** by a person), shared by every format reader; the kind is never decided in a route or a view. When the file says nothing (for example an ALTO `<Description>` holding only `MeasurementUnit` and `sourceImageInformation`) the set's own metadata decides if present (`set.yaml` or a manifest saying "ground truth", its licence and project); else the import asks once for the set, "Are these transcriptions checked (ground truth) or machine readings?", and holds the files until it is answered (the CLI and MCP refuse without the answer's flag, in words); it never treats them as machine silently. The pass menu and the Inspector show the provenance on each pass ("machine: Kraken 5.2", "checked by a person, from the file"), and the evaluation takes ground-truth passes directly with no `set-pass-ground-truth` step. This sits beside the rule above that an import is `external_import` and never `human`: the kind is the pass's ground-truth status, the actor stays who brought the file. *Acceptance:* ALTO with OCRProcessing software files a machine pass naming the software; ALTO from a ground-truth dataset (processingCategory contentModification, or a Creator that is a person) files a ground-truth pass; no description plus set metadata saying ground truth files a ground-truth pass; none of these asks. *Tests (to write):* `test_import_provenance_from_the_file_8394.py` (the four cases above, for ALTO and one case each for PAGE, hOCR and TEI; the question and its answer), `PassProvenanceTests` (Swift: the menu and Inspector lines).
 
 ## Test matrix
 
@@ -701,5 +710,5 @@ Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
 
 ## Triaged from the backlog (2026-10-04)
-- `source.format.export-page-as-offers-every-choice` **[GAP]** (#5162): File > Export Page As lists every format the engine writes, lets the person choose the pass, reading order and reading kind, and works on iOS as on the Mac. (Inspector > Making's Export landed in 08e6dc8b8; file extensions in bb1d5b5d7.)
+- `source.format.export-page-as-offers-every-choice` **[PARTIAL]** (#5162): File > Export Page As lists every format the engine writes, lets the person choose the pass, reading order and reading kind, and works on iOS as on the Mac. (Inspector > Making's Export landed in 08e6dc8b8; file extensions in bb1d5b5d7.) *Built:* the Mac File menu is built from `GET /api/formats` (`ReaderExportCommands.swift`, `PageExportRunner.exportPass`); the fixed format list is gone; the app half is not yet compiled. *Not built:* choosing pass, reading order and reading kind from the menu (the route already takes them), iOS, and the server test `test_export_page_as_offers_every_choice_5162.py`.
 - `source.format.corpus-fills-the-missing-shapes` **[GAP]** (#5248): the test corpus has a 10-20 page sample, with a README row naming source and licence, for Cyrillic (Digital Peter), Catalan and Latin (AMSMB), Portuguese and Latin (iForal), Arabic in four hands (BADAM), dense commentary layout, SegmOnto ALTO (HTRomance) and a ~600-page local-only scale set; only non-NC files are vendored, and each download waits for the maintainer's OK.

@@ -98,6 +98,9 @@ if [ "$MILESTONE" = "auto" ]; then
   [ -n "$MILESTONE" ] || { echo "error: could not auto-route. Re-run with --milestone \"Name\" (see agent-work/2026-07-03-milestone-consolidation-plan.md §5)." >&2; exit 3; }
   echo "auto-routed to milestone: $MILESTONE" >&2
 fi
+# #8513 (one plan): only a milestone on the target list, never an ad-hoc one
+PYTHONPATH="$(cd "$(dirname "$0")/.." && pwd)/fichero-builder" python3 -m fichero_builder.target_milestones --has "$MILESTONE" \
+  || { echo "error: milestone '$MILESTONE' is not on the target list (docs/contributor_manual/specs/milestones.txt): file into one that is, or add it there in a reviewed commit." >&2; exit 3; }
 state="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --paginate -q ".[] | select(.title==\"$MILESTONE\") | .state" 2>/dev/null || true)"
 if [ -z "$state" ]; then
   echo "error: milestone '$MILESTONE' does not exist. Do NOT create it here — ask the board organizer." >&2; exit 3

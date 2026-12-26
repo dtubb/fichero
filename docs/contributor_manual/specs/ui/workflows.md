@@ -722,6 +722,11 @@ Swift.
   folder); a folder-level run's output is attached to the folder; the run menu says which before
   the person runs it (`workflows.defaults.declared-scope`).
 
+## Decisions
+
+- 2026-11-28 owner: q.3 The bar that runs several things over a selection: what is its unsaved chain called? Answer: "Run steps…"; saving the sequence makes a Recipe. (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Recipes: models check each other, never themselves; disputed spans go to a stronger model; zooming in as the accuracy lever (deleted 2026-07-16 paleography transcription workflow, b6e91e7476). First worked example of a compound tool; belongs in the vocabulary spec. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 7, #8514)
+
 ## Open questions for the creative director
 
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Keep it a separate spec with its own milestone, `workflow-node-config`. **Should `workflow-node-config.md` fold wholesale into this spec, or stay a

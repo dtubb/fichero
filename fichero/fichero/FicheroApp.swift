@@ -158,6 +158,16 @@ final class FicheroAppDelegate: NSObject, NSApplicationDelegate, ObservableObjec
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
     }
+
+    /// #8510: the unit-test host opens no window at launch. Every test-host SIGSEGV on the iMac gate ran out of the main
+    /// thread's 8 MB stack on this path: AppKit's launch open-untitled, SwiftUI's `showInitialWindows`, `makeKeyAndOrderFront`
+    /// of the main window, then six nested `scenesDidChange`/`graphDidChange` levels over the Debug build's scene and
+    /// ContentView bodies. A unit test builds the views it checks itself. A person's launch opens the window.
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
+        Self.opensWindowAtLaunch(underTests: isRunningXCTests())
+    }
+
+    nonisolated static func opensWindowAtLaunch(underTests: Bool) -> Bool { !underTests }
 }
 
 @main
@@ -437,6 +447,11 @@ struct FicheroApp: App {
         .defaultSize(ContentView.defaultWindowSize)
         .windowStyle(.titleBar)
         .windowToolbarStyle(.unified(showsTitle: false))
+        // #8510: the unit-test host presents and restores no main window at launch. SwiftUI shows the scene's first window
+        // itself, past the delegate's applicationShouldOpenUntitledFile (the train still found "main-AppWindow-1" open);
+        // the scene's own launch and restoration behaviour is what keeps it shut.
+        .defaultLaunchBehavior(Self.mainWindowLaunch)
+        .restorationBehavior(Self.mainWindowRestoration)
         .commands {
             #if os(macOS)
             // Replace the default About item with one that opens the custom
@@ -745,6 +760,11 @@ struct FicheroApp: App {
 }
 
 extension FicheroApp {
+    /// #8510: false in the unit-test host, so its main window scene is neither presented nor restored at launch.
+    static var mainWindowOpensAtLaunch: Bool { FicheroAppDelegate.opensWindowAtLaunch(underTests: isRunningXCTests()) }
+    static var mainWindowLaunch: SceneLaunchBehavior { mainWindowOpensAtLaunch ? .automatic : .suppressed }
+    static var mainWindowRestoration: SceneRestorationBehavior { mainWindowOpensAtLaunch ? .automatic : .disabled }
+
     /// A folder or file dropped on the Dock icon (#4182) imports like a window drop; every other URL
     /// was, and still is, handled by `handleOpenURL`.
     fileprivate func openOrImport(_ url: URL) {

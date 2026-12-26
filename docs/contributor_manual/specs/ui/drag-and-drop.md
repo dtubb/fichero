@@ -138,6 +138,6 @@ them; it never adds a fourth for the same thing.
 
 ## Build order
 
-The drag and drop step is in `build-order.md`, section "Mac interface quality (#8203)": the between-projects grammar
+The drag and drop step is in the retired build order, section "Mac interface quality (#8203)": the between-projects grammar
 and the Dock sheet first (the owner's rulings), then the silent targets, then the path drops, spring loading and the
 drags out, with the payload table test written first.

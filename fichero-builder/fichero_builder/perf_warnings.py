@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from fichero_builder import client
+from fichero_builder import client, closure
 
 LABEL = "Build warnings"
 MILESTONE = "performance-sweep"
@@ -131,7 +131,7 @@ def _body(r: dict, run: str) -> str:
 def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
     """One issue per kind, found again by its key; a changed count retitles it; a kind gone to zero closes it with the run id. A source
     or platform not in `measured` was not read this run and closes nothing. Returns the new issue numbers (a repeat run returns none)."""
-    have = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all", "--json", "number,title,body,state", "--limit", "1000") or "[]")
+    have = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all", "--json", "number,title,body,state,labels", "--limit", "1000") or "[]")
     open_by_key = {}
     for i in have:
         m = re.match(r"(warn:\S+?:\S+?:.*)", (i.get("body") or "").strip().splitlines()[0] if (i.get("body") or "").strip() else "")
@@ -158,8 +158,8 @@ def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
         new.append(int(url.rstrip("/").rsplit("/", 1)[-1]))
     for key, issue in open_by_key.items():
         _, source, platform, _kind = key.split(":", 3)
-        if key not in live and (source, platform) in measured:
-            gh("issue", "close", str(issue["number"]), "--comment", f"This kind reached zero in run {run}.")
+        if key not in live and (source, platform) in measured and (d := closure.decide(labels=[x["name"] for x in issue["labels"]], why="measured")).action == "close":
+            gh(*closure.close_argv(issue["number"], d, comment=f"This kind reached zero in run {run}."))  # #8414: a held (needs-your-test) issue stays
     return new
 
 

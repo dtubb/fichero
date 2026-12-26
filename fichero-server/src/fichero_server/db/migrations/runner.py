@@ -952,11 +952,8 @@ class MigrationRunner:
         return ["description"]
 
     def run_command(
-        self,
-        command: str,
-        dry_run: bool = False,
-        batch_size: int | None = None,
-        limit: int | None = None,
+        self, command: str, dry_run: bool = False,
+        batch_size: int | None = None, limit: int | None = None,
     ) -> MigrationResult:
         """Run one named migration; the one place a command name becomes a call."""
         if command == "migrate_claims_to_multi_source":
@@ -971,6 +968,9 @@ class MigrationRunner:
             return self.repair_rtf_escapes(dry_run=dry_run, limit=limit)
         if command == "move_catalogue_narratives_to_descriptions":
             return self.move_catalogue_narratives_to_descriptions(dry_run=dry_run, **({"batch_size": batch_size} if batch_size else {}))
+        if command == "anchor_page_only_claims":
+            from fichero_server.db.migrations.page_only_claims import anchor_page_only_claims
+            return anchor_page_only_claims(self, dry_run=dry_run)
         raise ValueError(f"Unknown migration command: {command}")
 
     def _run_mutations(self, run_id: str) -> list[dict]:

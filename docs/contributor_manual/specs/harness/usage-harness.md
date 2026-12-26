@@ -244,6 +244,13 @@ the same Markdown file is shown on the Builder Console.
   need an agent's reading are confirmed by a second model before filing.
 - `usage.watch.truth-untouched` — **[GAP]** (#8302, #8304) a truth reading changed by a model's write during a session
   is a finding on the first night it happens.
+- `usage.watch.views` — **[PARTIAL]** (#8302, #8316) on a machine with a GUI session, a walk opens one page per script in the app
+  and shoots Source with segments, the Reader, Inspector Content and the Segments pane, writes a manifest row per view, and checks
+  from the engine's facts that the Reader's direction fits the script, a person's or ground-truth pass is the one shown, the
+  uncovered share of the text area is under a limit and no line reads outside the script; each failure is a report row with its
+  screenshots. Built: the walker and the four checks (`fichero_server.evaluation.view_harness`), tested on a fake AppleScript
+  runner and fixture pages in `tests/unit/evaluation/test_view_harness_8302.py`; the engine-side facts reader and the nightly
+  job on the Air are not built.
 - `usage.findings.repro-or-not-filed` — **[GAP]** (#8302) a finding is cut to the shortest command sequence that shows
   it on a fresh scratch library; one that does not show again is reported as not reproduced and not filed.
 - `usage.findings.one-issue-per-key` — **[GAP]** (#8302) a finding's key is its watcher, step and the error's stable
@@ -325,6 +332,11 @@ Waits for the measure views of #8298.
 - Size: M
 
 Waits for the model-quality loop's experiment record and gate, and for the cards of #8293.
+
+## Decisions
+
+- 2026-12-21 owner (#8302): Testing happens inside Fichero: the CLI, MCP and the app's own AppleScript (open a node, take a screenshot) on scratch libraries. Every finding is an issue and a builder step with a test. (moved from the master plan of 2026-11-28, §0.5 (5), #8514)
+- 2026-12-21 owner (#8302): Read-any-hand item: testing inside Fichero through the CLI, MCP and AppleScript on scratch libraries (the usage harness). Status: spec drafted (harness/usage-harness.md). (moved from the old roadmap data, §phase-3 read_any_hand, #8514)
 
 ## Open questions for the owner and the reviewers
 

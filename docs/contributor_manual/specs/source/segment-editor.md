@@ -562,7 +562,7 @@ Reading before editing (the app's first step: it draws from the seam, and edits 
   **The stage-1 deferral said this had to wait for the engine's `segment_ids`/`pass_ids` fields
   to exist. They exist and are emitted** — `reading_orders.py` (three sites), `typed_links.py`,
   `segment_conversion.py`, `segments.py` (three sites), `content_representations.py` — so the
-  reason was true when written and went stale with last week's work.
+  reason was true when written and went stale with last week's work. **Not built 2026-12-24 (#8185):** `segment_conversion.py`'s `live_rows_in_order` orders by `segment_order_key`; `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
 
 The editor
 - `source.editor.segment-focus` — **[OK]** (#4941; ruled on #5114) the segment focus is the tool bar
@@ -2018,6 +2018,11 @@ the click-around leg is still to be filled at approval):
 | `return-splits-the-line` | `segment.split` | `test_textedit_engine_primitives.py::TestReturnSplitsTheLineSegmentSplitPrimitive` (2 tests: independent anchor + reading_span per part; no caret-to-geometry mapping exists) |
 | `stale-keeps-your-words` | `representation.create` `expected_counting_id` → 409 (decided 2026-09-28 by the lead as a default) | `test_stale_keeps_your_words.py` (3 tests: stale write writes nothing and names what counts; Keep Mine against the new basis lands; no token = today, a token without a segment refused) + `test_textedit_engine_primitives.py::TestWithoutTheTokenTwoCorrectionsBothLand` |
 | `backspace-joins-in-reading-order` | `segment.merge` | `test_segments_write_actions.py::TestMergeRefusesAcrossRegions` (3 tests: two different regions refused, one region + one no-region refused, same region still merges) |
+
+## Decisions
+
+- 2026-11-28 owner: q.23 Find Words in 1.0 as Beta; characters Alpha; strokes after 1.0? Answer: yes: Find Words Beta, characters Alpha, strokes after 1.0. (moved from the questions list, #8514)
+- 2026-11-28 manager: Spec merge: ui/segment-editor.md into source/segment-editor.md as its Tools chapter, ids kept; segment-actions.md into the crud spec (source/segment-editor-crud.md); segment-representations.md to a pointer. Approved by question 29 (one spec lane, Phases 1 and 2). (moved from the master plan of 2026-11-28, §6, #8514)
 
 ## Open questions
 

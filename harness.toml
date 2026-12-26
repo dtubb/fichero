@@ -3,6 +3,7 @@
 [check]
 max_files = 40  # owner 2026-11-24: steps carry 3-5 related bugs, so a batch passes the 25 files one bug needed
 max_lines = 2500  # owner 2026-11-24 + 2026-11-28: steps carry 3-5 related owner bugs (the #7111 batch is 2337 lines), so a batch passes the 1500 lines one bug needed
+autofix = ["known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen"]  # manager 2026-12-19 (#8219, owner: fewer tokens): a stale allowlist, a ratchet to lower, a regenerated OpenAPI file, a trailer or a requirements file is one loop commit, not a fix round (autofix.CLASSES)
 reuse_fix_verdicts = true  # manager 2026-11-30: a fix round keeps the green rungs its commits cannot change (builder-speed review, sink 3); first of five switches, one a week, each measured before and after with `builder rung-stats --flow`
 reuse_train_greens = true  # manager 2026-12-19 (#8217, owner: fewer tokens, less machine time): a train that rides again on the same tree, base, steps, rules and tool takes its green Python rungs
 bound_exclude = ["fichero-server/tests/contracts/openapi.json", "fichero-server/tests/contracts/endpoints.json", "docs/contributor_manual/api-reference/openapi.json", "fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json"]  # manager 2026-12-09: regenerated contract snapshots are not the step's own work (diff bound)
@@ -167,6 +168,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_alter_through_one_door.py",
   "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/formats/test_real_files_lose_no_text.py",
@@ -196,7 +198,9 @@ daily_tests = [
   "fichero-server/tests/unit/recipes/test_topic_registry.py",
   "fichero-server/tests/unit/scripts/test_app_loggers_share_one_subsystem_6124.py",
   "fichero-server/tests/unit/scripts/test_check_capability_reference_current.py",
+  "fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py",
   "fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py",
+  "fichero-server/tests/unit/scripts/test_check_undo_coverage.py",
   "fichero-server/tests/unit/scripts/test_check_swift_source_guardrails.py",
   "fichero-server/tests/unit/scripts/test_db_access_guardrail.py",
   "fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py",
@@ -279,6 +283,7 @@ daily_tests = [
   "fichero-server/tests/unit/db/test_every_used_model_is_declared.py",
   "fichero-server/tests/unit/db/test_query_where_extra_sql_is_constant.py",
   "fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py",
+  "fichero-server/tests/unit/db/test_alter_through_one_door.py",
   "fichero-server/tests/unit/db/test_wal_poison_recovery.py",
   "fichero-server/tests/unit/execution/test_failure_in_words_6212.py",
   "fichero-server/tests/unit/jobs/test_a_job_that_dies_with_the_engine.py",
@@ -331,6 +336,10 @@ daily_tests = [
   "fichero-server/tests/unit/scripts/test_no_unrunnable_tests.py",
   "fichero-server/tests/unit/scripts/test_scan_files_skips_nested_worktrees.py",
   "fichero-server/tests/unit/seams/test_retired_geometry_field_seam.py",
+]
+"fichero/fichero-core/" = [  # both scan fichero-core Sources through scan_rglob (#8071)
+  "fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py",
+  "fichero-server/tests/unit/scripts/test_check_undo_coverage.py",
 ]
 "fichero/fichero/" = [
   "fichero-server/tests/unit/test_activity_service_says_the_engines_words_6109.py",
@@ -748,7 +757,7 @@ w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = [
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
 # w3's budget covers the 501,000-row vector index test (#6793): its own ceiling is 600 s for the background build alone
 w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 1200, outputs = ["library", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py"] }
+  "pytest fichero-server/tests/perf/test_search_workload_perf.py fichero-server/tests/perf/test_vector_index_when_large.py fichero-server/tests/perf/test_kill_matrix_load_perf.py"] }
 w4 = { side = "engine", corpus = "perf-trial-samples", budget_s = 3600, outputs = ["library", "log"], driver = [
   "pytest fichero-server/tests/perf/test_entity_list_perf.py fichero-server/tests/perf/test_entity_detail_perf.py fichero-server/tests/perf/test_kg_claims_list_perf.py fichero-server/tests/perf/test_kg_graph_build_perf.py fichero-server/tests/perf/test_kg_neighbourhood_perf.py"] }
 w5 = { side = "engine", corpus = "perf-trial-samples", budget_s = 300, outputs = ["library", "log"], driver = [

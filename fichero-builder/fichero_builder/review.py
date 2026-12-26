@@ -2,7 +2,7 @@
 
 A review session writes a report (headings in `prompts/review-common.md`) and spec changes on branch `review-<area>`.
 This module reads the report, refuses a malformed one, and does what a program can do after the owner approves it:
-file the issues, map the spec's `NEW` tags by id, number the Build order, add the milestone to build-order.md, comment
+file the issues, map the spec's `NEW` tags by id, number the Build order, add the milestone to milestones.txt, comment
 on the issues that gained evidence, turn the owner's questions into alerts, commit, and enqueue the steps once landed."""
 from __future__ import annotations
 
@@ -126,7 +126,7 @@ TAG = re.compile(r"#NEW-(S?\d+)\b")
 BARE = re.compile(r"#NEW(?![-\w])")
 STEP_HEAD = re.compile(r"^(####\s+Step\s+(\d+\.\d+)\s*[—–-]\s*)(.*?)\s*$")
 TAIL = re.compile(r"\s*\((#\d+(?:,\s*#\d+)*)\)\s*$")
-ORDER_FILE = "docs/contributor_manual/specs/build-order.md"
+ORDER_FILE = "docs/contributor_manual/specs/milestones.txt"  # the one plan's milestone order (#8514)
 SPECS = "docs/contributor_manual/specs/"
 SPEC_CHANGE = "Spec-change: owner 2026-11-21 a review incorporates itself"
 
@@ -206,33 +206,19 @@ def number_steps(spec: str, fixes: list[dict], nums: dict[str, int]) -> tuple[st
     return "\n".join(lines), bad
 
 
-def add_order_line(text: str, milestone: str, spec_rel: str, after: str = "", desc: str = "") -> str:
-    """build-order.md with the milestone's line under `## In order` (after `after`, else last), numbered; a line that is there
-    only has its `Spec:` path set. Nothing outside the `## In order` list is touched."""
-    from fichero_builder import order
-
-    if "## In order" not in text:
-        raise ValueError("build-order.md has no `## In order` section")
-    head, rest = text.split("## In order", 1)
-    body, sep, tail = rest.partition("\n## ")
-    lines = body.split("\n")
-    idx = [i for i, ln in enumerate(lines) if order.LINE.match(ln)]
-    names = [order.LINE.match(lines[i]).group(1) for i in idx]
+def add_order_line(text: str, milestone: str, after: str = "") -> str:
+    """milestones.txt with the milestone's name in build order (after `after`, else last); a name already there is left. The
+    spec's own `> Milestone:` line ties it to its spec (one plan, #8514). Comment lines are kept."""
+    lines = text.rstrip("\n").split("\n")
+    idx = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith("#")]
+    names = [lines[i].strip() for i in idx]
     if milestone in names:
-        i = idx[names.index(milestone)]
-        lines[i] = re.sub(r"Spec:\s*\S+", f"Spec: {spec_rel}", lines[i]) if "Spec:" in lines[i] else f"{lines[i].rstrip()} Spec: {spec_rel}"
-    else:
-        if after and after not in names:
-            raise ValueError(f"build-order.md has no `{after}` line to put `{milestone}` after")
-        at = (idx[names.index(after)] if after else idx[-1] if idx else len(lines) - 1) + 1
-        lines.insert(at, f"0. `{milestone}` — {desc or milestone}. Spec: {spec_rel}")
-        n = 0
-        for i, ln in enumerate(lines):
-            if order.LINE.match(ln):
-                n += 1
-                lines[i] = re.sub(r"^\d+\.", f"{n}.", ln)
-    joined = "\n".join(lines)
-    return f"{head}## In order{joined}{sep}{tail}"
+        return text
+    if after and after not in names:
+        raise ValueError(f"milestones.txt has no `{after}` line to put `{milestone}` after")
+    at = (idx[names.index(after)] if after else idx[-1] if idx else len(lines) - 1) + 1
+    lines.insert(at, milestone)
+    return "\n".join(lines) + "\n"
 
 
 def _gh(gh: str, args: list[str], cwd) -> str:
@@ -294,7 +280,7 @@ def approve(a) -> tuple[int, str]:
     if not faults:  # a dry pass with placeholder numbers: nothing is filed unless the whole approve can finish
         faults += map_tags(spec, keys, owners_of(p["issues"]))[1] + number_steps(spec, p["fixes"], keys)[1]
         try:
-            add_order_line(order_text, a.milestone, spec_rel, a.after, a.desc)
+            add_order_line(order_text, a.milestone, a.after)
         except ValueError as e:
             faults.append(str(e))
     if faults:
@@ -339,7 +325,7 @@ def approve(a) -> tuple[int, str]:
     spec2, _ = map_tags(spec, nums, owners_of(p["issues"]))
     spec2, _ = number_steps(spec2, p["fixes"], nums)
     spec_f.write_text(spec2)
-    order_f.write_text(add_order_line(order_text, a.milestone, spec_rel, a.after, a.desc))
+    order_f.write_text(add_order_line(order_text, a.milestone, a.after))
     listing = state / f"review-{area}-issue-list.txt"
     listing.write_text("".join(f"#{n} {done['titles'][k]}\n" for k, n in nums.items()))
     _git(wt, "add", "--", a.spec, ORDER_FILE)
@@ -347,7 +333,7 @@ def approve(a) -> tuple[int, str]:
         msg = state / f"review-{area}-commit.txt"
         msg.write_text(f"docs(spec): the {area} review lands with its issues and its build order "
                        f"({', '.join('#%d' % n for n in nums.values())})\n\nIssues filed in milestone {a.milestone}; the spec's NEW tags are "
-                       f"their numbers, its Build order steps name them, build-order.md lists the milestone.\n\nPart of #6847\n\n{SPEC_CHANGE}\nWritten-By: {a.written_by}\n")
+                       f"their numbers, its Build order steps name them, milestones.txt lists the milestone.\n\nPart of #6847\n\n{SPEC_CHANGE}\nWritten-By: {a.written_by}\n")
         r = _git(wt, "-c", "user.name=Claude", "-c", "user.email=noreply@anthropic.com", "commit", "-q", "-F", str(msg))
         if r.returncode:
             return 1, f"REFUSED: commit failed: {r.stderr.strip()[-300:]}"

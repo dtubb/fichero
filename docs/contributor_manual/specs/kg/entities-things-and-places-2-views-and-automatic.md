@@ -9,7 +9,7 @@
 > direction, the list of parts, the acceptance and the matrices. The parts are one spec in four files, split on
 > 2026-12-15 so that no file is longer than a step may change; "here" and "this spec" in any part mean the whole
 > umbrella, a section named in quotation marks is found through the index's list, and "Step N.M here" is a step
-> of part 4 (`kg/entities-things-and-places-4-build-order.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
+> of part 4 (`kg/entities-things-and-places-4-stages-and-steps.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
 > **[GAP]** · **[PROPOSED]**; every line that is not [OK] cites an issue.
 
 ## What the person sees (part 2)
@@ -337,7 +337,7 @@ written above.
   statement; a true overlap of spans is written stand-off. Proposals are tagged only when asked, and marked.
   Outside the tags the transcription's characters are unchanged, in any script and direction; the file is valid
   TEI and passes the gate for what leaves. *Use:* an edition's markup comes from the reading already done.
-  *Built:* (audit 2026-12-20, #8183) TEI with `persName`, `placeName`, `orgName` and `date` at their spans, the text unchanged, from mentions (`page_export.py`, `formats/tei.py`; `fichero-server/tests/unit/core/test_export_reads_the_record.py::test_tei_writes_names_and_dates_inline_at_their_spans_and_leaves_the_text_alone`). *Not built:* tags from accepted statements, `objectName`, `measure`, stand-off for overlaps. *Test:* test_out_tei_from_statements.py.
+  *Built:* (audit 2026-12-20, #8183) TEI with `persName`, `placeName`, `orgName` and `date` at their spans, the text unchanged, from mentions (`page_export.py`, `formats/tei.py`; `fichero-server/tests/unit/core/test_export_reads_the_record.py::test_tei_writes_names_and_dates_inline_at_their_spans_and_leaves_the_text_alone`). *Not built:* tags from accepted statements, `objectName`, `measure`, stand-off for overlaps. *Test:* test_out_tei_from_statements.py. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `etp.out.lists-of-people-by-role` — **[GAP]** (#7992) for a role and a kind of event: the people who fill it,
   with their first and last dates, places, the count of events, the status words used of them and the documents;
   people the sources do not name are listed apart; two people of one name stay two rows unless a person merged
@@ -660,3 +660,15 @@ and 90) keeps its lines and feeds the same two places once a graph is large enou
   nothing fits and the project allows it, a category may be made (R47). Words that mean "another" or "the said",
   in any language, point to the thing of the line before, or are left unresolved. *Test:*
   test_meaning_not_from_spelling.py.
+
+### Behaviours: colonial records, review queue (cited from section M of `kg-entities-and-statements.md`)
+
+The full behaviour, its found counts and its test are in section M of `kg/kg-entities-and-statements.md`; each line
+here names the same identifier and does not restate it.
+
+- `etp.colonial.non-entities-reviewed-out` — **[GAP]** (#8363) a model pass reviews each entity with its excerpt and
+  proposes keep, retype, merge or reject, and a person accepts; the extractor skips page furniture. Full:
+  `kg.review.non-entities-are-reviewed-out`. *Test (to write):* test_non_entity_review_pass.py.
+- `etp.colonial.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue, each
+  entity and claim records its reviewer, what and when, and each model's precision comes from the reviewed sample.
+  Full: `kg.review.review-trail-and-precision`. *Test (to write):* test_review_trail_and_precision.py.

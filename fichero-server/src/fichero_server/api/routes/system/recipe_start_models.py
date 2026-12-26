@@ -413,6 +413,20 @@ class StepChoice(BaseModel):
     candidates: list[StepCandidate]
 
 
+class UncountedPage(BaseModel):
+    """A page the ground-truth count left out."""
+
+    document_id: str
+    why: str = Field(description="the engine's reason, e.g. the export's schema error")
+
+
+class Uncounted(BaseModel):
+    """The pages the library-wide ground-truth count could not count (#8471): skipped, never a refusal."""
+
+    pages: list[UncountedPage] = Field(default_factory=list)
+    sentence: Optional[str] = Field(default=None, description="\"N pages could not be counted: <reason>\"; null when every page counted")
+
+
 class StartPlan(BaseModel):
     """What pressing Start would run, on how many pages, and every reason it cannot yet."""
 
@@ -427,6 +441,8 @@ class StartPlan(BaseModel):
     offered: list[str] = Field(description="steps offered later (training), never run at Start")
     left_off: list[str] = Field(default_factory=list, description=(
         "steps the recipe left off until turned on, one line each with what turning it on would cost (#5677)"))
+    uncounted: Uncounted = Field(default_factory=Uncounted, description=(
+        "the pages the ground-truth count skipped, each with why; Start still runs (#8471)"))
     train_offers: list[TrainOffer] = Field(default_factory=list, description=(
         "for each step a model can be trained for, how to train it on the corrected pages and where; offered "
         "later, never run at Start (#5660 item 9)"))

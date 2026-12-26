@@ -3049,7 +3049,7 @@ async def vision_batch(
     from fichero_server.llm.vision_call import image_part
     messages_batch = []
     for images in image_lists:
-        content = [{"type": "text", "text": prompt}, *(image_part(img, config.provider) for img in images)]
+        content = [{"type": "text", "text": prompt}, *(image_part(img, config.provider, config.model) for img in images)]
         messages_batch.append([HumanMessage(content=content)])
 
     results = await _run_abatch_chunks(model, messages_batch, config, kind="vision")

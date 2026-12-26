@@ -11,7 +11,7 @@
 > Design-led (Testing Constitution). **Status: DRAFT 2026-11-21** (from the owner's rulings of 2026-11-21 on people,
 > biography and concepts; the owner approves). Nothing here is built unless tagged [OK]. This file belongs to the
 > Explore set and obeys every rule of `explore/explore.md`. It differs from the other files of the set in one way:
-> it declares its own milestone, `concepts-and-terms`, so that it can be ordered in `build-order.md` after
+> it declares its own milestone, `concepts-and-terms`, so that it can be ordered in the build order (the GitHub Project's milestones; snapshot `milestones.txt`) after
 > `reconstruct-the-record`; the rest of the set stays on `explore`. Its pair is `kg/people-and-lives.md`. It rests on
 > `source/read-any-hand.md` for reading confidence, on `explore/tables-and-counts.md` for the table and the corpus
 > counts it extends, and on `kg/hermeneutic-layer.md`, which owns the record a concept is kept in.
@@ -424,6 +424,9 @@ sheet, whose rows show the term centred and open their document.
   shows the four cells (term and yes; term and not; yes without term; neither), which sum to the passages in scope
   and each open to them; a term's sheet lists the person's concepts that cite it. Fichero never proposes such a
   link. *Test (to write):* test_term_as_evidence_two_by_two.py.
+
+- `concepts.coding.concept-is-a-code` — **[GAP]** (#8405) a concept and a code are one record: a concept used to mark passages is a code of the codebook (`hermeneutic.coding.code-is-a-codebook-record`), its marks are codings (`Annotation` of kind `code`), and the attestation sheet, the concept's passages and the Codes sidebar read the same rows; no second store, no parallel list of "concept marks". Existing concept marks migrate to codings in one step, with a count and nothing lost. *Test (to write):* `test_concept_is_a_code_8405.py`.
+- `concepts.coding.suggestions-are-the-models-never-the-codebook` — **[GAP]** (#8405) a model may suggest codings of existing codes (`hermeneutic.coding.ai-suggests-person-accepts`); it never creates or words a code (`concepts.never-proposed-by-a-model` stands). *Test (to write):* the same file as that behaviour.
 
 ### D. Export for citation, and the private check
 

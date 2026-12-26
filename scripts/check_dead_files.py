@@ -8,7 +8,7 @@ Swift file.
 This is conservative. It skips app entry points, preview types, files without a
 clear primary type, and names referenced anywhere else (including `#Preview`).
 String-based/reflection lookups are not generally provable, so add intentional
-exceptions to `KNOWN_VIOLATIONS` only with an issue note. See agents/ROADMAP.md for
+exceptions to `KNOWN_VIOLATIONS` only with an issue note. See AGENTS.md for
 the guardrail roadmap.
 
 Usage:
@@ -30,7 +30,7 @@ from _scan_files import scan_rglob
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
 TEST_ROOT = ROOT / "fichero" / "Tests"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 TYPE_DECL = re.compile(
     r"^\s*(?:@[A-Za-z_][A-Za-z0-9_]*(?:\([^)]*\))?\s*)*"

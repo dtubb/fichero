@@ -883,6 +883,10 @@ The map surface (ruled 2026-11-30) has a screen: its accessibility identifiers a
 owed with Step 5.1 of the Build order and are written when that step is specified for the app. The rest of this
 slice has no screen.
 
+## Decisions
+
+- undated: Decision with no spec home or a partial one: The map lens had nothing to plot because the geocoding step was missing; the offline gazetteer is tiny (deleted map-lens-needs-coordinates.md, b6e91e7476). After 1.0. (moved from the master plan of 2026-11-28, §15.1 row 9, #8514)
+
 ## Open questions for the creative director
 
 1. **Answered** (this spec, ruled 2026-09-27, #5123): On the place entity, never on a segment. ~~Where does a gazetteer identity live?~~ **Ruled 2026-09-27 (#5123): on the place entity,

@@ -778,13 +778,14 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `train-names-on-this-mac`, model `spacy:train`, `Gentle` at every batch): trains in process on CPU from the stock
   pipeline or an empty one, stops on the validation F-score with patience, lands `<name>-<SPACY_PIPELINE_VERSION>`
   in the model store with `card.json` (set sha, base, seed, scores, held-out scores); `start` refuses a set under
-  5000 training words, or with no validation page holding a name, in words. *Not built:* an action or route that
-  starts it (it would need entries in the pinned known-gap files), so `recipes/train_offers.WAYS` still lists the way
+  5000 training words, or with no validation page holding a name, in words. The audited action `training.start_names_here` (`actions/names_training.py`, `undoable=False`) queues it,
+  tested by fichero-server/tests/unit/training/test_start_names_here.py. *Not built:* a route that
+  starts it, so `recipes/train_offers.WAYS` still lists the way
   as "not available yet", now saying the trainer exists; resuming a stopped job (it starts again); the Hugging Face
   Job and cluster places. *Test:* fichero-server/tests/unit/knowledge/test_spacy_names_trainer.py (a twelve-page fixture set
   trains on CPU in the test, the pipeline loads from the store by its pin, its card holds set, base and scores; a
   small set is refused in words).
-- `kg.teach.extractor-lora-on-this-mac` — **[GAP]** (#5240, #6385; → #6795 "A small language model taught to find
+- `kg.teach.extractor-lora-on-this-mac` — **[PARTIAL]** (#5240, #6385; → #6795 "A small language model taught to find
   names and statements: LoRA with mlx-lm on this Mac, the same set as a PEFT job elsewhere") engine. A small open
   language model is taught to answer the names prompt (and, from the statements set, the statements prompt) by an
   adapter: on an Apple-silicon Mac with MLX's trainer as a job in the local lane, on Hugging Face Jobs or a cluster
@@ -793,9 +794,17 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   `kg.statements.grounded`) before they are scored. The adapter lands as a model the step can choose, merged and
   converted as the vision student is (`training/mlx_landing.py`, `compute.tune.convert-for-mlx`). It is offered when
   the tagger's score on the held-out pages is below the teacher's by more than the bar, never by default: it is the
-  costlier student. *Test (to write):* test_extractor_lora_set_and_landing.py (a recording stand-in for the trainer:
-  the chat lines it is given match the set; the adapter it returns lands with a card; an answer naming a string not
-  on the page is dropped before scoring).
+  costlier student.
+ *Built:* `training/extractor_lora_local.py` (kind `train-extractor-on-this-mac`, model `mlx-lm:train`, `Gentle`
+  polled while `mlx_lm.lora` runs as a child under the MLX runtime's Python, which exists only outside the app): writes the set and its chat lines, hands
+  `train.jsonl` and `valid.jsonl` to the trainer, lands the adapter under `extractor-lora/<name>` in the model store
+  with `card.json` (set sha, base, seed, chat line counts, settings); `start` refuses fewer than 30 training pages or
+  no validation page holding a name; `ground_answer` places a model's answer on its page and returns the strings the
+  page does not write, which `score_names` takes as `not_on_page`. *Not built:* running inside the app (in the bundled app the MLX runtime refuses a separate Python, so the job fails at training there; `convert_for_mlx`'s in-process path is not followed); an action or route that starts it;
+  merging and converting the adapter as the vision student is; the statements prompt; the offer by the tagger's
+  held-out gap; the Hugging Face Job and cluster places; the memory read before it starts; resuming a stopped run.
+  *Test:* fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py (the trainer is given lines that
+  match the set; the adapter lands with a card; a name not on the page is dropped and counted; a refusal in words).
 - `kg.teach.statements-set-and-scorer` — **[PARTIAL]** (#5545, #5637, #6386) engine. The statements set is the claims a
   person curated on pages marked checked for statements, each as subject, verb and object with their spans and the
   entities they resolve to; rejected claims are kept as counted wrong answers. A predicted statement is right when its
@@ -837,6 +846,13 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   unless the person says otherwise each time, with the card's set counts, scores per kind and error table, and never
   the pages or the names themselves unless the project's rights allow it. *Test (to write):*
   test_names_model_card_for_publishing.py (the card of a trained tagger holds counts and scores and no page text).
+
+### L. The review trail, and how much of a run was read (#8365, #8357)
+
+Cited from section M of `kg-entities-and-statements.md`; that section holds the full behaviour and its found counts.
+
+- `kg.review.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue, a sample first; each entity and claim records who checked it, what and when, at every state change; each model's precision is measured from that reviewed sample and reported by `get-review-precision`. It extends `kg.teach.precision-from-review-decisions` (#5545), which counts only the decisions that exist. *Test (to write):* test_review_trail_and_precision.py (accept one of two proposals: the reviewer, what and when are recorded; the folder count reads 1 of 2; the maker's precision is not null).
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[PARTIAL]** (#8357) the coverage measure of a run, per folder: pages selected, read, extracted and failed, each failure with its reason. Built for the names step (the run summary's `coverage`). *Test (to write):* test_extraction_coverage_report.py (three pages, one failing: the table says 2 extracted and 1 failed, with why).
 
 ## Build order
 
@@ -1030,7 +1046,7 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 
 #### Step 8.7 — a small language model taught by an adapter, here and elsewhere; the card for publishing (#6795, #5240, #5971)
 - Behaviours: `kg.teach.extractor-lora-on-this-mac`, `kg.teach.runs-anywhere-and-is-published`
-- Tests: fichero-server/tests/unit/training/test_vision_lora_trainer.py, test_extractor_lora_set_and_landing.py (not yet written), test_names_model_card_for_publishing.py (not yet written)
+- Tests: fichero-server/tests/unit/training/test_vision_lora_trainer.py, fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py, test_names_model_card_for_publishing.py (not yet written)
 - Depends on: 8.4, 8.5
 - Size: M
 

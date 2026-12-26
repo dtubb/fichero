@@ -413,6 +413,12 @@ Needs Staged to exist (`ui/research.md` Step 3.4); until it does this step waits
 - Depends on: 1.4, 2.3
 - Size: S
 
+## Decisions
+
+- 2026-12-01 owner: q.32 Capture (#373): a milestone of its own? Answer: Yes: a new milestone, capture (#373), with its own spec. The person and the researcher agent both capture through one audited path. (moved from the questions list, #8514)
+- 2026-12-01 owner: A new milestone, capture (#373), with its own spec: the person and the researcher agent capture through one audited path. (moved from the master plan of 2026-11-28, §0.1 (Q32), #8514)
+- undated manager: capture is a planned tier 7 milestone (#373, question 32). (moved from the old build order, §Tiers, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

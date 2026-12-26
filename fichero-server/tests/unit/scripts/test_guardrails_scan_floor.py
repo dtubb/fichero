@@ -42,7 +42,7 @@ FLOORED_CHECKS: dict[str, dict] = {
         "extra_scripts": [],
     },
     "check_undo_coverage.py": {
-        "dirs": ["fichero/fichero"],
+        "dirs": ["fichero/fichero", "fichero/fichero-core/Sources"],
         # An OpenAPI spec with zero paths: rows == 0, far below the floor.
         "files": {
             "fichero-server/tests/contracts/openapi.json": json.dumps(
@@ -56,6 +56,7 @@ FLOORED_CHECKS: dict[str, dict] = {
     },
     "check_endpoint_coverage_matrix.py": {
         "dirs": [
+            "fichero/fichero-core/Sources",
             "fichero/fichero/Services",
             "fichero/fichero/Models",
             "fichero-cli/src/fichero_cli",

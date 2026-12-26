@@ -12,7 +12,7 @@ import asyncio
 import logging
 from typing import Any
 
-from fichero_server.llm.reading_prompt import guide_note, source_hint
+from fichero_server.llm.reading_prompt import guide_note, page_words, source_hint
 from fichero_server.media.upright import open_in_frame
 
 from fichero_server.llm.line_reader import (
@@ -35,7 +35,7 @@ PROMPT = (
 
 #: The same for lines asked on their own, with no page answer beside them (Kraken's text is what the model corrects).
 PROMPT_LINES_ONLY = (
-    "Each of the {n} images is one line cut from a photographed page{language}. Under each is the text a first "
+    "Each of the {n} images is one line cut from a photographed {page}{language}. Under each is the text a first "
     "reader gave it: {given}. For each image, in order, write the line as it is written, correcting the given text "
     "where the writing differs; keep spelling, abbreviations and punctuation as written; answer null for a line "
     "you cannot read. Reply with only a JSON array of {n} strings or nulls, nothing else."
@@ -43,17 +43,17 @@ PROMPT_LINES_ONLY = (
 
 
 def _prompt(texts: list[str], page_answer: str, language: str | None = None, script: str | None = None,
-            direction: str | None = None, hand: str | None = None) -> str:
+            direction: str | None = None, hand: str | None = None, material: str | None = None) -> str:
     given = "; ".join(f"{i + 1}. {t!r}" for i, t in enumerate(texts))
     if not page_answer:
         hint = source_hint(language, script, direction, hand)
-        return PROMPT_LINES_ONLY.format(n=len(texts), given=given, language=hint) + guide_note(language, script)
+        return PROMPT_LINES_ONLY.format(n=len(texts), given=given, language=hint, page=page_words(material)) + guide_note(language, script)
     return PROMPT.format(n=len(texts), given=given, page=" ".join((page_answer or "").split())[:1500])
 
 
 async def re_ask(image_path: str, lines: list[dict[str, Any]], page_answer: str, config, batch: int = 8,
                  language: str | None = None, frame: str | None = None, script: str | None = None,
-                 direction: str | None = None, hand: str | None = None,
+                 direction: str | None = None, hand: str | None = None, material: str | None = None,
                  prompts: list[str] | None = None) -> tuple[dict[str, str], list[str]]:
     """`lines`: {'id', 'text', 'polygon'} (pixels) for the lines to ask again. Returns ({id: text} for every
     line answered, [ids still unanswered])."""
@@ -63,7 +63,7 @@ async def re_ask(image_path: str, lines: list[dict[str, Any]], page_answer: str,
     gate = asyncio.Semaphore(CONCURRENT_CALLS)
 
     async def ask(group: list[dict[str, Any]], reask: bool = False) -> list[str | None] | None:
-        prompt = (_prompt([g["text"] for g in group], page_answer, language, script, direction, hand)
+        prompt = (_prompt([g["text"] for g in group], page_answer, language, script, direction, hand, material)
                   + (REASK_NOTE.format(n=len(group)) if reask else ""))
         if prompts is not None and prompt not in prompts:
             prompts.append(prompt)  # the caller records the prompts the run used (#8408)

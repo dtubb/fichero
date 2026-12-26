@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page
+from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page, triage
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -40,13 +40,13 @@ def rows_of(root) -> list[dict]:
     """The owner's journal (checks, landings) and the worker's under the shared state (runs), by time. From the shared file, which
     the worker can write, only run rows are read, so a worker cannot put a check or a landing on the console; a line that does not
     parse is skipped. A page of one file alone shows half of this."""
-    rows = journal.read_cached()  # only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request)
+    rows = [r for r in journal.status_rows() + journal.ticks() if not str(r.get("event", "")).startswith("alert")] + journal.alert_rows()  # alerts by marker, no cap: an old open alert still shows (#8550); # the tail window, noise skipped; only the new bytes are parsed (2026-11-28: 102 MB, 1.7 s a request; #8550)
     f = Path(root) / "harness.toml"
     workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f.is_file() else None
     shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
     if shared and shared.is_file() and shared.resolve() != journal.path().resolve():
-        rows += journal.read_cached(shared, keep=lambda r: r.get("event") in WORKER_ROWS)
-    return sorted(rows, key=lambda r: r.get("ts", ""))
+        rows += journal.read_cached(shared, keep=lambda r: r.get("event") in WORKER_ROWS, cap=journal.ROWS_CAP, limit=journal.TAIL_ROWS)
+    return sorted(rows, key=lambda r: r.get("ts", ""))  # timsort: two sorted runs and a few ticks, one pass; the window is bounded (#8550)
 
 
 RESOLVED_DAYS = 7
@@ -393,7 +393,7 @@ def dev_builds(rows: list[dict]) -> list[dict]:
 
 def _build_path(sha: str) -> str:
     """The DMG a dev build of `sha` left, from the journal only: never a path a request names."""
-    hit = next((b for b in dev_builds(journal.read_cached()) if sha and b["sha"] == sha[:9]), None)
+    hit = next((b for b in dev_builds(journal.status_rows()) if sha and b["sha"] == sha[:9]), None)
     if hit is None:
         raise ValueError(f"no dev build of {sha!r} is on disk")
     return hit["path"]
@@ -506,9 +506,10 @@ def progress(worktree: str, step: str = "", milestone: str = "") -> dict:
     if beh:
         spec = next(iter(_git_text(worktree, "grep", "-l", "-F", f"`{beh.group(1)}`", "--", "docs/contributor_manual/specs").split()), "")
     if not spec and milestone:
-        from fichero_builder import triage
-        spec = next((str(triage.SPECS / sp) for name, sp in triage.ORDER_LINE.findall((Path(worktree) / triage.BUILD_ORDER).read_text())
-                     if queue.slug(name) == milestone and sp), "") if (Path(worktree) / triage.BUILD_ORDER).is_file() else ""
+        try:
+            spec = next((str(triage.SPECS / sp) for name, sp in triage.build_order(worktree)[0] if queue.slug(name) == milestone and sp), "")
+        except triage.Refused:
+            spec = ""
     st = step or (m.group(1) if (m := re.search(r"\bStep (\d+\.\d+)", msg)) else "")
     if spec:
         try:
@@ -758,7 +759,7 @@ def lane_usage(lanes: list[dict], day: str = "", base: Path | None = None, price
     return out
 
 
-SECTIONS = ("In order", "Then", "Parked")  # Then: an older file; the owner's list is In order + Parked
+SECTIONS = ("In order", "Parked")  # milestones.txt: its names in build order, then its `# parked:` lines
 NOT_LANDED = "done, not landed yet"  # closed or finished, but its commit is not on origin/<land branch> (owner 2026-11-03: 'landed' means on origin/integration only)
 RANK = ("open", "in progress", "built, waiting to land", NOT_LANDED, "landed", "released")
 
@@ -921,7 +922,7 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
     from fichero_builder import milestone as ms
     from fichero_builder import triage
 
-    text = (Path(root) / triage.BUILD_ORDER).read_text()
+    ordered, parked = triage.build_order(root)  # the one plan's milestones.txt (#8514)
     r = subprocess.run([gh, "api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate"], capture_output=True, text=True,
                        timeout=120, cwd=str(root))
     counts = {m["title"]: (m["open_issues"], m["closed_issues"]) for m in json.loads(r.stdout or "[]")} if r.returncode == 0 else {}
@@ -934,9 +935,8 @@ def milestones(root, gh: str = "gh", lanes: list[dict] | None = None, reads=None
     url = repo_url(root)  # builder-console.milestones.issue-links: "" with no origin remote, and then no link
     out = []
     for sec in SECTIONS:
-        body = next((part.split("\n", 1)[1] for part in text.split("\n## ")[1:] if part.startswith(sec)), "")
-        specs = dict(triage.ORDER_LINE.findall(body)) if sec == "In order" else {}
-        for name in dict.fromkeys(re.findall(r"`([^`]+)`", body)):
+        specs = dict(ordered) if sec == "In order" else {}
+        for name in (list(specs) if sec == "In order" else sorted(parked) if sec == "Parked" else []):
             o, c = counts.get(name, (None, None))
             m = {"name": name, "section": sec, "open": o, "closed": c, "spec": specs.get(name, ""), "steps": [], "questions": [], "issues": [],
                  "lane": queue.slug(name) if queue.slug(name) in held else "", "owner": queue.external_owner(specs.get(name, ""), name) if specs.get(name) else ""}
@@ -1039,8 +1039,8 @@ def roadmap_refresh() -> None:
     from fichero_builder import burn, eta
     try:
         today = time.strftime("%Y-%m-%d")
-        rows = journal.read_cached()
-        try:  # builder-console.roadmap.eta: each phase too, once roadmap.yaml can be read
+        rows = journal.roadmap_rows()  # the full 90 days, not the row cap (#8550)
+        try:  # builder-console.roadmap.eta: each milestone too, once milestones.txt can be read
             from fichero_builder import roadmap
             groups = roadmap.groups(roadmap.load(ROOT))
         except roadmap.Missing:
@@ -1223,7 +1223,7 @@ def release(root, branch: str = "integration", gh: str = "gh", pr=None, rows: li
                            capture_output=True, text=True, timeout=60, cwd=str(root))
         pr = json.loads(r.stdout or "[]") if r.returncode == 0 else []
     return {"ts": _ts(time.time()), "ahead": len(log), "commits": log[:40], "tag": tag, "prs": pr,
-            "since_build": since_build(root, journal.read_cached() if rows is None else rows, branch, gh, issue)}
+            "since_build": since_build(root, journal.status_rows() if rows is None else rows, branch, gh, issue)}
 
 
 _TILES: dict = {}
@@ -1250,15 +1250,15 @@ def status_light(rows: list[dict], lanes: list[dict], now: float | None = None) 
     return console_light.light(rows, lanes, now, MACHINES, LOOP_LANES, LOOP_STALE_S, _secs)
 
 
-def _status_recompute() -> dict:
+def _status_recompute(st: dict | None = None) -> dict:
     data = api_status(rows_of(ROOT), queue.load())
-    _STATUS.update(data=data, at=time.time())
+    (_STATUS if st is None else st).update(data=data, at=time.time())
     return data
 
 
-def _status_background() -> None:
+def _status_background(st: dict) -> None:
     try:  # the caller took _STATUS_LOCK without waiting; this thread gives it back
-        _status_recompute()
+        _status_recompute(st)  # the state it was started for, even when the module's is swapped meanwhile
     except Exception as e:  # noqa: BLE001 - a row, never a dead thread; the last answer keeps being served
         journal.append("console", who="status", verb="recompute", state="ended", ok=False, rc=1, detail=str(e)[-500:])
     finally:
@@ -1268,17 +1268,17 @@ def _status_background() -> None:
 def status_cached() -> dict:
     """#6498, #6589, #8331: one compute serves STATUS_TTL_S. A request never waits for a compute: past the TTL it gets the last answer
     with `status_age_s` (stale-while-revalidate), the first-ever one gets `status_light`; one background thread recomputes."""
-    d = _STATUS["data"]
-    age = time.time() - _STATUS["at"] if d is not None else 0.0
-    if d is not None and age <= STATUS_TTL_S:
+    if (d := _STATUS["data"]) is not None and (age := time.time() - _STATUS["at"]) <= STATUS_TTL_S:
         return d
+    # built before the compute thread (it shares the GIL) from two capped owner-journal reads (#8550): light reads only those rows
+    out = status_light(journal.status_rows() + journal.ticks(), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
     if _STATUS_LOCK.acquire(blocking=False):  # one compute in flight; a request that finds the lock taken just serves what it has
         try:
-            threading.Thread(target=_status_background, daemon=True).start()
+            threading.Thread(target=_status_background, args=(_STATUS,), daemon=True).start()
         except BaseException:  # a thread that never started never releases the lock
             _STATUS_LOCK.release()
             raise
-    return status_light(rows_of(ROOT), queue.load()) if d is None else {**d, "status_age_s": round(age, 1)}
+    return out
 
 
 def _cache() -> Path:
@@ -1362,7 +1362,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/api/now":
             return _json(self, 200, now_view(rows_of(ROOT), queue.load()))
         if path == "/api/activity":
-            return _json(self, 200, activity(journal.read_cached()))
+            return _json(self, 200, activity(journal.status_rows()))
         if path == "/api/hotspots":  # the Hotspots panel reads latest.json (perf-sweep.output.table)
             try:
                 return _json(self, 200, json.loads((journal.STATE / "perf" / "latest.json").read_text()))
@@ -1395,7 +1395,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
                 return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
         if path == "/api/issues":
-            return _json(self, 200, {"issues": issues_today(journal.read_cached(), repo_url(ROOT))})
+            return _json(self, 200, {"issues": issues_today(journal.status_rows(), repo_url(ROOT))})
         if path == "/api/release":
             try:
                 return _json(self, 200, json.loads((journal.STATE / "console-release.json").read_text()))
@@ -1412,7 +1412,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             except ValueError as e:
                 return _json(self, 500, {"error": str(e)})
         if path == "/api/builds":
-            return _json(self, 200, {"builds": dev_builds(journal.read_cached())})
+            return _json(self, 200, {"builds": dev_builds(journal.status_rows())})
         if path.startswith("/download/"):
             return self._download(path.rsplit("/", 1)[-1])
         if path == "/api/events":
@@ -1533,7 +1533,7 @@ def _auto_refresh() -> None:
     while True:
         try:
             cache = json.loads(_cache().read_text()) if _cache().exists() else {}
-            land = next((r["ts"] for r in reversed(journal.read_cached()) if r.get("event") == "landed" and r.get("step") == "done"), "")
+            land = next((r["ts"] for r in reversed(journal.status_rows()) if r.get("event") == "landed" and r.get("step") == "done"), "")
             old = not cache.get("ts") or time.time() - time.mktime(time.strptime(cache["ts"], "%Y-%m-%dT%H:%M:%S")) > 900
             if old or (land and land != seen and land > cache.get("ts", "")):
                 seen = land

@@ -3,6 +3,7 @@
 #if os(macOS)
 enum ActionVerbRows4 {
     static let rows: [String: String] = [
+        "segment uncarry": "segment.uncarry",
         "segment uncombine": "segment.uncombine",
         "segment uncut words": "segment.uncut_words",
         "segment undelete": "segment.undelete",
@@ -33,6 +34,10 @@ enum ActionVerbRows4 {
         "sync remove duplicates": "sync.remove_duplicates",
         "sync tie": "sync.tie",
         "sync untie": "sync.untie",
+        "taxonomy decide membership": "taxonomy.decide_membership",
+        "taxonomy propose membership": "taxonomy.propose_membership",
+        "taxonomy restore": "taxonomy.restore",
+        "taxonomy set kinds": "taxonomy.set_kinds",
         "training cancel": "training.cancel",
         "training cancel reasons": "training.cancel_reasons",
         "training gather reasons": "training.gather_reasons",
@@ -40,6 +45,7 @@ enum ActionVerbRows4 {
         "training measure reasons ab": "training.measure_reasons_ab",
         "training start": "training.start",
         "training start here": "training.start_here",
+        "training start names here": "training.start_names_here",
         "training start regions here": "training.start_regions_here",
         "training start vision lora": "training.start_vision_lora",
         "triangulation recompute": "triangulation.recompute",

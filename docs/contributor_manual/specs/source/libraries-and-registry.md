@@ -264,3 +264,7 @@ internal and are left.
   organization, its question 3) and its coverage table.
 - The code at `3dfa6776a1`: `api/routes/library/registry.py`, `api/routes/library/core.py`,
   `KnownLibraryRegistryStore.swift`, the CLI's library commands.
+
+## Open questions
+
+- The spec is a draft the owner approves: what a library is on disk and in the registry, open, close, release and resolve by name, and the one word for what a person opens; the CLI command named open closes the library today. (asked 2026-12-10 in the old build order, §In order; moved #8514)

@@ -497,6 +497,13 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
 measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else from this spec.
 
+## Decisions
+
+- 2026-12-18 owner: The teaching work belongs to Phase 4, 'Teach'. An item may start in an earlier phase for any step whose measure already exists (today Read a Line, Read a Page, Find Regions). (moved from the master plan of 2026-11-28, §4.7, #8514)
+- 2026-12-18 owner: Teaching order items 3 and 4: the loop as a recipe step (#5539, #6052: teacher, set, train, measure, gate, Use This with Undo, run and resumed like any step, the trained model landing inside its project), then students step by step in 4.7.1's order (entities first, #5536). (moved from the master plan of 2026-11-28, §4.7, #8514)
+- 2026-12-19 owner: Every step's model, in order: 1 entities and statements (measure declared, not computed, #5545; first failing case #8183); 2 the steps whose measure code computes today (Read a Line, Read a Page, Find Regions); 3 every other step by how often it runs (default-recipe steps first: Find Lines, Make a Vector, Correct; then per-line steps before per-page and per-document ones; last the steps only some material needs). To be re-sorted when run counts exist. (moved from the master plan of 2026-11-28, §4.7.1, #8514)
+- 2026-10-03 owner: Spec to write 1: the projects harness and the improvement loop, with Fichero as the harness for real projects that train models (frontier model drafts ground truth, a person checks it, small models train, measured by CER and WER against checked pages, winners become recipe steps, good ones released on Hugging Face). Training is proven on Hugging Face Jobs first, then ACENET; as much as possible runs locally (YOLO and Kraken fine-tuning on a 16 GB Mac). Every defect a project hits becomes an issue against the specs. (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions for the owner
 
 1. **Where the orchestrator's outer loop lives.** Proposed in section 4: experiments, the queue, the ratchet and the
@@ -518,3 +525,8 @@ measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else
    on a few hundred mentions needs its own, or a range computed from the items.
 8. **Shipped defaults through a builder step.** Is a commit to the seed file, reviewed like code, the way a measured
    default reaches a release, or should releases read the leaderboard directly?
+
+## Open questions
+
+- How to orchestrate the model-quality loop is the owner's question: the spec carries a proposal for the orchestration and its questions for the owner. (#8125) (asked 2026-12-19 in the master plan of 2026-11-28, §0.2 (builder pattern for models); moved #8514)
+- Does 'every single step' include the four steps DISTIL says have nothing to distil (Tie Text to Lines, Find Where Readers Disagree, Make a Vector, Check) and the 12 steps that run no model? Recommended: no for those that run no model, for Find Where Readers Disagree and for Check; Make a Vector and Tie Text to Lines only when a project's scores show the chosen model is the limit. (asked 2026-12-18 in the master plan of 2026-11-28, §13 q57; moved #8514)

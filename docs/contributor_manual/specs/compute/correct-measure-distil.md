@@ -510,6 +510,14 @@ Needs `compute/distillation.md` Steps 2.2 and 2.3 (the one gate, the one answer 
 - Depends on: 5.1
 - Size: L
 
+## Decisions
+
+- 2026-12-18 owner: Every step can be done by a specialised model: a step that runs a model gets a small local model for its own job, with a measure, a teacher and a trainer. Entities and modernization are named first. 'Cannot be taught yet' becomes a state a step leaves, with the piece it lacks named, not a 1.0 answer. Supersedes answer 5 of section 0. (moved from the master plan of 2026-11-28, §0.2 (1), #8514)
+- 2026-12-19 owner: All of them get a specialised model; go systematically. Every step that runs a model gets its own small local model with a measure, a teacher and a trainer; entities and modernization are not a first batch the others wait behind. (moved from the master plan of 2026-11-28, §0.2 (ruling Q54, Q55), #8514)
+- 2026-12-19 owner: Every step that runs a model gets its own specialised model, worked through systematically. (moved from the master plan of 2026-11-28, §0.3 (4), #8514)
+- 2026-12-18 owner: Teaching order item 2: a measure for every step (#5545 for the extraction steps). A step with no measure gets no Distil and no Fine-tune button that ends in a score, so this gates items 3 to 5 step by step. (moved from the master plan of 2026-11-28, §4.7, #8514)
+- 2026-12-19 owner: Per-step table of 21 model-running jobs (measure, teacher, student family, trainer) was recorded from the code on 2026-12-19: 3 of 21 have a computed measure, 4 a trainer, 1 a wired teacher. Rows 7, 10 and 11 (Make a Vector, Check, Tie Text to Lines) are listed because they run a model; whether each gets a student is question 57. (moved from the master plan of 2026-11-28, §4.7.1, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -569,3 +577,7 @@ states (data only, measured, a better model ready, switched), each from stub ans
 - **Enough to show a figure.** A figure is shown only after 100 held-out decisions, or 5 held-out pages in each half.
   Below that the line says "not enough checked yet" and shows no number.
 - **Milestone.** The shared core sits in the milestone `read-any-hand`; there is no new milestone.
+
+## Open questions
+
+- Whether 'every single step' reaches the 12 jobs with needs_a_model=False (Prepare the Image, Split Pages, Leave Out, Put in Order, Find Documents in a Folder, Work Out Dates, Link to Authorities, Place in a Gazetteer, Pull Out Passages, Train a Model, Export and Publish; Put in Order and Link to Authorities are the likely ones) and the four steps marked 'nothing to distil' (Tie Text to Lines, Find Where Readers Disagree, Make a Vector, Check) is question 57, awaiting the owner. (asked 2026-12-18 in the master plan of 2026-11-28, §3.6 (Q57); moved #8514)

@@ -305,6 +305,16 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   single or multi-select, the table filters by state, and a machine actor is refused by
   `claim.transition`. Built: the routes and batch routes; not built: the table's verbs and
   filter, the refusal.
+- `kg.statement.a-rerun-replaces-its-predecessor` — **[PARTIAL]** (#8575; manager ruling 2026-12-24 (a)) each
+  statement records the run, the step and the recipe that wrote it (`metadata.run_id`, `step`, `recipe_id`); when
+  another run of the same step writes a page, that page's statements from the step's earlier runs are marked
+  `metadata.superseded_by_run`, kept as history and never deleted, and no read shows them: the claims list, the
+  review queues, the graph, the entity and document inspectors. A statement a person confirmed, edited or rejected
+  is never superseded, and one the re-run reproduces stays live under the new run. The page shows one live set per
+  step. *Built:* (#8575; `curation_guard.supersede_earlier_runs`, `trash_visibility.visible_claims`;
+  `fichero-server/tests/unit/kg/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
+  versions a recipe step yet, #6278); a step that finds nothing on a page on its re-run leaves the earlier
+  statements live; statements written before runs were recorded are not superseded.
 - `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
   timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
   is never a volume year; only a declared date or a name whose year stands alone or in a
@@ -823,10 +833,12 @@ its line or words. It is built on this spec's two records and adds none. The pat
   thing is created only through a row's `entity_ref` field or by a person, never by the names step; a work is a
   `Reference`, not a new entity type. Code today: `EntityType` (`models/knowledge.py`) is person, location,
   organization, event, concept, citation, other. *Test (to write):* test_entity_kinds_things_and_works.py.
-- `kg.card.person-is-never-under-thing` — **[GAP]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
+- `kg.card.person-is-never-under-thing` — **[PARTIAL]** (#1678, #4953 → #NEW-5) an entity of type person cannot be given
   a kind beneath `thing`, and a kind beneath `thing` cannot be given a person, by a person, a run or an import; the
   refusal says why; counts and sums of things leave rows whose entity is a person out unless the view asks for them
-  and names them on its face. *Test (to write):* test_person_never_under_thing.py.
+  and names them on its face. *Built:* the refusal, with its reason, by a person, a run or an import (`propose_membership`,
+  `check_parent`, `classifications.py`). *Not built:* leaving person rows out of counts of things.
+  *Test:* test_person_never_under_thing.py.
 - `kg.card.enslavement-is-an-event-the-source-asserts` — **[GAP]** (#1678, #5340 → #NEW-19) (ruled by the owner,
   2026-11-30) that a person was held in slavery, valued, sold, leased, bequeathed or freed is an event of a
   project-owned kind whose statements give the person the role of the person held and, where the source gives
@@ -869,7 +881,7 @@ accounts, inventories, a chapel), run through the CLI. Owner rulings: entities, 
 end to end; every model pass proposes and a person accepts (models, not hard-coded rules; no regular expression decides
 a field). Counts below are that project's, as found.
 
-- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[GAP]** (#8357) the entity step and the claim step
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[PARTIAL]** (#8357) the entity step and the claim step
   run on every folder that has a chosen reading, queued as a reviewed pass; a per-folder coverage table shows pages
   read, pages extracted and pages failed with the reason. A step that fails never leaves partial results stored under
   the failed run without saying so: they are marked as from a failed run or taken back. Found: 15 of 263 image pages
@@ -877,6 +889,17 @@ a field). Counts below are that project's, as found.
   label and created_at None) yet stored 27 entities under it; one folder had no reading and no run. *Test (to write):*
   test_extraction_coverage_report.py (a folder of three pages, one failing: the table says 2 extracted, 1 failed and
   why; the failed run's partial rows are marked), through the real route.
+  *Built (names step only):* `extract_entities_only` fails a run that has a failed page (an error is a failed page, named
+  with why, not a stalled one), keeps what the other pages made, and marks each entity that run created
+  `metadata.partial_run = {run_id, error}`; its summary carries `coverage` (per folder: pages selected, read, extracted, failed
+  with why) and `partial` (run id, error, entity ids). Test: tests/unit/workflows/test_names_failed_run_marks_partial_8357.py.
+  Not built: the claim step, the folder-wide run queued as a reviewed pass, the one-action discard of a run's partial
+  entities, and the review and Activity display (the app step).
+
+  **Decisions (2026-12-23, manager):** a failed run keeps its partial results and MARKS them partial (run id and error);
+  review shows them as from a run that did not finish, and a person can discard them in one action; they are never taken
+  back silently. The coverage report lives with the run's record in Activity (the run detail). The reviewed-pass queue is the
+  project's existing review queue (the one the review/correct step reads); no new store.
 - `kg.review.claim-is-a-typed-fact-with-a-quoted-span` — **[GAP]** (#8358) a claim step has a prompt per document kind
   and writes "X bought Y for Z on D": subject and object linked to entities, a verbatim evidence span checked against
   the reading (a span not found in the reading is rejected), a minimum shape (a subject is an entity or a clear noun
@@ -895,12 +918,13 @@ a field). Counts below are that project's, as found.
   *Test (to write):* test_date_cleanup_pass.py (a claim with a year subject and a page giving a day and month: the
   proposal moves it to a date field with role, precision day, the quoted date words and a span; nothing is written
   until accepted).
-- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[GAP]** (#8360) the entity extractor reads the chosen
+- `kg.review.extractor-reads-and-anchors-the-chosen-reading` — **[PARTIAL]** (#8360) the entity extractor reads the chosen
   reading only and anchors each name (page and offset) in that same text; a modernised form is stored as a second name;
   a name that cannot be anchored is reported as a defect, not a note. Found: 33 of 91 supports (29 of 66 entities) had
   no anchor, "the name is not written in the page text", and names came from the noisier reading when a cleaner one
-  existed. *Test (to write):* test_entity_anchor_in_chosen_reading.py (a page with a modernised and a raw reading: the
-  name is anchored in the chosen one; an unanchorable name is a defect row).
+  existed. *Built:* the name pass takes each name as the text writes it (`name`) and a modern spelling as `modernised`, stored
+  as a second name and never used to anchor; the run summary's `defects` lists each name the page does not write,
+  with why, and a page that fails undoes its defects with its names. *Test:* test_entity_anchor_in_chosen_reading.py.
 - `kg.review.taxonomy-for-colonial-property-and-religious-records` — **[GAP]** (#8361, builder #7929) a taxonomy tree
   seeded for the period gives types and subtypes: religious house, hacienda or estate, parish, chapel; priest, brother,
   administrator, royal official, bidder or buyer, enslaved person; body (junta, council, treasury); object or lot, book
@@ -1266,6 +1290,11 @@ words to count as a thing's mention.
 
 Fixtures: ten corrected test-box pages (names and statements confirmed by the owner) as the check
 set; the test-box one-folder Sonnet run as the before picture; a synthetic box for load.
+
+## Decisions
+
+- 2026-12-20 owner: The statements Opus lane is resumed (0.3, row 7). (moved from the master plan of 2026-11-28, §0.4 (8), #8514)
+- 2026-12-19 owner: Superseded in section 7: the knowledge graph has been worked from Alpha since 2026-12-15 (#7819) in two lanes of its own, and since 2026-12-19 the source model and statements each have a long-context Opus lane (0.3, row 7). Builder speed comes before every milestone (1.0a). Alpha 1 no longer has a date. (moved from the master plan of 2026-11-28, §7, #8514)
 
 ## Open questions for the owner
 

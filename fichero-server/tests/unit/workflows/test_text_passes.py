@@ -410,7 +410,7 @@ def test_clean_text_still_keeps_a_tally_pages_numbers():
 
 
 # ===========================================================================
-# 7. A real book: four pages of Tubb, *Shifting Livelihoods* (2020)
+# 7. A book PDF's raw text: four synthetic pages (fixtures/text_cleaning/PROVENANCE.md)
 # ===========================================================================
 
 

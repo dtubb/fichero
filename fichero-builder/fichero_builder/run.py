@@ -54,9 +54,10 @@ class Procs:
     now: Callable[[], float] = time.time
 
 
-def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None) -> str:
+def _start(root, worktree, brief, name, model, tmux_session, effort: str | None = None, resume: str = "") -> str:
     r = subprocess.run([sys.executable, "-B", str(client.script(root, "harness_start.py", START)), "--root", str(root), "--worktree", str(worktree), "--brief", str(brief),
-                        "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else [])], capture_output=True, text=True)
+                        "--name", name, "--model", model, "--session", tmux_session, *(["--effort", effort] if effort else []), *(["--resume", resume] if resume else [])],
+                       capture_output=True, text=True)
     if r.returncode:
         raise RuntimeError(r.stderr.strip() or "harness_start failed")
     return r.stdout.strip()
@@ -139,7 +140,7 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
     contract-current, since-guards) and ruff on the changed Python files; "" when green. The pinned copy is passed so this unjailed-looking call never makes one. Only a prediction:
     the ladder still runs every rung. The precheck also runs `ready` and the since-guards (SwiftLint --since); with those green, the
     changed test files run as the unit rung runs them."""
-    from fichero_builder import autofix, check_tool, queue
+    from fichero_builder import autofix, check_tool, queue, spec_tool
     if merge := merge_refusal(worktree, pinned, head):
         return merge
     cfg = check_tool.load(pinned)
@@ -152,6 +153,8 @@ def _predict_red(root, worktree, head: str, pinned) -> str:
             return ("pinned-checks:\n" + "\n".join(bad))[-3000:]
         if not (d := check_tool.diff_bound(worktree, base, want, cfg)).get("ok"):
             return (d.get("stderr_tail") or "diff-bound: red").strip()[-3000:]
+        if not (d := spec_tool.spec_touched(worktree, base, want)).get("ok") and not d.get("git_error"):  # local.check.spec-touched (#8487); a setup failure is the ladder's
+            return d["stderr_tail"][-3000:]
     rc, said = queue.precheck(root, worktree, head, str(pinned))
     if rc == 2:
         return ""  # a setup problem (no merge base), not the worker's code: the ladder judges
@@ -287,6 +290,8 @@ NAV_INSTRUCTION = (INDEX_RULE + ": your first navigation call is resolve_repo, t
 LIKELY = "## Likely code"
 WHERE = "## Where to start"  # a cluster brief already lists its files with their symbols
 LIKELY_MAX = 8  # files listed in the block
+EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")  # #8484: a writer that still edits is working, not polling
+COMMIT_STALL_S = 600.0  # #8484: a step's head unchanged this long while its writer is not idle (polling) earns one nudge, then one check of the head
 READ_NUDGE = 8  # whole-file Reads before a first commit that earn one nudge toward the code index
 DOCS = (".md", ".txt", ".json", ".toml")
 
@@ -364,7 +369,7 @@ def _live(name: str, usd: float | None, progress: float | None = None) -> Path:
 
 def _spent_week(provider: str) -> float:
     """This ISO week's journal cost rows of `provider` (local.spend.metered-provider-needs-a-cap)."""
-    return watcher.spent_week(journal.read(), provider, time.strftime("%Y-%m-%dT%H:%M:%S"))
+    return watcher.spent_week(journal.cost_rows(), provider, time.strftime("%Y-%m-%dT%H:%M:%S"))
 
 
 def provider_of(root, rules, role: str, default: str) -> str:
@@ -378,7 +383,7 @@ def provider_of(root, rules, role: str, default: str) -> str:
 def _spent_today(name: str) -> float:
     """Today's journal cost rows plus every other live session's running cost (#6871)."""
     today = time.strftime("%Y-%m-%d")  # the journal stamps rows with the wall clock
-    return watcher.spent_today(journal.read(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
+    return watcher.spent_today(journal.cost_rows(), today) + watcher.live_spend(journal.STATE / "live", today, name, time.time())
 
 
 HANDOFF_BURST, HANDOFF_WINDOW_S = 3, 600  # #8415: this many handoffs inside this many seconds park the lane with one alert
@@ -392,7 +397,7 @@ def slim_handoff(handoff: Path, name: str, gen: int) -> None:
 
 def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = "claude", tmux_session: str = "harness",
         tick_s: float = 30.0, procs: Procs, out=print, done=DONE, handoff=None, max_generations: int = 20, feed=None, seq: int = 0, role: str = "",
-        rules=None, provider: str = "", attach: str = "", outstanding: bool = True, base_sha: str = "") -> str:
+        rules=None, provider: str = "", attach: str = "", outstanding: bool = True, base_sha: str = "", resume: str = "") -> str:
     """Start, then watch until the worker is done (idle, its last text ends with the brief's `DONE <sha>` line, and the
     worktree's HEAD is that sha and has moved from the start: a worker's words alone never end a run),
     parked (a cap or a provider refusal) or gone. Returns the end as a word.
@@ -406,7 +411,9 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
     the last figures and says so once.
     `attach` (local.run.sessions-survive-watchers): watch a live session in that pane instead of starting one (its watcher died; the
     session did not). `outstanding`: its step is still out, so a DONE line already on screen is read at the first idle tick;
-    `base_sha`: the head the step was sent at, so its commits count as moved."""
+    `base_sha`: the head the step was sent at, so its commits count as moved.
+    `resume` (local.queue.waiting-keeps-session, #8491): the first start resumes that Claude session; a start that refuses it (no such
+    session in the worktree's project) is one `watch` row and a fresh session on the brief."""
     spend = rules_of(root, rules, role)
     provider = provider_of(root, rules, role, provider or ("claude-code" if kind == "claude" else ""))
     effort = models.for_role(json.loads(Path(rules).read_text())["models"] if rules else models.load(root), role).effort if role else None
@@ -425,11 +432,11 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             out("builder run refuses: " + b + f" (rules {started_on['rules']}, day_usd {spend.day_usd:g}, prices {started_on['prices']}: {sorted(spend.prices)})")
         return "refused"
     if (spent := _spent_today(name)) >= spend.day_usd:
-        journal.append("watch", task=name, what=f"park: today's spend {spent:.2f} USD reached the cap {spend.day_usd:.2f} before the start")
+        journal.append("watch", task=name, what=f"park: today's spend {spent:.2f} USD reached the cap {spend.day_usd:.2f} before the start", **watcher.park_resume("park: today's spend", time.time()))
         out(f"{name}: parked before the start, today's spend {spent:.2f} of {spend.day_usd:.2f} USD")
         return "parked"
     if watcher.is_metered(spend, provider) and (wk := _spent_week(provider)) >= spend.week_usd.get(provider, 0):
-        journal.append("watch", task=name, what=f"park: this week's {provider} spend {wk:.2f} USD reached the cap {spend.week_usd[provider]:.2f} before the start")
+        journal.append("watch", task=name, what=f"park: this week's {provider} spend {wk:.2f} USD reached the cap {spend.week_usd[provider]:.2f} before the start", **watcher.park_resume("park: this week's", time.time()))
         out(f"{name}: parked before the start, this week's {provider} spend {wk:.2f} of {spend.week_usd[provider]:.2f} USD")
         return "parked"
     handoff = Path(handoff) if handoff else Path(worktree) / "HANDOFF.md"
@@ -441,11 +448,18 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: lane-done before the start")
         return "lane-done"
     stage_comments(brief, worktree)  # before the brief may be replaced by a copy in the worktree
-    if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
+    if not attach and not procs.index_ready(root):  # no answer from the index server in INDEX_WAIT_S: one alert, the brief says to grep (#8491)
         out(f"{name}: the code index did not answer, the brief tells it to grep")
-        journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
+        journal.append("watch", task=name, what=f"alert: the code index did not answer in {codemap.INDEX_WAIT_S:g} s before the start; the session starts and its brief's index rule is replaced by a grep line")
         brief = without_index_rule(brief, worktree, name)
-    pane = attach or procs.start(root, worktree, with_done_line(brief, worktree, name, codemap.owner_binary(root)), name, model, tmux_session, **xs)
+    first = with_done_line(brief, worktree, name, codemap.owner_binary(root))
+    try:
+        pane = attach or procs.start(root, worktree, first, name, model, tmux_session, **xs, **({"resume": resume} if resume else {}))
+    except RuntimeError as e:
+        if not resume:
+            raise
+        journal.append("watch", task=name, what=f"resume of session {resume} refused, a fresh session instead: {e}"[:300])
+        pane = procs.start(root, worktree, first, name, model, tmux_session, **xs)
     journal.append("worker", task=name, pane=pane, model=model, kind=kind, worktree=str(worktree), generation=gen, **label, **({"attached": True} if attach else {}),
                    **started_on)
     started = last_change = procs.now()
@@ -470,13 +484,16 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         nonlocal outstanding, base, unsaid, nudged, ended_ticks, running_nudged
         cost = watcher.cost_of(state, spend, model)
         journal.append("step", task=name, seq=seq, sha=sha, moved=moved, context=state.get("context", 0), window=spend.window, model=model,
+                       **({"session": Path(state["file"]).stem} if state.get("file") else {}),  # #8491: the session a revived step resumes
                        usd=round(max(cost - mark["usd"], 0.0) + mark["c_usd"], 4), seconds=int(procs.now() - mark["at"]),
                        turns=max(state.get("turns", 0) - mark["turns"], 0) + mark["c_turns"],
                        **({"tokens_first": mark["c_first"]} if mark["c_first"] is not None and not mark["n"] else {"tokens_first": first_commit["tokens_before_first_commit"] + mark["c_tokens"]} if first_commit and not mark["n"] else {}),
                        **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
+        stall.update(head="", nudged=None, edits=0)
         mark.update(usd=cost, at=procs.now(), n=mark["n"] + 1, turns=state.get("turns", 0), c_usd=0.0, c_turns=0, c_tokens=0, c_first=None)  # the next step's cost and time count from here
+    stall = {"head": "", "at": 0.0, "nudged": None, "edits": 0, "seen": -COMMIT_STALL_S}  # #8484: when the head last changed, and when the one stall nudge went out
     retired, handoff_at = set(), []  # #8415: session files of ended sessions (never read again as a successor's, one cost row each); when each handoff happened
     stale, idle_handoffs = None, 0  # stale: the last session's (turns, tokens) until the successor's own file reads differently; idle_handoffs: in a row, no new commit
     while True:
@@ -523,7 +540,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         for d in decisions:
             kind_of = d.split(":")[0]  # one row per kind of decision, not one per tick
             if kind_of not in told:
-                journal.append("watch", task=name, what=d)
+                journal.append("watch", task=name, what=d, **(watcher.park_resume(d, time.time()) if kind_of == "park" else {}))
                 out(f"{name}: {d}")
                 told.add(kind_of)
                 if kind_of == "handoff":  # the watcher delivers the word itself where it can (Pi); Claude's hook does it at the context mark
@@ -557,6 +574,22 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             (procs.redeliver or procs.tell)(pane, sent["words"])
         idle = state.get("idle") and outstanding and state.get("turns", 0) > sent_turn and delivered and state.get("last_text", "") != sent["text"]
         m = done.search(state.get("last_text", "")) if idle else None
+        edits = sum(n for k, n in state.get("tool_calls", {}).items() if k in EDIT_TOOLS)
+        # #8484: commit age apart from log activity; the head (a git call) is read on a new Edit/Write and every tenth of the stall
+        if outstanding and delivered and not idle and feed is not None and (edits != stall["edits"] or now - stall["seen"] >= COMMIT_STALL_S / 10) and (hn := procs.head()):
+            stall["seen"] = now
+            if hn != stall["head"] or edits != stall["edits"]:  # a new commit or a new Edit/Write: the writer is working, not polling
+                stall.update(head=hn, at=now, nudged=None, edits=edits)
+            if hn != base and now - stall["at"] >= COMMIT_STALL_S:
+                if stall["nudged"] is None:
+                    stall["nudged"] = now
+                    words = f"Your branch has been at {hn[:7]} for {int((now - stall['at']) // 60)} min with no new commit: if the step is finished, end your turn with the exact line DONE {hn[:7]}; do not poll."
+                    journal.append("watch", task=name, what=f"nudge: {words}")
+                    procs.tell(pane, words)
+                elif now - stall["nudged"] >= COMMIT_STALL_S:
+                    journal.append("watch", task=name, what=f"commit-stall: the branch is at {hn[:9]}, no new commit after a nudge: the head is checked as it stands")
+                    step_done(hn, True, unsaid=True)
+                    continue
         head = procs.head() if idle else ""
         said = bool(m and head and head.startswith(m.group(1)))
         red = ""

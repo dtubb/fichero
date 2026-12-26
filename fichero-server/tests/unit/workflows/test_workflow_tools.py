@@ -1411,7 +1411,7 @@ class TestSaveArtifact:
         assert result is not None
         mock_db.embed.assert_not_called()
         queued.assert_called_once_with(
-            "doc-embed", library_path="/test/library.fichero", db=mock_db
+            "doc-embed", library_path="/test/library.fichero", db=mock_db, run_id="task-embed"
         )
 
 

@@ -533,7 +533,9 @@ def read(data: bytes) -> SourcePage:
                 plain_el = next((c for c in child if _tag(c) == "PlainText"), None)
                 if plain_el is not None and (plain_el.text or "").strip():
                     plain.append(plain_el.text)
-                if text.strip():
+                # A whitespace-only `<Unicode>` is a recorded reading (an ideographic space is text);
+                # whitespace around an absent `<Unicode>` is only the file's indentation.
+                if text.strip() or (text_el is not None and text):
                     equivs.append((_int_or(child.get("index"), len(equivs)), len(equivs), text, _conf(child.get("conf"))))
 
         # `index` is the file's own rank of its TextEquivs (0 first): read in that order, ties and
@@ -803,6 +805,11 @@ def write(page: SourcePage, report: LossReport) -> bytes:
                     segment.rect or _bounds_of(segment.polygon), width, height,
                 )
             )
+        if element_name == "TextLine":
+            # PAGE 2019 has no TextLine inside a TextLine (#8471): a gloss or sub-line is written
+            # as its own line in the region its parent line sits in.
+            while _tag(parent_el) == "TextLine":
+                parent_el = parent_el.getparent()
         element = etree.SubElement(
             parent_el, f"{{{PAGE_NS_2019}}}{element_name}", id=xml_id(ref)
         )

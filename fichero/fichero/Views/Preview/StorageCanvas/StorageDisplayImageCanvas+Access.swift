@@ -51,7 +51,7 @@ extension StorageDisplayImageCanvas {
 
     private func promptForSourceAccess(force: Bool) {
         #if os(macOS)
-        guard let sourcePath, !sourcePath.isEmpty else { return }
+        guard let sourcePath, !sourcePath.isEmpty, Self.offersFolderPicker(after: loadError) else { return }
         // A moved original asks once for the PROJECT's originals (#5535); a folder panel only for an unreadable file.
         if let originals = windowState?.library?.originalsStore, originals.isMissing(documentId) {
             originals.askOnce(force: force)
@@ -62,5 +62,12 @@ extension StorageDisplayImageCanvas {
             Task { await loadImage() }
         }
         #endif
+    }
+
+    /// A drive that is not connected is not a folder to pick (#6306): the words say which drive, and Retry reloads
+    /// once it is plugged in.
+    static func offersFolderPicker(after error: Error?) -> Bool {
+        guard let error, case StorageServiceError.originalUnreachable(let unreachable) = error else { return true }
+        return !unreachable.driveIsNotConnected
     }
 }

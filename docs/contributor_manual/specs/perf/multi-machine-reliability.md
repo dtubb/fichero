@@ -205,6 +205,7 @@ it. Spec-change: owner 2026-11-20.
   *Not proved:* a green Linux run of the engine shards. Run 45676804358 (the first complete one, every shard inside its
   limit) had 187 failed and 198 errors; the real-state, spaCy, Kraken, Apple Silicon, Apple Vision, macOS-tool and APFS
   ones are fixed or marked, and the rest are listed in the report of that commit for the next run to confirm.
+- `ci.hosted-decides-after-agreement` [PARTIAL] (#8426) — a hosted rung becomes authoritative for trains after 10 agreeing report rows with the local run and none disagreeing in the last 10; one disagreement returns it to report mode and alerts. Built for `swift-tests` (`hosted_swift.deciding`, read by the train's Swift rung) and `whole-tests` (`hosted_whole.deciding`: a hosted green stands for the Macs' run; anything else runs on the Macs, and a hosted red against a Mac green is the disagreement). Deciding applies only in `report` modes (`hosted_swift` `report`/`report-yml`, `hosted_whole` `report`); a deciding train whose hosted run is not green runs the Macs and journals a report row with both verdicts, so a disagreement ends it. `compile` has no train rung or report rows, so it has nothing to decide. Unbuilt: a train-level test of the Swift deciding branch in `train.real_runners` (the closure has no harness), and a sampled Mac check of a hosted green while deciding. Test: `fichero-builder/tests/test_hosted_swift.py::test_ten_agreements_make_it_decide_and_one_disagreement_returns_it_to_report`; `fichero-builder/tests/test_hosted_whole.py::test_ten_agreements_make_whole_tests_decide_and_one_disagreement_returns_it_to_report`.
 - `ci.python-sharded-on-linux` [PARTIAL] (#8426) — the whole Python tests of a train run on hosted Linux as `[ci].python_shards` head legs (default 8, 1 to 12), dealt by test count with `scripts/ci_shard_tests.py --plan`; the caller of the whole-tests run passes the count to `python-check.yml` as its `shards` input, while a lane check's run sends none and keeps the split of about 600 tests a leg. The rung is green only when every planned head shard reports success: a run that ended success but lacks a head shard is none (`hosted_whole.shard_verdict`, read by `actions.fetch_python`), never a green. Not built: the rerun once of a shard that failed for infrastructure. Tests: `fichero-builder/tests/test_hosted_whole.py::test_eight_shards_cover_every_test_file_once_and_a_missing_shard_is_not_run`, `fichero-builder/tests/test_hosted_whole.py::test_the_leg_count_is_capped_at_the_most_shards_a_plan_deals`, `fichero-builder/tests/test_ci_hosted_python.py::test_a_sharded_run_is_green_only_when_every_head_shard_reports_success_and_dispatches_the_leg_count`, `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_python_check_plans_with_its_own_script_and_runs_one_job_per_planned_leg`.
 
 ## Swift on Actions
@@ -233,6 +234,21 @@ it. Spec-change: owner 2026-11-20.
   Acceptance: the second integration push after this lands shows the build step under 10 minutes. The job stays report-only
   and runs the same test plan. Test: `test_the_swift_job_selects_its_xcode_says_not_run_without_it_caches_by_package_resolved_and_skips_lane_pushes`
   (the cache step keeps its name, its package key and both paths).
+  Changed 2026-12-23 for `swift.yml` (#8489; then `tests.yml`'s `swift` job and `swift-shards.yml`'s build job too, through `scripts/ci_free_disk.sh`, with `swift2-`/`shards2-` prefixes and their own verdict artifacts, `swift-verdict` and `verdict-build`; their keys keep the run id and the candidate): 18 of `swift.yml`'s last 30 runs
+  died "No space left on device" while the cache restored (51329517706, 51302878927, 51259664532; four push runs read green
+  under `continue-on-error`), because the entry held `CompilationCache.noindex`, whose sparse store tar writes back in full.
+  `swift.yml` now frees the disk before the restore (the other Xcodes, simulators in the macOS modes, Android, .NET, GHCup,
+  CodeQL), builds with `COMPILATION_CACHE_ENABLE_CACHING=NO` (as `local.pace.xcode-27-caching-and-explicit-modules` says until
+  it is measured), never saves that store, restores with `actions/cache/restore` under a new `swift2-` prefix (an old entry
+  would fill the disk again), builds cold when a restore leaves under 10 GB free, and saves at most one entry per mode per hour
+  (the key ends in the UTC hour, not the run id, so one run's entry no longer pushes the rest out of the 10 GB repository cache),
+  and only an entry of 8 GB or less. A test host that never reached the test runner is rerun once (only that launch fault; a
+  test that ran is never rerun), and every job that got a runner uploads `swift-verdict-<mode>` (green, red-build, red-tests,
+  infra, not-run or cancelled). Tests (`fichero-server/tests/unit/scripts/test_github_ci_files.py`):
+  `test_hosted_swift_jobs_build_without_the_compilation_cache_and_read_only_new_prefix_entries`,
+  `::test_hosted_swift_jobs_free_the_disk_before_the_cache_restores`,
+  `::test_hosted_swift_jobs_never_save_the_compilation_cache_store_and_cap_the_entry_at_8_gb`,
+  `::test_hosted_swift_jobs_upload_a_verdict_whatever_happened`.
 
 - `hosted.swift-on-integration` [PARTIAL] (#8091, manager 2026-12-18; no run of it read yet) — `swift.yml` builds and unit-tests
   the macOS app on every integration push that touches `fichero/`, report-only (`continue-on-error` on a push) until five green runs
@@ -374,3 +390,7 @@ Not rungs, not read by the builder yet:
 | Dependabot | its pull requests and alerts live on GitHub |
 | Builder's own tests, contract tier | the Macs; the `builder` and `contracts` jobs of `tests.yml` are not read yet (`ci.python-tiers`) |
 | Nightly verify, DMG, notarize, smoke, publish | the Macs, never Actions |
+
+## Decisions
+
+- 2026-12-19 owner: Swift compiles and tests run on GitHub's runners. (moved from the master plan of 2026-11-28, §0.3 (2), #8514)

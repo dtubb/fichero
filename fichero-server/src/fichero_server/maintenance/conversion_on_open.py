@@ -84,6 +84,11 @@ def _run(db: Any, package_path: Path, stop_event: threading.Event) -> None:
         from fichero_server.api.routes.document.segment_conversion import record_missing_box_origins
 
         record_missing_box_origins(db, should_stop=stop_event.is_set)
+        # #8185: rows converted before conversion wrote readings get their words as readings, once; the segments
+        # route reads only the segment records.
+        from fichero_server.maintenance.converted_readings import record_missing_readings
+
+        record_missing_readings(db, should_stop=stop_event.is_set)
         # #5433: lines a words-only import left unread get their words joined, once. The same
         # path the import takes now, one transaction per chunk of lines, stopping between chunks;
         # a line with a reading is never touched again, so the next open carries on.
@@ -91,7 +96,7 @@ def _run(db: Any, package_path: Path, stop_event: threading.Event) -> None:
 
         compose_line_readings(db, should_stop=stop_event.is_set)
     except Exception:  # noqa: BLE001 -- a background thread: logged; anchors read the block meanwhile
-        logger.exception("recording converted box origins or composing line readings stopped: %s", package_path)
+        logger.exception("recording converted box origins and readings or composing line readings stopped: %s", package_path)
 
     # CLOSED DURING THE STEPS ABOVE (#5562): they return early on a stop, and this used to fall
     # through into `convert_project`, which snapshots before it checks a stop (between pages) --

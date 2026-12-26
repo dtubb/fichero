@@ -293,7 +293,7 @@ Earlier documents, now folded in or kept as the manual:
   write: the guard refuses a baseline entry with the generic reason.
   Built: of 548 baseline entries, 263 carry the generic reason (279 before); sixteen were given a
   decided reason read from their handler, and two tests hold the count to a ceiling that may only be
-  lowered and each decided reason to the registry
+  lowered and each decided reason to the registry. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`.
   (`test_the_generic_reason_may_only_fall`,
   `test_each_decided_gap_says_what_it_is_and_names_a_true_action`). Not built: the refusal inside
   `scripts/check_undo_coverage.py`, a pinned check whose edit is the maintainer's, and a decided
@@ -309,6 +309,14 @@ Earlier documents, now folded in or kept as the manual:
   operations the generated CLI and MCP tools expose against the registry, so a tool onto a
   handler that writes outside an action is named. Test to write: that diff, with the list of
   step 1.5 as its allowed remainder. Built: a guard diffs the mutating operations the generated CLI surface and the generated MCP tools expose against the contract and the route scan; an exposed operation must be a mutating operation of the contract, have a route function, and either call `registry.invoke` or be in the remainder, else it is named (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`, `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
+- `audit.every-action-has-one-class` — **[OK]** (#8500) every registered action has exactly one class,
+  decided by one table (`fichero-server/src/fichero_server/actions/action_classes.py`), in this order: owner-only is **protected**;
+  read-only is **read**; a named protected action (accepting, merging, marking ground truth, rights, keys, caps,
+  deleting for good, moving between machines) is **protected**; a named proposal (an agent's own record, outside
+  every count) is **propose**; an undoable write, or a named job start, cancel or restore, is **run** (reversible or
+  discardable, under the grant's cap). An action the table does not reach fails the guard, so a new write is
+  classed by its author. Agents hold read, propose and run by grant; protected always needs the person
+  (`secdeps.agent.protected-needs-the-person`). *Test:* `fichero-server/tests/unit/actions/test_action_classes_8500.py`.
 - `audit.chat-tools-share-the-registry` — **[PARTIAL]** (#1847, #2016, #5761) the chat reaches
   the engine's capabilities as tools generated from the registry (`actions/chat_tools.py`), each
   call through `registry.invoke` as the signed-in person; the loop is on by default
@@ -366,7 +374,7 @@ an AppleScript verb; the chat transcript shows each tool call.
 
 ## Build order
 
-Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.md`).
+Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (the retired build order).
 
 ### Stage 1 — One write path, one log, one undo
 
@@ -462,6 +470,11 @@ Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (`build-order.m
 
 Hard gate: `scripts/check_routes_use_action_layer.py` and `scripts/check_undo_coverage.py` run in
 the `check_*.py` sweep; the whole-tree ratchet of step 1.5 joins them when it lands.
+
+## Decisions
+
+- 2026-12-01 owner: q.37 #1847: may the chat change data? Answer: Yes, with a confirm. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.38 #3129: a request with no user? Answer: Refused. (moved from the questions list, #8514)
 
 ## Open questions for the creative director
 

@@ -518,20 +518,7 @@ def counting_answers(
     texts: dict[str, tuple[ReadingRead, CountingAnswer | None]] = {}
     pass_of = {row.id: row.pass_id for row in rows}
     rows_by_id = {row.id: row for row in rows}   # the rows this list holds: never read again one by one
-    # Every line's retired words (#5190) worked out at once, before the loop: line by line it was four queries a line.
-    want_kind, _want_level = reading_kind_filter(kind)
-    parent_ids = {
-        row.parent_segment_id for segment_id in by_segment
-        if (row := rows_by_id.get(segment_id)) is not None and row.kind == "word" and row.parent_segment_id
-    }
-    parents = [rows_by_id[i] for i in parent_ids if i in rows_by_id]
-    if missing := [i for i in parent_ids if i not in rows_by_id]:
-        parents += db.query_in(Segment, "id", missing)
-    retired_memo: dict[tuple[str, str], set[str]] = {(row.id, want_kind): set() for row in parents if row.kind != "line"}
-    for line_id, by_word in retired_word_readings_of_lines(
-        db, [row for row in parents if row.kind == "line"], want_kind, rule, rep_rows=rep_rows,
-    ).items():
-        retired_memo[(line_id, want_kind)] = set().union(*by_word.values())
+    retired_memo = _retired_memo(db, rows_by_id, rows, reading_kind_filter(kind)[0], rule, rep_rows)
     marked = ground_truth_pass_ids(db, pass_of.values())
     measures = ReadingMeasures(db)
     for segment_id, items in by_segment.items():
@@ -546,6 +533,19 @@ def counting_answers(
             people = [i for i in items if i.provenance_kind == ProvenanceKind.human]
             texts[segment_id] = (max(people or items, key=lambda i: (i.created_at, i.id)), None)
     return texts
+
+
+def _retired_memo(db: Database, rows_by_id: dict[str, Segment], words: list[Segment], kind: str, rule: Any,
+                  rep_rows: dict[str, list[ContentRepresentation]]) -> dict[tuple[str, str], set[str]]:
+    """Every line's retired words (#5190) for these rows at once, `retired_readings_of`'s memo (four queries a line)."""
+    parent_ids = {row.parent_segment_id for row in words if row.kind == "word" and row.parent_segment_id}
+    parents = [rows_by_id[i] for i in parent_ids if i in rows_by_id]
+    parents += db.query_in(Segment, "id", [i for i in parent_ids if i not in rows_by_id])   # `[]` for none
+    memo: dict[tuple[str, str], set[str]] = {(row.id, kind): set() for row in parents if row.kind != "line"}
+    lines = [row for row in parents if row.kind == "line"]
+    for line_id, by_word in retired_word_readings_of_lines(db, lines, kind, rule, rep_rows=rep_rows).items():
+        memo[(line_id, kind)] = set().union(*by_word.values())
+    return memo
 
 
 def counting_readings(

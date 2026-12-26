@@ -478,6 +478,10 @@ own follow-up issue number (#3679, #3680, #3684, #1280) — the audit this issue
 evidently happened and was acted on. Left OPEN per this fold's own rule (never call an open
 issue superseded, never close it myself); posted as verify-close above.
 
+## Decisions
+
+- undated: Decision with no spec home or a partial one: Settings laid out anew; reader and editor typography (deleted 2026-07-13 settings typography and IA design, 3dbab6748b). ai-settings.md has one sentence; no Settings spec owns typography. Phase 4. (moved from the master plan of 2026-11-28, §15.1 row 11, #8514)
+
 ## Open questions
 
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Before: the provider runtime-state work is small and the catalog unification builds on it. Does P1's schema work (`runtime_state`/`requires_runtime`/`service_state` on

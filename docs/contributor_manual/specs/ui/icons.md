@@ -123,4 +123,4 @@ lists and is not yet checked site by site (`icons.one-symbol-per-command`'s scan
 
 ## Build order
 
-The icon step is step 6 of `build-order.md`, section "Mac interface quality (#8203)".
+The icon step is step 6 of the retired build order, section "Mac interface quality (#8203)".

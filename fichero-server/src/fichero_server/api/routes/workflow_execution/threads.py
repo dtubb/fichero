@@ -35,9 +35,7 @@ from fichero_server.workflows.run_status import (
     is_terminal,
     normalize_status,
 )
-from fichero_server.execution.cancellation import request_cancellation
-
-
+from fichero_server.execution.cancellation import recipe_step_run, request_cancellation
 from .schemas import ThreadListResponse, workflow_internal_error
 from .core import get_thread_status
 
@@ -1247,6 +1245,8 @@ async def cancel_workflow(
         if run
         else None
     )
+    if current is None and (step_run := recipe_step_run(db, thread_id)) is not None:
+        return (await cancel_workflow(step_run, db=db)).model_copy(update={"thread_id": thread_id})
     if current is None:
         return CancelResponse(
             thread_id=thread_id,

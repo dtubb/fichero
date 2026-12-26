@@ -755,7 +755,7 @@ See section 7.2 below for what exists. The design:
   (`fichero segments validate-document`) are generated from the route and answer exactly what it answers.
   *Not built:* Fix (there is no lens to open yet; Cancel stands in), the loss report naming what was
   exported invalid beyond the count. *Tests:* `test_segments_validate.py`;
-  `fichero/Tests/Unit/general/PageExportTextTests.swift::problemsBeforeExport`;
+  `fichero/Tests/Unit/general/PageExportTextTests.swift::problemsBeforeExport` (the export formats it runs under now come from `GET /api/formats`, `source.format.export-page-as-offers-every-choice`);
   `fichero-server/tests/unit/mcp/test_segment_validation_reaches_mcp_and_cli.py`.
 - `segment-editor.every-edit-lands-at-once` — **[PARTIAL]** (→ #4957; app + engine) there is no autosave because
   there is nothing unsaved: a gesture is local until it ends, and its end is one action the

@@ -554,6 +554,10 @@ page and peak memory.
 | Click-around (Mac) | n | covered by `ai/ai-settings.md` | — |
 | iPhone / iPad | n | runtimes run on the Mac's engine | — |
 
+## Decisions
+
+- 2026-10-06 owner: Tools Fichero does not plan to embed, with what it uses instead: LayPa and LayoutLM (Kraken, YOLO planned); PyLaia and Calamari (Kraken); BookNLP (spaCy); GLiNER and NuExtract (LLM jobs, distilled); GeospaCy (Nominatim and the gazetteers); JiWER (the engine's own CER); Leaflet and MapLibre (MapKit); PostGIS (DuckDB Spatial, planned). Allmaps and Mapwarper are exchanged with by file. Any can enter as a candidate through discovery (#5519) and be measured in the bake-off (#5533). (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions (with recommendations)
 
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Bundle mlx, mlx-lm, mlx-vlm and mlx-whisper at build time like Kraken and run them in-process behind one seam, measuring the size first. **MLX in the sandboxed build: bundle it, or Debug only?** *Recommend:* bundle mlx, mlx-lm,

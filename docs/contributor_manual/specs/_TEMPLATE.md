@@ -1,36 +1,41 @@
 # <Surface> — Design Spec (#<issue>)
 
 > Milestone: <surface>
+> Phase: <1-7>
 > Manual: docs/user_manual/guide/Part <N>. <Part name>/<section>/<file>.md
+> **Status: DRAFT — awaiting approval before tests/code.**
 
-> Copy this file to `docs/contributor_manual/specs/<surface>.md` (or `specs/<area>/<surface>.md`)
-> to start a surface under design-led testing. Delete this quote block and fill every
-> section. `_`-prefixed files are scaffolds — the guardrail ignores them.
+> The one spec template (#8514, owner 2026-12-23: one canonical spec per area and milestone; the plan is one GitHub
+> Project). Copy this file to `docs/contributor_manual/specs/<area>/<surface>.md`, delete this quote block and fill every
+> section. `_`-prefixed files are scaffolds: the guardrails ignore them.
 >
-> Design-led (Testing Constitution). Creative director owns intent; tests enforce it; code
-> makes them pass. **Status: DRAFT — awaiting approval before tests/code.**
-> Flip to `Status: APPROVED` only after the creative director approves the intent; an
-> APPROVED spec MUST: carry a filled Test matrix; be cited by ≥1 test; declare a
-> `Milestone: <name>` matching a GitHub milestone of the SAME name (spec name == milestone
-> name == test tag — guardrails `check_specs_have_tests.py` + `check_spec_milestones.py`
-> enforce); and declare a `Manual: <path>` pointing at the user-manual section that tells a
-> USER about this surface (guardrail `check_spec_manual_refs.py`). Create/rename the milestone
-> when you approve the spec, and point its description back at this file (the link is
-> bidirectional). Tag the tests to match: Swift `@Tag` in
-> `fichero/Tests/Unit/general/TestTags.swift`, pytest markers in `fichero-server/pyproject.toml`.
+> Header lines, all required: the Milestone line names the one milestone this spec owns, and the milestone has the same name;
+> it must be on the target list, `docs/contributor_manual/specs/milestones.txt` (`check_spec_milestones.py`: no spec
+> outside the plan, no ad-hoc milestone). `Phase:` is the plan's phase, 1 to 7. `Manual:` points at the user-manual
+> section that tells a USER about this surface (`check_spec_manual_refs.py`; `Manual: TBD — <what it must say>` is
+> allowed on a DRAFT and blocks APPROVED). `Status:` is DRAFT, PROPOSED or APPROVED; only the owner writes APPROVED.
+> An APPROVED spec carries a filled Test matrix and is cited by at least one test (`check_specs_have_tests.py`).
 >
-> THREE ANCHORS, no orphans (creative-director, 2026-09-17). Every spec ties to:
->   1. a GitHub **milestone** — where its issues live (the work),
->   2. a user-**manual** section — how a user is told about it (the promise),
->   3. ≥1 **test** citing its behavior ids (the proof).
-> A surface with no manual section is not finished: if the manual does not cover it yet, say so
-> here (`Manual: TBD — <what the section must explain>`) and file an issue on the manual
-> milestone. "TBD" is allowed on a DRAFT and blocks APPROVED, so the gap is visible, never silent.
-> Tags: [OK] built · [MISSING] not built · [PARTIAL] exists elsewhere / not wired.
+> THREE ANCHORS, no orphans (creative-director, 2026-09-17): a GitHub **milestone** (where its issues live), a
+> user-**manual** section (the promise), and at least one **test** citing its behaviour ids (the proof). Tag the tests
+> to match: Swift `@Tag` in `fichero/Tests/Unit/general/TestTags.swift`, pytest markers in `fichero-server/pyproject.toml`.
 >
-> Issues, labels and the order of milestones: `specs/harness/issues-and-labels.md` (the milestone is the spec; the
-> harness files one `step:N.M` issue per build-order step and closes them as they land; `specs/build-order.md` orders
-> the milestones).
+> No plan in a spec: the order of work is the milestone's issue order in the GitHub Project
+> (https://github.com/users/dtubb/projects/16), never a Build order, Stage or step table here (`check_spec_milestones.py`
+> refuses a new one). Rulings live in the Decisions section, beside the behaviours they rule on.
+>
+> The milestone (folded in from the old milestone template). GitHub matches milestone names case-insensitively, so
+> never create one differing only in case; move issues by milestone NUMBER
+> (`gh api -X PATCH repos/dtubb/fichero/issues/<n> -F milestone=<number>`). Its description, first line what GitHub shows:
+>
+>     Spec: docs/contributor_manual/specs/<area>/<name>.md
+>     Goal: <one sentence: what a person can do when this milestone is done>
+>     Done when: every behaviour in the spec is [OK], or deferred with an issue; UX and server both done;
+>     no open issue without a spec behaviour.
+>
+> Hygiene: each open issue cites a behaviour here, or is the task of writing one; issues close through
+> `fichero_builder.closure.decide` as their behaviours turn [OK]; `needs-your-test` and `needs-your-decision` surface
+> through `scripts/maintainer_queue.py`. Labels: `specs/harness/issues-and-labels.md`.
 
 ## Intent (the design)
 
@@ -47,38 +52,18 @@ pipelines — e.g. Reiter & Dale; realisers), **Hugging Face** (models, datasets
 State: what established approach we adopt, what we deliberately do differently and why, and what we
 reuse rather than rebuild. A spec that invents where the field has a solution is sent back.
 
-## Behaviors
+## Behaviours
 
-One line per behavior, each with a stable id and a tag. The id is what a test cites.
-- `<surface>.<behavior>` [MISSING] — what the user observes.
-- `<surface>.<behavior-2>` [PARTIAL] — …
+One line per behaviour, with a stable id, a tag and the issue it names. The id is what a test cites.
+Tags: [OK] built and tested · [PARTIAL] part built or not wired ·
+[GAP] not built · [BROKEN] built and failing.
+- `<surface>.<behaviour>` [GAP] (#<issue>) — what the user observes.
+- `<surface>.<behaviour-2>` [PARTIAL] (#<issue>) — …
 
-## Build order
+## Decisions
 
-The one judgement call in a spec: how it is cut into stages and steps. Opus makes it with the maintainer when the
-spec is approved; `scripts/check_spec_build_order_shape.py` checks the shape (hard for APPROVED, a warning for
-DRAFT), and the pipeline files one issue per STEP from it (`pipeline.build-order-shape`, spec
-`harness/deterministic-conductor.md`). The shape, exactly:
-
-```
-## Build order
-### Stage 2 — <title>            (optional level; a long spec has stages, a short one only steps)
-#### Step 2.3 — <title> (#NNNN)  (the issue number is added once filed)
-- Behaviours: `id.one`, `id.two`
-- Tests: path/to/test_file.py, FicheroTests/FooTests.swift
-- Depends on: 2.1, 2.2         (optional; default = the step before, within the stage)
-- Size: S | M | L              (L = split it before approval)
-```
-
-Rules for the cut:
-- Every behaviour that is not [OK] is in exactly one step; every step has Behaviours and Tests.
-- Each step is shippable alone: it builds, its tests go red then green, and it commits on its own.
-- Engine before app: a route, its model and its tests come before the view that shows them.
-- At most about five behaviours per step, or one route plus its model plus its tests. More is Size L: split it.
-- `Depends on` points only at earlier steps; a step starts only once its dependencies are closed.
-- One stage is what one coder context does in a row; the next stage starts a fresh context.
-- A changed step after filing gets a comment on its issue, never a second issue; a removed step is a "close?" for
-  the maintainer, never an automatic close.
+The owner's rulings on this spec, dated, each beside the behaviours it rules on (the id it names), never in a separate plan:
+- 2026-12-21 owner (q.41): <the ruling, in one or two sentences> (`<surface>.<behaviour>`).
 
 ## Test matrix (paste from `../TEST-TEMPLATE.md`, tick the legs this surface touches)
 
@@ -181,5 +166,5 @@ wired yet, tag the row `[MISSING]` rather than implying it's proven.
 |---|---|---|---|---|
 | `<surface>.entry` | … | … | `<key>` | scan / test / audit / [MISSING] |
 
-## Open questions for the creative director
+## Open questions
 - …

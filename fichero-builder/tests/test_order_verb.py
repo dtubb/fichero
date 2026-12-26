@@ -6,28 +6,24 @@ import subprocess
 
 from fichero_builder import journal, order, queue
 
-TEXT = """# Build order
-
-> header
-
-## In order
-
-1. `alpha` — first. Spec: a.md
-2. `beta` — second
-3. `gamma` — third
-
-## Parked
-
-- `Bugs - *`, `delta` — buckets.
-- `cand 14` — not now.
+TEXT = """# The target milestone list (header comment)
+# parked: Bugs - *
+# parked: delta
+# parked: cand 14
+alpha
+beta
+gamma
 """
 
 
-def test_rewrite_renumbers_parks_and_unparks_keeping_each_lines_text():
-    new = order.rewrite(TEXT, ["gamma", "alpha", "delta"], ["beta"], today="2026-11-02")
-    assert "1. `gamma` — third\n2. `alpha` — first. Spec: a.md\n3. `delta`\n" in new, new
-    assert "- `Bugs - *`, — buckets." not in new and "- `Bugs - *`" in new and "`delta` — buckets" not in new, "delta left its bucket line"
-    assert "- `beta` — parked by the owner 2026-11-02." in new and "- `cand 14` — not now." in new
+def test_rewrite_reorders_parks_and_unparks_keeping_the_comment_lines():
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    new = order.rewrite(TEXT, ["gamma", "alpha", "delta"], ["beta"])
+    assert new.endswith("gamma\nalpha\ndelta\n"), new
+    assert "# parked: delta" not in new and "# parked: Bugs - *" in new, "delta left the parked lines"
+    assert "# parked: beta" in new and "# parked: cand 14" in new and new.startswith("# The target milestone list")
+    from fichero_builder import target_milestones
+    assert target_milestones.PARKED == "# parked:"
     try:
         order.rewrite(TEXT, ["alpha", "alpha"], [])
         raise AssertionError("a name twice must refuse")
@@ -51,7 +47,7 @@ def test_save_commits_on_the_build_order_branch_queues_a_tiny_batch_and_refuses_
     assert rc == 0 and "saving" in out, out
     wt = tmp_path / "build-order"
     assert g(wt, "rev-parse", "--abbrev-ref", "HEAD") == "build-order"
-    assert "1. `beta` — second" in (wt / order.FILE).read_text()
+    assert (wt / order.FILE).read_text().endswith("beta\nalpha\ngamma\n")
     msg = g(wt, "log", "-1", "--format=%B")
     assert msg.startswith("docs(build-order): owner reorders: beta, alpha, gamma") and "Written-By: Claude" in msg and "Directed-By" not in msg  # one trailer (owner 2026-11-05)
     (lane,) = [x for x in queue.load() if x["id"] == "build-order"]

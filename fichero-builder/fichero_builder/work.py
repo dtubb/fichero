@@ -188,12 +188,14 @@ def _patch_ids(repo, since: str, head: str) -> dict:
 def foreign_commits(repo, since: str, head: str, others, landed: str = "") -> list[tuple[str, str]]:
     """[(other lane/step, "<sha> <subject>")] of the commits of since..head whose patch-id is one of another lane's unlanded step's
     commits (its own range over the same base). A commit whose patch-id is also in since..`landed` (origin/<land branch>) has landed:
-    it is no lane's, so it is never matched. [] when none, or when nothing can be read."""
+    it is no lane's, so it is never matched. [] when none, or when nothing can be read. The same work on two lanes (#8564: the other's
+    unlanded range is this head's patch set exactly) is matched only from the older head, by committer time: the newer copy goes on and
+    the older one's hits say so, so one is told to drop, never both blocked on each other."""
     if not since or not others:
         return []
     try:
         since = since if re.fullmatch(r"[0-9a-f]{40}", since) else r_since(repo, since)  # a branch name: its sha in the engine repo
-        mine = _patch_ids(repo, since, head)
+        mine, gone = _patch_ids(repo, since, head), set()
         if landed and not _git(repo, "cat-file", "-e", f"{landed}^{{commit}}").returncode:
             gone = set(_patch_ids(repo, since, landed))
             mine = {p: c for p, c in mine.items() if p not in gone}
@@ -202,6 +204,10 @@ def foreign_commits(repo, since: str, head: str, others, landed: str = "") -> li
             if not other or _git(repo, "cat-file", "-e", f"{other}^{{commit}}").returncode:
                 continue
             theirs = _patch_ids(repo, since, other)
+            if mine and set(mine) == set(theirs) - gone:  # a copy of the same commits: the newest goes on
+                if max((_git(repo, "log", "-1", "--format=%ct", x).stdout.strip(), x) for x in (head, other))[1] == head:
+                    continue
+                key = f"{key}, a newer copy of these same commits: drop this step"
             hits += [(key, mine[p]) for p in set(mine) & set(theirs)]
         return hits
     except (OSError, ValueError, RuntimeError):
@@ -1072,7 +1078,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 if name == trigger and ok and not getattr(a, "hold_review", False) and all(x["ok"] for x in rungs) and "fut" not in early and land_tool.unreviewed(repo, branch, head, verdicts):
                     partial = f"{ladder}.partial"
                     # the rungs still to come are named, so the reviewer never reads them as missing (reviews 199 and 207, 2026-11-03)
-                    pending = [n for n in check_tool.RUNGS if n not in {x["name"] for x in rungs}]
+                    pending = [n for n in check_tool.RUNGS[check_tool.RUNGS.index(trigger) + 1:] if n not in {x["name"] for x in rungs}]  # only after the trigger: one before it with no row is not run at all
                     Path(partial).write_text(json.dumps({"ok": None, "failed": "", "rungs": rungs, "pending": pending}))
                     model = pick_reviewer(a, repo, branch, head, reviewer)
                     early["fut"] = _EARLY.submit(do_review, a, repo, head, partial, verdicts, model, early)

@@ -336,16 +336,16 @@ Markdown report is shown on the Builder Console, as the nightly report of the te
   tables for which a VERIFIED public set was found is filled, and each cell left unfilled names what was searched.
 - `stress.convention.recorded-per-set` — **[PARTIAL]** (#8300) a set's convention record names its level, abbreviations,
   Unicode form, private-use handling, line breaks, deletions and additions, illegible mark, case and punctuation,
-  order, truth level and source, and is copied into each fetched page's truth. Built: the record's fields are required and checked by the guard. Not built: the copy into each fetched page's truth.
+  order, truth level and source, and is copied into each fetched page's truth. Built: the record's fields are required and checked by the guard. Built: the copy into each fetched page's `<page>.truth.json` (`fichero-server/tests/unit/evaluation/test_stress_corpus.py`).
 - `stress.convention.chooses-the-policy` — **[PARTIAL]** (#8300) a cell is judged under the one normalisation policy
   its convention names, and a reading whose convention cannot be brought to the truth's is NOT COMPARABLE, never
   scored. Built: the named policies (`POLICIES` in `workflows/transcription_accuracy.py`). Not built: the choice from
   a record, the refusal.
-- `stress.fetch.into-a-scratch-library` — **[GAP]** (#8300) the fetch command downloads only the files a row lists,
+- `stress.fetch.into-a-scratch-library` — **[PARTIAL]** (#8300) the fetch command downloads only the files a row lists,
   checks each hash, stops at the row's size cap, converts the truth with the engine's importers and imports the pages
-  into a scratch library with their provenance; it writes to no other library and commits nothing.
-- `stress.fetch.refuses-loudly` — **[GAP]** (#8300) an UNVERIFIED row, a licence off the list, a missing pin or
-  convention, or a hash that does not match stops that row's fetch with the row and the reason; the other rows go on.
+  into a scratch library with their provenance; it writes to no other library and commits nothing. Built: `evaluation/stress_corpus.py` and `fichero evaluation stress-fetch`, tested in `fichero-server/tests/unit/evaluation/test_stress_corpus.py`.
+- `stress.fetch.refuses-loudly` — **[PARTIAL]** (#8300) an UNVERIFIED row, a licence off the list, a missing pin or
+  convention, or a hash that does not match stops that row's fetch with the row and the reason; the other rows go on. Built: `judge_entry` and the hash and size checks in `evaluation/stress_corpus.py`, tested in `fichero-server/tests/unit/evaluation/test_stress_corpus.py`.
 - `stress.run.cells-through-the-audited-actions` — **[GAP]** (#8300) the run command runs each cell's steps through the
   CLI and MCP actions, scores them with the one scorer per metric and records counted and timed figures per cell.
 - `stress.run.no-tokens-by-default` — **[GAP]** (#8300) a stress run makes no cloud call that is not replayed; a cell

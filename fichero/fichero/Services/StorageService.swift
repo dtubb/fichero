@@ -317,7 +317,12 @@ class StorageService {
         case .ok(let okResponse):
             let body = try okResponse.body.jpeg
             return try await Data(collecting: body, upTo: Self.maxImageBytes)
-        case .notFound:
+        case .notFound(let notFound):
+            // The engine names why the original cannot be read (#6306); any other 404 is the plain one.
+            if let body = try? notFound.body.json,
+               let unreachable = OriginalUnreachable(reason: body.reason, detail: body.detail) {
+                throw StorageServiceError.originalUnreachable(unreachable)
+            }
             throw StorageServiceError.notFound(url: displayURL(for: docId), contentType: "application/json")
         default:
             throw StorageServiceError.unexpectedResponse
@@ -638,6 +643,8 @@ enum StorageServiceError: Error, LocalizedError {
     case invalidImageData
     case unexpectedResponse
     case notFound(url: URL, contentType: String)
+    /// The page's original cannot be read, and the engine says why (#6306).
+    case originalUnreachable(OriginalUnreachable)
 
     var errorDescription: String? {
         switch self {
@@ -647,6 +654,35 @@ enum StorageServiceError: Error, LocalizedError {
             return "Unexpected response from storage service"
         case .notFound(let url, _):
             return "Storage 404 for \(url.lastPathComponent) (no thumbnail/display image generated yet)"
+        case .originalUnreachable(let unreachable):
+            return String(
+                localized: "Original not reachable: \(unreachable.words)",
+                comment: "Why a page's original is not shown; the argument is the engine's reason in words."
+            )
         }
+    }
+}
+
+/// Why a page's original cannot be read, as the engine's 404 says it (`media/image_reason.py`, #6306): the code, for
+/// what the app offers, and the engine's words, which name a drive but never a path.
+struct OriginalUnreachable: Equatable {
+    let reason: String
+    let words: String
+}
+
+extension OriginalUnreachable {
+    /// The engine's codes for an original it cannot read; its other 404 reasons (no picture made yet) are not these.
+    static let reasons: Set = ["no_recorded_file", "volume_not_mounted", "moved_or_deleted", "access_not_granted", "unreadable"]
+
+    /// The engine may not read the original's folder: a grant of it is what helps.
+    var accessIsNotGranted: Bool { reason == "access_not_granted" }
+    /// The drive the original is on is not connected: no folder can be picked until it is.
+    var driveIsNotConnected: Bool { reason == "volume_not_mounted" }
+
+    /// Nil unless `reason` is one of `reasons`; the words are the detail after its first ": ".
+    init?(reason: String?, detail: String) {
+        guard let reason, Self.reasons.contains(reason) else { return nil }
+        let words = detail.range(of: ": ").map { String(detail[$0.upperBound...]) } ?? detail
+        self.init(reason: reason, words: words)
     }
 }

@@ -240,7 +240,8 @@ def cite(db: Any, unit: Any, words: str | None, *, spans_for: Callable[[str, str
     """Where `words` are (`structured.cite.value-names-its-words`): exactly, else the closest real span
     (fuzzy); on the line they start on where the text is tied to its lines; else `anchor: none` and why."""
     from fichero_server.checking.tie_text import lines_under
-    from fichero_server.workflows.tools.extractors import _fuzzy_anchor, line_anchor
+    from fichero_server.workflows.tools._page_anchor import _fuzzy_anchor
+    from fichero_server.workflows.tools.extractors import line_anchor
 
     said = (words or "").strip()
     out: dict[str, Any] = {"kind": "span", "document_id": unit.id, "segment_id": None, "representation_id": None,

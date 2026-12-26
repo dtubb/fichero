@@ -395,16 +395,46 @@ def test_a_public_release_posts_only_the_dev_build_as_fichero_dev_dmg() -> None:
     assert "/Fichero.dmg" not in result.stdout.split("would post the DMG as ", 1)[1].splitlines()[0]
 
 
+def _copy_release_tree(src: Path, dst: Path) -> None:
+    """Copy what the release dry run reads, leaving out build output: a checkout's
+    `fichero-api-client/.build` held an 18 GB Swift compilation cache that this copy
+    carried into tmp_path on 2026-12-15 (#7768). No tracked file lives under these names."""
+    build_output = (".build", ".swiftpm", "DerivedData", "build", "__pycache__")
+    shutil.copytree(src / "scripts", dst / "scripts", ignore=shutil.ignore_patterns(*build_output))
+    shutil.copytree(src / "fichero", dst / "fichero", ignore=shutil.ignore_patterns("*.xcassets", "*.swift", *build_output))
+
+
+def _tree_bytes(root: Path) -> int:
+    """Disk use of `root`, hidden folders included (`du`, not a walk that skips `.build`)."""
+    return int(subprocess.run(["du", "-sk", str(root)], capture_output=True, text=True, check=True).stdout.split()[0]) * 1024
+
+
+def test_the_release_tree_copy_leaves_swift_build_output_behind(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    cache = src / "fichero" / "fichero-api-client" / ".build" / "out" / "CompilationCache.noindex" / "index.v1"
+    cache.parent.mkdir(parents=True)
+    cache.write_bytes(b"x" * 1024)
+    (src / "fichero" / "fichero-api-client" / "Package.swift").write_text("// package\n")
+    (src / "fichero" / "Info.plist").write_text("<plist/>")
+    (src / "scripts").mkdir()
+    (src / "scripts" / "create-github-release.sh").write_text("#!/bin/bash\n")
+    _copy_release_tree(src, tmp_path / "dst")
+    assert (tmp_path / "dst" / "fichero" / "Info.plist").is_file()
+    assert (tmp_path / "dst" / "scripts" / "create-github-release.sh").is_file()
+    assert not (tmp_path / "dst" / "fichero" / "fichero-api-client" / ".build").exists()
+
+
 def test_create_release_dry_run_needs_no_git_checkout(tmp_path: Path) -> None:
     """The gate runs the suite from a copy of the tree with no .git: the dry run only prints, so it must still end 0."""
-    shutil.copytree(SCRIPTS_DIR, tmp_path / "scripts")
-    shutil.copytree(REPO_ROOT / "fichero", tmp_path / "fichero", ignore=shutil.ignore_patterns("*.xcassets", "*.swift"))
+    _copy_release_tree(REPO_ROOT, tmp_path)
     result = subprocess.run(
         ["bash", str(tmp_path / "scripts" / "create-github-release.sh"), "--dry-run"],
         capture_output=True, text=True, cwd=str(tmp_path), env={**os.environ, "GIT_CEILING_DIRECTORIES": str(tmp_path.parent)},
     )
     assert result.returncode == 0, f"rc={result.returncode}\nstdout: {result.stdout}\nstderr: {result.stderr}"
     assert "[DRY RUN]" in result.stdout
+    leftover = _tree_bytes(tmp_path)
+    assert leftover < 100 * 1024 * 1024, f"the dry run left {leftover} bytes in its tmp dir (#7768)"
 
 
 # ---------------------------------------------------------------------------

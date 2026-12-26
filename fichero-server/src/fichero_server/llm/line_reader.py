@@ -26,8 +26,9 @@ from PIL import Image
 from fichero_server.llm.working_lines import NO_WRITING_KEY, VISION_NOTHING_TWICE, reads_mostly_nothing
 from fichero_server.llm.line_cut import _MAX_CROP_WIDTH, _says_null, crop_line, parse_answer  # noqa: F401  (one cut, one parser: shipped to the runner)
 from fichero_server.llm.read_guard import READ_FLAG_KEY, ReadFlag, check_read, finish_reason_of, is_truncation
+from fichero_server.llm.script_guard import SCRIPT_SHARE_KEY, script_mark, script_share
 from fichero_server.llm.vision_call import ModelRefusedError
-from fichero_server.llm.reading_prompt import guide_note, source_hint
+from fichero_server.llm.reading_prompt import guide_note, page_words, source_hint
 from fichero_server.media.ocr_geometry import OCRGeometryBox, OCRGeometryLevel, OCRGeometryResult
 from fichero_server.media.upright import frame_of, open_in_frame
 
@@ -39,6 +40,9 @@ LINES_PER_CALL = 16
 #: of 120 lines is read in calls of at most this many. It keeps a call inside the providers' image limits (the page for
 #: context rides beside the crops) and its answer inside the output ceiling (`TOKENS_PER_LINE` x this + 32 is under 8,192).
 MAX_LINES_PER_CALL = 40
+#: The most pictures one prompt may carry, by model, where a model card states it (#8499); `DEFAULT_IMAGES_PER_CALL` otherwise.
+MODEL_IMAGE_LIMITS: dict[str, int] = {}
+DEFAULT_IMAGES_PER_CALL = 20
 #: Calls one page asks at once. A model this engine serves is bounded again, across every page and
 #: run, by what its memory allows (`llm.model_call_slot`, `local_inference.local_reads_at_once`:
 #: one at a time for a 3B on an 8 GB Mac, #5537); a cloud model keeps these four.
@@ -53,7 +57,7 @@ NO_ANSWER = "the model gave no answer"
 PARTIAL_READ_KEY = "partial_read"
 
 PROMPT = (
-    "Each of the {n} images is one line cut from a photographed handwritten page{language}. "
+    "Each of the {n} images is one line cut from a photographed {page}{language}. "
     "For each image, in order, write exactly what is written on it: keep the spelling, "
     "abbreviations, punctuation and capitals as written; do not correct or modernise; leave out "
     "fragments of the lines above and below that show at the edges. If an image holds no "
@@ -67,6 +71,13 @@ PAGE_CONTEXT = ("Before the {n} line images comes one more, first: the whole pag
                 "what the page is. It is for context only: do not read it, and do not count it in your answer. ")
 #: The page beside a batch is cut to this long side: enough to see the hand and the layout, cheap to send.
 PAGE_CONTEXT_SIDE = 768
+
+
+def line_check(text: str, *, script: str | None, model: str | None, apple: bool = False) -> tuple[ReadFlag | None, float | None]:
+    """One line's reading checked (#5522, #8430): its read flag, the read guard's or else the per-reading script mark,
+    and its share of letters in the page's tagged script (None when the page is untagged)."""
+    flag = (None if apple else check_read(text, line_count=1, model=model)) or script_mark(text, script, model=model)
+    return flag, script_share(text, script)
 
 
 def _letters(text: str | None) -> str:
@@ -119,10 +130,11 @@ REASK_NOTE = (" Your previous reply to these images ended in an empty answer, wh
 
 
 def prompt_for(n: int, language: str | None = None, page_context: bool = False, reask: bool = False,
-               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None) -> str:
+               fragments: str = "", script: str | None = None, direction: str | None = None, hand: str | None = None,
+               material: str | None = None) -> str:
     """The instruction for n line pictures, with the language when it is known, and the page's place when it rides."""
     hint = source_hint(language, script, direction, hand)
-    return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint)
+    return ((PAGE_CONTEXT.format(n=n) if page_context else "") + PROMPT.format(n=n, language=hint, page=page_words(material))
             + guide_note(language, script) + (REASK_NOTE.format(n=n) if reask else "") + (f" {fragments}" if fragments else ""))
 
 
@@ -154,6 +166,20 @@ def lines_per_call(config) -> int:
     return LINES_PER_CALL
 
 
+def images_per_call(model: str | None) -> int:
+    """How many pictures one prompt to `model` may carry: its card's limit, else `DEFAULT_IMAGES_PER_CALL` (#8499)."""
+    return MODEL_IMAGE_LIMITS.get(str(model or ""), DEFAULT_IMAGES_PER_CALL)
+
+
+_IMAGE_LIMIT_400 = re.compile(r"at most (\d+) image", re.IGNORECASE)
+
+
+def named_image_limit(error: BaseException) -> int | None:
+    """The image limit a provider's 400 names ("At most 30 image(s) may be provided in one prompt"), else None."""
+    found = _IMAGE_LIMIT_400.search(str(error))
+    return int(found.group(1)) if found else None
+
+
 def line_call_config(config, n: int):
     """`config` with its output ceiling cut to what n lines' ANSWER can need (`TOKENS_PER_LINE`). A model that must reason
     before it answers gets room for that on top, where every reading call gets it (`reasoning_policy.reading_config`, in
@@ -172,13 +198,14 @@ def cut_short_reading(raw: str) -> str | None:
     return None if _says_null(text) else text or None
 
 
-def request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int) -> list[list[int]]:
+def request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int,
+                   cap: int = MAX_LINES_PER_CALL) -> list[list[int]]:
     """The lines (indices into `found`) each call carries. `granularity` is how the bake-off measured the reader
     (#5722): "lines" one a call, "region" one region a call (a line names its region by `parent_box_index`), "page"
     all in one. None: `per_call` lines a call, as before; the other three are not cut to it, because the reader was
-    measured asking that way. No call carries more than `MAX_LINES_PER_CALL` lines: a longer group is split in order."""
+    measured asking that way. No call carries more than `MAX_LINES_PER_CALL` lines (`cap`, lower where the model's image limit is): a longer group is split in order."""
     groups = _request_groups(found, granularity, per_call)
-    return [g[i:i + MAX_LINES_PER_CALL] for g in groups for i in range(0, len(g), MAX_LINES_PER_CALL)]
+    return [g[i:i + cap] for g in groups for i in range(0, len(g), cap)]
 
 
 def _request_groups(found: list[OCRGeometryBox], granularity: str | None, per_call: int) -> list[list[int]]:
@@ -202,7 +229,8 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
                      apple: bool = False, granularity: str | None = None,
                      page_context: bool | None = None, page_image: Any = None,
                      fragments: str = "", working_image: str | None = None, script: str | None = None,
-                     direction: str | None = None, hand: str | None = None) -> OCRGeometryResult:
+                     direction: str | None = None, hand: str | None = None,
+                     material: str | None = None) -> OCRGeometryResult:
     """Kraken's lines (`segment_to_geometry`) with each one's text read by `config`'s vision model, or, with
     `apple`, by Apple Vision on each line's own picture (one line a call: its answer IS the reading, not a JSON
     array, and it is not checked for loops, as only a generative model loops).
@@ -246,7 +274,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
     async def ask(indices: list[int], with_page: bool = True, reask: bool = False) -> list[str | None] | None:
         rides = bool(page_uri) and with_page  # a retry of one line is a single picture: the page is not sent again
         prompt = prompt_for(len(indices), language, page_context=rides, reask=reask, fragments=fragments,
-                            script=script, direction=direction, hand=hand)
+                            script=script, direction=direction, hand=hand, material=material)
         if prompt not in prompts_used:
             prompts_used.append(prompt)  # every reading run records the prompts it sent (#8408)
         async with gate:
@@ -306,7 +334,21 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
 
     trailing: list[int] = []  # the size of each batch whose reply ended in null or an empty string and was asked once more (#6305)
 
-    async def batch(indices: list[int]) -> list[str | None]:
+    async def batch(indices: list[int], split: bool = True) -> list[str | None]:
+        """`_batch`; a provider 400 naming an image limit splits the batch to it and asks each part once more (#8499)."""
+        try:
+            return await _batch(indices)
+        except Exception as error:
+            named = named_image_limit(error)
+            size = (named or 0) - (1 if page_uri else 0)
+            if not split or size < 1 or len(indices) <= size:
+                raise
+            logger.warning("line reader %s: the provider takes at most %d images a prompt; %d lines split to %d a call",
+                           config.model, named, len(indices), size)
+            parts = await asyncio.gather(*(batch(indices[i:i + size], split=False) for i in range(0, len(indices), size)))
+            return [r for part in parts for r in part]
+
+    async def _batch(indices: list[int]) -> list[str | None]:
         answer = await ask(indices)
         if answer is not None and len(indices) > 1 and answer[-1] is None:
             # A dropped line padded at the end shifts every answer one line early at the right length, and a plain null is also
@@ -330,7 +372,9 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         return answer or [None]
 
     per_call = 1 if apple else lines_per_call(config)
-    groups = request_groups(found, None if apple else granularity, per_call)
+    # The page picture rides beside a batch's lines: it counts against the model's image limit (#8499).
+    cap = min(MAX_LINES_PER_CALL, max(1, images_per_call(config.model) - (1 if page_uri else 0)))
+    groups = request_groups(found, None if apple else granularity, per_call, cap)
     readings = [r for group in await asyncio.gather(*(batch(g) for g in groups)) for r in group]
     final_empty: set[int] = set()  # Apple Vision lines empty twice, not part of a failed page: final, with a reason
     if apple and vision_empty:
@@ -365,7 +409,7 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         texts.append(text)
         # Each line's reading is checked as it lands (#5522): one picture is one line, so a reading
         # that loops or runs far past a line's length is marked on its box.
-        flag = None if apple else check_read(text, line_count=1, model=config.model)
+        flag, share = line_check(text, script=script, model=config.model, apple=apple)
         metadata = box.metadata
         if "parent_box_index" in metadata:
             parent = moved.get(metadata["parent_box_index"])
@@ -375,6 +419,8 @@ async def read_lines(image_path: str, lines: OCRGeometryResult, config, *, langu
         if flag is not None:
             flagged.append(flag)
             metadata = {**box.metadata, READ_FLAG_KEY: flag.as_data()}
+        if share is not None:
+            metadata = {**metadata, SCRIPT_SHARE_KEY: share}
         boxes.append(box.model_copy(update={
             "text": text, "char_start": cursor, "char_end": cursor + len(text),
             "level": OCRGeometryLevel.LINE, "provider": config.provider, "model": config.model,

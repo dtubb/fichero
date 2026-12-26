@@ -230,6 +230,18 @@ Shipped as JSON under a new folder, fichero-server/src/fichero_server/resources/
   language, the funder's nine columns only.
 - The existing built-ins (`finding-documents.md`'s kinds: Sentencia, Carta, Telegrama …) stay and
   gain nothing but `order` on their fields.
+- **Record kinds of the colonial property records (DRAFT; #8364).** Four kinds ship as prototypes with their fields:
+  an auction record (lot, item, appraised value, buyer, price paid, date, notary, witnesses), an accounts entry (date,
+  payer or payee, concept, amount, currency, folio), an inventory line (item, quantity, weight or measure, condition,
+  place) and an archival description. The letter kind already ships. The kind of a folder is proposed and a person
+  accepts it; a run never assigns one. *Not built:* the four. The spec line is `source.records.shipped-record-kinds`
+  ([GAP]). *Open:* `structured-data.md` Step 2.8 lists the letter among its four and gives no archival description, so
+  the field lists here are the ones that step gives for the three kinds named above and need the owner's check.
+- **A person held in slavery is not a record kind or a status field.** A person's enslavement is an event the source
+  asserts (`kg.card.enslavement-is-an-event-the-source-asserts`), with the person in their own card. It is never a
+  value of a kind, a casta or a status field on that card, and never a category membership of a person. The status
+  and casta wording of the colonial records is NOT drafted here: no owner wording for it is in this repository yet,
+  so it waits for the owner's text.
 
 A recipe may carry prototypes (`catalogue.recipes-ship-prototypes`, `structured.schema.recipes-ship-sets`)
 and the onboarding of a project may assign one to the project node; neither is in this build order.
@@ -336,6 +348,12 @@ material) stay lists on a `select` field (`structured.schema.vocabulary-with-map
   project's setting allows it, marked as the model's and proposed until a person accepts, renames, merges, moves
   or deletes it; and branches of a published vocabulary are offered as starter trees
   (`etp.taxonomy.starter-trees-from-a-vocabulary-are-offered`).
+- **A period's seeded tree is offered, never applied (DRAFT; #8361).** The colonial property and religious tree
+  (religious house, hacienda or estate, parish, chapel; priest, brother, administrator, royal official, bidder or buyer,
+  enslaved person; body; object or lot, book or work; money amount; measure; office; devotion or image) is a starter
+  tree in the starter library above. A project takes it only by accepting it; a proposal for an entity never defaults
+  to `other`. `kg/kg-entities-and-statements.md` `kg.review.taxonomy-for-colonial-property-and-religious-records` owns
+  the test and the [GAP] line.
 - **Edits keep what rests on them.** Renaming keeps the key. Moving a category changes which fields its members
   inherit: a value of a field the new parent chain does not declare is kept on the entity and shown as "no longer
   asked", never dropped. Merging two categories repoints their members and children in one action and remembers the
@@ -498,12 +516,15 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   refused (`models/node_prototypes.py` `resolve_prototype_attributes`), the audited create, patch, delete and
   restore (`api/routes/document/classifications.py`), and a kind read with those beneath it in the table step
   (`recipes/table.py` `_kinds_under`). *Not built:* prototypes that describe an entity, the dataset query including
-  sub-kinds. *Test (to write):* test_taxonomy_is_the_prototype_tree.py.
-- `proto.taxonomy.edits-keep-what-rests-on-them` — **[GAP]** (#5365 → #NEW-5) rename keeps the key; a move to another
+  sub-kinds. *Test:* fichero-server/tests/unit/models/test_taxonomy_is_the_prototype_tree.py (the memberships, the counts and a cycle refused on read), fichero-server/tests/unit/api/test_taxonomy_actions.py (a cycle refused on a move).
+- `proto.taxonomy.edits-keep-what-rests-on-them` — **[PARTIAL]** (#5365 → #NEW-5) rename keeps the key; a move to another
   parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
   categories repoints their things and their children in one audited action with one undo and answers the old key;
-  retiring hides a category and changes no entity. *Test (to write):* test_taxonomy_edits.py.
-- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[GAP]** (#5365, #1678 → #NEW-5) membership of an
+  retiring hides a category and changes no entity. *Built:* rename, move and retire are edits of the classification value
+  through `/api/classifications` (audited, undoable; a move to a descendant is refused). *Not built:* a merge of two
+  categories as one audited action with one undo, the old key answering as the new one, and a value whose field is
+  no longer declared shown as "no longer asked". *Test (to write):* test_taxonomy_edits.py.
+- `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[PARTIAL]** (#5365, #1678 → #NEW-5) membership of an
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
   where it cannot); a proposal is labelled, is in no count and no export of accepted values, and becomes a
@@ -512,9 +533,18 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   (`structured.setup.plan-is-accepted-or-edited-before-anything-runs`) and, by the owner's ruling of 2026-12-15
   (R47), a model when nothing fits and the project's setting allows it
   (`etp.taxonomy.a-model-may-add-a-category-when-nothing-fits`: marked as the model's, shown as proposed, its
-  members counted as proposed). *Test (to write):* test_category_proposals.py
-  (a model's account is refused on writing a category to a tree where the project's setting is "never", and on
-  renaming, moving, merging or retiring one under any setting).
+  members counted as proposed). *Built:* a membership is proposed into a category that exists (a person's
+  `basis` required for a tree of people), is in no count until a person accepts it, keeps the source's word; a run's
+  or the agent's account only proposes and is refused the decision, and is refused on renaming, moving or retiring a
+  category through `classification.patch`, and refused on creating one (unconditionally; there is no R47 setting yet; the
+  starter-tree import is refused the same way). *Not built:* the labelled method (a rule mapping a source word, a
+  model's "cannot tell"), the refusal of a model on merging a category (there is no merge), the
+  project's setting for R47, and the category gate in extraction (no extraction step proposes a membership yet).
+  *Test:* fichero-server/tests/unit/models/test_category_proposals.py,
+  fichero-server/tests/unit/api/test_taxonomy_actions.py (a run's and an agent's account refused on deciding and on
+  renaming a category; `taxonomy.restore` refused outside undo; test_a_model_or_agent_never_creates_a_category and
+  test_a_model_or_agent_never_deletes_a_category), fichero-server/tests/unit/api/test_taxonomy_starter_routes.py
+  (test_a_model_or_agent_never_imports_a_starter_tree).
 - `proto.taxonomy.several-categories-fields-merged` — **[GAP]** (#5365 → #NEW-18) an entity holds a set of
   memberships, each with its state, maker, basis and citation; its card is the fields of its kind and of every
   category it is accepted in, a key declared by two of them shown once with the declaration that won named; a query
@@ -537,10 +567,13 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   from; a new project has no tree until the person accepts a proposed one, picks a starter or makes one by hand; a
   picked starter is copied into the project and is the person's from then on. *Test (to write):*
   test_starter_trees_offered.py (a new project lists no category).
-- `proto.taxonomy.browser-is-a-table-with-counts` — **[GAP]** (#5032, #1678 → #NEW-12) a Library view shows the tree
+- `proto.taxonomy.browser-is-a-table-with-counts` — **[PARTIAL]** (#5032, #1678 → #NEW-12) a Library view shows the tree
   of kinds with, per kind, the things in it and beneath it, the rows naming them and the sum of their amounts per
   unit system, each number opening to its rows; create, rename, move, merge and retire are done there.
-  *Test (to write):* TaxonomyBrowserTests.swift.
+  *Built:* the indented table with own, beneath and proposed counts (`Views/Library/Taxonomy/TaxonomyBrowserView.swift`,
+  opened from "Categories…"). *Not built:* the rows naming the things, the sums per unit system, each number opening
+  to its rows, and create, rename, move, merge and retire done in the browser.
+  *Test:* TaxonomyBrowserTests.swift.
 
 - `proto.tags.project-list-with-colours` — **[GAP]** (#7182; owner 2026-11-30) a project has a tag list
   (name, optional colour from the Finder's seven, order); a new project starts with the seven colour
@@ -643,7 +676,7 @@ step in this spec; the work is done once, there, on the resolvers of Stage 1 abo
 
 #### Step 4.4 — The taxonomy browser (structured-data.md Step 4.1) (#5365)
 - Behaviours: `proto.taxonomy.browser-is-a-table-with-counts`
-- Tests: TaxonomyBrowserTests.swift (to write)
+- Tests: TaxonomyBrowserTests.swift
 - Depends on: 4.2
 - Size: M
 
@@ -691,6 +724,11 @@ overriding it; the effective prototype and the origin of every value asserted pe
     tags such as "has a map" or "damaged" on pages, from the project's list first, and a person accepts or rejects
     each, like any other attribute a run proposes. Nothing is tagged unasked. The step is
     `processing-model.md`'s (section I, `processing.optional.propose-tags`); what a tag is stays here (`proto.tags.*`).
+
+## Decisions
+
+- 2026-12-11 manager (#7493): Step 2.1 changes what a recipe run reads, a runner contract, so it follows recipes-run; the rest of kg-entities-and-statements makes names by extraction runs and stays in tier 6; kg-entity-inspector shows the card of Step 4.1 and keeps its line. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-06-11 owner (#2081): Design session 2026-06-11: the library is ONE tree of nodes; each node has a structural kind and a prototype (class); folder, workspace and room are container prototypes; entities and aliases are node kinds; tasks, milestones and notes are prototype attributes; views (list, table, icons, map, graph, 3D) render any container; chat scopes to any container (Tinderbox-for-archives). Gaps: prototype system, alias kind, entities-as-nodes, tasks-on-any-container. (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
 
 ## Open questions for the owner
 

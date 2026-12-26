@@ -96,6 +96,9 @@ def _written_text(element: Any, kept: list | None = None, start: int = 0, marks:
     for child in element:
         if not isinstance(child.tag, str):
             pass
+        elif _tag(child) in NON_TRANSCRIPTION:
+            # An editorial note is not the page's text; the text after it is.
+            pass
         elif _tag(child) == "choice":
             written, others = _choice_sides(child)
             if written is not None:
@@ -436,6 +439,8 @@ def read_pages(data: bytes) -> list[SourcePage]:
             return
         marginal = tag == "note" and bool(element.get("place")) and (element.get("facs") or "").startswith("#")
         if (tag in NON_TRANSCRIPTION and not marginal) or not isinstance(element.tag, str):
+            # The excluded element's content is not the transcription; the text after it is.
+            _tail(element)
             return
         if tag == "pb":
             flush_line()
@@ -527,7 +532,12 @@ def read_pages(data: bytes) -> list[SourcePage]:
             _tail(element)
             return
         if tag == "w":
-            text = _norm(_written_text(element))
+            kept: list = []
+            at = len(_norm("".join(state["buffer"])).lstrip())
+            text = _norm(_written_text(element, kept, at))
+            holder = state["line"] if state["line"] is not None else state["region"]
+            if kept and holder is not None:
+                holder.foreign.setdefault("tei-choice", []).extend(kept)
             line = state["line"]
             word = add_segment("word", element, line, page)
             if text.strip():

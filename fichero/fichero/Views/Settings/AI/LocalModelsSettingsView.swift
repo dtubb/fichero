@@ -21,7 +21,7 @@ struct LocalModelsSettingsView: View {
         Form {
             if !appState.isBackendRunning {
                 Section {
-                    Label("Backend not connected", systemImage: "exclamationmark.triangle")
+                    Label("Fichero Server not connected", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                 }
             } else if store.isLoading {

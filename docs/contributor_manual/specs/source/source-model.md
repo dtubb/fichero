@@ -1038,19 +1038,35 @@ pass. Everything else is in the slices.
   ways of saying "where" (`OCRGeometryBox`'s own box, `AgentNoteSourceAnchor`, and any new
   one) are retired onto it, slice by slice; no new addressing scheme is introduced. This is a
   migration, the largest in the programme, and each slice that retires one says so. Not yet: (#8185, source model review 2026-12-19) the cited test builds an anchor that names a reading; the type exists. It does not show `OCRGeometryBox`'s own box or `AgentNoteSourceAnchor` retired, and the migration is that retirement.
-  Acceptance of the migration (#8185, source-ready edits 2026-12-20): a library holding a box addressed by
-  `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated; afterwards each is
-  addressed by a `SourceAnchor` naming the same segment and the same span, no record keeps the old address, the
-  migration run a second time changes nothing, and a reopened library answers the same. *Test (to write):*
-  `test_anchor_migration_8185.py`.
-- `source.store.authoritative-record` — **[GAP]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
+  Acceptance of the migration (#8185, source-ready edits 2026-12-20; manager ruling 2026-12-24): a library holding a
+  box addressed by `OCRGeometryBox`'s own box and an agent note addressed by `AgentNoteSourceAnchor` is migrated;
+  afterwards each is addressed by a `SourceAnchor` naming the same segment and the same span, no live record is
+  addressed by a box (the artifact's kept block stays, as history and as the source of the pass's text), the
+  migration run a second time changes nothing, and a reopened library answers the same. *Test:*
+  `fichero-server/tests/unit/api/test_anchor_migration_8185.py`.
+  **Built 2026-12-24 (#8185), the box half:** conversion is the retirement. After the open-time conversion
+  (`convert_project`) each box of a reader's result is a segment whose `SourceAnchor` holds the box's rectangle, its
+  words are a stored reading on that segment, no `legacy:` (box-addressed) segment is served, a second run finds
+  nothing to convert and a reopened library answers the same (`TestABoxIsRetiredByConversion`). **Not yet:** the
+  agent-note half (`AgentNoteSourceAnchor` onto `SourceAnchor`).
+- `source.store.authoritative-record` — **[OK]** (#8185, #4919; source model review 2026-12-19: "one store" read as two promises, kept as
   two lines) a segment's shape, kind, parent, order and readings are kept in the engine's segment records and nowhere
   else. A reader's page artifact is an input: converting the page turns its boxes into segments, and once a page is
   converted no code reads its segments from the artifact. A conversion that fails leaves the page unconverted, says
   why, and writes no part of it. Acceptance: a page whose conversion is made to fail has no segment records and its
   artifact unchanged; the same page converted has segment records and nothing reads the artifact's boxes for it.
-  *Test (to write):* `test_one_store_authoritative_record_8185.py`.
-- `source.store.one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19; split from
+  *Test:* `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py`.
+  **Built 2026-12-23:** a page whose conversion fails at its last write (the box origins) has no pass or segment
+  records, its artifact is unchanged, the run names the page and the reason, and the page reads as before from its
+  result. The segments route no longer reads a converted row's words from the artifact's boxes: they are its
+  readings, so a converted line with no reading shows no words, and changing the artifact's boxes under a converted
+  page changes nothing the route serves. Rows converted before the conversion wrote readings get their words as a
+  reading once, when the running engine opens the library (`maintenance/converted_readings.py`,
+  `record_missing_readings`, a combined row its members' words joined; marked done in `librarysettings`); the
+  conversion and that backfill build the reading with one helper (`converted_reading`). A combined segment shows the
+  merge's joined reading. The pass's own text (the result's string its char spans index into) is still read from
+  the artifact; that is not its boxes. (Ruled by the manager 2026-12-23: one source of truth.)
+- `source.store.one-resolver` — **[PARTIAL]** (#8185, #4919; source model review 2026-12-19; split from
   `source.store.read-through-one-resolver` by the source-ready edits 2026-12-20) the engine has one resolver that
   returns a page's segments: their ids, geometry, kinds, parents, order and chosen readings. A page not yet converted
   is served its provisional segments, a page whose conversion failed its provisional segments and the reason, and a
@@ -1061,7 +1077,28 @@ pass. Everything else is in the slices.
   segments route, the page export and the training set each return is matched by id, and for each id the geometry and
   the chosen reading are the same in every one of them. The training set may hold fewer records, never other values.
   The same holds for a page whose conversion was made to fail and a page whose artifact is older than its segments.
-  *Test (to write):* `test_one_resolver_engine_8185.py`.
+  *Test:* `fichero-server/tests/unit/api/test_one_resolver_engine_8185.py`.
+  **Built 2026-12-24:** on an imported page whose every line a person corrected, the segments route, the page export
+  and the training set return the same line records, matched by id, with the same geometry and chosen reading, before
+  an edit, after it and after its undo. The training set's line text was every reading under the line run together
+  (the chosen one, then the others and its words' text); it is now the line's first `TextEquiv`, the chosen reading
+  (`training/line_pairs.py`, `_line_text`). With a second pass made the working one, the route and the export read it
+  alike; after that choice is undone and the library reopened, the three agree again on the corrected pass.
+  A page whose conversion failed is served its provisional segments, and its provisional pass says why
+  (`PassRead.conversion_problem`: the reason the newest conversion run gave for the page).
+  A converted page whose lines a person corrected, reshaped and gave baselines after conversion (its artifact older
+  than its segments) is served its segment records, the edited shape and not the artifact's box, and the three agree.
+  The one resolver is `segment_resolver.page_segments(db, doc_id, pass_id)` (beside `segment_readings.py`, which is
+  at its size cap): a pass's live rows in
+  `segment_order_key` order (box order, then down and across the page), each with its readings and the one that
+  counts (`counting_by_kind`). The segments route (per pass) and `page_from_library` (so the export and the
+  training set) read through it; the route's creation-order key `_segment_row_sort_key` is deleted, and
+  `live_rows_in_order` (the app's box positions) uses `segment_order_key` too (manager ruling 2026-12-24). A pass's
+  lines drawn from the foot of the page up are listed down the page, as exported
+  (`TestOneOrderEverywhere`). The scoped list (`GET /api/segments`) and the one-segment read count a row through
+  `counting_answers`, the same `counting_by_kind`; they read rows, not a page.
+  **Not yet:** the app's evidence (a Swift test and what the person sees), which is
+  `source.store.read-through-one-resolver` (Step 7.1); the engine half is built.
 - `source.store.read-through-one-resolver` — **[GAP]** (#8185, #4919; source model review 2026-12-19) every consumer in
   the app (the Source view, the Reader and the Inspector) gets a page's segments from `source.store.one-resolver`
   and keeps no fallback of its own; the artifact fallback `segment-editor.md` describes is removed. Acceptance: on the
@@ -1096,6 +1133,11 @@ segments and giving passes, `source.chain.segments-to-any-reader` and
 Every behaviour in the set is tagged **[GAP]** and cites one of 35 grouped issues on milestone
 `source-model` (322), filed 2026-09-19: one issue for each coherent piece of work, not one for
 each behaviour. Four of them are marked BLOCKED on the maintainer.
+- `source.unit.four-answers-and-words` **[GAP]** (#8321, #8335) — the units, characters, words and audit lines of `languages-scripts-signs.md` (`source.unit.*`) hold for the segment model here: every segment carries language, script and direction with their origin and confidence, and its characters. Test (to write): test_segments_carry_the_four_answers_8321.
+- `source.reading.every-pass-on-one-line-set` **[GAP]** (#8389, #8387) — every reading pass is stored and shown line by line against one line set (the page's chosen lines), so line N of every pass is the same line on the image; clicking a line on the image or in any pane takes every pane to it. Owner report 2026-12-21: on a page with seven passes the readings did not tie back to the lines. Test (to write): test_line_level_and_page_level_pass_both_show_n_lines_and_click_syncs_panes_8389.
+- `source.reading.page-level-text-aligned-to-lines` **[PARTIAL]** (#8389, #8382) — the text of a page-level reader is aligned onto the lines when saved (the alignment that exists for word boxes, Backfill Text Geometry), with a confidence per line; a line that cannot be aligned is marked, never guessed, and nothing falls back silently. Built (slice): a count mismatch is placed by text length against line width (`align_transcript_by_extent`), each line with a confidence, an unplaced baseline marked `alignment_state=unaligned`, an unplaced text line listed. Test path: fichero-server/tests/unit/media/test_transcript_alignment.py::test_page_level_text_aligns_with_line_confidence_and_marks_the_unaligned_8389.
+- `source.reading.derived-pass-links-to-source-lines` **[GAP]** (#8389) — a derived pass (modernised, expanded, translation) keeps a link to the source lines each of its lines came from, so a translation line highlights its lines on the page. Test (to write): test_translation_line_maps_to_its_source_lines_8389.
+- `source.reading.line-set-edit-realigns` **[GAP]** (#8389) — fixing the line set (a stamp read as lines, margin fragments, a reading order that jumps) re-aligns the passes rather than orphaning them. Test (to write): test_editing_the_line_set_realigns_passes_8389.
 
 ## Build order
 
@@ -1292,7 +1334,7 @@ that day). How to read it:
   `segments-bar-and-display.md`, `segment-editor-crud.md`) keeps it for the detail inside one of these steps.
 - The open issues with no step are under "For the owner" and "To the manager" at the end of this file.
 
-### Stage 0 — Risk to data, first (question 34 of `roadmap/questions.yaml`: #5906 comes first)
+### Stage 0 — Risk to data, first (question 34 of the retired questions list: #5906 comes first)
 
 #### Step 0.1 — Copy into a project leaves its source alone (#5906)
 - Behaviours: `source.copy.source-is-read-only`, `source.copy.copy-into-project-is-not-a-copy-between-projects`
@@ -1308,13 +1350,13 @@ that day). How to read it:
 
 #### Step 0.3 — The store stays small: words packed per line (#5395)
 - Behaviours: `source.words.packed-per-line`
-- Tests: test_words_packed_per_line_5395.py (to write)
+- Tests: fichero-server/tests/unit/models/test_words_packed_per_line_5395.py
 - Lines in: `segments-and-geometry.md`
 - Size: S
 
 #### Step 0.4 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
 - Behaviours: `engine.silent.originals-access-restored-after-update`, `engine.silent.originals-reason-is-one-of-three`, `engine.silent.originals-unreachable-shows-thumbnail`, `source.export.unreadable-image-fails-only-its-page`, `engine.silent.originals-one-press-reconnect`
-- Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, test_export_service.py
+- Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, OriginalsGrantSweepTests.swift, OriginalUnreachableTests.swift, OriginalsReconnectTests.swift, LostFolderGrantTests.swift, SmallCopyBadgeTests.swift, test_export_service.py
 - Lines in: `engine-silent-failures.md`, `models-chains-and-projects.md`
 - Size: M
 
@@ -1322,13 +1364,13 @@ that day). How to read it:
 
 #### Step 1.1 — One store: the authoritative record, read through one resolver (#8185)
 - Behaviours: `source.one-store`, `source.store.authoritative-record`, `source.store.one-resolver`
-- Tests: test_one_store_authoritative_record_8185.py (to write), test_one_resolver_engine_8185.py (to write), fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
+- Tests: fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py, fichero-server/tests/unit/api/test_one_resolver_engine_8185.py, fichero-server/tests/unit/api/test_segments_route.py, fichero/Tests/Unit/general/Models/SegmentMappingTests.swift
 - Lines in: `source-model.md` (the engine's persistence and its one resolver; the app's fallback removal and the cross-surface acceptance are Step 7.1)
 - Size: S
 
 #### Step 1.2 — The anchor migration: every reading and fact anchored to its segment (#8185)
 - Behaviours: `source.builds-on-the-anchor`
-- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_anchor_migration_8185.py (to write)
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, fichero-server/tests/unit/api/test_anchor_migration_8185.py
 - Lines in: `source-model.md`
 - Depends on: 1.1
 - Size: S
@@ -1458,6 +1500,12 @@ that day). How to read it:
 - Lines in: `languages-scripts-signs.md`
 - Size: M
 
+#### Step 5.1c — Every source-model field is exposed on every surface (#8401)
+- Behaviours: `source.lang.every-source-field-is-exposed`
+- Tests: fichero-server/tests/unit/scripts/test_source_model_exposure_8401.py
+- Lines in: `languages-scripts-signs.md`
+- Size: S
+
 #### Step 5.2 — Direction: per segment, top-to-bottom, above the line, logical order stored (#5087, #5173, #5006)
 - Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
 - Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py, tests/unit/formats/test_pagexml_read.py
@@ -1500,6 +1548,18 @@ that day). How to read it:
 - Behaviours: `source.fonts.set-in-set-up-recipe-and-inspector`, `source.fonts.pane-keeps-size-only`, `source.fonts.drawn-the-same-everywhere`
 - Tests: FontChoiceSurfacesTests, ReadingFontEverywhereTests (fichero/Tests/Unit/general/Models/, to write); fichero/Tests/Unit/general/Views/Shell/PaneMenuOrderTests.swift, fichero/Tests/Unit/general/Models/TranscriptionFontWiringShapeTests.swift (changed)
 - Lines in: `languages-scripts-signs.md` ("Fonts": the app half, after Step 5.7's resolver)
+- Size: M
+
+#### Step 5.9 — Every unit answers language, script, direction and characters (#8321, #8335)
+- Behaviours: `source.unit.four-answers-and-words`
+- Tests: test_segments_carry_the_four_answers_8321.py (to write)
+- Lines in: `languages-scripts-signs.md` ("Every unit answers four questions": `source.unit.*`)
+- Size: M
+
+#### Step 5.10 — Every reading pass ties to one line set (#8389)
+- Behaviours: `source.reading.every-pass-on-one-line-set`, `source.reading.page-level-text-aligned-to-lines`, `source.reading.derived-pass-links-to-source-lines`, `source.reading.line-set-edit-realigns`
+- Tests: test_every_pass_on_one_line_set_8389.py (to write)
+- Lines in: `source-model.md`
 - Size: M
 
 ### Stage 6 — Formats (slice 11)
@@ -1717,9 +1777,15 @@ that day). How to read it:
 | `source.one-store` | fichero-server/tests/unit/api/test_segments_route.py (engine); fichero/Tests/Unit/general/Models/SegmentMappingTests.swift (app) |
 | `source.builds-on-the-anchor` | fichero-server/tests/unit/api/test_readings_across_split_and_merge.py |
 | `source.model.one-line-pass` | fichero-server/tests/unit/workflows/test_one_line_pass_read_many.py |
-| `source.store.authoritative-record` | test_one_store_authoritative_record_8185.py (to write) |
-| `source.store.one-resolver` | test_one_resolver_engine_8185.py (to write) |
+| `source.store.authoritative-record` | fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py |
+| `source.store.one-resolver` | fichero-server/tests/unit/api/test_one_resolver_engine_8185.py |
 | `source.store.read-through-one-resolver` | test_one_resolver_every_consumer_8185.py (to write) |
+
+## Decisions
+
+- 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
+- 2026-12-01 owner (#4830): The NLP draft is off until the purge UI exists. (moved from the master plan of 2026-11-28, §0.1 (Q48), #8514)
 
 ## Test matrix
 
@@ -1730,8 +1796,8 @@ The foundation's own six behaviours; the legs of every other behaviour are in it
 | `source.one-store` | `test_segments_route.py` (engine), `SegmentMappingTests.swift` (app) | not needed | A second store is a source-level fact, not a screen one. |
 | `source.builds-on-the-anchor` | `test_readings_across_split_and_merge.py` | not needed | The anchor is an engine fact; screens only draw from it. |
 | `source.model.one-line-pass` | `test_one_line_pass_read_many.py` | needed | Only a page shows that a second reader adds readings to the same lines and never a second line pass. |
-| `source.store.authoritative-record` | `test_one_store_authoritative_record_8185.py` (to write) | not needed | Where a segment is kept is an engine fact. |
-| `source.store.one-resolver` | `test_one_resolver_engine_8185.py` (to write) | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
+| `source.store.authoritative-record` | `fichero-server/tests/unit/api/test_one_store_authoritative_record_8185.py` | not needed | Where a segment is kept is an engine fact. |
+| `source.store.one-resolver` | `fichero-server/tests/unit/api/test_one_resolver_engine_8185.py` | not needed | The engine's consumers compared by segment id on a truth-eligible fixture. |
 | `source.store.read-through-one-resolver` | `test_one_resolver_every_consumer_8185.py` (to write) | needed | The Source view, the Reader and the Inspector are screens; only they show the app keeps no fallback. |
 
 ## Plain-word glossary

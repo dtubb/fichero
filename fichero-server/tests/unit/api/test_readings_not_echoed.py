@@ -44,12 +44,17 @@ def _page_with_stored_readings(db, stored: list[str]):
     db.save(pass_row)
     for row in rows:
         db.save(row)
-    lines = [r for r in rows if r.kind == "line"]
-    for row, content in zip(lines, stored):
-        db.save(ContentRepresentation(document_id=doc.id, segment_id=row.id, kind="transcription",
-                                      content=content, source_anchor=row.anchor))
     artifact.geometry_superseded_by_pass_id = pass_row.id
     db.save(artifact)
+    # Conversion records each row's words as its reading (#8185, one store); what differs from them is a correction.
+    from fichero_server.maintenance.converted_readings import record_missing_readings
+
+    record_missing_readings(db)
+    lines = [r for r in rows if r.kind == "line"]
+    for row, content, machine in zip(lines, stored, LINES):
+        if content != machine:
+            db.save(ContentRepresentation(document_id=doc.id, segment_id=row.id, kind="transcription",
+                                          content=content, source_anchor=row.anchor))
     return doc, pass_row
 
 

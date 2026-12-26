@@ -34,6 +34,12 @@ struct MissingOriginalsCountLine: View {
             if let missing = store.missing, missing.pages > 0 {
                 Text(missing.sentence).lineLimit(1).accessibilityIdentifier("library.missingOriginals")
             }
+            #if os(macOS)
+            // A stored folder grant that no longer resolves is named until reconnected or removed (#6307).
+            ForEach(FolderAccessManager.shared.lostFolders, id: \.self) { path in
+                Text(FolderAccessManager.lostSentence(path)).lineLimit(1).accessibilityIdentifier("library.lostFolderGrant")
+            }
+            #endif
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -124,6 +130,8 @@ struct LocateOriginalsPresenter: ViewModifier {
     let actionsService: ActionsService?
     let folderId: String?
     @Environment(WindowSteps.self) private var steps: WindowSteps?
+    /// The lost folder grant the at-open alert asks about (#6307), or nil.
+    @State private var askingLost: String?
 
     func body(content: Content) -> some View {
         content
@@ -140,13 +148,27 @@ struct LocateOriginalsPresenter: ViewModifier {
             } message: {
                 Text(store?.projectMissing?.sentence ?? "")
             }
+            .alert(
+                "Access to a folder was lost",
+                isPresented: Binding(get: { askingLost != nil }, set: { if !$0 { askingLost = nil } }),
+                presenting: askingLost
+            ) { path in
+                #if os(macOS)
+                Button("Reconnect…") { FolderAccessManager.shared.reconnectLostFolder(path) }
+                Button("Remove", role: .destructive) { FolderAccessManager.shared.forgetLostFolder(path) }
+                #endif
+                Button("Not Now", role: .cancel) {}
+            } message: { path in
+                Text(FolderAccessManager.lostSentence(path))
+            }
             .focusedSceneValue(\.originals, store)
             // At open, the folder this project's originals were last relinked to, with no panel (#5535).
             .task {
                 guard let store, let actionsService else { return }
                 await store.loadMissing()
                 await store.relinkFromRememberedRoot(actionsService: actionsService, steps: steps)
-                store.offerOnce()
+                // One alert at a time: the lost grant is asked about when Locate… was not offered.
+                if !store.offerOnce() { askingLost = FolderAccessManager.shared.lostFolders.first }
             }
             .sheet(isPresented: Binding(get: { store?.isChoosing ?? false }, set: { store?.isChoosing = $0 })) {
                 if let store, let actionsService {

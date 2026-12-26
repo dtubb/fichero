@@ -4,7 +4,7 @@
 > Manual: TBD — a section, "Publishing an archive for the public", explaining what goes on the site,
 > what is withheld and why, how people search it, and how it is updated as the work goes on.
 >
-> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 7 of the spec plan, `../../roadmap/master-plan-2026-11-28.md` section 16.
+> Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 7 of the spec plan, the retired master plan of 2026-11-28 section 16.
 > Builds on the Eleventy static-site export (`exporter.md`, `export.eleventy-site-is-buildable-and-portable`
 > [OK]), IIIF published folders (`../source/iiif.md`), the gazetteer and name list
 > (`../kg/project-gazetteer-and-names.md`), cataloguing (`../source/cataloguing.md`), and rights
@@ -72,6 +72,10 @@ person to review, never published directly.
 To be filled at approval. Fixtures: a slice of the archive's library with known living and dead
 people, restricted documents, and name variants; the built site checked for absent material and
 for search by every variant.
+
+## Decisions
+
+- 2026-10-03 owner (#5381): Spec to write 7: a public, searchable archive site from a regional archive for family history (names, places, dates, page images by IIIF), built by the publishing stage, with rights and consent respected (source/rights-and-access.md). (moved from the master plan of 2026-11-28, §16, #8514)
 
 ## Open questions
 

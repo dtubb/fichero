@@ -319,7 +319,7 @@ Language and script
   `::TestScriptIsItsOwnFact::test_it_falls_back_and_says_which_rung_answered`. The project rung is
   pinned separately at
   `tests/unit/models/test_project_declared_scripts.py` because it is the only rung that can REFUSE
-  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial.
+  a value rather than supply one. Not yet: (#8185, source model review 2026-12-19) the resolver's rungs are tested; inheritance "at any level" is not adopted by every consumer (`source.lang.cascade-walks-the-parent-segments` lists the ones missing), so the resolver is right and the behaviour is partial. Built (#8321): the project rung is the weakest value for script and direction: a project script that differs from the script of the text's letters yields to the text (`source=detected`, `ltr` for Latin), and a stated reading, segment, document or source value is unchanged. Not built: the project's language still beats a Latin text in `resolve_language`, and import does not yet write the file's stated language, script and direction onto the document. *Test:* `tests/unit/llm/test_project_default_yields_to_the_text_8321.py`.
 - `source.lang.says-where-from` — **[OK]** (→ #4938) a shown value says which level it came from
   (`LanguageResolution.level`, the same `LEVEL_*` constants `language_meta` stores). Tested by
   `tests/unit/llm/test_language_cascade_levels.py::TestTheLevelIsTheRungTheAnswerCameFrom::test_a_fallback_reports_the_rung_it_came_from_not_the_one_that_asked`.
@@ -333,6 +333,7 @@ Language and script
 - `source.lang.one-chooser-everywhere` — **[GAP]** (#8401, with #8352 and #8392; owner 2026-12-21: "all points where we choose language and script should use the same code path, and the Indigenous Glottolog thing, the script chooser etc., like in the recipe designer") every place that asks for a language or a script uses ONE chooser component: the recipe designer's (ISO 639-3 joined with Glottolog, so Indigenous languages and dialects are found, BCP 47 tags accepted; scripts by ISO 15924 with a sample of each; direction taken from the script, with an override). The places: the page and folder Inspector, the import sheet, the Read… sheet (#8392), the recipe designer, evaluation, an entity's or a claim's language, and export. The older pickers (`DocumentLanguagePicker`, the Read… sheet's own list and any other) are deleted, not kept beside it. *Acceptance:* a lint test lists every SwiftUI view that offers a language or script choice and fails for any that does not use the shared chooser; the chooser shows a Glottolog dialect, an ISO 639-3 code, a BCP 47 tag and a script sample from one fixture. *Test (to write):* `LanguageScriptChooserUsageTests` (Swift, a source lint) and `LanguageScriptChooserTests` (Swift, the pure rule for its rows).
 - `source.lang.one-route-resolves-and-puts` — **[GAP]** (#8401, #8352; owner 2026-12-21) the chooser calls one engine route pair (`/api/source-settings` resolve and put, which exist for the command line's `source-settings put`) at page, folder and library level; a value put on a folder is inherited by every page below it that states none (`source.lang.cascade`), and the Inspector of a page shows it as inherited with its level (`regions.reading.inherited-is-shown-as-inherited`). The chooser has no other write path and no per-door copy of the rules. *Acceptance:* put `kaw`, `Bali`, `ltr` on a folder through the route the chooser uses: a page below resolves all three from the folder and says "folder"; put on the page, the page's own value wins and its sibling still inherits. *Test (to write):* `test_source_settings_put_inherits_8401.py` (engine, unit, api).
 - `source.lang.a-persons-value-beats-detection` — **[GAP]** (#8401, #8352; owner 2026-12-21) a language or script a person set, at the page or any folder above it, wins over a value detected from a machine reading, and a detection never overwrites it nor is stored as the page's own fact: a Balinese page in a folder set to `kaw` and `Bali` never resolves to Latin "from the letters of its text". A detected value shows as a suggestion with its source, to accept or ignore, and is used only where nothing above states the fact. *Acceptance:* a page whose reading is Latin letters, in a folder set to `Bali`, resolves `Bali` with level "folder"; with nothing set it resolves the detected script marked "detected" and the Inspector offers it as a suggestion. *Test (to write):* `test_a_persons_value_beats_detection_8401.py` (engine, unit, llm).
+- `source.lang.every-source-field-is-exposed` — **[OK]** (#8401; owner 2026-12-21) every source-model field (language, script, direction, line progression, encoding (read only), hands, declared scripts and signs, regions, reading order, passes, provenance) is readable, and settable where the model allows, through HTTP, the command line, MCP and AppleScript. The command-line and MCP commands are generated from the same OpenAPI routes and AppleScript has one verb per action, so one table (`docs/contributor_manual/source-model-exposure.md`, generated) names each field's read route and set route and action. *Acceptance:* every row's routes are in the OpenAPI file, the generated CLI and the generated MCP tools, and every named action has its AppleScript verb; a field that is not settable says why. Built: `scripts/check_source_model_exposure.py`. Tested by `fichero-server/tests/unit/scripts/test_source_model_exposure_8401.py`.
 - `source.lang.reading-overrides` — **[OK]** (→ #4938) a reading's own language and script win for
   that reading — a transliterated reading of a Latin-script line is in Arabic script and the line is
   not. Tested by
@@ -397,7 +398,7 @@ Direction
   `ttb-lr`. No composer orders by a direction of its own (today the line composer in `segment_readings.py` reorders the words of an `rtl` line only). Acceptance:
   an Arabic line, a Japanese page of right-to-left columns and a Mongolian page of left-to-right columns, each with
   its words stored out of order, compose in reading order. *Test (to write):*
-  `test_order_follows_the_resolved_direction_8185.py`.
+  `test_order_follows_the_resolved_direction_8185.py`. **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `source.dir.ttb-lr` — **[PARTIAL]** (#5173) the direction vocabulary has `ttb-lr` beside `ttb`: `ttb`
   is vertical with columns advancing right to left (Chinese, Japanese, Korean; `vertical-rl`), and
   `ttb-lr` is vertical with columns advancing left to right (Mongolian, Manchu, Phags-pa;
@@ -447,7 +448,10 @@ Signs
   surface to declare one from; that waits for its wireframes.
 - `source.sign.list-authority` — **[PARTIAL]** (#4939) a sign can be identified by an authority and a number in its
   list, with no code point (`fichero-server/tests/unit/api/test_declared_signs.py::TestDeclaringASign::test_a_sign_known_only_by_its_list_number_needs_no_code_point`).
-  **Not built:** search by catalogue number.
+  **Built 2026-12-21, engine side:** `GET /api/signs` takes `authority` and `number` and answers the signs one of whose
+  list references matches both, the authority's name whatever its case and the number whole
+  (`::TestTheSignListAndItsInstances::test_the_sign_list_is_searched_by_authority_and_catalogue_number`).
+  **Not built:** a surface in the app to look a sign up by its catalogue number.
 - `source.sign.project-list` — **[PARTIAL]** (#4939) declared signs live in a project's sign list, which can be
   exported and shared. `GET /api/signs` returns the list as the record itself
   (`fichero-server/tests/unit/api/test_declared_signs.py::TestTheSignListAndItsInstances::test_the_project_sign_list_is_the_exportable_record`). One live sign per
@@ -597,14 +601,52 @@ Comparison
 - `source.compare.side-by-side` — **[GAP]** (#4939) two sources can be shown side by side with matching
   characters or signs aligned.
 
+### Language, script and direction are set once and guessed (owner 2026-12-21, #8321, #8350; DRAFT)
+
+- `source.settings.set-once-inherit` **[GAP]** (#8321) — language, script and direction are never set per item by hand: the person sets them once on a folder or the project and every item below inherits; the Info pane says where each value came from (the file, a folder by name, the project, or a guess). Test (to write): test_settings_inherit_and_say_where_8321.
+- `source.settings.guess-and-say-so` **[GAP]** (#8321) — Fichero guesses what is missing: script and direction from the image (a cheap script-ID pass at import or on first view), language from the text once a reading exists. A guess is a suggestion the person accepts once for the whole folder, never applied silently. Test (to write): test_guess_is_a_suggestion_accepted_per_folder_8321.
+- `source.settings.guess-never-overrides` **[GAP]** (#8321) — a guess never replaces a value the file, the folder or the person stated. The script-derived direction can be wrong for a script whose pages run another way (#8339); the person's value wins. Test (to write): test_guess_never_overrides_stated_value_8321.
+- `source.settings.original-location-shown` **[GAP]** (#8321) — Source Folder and Source Path show the original location the person chose, or nothing; never the temporary copy path of a drag-in. Test (to write): test_info_pane_never_shows_a_temporary_import_path_8321.
+- `source.settings.picker-one-search-field` **[GAP]** (#8350) — the Language control is one single-line, full-width search field: as the person types it lists the languages already used in this project and this folder first, then the full list (ISO 639-3 and Glottolog, found by English name, own name from CLDR, or code). Choosing sets the value at once: no Set button, no colour well or other stray control. Test (to write): test_language_picker_lists_used_languages_first_and_finds_glottolog_8350, and a snapshot of the Language group at the Inspector's narrowest width.
+- `source.settings.picker-script-direction` **[GAP]** (#8350) — Script (ISO 15924, scripts already used first) and Direction use the same picker. Test (to write): test_script_and_direction_use_the_same_picker_8350.
+- `source.settings.picker-scope` **[GAP]** (#8350) — the picker writes to the item, or to the folder or project when the person chooses "for the whole folder" (the #8321 line above). Test (to write): test_picker_writes_to_the_chosen_scope_8350.
+- `source.settings.picker-inherit-first` **[GAP]** (#8350) — the picker's first choice is Inherit, worded with what it would inherit and from where ("Inherit (from folder Yi: Yi)", "from project: Spanish", "not set above"); choosing it clears the item's own value. Same for Script and Direction. Test (to write): test_inherit_choice_names_source_and_clears_own_value_8350.
+
+### Every unit answers four questions (owner 2026-12-21, #8335, #8321; DRAFT)
+
+The owner's ruling: if bugs are found for Yi they will be found for every script, so the source model must carry language, script, characters and words properly for any document. The sign lines above (`source.sign.*`) are the inventory this section relies on; it does not copy them.
+
+- `source.unit.four-answers` **[GAP]** (#8321, #8335) — every unit of text (page, region, line, word, sign) answers four questions, each with where the answer came from (file, folder, project, person, guess) and how sure: language (ISO 639-3, or Glottolog), script (ISO 15924), direction (inline direction and line or column progression, including vertical text with columns right to left or left to right), and its characters. Test (to write): test_every_unit_answers_four_questions_with_source_and_confidence_8321.
+- `source.unit.character-kinds` **[GAP]** (#8335) — every character is exactly one of: a Unicode code point (stored NFC); a sign with no code point (an image, a private id, a description and an optional mapping to an encoded form); a variant of an encoded character. Display, search and export keep all three. Test (to write): test_character_kinds_survive_display_search_export_8335.
+- `source.unit.inventory-per-script` **[GAP]** (#8335) — the project keeps a character and sign inventory per script with counts, built from the readings. Test (to write): test_inventory_per_script_counts_8335.
+- `source.unit.words-by-script-rule` **[GAP]** (#8335) — a word is found by the script's rule, not by spaces alone: spaceless scripts (Han, Japanese, Thai, Lao, Burmese, Khmer, Balinese, Javanese, Yi), the Tibetan tsheg, the Ethiopic wordspace, Syriac and Arabic joining, Mongolian vertical text, and abbreviations and MUFI characters in Latin. The rule is data per script, never code per language. Test (to write): test_word_rules_are_data_per_script_8335.
+- `source.unit.corpus-audit` **[GAP]** (#8335, #8321) — the corpus harness audits every test-corpus set after import and after each reading: units missing language, script or direction; characters outside the expected inventory; signs with no code point; word counts against the set's ground truth; non-NFC text. Results go to a report per set, and gaps become issues. Test (to write): test_harness_audits_units_per_set_8335.
+- `source.unit.named-acceptance-sets` **[GAP]** (#8335) — the acceptance sets are Yi (unencoded classical signs), Mongolian (vertical, columns left to right), Japanese (vertical, right to left), Tibetan (tsheg), Ethiopic, Balinese and Latin with abbreviations; each passes the audit above. Test (to write): test_named_acceptance_sets_pass_the_audit_8335.
+
+### Fichero sets language, script and direction itself, at import (owner 2026-12-21, #8355; DRAFT)
+
+Today a manager script wrote each test set's language, script and direction onto its folder, and the app did nothing on its own even where the source states them. The app takes them from what the source already says, at import, through the one import the app uses (`iiif.md` for manifests), never by hand through the CLI. Each value is kept with its source (manifest, file, folder file, guessed, person), shown in the app and editable with the picker (`source.settings.picker-one-search-field`).
+
+- `source.import.settings-from-iiif-manifest` **[GAP]** (#8355) — a IIIF manifest's `metadata` Language and Scripts (for example "Old Javanese", "Balinese"), its `viewingDirection`, and its `rights` and `requiredStatement` become the item's or folder's language (ISO 639-3 and Glottocode, matched by name), script (ISO 15924), direction and licence, with source "manifest". Test (to write): test_iiif_manifest_sets_language_script_direction_licence_8355.
+- `source.import.settings-from-text-formats` **[GAP]** (#8355, #8321, #8339) — PAGE, ALTO, TEI and hOCR state language and direction (`primaryLanguage`, `LANG` with three-letter codes, `xml:lang`, `readingDirection`, `textLineOrder`); import takes them instead of dropping or ignoring them, with source "file". Test (to write): test_alto_lang_urd_sets_urdu_8355.
+- `source.import.settings-from-folder-file` **[GAP]** (#8355, #8327) — a folder's metadata file (`set.yaml` beside the files, as the test corpus has) gives its languages, scripts, direction, material, period, licence and use as folder settings on import of that folder, with source "folder file". Test (to write): test_set_yaml_sets_folder_settings_8355.
+- `source.import.unstated-is-a-suggestion` **[GAP]** (#8355, #8321) — what nothing states is guessed (script and direction from the image, language from the text) and offered for the person to accept for the whole folder; it is never a silent value, and never replaces a stated one. Test (to write): test_nothing_stated_gives_a_suggestion_not_a_value_8355.
+- `source.import.settings-shown-with-source` **[GAP]** (#8355) — every imported value shows its source in the Info pane and can be changed with the picker. Test (to write): test_imported_settings_show_their_source_8355.
+
 ## Test matrix
 
 To be filled at approval.
+
+## Decisions
+
+- 2026-12-01 owner (#1798): Bilingual text is kept, and tagged. (moved from the master plan of 2026-11-28, §0.1 (Q47), #8514)
 
 ## Open questions
 
 Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 `source-model.md`.
+- Step 3.5 (the library's languages, one setting resolved page, then project, then library) is after question 1, still unanswered. (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)
+- Step 0.4 (replace the fixtures that look private or copyrighted) is after question 2, still unanswered. (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)
 
 ## Rulings
 

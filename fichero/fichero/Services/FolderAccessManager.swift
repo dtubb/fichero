@@ -42,6 +42,8 @@ class FolderAccessManager {
     /// Observed, so the UI can say the folder is unreadable at the moment we learn it,
     /// instead of letting it resurface later as an inscrutable DuckDB permission error.
     private(set) var engineAccessFailure: String?
+    /// Stored folders whose bookmark no longer resolves (#6307): kept and named until reconnected or removed.
+    var lostFolders: [String] = []
 
     private init() {
         restoreBookmarks()
@@ -505,6 +507,63 @@ class FolderAccessManager {
     }
 }
 
+// MARK: - The originals' folders
+
+@MainActor extension FolderAccessManager {
+    /// The folders a project's originals are in are granted again after any restart (#6307): the post-ready sweep
+    /// sends only a library's grants, so a linked project's originals outside every library read as missing. Each
+    /// stored bookmark that is one of `folders` or holds one is handed to the running engine; returns how many the
+    /// engine took.
+    func regrantStoredFolders(holding folders: [String]) async -> Int {
+        let stored = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        return await regrant(stored: stored, holding: folders)
+    }
+
+    /// `regrantStoredFolders` over the given stored bookmarks (path: bookmark).
+    func regrant(stored: [String: Data], holding folders: [String]) async -> Int {
+        var granted = 0
+        for (path, bookmark) in stored where Self.grantCoversALibrary(path, libraryPaths: folders) {
+            // A refusal is logged and surfaced by grantEngineAccess; the others are still sent.
+            if (try? await grantEngineAccess(path: path, bookmark: bookmark)) != nil { granted += 1 }
+        }
+        logger.info("Originals grant sweep: \(granted) stored folder(s) granted for \(folders.count) missing folder(s)")
+        return granted
+    }
+}
+
+// MARK: - Lost folder grants
+
+@MainActor extension FolderAccessManager {
+    /// The person removes a lost folder grant (#6307): its stored bookmark goes, and it is no longer named.
+    func forgetLostFolder(_ path: String) {
+        var stored = UserDefaults.standard.dictionary(forKey: bookmarksKey) as? [String: Data] ?? [:]
+        stored[path] = nil
+        UserDefaults.standard.set(stored, forKey: bookmarksKey)
+        lostFolders.removeAll { $0 == path }
+        logger.info("Lost folder grant removed by the person: \(path, privacy: .public)")
+    }
+
+    /// The words that name a lost folder grant until it is reconnected or removed (#6307).
+    nonisolated static func lostSentence(_ path: String) -> String {
+        String(
+            localized: "Access to \u{201C}\(path)\u{201D} was lost.",
+            comment: "A stored folder grant no longer resolves; the argument is the folder's path."
+        )
+    }
+
+    /// Reconnect…: the folder picker at the lost folder; the grant it makes reaches the running engine.
+    func reconnectLostFolder(_ path: String) {
+        requestFolderAccess(request: LibraryAccessGrant.Request(sourceFolder: URL(fileURLWithPath: path))) { granted in
+            if granted { self.reconnected(path) }
+        }
+    }
+
+    /// A lost folder granted again is no longer named.
+    func reconnected(_ path: String) {
+        lostFolders.removeAll { $0 == path }
+    }
+}
+
 // MARK: - Restoring and clearing bookmarks
 
 @MainActor extension FolderAccessManager {
@@ -537,6 +596,7 @@ class FolderAccessManager {
             }
         )
         accessedFolders.append(contentsOf: result.folders)
+        lostFolders = result.lost
         grantRoots.append(contentsOf: result.folders.map { Self.resolvedPath($0.path) })
         if result.bookmarks != stored {
             UserDefaults.standard.set(result.bookmarks, forKey: bookmarksKey)
@@ -593,6 +653,14 @@ class FolderAccessManager {
     func grantAccessForImport(_ url: URL) async throws {
         // iOS: importing through document picker already grants access.
     }
+
+    func regrantStoredFolders(holding folders: [String]) async -> Int { 0 }
+
+    var lostFolders: [String] { [] }
+
+    func forgetLostFolder(_ path: String) {}
+
+    nonisolated static func lostSentence(_ path: String) -> String { path }
 
     func clearAllAccess() {
         accessedFolders.removeAll()

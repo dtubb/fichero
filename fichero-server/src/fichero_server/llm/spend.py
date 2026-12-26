@@ -528,6 +528,17 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
                 _book(library, spent, assumed_price=unpriced and estimated, provider=getattr(config, "provider", None))
 
 
+def given_model_pairs(model: str | None, workflows: list) -> list[tuple[str, str]]:
+    """The cloud model a Start's `--model provider/model` names, when the plan has steps: every step runs it, so it is
+    one of the plan's cloud models (#8464). A free provider (on this Mac) is no cloud model."""
+    from fichero_server.llm.usage import provider_is_free
+
+    provider, _, name = (model or "").partition("/")
+    if not model or not workflows or provider_is_free(provider, None):
+        return []
+    return [(provider, name)]
+
+
 def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tuple[str, str]] | None = None,
               pages: int = 0) -> dict:
     """Start's plan: the monthly cap and the project's total cap, what is booked against each, what each leaves, and the
@@ -543,6 +554,10 @@ def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tu
     project_remaining = None if project_cap is None else max(0.0, project_cap - total)
     day_cap, today = daily_cap_usd(library), daily_booked_usd(library)
     day_remaining = None if day_cap is None else max(0.0, day_cap - today)
+    if any(provider == "huggingface" for provider, _ in cloud_models or []):
+        from fichero_server.llm import hf_listing_prices
+
+        hf_listing_prices.refresh()  # the listing's prices are read before the plan says which models are unpriced (#8464)
     accepted = accepted_models(library)
     to_accept = sorted({model_key(provider, model) for provider, model in cloud_models or []
                         if not has_listed_price(provider, model) and model_key(provider, model) not in accepted})

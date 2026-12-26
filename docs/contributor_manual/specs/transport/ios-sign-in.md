@@ -213,6 +213,10 @@ is no lockout.
 A method's credential is never a session: it mints one. No method sends a password where a key will do, and no method ever
 puts a secret in a file a sync service copies (`sharing.synced-project-names-its-host`).
 
+## Decisions
+
+- undated: Decision with no spec home or a partial one: A synced enrolment secret mints per-device tokens; per-device revocation survives; invitations weighed against a co-present QR code (deleted 2026-07-14 keychain and share-sheet design, 3dbab6748b). Partly in the spec. After 1.0. (moved from the master plan of 2026-11-28, §15.1 row 2, #8514)
+
 ## Open questions for the owner
 
 *Ruled by the owner 2026-11-12 (questions 1 and 2):* the DMG builds get the shared keychain group too, so method 1 is not limited to TestFlight and App Store builds; passkeys use `tubb.ca` as the relying-party id, provided it asks nothing of the owner: the app's `webcredentials` entry is added to tubb.ca's apple-app-site-association (today it carries only `applinks`) by the site deploy. Question 5 (rotation) was left to the manager: the enrollment secret rotates every 30 days, renewed silently by the device while it is signed in, so nobody is asked anything. Question 3 the owner left open; the manager's default until the owner rules: the Mac must be unlocked to approve (the Allow sheet waits for unlock; nothing shows on the lock screen), since approving is a decision made at the Mac. Question 4 ruled by the owner: approve-on-Mac is for the owner's own devices only; other people sign in with their own accounts (username and password, later a passkey), never by an Allow sheet.

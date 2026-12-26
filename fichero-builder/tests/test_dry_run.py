@@ -1,6 +1,7 @@
 """dev-workflows.rollout.dry-run: the loop runs against fakes; a cap parks and stops the worker, a gone worker ends with a cost row."""
 from __future__ import annotations
 
+import time
 import json
 import os
 import sys
@@ -493,6 +494,7 @@ def test_three_live_sessions_near_the_cap_keep_a_fourth_from_starting(root):
     assert run.run(root, root / "wt", root / "b.txt", name="d", procs=fake.procs, out=lambda s: None) == "parked"
     assert not hasattr(fake, "started")
     assert [e["what"] for e in journal.read()] == ["park: today's spend 5.10 USD reached the cap 5.00 before the start"]
+    assert [e["reason"] for e in journal.read()] == ["day-cap"] and journal.read()[0]["resume_at"] > time.time(), "the park row names its reason and earliest resume"
 
 
 def test_a_tick_parks_when_the_others_live_cost_and_its_own_reach_the_cap_and_the_own_file_goes_at_the_end(root):
@@ -508,7 +510,7 @@ def test_a_tick_parks_when_the_others_live_cost_and_its_own_reach_the_cap_and_th
     fake = Watch([HEALTHY, {**HEALTHY, "cost_usd": 1.0}, {**HEALTHY, "cost_usd": 2.5}])
     assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "parked"
     assert seen[1:3] == [0.015, 1.0], "each tick writes the run's running cost"
-    assert any(e.get("what") == "park: today's spend 5.50 USD reached the cap 5.00" for e in journal.read())
+    assert any(e.get("what") == "park: today's spend 5.50 USD reached the cap 5.00" and e.get("reason") == "day-cap" and e.get("resume_at") for e in journal.read())
     assert not (journal.STATE / "live" / "w.json").exists() and (journal.STATE / "live" / "a.json").exists()
 
 
@@ -1043,3 +1045,18 @@ def test_a_step_whose_first_generation_committed_before_its_handoff_keeps_that_g
     run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None, feed=feed, model="sonnet")
     (row,) = [r for r in journal.read() if r["event"] == "step"]
     assert row["tokens_first"] == 900, "the first generation committed at 900 tokens: the successor's count must not replace it"
+
+
+def test_a_writer_that_commits_and_then_polls_gets_one_nudge_and_then_one_check_of_the_head(root):
+    """#8484: time since the last commit is tracked apart from log activity: a polling writer is not idle, yet its head is stale."""
+    polling = [{**HEALTHY, "turns": 2 + i} for i in range(60)]
+    told, steps, _ = _ended_run(root, [HEALTHY, {**HEALTHY, "moved": True}, *polling], heads=("aaaa111", "bbbb222"))
+    assert len(told) == 1 and "bbbb222"[:7] in told[0] and "DONE" in told[0], "one nudge, naming the head"
+    assert len(steps) == 1 and steps[0]["moved"] is True and steps[0]["sha"].startswith("bbbb222"), "then the head is checked as it stands, once"
+
+
+def test_a_writer_whose_edits_keep_growing_after_its_first_commit_is_never_declared_done(root):
+    """#8484: no new commit but new Edit calls is work, not polling: no nudge, no forced check."""
+    working = [{**HEALTHY, "turns": 2 + i, "tool_calls": {"Edit": i + 1}} for i in range(40)]
+    told, steps, _ = _ended_run(root, [HEALTHY, {**HEALTHY, "moved": True}, *working], heads=("aaaa111", "bbbb222"))
+    assert told == [] and steps == [], "a working writer gets no stall nudge and its step is not ended"

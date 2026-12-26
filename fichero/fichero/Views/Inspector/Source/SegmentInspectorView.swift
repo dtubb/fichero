@@ -393,6 +393,7 @@ extension SegmentInspectorView {
     private func crumb(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .buttonStyle(.borderless)
+            .fixedSize()  // a narrow Inspector must not wrap a crumb one letter per line (#8320)
             .font(selected ? .caption.weight(.semibold) : .caption)
             .foregroundStyle(selected ? .primary : .secondary)
     }

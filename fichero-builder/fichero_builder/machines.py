@@ -313,3 +313,24 @@ def pytest_row(run: Callable) -> Callable:
 
 
 IDLE_PER_CORE = 0.25  # local.runners.spread-by-load: a runner under this load per core is idle: the given order stands among the idle
+
+
+FIT_WAIT_S, FIT_POLL_S = 1800.0, 30.0  # #8487: how long a train rung that every runner refuses waits for one to fit, and how often it looks
+_sleep = time.sleep
+
+
+def wait_fit(cfg, names: tuple) -> tuple[str, str]:
+    """#8487: (the first of `names` fit for a heavy run, "") once one is, re-reading the runner rows every FIT_POLL_S; ("", why each
+    was refused) once FIT_WAIT_S or the train's deadline (check_tool.TRAIN_LIMIT.at) would pass. For a train rung no runner was even
+    tried for: 7 of 23 lost app trains on 12-22/12-23 ended `no check runner answered` seconds in, the only live Mac loaded by the
+    train's own Swift run."""
+    from . import check_tool
+    end = min(time.time() + FIT_WAIT_S, getattr(check_tool.TRAIN_LIMIT, "at", None) or float("inf"))
+    while True:
+        rows, fresh, now = check_tool.runner_rows(), check_tool._runner_rows(), time.time()
+        why = {x: check_tool.refusal(cfg, x, rows, now, need_row=False) or (check_tool.runner_unfit(fresh[x], cfg, now) if x in fresh else "") for x in names}
+        if fit := next((x for x, w in why.items() if not w), ""):
+            return fit, ""
+        if time.time() + FIT_POLL_S > end:
+            return "", "; ".join(f"{x}: {w}" for x, w in why.items())
+        _sleep(FIT_POLL_S)

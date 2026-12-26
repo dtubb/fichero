@@ -312,9 +312,10 @@ def _store(db: Any, doc: Any, text: str, now: Any, standing: str | None = None) 
         old_text = doc.page_content or ""
         if text != old_text:
             # Highlights quote the old text by offset; re-find them in the new one (#5077).
-            from fichero_server.actions.highlight_reanchor import reanchor_highlights
+            from fichero_server.actions.highlight_reanchor import reanchor_claims, reanchor_highlights
 
             reanchor_highlights(db, doc.id, old_text, text)
+            reanchor_claims(db, doc.id, old_text, text)  # statements too (etp.statement.anchor-names-its-revision)
         doc.page_content = text
         doc.updated_at = now
         from fichero_server.maintenance.page_text_repair import clear_needs_rereading

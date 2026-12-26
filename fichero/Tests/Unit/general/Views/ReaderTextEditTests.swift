@@ -37,8 +37,8 @@ struct ReaderTextEditTests {
 
     @Test("a JavaScript offset past an emoji is the engine's code-point offset")
     func utf16ToCodePoints() {
-        #expect(ReaderTextEdit.codePointOffset(4, in: "a😀bc") == 3)   // a, 😀 (two UTF-16 units), b
-        #expect(ReaderTextEdit.codePointOffset(2, in: "ܐܒܓܕ") == 2)    // Syriac: one unit each
+        #expect(CodePointOffset.of(utf16: 4, in: "a😀bc") == 3)   // a, 😀 (two UTF-16 units), b
+        #expect(CodePointOffset.of(utf16: 2, in: "ܐܒܓܕ") == 2)    // Syriac: one unit each
     }
 
     @Test("Return mid-line: segment.split at the code-point offset in the SHOWN text, the version, no geometry")

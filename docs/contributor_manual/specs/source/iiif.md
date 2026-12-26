@@ -664,7 +664,7 @@ Seeing a remote page:
   the fetched size to the canvas on landing; pinned by
   `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` and
   `fichero-server/tests/unit/remote_read/test_reading_at_scale.py`. Not built: pinned for
-  segments drawn in the app on a remote page.*
+  segments drawn in the app on a remote page. Same file (#8391): a file Pillow cannot identify is skipped as not an image while a real read error shows.*
 
 Steps on a remote page:
 - `iiif.run.local-step-fetches-its-size` — **[PARTIAL]** (#5671) a step run on this Mac fetches only the remote pages it
@@ -717,7 +717,7 @@ Out:
   and claims go as separate, labelled annotation pages. *Built: a canvas names an annotation page
   of its working pass's lines (`GET /api/iiif/iiif/lines/{id}`), read through the one page
   exporter; pinned by `fichero-server/tests/unit/api/test_iiif_segments_as_annotations.py`. Not
-  built: other readings, notes and claims as their own labelled pages.*
+  built: other readings, notes and claims as their own labelled pages.* **Not built 2026-12-24 (#8185):** `test_iiif_segments_as_annotations.py`'s page records its lines' words as readings the way conversion does (one store: the export reads readings, never the artifact's box); this behaviour is unchanged.
 - `iiif.export.ids-are-absolute-and-resolve` — **[OK]** (#5326, #6806) every `id` in an exported manifest, canvas,
   annotation page and annotation is an absolute HTTP(S) URI, as Presentation 3.0 requires, and
   the manifest's own `id` is the address it is served at. Today every id is a bare path
@@ -1172,6 +1172,10 @@ that changes how Fichero asks.
   send any device the Mac's fetched copy of a remote page; Open question 6 asks the owner to
   rule again. (4) was not done first: import by reference was built without the one storage
   call, which is now Step 2.1.
+
+## Decisions
+
+- 2026-12-01 owner: q.49 The first interchange format? Answer: IIIF and the W3C annotation model. (moved from the questions list, #8514)
 
 ## Open questions
 

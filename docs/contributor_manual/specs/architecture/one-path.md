@@ -941,6 +941,10 @@ before Stage 1 here, so nothing rises while it is lowered. Stage 4 steps start w
 | Contributor | the rule and the reviewer's question | y | `docs/contributor_manual/review-checklist.md` + this spec |
 | User, AI / agent, Scripter | — | n (Stage 4 contract removals regenerate the capability reference) | — |
 
+## Decisions
+
+- undated owner: Phase `one-path` (beside every phase) exit: architecture/one-path.md's Stages 1 to 5 landed: no second path left for a job one path does. (moved from the old roadmap data, §phase one-path, #8514)
+
 ## Open questions for the owner
 
 Only where no spec names the path that stays. Each names the lines it decides and what each answer does; the number

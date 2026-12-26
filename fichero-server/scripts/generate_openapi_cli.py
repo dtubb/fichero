@@ -31,6 +31,7 @@ from openapi_operations import (  # noqa: E402,F401  (re-exported: tests read th
     _slug,
     field_doc,
     scalar_list_items,
+    takes_session_library,
 )
 
 OUTPUT = ROOT / "fichero-cli" / "src" / "fichero_cli" / "openapi_surface_generated.py"
@@ -160,6 +161,8 @@ def _flag_option(flag_name: str, required: bool, is_bool: bool, help_text: str) 
 
 
 def _query_annotation(param: QueryParam) -> str:
+    if takes_session_library(param):
+        return "Optional[str]"
     if param.schema_type == "array":
         return "list[str]" if param.required else "Optional[list[str]]"
     return _annotation(param.schema_type, param.required)
@@ -170,6 +173,8 @@ def _option_expr(var_name: str, param: QueryParam) -> str:
     help_text = help_text if help_text.endswith((".", "?", "!", ")")) else help_text + "."
     if param.schema_type == "array":
         help_text += LIST_HELP
+    if takes_session_library(param):
+        return _flag_option(param.name, False, False, help_text + " Defaults to the global --library.")
     return _flag_option(param.name, param.required, param.schema_type == "boolean", help_text)
 
 
@@ -272,6 +277,8 @@ def _emit_function(op: Operation, command_name: str, aliases: list[str] = ()) ->
             var_name = next(v for source, v in param_map if source == query_param.name)
             if query_param.schema_type == "array":
                 var_name = f"_list_values({var_name})"
+            if takes_session_library(query_param):
+                var_name = f"_library_or_refuse(client, {var_name})"
             query_lines.append(f'                "{query_param.name}": {var_name},')
         lines.append("            params = {")
         lines.extend(query_lines)
@@ -488,6 +495,16 @@ def _generate_module(operations: list[Operation]) -> str:
         '            raise typer.BadParameter(f\"Upload file not found: {file_path}\")',
         "        parts.append((key, (file_path.name, file_path.read_bytes())))",
         "    return parts or None",
+        "",
+        "",
+        "def _library_or_refuse(client: FicheroClient, value: Optional[str]) -> str:",
+        '    """The library a command works on: its own `--library-path`, else the global `--library` the client',
+        '    was made with (#8442). Neither given is refused in words before any request."""',
+        "    if value:",
+        "        return value",
+        "    if client.library_path:",
+        "        return str(client.library_path)",
+        '    raise typer.BadParameter("This command needs a library: pass --library <name or path> (or --library-path).")',
         "",
         "",
         "def register_generated_openapi_commands(",

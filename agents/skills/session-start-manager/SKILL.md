@@ -23,16 +23,16 @@ Manager-only session start. This lane coordinates; it does not implement product
    [ -f AGENTS.md ] && sed -n '1,40p' AGENTS.md
    [ -f CLAUDE.md ] && sed -n '1,60p' CLAUDE.md
    [ -f BLOCK.md ] && sed -n '1,80p' BLOCK.md
-   [ -f agents/ROADMAP.md ] && sed -n '1,120p' agents/ROADMAP.md   # priority tiers — what's next
+   python3 scripts/choose_next.py   # the one plan: the GitHub Project's milestones in build order — what's next
    [ -f STATE.md ] && sed -n '1,80p' STATE.md
    [ -f MEMORY.md ] && sed -n '1,80p' MEMORY.md
    git log --oneline -20
    find .ai/inbox ~/.claude/inbox -maxdepth 1 -type f -name '*.md' 2>/dev/null | sort
    ```
-   **`agents/ROADMAP.md` is the source of truth for priority order.** The loop is
-   two skills — use them, don't improvise:
-   - **`/choose-next`** — reads ROADMAP + GH milestones, returns the next batch
-     (1 big issue OR 3–10 small same-milestone issues) from the highest-incomplete tier.
+   **The GitHub Project "Fichero 1.0" is the source of truth for priority order** (one
+   milestone per spec, in build order; owner 2026-12-23). The loop is two skills — use them, don't improvise:
+   - **`/choose-next`** — reads the milestones in build order and the Project's issue order, returns the next batch
+     (1 big issue OR 3–10 small same-milestone issues) from the first milestone with ready work.
    - **a subagent** (`AGENTS.md`, "Worker Orchestration") — one worker at a time, on the model the maintainer names
      (sonnet by default; opus for keystones), in a worktree made by hand from the branch's HEAD sha when it must not
      touch the integration checkout, never `.claude/worktrees/`; review its diff and test-verify before merging.

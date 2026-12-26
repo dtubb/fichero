@@ -187,6 +187,10 @@ equal. The project's minimums, from `fichero/fichero.xcodeproj/project.pbxproj`:
 and 6.0. Next: read `plutil -p /Applications/Xcode.app/Contents/version.plist` on each runner from a session that can
 reach them, and alert on any two that differ.
 
+## Decisions
+
+- 2026-12-01 owner (#3929): litellm and botocore are dropped if unused. (moved from the master plan of 2026-11-28, §0.1 (Q36), #8514)
+
 ## Open questions for the owner (collected, not waited on)
 
 1. **Ruled** (manager 2026-11-30; the owner may change it): by itself, as `local.deps.weekly` rules for grouped bumps. Whether the weekly Python pass lands by itself when its tier is green, as a grouped Dependabot bump does today, or

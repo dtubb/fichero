@@ -1972,6 +1972,12 @@ Source and the editors"; a step marked "after Q<n>" changes an older line's acce
 Step 7.8 holds two lines, not three: the Segments pane's other four are one look-and-label pass
 (7.7), and its commands wait on Q3 and Q10 while those do not.
 
+## Decisions
+
+- 2026-12-01 owner: q.52 Does the affordances spec reach the Source view and the editors (the affordances critique of 2026-11)? Answer: Yes: extend ui/affordances-and-commands.md to the Source view and the editors. (moved from the questions list, #8514)
+- 2026-12-01 owner: The affordances spec is extended to the Source view and the editors. (moved from the master plan of 2026-11-28, §0.1 (Q52), #8514)
+- undated: Decision with no spec home or a partial one: An audit of every Settings toggle and an inventory of places the UI silently shows nothing (deleted 2026-07-14 UX critique, 7bb7f4de76): hand the file to the spec-affordances lane as input to owner-polish. Now. (moved from the master plan of 2026-11-28, §15.1 row 12, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

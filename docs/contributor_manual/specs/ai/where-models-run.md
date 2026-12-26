@@ -619,3 +619,7 @@ to `ui/activity-pane.md`. `ai.where.ready-shows-the-pair` stays here: Ready show
   places; `compute.job.costs-shown-where-known` rolls into `ai.where.hourly-cost-in-the-account`.
 - `ui/activity-pane.md`: a call row gains a `place`; the `network` lane's share is
   per place, not per provider type.
+- `providers.key-lookup-matches-test` — **[GAP]** (#8464) the key a vision call finds is the key the connection test finds: a call
+  whose config names no key resolves it as the call does (`llm._resolve_api_key`: the app's supplied key, the keychain, then the
+  environment), and its log line `key_found` says so, so a Hugging Face key the test verifies is never logged as missing. *Test:*
+  `fichero-server/tests/unit/workflows/test_vision_key_found_8464.py`.

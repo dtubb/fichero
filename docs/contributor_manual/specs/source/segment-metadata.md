@@ -469,6 +469,11 @@ Waits on questions 3, 4 and 5.
 | `source.metadata.field-table-guard` | `fichero-server/tests/unit/models/test_segment_fields_have_a_surface.py` | written; fails without this file's field table |
 | every other `source.metadata.*` | the file its line names | not yet written |
 
+## Decisions
+
+- 2026-12-01 owner (#6749): A region has free key/value fields. (moved from the master plan of 2026-11-28, §0.1 (Q39), #8514)
+
 ## Open questions
 
 The ten at the top. None is answered in this file.
+- Whether the newer Apple RecognizeDocuments request's word containers are stored as word segments was not verified; if not, it is a second word-box producer for print beside the reader's cuts. Give this to spec-seg-metadata. (asked 2026-11-28 in the master plan of 2026-11-28, §15.2; moved #8514)

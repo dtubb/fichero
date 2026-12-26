@@ -1165,6 +1165,14 @@ math, not a mounted pane" lesson.
 - `panes.compare.two-images-plus-inspector` — **[GAP, RULED]** (#4877) the Compare workspace
   should be two columns of images side by side, plus the Inspector as the third element —
   replacing the current composition's reading pane. Not built as ruled.
+Compare shows which reading is best (owner 2026-12-21, #8387; related #8348 three readers, #8342 model cards; DRAFT). Owner: "it's hard to know which is the best hand." Today Compare on a page shows two identical Source Read panes of the same image and one Reader pane with one reading: no reader name, no second reading, no agreement or score.
+
+- `panes.compare.one-column-per-pass` **[GAP]** (#8387) — one column per reading pass on the page, each headed with the reader (model, where it ran, device, date, cost) and line-aligned to the page's lines. Test (to write): test_compare_columns_name_their_readers_8387: two passes on a page give two columns with reader names.
+- `panes.compare.disagreement-and-score` **[GAP]** (#8387) — disagreements are marked per line, with the agreement between passes as a percentage, and CER and WER against a checked pass when one exists. Test (to write): test_checked_pass_gives_cer_per_column_8387.
+- `panes.compare.ranking-and-use-reader` **[GAP]** (#8387, #8373, #8383, #8342) — a ranking for the page and for the folder ("best so far: X, CER n%, on k checked pages") and one click to use that reader for the folder's recipe step. Test (to write): test_folder_ranking_matches_page_scores_and_use_reader_sets_the_step_8387.
+- `panes.compare.pass-picker-one-image` **[GAP]** (#8387) — a pass picker chooses which readings sit side by side, and the image appears once. Test (to write): test_pass_picker_and_single_image_8387.
+- `panes.compare.line-finding-faults-visible` **[GAP]** (#8387) — a line-finding fault seen on the same page (a round stamp taken as lines 37 to 38, small margin pieces as lines 10, 12 and 29, a reading order that jumps diagonally 33 to 37) is visible in the aligned columns, not hidden by them. Test (to write): test_aligned_columns_show_line_finding_faults_8387.
+
 - `panes.builtin.read-unchanged` — **[OK]** the Read workspace (`[ library(docs,table) ·
   reading ] beside preview(image)`, §"The built-in workspaces" table above) is right as built;
   the maintainer confirmed it on screen and ruled it should not be touched. Pinned:
@@ -1549,7 +1557,7 @@ questions are closed and folded into the entries):**
 > and **translation**. The review, with the inventory at `path:line`, three options with sketches, the ten questions and the
 > build plan, is `docs/contributor_manual/reviews/2026-11-28-view-choosers.md`. These entries are its recommended answers
 > (option A: chips in the bottom bar; one page view per window). **None is ruled.** The pane head is the owner's own work
-> (`roadmap/master-plan-2026-11-28.md`, section 3.8 item 15), so no step is filed from this section until the questions are
+> (the retired master plan of 2026-11-28, section 3.8 item 15), so no step is filed from this section until the questions are
 > answered. Where an entry would move a control that `panes.chrome.head-keeps-only-what-moves` or
 > `panes.head.one-menu-button` places in the head, those two entries stand as written until question 10 is answered.
 
@@ -1812,6 +1820,12 @@ Bug fixes, so they may run first.
 - Tests: ToolbarGroupingTests.swift
 - Depends on: 12.1
 - Size: S
+
+#### Step 12.4 — the Compare workspace shows one column per reading pass, with agreement and a ranking (#8387)
+- Behaviours: `panes.compare.one-column-per-pass`, `panes.compare.disagreement-and-score`, `panes.compare.ranking-and-use-reader`, `panes.compare.pass-picker-one-image`, `panes.compare.line-finding-faults-visible`
+- Tests: test_compare_columns_name_their_readers_8387.py (to write), CompareWorkspaceColumnsTests.swift (to write)
+- Depends on: 8.1
+- Size: M
 
 ## Known bugs to fix (already observed by the creative director)
 
@@ -2217,6 +2231,14 @@ workspaces store a `PaneList`, the window is *always* a `PaneList`, the Bool-vis
 - **2026-10-04 (#4886):** any Entities pane drives the Claims pane directly below it; with no entity
   selected, the Claims pane shows every claim in its scope. Owned by `kg/kg-tables.md`
   (`kg.tables.entities-master-claims-detail`).
+
+## Decisions
+
+- 2026-11-28 owner: q.22 Is the pane head wholly the owner's, with no builder lane on those files until the owner says? Answer: evening: the owner quit the Xcode polish session and handed the owner-polish branch and the pane head to the builder (lane owner-polish). (moved from the questions list, #8514)
+- undated: Decision with no spec home or a partial one: Navigation: one serialisable Location (document, page, box, statement, entity, surface), one resolve route, the MCP reveal tool (deleted 2026-07-12 design, 836cfbfcbc); the code exists (LocationService.swift, the MCP tool) with no spec for its contract. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 6, #8514)
+- undated: Decision with no spec home or a partial one: Rule: a window's views read the window's library, never the reserved global one (a bug met four times; deleted ontology-owning-library-plan and global-library-scope-sweep, b6e91e7476). No such rule found in the specs. Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 8, #8514)
+- 2026-12-10 manager: The UX review of the 27 capabilities the server has and whose home in the app is unclear: the homes that decide windows are placed first. (moved from the old build order, §In order, #8514)
+- 2026-06-11 owner (#2031): Persistent shell: route every mode's detail through ONE shared inspector; modes become views (Search, KG and Mind Palace collapse into views, not modes). Design approved. (moved from the June 2026 agents roadmap, Refined order 2026-06-11, #8514)
 
 ## Open questions (for the design lead)
 

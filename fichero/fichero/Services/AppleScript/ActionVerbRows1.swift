@@ -63,6 +63,7 @@ enum ActionVerbRows1 {
         "canvas item update": "canvas.item.update",
         "canvas layout restore": "canvas.layout.restore",
         "canvas layout save": "canvas.layout.save",
+        "card set edit": "card.set_edit",
         "check cancel": "check.cancel",
         "check run": "check.run",
         "check verdict": "check.verdict",
@@ -151,8 +152,7 @@ enum ActionVerbRows1 {
         "entity add name": "entity.add_name",
         "entity add relative place": "entity.add_relative_place",
         "entity adopt boundary": "entity.adopt_boundary",
-        "entity batch curation": "entity.batch_curation",
-        "entity bulk upsert": "entity.bulk_upsert"
+        "entity batch curation": "entity.batch_curation"
     ]
 }
 #endif

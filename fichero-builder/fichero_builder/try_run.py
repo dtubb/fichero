@@ -31,6 +31,8 @@ TEST_PATH = re.compile(r"^fichero-(server|builder)/[\w./-]+$")
 GUARD = re.compile(r"^check_\w+$")
 POLL_S = 15.0
 WAIT_MAX_MIN = 9  # #8256: a worker's shell ends a command at 10 min; `builder try` returns before that and the result is collected with --collect
+SWIFT_CAP_MIN = 25  # local.try.always-a-verdict (#8489): a Swift try's wait for its GitHub run; past it the try is a result, never a silence
+ENDED = re.compile(r"\bended (cancelled|timed_out)\b")  # a GitHub run that ended without judging the head
 RUNNING: dict[str, threading.Thread] = {}  # lane -> its try's thread; one try per lane
 INFRA_SWITCH_N, INFRA_WINDOW_S = 3, 3600.0  # #8422: this many infra results within the window send the default Swift dispatch to the builder's runners
 INFRA_AT: list[float] = []  # when each recent GitHub infra result came; a GitHub run that ends green or red empties it (ponytail: the window's end is the probe back to GitHub)
@@ -229,7 +231,7 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             n = len([t for t in INFRA_AT if clock() - t < INFRA_WINDOW_S])
             journal.append("try-switch", lane=lane, to=out["where"], infra=n, detail=f"{n} GitHub infra results in the last hour: the Swift try goes to {out['where']} (report-only)")
         elif kind in SWIFT:
-            got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, max(ccfg.wait_min, 90) * 60, h=h), "github"
+            got, out["where"] = actions.fetch_swift(repo, head, f"try-{lane}", land, SWIFT[kind], args, SWIFT_CAP_MIN * 60, h=h), "github"
             if got.get("infra"):
                 INFRA_AT.append(clock())
             elif got["state"] in ("green", "red"):
@@ -240,11 +242,13 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
         elif kind == "tests":
             got = actions.fetch_python(repo, head, f"try-{lane}", pin, base, args, [], ccfg.start_min, ccfg.wait_min, h=h)
         else:
-            got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h)
+            got = actions.fetch_guards(repo, head, f"try-{lane}", pin, args, ccfg.wait_min * 60, h=h, judge=head)  # local.try.guards-from-branch
         repo_name = ccfg.repo or "dtubb/fichero"
         out.update(state=got["state"], ok={"green": True, "red": False}.get(got["state"]), why=infra_why or got.get("why", ""),
                    run_url=f"https://github.com/{repo_name}/actions/runs/{got['run']}" if got.get("run") else "")
-        if got["state"] not in ("green", "red"):
+        if got["state"] not in ("green", "red") and ENDED.search(got.get("why", "")):  # local.try.always-a-verdict: nothing judged the head
+            out.update(state="cancelled", infra=True, why=f"{got['why']}: nothing judged this head; run `builder-try` again")
+        elif got["state"] not in ("green", "red"):
             out["infra"] = bool(got.get("infra"))
             out.update(unrun(ccfg, kind, got.get("why", "")))
         elif got["state"] == "red":  # the worker has no gh: the run's URL tells it nothing, so the reds ride in the result
@@ -260,12 +264,45 @@ def run_one(repo: str, pin, state: Path, req: dict, h=None, scan=None, clock=tim
             LEGS.pop(lane, None)
             SWIFT_LANES.discard(lane)
         out["seconds"] = round(clock() - t0, 1)
-        tmp = res_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(out))
-        tmp.chmod(0o644)
-        tmp.replace(res_path)
-        journal.append("try", **{k: v for k, v in out.items()})
+        _store(res_path, out)
     return out
+
+
+def _store(res_path: Path, out: dict) -> None:
+    """The result file the worker's wait reads (written whole), and its `try` row."""
+    from fichero_builder import journal
+    tmp = res_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out))
+    tmp.chmod(0o644)
+    tmp.replace(res_path)
+    journal.append("try", **{k: v for k, v in out.items()})
+
+
+def orphans(state: Path) -> list[str]:
+    """local.try.always-a-verdict (#8489): a taken request no thread of this loop runs (the loop restarted mid-try) gets a `cancelled`
+    result, so the worker's wait and `--collect` end with a verdict; a taken request whose result is written is cleared. The lanes answered."""
+    answered = []
+    for taken in sorted(Path(state).glob("try-*.req.taken")):
+        lane = taken.name[len("try-"):-len(".req.taken")]
+        with _LOCK:
+            if lane in RUNNING and RUNNING[lane].is_alive():
+                continue
+        try:
+            req = json.loads(taken.read_text())
+        except (OSError, ValueError):
+            continue
+        res_path = paths(state, lane)[1]
+        try:
+            done = json.loads(res_path.read_text()).get("head") == req.get("head")
+        except (OSError, ValueError):
+            done = False
+        if not done:
+            _store(res_path, {"lane": lane, "kind": req.get("kind", ""), "args": req.get("args") or [], "head": req.get("head", ""), "ok": None,
+                              "state": "cancelled", "infra": True, "run_url": "", "fell_back": "",
+                              "why": "the builder's loop restarted while this try ran: nothing judged this head; run `builder-try` again"})
+            answered.append(lane)
+        taken.unlink(missing_ok=True)
+    return answered
 
 
 GATE_WAIT_S = 10.0  # a gate slot is free when its locks come within this; else the try goes to GitHub
@@ -277,7 +314,7 @@ def gate_route(repo: str, head: str, pinned: str, kind: str, ids: list[str], cfg
     train's tree. (result as fetch_swift gives it, where) or (None, "") when no gate is free or reachable (an offline Pro is not free)."""
     from dataclasses import replace
     from fichero_builder import check_tool
-    hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local"]
+    hosts = [x for x in dict.fromkeys([cfg.worker_test_remote, *cfg.build_remotes]) if x and x != "local" and not check_tool._host_marked(x.partition(":")[0])]
     if not hosts or not cfg.swift_tests:
         return None, ""
     base = cfg.swift_tests if "-derivedDataPath" in cfg.swift_tests else (*cfg.swift_tests, "-derivedDataPath", "derived")
@@ -370,7 +407,7 @@ def base_red_guards(repo: str, tip: str, pin: str, names: list[str], lane: str, 
         seen = {}
     have = seen.get(tip, {})
     if missing := [n for n in names if n not in have]:
-        got = actions.fetch_guards(repo, tip, f"try-{lane}", pin, missing, ccfg.wait_min * 60, h=h)
+        got = actions.fetch_guards(repo, tip, f"try-{lane}", pin, missing, ccfg.wait_min * 60, h=h, judge=tip)  # the tip by its own guards, as the try
         if got["state"] not in ("green", "red"):
             return {n for n in names if have.get(n) is False}
         red = {f["guard"] for f in details(h, got["run"], "guards")} if got["state"] == "red" else set()
@@ -488,6 +525,7 @@ def when_due(procs) -> list[str]:
 def tick(repo: str, pin, state: Path) -> list[str]:
     """Start a thread for each new request whose lane runs no try; the lanes started. A request is taken (renamed) when it starts."""
     started = []
+    orphans(state)  # before any new request of the lane is taken under the same name
     for req_path in sorted(Path(state).glob("try-*.req.json")):
         lane = req_path.name[len("try-"):-len(".req.json")]
         with _LOCK:

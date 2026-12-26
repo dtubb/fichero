@@ -42,14 +42,14 @@ struct GraphSimulationNamesOnlyTests {
 
     @Test func rebuildMakesNoNodeForALiteral() throws {
         let sim = GraphSimulation()
-        sim.rebuild(from: try response(neighbourhood))
+        sim.rebuild(from: try response(neighbourhood), shownKinds: GraphKind.defaults)
         #expect(sim.nodes.map(\.id).sorted() == ["hindenburg", "papen"])
         #expect(sim.edges.map(\.claimId) == ["c1"])
     }
 
     @Test func aStatementWithALiteralObjectIsCountedOnItsSubject() throws {
         let sim = GraphSimulation()
-        sim.rebuild(from: try response(neighbourhood))
+        sim.rebuild(from: try response(neighbourhood), shownKinds: GraphKind.defaults)
         #expect(sim.literalStatementCounts == ["hindenburg": 2])
     }
 

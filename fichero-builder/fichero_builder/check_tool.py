@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
 
 
 @dataclass(frozen=True)
@@ -928,8 +928,8 @@ def refusal(cfg: Config, name: str, rows: dict, now: float, gui: bool = False, n
     not refused), not marked down, `runner_unfit` clear, and for `gui` an unlocked console. `where` and every fallback ask it (#8288)."""
     r = rows.get(name)
     if r is None or now - (r.get("at") or 0) >= ROUTE_ROW_S:
-        return f"no row in {ROUTE_ROW_S} s" if need_row else ("marked down" if _dead(name) else "")
-    if w := "marked down" if _dead(name) else runner_unfit(r, cfg, now):
+        return f"no row in {ROUTE_ROW_S} s" if need_row else (runner_wait.marked(name) if _dead(name) else "")
+    if w := runner_wait.marked(name) if _dead(name) else runner_unfit(r, cfg, now):
         return w
     if gui and r.get("gui") is not True:
         return f"no unlocked GUI session of its ssh user: {r.get('gui_why') or 'no GUI reading'}"
@@ -959,7 +959,7 @@ def where(argv, cfg: Config, rows: dict, now: float, busy=(), heavy_: bool | Non
 def runner_rows() -> dict:
     """Each runner's latest `runner` row from the journal, its `at` the row's time (the probe writes them; any process reads them)."""
     out = {}
-    for r in journal.read_cached():
+    for r in journal.read_cached(markers=(b'"event": "runner"',), cap=journal.KEY_CAP):  # #8550: the route runs on the tick path: runner rows only, the newest few
         if r.get("event") == "runner" and r.get("runner"):
             out[r["runner"]] = {**r, "at": time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))}
     return out
@@ -1040,7 +1040,7 @@ def run_routed(argv, root, cfg: Config) -> int:
 
 HOST_DOWN_S = 600  # a host that failed to connect is not tried for this long, by any ladder or tick (owner 2026-12-01: 164 ssh timeouts overnight)
 SSH_TIMEOUT = 124  # _ssh's code when the command outran its budget (the host connected); ssh's own failure is 255. 124 is timeout(1)'s
-SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|could not resolve|no route|network is unreachable|operation timed out|marked down", re.I)
+SSH_CONNECT_FAIL = re.compile(r"timed out|connection (refused|closed|reset)|no route|network is unreachable|operation timed out|marked down", re.I)  # #8558: not "could not resolve": the caller's own config (a writer has no gate alias), instant, and the mark is shared
 
 
 def _hosts_down() -> Path:
@@ -1158,15 +1158,15 @@ def _ship(root, cfg: Config, remote: str = "") -> str:
     return rdir
 
 
-def _drop_remote(cfg: Config) -> None:
+def _drop_remote(cfg: Config, marks: bool = True) -> None:
     """Remove the remote copies THIS thread's ladder shipped, never another running ladder's (review 2026-11-02); the down flag
-    is cleared when no ladder runs."""
+    is cleared when no ladder runs, unless `marks` is False (a train rung's end leaves the shared down marks to its siblings)."""
     for key in list(getattr(_MINE, "roots", ())):
         if rdir := _SHIPPED.pop(key, None):
             runner_prep.drop(_ssh, key[1].partition(":")[0], rdir)
             _PREP.pop(key, None)
     _MINE.roots = set()
-    if _JAIL_USERS[0] <= 0:
+    if marks and _JAIL_USERS[0] <= 0:
         _DOWN.clear()
         _DEAD.clear()
         _ALERTED.clear()
@@ -1182,7 +1182,7 @@ _LOCK_CODE = (
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
     "        time.sleep(1)\n"
-    "got = time.time() - t\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
+    "got = time.time() - t\nif got >= 1:\n    print('heavy-lock-got %.1f' % got, file=sys.stderr, flush=True)\np = subprocess.Popen(['/bin/sh', '-c', sys.argv[2]], start_new_session=True)\n"
     "try:\n    rc = p.wait(None if limit is None else max(1, limit - (time.time() - t)))\n    print('heavy-lock-waited %.1f' % got, file=sys.stderr, flush=True)\n    sys.exit(rc)\n"
     "except subprocess.TimeoutExpired:\n"
     "    try:\n        os.killpg(p.pid, signal.SIGKILL)\n    except ProcessLookupError:\n        pass\n"
@@ -1242,7 +1242,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
         return _remote_down(cfg, r["stderr_tail"][-200:], remote)
     if r["exit_code"] == 127 and py in (r["stderr_tail"] or ""):  # the gate has no interpreter: nothing ran, so nothing was judged (#8288)
         journal.append("check", state="gate-no-interpreter", rung=name, runner=remote, detail=f"{py} is missing on {host}: the gate was never provisioned")
-        _DOWN.append(f"{remote}: no interpreter at {py}")
+        _DOWN.append(runner_wait.note(remote, f"{remote}: no interpreter at {py}"))
         _DEAD[remote] = time.time()  # tried elsewhere now; the probe's python_ok keeps it out until the interpreter is there
         return None
     if r["exit_code"] in (LOCK_BUSY, LOCK_HELD_TOO_LONG):  # nothing was judged: infra, never red
@@ -1274,7 +1274,7 @@ def _remote_back(remote: str) -> None:
 def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     from . import queue
     remote = remote or cfg.remote
-    _DOWN.append(why)
+    _DOWN.append(runner_wait.note(remote, why))  # #8552: the reason outlives this ladder's list
     _DEAD[remote] = time.time()
     left = [r for r in _runners(cfg) if not _dead(r)]
     if remote in _ALERTED:
@@ -1310,15 +1310,15 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
-    runners, res, used, tried, rows_ = order(), None, "", set(), runner_rows()  # rows read once per dispatch, never once per candidate runner
-    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None)) is not None:
+    runners, res, used, tried, rows_, fit = order(), None, "", set(), runner_rows(), ("", "")  # rows read once per dispatch, never once per candidate runner
+    while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None) or (runner_wait.revived([x for x in runners if x not in tried and _dead(x)], lambda x: _ssh(x.partition(":")[0], "true", 15, probe=True).returncode == 0, _DEAD, getattr(TRAIN_LIMIT, "at", None)) if getattr(TRAIN_LIMIT, "no_local", False) else None)) is not None:  # #8552: every runner dead in a train: probed again, waited for
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
             used = rem
             break
-    if res is None and getattr(TRAIN_LIMIT, "no_local", False):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run
+    if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or all(_dead(x) for x in runners or [""]) or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused, not dead: #8552 probed those) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
-                "stdout_tail": "NOT RUN: no check runner answered: " + "; ".join(_DOWN[-3:]), "stderr_tail": "", "runner": ",".join(tried)}
+                "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(_runners(cfg), _DOWN, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False))), "stderr_tail": "", "runner": ",".join(tried) or used}
     res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
@@ -1415,7 +1415,7 @@ def ready(root, cfg: Config, timeout_s: float = 600) -> dict:
         return not_configured("ready", "[check].ready is empty: no ready check is declared")
     argv = [str(Path(root) / cfg.ready[0]) if "/" in cfg.ready[0] and not cfg.ready[0].startswith("/") else cfg.ready[0],
             *cfg.ready[1:]]
-    return _run("ready", argv, root, timeout_s, cfg)
+    return _run("ready", argv, root, timeout_s, cfg, extra={"FICHERO_LADDER_RUNGS": "1"})  # #8560: spec-touched and diff-bound are its own rungs
 
 
 def _top_package(root, f: str) -> bool:
@@ -2185,7 +2185,7 @@ def _build_env_red(host: str, name: str, why: str) -> None:
     for i, r in enumerate(rows):
         if r.get("event") == "check" and r.get("runner") == host and r.get("state") in _BUILD_RAN:
             start, run = (i + 1, 0) if _BUILD_RAN[r["state"]] else (start, run + 1)
-    already = any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") for r in rows[start:])
+    already = start < len(rows) and any(r.get("event") == "alert" and r.get("step") == "rung-build-remote" and f" on {host} " in r.get("what", "") and r.get("ts", "") >= rows[start].get("ts", "") for r in journal.alert_rows())  # #8550: an alert since the streak's first row, by marker, no cap
     if run >= BUILD_ENV_RED_ALERT_AFTER and not already:  # a streak already past three (older rows) alerts now, once per streak
         _rung_alert("build-remote", f"the remote {name} on {host} env-red {run} times in a row; last error: {why}")
 
@@ -2287,7 +2287,7 @@ def mark_test_host_stale(host: str, why: str) -> None:
 
 def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> None:
     """While a Swift run is out on `host`: one look at its process tree every IDLE_POLL_S. A tree under IDLE_CPU_PCT for IDLE_KILL_S is
-    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting but is never killed."""
+    killed and the reason put in `hit`; no process yet (a lock wait) marks the run waiting, is never killed and resets the idle clock."""
     tid, since = threading.get_ident(), None
     try:
         while not stop.wait(IDLE_POLL_S):
@@ -2299,13 +2299,13 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
                 since = None
                 RUNNER_IDLE.pop(tid, None)
                 continue
-            since = since or time.time()
-            RUNNER_IDLE[tid] = since
+            since = (since or time.time()) if pids else None  # #8490: an empty tree (a lock wait) resets the kill clock
+            RUNNER_IDLE[tid] = RUNNER_IDLE.get(tid) or time.time()  # waiting on its runner, with no process yet or an idle one
             if pids and time.time() - since >= IDLE_KILL_S:
                 if not (killed := stuck_why.kill(_ssh, host, pids))[0]:
                     continue  # nothing was killed: no stuck report; the next look tries again
                 mark_test_host_stale(host, "a stalled Swift run was killed")
-                hit.update(procs=killed[1], why=f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed)")
+                hit.update(procs=killed[1], why=f"its process tree on {host} stayed under {IDLE_CPU_PCT:g}% CPU for {IDLE_KILL_S / 60:g} min ({len(pids)} process(es) killed); {killed[2]}")
                 return
     finally:
         RUNNER_IDLE.pop(tid, None)
@@ -2378,13 +2378,13 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         head = (_lines(root, "rev-parse", "HEAD") or [""])[0]
         g, t = shlex.quote(f"{rbase}/security.git"), shlex.quote(tree)
         sync = run_command("security-checkout", ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", host,
-                           f"git --git-dir={g} worktree prune; rm -rf {t}; git --git-dir={g} worktree add -q -f --detach {t} {shlex.quote(head)}"], src, 300, None, as_jail=False)
+                           f"git --git-dir={g} worktree unlock {t}; git --git-dir={g} worktree prune; rm -rf {t}; git --git-dir={g} worktree add -q -f --detach {t} {shlex.quote(head)}"], src, 300, None, as_jail=False)  # #8558: a missing but locked tree is unlocked, so prune clears it
     else:
         sync = run_command("build-sync", ["rsync", "-a", "--delete", "--exclude", ".git", "-e", "ssh -o BatchMode=yes -o ConnectTimeout=10",
                                           f"{src}/", f"{host}:{_remote_arg(tree)}/"], src, 900, None, as_jail=False)
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
-        return None
+        return {"_runner_refused": [f"{CHECKOUT_FAILED}: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
     b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
@@ -2732,7 +2732,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
                 time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
-        f.write(f"{os.getpid()} {_KEY[0] or 'unnamed'}")
+        f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
         f.flush()
         yield
         if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
@@ -3475,12 +3475,12 @@ WAIVER_RE = r"#[[:space:]]*nosec|nosemgrep"
 def _rung_alert(name: str, detail: str) -> None:
     """A rung's alert, in the queue's shape (id, lane `harness`, step `rung-<name>`, what) so the console can answer it (#6589: 69
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the same text is not alerted again
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     step, what = f"rung-{name}", detail[:300]
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
         return
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
     if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it
@@ -4434,7 +4434,7 @@ def swift_probe_tick(root, cfg: Config, now: float | None = None) -> None:
         _rung_alert("swift-down", f"Swift has been down since {d.get('since')} ({d.get('runner')}: {d.get('reason', '')[:150]}) and no probe has run: steps wait for it")
     if now - last >= SWIFT_PROBE_S and not any(x and x.is_alive() for x in (_PROBE_TICK[0], _CANARY_TICK[0])) and not importlib.import_module("fichero_builder.queue").train_running() and build_lock_free(cfg):  # lazy import: queue imports this module; #8420: a 9 min base probe beside the 15 s canary and a probe train held the build lock 552 s
         _state_json_write(SWIFT_PROBE, {"at": now, "ran": False, "ok": False, "why": "base probe started"})  # at its start, so swift_probe_train_due boards no probe train in this tick
-        _PROBE_TICK[0] = threading.Thread(target=swift_probe, args=(root, cfg), name="swift-probe-tick", daemon=True)
+        _PROBE_TICK[0] = threading.Thread(target=_in_thread, args=(set(), "swift-probe", swift_probe, root, cfg), name="swift-probe-tick", daemon=True)
         _PROBE_TICK[0].start()
 
 
@@ -4453,7 +4453,7 @@ def swift_canaries(root, cfg: Config, force: bool = False, cold: bool = False) -
     hosts = tuple(h for h in _build_hosts(cfg) if not on_this_mac(h))
     due = [h for h in hosts if force or swift_canary_due(h, cfg)]
     with ThreadPoolExecutor(max(1, len(due))) as pool:
-        return dict(zip(due, pool.map(lambda h: swift_canary(root, cfg, h, cold), due)))
+        return dict(zip(due, pool.map(lambda h: _in_thread(set(), "swift-canary", swift_canary, root, cfg, h, cold), due)))
 
 
 def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: float | None = None, stuck_retried: bool = False, clean: bool = False, bypass_bench: bool = False, credit_green: bool = True) -> dict:
@@ -4521,7 +4521,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
                            None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried or stuck, bypass_bench=bypass_bench, credit_green=credit_green)
 
     if b.get("stuck"):
-        return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=True), "stuck": b["stuck"]}, True)
+        return elsewhere({**not_run(f"the Swift build stopped: {b['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": b["stuck"]}, True)  # #8552: one stall on the only runner benches nothing
     if b.get("remote_env_red"):
         return not_run(with_disk_cause("the runner could not build (not a compile error)", cfg.machines, host), b["results"][0].get("stderr_tail") or "", fault=True)
     if not b["ok"] and (why := runner_fault(b["results"][0])):
@@ -4540,7 +4540,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
     if t.get("stuck"):
-        return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=True), "stuck": t["stuck"]}, True)
+        return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)
     said = "\n".join((x.get("stderr_tail") or "") + (x.get("stdout_tail") or "") for x in t.get("results") or [])
     if NOT_IN_PLAN.search(said):  # no runner can run what the builder asked for: one alert, never a retry on another runner
         what = next((ln for ln in said.splitlines() if NOT_IN_PLAN.search(ln)), "")[-300:]
@@ -4724,14 +4724,14 @@ def security(root, since: str, head: str, changed: list[str], cfg: Config) -> di
         missing[runner] = infra
     why = "; ".join(f"{h}: {', '.join(v)}" for h, v in missing.items())
     journal.append("check", state="runner-tools-missing", rung="security", runners=list(missing), detail=why[-600:])
-    down = all(v == ["(unreachable)"] for v in missing.values())
-    _runner_alert(f"no check runner could run the security scan ({why[:300]})" if down else
-                  f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each")
-    reason = "runner down" if down else "no runner has the pinned scanners"
+    reason = "runner down" if all(v == ["(unreachable)"] for v in missing.values()) else "no runner has the pinned scanners" if any(not v[0].startswith(("(unreachable)", CHECKOUT_FAILED)) for v in missing.values()) else CHECKOUT_FAILED  # #8558: a checkout is no scanner
+    _runner_alert({"runner down": f"no check runner could run the security scan ({why[:300]})", CHECKOUT_FAILED: f"no check runner could check out the scan's tree ({why[:300]}): look at that gate's security.git"}.get(
+        reason, f"no check runner has the pinned security scanners ({why[:300]}): `builder machines scanners --install` puts them on each"))
     return {**_not_run("security", cfg.security, reason, why, {}, problems), "ok": True, "infra": True}
 
 
 RUNNER_ALERTED: set = set()
+CHECKOUT_FAILED = "the security tree checkout failed"  # #8558: the scan's tree on a runner could not be checked out (ssh connected)
 
 
 def _runner_alert(why: str) -> None:
@@ -4759,8 +4759,8 @@ def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins:
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
     rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
-    if rr is None:  # unreachable: the runner's fault too, the next one scans
-        return {"_runner_refused": ["(unreachable)"]}
+    if rr is None or "_runner_refused" in rr:  # unreachable, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
+        return rr or {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
     if (t := _timed_out_row("security", r)) is not None:
         return t
@@ -5358,7 +5358,7 @@ def _no_red_row(tree, whole: tuple, cfg: Config) -> dict:
     return {**_skipped("red-on-base"), "stdout_tail": "not required: no changed path is under [check].red_paths"}
 
 
-RUNGS = ("ready", "diff-bound", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
+RUNGS = ("ready", "diff-bound", "spec-touched", "red-on-base", "guards", "security", "unit", "contract-current", "since-guards", "build", "swift-core", "compile", "ui")  # the ladder below, in order; perf is the nightly's (#8256)
 
 
 def pick_rungs(all_rungs: list, cfg: Config, tree) -> list:
@@ -5508,7 +5508,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
                                        since=since, pinned=pinned)
         out = ladder([(n, once_more(n, f)) for n, f in pick_rungs([
             ("ready", lambda: ready(tree, cfg)),
-            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)),
+            ("diff-bound", lambda: diff_bound(root, since, head, cfg, maintainer)), ("spec-touched", lambda: spec_tool.spec_touched(root, since, head)),  # #8487
             ("red-on-base", lambda: hosted_python_rung(root, since, head, pinned, tests, whole, not green_only and _needs_red(names, tests, cfg), gate_scan, lane,
                                                       lambda: red_on_base_rung(root, since, head, names, tests, whole, cfg, own, approve_red, green_only))),
             ("guards", guards_rung),

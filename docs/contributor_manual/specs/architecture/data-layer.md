@@ -165,8 +165,11 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`,
   `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. Not built: the PDF
   backlog, concurrent thumbnail and display requests, and the same-pid check.
-- `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green.
+- `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green. The gate
+  runs under the release interpreter with no PYTHONPATH, so it puts the engine's own `src` on its path and imports
+  the engine from its own checkout.
   Test: `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. #8041.
+  Test: `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_imports_8495.py`. #8495.
 - `release.build-products-path` [OK] — the build command fixes where the built bundle lands, and every script that
   reads it uses that same path (release tooling, no UI half). Test: `fichero-server/tests/unit/scripts/test_build_products_path_8038.py`. #8038.
 - `release.signing-never-waits` [OK] — `create-github-release.sh` passes the Sparkle key to `sign_update`
@@ -416,7 +419,7 @@ imported and its tests were not run.
 
 - `data.backup.project-daily` [OK] — is `safety.snapshot.daily`, `safety.snapshot.holds-the-database` and
   `safety.snapshot.taken-while-open`. Tests: `fichero-server/tests/unit/db/test_storage_snapshots.py`,
-  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`.
+  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`. The scheduler reads the known libraries through the registry's one open connection (`engine.idle-no-repeat-migrations`, #8468).
 - `data.backup.proved-by-reading-back` [PARTIAL] — a snapshot is refused unless its copy reads back to the row
   counts at the moment of the copy (`db/manager.py:577-714`, #5562). Held in part: an empty copy is refused
   (`test_an_unflushed_copy_is_refused_rather_than_recorded`) and a copy is openable and complete

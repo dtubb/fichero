@@ -34,10 +34,19 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "CYCLES_SEEN", set())
     monkeypatch.setattr(queue, "GATE", {})  # a train's gate list outlives the test that set it
     monkeypatch.setattr(area_trains, "RESTARTED", {})
+    monkeypatch.setattr(area_trains, "MOVED", {}, raising=False)
     monkeypatch.setattr(train, "CANCEL", {})  # a timed-out train's cancel flag is keyed by an id the fake clock repeats
     for name, empty in (("GATHER_DUE", {}), ("GATHER_TOLD", [0.0]), ("AREA_MEM", {}), ("AREA_SKIPS", {}), ("LAST_AREA", [""]), ("FIRST_AREA", [""]), ("STUCK_TOLD", [""])):
         monkeypatch.setattr(queue, name, empty)
     return tmp_path, clock
+
+
+@pytest.fixture
+def state_rules(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[models]\nproviders = ["claude-code"]\n'
+                                           'builder = { provider = "claude-code", model = "sonnet" }\nreviewer = { provider = "claude-code", model = "opus" }\n')
+    return tmp_path
 
 
 class Trained:
@@ -1886,7 +1895,10 @@ def test_a_hung_train_thread_is_timed_out_by_the_tick_and_a_late_result_changes_
     old, hung = queue.FIRST_TID[0], queue.TRAIN_THREAD[0]
     assert queue.train_overdue() == [], "inside its limit the train runs on"
     clock.t += 75 * 60 + queue.TRAIN_GRACE_S + 1
+    size_was = queue.TRAIN_STARTED[old][3]
     assert queue.train_overdue() == [old] and queue.train_overdue() == [], "timed out once"
+    assert queue.TRAIN_SIZE[0] == max(1, size_was // 2) and queue.RECENT[-1] == "timeout", "#8309: the timed-out train halves the next size"
+    assert json.loads((journal.STATE / "train-memory.json").read_text())["size"] == queue.TRAIN_SIZE[0], "and it is kept"
     row = next(r for r in journal.read() if r["event"] == "train" and r.get("result") == "timeout")
     assert row["id"] == old and "release.wait" in row["stack"] and len(alerts) == 1
     assert old not in queue._live_train_ids()
@@ -2443,6 +2455,93 @@ def test_a_landing_in_the_docs_area_leaves_the_other_area_train_running(world):
     assert not [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-rebase"] and t.trains.count(["l2/2"]) == 1
 
 
+def _app_lands_while_other_runs(world, files, why=""):
+    """An app and an other train at once; the other one is still running when the app one lands. `files`: {head: its files}."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(**AT_ONCE))
+    by_area(t, {"h1": "app", "h2": "other"})
+    t.fake.procs.step_files = lambda lane, step: files[step["head"]]
+    checks = []
+    t.fake.procs.merge_check = lambda tid, heads, spec: checks.append(sorted(heads)) or why
+    real = t.fake.procs.train_run
+
+    def run(spec, tid, **kw):  # the other area's train goes on only once the app landing has said what it does to it
+        deadline = time.time() + 30
+        while kw.get("area") == "other" and time.time() < deadline \
+                and not any(r.get("state") in ("train-kept", "train-rebase") for r in journal.read()):
+            time.sleep(0.01)
+        return real(spec, tid, **kw)
+    t.fake.procs.train_run = run
+    Overlap(t, 2)
+    go_threaded(t)
+    cancelled = [r for r in journal.read() if r["event"] == "train" and r.get("result") == "cancelled"]
+    return t, checks, cancelled
+
+
+def test_a_landing_with_disjoint_files_leaves_the_other_train_running_and_rechecks_only_the_merge(world):
+    """local.train.areas-run-at-once (#8487): the running train is not cancelled and lands after the cheap merge check."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]})
+    assert cancelled == [] and t.trains.count(["l2/2"]) == 1, "one run of the other train: no build or Swift rung again"
+    assert checks == [["h1", "h2"]], "the merge of the landed step and its own, once"
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_landing_with_a_shared_file_restarts_the_other_train(world):
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["a.py", "both.py"], "h2": ["both.py"]})
+    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    assert checks == [] and set(states().values()) == {"landed"}
+
+
+def test_a_failed_merge_check_restarts_the_train_that_ran_on(world):
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]}, why="guards red")
+    assert len(checks) == 1 and len(cancelled) == 1 and "guards red" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_green_rungs(world):
+    """local.train.areas-run-at-once (#8425): the running train is kept, its one run (the rungs it found green) is not repeated; only the merge is checked."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.swift"], "h2": ["builder.py"]})
+    kept = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-kept"]
+    assert len(kept) == 1 and "no file" in kept[0]["detail"], "the landing names the train it leaves running"
+    assert cancelled == [] and t.trains.count(["l2/2"]) == 1, "no second run: the green rungs stand"
+    assert checks == [["h1", "h2"]], "only the merge check runs over the new tip"
+    assert set(states().values()) == {"landed"}
+
+
+def test_a_landing_that_touches_a_step_file_still_cancels_the_running_train(world):
+    """local.train.areas-run-at-once (#8425): a shared file cancels the running train as before, and its step boards again."""
+    t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.py", "shared.py"], "h2": ["shared.py"]})
+    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"], "the shared file cancels it"
+    assert t.trains.count(["l2/2"]) == 2 and checks == [] and set(states().values()) == {"landed"}
+
+
+def test_the_merge_check_runs_only_the_guards_on_the_merge():
+    ran = []
+    def merge(heads):
+        return "cand", {}
+
+    def rung(name, cand):
+        ran.append((name, cand))
+        return True, "ok"
+    assert area_trains.merge_check(["a", "b"], merge, rung) == "" and ran == [("guards", "cand")]
+    assert "conflicts" in area_trains.merge_check(["a"], lambda h: ("c", {"a": "conflict"}), rung) and len(ran) == 1
+    assert "boom" in area_trains.merge_check(["a"], merge, lambda n, c: (False, "boom"))
+    assert area_trains.merge_check(["a"], merge, lambda n, c: (None, "no runner")), "held is not green"
+
+
+def test_the_real_merge_check_is_based_on_the_tip_as_it_is_now(state_rules, monkeypatch):
+    seen = {}
+
+    def runners(repo, branch, pinned, tid, deadline, base="", **kw):
+        seen.update(base=base, tid=tid)
+        return (lambda heads: seen.update(heads=heads) or ("cand", {})), (lambda name, cand: (True, "ok")), None
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state_rules))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(train, "real_runners", runners)
+    monkeypatch.setattr(train, "drop_refs", lambda repo, tid: seen.update(dropped=tid))
+    assert queue.real_procs(state_rules).merge_check("train-x", ["a"], []) == ""
+    assert seen == {"base": "d" * 40, "tid": "train-x-check", "heads": ["a"], "dropped": "train-x-check"}
+
+
 def test_areas_at_once_is_a_live_key_off_by_default_and_idle_without_by_area():
     assert train.load({"train": {"by_area": True, "areas_at_once": True}}).areas_at_once
     assert not train.load({}).areas_at_once
@@ -2651,3 +2750,166 @@ def test_steps_arriving_at_0_6_8_minutes_with_one_in_its_check_board_together_af
     assert not queue._is_due(waiting(), [], "")
     clock.t = t0 + 12 * 60
     assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "gather_min since due is up: all four board"
+
+
+def test_while_hosted_swift_is_on_swift_down_holds_no_app_step_and_the_hold_stays_when_it_is_off(world):
+    """#8552 (manager ruling 2026-12-23): with [ci].hosted_swift on, the hosted run decides a down Swift rung, so app steps keep boarding;
+    the hold of local.train.swift-down-holds-app-steps stays only with hosted Swift off."""
+    assert train.load({"ci": {"hosted_swift": "off"}}).swift_down_holds_app_only is True
+    assert train.load({"train": {"swift_down_holds_app_only": True}, "ci": {"hosted_swift": "report-yml"}}).swift_down_holds_app_only is False
+    t = _app_world(world, ["1", "2", "3"], {"1"}, train.load({"train": {"min_steps": 3}, "ci": {"hosted_swift": "report-yml"}}))
+    check_tool.swift_down_set("m4:~/g", "the test runner hung before establishing connection", "train-0")
+    queue.train_when_due(t.fake.procs, None)
+    assert t.trains == [["l1/1", "l2/2", "l3/3"]], "the app step l1/1 boards: hosted Swift decides it"
+
+
+def test_a_train_that_ended_infra_re_boards_its_steps_only_after_the_back_off(world):
+    """local.train.dead-runners-are-probed-again (#8552: 22 of 37 app trains ended infra on 2026-12-23, each step back on the next
+    train at once): a plain `infra` end puts its steps on a train again only after runner_wait.REBOARD_S."""
+    from fichero_builder import runner_wait
+    t = Trained(*world, ["1"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=100)
+    queue.save(lanes)
+    rode = []
+    t.fake.procs.train_run = lambda spec, tid, base="": rode.append(tid) or train.Result(id=tid, steps=["l1/1"], again=["l1/1"], result="infra",
+                                                                                        why="NOT RUN: no check runner answered: imac:~/g: Connection refused")
+
+    def turn():
+        queue.train_when_due(t.fake.procs, None)
+        if queue.TRAIN_THREAD[0] is not None:
+            queue.TRAIN_THREAD[0].join(10)
+    turn()
+    assert len(rode) == 1
+    turn()
+    assert len(rode) == 1, "inside the back-off: not on the next train"
+    world[1].t += runner_wait.REBOARD_S
+    turn()
+    assert len(rode) == 2, "after the back-off it boards again"
+
+
+def test_three_same_area_steps_passing_review_within_two_minutes_land_on_one_train(world):
+    """#8487 fix 3: 17 of 29 trains landed one step. With the committed gather_min of 1 min, steps passing review at 0, 1 and 2 min
+    board one train: each step that boards inside the gather window opens it again, never past max_wait_min from when it was due."""
+    tmp, clock = world
+    for n in "123":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=10, max_steps=8, gather_min=1)
+    lanes = queue.load()
+    t0 = clock.t
+    lanes[0]["steps"][0].update(state="train", head="h0", train_since=t0)
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "reviewing"
+    queue.save(lanes)
+
+    def waiting():
+        return [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]
+
+    def passes(i, at):
+        clock.t = t0 + at
+        lanes = queue.load()
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t)
+        queue.save(lanes)
+    assert not queue._is_due(waiting(), [], ""), "two more are in review: it gathers"
+    passes(1, 60)
+    assert not queue._is_due(waiting(), [], "")
+    passes(2, 119)
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 3, "nothing left in review: the three board together"
+
+
+def test_the_reopened_gather_window_never_holds_a_train_past_max_wait_min(world):
+    tmp, clock = world
+    for n in "12345":
+        (tmp / f"b{n}").write_text("brief")
+        queue.add(f"l{n}", f"/w/l{n}", n, str(tmp / f"b{n}"), [int(n)])
+    queue.TRAIN[0] = train.Cfg(min_steps=1, max_wait_min=3, max_steps=8, gather_min=1)
+    lanes = queue.load()
+    t0 = clock.t
+    lanes[0]["steps"][0].update(state="train", head="h0", train_since=t0)
+    for x in lanes[1:]:
+        x["steps"][0]["state"] = "reviewing"
+    queue.save(lanes)
+    waiting = lambda: [(x, x["steps"][0]) for x in queue.load() if x["steps"][0]["state"] == "train"]  # noqa: E731
+    assert not queue._is_due(waiting(), [], "")
+    for i, at in ((1, 50), (2, 100), (3, 150)):  # a step boards every 50 s while the fifth stays in review
+        clock.t = t0 + at
+        lanes = queue.load()
+        lanes[i]["steps"][0].update(state="train", head=f"h{i}", train_since=clock.t)
+        queue.save(lanes)
+        assert not queue._is_due(waiting(), [], "")
+    clock.t = t0 + 180
+    assert queue._is_due(waiting(), [], "") and len(waiting()) == 4, "max_wait_min since it was due: it leaves"
+
+
+def test_a_due_train_starts_before_the_serial_lane_sweep_and_only_once(world, monkeypatch):
+    """#8557: tick walked every lane (5-6 min with slow ones) and only then called train_when_due, so a due green step waited for the
+    sweep. The due train starts before the sweep, while a slow unrelated lane still waits its turn, and the after-sweep call adds none."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=1))
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="train", head="h1", train_since=100)
+    queue.save(lanes)
+    order, real = [], queue.tick_lane
+    t.fake.procs.train_run = lambda spec, tid, base="": order.append(("train", [x["key"] for x in spec])) or train.Result(
+        id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green")
+
+    def tick_lane(lane, *a, **k):
+        if lane["id"] == "l2":
+            order.append(("slow lane", lane["id"]))
+        return real(lane, *a, **k)
+    monkeypatch.setattr(queue, "tick_lane", tick_lane)
+    queue.tick(t.fake.procs, {}, workers_n=2, push=True, out=lambda s: None)
+    assert order[0] == ("train", ["l1/1"]) and ("slow lane", "l2") in order, order
+    assert [x for x in order if x[0] == "train"] == [("train", ["l1/1"])], "exactly one train"
+
+
+def test_every_cleared_step_of_a_train_lands_in_one_tick_whatever_the_lane_order(world):
+    """#8279: lanes are visited in their own order, so a cleared step whose earlier train step is in a later lane waited one tick (30 s) per
+    step. The tick goes on over the lanes while cleared steps land: all of them land in the train's order in the one tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):  # the first lane holds the train's last step
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    lands = []
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: lands.append(key) or (0, f"landed {head}")
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert lands == ["l3/3", "l2/2", "l1/1"]
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_the_extra_cleared_step_passes_run_no_lane_work_but_the_landing(world, monkeypatch):
+    """#8279: a second pass over the lanes lands cleared steps only: `tick_lane` (a worker start, a state move) runs once per lane per tick."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    calls = []
+    real = queue.tick_lane
+    monkeypatch.setattr(queue, "tick_lane", lambda lane, *a, **k: calls.append((lane["id"], k.get("off_cursor", False))) or real(lane, *a, **k))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    plain = [c[0] for c in calls if not c[1]]
+    assert all(plain.count(x) <= 2 for x in ("l1", "l2", "l3")), "the main pass, plus the landing of a cleared cursor step"
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+
+
+def test_a_cleared_cursor_step_landed_by_an_extra_pass_still_writes_verify_all_and_moves_on(world, monkeypatch):
+    """#8279: the extra pass lands a cleared cursor step as tick_lane always does: end_session, the moves-on row, and verify-all for a milestone's last step."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=9))
+    lanes = queue.load()
+    for pos, x in zip((2, 1, 0), lanes):
+        x["steps"][0].update(state="done", head="h" + x["steps"][0]["step"], train_cleared="train-X", train_pos=pos, product=True)
+    queue.save(lanes)
+    t.fake.procs.on_branch = lambda lane, head: False
+    t.fake.procs.land_cleared = lambda lane, head, push, tid, key: (0, f"landed {head}")
+    ended, moved = [], []
+    monkeypatch.setattr(queue, "end_session", lambda lane, s, *a, **k: ended.append(lane["id"]))
+    monkeypatch.setattr(queue, "moved_on", lambda lane, step: moved.append(lane["id"]))
+    queue.tick(t.fake.procs, {}, workers_n=3, push=True, out=lambda s: None, chains=None)
+    assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
+    assert sorted(ended) == sorted(moved) == ["l1", "l2", "l3"]
+    assert (journal.STATE / queue.VERIFY_PENDING).exists()

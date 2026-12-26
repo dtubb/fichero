@@ -440,6 +440,10 @@ so it can land in a tier 2 lane if one is free.
 `recipes.auto.sheet.what` · `recipes.auto.sheet.when` · `recipes.auto.sheet.scope` · `recipes.auto.sheet.time` ·
 `recipes.auto.sheet.only-new` · `recipes.auto.sheet.estimate` · `recipes.auto.sheet.add`.
 
+## Decisions
+
+- 2026-12-11 manager: automation is placed in tier 5 after recipes-window as the review asks, not by its counts; ui/automation.md, which the new spec supersedes, is the line's Also until the older schedules and file triggers are removed. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Open questions for the owner
 
 None. The four questions were ruled by the owner on 2026-12-13 (paraphrased), each as the position written above:

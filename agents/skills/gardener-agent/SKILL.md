@@ -20,8 +20,8 @@ Read-only by default:
 
 - runs `scripts/verify_all.sh --standard` and returns non-zero when it fails
 - summarizes guardrail progress against each script's `KNOWN_GAPS` / `KNOWN_VIOLATIONS`
-- prints roadmap milestone progress and the deterministic `choose_next` selection for
-  the highest-incomplete tier of `agents/ROADMAP.md`
+- prints the milestones' progress in build order (the one plan, `milestones.txt`) and the
+  deterministic `choose_next` selection for the first milestone with ready work
 
 ## Options
 

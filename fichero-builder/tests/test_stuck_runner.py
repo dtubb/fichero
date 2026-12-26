@@ -198,6 +198,42 @@ def test_a_killed_stalled_run_marks_the_runner_stale_and_sends_no_ssh_of_its_own
     assert any(r.get("state") == "swift-test-host-stale" for r in journal.read())
 
 
+def test_a_stalled_runs_kill_records_the_top_process_and_a_short_sample_in_the_reason(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552: 19:56 a stall after heavy-lock-waited 168 s, swap fine, said nothing of why)."""
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 0.01)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 0.02)
+    sent = []
+    ps = b"7 0.0 xcb -derivedDataPath /g/derived\n9 0.4 ld -derivedDataPath /g/derived\n"
+    st = b"7 Ss 0.0 xcb -derivedDataPath /g/derived\n9 U 0.4 ld -derivedDataPath /g/derived\n"
+    graph = b"Call graph:\n    2000 Thread_1 main\n      2000 flock\n        2000 __semwait_signal\n"
+
+    def ssh(host, script, timeout_s, stdin=None, probe=False):
+        sent.append(script)
+        out = graph if script.startswith("sample") else st if script.startswith("ps -o") else ps if script.startswith("ps") else b""
+        return subprocess.CompletedProcess([], 0, out, b"")
+    monkeypatch.setattr(check_tool, "_ssh", ssh)
+    stop, hit = threading.Event(), {}
+    t = threading.Thread(target=check_tool._watch_idle, args=("imac", "/g/derived", stop, hit))
+    t.start()
+    t.join(1)
+    stop.set()
+    t.join(5)
+    assert "killed" in hit["why"] and "waits on: pid 9 U 0.4% ld" in hit["why"] and "__semwait_signal" in hit["why"], hit
+    assert any(x.startswith("sample 9 1") for x in sent) and sent.index(next(x for x in sent if x.startswith("sample"))) < sent.index(next(x for x in sent if x.startswith("kill"))), "sampled before the kill"
+
+
+def test_one_stall_on_the_only_swift_runner_benches_nothing(state, monkeypatch):
+    """local.train.stall-says-what-it-waits-on (#8552): one stall with no other runner to retry on is NOT RUN, never a runner fault."""
+    runs = []
+    _stuck_with_log(state, monkeypatch, "CompileSwift normal arm64 /x/A.swift\n", runs)
+    out = check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",)))
+    assert out["not_run"] and out["stuck"] == "idle"
+    assert not [r for r in journal.read() if r.get("event") == "check" and r.get("runner_fault")] and check_tool.swift_benched() == {}
+    runs.clear()
+    out = check_tool.swift_tests(state, CFG)
+    assert [r.get("runner") for r in journal.read() if r.get("event") == "check" and r.get("runner_fault")] == ["imac:~/g", "m4:~/g"], "with another runner to retry on, both stalls stay faults"
+
+
 def _stuck_with_log(state, monkeypatch, log_text, runs):
     log = state / "run.log"
     log.write_text(log_text)
@@ -295,3 +331,44 @@ def test_the_idle_watch_records_each_killed_process_with_its_state_and_command(s
     stop.set()
     t.join(5)
     assert hit["procs"] == ["101 S+ /usr/bin/xcodebuild -derivedDataPath /g/derived"]
+
+
+def _scripted_watch(monkeypatch, trees):
+    """#8490: _watch_idle over a fake clock, one poll a minute; `trees` is what each look at the runner's process tree sees."""
+    clock, kills, left = [0.0], [], list(trees)
+    monkeypatch.setattr(check_tool, "IDLE_POLL_S", 60.0)
+    monkeypatch.setattr(check_tool, "IDLE_KILL_S", 600.0)
+    monkeypatch.setattr(check_tool, "time", type("T", (), {"time": staticmethod(lambda: clock[0])}))
+    monkeypatch.setattr(check_tool, "tree_cpu", lambda host, derived: left.pop(0))
+    monkeypatch.setattr(check_tool.stuck_why, "kill", lambda ssh, host, pids: (kills.append(pids) or True, [{"pid": p} for p in pids], "waits on: pid 4242"))
+    monkeypatch.setattr(check_tool, "mark_test_host_stale", lambda host, why: None)
+
+    class Stop:
+        def wait(self, s):
+            clock[0] += s
+            return not left
+    hit = {}
+    check_tool._watch_idle("imac", "/g/derived", Stop(), hit)
+    return hit, kills
+
+
+def test_a_lock_wait_then_a_few_quiet_minutes_of_real_work_is_never_killed(monkeypatch):
+    hit, kills = _scripted_watch(monkeypatch, [(0.0, [])] * 8 + [(1.0, [4242])] * 5)  # 480 s waiting on the lock, then 5 quiet polls
+    assert hit == {} and kills == [], "the idle clock starts when the tree has a process, not when the lock wait began"
+
+
+def test_a_tree_idle_for_the_full_ten_minutes_after_a_lock_wait_is_still_killed(monkeypatch):
+    hit, kills = _scripted_watch(monkeypatch, [(0.0, [])] * 8 + [(1.0, [4242])] * 12)
+    assert kills == [[4242]] and "under 5% CPU" in hit["why"]
+
+
+def test_the_lock_wrapper_says_heavy_lock_got_before_its_command_starts_after_a_wait(tmp_path):
+    import fcntl
+    held = open(tmp_path / "heavy.lock", "a")
+    fcntl.flock(held, fcntl.LOCK_EX)  # another job holds the lock for about 1.5 s
+    threading.Timer(1.5, lambda: (fcntl.flock(held, fcntl.LOCK_UN), held.close())).start()
+    r = subprocess.run(["python3", "-c", check_tool._LOCK_CODE, str(tmp_path / "heavy.lock"), "echo the-command-ran >&2", "", ""],
+                       capture_output=True, text=True, timeout=30)
+    lines = r.stderr.splitlines()
+    assert r.returncode == 0 and lines[0].startswith("heavy-lock-got ") and lines[1] == "the-command-ran", r.stderr
+    assert lines[-1].startswith("heavy-lock-waited "), "the wait line the build row reads is unchanged"

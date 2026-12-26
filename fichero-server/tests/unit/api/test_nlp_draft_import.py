@@ -80,6 +80,14 @@ def _stubs():
     return dict(ner_fn=_stub_ner, svo_fn=_stub_svo, filter_fn=_stub_filter)
 
 
+@pytest.fixture
+def model_installed(monkeypatch):
+    """The stubbed extractors stand in for spaCy, so the installed-model check answers yes on any machine."""
+    from fichero_server.knowledge import spacy_ner
+
+    monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda lang: True)
+
+
 def _text_doc(db, text="Juan Perez firmó la escritura.") -> Document:
     doc = Document(
         name="a.md", doc_type=DocType.file, file_type=FileType.text,
@@ -94,6 +102,7 @@ def _text_doc(db, text="Juan Perez firmó la escritura.") -> Document:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("model_installed")
 class TestTheStageProducesADraft:
     def test_run_nlp_draft_writes_entity_and_claim_rows(self, db, test_package):
         doc = _text_doc(db)
@@ -147,6 +156,7 @@ class TestTheStageProducesADraft:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("model_installed")
 class TestDraftQualityGate:
     @pytest.mark.parametrize("name,fichero_type,expected", [
         # Good names must PASS, including accented Spanish and the dotted
@@ -638,6 +648,7 @@ class TestExistingLibrariesAreNotSwept:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("model_installed")
 class TestCurationSurvivesAndConstrains:
     def test_a_human_reviewed_entity_is_not_reset_or_duplicated_by_a_rerun(
         self, db, test_package
@@ -686,6 +697,7 @@ class TestCurationSurvivesAndConstrains:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("model_installed")
 class TestWriterIdempotency:
     def test_the_same_page_proposed_twice_does_not_duplicate_rows(self, db, test_package):
         doc = _text_doc(db)
@@ -707,6 +719,7 @@ class TestWriterIdempotency:
 # =============================================================================
 
 
+@pytest.mark.usefixtures("model_installed")
 class TestChangeEventIsCoalescedOncePerDocument:
     def test_one_call_for_the_whole_document(self, db, test_package, monkeypatch):
         calls = []

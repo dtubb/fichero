@@ -74,10 +74,10 @@ step number or Alpha row changed in the split.
 | 1 | `kg/entities-things-and-places-1-picture-and-statements.md` | "Owner rulings 2026-12-15"; "Intent (the design)"; "What the person sees"; "The one picture"; "Lives of everything"; "From the page to a statement" | `etp.extract.*`, `etp.life.*`, `etp.para.*`, `etp.recipe.*`, `etp.screen.*`, `etp.statement.*`, `etp.taxonomy.*` |
 | 2 | `kg/entities-things-and-places-2-views-and-automatic.md` | "What the person sees (part 2)"; "Making sense of it: views"; "Automatically, and where you look" | `etp.auto.*`, `etp.out.*`, `etp.predict.*`, `etp.review.*`, `etp.screen.*`, `etp.view.*` |
 | 3 | `kg/entities-things-and-places-3-places-evidence-linked-data-rights.md` | "What the person sees (part 3)"; "Places"; "New kinds of evidence"; "Linked data"; "Searching the graph"; "Rights and permissions of cultural property"; "Screens for everything"; "Problems in the current plan"; "Consolidation" | `etp.arch.*`, `etp.authority.*`, `etp.ld.*`, `etp.lib.*`, `etp.model3d.*`, `etp.place.*`, `etp.rights.*`, `etp.screen.*`, `etp.search.*` |
-| 4 | `kg/entities-things-and-places-4-build-order.md` | "Build order" | none (steps only) |
+| 4 | `kg/entities-things-and-places-4-stages-and-steps.md` | "The stages and the steps" | none (steps only) |
 
 The rulings (R1 to R52) are in part 1, "Owner rulings 2026-12-15". The Alpha order (the table of rows) and every
-Stage and Step are in part 4, "Build order". The acceptance, the matrices and the questions are below.
+Stage and Step are in part 4, "The stages and the steps". The acceptance, the matrices and the questions are below.
 
 ## Acceptance
 
@@ -118,6 +118,17 @@ added by dragging and undone (the sixth, with Stage 8); the chalice's model turn
 mark cited, a scan of the church opens as a point cloud, and a seal's reflectance image is read under a moved
 light (Stage 9); a matrix made elsewhere is read from a table of relations (Step 8.9); and a community's label, read from the Hub, is shown on the image and travels in its export
 (Step 2.9).
+
+## Decisions
+
+- 2026-12-15 owner (#7819): The knowledge graph, people and things are no longer after 1.0 or explicitly not in 1.0: they are worked on from Alpha, in two lanes of their own (the retired roadmap data phase knowledge). (moved from the master plan of 2026-11-28, §header, #8514)
+- 2026-12-15 owner (#7819): The knowledge graph and the entity taxonomy come early: tier 6's knowledge milestones are worked beside tiers 1 to 5 from 2026-12-15, in their own lanes (the retired roadmap data phase knowledge); their order by step is the Alpha order table of this spec; this file still orders the milestones. (moved from the old build order, §Header, #8514)
+- 2026-12-15 owner (#7819): Alpha 1 has no fixed date: it ships when the first taxonomy and knowledge screens land. (moved from the old build order, §Header, #8514)
+- 2026-12-15 owner (#7819): Tier 1 plans the milestone entities-things-and-places (the umbrella spec's own steps, beside tiers 1 to 5); it replaces entity-taxonomy, planned 2026-12-10 and never created. (moved from the old build order, §Tiers, #8514)
+- 2026-12-11 owner (#7493): The entity work is wanted in use, so it moves earlier where that is safe (owner's instruction of 2026-12-10, late): entity-taxonomy planned in tier 1 directly after source-model. Safe means no change to the segment store or to the runner's contracts, tests first, nothing turned off. The safety rule of 2026-12-11 stands. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-15 owner (#7819): Entity work goes on one umbrella spec that builds on what is built, consolidates specs, milestones and issues and has a good build order; it covers 3D models, archaeological data, library entries, SPARQL and export, rights and permissions of cultural property, and the graph searched from the search field. It keeps kg/ontological-layer.md and every child spec's lines where they are and folds in project-gazetteer-and-names.md with its ids unchanged. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-15 owner (#7819): The knowledge graph and the entity taxonomy come early, worked on for Alpha. The twelve knowledge milestones left `after-1.0` for the phase `knowledge`, beside the Alpha phases; the phase `things` is folded into it; the planned milestone `entity-taxonomy` is replaced by `entities-things-and-places`, whose Alpha order sequences the steps across the child specs. The 1.0 summary says the same: knowledge is worked from Alpha. (moved from the old roadmap data, §header, #8514)
+- 2026-12-19 owner: Knowledge graph direction (master plan 0.3, row 6): three layers (ontological, source, hermeneutic by a person or an AI agent), every language from the source model's language registry, RDF and RDF-star with SPARQL, a generic Wikibase export (FactGrid first), cited statements from outside the library, AI interpretations shown and marked. No milestone is planned for these yet: the step `kg-review-land` consolidates the knowledge-graph, language, date and translation specs, and its spec's milestones are added when it lands. (moved from the old roadmap data, §phase knowledge, #8514)
 
 ## Test matrix
 

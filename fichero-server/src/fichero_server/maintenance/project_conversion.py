@@ -493,6 +493,13 @@ def convert_new_results(db: Any, document_id: str, *, run_id: str | None = None,
         return "failed"
 
 
+def page_conversion_failures(db: Any, document_id: str) -> list[tuple[str | None, str]]:
+    """Why a page is still unconverted: each conversion run's failure of it, newest run first, as (the result it named
+    or None, the reason) (`source.store.one-resolver`, #8185). Read once for the page: the runs are one query."""
+    runs = sorted(db.query(ConversionRun), key=lambda run: run.started_at, reverse=True)
+    return [(f.artifact_id, f.reason) for run in runs for f in run.failures if f.document_id == document_id]
+
+
 def _queue_tie(db: Any, document_id: str) -> bool:
     """Lines just became the page's: a page reading already saved is tied to them (`tie_text.after_lines`, #5558), the
     other order of the tie queued after a reading. Never raises: the lines are saved either way. False when the tie

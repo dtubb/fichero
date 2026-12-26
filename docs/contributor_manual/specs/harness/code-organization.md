@@ -18,7 +18,7 @@
 > superseded** by `AGENTS.md` rule 0 (a move is a hard cutover in one commit, never an alias module).
 >
 > Added 2026-12-06 (owner's ruling of that day: the whole milestone is foundational and sits in tier 1 of
-> `specs/build-order.md`; shared types leave view code for a Swift package first): section H, the Swift core module, with
+> the retired build order; shared types leave view code for a Swift package first): section H, the Swift core module, with
 > Stages 0, 4 and 5 of the build order, and the table "Measured again". Section H is written from the ruling; the manager
 > approved its cut on 2026-12-06 after a Fable review, with its fixes folded in (tools 6.2, three-way pins, hosted
 > tests reach moved types as `public`, compile conditions stay, no double link, two batches in Step 0.2, the hosted-run
@@ -196,6 +196,15 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   release and site scripts); code the engine runs lives in the package, code the builder runs in
   `fichero-builder/fichero_builder/`; a guard imports only the stdlib and its two helpers (`_scan_files.py`,
   `_check_floor.py`). Test: `fichero-builder/tests/test_no_engine_import.py`.
+- `code-org.folders.fixture-provenance` [GAP] — Every file under a `tests/fixtures` or `Tests/Fixtures` folder is named
+  in backticks, by its path relative to the note, in a `PROVENANCE.md` in its own folder or one above it up to the fixtures
+  root, with its source and licence (#8187). The files that predate the rule are listed in
+  `fichero-server/tests/fixtures/fixture-provenance-known.json` (outside the pinned `scripts/` folder); that list only
+  shrinks: an entry whose file is gone, or that now has a note, fails. Hidden folders and build output are not judged.
+  Built: `scripts/check_fixture_provenance.py` exits 1 on a file with no note or a stale known-list entry and 2 when it
+  finds no fixture folder. Test: fichero-server/tests/unit/scripts/test_check_fixture_provenance_8187.py (a missing note,
+  a note beside it or above it by relative path, a bare name from above not counting, the known-list and its stale
+  entries, the real tree).
 
 ### B. Naming
 
@@ -992,6 +1001,11 @@ Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py, 
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py, <fichero-server/tests/unit/scripts/test_check_floor.py>
 
+#### Step 1.6 — every fixture has a provenance note (#8187)
+- Behaviours: `code-org.folders.fixture-provenance`
+- Tests: fichero-server/tests/unit/scripts/test_check_fixture_provenance_8187.py; `scripts/check_fixture_provenance.py` on the real tree
+- Size: S
+
 ### Stage 2 — the tree (one review batch per step; the review names the files)
 
 #### Step 2.1 — shims out of `api/routes`
@@ -1187,6 +1201,12 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - Size: S
 Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
+## Decisions
+
+- 2026-12-19 manager: Item 1, package boundaries inside fichero-server: extend scripts/check_engine_package_layout.py with a table of package to siblings it may import and a count of imports off the table (only falls). Stage 1 pins the leaves (mcp, resources, search, citations, editorial, integrations, observability, books) at baseline zero; stage 2 makes core, models, db, security import nothing above them (breaks the cycle); stage 3 takes imports of api from 119 to zero. The order inside the base is for code-organization.md. (moved from the master plan of 2026-11-28, §8.2, #8514)
+- 2026-12-10 manager: The server code layout moves come after the Swift core module and after the removal batches (so dead code is not moved): one logic package per area, routers thin, nothing outside api importing from it; three counts that only fall and nine pure moves, the two unwritten guards first. Written 2026-12-11 as section J and Stage 6 of the spec, a draft the owner approves; each baseline is what its guard counts the day it lands. (moved from the old build order, §In order, #8514)
+- 2026-12-06 owner: code-organization is in phase-1 as tier 1 (the Swift core module first); its lane id is the manager's to add. (moved from the old roadmap data, §header, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -1210,7 +1230,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
 7. Moving the shared types out of view code into a separate Swift package is foundational: it is tier 1 work, so that
    unit tests run with no app host and the check does not wait for a runner with a screen (section H).
-8. The whole milestone is foundational and sits in tier 1 of `specs/build-order.md`, worked in steady small steps
+8. The whole milestone is foundational and sits in tier 1 of the retired build order, worked in steady small steps
    beside the feature lanes ("How a lane works this build order").
 
 Open, for the manager when the cut is approved: whether `@_exported import` is accepted (`code-org.core.one-import-line`

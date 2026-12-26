@@ -33,6 +33,7 @@ sys.modules[_SPEC.name] = check_endpoint_coverage_matrix
 _SPEC.loader.exec_module(check_endpoint_coverage_matrix)  # type: ignore[attr-defined]
 
 sys.path.insert(0, str(_SCRIPT.parent))
+from _scan_files import scan_rglob  # noqa: E402
 from matrix_guardrail_common import (  # noqa: E402
     expand_swift_path_components,
     normalize_path,
@@ -504,3 +505,10 @@ class TestTheOutputSaysWhyByClassAndArea:
             "  Models window\n    GET /api/a  (docs/x.md)\n"
             "  Sources sidebar\n    GET /api/b  (no spec)\n"
         )
+
+
+def test_a_swift_file_in_the_core_package_is_scanned():
+    """A route called only from `fichero-core` must stay in view once a store moves there (#8071)."""
+    core = Path(__file__).resolve().parents[4] / "fichero" / "fichero-core" / "Sources"
+    core_files = sorted(scan_rglob(core, "ModelsCatalogStore.swift"))
+    assert core_files and all(path in set(check_endpoint_coverage_matrix.SWIFT_SOURCES) for path in core_files)

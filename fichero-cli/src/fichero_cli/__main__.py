@@ -21,12 +21,13 @@ from typing import Any, Callable, Optional
 
 import typer
 
-from fichero_cli import run_failure
-from fichero_cli import FicheroClient, FicheroError, client as client_module
+from fichero_cli import run_failure, FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
+from fichero_cli.commands.evaluation import evaluation_app
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
-from fichero_cli.formatters import render
+from fichero_cli.formatters import render, version_option
+from fichero_cli.recipe_start import refuse_unknown_steps
 app = typer.Typer(
     help="Fichero CLI — a thin HTTP client for the Fichero backend.",
     no_args_is_help=True,
@@ -67,6 +68,7 @@ app.add_typer(providers_app, name="providers")
 app.add_typer(devices_app, name="devices")
 app.add_typer(compare_app, name="compare")
 app.add_typer(auth_app, name="auth")
+app.add_typer(evaluation_app, name="evaluation")
 # `fichero export <format> -o PATH` (#4471). The GENERATED surface also
 # mounts commands onto this same group (as `<format>-route`, raw endpoint
 # form) via existing_apps below — one group, two spellings, one server-side
@@ -256,7 +258,7 @@ _DEFAULT_WAIT_TIMEOUT_SECONDS = 300.0  # 5 minutes — overridable with --timeou
 
 @app.callback()
 def _configure(
-    ctx: typer.Context,
+    ctx: typer.Context, version: bool = version_option(),
     library: Optional[str] = typer.Option(
         None,
         "--library",
@@ -614,9 +616,8 @@ register_generated_openapi_commands(
     app,
     _invoke,
     existing_apps={
-        "claims": claim_app,
-        "documents": docs_app,
-        "entities": entity_app,
+        "evaluation": evaluation_app, "claims": claim_app,
+        "documents": docs_app, "entities": entity_app,
         "hermeneutics": interpretation_app,
         "auth": auth_app,
         "artifacts": artifacts_app,
@@ -630,6 +631,8 @@ register_generated_openapi_commands(
         "export": export_app,
     },
 )
+
+refuse_unknown_steps(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
 
 @auth_app.command("login")
@@ -2283,40 +2286,27 @@ def docs_list(
     file_type: Optional[str] = typer.Option(None, "--file-type"),
     status: Optional[str] = typer.Option(None, "--status"),
     limit: Optional[int] = typer.Option(None, "--limit"),
+    full: bool = typer.Option(False, "--full", help="Ask for each document's page text too (default: lean)."),
 ) -> None:
-    """List documents."""
+    """List documents (lean by default: no page text, so a whole library comes back in one answer)."""
+    filters = dict(parent_id=parent, doc_type=doc_type, file_type=file_type, status=status, limit=limit, summary=not full)
     if ctx.obj["json"]:
-        _invoke(
-            ctx,
-            lambda c: c.list_documents(
-                parent_id=parent,
-                doc_type=doc_type,
-                file_type=file_type,
-                status=status,
-                limit=limit,
-            ),
-        )
+        _invoke(ctx, lambda c: c.list_documents(**filters))
         return
     try:
         with _client(ctx) as client:
-            documents = client.list_documents(
-                parent_id=parent,
-                doc_type=doc_type,
-                file_type=file_type,
-                status=status,
-                limit=limit,
-            )
+            documents = client.list_documents(**filters)
     except FicheroError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
 
-    from fichero_cli.formatters import render_document
+    if not documents:
+        typer.echo("No documents.")
+        return
+    from fichero_cli.formatters import document_row
 
-    if isinstance(documents, list):
-        for doc in documents:
-            typer.echo(render_document(doc))
-    else:
-        typer.echo(render_document(documents))
+    for doc in documents if isinstance(documents, list) else [documents]:
+        typer.echo(document_row(doc))
 
 
 @docs_app.command("restore")
@@ -3237,18 +3227,18 @@ def library_snapshot(
     reason: str = typer.Option("", "--reason", "-r", help="Reason stored in manifest."),
 ) -> None:
     """Create a database and embedding snapshot for a library."""
-    library_path = path or ctx.obj.get("library")
-    if not library_path:
-        typer.secho(
-            "Error: provide a library path or pass --library.",
-            err=True,
-            fg=typer.colors.RED,
-        )
-        raise typer.Exit(code=2)
-    expanded = str(Path(library_path).expanduser())
-
     def op(c: FicheroClient) -> dict:
-        snapshot = c.create_library_snapshot(expanded, reason=reason)
+        # A name (the argument or the global --library) resolves to its package; no argument takes the client's
+        # library, which the global --library already resolved (#8442).
+        target = _project_path(ctx.obj, path) if path else c.library_path
+        if not target:
+            typer.secho(
+                "Error: provide a library path or pass --library.",
+                err=True,
+                fg=typer.colors.RED,
+            )
+            raise typer.Exit(code=2)
+        snapshot = c.create_library_snapshot(str(Path(target).expanduser()), reason=reason)
         return {
             "status": f"Snapshot: {snapshot.id}",
             "library": snapshot.library_path,
@@ -3426,6 +3416,7 @@ def docs_update(
         "--page-content-file",
         help="Read new page content from a file (use '-' for stdin). Wins over --page-content.",
     ),
+    language: Optional[str] = typer.Option(None, "--language", help="The document's language (an undoable action)."),
 ) -> None:
     """Update editable fields on a document."""
     fields: dict[str, Any] = {}
@@ -3442,14 +3433,23 @@ def docs_update(
             page_content = Path(page_content_file).read_text(encoding="utf-8")
     if page_content is not None:
         fields["page_content"] = page_content
-    if not fields:
+    if not fields and language is None:
         typer.secho(
             "No fields to update — pass --name, --parent-id, --folder-path, "
-            "--page-content, or --page-content-file.",
+            "--page-content, --page-content-file, or --language.",
             err=True,
         )
         raise typer.Exit(code=1)
-    _invoke(ctx, lambda c: c.update_document(doc_id, **fields))
+
+    def op(c: FicheroClient) -> Any:
+        # The PUT takes no language; the action the app uses sets it and can be undone (#8442).
+        result = c.update_document(doc_id, **fields) if fields else None
+        if language is None:
+            return result
+        body = {"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}}
+        return c.request("POST", "/api/actions/invoke", json=body)
+
+    _invoke(ctx, op)
 
 
 @docs_app.command("import")

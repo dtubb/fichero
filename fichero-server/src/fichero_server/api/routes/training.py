@@ -154,6 +154,9 @@ def _action_start_regions_here(db: Database, params: TrainRegionsHereRequest, ct
                                emit_type="job.created")
 
 
+import fichero_server.actions.names_training  # noqa: E402,F401  (registers training.start_names_here)
+
+
 @action("training.cancel", CancelTrainingParams, domains=["job"], undoable=False)
 def _action_cancel(db: Database, params: CancelTrainingParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     state = _training_job().request_cancel(db, params.job_id)

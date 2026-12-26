@@ -20,8 +20,10 @@ from fichero_server.media.transcript_alignment import (
     GROUND_TRUTH_KEY,
     STATUS_KEY,
     TRANSCRIPT_LINE_COUNT_KEY,
+    UNALIGNED_BASELINES_KEY,
     UNMATCHED_LINES_KEY,
     AlignmentStatus,
+    align_transcript_by_extent,
     align_transcript_to_baselines,
 )
 from fichero_server.models import Artifact, Document
@@ -74,13 +76,17 @@ def align_and_build_artifact(
     db: Any,
     regions_artifact: Artifact,
     transcript: str,
+    *,
+    allow_partial: bool = False,
 ) -> tuple[OCRGeometryResult, Artifact | None]:
     """Align ``transcript`` to ``regions_artifact``'s baselines.
 
     Returns ``(aligned_geometry, artifact)``. ``aligned_geometry.metadata`` always
     carries the :class:`AlignmentStatus` (read it to explain a decline). The
     ``artifact`` is built ONLY when alignment succeeded — a declined attempt
-    persists nothing, so a mismatch never leaves a wrong overlay behind. The
+    persists nothing, so a mismatch never leaves a wrong overlay behind. Align to Layout keeps that
+    refusal (``allow_partial=False``); only the page-level-reader path (#8389) passes
+    ``allow_partial=True`` to save a count mismatch as a ``partial`` fit with the unplaced marked. The
     caller is responsible for ``db.save``-ing a returned artifact.
     """
     # LIVE baselines, not the stored block (#4924). `db` is required for
@@ -94,8 +100,15 @@ def align_and_build_artifact(
         model=regions_artifact.model,
     )
     aligned = align_transcript_to_baselines(transcript, regions)
+    if allow_partial and aligned.metadata.get(STATUS_KEY) == AlignmentStatus.COUNT_MISMATCH.value:
+        # Page-level text with a different line count: place each line by extent, marking the
+        # baselines and lines that cannot be placed (#8389).
+        aligned = align_transcript_by_extent(transcript, regions)
 
-    if aligned.metadata.get(STATUS_KEY) != AlignmentStatus.ALIGNED.value:
+    if aligned.metadata.get(STATUS_KEY) not in (
+        AlignmentStatus.ALIGNED.value,
+        AlignmentStatus.PARTIAL.value,
+    ):
         return aligned, None
 
     artifact = Artifact(
@@ -113,6 +126,7 @@ def align_and_build_artifact(
             TRANSCRIPT_LINE_COUNT_KEY: aligned.metadata.get(TRANSCRIPT_LINE_COUNT_KEY),
             BASELINE_COUNT_KEY: aligned.metadata.get(BASELINE_COUNT_KEY),
             UNMATCHED_LINES_KEY: aligned.metadata.get(UNMATCHED_LINES_KEY),
+            UNALIGNED_BASELINES_KEY: aligned.metadata.get(UNALIGNED_BASELINES_KEY),
             "source_regions_artifact_id": regions_artifact.id,
         },
     )

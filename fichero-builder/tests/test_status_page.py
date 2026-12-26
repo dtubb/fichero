@@ -206,14 +206,14 @@ def test_events_stream_each_new_journal_row(live):
 
 
 def test_milestones_come_by_section_with_counts_steps_and_issues_and_start_calls_milestone_enqueue(tmp_path, monkeypatch, live):
-    """Milestones view: the build-order list (In order, Then, Parked), open/closed counts from one gh read, an In order
+    """Milestones view: milestones.txt (In order, then its parked lines), open/closed counts from one gh read, an In order
     milestone's steps (done / running / next / waiting) and open issues with labels and step; Start lane = `milestone --enqueue`."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
     from fichero_builder import milestone as ms
     spec_dir = tmp_path / "docs" / "contributor_manual" / "specs"
-    spec_dir.mkdir(parents=True)
-    (spec_dir / "build-order.md").write_text("# Build order\n\n## In order\n\n1. `Alpha` Spec: alpha.md\n2. `Beta` Spec: beta.md\n\n"
-                                             "## Then (unordered)\n\n- `Gamma`\n\n## Parked\n\n- `Delta`\n")
-    (spec_dir / "alpha.md").write_text("> Milestone: alpha\n")
+    (spec_dir / "x").mkdir(parents=True)
+    (spec_dir / "milestones.txt").write_text("# the order\n# parked: Delta\nAlpha\nBeta\n")
+    (spec_dir / "x" / "alpha.md").write_text("> Milestone: alpha\n")  # the case may differ from GitHub's title
     gh = tmp_path / "gh"
     gh.write_text("#!/bin/sh\necho '[{\"title\":\"Alpha\",\"open_issues\":2,\"closed_issues\":5},{\"title\":\"Gamma\",\"open_issues\":1,\"closed_issues\":0}]'\n")
     gh.chmod(0o755)
@@ -225,9 +225,10 @@ def test_milestones_come_by_section_with_counts_steps_and_issues_and_start_calls
     lanes = [{"id": "alpha", "worktree": "/w", "cursor": 0, "steps": [{"step": "1.2", "state": "sent"}]}]
     d = console.milestones(tmp_path, gh=str(gh), lanes=lanes, reads=lambda root, ls, br: ({}, "", set()), closed=lambda name: [])
     by = {m["name"]: m for m in d["milestones"]}
-    assert [(m["name"], m["section"]) for m in d["milestones"]] == [("Alpha", "In order"), ("Beta", "In order"), ("Gamma", "Then"), ("Delta", "Parked")]
+    assert [(m["name"], m["section"]) for m in d["milestones"]] == [("Alpha", "In order"), ("Beta", "In order"), ("Delta", "Parked")]
     a = by["Alpha"]
-    assert (a["open"], a["closed"], a["lane"]) == (2, 5, "alpha") and by["Gamma"]["open"] == 1 and by["Delta"]["open"] is None
+    assert (a["open"], a["closed"], a["lane"]) == (2, 5, "alpha") and "Gamma" not in by and by["Delta"]["open"] is None, "a milestone off the plan is not shown"
+    assert a["spec"] == "x/alpha.md", "the spec whose Milestone line names it"
     assert [(s["step"], s["state"]) for s in a["steps"]] == [("1.1", "no issue"), ("1.2", "running"), ("1.3", "waiting")], "1.1 has no issue on it"
     assert {k: a["issues"][0][k] for k in ("number", "title", "labels", "step")} == {"number": 11, "title": "alpha Step 1.2: b", "labels": ["step:1.2", "bug"], "step": "1.2"}
     assert d["ts"] and d["gh_ok"]
@@ -363,8 +364,9 @@ def test_console_tiles_come_from_origin_an_owned_milestone_has_no_start_and_the_
     assert st["lanes_note"] == "1 worker lane(s) (limit 1) · 1 external"
     spec_dir = tmp_path / "docs" / "contributor_manual" / "specs"
     (spec_dir / "source").mkdir(parents=True)
-    (spec_dir / "build-order.md").write_text("# Build order\n\n## In order\n\n1. `Sharing & Pairing` — x. Spec: source/sharing-two-macs.md\n2. `sharing-two-macs` — the twin\n\n## Parked\n\n- `Delta`\n")
-    (spec_dir / "source" / "sharing-two-macs.md").write_text("> Milestone: sharing\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    (spec_dir / "milestones.txt").write_text("# parked: Delta\nSharing & Pairing\nsharing-two-macs\n")
+    (spec_dir / "source" / "sharing-two-macs.md").write_text("> Milestone: Sharing & Pairing\n")
     brief = tmp_path / "brief.md"
     brief.write_text("LANE sharing. Spec: docs/contributor_manual/specs/source/sharing-two-macs.md\n")
     monkeypatch.setattr(console.queue, "load", lambda: [{"id": "lane-sharing", "worktree": "/w", "cursor": 0, "kind": "external",
@@ -674,9 +676,10 @@ def test_milestones_run_gh_in_the_root_for_open_and_closed_issues(tmp_path, monk
     monkeypatch.setattr(ms.subprocess, "run", run)
     monkeypatch.setattr(console.subprocess, "run", run)
     monkeypatch.setattr(ms, "build_order", lambda p: [{"number": "1.1", "title": "a", "depends_on": []}])
-    (tmp_path / triage.BUILD_ORDER).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / triage.BUILD_ORDER).write_text("# Build order\n\n## In order\n\n1. `Alpha` Spec: a.md\n")
-    (tmp_path / triage.SPECS / "a.md").write_text("> Milestone: alpha\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): the order is milestones.txt, not the old build order file.
+    (tmp_path / triage.SPECS / "x").mkdir(parents=True, exist_ok=True)
+    (tmp_path / triage.ORDER).write_text("Alpha\n")
+    (tmp_path / triage.SPECS / "x" / "a.md").write_text("> Milestone: Alpha\n")
     console.milestones(tmp_path, lanes=[], reads=lambda root, lanes, branch: ({}, "", set()))
     assert [a for a, _ in seen] == [["api", "repos/{owner}/{repo}/milestones?state=all&per_page=100"], ["issue", "list"], ["issue", "list"]], seen
     assert all(cwd == str(tmp_path) for _a, cwd in seen), seen

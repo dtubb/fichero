@@ -67,7 +67,7 @@ def _undo(db, audit_id, ctx):
     inverse = reg.invert(audit.before, audit.after, ctx)
     assert inverse is not None
     inv_name, inv_params = inverse
-    registry.invoke(db, inv_name, inv_params, ctx)
+    registry.invoke(db, inv_name, inv_params, ctx, inverse_of=audit_id)
     return inv_name
 
 

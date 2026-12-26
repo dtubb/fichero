@@ -227,6 +227,27 @@ class TestItImportsAsAPass:
         boxes = sorted(tuple(round(v, 4) for v in s.anchor.rect) for s in segments)
         assert boxes == [(0.1, 0.2, 0.4, 0.05), (0.1, 0.3, 0.4, 0.05)]
 
+    def test_the_answer_counts_the_annotations_left_without_a_segment(self, db, tmp_path):
+        """A whole-canvas note and a curved outline get no segment; the import says how many, never nothing."""
+        from fichero_server.api.routes.document.format_import import ImportResponse
+
+        doc = self._document(db, width=SIZE[0], height=SIZE[1])
+        curved = {**_tag_on_a_path(), "target": {"source": CANVAS, "selector": {
+            "type": "SvgSelector", "value": "<svg><path d='M0,0 C10,10 20,10 30,0 Z'/></svg>"}}}
+        path = tmp_path / "lines.json"
+        path.write_bytes(_page(_line("l1", "en la ciudad", f"{CANVAS}#xywh=400,600,1600,150"),
+                               {**_comment_on_a_box(), "target": CANVAS}, curved))
+        result = registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, BOOT).result
+        assert (result["segments"], result["annotations_left_out"]) == (1, 2)
+        assert ImportResponse(**result).annotations_left_out == 2
+
+    def test_a_page_whose_annotations_all_have_shapes_leaves_none_out(self, db, tmp_path):
+        doc = self._document(db, width=SIZE[0], height=SIZE[1])
+        path = tmp_path / "lines.json"
+        path.write_bytes(_page(_line("l1", "en la ciudad", f"{CANVAS}#xywh=400,600,1600,150")))
+        result = registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(path)}, BOOT).result
+        assert result["annotations_left_out"] == 0
+
     def test_pixels_on_a_page_of_no_recorded_size_are_refused_and_leave_no_pass(self, db, tmp_path):
         from fastapi import HTTPException
 

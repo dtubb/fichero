@@ -19,6 +19,7 @@ from fichero_server.api.main import get_library_database
 from fichero_server.api.routes.document.documents import _document_or_404, _normalize_document_id
 from fichero_server.core.naturalsort import in_folder_order
 from fichero_server.db import Database
+from fichero_server.knowledge.trash_visibility import live_claims
 from fichero_server.models.hermeneutics import Interpretation
 from fichero_server.models.knowledge import (
     Annotation,
@@ -126,7 +127,7 @@ def inspector(
     # document's own claim count, dominated by total library size instead.
     # `query_in` pushes the same filter to SQL (same fix `list_entities_impl`
     # already applied for #1815's "O(claims) melt at GHG scale").
-    doc_claims = db.query_in(KnowledgeClaim, "source_document_id", list(doc_ids))
+    doc_claims = live_claims(db.query_in(KnowledgeClaim, "source_document_id", list(doc_ids)))
 
     # Entities of the scope: one rule with the /entities list and the rollup count (`document_entity_ids`).
     entities = db.query_in(KnowledgeEntity, "id", list(document_entity_ids(db, doc_ids, doc_claims)))
@@ -225,7 +226,7 @@ def document_outline(
     )
     chunks = [d for d in descendants if d.doc_type == DocType.chunk]
 
-    claims = [c for c in db.query(KnowledgeClaim) if c.source_document_id in doc_ids]
+    claims = [c for c in live_claims(db.query(KnowledgeClaim)) if c.source_document_id in doc_ids]
     annotations = [a for a in db.query(Annotation) if a.document_id in doc_ids]
     artifacts = [a for a in db.query(Artifact) if a.document_id in doc_ids]
     citations = [
@@ -378,7 +379,7 @@ def document_rollup(
         if d.id in doc_ids and d.id != document_id and d.doc_type == DocType.page
     )
     artifacts = sum(1 for a in db.query(Artifact) if a.document_id in doc_ids)
-    claims = [c for c in db.query(KnowledgeClaim) if c.source_document_id in doc_ids]
+    claims = [c for c in live_claims(db.query(KnowledgeClaim)) if c.source_document_id in doc_ids]
     notes = sum(
         1
         for n in db.query(Note)
@@ -727,7 +728,7 @@ def knowledge_graph(
     doc_ids = _descendant_doc_ids(db, document_id) if include_descendants else {document_id}
 
     doc_claims = [
-        c for c in db.query(KnowledgeClaim)
+        c for c in live_claims(db.query(KnowledgeClaim))
         if c.source_document_id in doc_ids
     ]
     # Entities linked to a scoped document via source_document_ids — surfaced

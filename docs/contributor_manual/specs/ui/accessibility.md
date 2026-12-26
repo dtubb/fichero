@@ -194,6 +194,6 @@ that has a state says it as its value. The contract, from the second review's ta
 
 ## Build order
 
-The accessibility step is in `build-order.md`, section "Mac interface quality (#8203)": the Tab ruling and pane keys
+The accessibility step is in the retired build order, section "Mac interface quality (#8203)": the Tab ruling and pane keys
 first (they change what every keyboard user does), then the contract table and the segment label, then rotors, then
 motion, contrast and text size behind their counting guards.

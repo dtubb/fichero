@@ -6,6 +6,7 @@ no per-token price: a run is one cost row with calls and seconds, price 0, plan 
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import tempfile
 import time
@@ -37,6 +38,62 @@ def env() -> dict[str, str]:
     return {k: os.environ[k] for k in ("PATH", "HOME", "CODEX_HOME", "TMPDIR") if k in os.environ}
 
 
+def _run(argv: list[str], stdin: str | None, cwd: str, timeout: int) -> subprocess.CompletedProcess:
+    return subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=timeout, cwd=cwd, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model, our own paths and the review prompt, no shell, env is the four-key allowlist (#8188)
+
+
+def read_only_copy(tree: str) -> str:
+    """A copy of the checkout with no `.git`, owner-only and no write bits (agy has no read-only mode); symlinks stay links. The caller
+    makes it once per review and removes it with drop_copy()."""
+    copy = tempfile.mkdtemp(prefix="review-agy-", dir=os.path.dirname(tree))  # beside the review tree, under a prefix `builder sweep-scratch` matches
+    try:
+        shutil.copytree(tree, copy, dirs_exist_ok=True, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        for root, dirs, files in os.walk(copy):
+            for n in dirs + files:
+                path = os.path.join(root, n)
+                if not os.path.islink(path):
+                    os.chmod(path, 0o500 if os.path.isdir(path) else 0o400)
+        os.chmod(copy, 0o500)
+    except BaseException:  # a half copy is removed, never kept
+        drop_copy(copy)
+        raise
+    return copy
+
+
+def drop_copy(copy: str) -> None:
+    for root, dirs, _files in os.walk(copy):
+        for n in dirs:
+            if not os.path.islink(os.path.join(root, n)):  # a kept link to a directory must not move the mode of its target
+                os.chmod(os.path.join(root, n), 0o755)
+    os.chmod(copy, 0o755)
+    shutil.rmtree(copy, ignore_errors=True)
+
+
+def agy_review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None, copy_of=None) -> subprocess.CompletedProcess:
+    """One review by the Antigravity CLI (`agy --print <prompt> --sandbox`) run in a read-only copy of the checkout without `.git` (`copy_of()` returns the caller's one copy for the review; with none, a copy made and removed for this call); stdout is its answer. A non-zero exit, a timeout or
+    an empty answer is a failed run the rotation hands to the next reviewer. One cost row. ponytail: the prompt is an argument, so a
+    diff over the OS argument limit fails the run loudly (E2BIG) and the rotation moves on."""
+    started = time.time()
+    own = copy_of is None
+    copy = ""
+    try:
+        copy = read_only_copy(tree) if own else copy_of()  # in the try: a failed copy is a failed run (127) the rotation hands on
+        argv = cli_worker.argv("antigravity", model, prompt.replace(f"TREE: {tree}\n", f"TREE: {copy}\n"), cfg)  # the reviewer is told the copy is the TREE
+        r = _run(argv, None, copy, timeout)
+        res = subprocess.CompletedProcess(["agy"], r.returncode, r.stdout, r.stderr)
+        if not r.stdout.strip() and not r.returncode:
+            res.returncode, res.stdout = 1, "agy wrote no answer"
+    except subprocess.TimeoutExpired:
+        res = subprocess.CompletedProcess(["agy"], 124, f"agy timed out after {timeout} s", "")
+    except OSError as e:
+        res = subprocess.CompletedProcess(["agy"], 127, f"agy could not start: {e}", "")
+    finally:
+        if own and copy:
+            drop_copy(copy)
+    journal.append("cost", task=task, model=model, provider="antigravity", plan="subscription", usd=0, calls=1, seconds=int(time.time() - started))
+    return res
+
+
 def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT_S, cfg: dict | None = None) -> subprocess.CompletedProcess:
     """Run one review; the returned `stdout` is Codex's last message, `returncode` non-zero when it failed or timed out. One cost row."""
     require_login()
@@ -45,7 +102,7 @@ def review(model: str, tree: str, prompt: str, task: str, timeout: int = TIMEOUT
         out = Path(d) / "last.txt"
         argv = review_argv(model, tree, str(out), cfg)
         try:
-            r = subprocess.run(argv, input=prompt, capture_output=True, text=True, timeout=timeout, cwd=tree, env=env())  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argv is the harness.toml bin plus the role model and our own paths, no shell, env is the four-key allowlist (#8188)
+            r = _run(argv, prompt, tree, timeout)
             text = out.read_text() if out.is_file() else ""
             res = subprocess.CompletedProcess([PROVIDER], r.returncode, text or r.stdout, r.stderr)
             if not text.strip() and not r.returncode:

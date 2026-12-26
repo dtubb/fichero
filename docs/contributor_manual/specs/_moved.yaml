@@ -1,0 +1,6 @@
+# Old spec paths and renamed behaviour ids -> their new home (#8514, owner 2026-12-23: one canonical spec).
+# The old file is deleted, never left as a stub; issue_reconcile, the landing matcher and the Behaviour-trailer parser
+# read this map (#8514 step 0).
+paths:
+  docs/contributor_manual/specs/_MILESTONE_TEMPLATE.md: docs/contributor_manual/specs/_TEMPLATE.md
+ids: {}

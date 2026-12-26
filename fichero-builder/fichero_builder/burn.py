@@ -14,7 +14,7 @@ import threading
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import closure, journal
 
 PREFIX = "burn-"
 NONE = "(none)"  # the pseudo-milestone of the issues with no milestone (lane burn-unplaced)
@@ -66,17 +66,19 @@ def batch(issues: list[dict], size: int = BATCH) -> list[dict]:
     return sorted((i for i in issues if not held(i)), key=lambda i: (len(i.get("body") or ""), i["number"]))[:size]
 
 
+TAGGED = re.compile(r"`[a-z][\w-]*\.[\w.-]+`\s*(?:—\s*)?\*{0,2}\[(?:OK|GAP|PARTIAL|BROKEN)\]")
+
+
 def spec_row(root, milestone: str) -> tuple[str, bool]:
-    """(the milestone's spec path, whether it is in the builder's format) from specs/build-order.md's table (`Spec` and `Builder format`
-    columns); ('', False) when it has no spec."""
-    f = Path(root) / "docs/contributor_manual/specs/build-order.md"
-    if milestone == NONE or not f.is_file():
+    """(the milestone's spec path, whether it is in the builder's format: a `> Milestone:` line and tagged behaviours) from the
+    specs' own `> Milestone:` lines (one plan, #8514); ('', False) when it has no spec."""
+    from fichero_builder import triage
+    if milestone == NONE:
         return "", False
-    for line in f.read_text().splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) > 3 and cells[0] == milestone and cells[2] not in ("", "-"):
-            return f"docs/contributor_manual/specs/{cells[2]}", cells[3] in ("yes", "converted")
-    return "", False
+    rel = triage.spec_of_milestone(root).get(milestone, "")
+    if not rel:
+        return "", False
+    return f"docs/contributor_manual/specs/{rel}", bool(TAGGED.search((Path(root) / triage.SPECS / rel).read_text()))
 
 
 def spec_of(root, milestone: str) -> str:
@@ -138,7 +140,7 @@ def spec_brief(*, lane_id: str, milestone: str, spec: str) -> str:
     return "\n".join([f"You are a worker in the dev harness. Lane {lane_id}, step spec-1. No push.", "",
                       f"{what}: a `> Milestone: {milestone}` line, tagged behaviours (`area.topic.name` ids with [OK], [GAP], [PARTIAL] or [BROKEN]) and a `## Build order` "
                       "of `#### Step N.M — title` steps with Behaviours, Tests, Depends on and Size. Read the milestone's open issues in the code and the "
-                      "existing specs; change nothing but the spec and its row in docs/contributor_manual/specs/build-order.md (the `Spec` and `Builder format` cells).",
+                      "existing specs; change nothing but the spec.",
                       "When all are committed print on its own line: DONE <short sha of branch head>, then the commits and the tests you ran.", ""])
 
 
@@ -277,7 +279,7 @@ def _ensure_label(gh: str, cwd, name: str) -> None:
         _gh(gh, cwd, "label", "create", name)
 
 
-def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
+def apply_one(r: dict, *, gh: str, cwd, own: dict, head: str = "") -> tuple[bool, str]:
     """One verdict made real on GitHub. (applied, detail). done, obsolete and duplicate close and need their evidence; never on a held issue."""
     n, v = r["issue"], r["verdict"]
     cur = _state(gh, cwd, n)
@@ -288,14 +290,17 @@ def apply_one(r: dict, *, gh: str, cwd, head: str = "") -> tuple[bool, str]:
     if v in ("done", "obsolete", "duplicate"):
         if held(cur):
             return False, f"labelled {'/'.join(sorted(labels_of(cur) & set(OWNER_LABELS)))}: never closed by the builder"
+        d = closure.decide(labels=labels_of(cur), why="done" if v == "done" else "not planned", behaviours=own.get(n, []))
+        if d.action != "close":  # #8414: needs-your-test, residue, and done work whose owning bullets are not all [OK]
+            return False, d.comment or "labelled needs-your-test: only the owner's tick closes it"
         if v == "duplicate":
             if not isinstance(r.get("of"), int) or r["of"] == n:
                 return False, "a duplicate names the other issue in `of`"
             ev = f"duplicate of #{r['of']}"
         if not ev:
             return False, f"a {v} verdict needs evidence"
-        _gh(gh, cwd, "issue", "close", str(n), "--reason", "completed" if v == "done" else "not planned",
-            "--comment", f"Burn triage: {v}. {ev}" + (f" (landed {head[:9]})" if head else ""))
+        _gh(gh, cwd, *closure.close_argv(n, d, reason="completed" if v == "done" else "not planned",
+                                          comment=f"Burn triage: {v}. {ev}" + (f" (landed {head[:9]})" if head else "")))
         return True, "closed"
     if v == "partial":
         if not text:
@@ -324,10 +329,10 @@ def apply_step(lane: dict, step: dict, head: str, *, root, gh: str = "gh", workr
     rows, problems = read_verdicts(verdict_file(workroot, lane["id"], step["step"]), set(step.get("issues") or ()))
     for p in problems:
         journal.append("burn", lane=lane["id"], step=step["step"], state="verdict-problem", detail=p)
-    out = []
+    out, own = [], closure.owning()  # the owning bullets, read once per pass
     for r in rows:
         try:
-            ok, detail = apply_one(r, gh=gh, cwd=str(root), head=head)
+            ok, detail = apply_one(r, gh=gh, cwd=str(root), own=own, head=head)
         except (RuntimeError, OSError, ValueError) as e:
             ok, detail = False, f"gh failed: {e}"[:300]
         journal.append("burn-verdict", lane=lane["id"], step=step["step"], issue=r["issue"], verdict=r["verdict"], applied=ok, detail=detail,

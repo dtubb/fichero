@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Comment hygiene guardrail.
 
-Rule: no commented-out code blocks and TODO/FIXME must cite an issue; see agents/ROADMAP.md.
+Rule: no commented-out code blocks and TODO/FIXME must cite an issue; see AGENTS.md.
 
 Flags 3+ consecutive ordinary comment lines that look like Swift code, plus
 TODO/FIXME comments without a #NNN issue reference. Doc comments, MARK headers,
@@ -25,7 +25,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_DIR = ROOT / "fichero" / "fichero"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 KNOWN_VIOLATIONS: dict[str, str] = {
     # One entry, and it is the guard's OTHER rule: an untracked `TODO:` with no issue number.

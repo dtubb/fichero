@@ -214,14 +214,17 @@ struct LibraryWindow: View {
         // inner control happened to be focused (#2042). Matches the rest of the
         // app's menu plumbing (sidebarMode, showInspector, librarySelectAll…).
         .focusedSceneValue(
-            \.openLibraryAction, FocusedLibraryAction(isEnabled: true, run: { showingFileImporter = true })
+            \.fileMenuActions,
+            FileMenuActions(
+                openLibrary: FocusedLibraryAction(isEnabled: true, run: { showingFileImporter = true }),
+                newLibrary: FocusedLibraryAction(isEnabled: true, run: { handleNewLibrary() }),
+                newWindow: FocusedLibraryAction(isEnabled: true, run: { handleNewWindow() }),
+                newTab: FocusedLibraryAction(isEnabled: true, run: { handleNewTab() }),
+                duplicateWindow: duplicateWindowAction,
+                saveLibrary: FocusedLibraryAction(isEnabled: true, run: { handleSaveLibrary() }),
+                closeLibrary: closeLibraryAction
+            )
         )
-        .focusedSceneValue(\.newWindowAction, FocusedLibraryAction(isEnabled: true, run: { handleNewWindow() }))
-        .focusedSceneValue(\.newTabAction, FocusedLibraryAction(isEnabled: true, run: { handleNewTab() }))
-        .focusedSceneValue(\.duplicateWindowAction, duplicateWindowAction)
-        .focusedSceneValue(\.newLibraryAction, FocusedLibraryAction(isEnabled: true, run: { handleNewLibrary() }))
-        .focusedSceneValue(\.saveLibraryAction, FocusedLibraryAction(isEnabled: true, run: { handleSaveLibrary() }))
-        .focusedSceneValue(\.closeLibraryAction, closeLibraryAction)
         // This window's step stack (#5658): views register their changes on it, and the Edit menu's
         // ⌘Z reads the key window's.
         .environment(windowState.steps)

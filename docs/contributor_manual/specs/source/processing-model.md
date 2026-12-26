@@ -1170,7 +1170,7 @@ Tools and helpers (`fichero-server/src/fichero_server/workflows/`, `llm/`, `know
   stop-words. Fix: stop-words from `language_tables`; none where the language has no table.
 - `processing.lang.quality-check-names-no-archive` — **[GAP]** (#8125) `output_quality.py:49-72` holds `_EN_MARKERS`,
   `_ES_MARKERS` and jurisdiction words. Fix: delete the jurisdiction check; match language by `script_of_text` and the
-  registry (this is step 0.7 of `../build-order.md`'s consolidated order).
+  registry (this is step 0.7 of the retired build order's consolidated order).
 - `processing.lang.no-archive-ocr-fixes` — **[GAP]** (#8125) `text_cleaning.py:23-31` holds one archive's OCR fixes.
   Fix: a per-project corrections list; ship none.
 - `processing.lang.prompts-name-no-language` — **[GAP]** (#8125) `handwriting.py` (`SCRIPT_GUIDANCE`) and
@@ -1228,6 +1228,66 @@ The app (`fichero/fichero/`):
   `fichero-server/tests/unit/llm/test_wrong_script_fails_the_page_8187.py` (Arabic, Hebrew, Latin, mixed, punctuation only,
   unknown script, an authorised translation), `fichero-server/tests/unit/workflows/test_wrong_script_page_fails_8187.py`
   (through Transcribe).
+- `reading.script-matches-tag` — **[PARTIAL]** (#8430) every reading records `script_share`, the share of its letters in
+  the page's tagged script. Below 0.6 (`script_guard.MARK_SHARE`) the reading is marked `wrong_script` (a flag, shown for
+  review, never a page failure); the 0.8 page failure of #8187 is unchanged. A marked reading is kept out of the
+  agreement between readers (`compare_readings._script_marked`) and out of ties and alignment (the flag rule those
+  already follow). A page with no script tag is not checked; a Latin page's reading that is mostly Latin is not marked.
+  Built for the page-level read path (`vision_base._flag_for_read`) and for each line the line reader reads
+  (`line_reader.line_check`, the line's box carries `script_share`). The app's `ReadFlag.note` says "Wrong script: ..."
+  for the mark (Swift, `ReadFlagTests`): a label, not a badge, and NOT compiled or run here, because `builder-try` was
+  refused (gate machines unreachable). Tests: `fichero-server/tests/unit/llm/test_reading_script_matches_tag_8430.py`,
+  `fichero-server/tests/unit/llm/test_line_reader_script_8430.py`,
+  `fichero-server/tests/unit/workflows/test_reading_script_mark_8430.py`.
+
+### Identify Documents: look before reading (#8459, #8430, #8431; owner: "Clearly we need a recipe that can do this.")
+
+The case: 67 pages of 23 manuscripts, 16 Latin and 7 Italian, all Latin script, many hands (Gothic textualis and
+rotunda, humanist book hand and cursive, notarial and merchant cursive), 14th–15th century. The project was tagged
+Latin for all, so Italian pages were read and reviewed as Latin. Today `detect_language` tells script by character
+range and Latin-script prose only for English and Spanish (`importer.language-detection-says-not-reliable`), and
+nothing looks at the image before reading. The lines below add a first step that does; the script check of #8430 and
+the language map of #8431 read what it sets.
+
+- `recipes.identify-documents` — **[GAP]** (#8459; Fichero Server) Identify Documents is a step that runs first, once
+  per document or once per group of pages the person chose, and looks at the page images. A vision model proposes,
+  for the document: its languages (a list, with the share of pages each), its scripts, its hand (the kinds of
+  writing named in the case above, or a name the person gave), a date range, a one-line content note, and a
+  confidence per value. The model is a cloud model or an open-weight model run on HF Jobs, chosen like any step's
+  (models, not rules; no list of letter shapes or word lists decides). Each value is a proposal with the step and
+  model that made it; nothing is tagged until a person accepts it. Acceptance: over a fixture document of three pages
+  (two Latin pages and one Italian page) the step answers a proposal whose languages hold `la` and `it`, whose script
+  is `Latn`, with a confidence between 0 and 1 for each value, and no tag exists on the pages. *Tests (to write):*
+  `test_identify_documents_proposal_schema` in fichero-server/tests/unit/recipes/ (the answer's schema, a malformed
+  answer fails the step and is kept as the step's error, a document of mixed languages lists each with its share).
+- `recipes.identify-review` — **[GAP]** (#8459; Fichero Server and app) the proposals are shown in a table, one row
+  per document, with columns for languages, scripts, hand, date range, the note and the confidence. A person
+  accepts a row, corrects any cell and then accepts it, or accepts every row at or above a confidence they set
+  (bulk accept). An accepted value becomes the document's tag, with the person as its author and the step as its
+  source; a corrected value is the person's. Every later step reads those tags and no other source of language or
+  script: readers, reviewers, the script check of #8430 and the language map of #8431. A rejected value is not
+  proposed again by a re-run. Acceptance: after accepting a row whose proposal was `la` and correcting it to `it`
+  the document's pages carry the tag `it`; a reader run afterwards is given `it`, not the project's tag. *Tests (to
+  write):* engine: `test_accepting_identify_documents_sets_tags`, `test_later_steps_read_the_document_tags`,
+  `test_a_rejected_identification_is_not_proposed_again` in fichero-server/tests/unit/recipes/; app:
+  `IdentifyReviewTableTests` (see `recipes-window.md`, `recipes-window.identify-review-table`).
+- `reading.tags-match-text` — **[GAP]** (#8459, #8430, #8431; Fichero Server) after a page is read, a deterministic
+  check compares the text with the tags: the script by Unicode ranges of its letters (the rule of
+  `processing.checks.wrong-script-fails-the-page`) and the language from the text's own detection, where that detector
+  is reliable for the language tagged. A mismatch is a flag on the page naming the tag, what the text shows and the
+  letters counted; it is a warning for a person to settle, never a silent change of the tag and never a failure
+  of the page. Where the detector cannot tell the languages apart (Latin against Italian by range alone) the check
+  says so and flags nothing. Acceptance: a page tagged `Latn` whose text is Greek is flagged; a page tagged `la`
+  whose text is Italian prose is flagged where the language detector tells them apart; a page whose text matches its
+  tags is not. *Tests (to write):* `test_tags_match_text_flags_a_script_mismatch`,
+  `test_tags_match_text_flags_a_language_mismatch`, `test_tags_match_text_passes_a_match` in
+  fichero-server/tests/unit/workflows/.
+- `recipes.identify-documents.cli-mcp-parity` — **[GAP]** (#8459; Fichero Server, CLI, MCP) the same three actions
+  exist in the CLI and the MCP server as in the app: run the step on a document or a project, list the proposals
+  (with their state: proposed, accepted, corrected, rejected), and accept (one, a list, or all at or above a
+  confidence). All three call the one engine route. Acceptance: through the CLI and through MCP, run, list and accept
+  leave the same tags as the app's table does. *Tests (to write):* `test_identify_documents_cli_run_list_accept` in
+  fichero-cli tests and `test_identify_documents_mcp_run_list_accept` in fichero-mcp tests, each against the route.
 
 ### Steps that chain, and where a derived reading is anchored (#8125, rulings 13 and 15)
 
@@ -1390,6 +1450,11 @@ since Set Up and the Recipes window show the steps the engine serves.
 - Depends on: 6.1, 7.1
 - Size: M
 
+## Decisions
+
+- 2026-12-13 owner: The owner's direction: one canonical spec and system for recipes, steps, tools and naming, the taxonomy of what steps make, the entity taxonomy and the node system, tied into the source model. source/processing-model.md is worked before wide onboarding because every later tier 5 line shows its names; it took over five naming lines of recipe-designer.md and the words section of windows-models-recipes-training.md, the other specs keep a pointer. No step waits on a question. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-13 owner: Ruled 2026-12-13: saved graphs' and tools' names appear in details only, with the recipe editor showing all; the recipe's name is generated and renamable. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -1441,7 +1506,7 @@ The later ruling wins. Each line names where the losing text lives, so the next 
 12. Agreement between two readers is not a score against truth: a spec line that tags it as a comparison result is
     wrong where corrected lines exist (`../compute/training-and-evaluation.md`, the measures table).
 13. Everything anchors to its source segment (ruling 15), not readings only; the `source.tie.*` lines are gaps (#6415, #6443).
-14. `recipe-designer.md` names a Step 20.4 that does not exist, and `../build-order.md` lists processing-model steps this spec
+14. `recipe-designer.md` names a Step 20.4 that does not exist, and the retired build order lists processing-model steps this spec
     has renumbered. Both are regenerated from the build order below when that file changes.
 15. A spec that names a language as if it were the product ("Modernización (Spanish)", "Translate into English",
     `transcribe_paleography_es_*` as examples in `recipe-designer.md`, `recipes-run.md`, `../ui/activity-pane.md`) is read
@@ -1479,3 +1544,7 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    Should a recipe saved with that step keep running until the Teach tab ships, or is it removed from the table at once?
 10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: its id stays in the alias table of
     section J so an old recipe still resolves, and the graph itself is retired. Right?
+
+## Open questions
+
+- Step 4.7 (the 16 empty tool definitions) is after question 5: which of the 16 tool definitions with no implementation are wanted (section K has a recommendation for each). (#8125) (asked 2026-12-19 in the old build order, §Recipes consolidation order (#8125); moved #8514)

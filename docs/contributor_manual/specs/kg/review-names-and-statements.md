@@ -155,6 +155,13 @@ and nodegoat's reconciliation lists (candidate pairs with evidence, accept or re
   many were left for one-by-one. *Tests:* ReviewNoBulkJudgementTests.swift (a mixed selection
   confirms only the verbatim rows).
 
+### F. Reviewed passes: variant names and non-entities are proposed, a person decides (#8362, #8363)
+
+Both passes are cited from section M of `kg-entities-and-statements.md`, which holds the full behaviour, its counts and its test. Nothing in them changes a name until a person accepts it.
+
+- `kg.review.variant-names-merge-by-a-reviewed-pass` — **[GAP]** (#8362) the review list shows the merge groups a model pass proposes over a folder's entities, each with its reason and an evidence line from each page; accepting a group writes the spellings to `names` with their language and source and keeps the person's canonical form. *Test (to write):* test_variant_merge_pass.py (three spellings of one name become one group with evidence; nothing merges until accepted).
+- `kg.review.non-entities-are-reviewed-out` — **[GAP]** (#8363) the review list shows each entity a model pass proposes to reject, retype or merge into a named entity, with its excerpt; the extractor skips page furniture. *Test (to write):* test_non_entity_review_pass.py (a stamp entity is proposed reject; nothing changes until accepted).
+
 ## Build order
 
 ### Stage 6 — The review surfaces (after `kg-entities-and-statements.md` stages 1 and 2)

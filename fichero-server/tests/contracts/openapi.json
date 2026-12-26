@@ -15692,7 +15692,34 @@
           "signs"
         ],
         "summary": "List Signs",
+        "description": "The project's sign list, or the signs in it found by an authority and a catalogue number\n(`source.sign.list-authority`).",
         "operationId": "list_signs_api_signs_get",
+        "parameters": [
+          {
+            "name": "authority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Only signs listed by this authority (a catalogue, MUFI), whatever its case.",
+              "title": "Authority"
+            },
+            "description": "Only signs listed by this authority (a catalogue, MUFI), whatever its case."
+          },
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Only signs with this number in a list; with `authority`, in that authority's list.",
+              "title": "Number"
+            },
+            "description": "Only signs with this number in a list; with `authority`, in that authority's list."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -15700,6 +15727,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -24741,6 +24778,244 @@
         }
       }
     },
+    "/api/recipes/cards/edit": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Get Card Edit",
+        "description": "A card beside the person's corrections to it (`models.card.editable`).",
+        "operationId": "get_card_edit_api_recipes_cards_edit_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Put Card Edit",
+        "description": "Keep the person's corrections to a card; the published card stays (`card.set_edit`, audited and undoable). 404 for a card\nFichero does not ship, 422 in words for a field that cannot be edited or a value of the wrong kind.",
+        "operationId": "put_card_edit_api_recipes_cards_edit_put",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardEditRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Revert Card Edit",
+        "description": "Revert: let the corrections go, so the published card is the one read again (`card.set_edit` with none kept).",
+        "operationId": "revert_card_edit_api_recipes_cards_edit_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CardEditView"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/candidates/provider-models": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Provider Model Candidates",
+        "description": "The window's search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,\nOpenRouter first): cards with provider, price per page and Usable (\"Needs a key at OpenRouter\" with no key).",
+        "operationId": "provider_model_candidates_api_recipes_candidates_provider_models_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderModelSearch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "tags": [
@@ -33275,6 +33550,523 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MentionCorrectionResponse"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/kinds": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "The closed list of kinds",
+        "operationId": "list_kinds_api_taxonomy_kinds_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KindList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/trees/{tree}": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "A tree of categories with its counts (accepted, beneath, proposed)",
+        "operationId": "tree_with_counts_api_taxonomy_trees__tree__get",
+        "parameters": [
+          {
+            "name": "tree",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ClassificationDimension"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreeWithCounts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/kinds": {
+      "put": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Set an entity's kinds (a subset of the closed list)",
+        "operationId": "put_kinds_api_taxonomy_entities__entity_id__kinds_put",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KindsBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/memberships": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Propose an entity into a category",
+        "operationId": "post_membership_api_taxonomy_entities__entity_id__memberships_post",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MembershipBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/entities/{entity_id}/memberships/decision": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Accept or reject a proposed membership",
+        "operationId": "post_decision_api_taxonomy_entities__entity_id__memberships_decision_post",
+        "parameters": [
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Entity Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntityTaxonomy"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/starter-trees": {
+      "get": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "The starter trees the app carries (offered, never imposed)",
+        "operationId": "list_starter_trees_api_taxonomy_starter_trees_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StarterTreeList"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/starter-trees/{tree_id}/import": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Copy a starter tree into the project's own tree",
+        "operationId": "import_starter_tree_api_taxonomy_starter_trees__tree_id__import_post",
+        "parameters": [
+          {
+            "name": "tree_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Tree Id"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 16,
+              "default": "en",
+              "title": "Lang"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportedTree"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/taxonomy/category-decision": {
+      "post": {
+        "tags": [
+          "taxonomy",
+          "taxonomy"
+        ],
+        "summary": "Accept or reject every proposal in a category and beneath it",
+        "operationId": "decide_category_api_taxonomy_category_decision_post",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryDecisionBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDecision"
                 }
               }
             },
@@ -67827,6 +68619,11 @@
             "type": "integer",
             "title": "Count"
           },
+          "stale": {
+            "type": "boolean",
+            "title": "Stale",
+            "default": false
+          },
           "process_cpu_percent": {
             "type": "number",
             "nullable": true,
@@ -68224,6 +69021,24 @@
             "nullable": true,
             "title": "Why",
             "description": "why the page was not read: the reader's error or what it said, else 'returned no text'"
+          },
+          "page_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Page Cer",
+            "description": "the page read as a run reads it (the line finder, the reader, the reading order) against the checked text (#6822)"
+          },
+          "matched_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Matched Cer",
+            "description": "the same chain with each checked line matched to the found line over it, so a bad order is told from bad reading (#6822)"
+          },
+          "whole_page_why": {
+            "type": "string",
+            "nullable": true,
+            "title": "Whole Page Why",
+            "description": "why the page has no whole-page figures"
           }
         },
         "type": "object",
@@ -68591,6 +69406,36 @@
             "nullable": true,
             "title": "Wer",
             "description": "a reader's word error rate over the pages it read (#5660)"
+          },
+          "page_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Page Cer",
+            "description": "its character error rate on the page read as a run reads it: the line finder, the reader, the reading order (#6822)"
+          },
+          "matched_cer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Matched Cer",
+            "description": "the same with each checked line matched to the found line over it (#6822)"
+          },
+          "answers_asked": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Answers Asked",
+            "description": "a vision model: the requests it was asked (#6824)"
+          },
+          "answers_unreadable": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Answers Unreadable",
+            "description": "of those, the requests that came back as something other than the list asked for (#6824)"
+          },
+          "answers_note": {
+            "type": "string",
+            "nullable": true,
+            "title": "Answers Note",
+            "description": "'14 of 30 answers not readable', beside the CER; none when every answer was readable (#6824)"
           },
           "lines_found": {
             "type": "integer",
@@ -70556,6 +71401,69 @@
         "title": "CapFix",
         "description": "One button a refused Start offers (`designer.budget.refusal-offers-the-fix`, #6295): served by the engine, computed by no client."
       },
+      "CardEditRequest": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "the card's id"
+          },
+          "fields": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Fields",
+            "description": "name (short_name), note, languages, scripts, handwriting_scripts, material, licence, cer_published, memory_gb; a list field set to null means any"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fields"
+        ],
+        "title": "CardEditRequest",
+        "description": "The person's corrections to one published card."
+      },
+      "CardEditView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "published": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Published",
+            "description": "the card's editable fields as published"
+          },
+          "edit": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Edit",
+            "description": "the person's corrections, empty when none"
+          },
+          "card": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Card",
+            "description": "the card as the runner and the recipe designer read it, edits applied"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id",
+            "description": "the audit row of an edit or revert just made; Undo reverses it"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "published",
+          "edit",
+          "card"
+        ],
+        "title": "CardEditView"
+      },
       "CatalogueWorkbookRequest": {
         "properties": {
           "target_id": {
@@ -70643,6 +71551,157 @@
           "media_type"
         ],
         "title": "CatalogueWorkbookResponse"
+      },
+      "CategoryDecision": {
+        "properties": {
+          "decided": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Decided"
+          },
+          "audit_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decided",
+          "audit_ids"
+        ],
+        "title": "CategoryDecision"
+      },
+      "CategoryDecisionBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key",
+          "accept"
+        ],
+        "title": "CategoryDecisionBody",
+        "description": "A decision over a whole category: `accept` applies to every proposal in it and beneath it."
+      },
+      "CategoryMembership": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "title": "Category Key"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "proposed",
+              "accepted",
+              "rejected"
+            ],
+            "title": "State",
+            "default": "proposed"
+          },
+          "maker": {
+            "type": "string",
+            "enum": [
+              "person",
+              "model",
+              "rule"
+            ],
+            "title": "Maker",
+            "default": "person"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "source",
+              "researcher"
+            ],
+            "nullable": true,
+            "title": "Basis"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "title": "Method"
+          },
+          "decided_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Decided By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key"
+        ],
+        "title": "CategoryMembership",
+        "description": "One entity in one category, with its state, maker and basis."
+      },
+      "CategoryRow": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "parent_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Parent Key"
+          },
+          "retired": {
+            "type": "boolean",
+            "title": "Retired"
+          },
+          "own": {
+            "type": "integer",
+            "title": "Own"
+          },
+          "beneath": {
+            "type": "integer",
+            "title": "Beneath"
+          },
+          "proposed": {
+            "type": "integer",
+            "title": "Proposed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "label",
+          "parent_key",
+          "retired",
+          "own",
+          "beneath",
+          "proposed"
+        ],
+        "title": "CategoryRow"
       },
       "CategoryToolsResponse": {
         "properties": {
@@ -73668,7 +74727,9 @@
           "claim_type",
           "entity_type",
           "document_prototype",
-          "node_class"
+          "node_class",
+          "thing_category",
+          "person_category"
         ],
         "title": "ClassificationDimension",
         "description": "Which classification axis a registry value belongs to (#915).\n\n``node_class`` (#1570) is the Tinderbox-style prototype/class axis for\nworkspace curated items; values key off ``ClassificationValue.key``."
@@ -77468,6 +78529,25 @@
         ],
         "title": "DatasetSort"
       },
+      "DecisionBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "accept": {
+            "type": "boolean",
+            "title": "Accept"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key",
+          "accept"
+        ],
+        "title": "DecisionBody"
+      },
       "DeclaredSign": {
         "properties": {
           "id": {
@@ -79425,6 +80505,11 @@
             "type": "string",
             "nullable": true,
             "title": "Claim Id"
+          },
+          "page_number": {
+            "type": "integer",
+            "nullable": true,
+            "title": "Page Number"
           }
         },
         "type": "object",
@@ -82484,6 +83569,41 @@
           "aliases"
         ],
         "title": "EntitySummary"
+      },
+      "EntityTaxonomy": {
+        "properties": {
+          "entity_id": {
+            "type": "string",
+            "title": "Entity Id"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
+          },
+          "audit_id": {
+            "type": "string",
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "entity_id",
+          "kinds",
+          "memberships",
+          "audit_id"
+        ],
+        "title": "EntityTaxonomy",
+        "description": "What an entity carries of the taxonomy after a change, and the audit row that took it."
       },
       "EntityType-Output": {
         "type": "string",
@@ -87399,6 +88519,30 @@
         "title": "ImportBatchResponse",
         "description": "What a dropped set became: its documents, and what happened to each layout file."
       },
+      "ImportedTree": {
+        "properties": {
+          "created": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Created"
+          },
+          "audit_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Audit Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "audit_ids"
+        ],
+        "title": "ImportedTree"
+      },
       "InIcloud": {
         "properties": {
           "pages": {
@@ -90239,6 +91383,71 @@
         ],
         "title": "KgComment"
       },
+      "KindList": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindRow"
+            },
+            "type": "array",
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds"
+        ],
+        "title": "KindList"
+      },
+      "KindRow": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "stored_as": {
+            "type": "string",
+            "nullable": true,
+            "title": "Stored As"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "stored_as"
+        ],
+        "title": "KindRow"
+      },
+      "KindsBody": {
+        "properties": {
+          "kinds": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "person",
+                "place",
+                "organisation",
+                "event",
+                "document",
+                "object",
+                "building",
+                "land",
+                "image",
+                "nature",
+                "spiritual being"
+              ]
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kinds"
+        ],
+        "title": "KindsBody"
+      },
       "KnowledgeClaim": {
         "properties": {
           "id": {
@@ -90345,6 +91554,25 @@
             "$ref": "#/components/schemas/SourceAnchor-Output",
             "description": "Where this claim's evidence sits on the page, naming the coordinate space and the rendition it belongs to.",
             "nullable": true
+          },
+          "evidence_anchors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAnchor-Output"
+            },
+            "type": "array",
+            "title": "Evidence Anchors",
+            "description": "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."
+          },
+          "component_anchors": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceAnchor-Output"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Component Anchors",
+            "description": "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. A component whose words are not found once inside the clause has no entry."
           },
           "source_type": {
             "$ref": "#/components/schemas/SourceType",
@@ -90863,6 +92091,25 @@
             "type": "string",
             "nullable": true,
             "title": "Merged Into Id"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
           },
           "created_at": {
             "type": "string",
@@ -94587,6 +95834,35 @@
         ],
         "title": "MarkdownFolderExportResponse"
       },
+      "MembershipBody": {
+        "properties": {
+          "category_key": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Category Key"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "source",
+              "researcher"
+            ],
+            "nullable": true,
+            "title": "Basis"
+          },
+          "source_word": {
+            "type": "string",
+            "maxLength": 500,
+            "nullable": true,
+            "title": "Source Word"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_key"
+        ],
+        "title": "MembershipBody"
+      },
       "MentionCorrectionResponse": {
         "properties": {
           "entity_id": {
@@ -94881,7 +96157,8 @@
           "backfill_claim_source_metadata",
           "repair_orphaned_claim_links",
           "repair_kg_svo_repr_leak",
-          "repair_rtf_escapes"
+          "repair_rtf_escapes",
+          "anchor_page_only_claims"
         ],
         "title": "MigrationCommand",
         "description": "Available migration commands."
@@ -95362,6 +96639,12 @@
             "title": "Refused",
             "description": "the rules' first reason it cannot do the job here"
           },
+          "script_fit": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script Fit",
+            "description": "how the card stands on the project's scripts (#8373): not-read (its card states scripts, not the asked one), measured (a measurement on the project's pages covers it), stated (its card states it, unmeasured), unstated (its card names no script: unknown, never a reader of every script); null when no script is asked"
+          },
           "needs_permission": {
             "type": "boolean",
             "title": "Needs Permission",
@@ -95528,6 +96811,24 @@
             "nullable": true,
             "title": "Fix",
             "description": "the nearest fix for `why`, in words: the smallest download the list names, with its size, or adding a cloud key"
+          },
+          "coverage": {
+            "type": "string",
+            "nullable": true,
+            "title": "Coverage",
+            "description": "whether a card states or measures the asked scripts (#8373): 'read' (a candidate stated or measured for them), 'none' (no card lists them: general vision models are unknown until measured); null when no script is asked"
+          },
+          "script_gap": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script Gap",
+            "description": "set with coverage 'none': 'no reader on file reads <script> script; general vision models may: measure them on 5 pages'"
+          },
+          "bakeoff_offer": {
+            "type": "string",
+            "nullable": true,
+            "title": "Bakeoff Offer",
+            "description": "set with coverage 'none': the bake-off offered on a sample, whose results update the cards (#8342)"
           },
           "search_job": {
             "$ref": "#/components/schemas/SearchJob",
@@ -99484,6 +100785,11 @@
             "type": "integer",
             "nullable": true,
             "title": "Rank"
+          },
+          "conversion_problem": {
+            "type": "string",
+            "nullable": true,
+            "title": "Conversion Problem"
           }
         },
         "type": "object",
@@ -101790,6 +103096,34 @@
         ],
         "title": "ProviderListResponse",
         "description": "Envelope for a list of user-configured providers."
+      },
+      "ProviderModelSearch": {
+        "properties": {
+          "cards": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Cards",
+            "description": "a card per model: provider, price_per_page, usable, usable_words"
+          },
+          "sources": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Sources",
+            "description": "a row per provider asked, saying whether it answered and why not"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cards",
+          "sources"
+        ],
+        "title": "ProviderModelSearch"
       },
       "ProviderRefCreate": {
         "properties": {
@@ -109908,6 +111242,25 @@
             "description": "Where this claim's evidence sits on the page, naming the coordinate space and the rendition it belongs to.",
             "nullable": true
           },
+          "evidence_anchors": {
+            "items": {
+              "$ref": "#/components/schemas/SourceAnchor-Output"
+            },
+            "type": "array",
+            "title": "Evidence Anchors",
+            "description": "The statement's evidence as an ordered list of anchors, one per line: its components' anchors and the span holding the whole clause, by the lines' reading order and then by start. Empty when the words are on no tied line."
+          },
+          "component_anchors": {
+            "additionalProperties": {
+              "items": {
+                "$ref": "#/components/schemas/SourceAnchor-Output"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Component Anchors",
+            "description": "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. A component whose words are not found once inside the clause has no entry."
+          },
           "source_type": {
             "$ref": "#/components/schemas/SourceType",
             "default": "document"
@@ -110383,6 +111736,25 @@
             "type": "string",
             "nullable": true,
             "title": "Merged Into Id"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          },
+          "source_word": {
+            "type": "string",
+            "nullable": true,
+            "title": "Source Word"
+          },
+          "memberships": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryMembership"
+            },
+            "type": "array",
+            "title": "Memberships"
           },
           "created_at": {
             "type": "string",
@@ -116115,6 +117487,10 @@
             "title": "Left Off",
             "description": "steps the recipe left off until turned on, one line each with what turning it on would cost (#5677)"
           },
+          "uncounted": {
+            "$ref": "#/components/schemas/Uncounted",
+            "description": "the pages the ground-truth count skipped, each with why; Start still runs (#8471)"
+          },
           "train_offers": {
             "items": {
               "$ref": "#/components/schemas/TrainOffer"
@@ -116732,6 +118108,53 @@
         ],
         "title": "StartWorkflow",
         "description": "One shipped workflow Start runs, the recipe steps it carries out, and its model."
+      },
+      "StarterTreeList": {
+        "properties": {
+          "trees": {
+            "items": {
+              "$ref": "#/components/schemas/StarterTreeRow"
+            },
+            "type": "array",
+            "title": "Trees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trees"
+        ],
+        "title": "StarterTreeList"
+      },
+      "StarterTreeRow": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "tree": {
+            "type": "string",
+            "title": "Tree"
+          },
+          "title": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Title"
+          },
+          "categories": {
+            "type": "integer",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tree",
+          "title",
+          "categories"
+        ],
+        "title": "StarterTreeRow"
       },
       "Status": {
         "type": "string",
@@ -121480,6 +122903,27 @@
         "title": "TreeTool",
         "description": "One Tool a page ran (`activity.run.tree-steps-pages-tools`, #7118): a model call, as its record says it."
       },
+      "TreeWithCounts": {
+        "properties": {
+          "tree": {
+            "type": "string",
+            "title": "Tree"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryRow"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tree",
+          "categories"
+        ],
+        "title": "TreeWithCounts"
+      },
       "TriangleRow": {
         "properties": {
           "entity_id": {
@@ -122129,6 +123573,46 @@
           "link_type"
         ],
         "title": "TypedLinkWrite"
+      },
+      "Uncounted": {
+        "properties": {
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/UncountedPage"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "sentence": {
+            "type": "string",
+            "nullable": true,
+            "title": "Sentence",
+            "description": "\"N pages could not be counted: <reason>\"; null when every page counted"
+          }
+        },
+        "type": "object",
+        "title": "Uncounted",
+        "description": "The pages the library-wide ground-truth count could not count (#8471): skipped, never a refusal."
+      },
+      "UncountedPage": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "the engine's reason, e.g. the export's schema error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "why"
+        ],
+        "title": "UncountedPage",
+        "description": "A page the ground-truth count left out."
       },
       "UndoRefusalResponse": {
         "properties": {
@@ -125558,6 +127042,11 @@
             "type": "string",
             "nullable": true,
             "title": "Question"
+          },
+          "annotations_left_out": {
+            "type": "integer",
+            "title": "Annotations Left Out",
+            "default": 0
           }
         },
         "type": "object",

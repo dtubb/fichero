@@ -815,8 +815,8 @@ slice, the third is removed by `canvas-organize.link.one-vocabulary-in-the-app`.
 ## Build order
 
 Order among milestones (decided 2026-11-26): `canvas-organize` follows the segment editor's steps and
-`library-view-modes`; Stage 1 below is engine-only, touches no shared view and starts now. The line in
-`../build-order.md` is the owner's to place.
+`library-view-modes`; Stage 1 below is engine-only, touches no shared view and starts now. The milestone's place in
+the GitHub Project's order is the owner's.
 
 ### Stage 1 — Engine: links between documents, sets, orders
 #### Step 1.1 — The eight link types and document ends (#TBD)
@@ -1037,6 +1037,10 @@ one line here).
    CC BY-SA). First offered: the documentary texts published at papyri.info and the open Greek and
    Latin literary collections; each one's licence is read again when Step 6.4 is built, and one
    that fails is left out.
+
+## Decisions
+
+- undated manager: canvas-organize lane is parked; it resumes once its build steps are filed. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
 
 ## Open questions for the owner
 

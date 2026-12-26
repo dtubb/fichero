@@ -53,7 +53,7 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
   `scripts/check_view_endpoint_access.py` (0 violations, 0 known) and `scripts/check_swift_hand_rolled_urls.py` (no
   literal engine path outside its three baselined WebKit and bookmark sites), both in the `check_*.py` sweep.
   *Tests:* `fichero-server/tests/unit/scripts/test_check_swift_hand_rolled_urls.py`,
-  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`.
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`.
 - `observable.wholesale-replacement-only-on-identity-change` — **[OK]** a store replaces its whole published
   collection only when the collection's identity changed: its scope, its query, its sort order, or an explicit
   resync. The allowlist holds these as `by-design` entries (21 at this review), each with a reason naming the axis
@@ -392,6 +392,11 @@ scans run in the `check_*.py` sweep).
 - `SearchStore` replacing its whole `results` on a new search or a resync is by design (2026-09-18).
 - Every store is held to the splice rule, small lists included: the standing rule has no size exception, and a
   second class of store would need its own scan (manager, this review).
+
+## Decisions
+
+- 2026-12-01 owner: q.31 Do the engine milestones join tier 1 of the build order? Answer: Approved in intent: observable-data-layer, audited-action-layer, engine-startup-lifecycle, importer and undo-trash-rollback. undo-trash-rollback folds the safety specs into one current spec. segment-representations: slice 0 is approved; it may merge into source-model. (moved from the questions list, #8514)
+- undated manager (#6309): observable-data-layer is first: live updates that reach every window; every pane the source model fills reads through it. (moved from the old build order, §In order, #8514)
 
 ## Open questions for the creative director
 

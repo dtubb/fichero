@@ -22,6 +22,7 @@ def _own_journal(tmp_path_factory, monkeypatch):
     outside tmp_path, which many tests here use as the git repo under test."""
     from fichero_builder import journal
     monkeypatch.setattr(journal, "STATE", tmp_path_factory.mktemp("journal-state"))
+    ct._KEY[0] = ""  # a run_ladder test leaves its ladder key, which names every later heavy lock "... for check <range>" (#8560)
 
 
 def test_a_green_command_is_a_typed_result(tmp_path):
@@ -1314,7 +1315,8 @@ def test_the_ready_check_skips_its_guard_copy_with_no_guards_because_the_guards_
     (w / "scripts" / "check_red.py").write_text("raise SystemExit('red guard')\n")
     env = {**os.environ, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "C", "GIT_AUTHOR_EMAIL": "noreply@anthropic.com",
            "GIT_COMMITTER_NAME": "C", "GIT_COMMITTER_EMAIL": "noreply@anthropic.com",
-           "FICHERO_PYTHON_BIN": sys.executable}  # the script looks for a python with tomllib on PATH: the remote runner has none there (2026-11-03, red-on-base on the iMac)
+           "FICHERO_PYTHON_BIN": sys.executable,  # the script looks for a python with tomllib on PATH: the remote runner has none there (2026-11-03, red-on-base on the iMac)
+           "FICHERO_LADDER_RUNGS": "1"}  # as check_tool.ready passes it: the ladder runs spec-touched and diff-bound itself (#8560)
     def g(*a):
         subprocess.run(["git", "-C", str(w), *a], check=True, capture_output=True, env=env)
     g("init", "-q", "-b", "integration"), g("add", "."), g("commit", "-qm", "base #1234")

@@ -45,6 +45,7 @@ class AlignmentStatus(StrEnum):
     NO_TRANSCRIPT = "no_transcript"  # nothing to align
     NO_BASELINES = "no_baselines"  # geometry had no line boxes to align to
     COUNT_MISMATCH = "count_mismatch"  # line count != baseline count; declined
+    PARTIAL = "partial"  # extent alignment: some lines placed, the rest marked (#8389)
 
 
 class AlignmentMethod(StrEnum):
@@ -52,6 +53,7 @@ class AlignmentMethod(StrEnum):
 
     FORCED_ORDER = "forced_order"
     UNMATCHED = "unmatched"
+    EXTENT = "extent"  # placed by matching text length to line width (#8389)
 
 
 # Metadata keys written on the RESULT (not the individual boxes).
@@ -65,6 +67,13 @@ GROUND_TRUTH_KEY = "ground_truth_source"
 # Metadata keys written on each aligned BOX.
 BOX_METHOD_KEY = "alignment_method"
 BOX_CONFIDENCE_KEY = "alignment_confidence"
+BOX_STATE_KEY = "alignment_state"  # "aligned" or "unaligned": a line without text is marked (#8389)
+UNALIGNED_BASELINES_KEY = "unaligned_baselines"
+
+# Extent alignment costs (#8389): a skipped baseline is cheaper than a skipped text line,
+# because a stamp or margin fragment has no text but a text line is always real.
+_SKIP_BASELINE_COST = 0.6
+_SKIP_TEXT_COST = 1.0
 
 
 def _ordered_line_boxes(regions: OCRGeometryResult) -> list[OCRGeometryBox]:
@@ -208,3 +217,111 @@ def _declined(
         }
     )
     return regions.model_copy(update={"metadata": metadata})
+
+
+def align_transcript_by_extent(
+    transcript: str,
+    regions: OCRGeometryResult,
+) -> OCRGeometryResult:
+    """Place a page-level transcript on baselines when the line counts differ (#8389).
+
+    ``align_transcript_to_baselines`` declines on a count mismatch. This keeps the text order and
+    finds the monotonic pairing of text lines to baselines whose text length best matches the line
+    width (a line's width tracks its length), allowing baselines to be skipped (stamps, margin
+    fragments). Each placed line carries a confidence (1 - relative length error); a baseline left
+    without text is marked ``alignment_state="unaligned"`` and listed under
+    ``UNALIGNED_BASELINES_KEY``; a text line with no baseline is listed under ``UNMATCHED_LINES_KEY``.
+    Nothing is placed by guess: an empty result is the honest answer.
+    """
+    ordered = _ordered_line_boxes(regions)
+    lines = _transcript_lines(transcript)
+    if not transcript.strip():
+        return _declined(regions, AlignmentStatus.NO_TRANSCRIPT, transcript, len(ordered))
+    if not ordered:
+        return _declined(regions, AlignmentStatus.NO_BASELINES, transcript, 0)
+
+    widths = [box.bbox[2] if len(box.bbox) == 4 else 0.0 for box in ordered]
+    total_width = sum(widths)
+    scale = sum(len(t) for _, _, t in lines) / total_width if total_width > 0 else 0.0
+
+    def pair_cost(i: int, j: int) -> float:
+        expected = scale * widths[j]
+        longest = max(len(lines[i][2]), expected)
+        return abs(len(lines[i][2]) - expected) / longest if longest else 1.0
+
+    n, m = len(lines), len(ordered)
+    inf = float("inf")
+    best = [[inf] * (m + 1) for _ in range(n + 1)]
+    back: list[list[str]] = [[""] * (m + 1) for _ in range(n + 1)]
+    best[0][0] = 0.0
+    for i in range(n + 1):
+        for j in range(m + 1):
+            here = best[i][j]
+            if here == inf:
+                continue
+            if i < n and j < m and here + pair_cost(i, j) < best[i + 1][j + 1]:
+                best[i + 1][j + 1] = here + pair_cost(i, j)
+                back[i + 1][j + 1] = "pair"
+            if j < m and here + _SKIP_BASELINE_COST < best[i][j + 1]:
+                best[i][j + 1] = here + _SKIP_BASELINE_COST
+                back[i][j + 1] = "skip_baseline"
+            if i < n and here + _SKIP_TEXT_COST < best[i + 1][j]:
+                best[i + 1][j] = here + _SKIP_TEXT_COST
+                back[i + 1][j] = "skip_text"
+
+    placed: dict[int, int] = {}  # baseline index -> text line index
+    unmatched: list[str] = []
+    i, j = n, m
+    while i or j:
+        move = back[i][j]
+        if move == "pair":
+            placed[j - 1] = i - 1
+            i, j = i - 1, j - 1
+        elif move == "skip_baseline":
+            j -= 1
+        else:
+            unmatched.append(lines[i - 1][2])
+            i -= 1
+    unmatched.reverse()
+
+    boxes: list[OCRGeometryBox] = []
+    unaligned: list[int] = []
+    for j, box in enumerate(ordered):
+        merged = dict(box.metadata)
+        if j in placed:
+            char_start, char_end, text = lines[placed[j]]
+            confidence = round(1.0 - pair_cost(placed[j], j), 4)
+            merged[BOX_METHOD_KEY] = AlignmentMethod.EXTENT.value
+            merged[BOX_CONFIDENCE_KEY] = confidence
+            merged[BOX_STATE_KEY] = "aligned"
+            boxes.append(
+                box.model_copy(
+                    update={
+                        "text": text,
+                        "char_start": char_start,
+                        "char_end": char_end,
+                        "confidence": confidence,
+                        "metadata": merged,
+                    }
+                )
+            )
+        else:
+            unaligned.append(j)
+            merged[BOX_METHOD_KEY] = AlignmentMethod.UNMATCHED.value
+            merged[BOX_STATE_KEY] = "unaligned"
+            boxes.append(box.model_copy(update={"metadata": merged}))
+
+    confidences = [b.confidence for b in boxes if b.text and b.confidence is not None]
+    metadata = dict(regions.metadata)
+    metadata.update(
+        {
+            STATUS_KEY: AlignmentStatus.PARTIAL.value,
+            CONFIDENCE_KEY: round(sum(confidences) / len(confidences), 4) if confidences else 0.0,
+            TRANSCRIPT_LINE_COUNT_KEY: len(lines),
+            BASELINE_COUNT_KEY: len(ordered),
+            UNMATCHED_LINES_KEY: unmatched,
+            UNALIGNED_BASELINES_KEY: unaligned,
+            GROUND_TRUTH_KEY: GROUND_TRUTH_SOURCE,
+        }
+    )
+    return regions.model_copy(update={"text": transcript, "boxes": boxes, "metadata": metadata})

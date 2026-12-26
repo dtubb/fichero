@@ -861,6 +861,21 @@ state", the lines here say how the state is drawn and what a section with no row
   or three recipes to start with, each one click to open. *Test (to write):* RecipesEmptyStateTests,
   theEmptyStateExplainsRecipesAndOffersTwoOrThree.
 
+### H. Identify Documents, the review table (#8459)
+
+Fichero Server holds the proposals and the tags (`processing-model.md`, `recipes.identify-documents`,
+`recipes.identify-review`); the app draws them.
+
+- `recipes-window.identify-review-table` — **[GAP]** (#8459; app) the review of Identify Documents is a table with
+  one row per document and the columns languages, scripts, hand, date range, content note and confidence. A cell is
+  edited in place; each row has Accept, and the table has Accept All Above a confidence the person sets (default
+  0.9) and shows how many rows that takes. An accepted row shows its tags and the person as their author; a
+  correction is kept as the person's. The table is reachable by keyboard and each row, cell and button has an
+  accessibility identifier under `recipes-window.identify.`. Acceptance: with five proposals, three at or above 0.9,
+  Accept All Above 0.9 accepts three and leaves two; editing a language cell and accepting sets that tag. *Tests (to
+  write):* IdentifyReviewTableTests, bulkAcceptTakesOnlyRowsAtOrAboveTheThreshold and
+  editingACellThenAcceptingTagsTheCorrectedValue.
+
 ## What it replaces: the existing specs, mapped
 
 | Spec | Moves into the window | Stays where it is | Goes |
@@ -1118,8 +1133,24 @@ Section G. App only; after Stage 1, which builds the window these steps change.
 `recipes-window.toolbar.run`. The Teach tab's and view's controls keep the `training-window.*` identifiers listed in
 `training-window.md`.
 
+### Folder recipes (#8351)
+
+The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
+
+
+## Decisions
+
+- 2026-12-19 manager (#8125): Part 6 (one Compare) comes after the Models window's search is fixed (models-and-compute-window.md:575, BROKEN) and 'runs on' is honoured (ai.where.runs-on-is-honoured). (moved from the old build order, §Recipes consolidation order (#8125), #8514)
+- 2026-12-10 owner: recipes-window is placed in tier 5 at line 18 before workflows, no longer planned (owner's rulings of 2026-12-10 and the Recipes window and training proposal); written 2026-12-11. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-10 owner: One Recipes window: the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there; Models and Providers keeps the models; tools also run from the run bar and the context menu, which waits on Fichero Server running one tool alone (a run names a saved step; checked 2026-12-11). (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 The six Recipes questions of 2026-12-10 are listed once, with the positions above, in
 `windows-models-recipes-training.md`. Answered earlier by the owner (2026-11-28): the word Tool, "workflow" off the
 screen, Step everywhere with "Stage" dropped, and the bar's name, "Run steps…".
+
+## Open questions
+
+- Q1 makes a Step the graph of Tools and Q2 lets a Tool be made of tools. What Compare and Teach take as the unit when a step's graph holds several tools is not answered (the measure belongs to the Step either way). (asked 2026-11-28 in the master plan of 2026-11-28, §0 (note); moved #8514)
+- The spec is a draft the owner approves; the review's six open questions are written as positions pending the owner. (asked 2026-12-11 in the old build order, §In order; moved #8514)

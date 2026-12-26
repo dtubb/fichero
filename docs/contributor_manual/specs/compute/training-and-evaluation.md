@@ -425,7 +425,7 @@ its acceptance test. The rules it rests on are the `training.ab.*` and `training
 look of the Set Up stage page is `designer.compare.*` (`source/recipe-designer.md`); the kinds of reader that take
 part are `readers.kinds.*` (`source/readers.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
 section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/readers.md`, in tier 4 of
-`build-order.md`. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
+the retired build order. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
 candidates for one step's tool.
 
 **The flow, the same wherever it starts.**
@@ -491,9 +491,11 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   rows are what the folder's corrections support: corrected lines → Kraken reader and vision LoRA; corrected
   regions → YOLO layout; confirmed names → names tagger; each with its count. The plan comes from one engine
   `GET`; the app draws it (`compute.tune.start-sheet` is the sheet's home; this line is what fills it).
-- `training.propose.greyed-until-enough` — **[GAP]** (#5536, #5440) a row below its kind's minimum is greyed
+- `training.propose.greyed-until-enough` — **[PARTIAL]** (#5536, #5440) a row below its kind's minimum is greyed
   with its count and how many more it needs, in the readiness sentence's form (`bakeoff.readiness`); it is
-  offered again when there are enough.
+  offered again when there are enough. Built: the Start plan's offers (`recipes/train_offers.py`), including the names
+  offer, whose readiness is the names set's own refusal (`spacy_names_local.refusal`); tested in
+  `fichero-server/tests/unit/recipes/test_train_offers_5660.py` and `test_names_train_offer.py`. Not built: the sheet row.
 - `training.propose.at-threshold` — **[GAP]** (#5440, #5941; owner, 2026-12-08, the learning loop) when a step has gathered its kind's
   threshold of new corrections since its last training (a number per kind, 200 lines for a Kraken reader to start; boxes for YOLO, units
   for normalise), Fichero offers "Train a better reader for this project" (named for the step), saying the time, the place (this
@@ -505,7 +507,9 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   on this Mac or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
   `kg.teach.spacy-trained-on-this-mac` and `kg.teach.page-is-checked-for-names` (`kg/kg-confidence-and-provenance.md`,
-  section K); this line is the row on the sheet.
+  section K); this line is the row on the sheet. Built: the Start plan's names offer starts `training.start_names_here` on
+  this Mac once the names set can train a tagger and says what is missing until then (`recipes/train_offers.py`); tested in
+  `fichero-server/tests/unit/recipes/test_names_train_offer.py`. Not built: Hugging Face, Create ML, the sheet row.
 - `training.propose.tesseract-line-reader` — **[GAP]** (#5554; added 2026-11-30 from the milestone mapping; the prose is
   in `distillation.md`, "Best practice the loop enforces") Tesseract's line reader is fine-tuned from line images and
   their corrected text (tesstrain, starting from the language's data), on the CPU; the result is a model in the project
@@ -673,7 +677,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   exists. Built: `fichero-server/src/fichero_server/workflows/transcription_accuracy.py`,
   `fichero-server/src/fichero_server/training/evaluation.py` `score_page`; tested in
   `fichero-server/tests/unit/workflows/test_transcription_accuracy.py` and
-  `fichero-server/tests/unit/recipes/test_bakeoff_readers.py`
+  `fichero-server/tests/unit/recipes/test_bakeoff_readers.py` *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
   (`test_every_candidate_is_scored_by_the_one_cer_on_the_same_pages`).
 - `training.eval.policies-named` — **[PARTIAL]** (#5441) each figure names its policy; five policies ship
   (re-read 2026-11-20: `diplomatic`, `layout-insensitive`, `lenient`, `accent-blind` and `catmus-as-written`, which
@@ -696,7 +700,8 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   exists twice (`training.eval.wer-beside-cer`). Acceptance: a test that walks the engine's source finds one caller
   of the raw distance outside `transcription_accuracy.py`: none; the same two strings score the same CER from the
   evaluation, the stage comparison, the compare-readings route and the training package. *Tests (to write):*
-  `test_one_distance_everywhere.py`.
+  `test_one_distance_everywhere.py`. Built note (#8430): `compare_readings.py` now drops readings marked `wrong_script`
+  before the page's agreement; it adds no distance (its raw-distance lines moved to `:282`, `:315`). The route's later edits (#8466 plain `def`, #4705 contract regeneration) add no distance.
 - `training.eval.chrf` — **[GAP]** (#5545, #6052) chrF is computed by one function in `transcription_accuracy.py`
   (character n-grams to 6, β = 2, under the same named policies; no new dependency), kept beside CER on every
   evaluation row of a text step, and is the measure of a translation step (`designer.translate.measured-with-chrf`
@@ -732,7 +737,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 - `training.eval.not-read-is-not-100` — **[OK]** (#5531) a candidate that returned no text or too little is
   "not read" with why, one that read too few pages "not measured", and neither sums as 100% error or wins.
   Built: `fichero-server/src/fichero_server/training/evaluation.py` `judge_page`, `measured`,
-  `no_winner_why`; tested in `fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`.
+  `no_winner_why`; tested in `fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`. *Built (#6822, #6824):* each row also carries `page_cer`, `matched_cer`, and `answers_asked`/`answers_unreadable`; an answer more than three times the reference runs on and is not read.
 - `training.eval.layout-overlap` — **[GAP]** (#5525) a layout model is scored by mAP50 and per-kind
   precision and recall at IoU 0.5 against corrected regions on held-out pages, by Ultralytics' own
   validation, never a scorer of ours (`prep.yolo.fine-tune-from-corrected-regions`).
@@ -940,6 +945,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 | App (Swift Testing) | y | the sheet from the plan; place table greyed with why; Activity phases; the node's buttons | `fichero/Tests/Unit/general/Models/` (new beside `BakeoffStoreTests.swift`, `TrainedModelsStoreTests.swift`) |
 | Named machine | y | a tiny Kraken set trains on this Mac and on Hugging Face and lands with the same card shape; a YOLO fine-tune on corrected regions; a Core ML conversion scored against its original | the maintainer's run; recorded on the recipe (`compute.tune.proven-on-huggingface-first`) |
 | MCP / CLI | y | start, status, bake-off, Use this, evaluation, through the generated tools | `fichero-mcp/tests/` |
+
+## Decisions
+
+- 2026-12-18 owner: Owner 2026-12-18 (master plan 0.2): every step that runs a model gets a specialised local model, entities and modernization first; the work order is the plan's 4.7 (the privacy fix for Hugging Face Jobs uploads, a measure for every step, the loop as a recipe step, students step by step, beat Kraken), and an item may start before the phase for a step whose measure exists. (moved from the old roadmap data, §phase-4 student, #8514)
+- 2026-12-19 owner: Owner answered 2026-12-19 (plan 0.2): every step gets a specialised model, none tied to a release, worked in the order of the plan's 4.7.1; one milestone per step that runs a model, `student-<job id>` (recipes/jobs.py), none yet on GitHub or in the build order (the GitHub Project's milestones; snapshot `milestones.txt`). (moved from the old roadmap data, §phase-4 student, #8514)
+- 2026-12-19 owner: Planned student-* order (entities and statements first, then the steps whose measure is computed, then by how often the step runs): student-find-names-tag-words (Names / Entities; the measure's first failing case is #8183), student-find-statements (#8183), student-read-a-line, student-read-a-page, student-find-regions, student-find-lines, student-make-a-vector, student-correct, student-translate-transliterate-normalise, student-check, student-tie-text-to-lines, student-find-the-script, student-refine-shapes, student-describe-for-the-catalogue, student-split-into-entries, student-extract-to-a-table, student-find-a-tables-cells, student-transcribe-speech, student-find-signs, student-identify-signs, student-trace-a-drawing. (moved from the old roadmap data, §phase-4 student, #8514)
 
 ## Open questions (each with a recommendation)
 

@@ -1,44 +1,34 @@
 """`builder order --file F`: the owner's new build order (from the console) as one commit on branch `build-order`, queued as a
 tiny batch the loop checks and lands like any other (dev-workflows.run.loop-status, Console; issues-and-labels build order).
-F is JSON {"order": [milestone, ...], "parked": [milestone, ...]}: the whole `## In order` list top to bottom, and the
-milestones the owner parked. A line keeps its text; a milestone new to the list gets a bare line. The order the loop uses is
-the landed one, so a pending reorder shows as saving until its batch lands."""
+F is JSON {"order": [milestone, ...], "parked": [milestone, ...]}: the whole milestone list top to bottom, and the milestones
+the owner parked. The file is the one plan's milestones.txt (owner 2026-12-23, #8513/#8514), read through
+fichero_builder.target_milestones; its comment lines are kept. The order the loop uses is the landed one, so a pending
+reorder shows as saving until its batch lands."""
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import time
 from pathlib import Path
 
-from fichero_builder import journal, queue
+from fichero_builder import journal, queue, target_milestones
 
-FILE = Path("docs/contributor_manual/specs/build-order.md")
+FILE = Path(target_milestones.PATH)
 LANE = "build-order"
-LINE = re.compile(r"^\d+\.\s+`([^`]+)`(.*)$")
 
 
-def rewrite(text: str, order: list[str], parked: list[str], today: str = "") -> str:
-    """The file with `## In order` renumbered to `order` and each newly parked milestone added under `## Parked`; a
-    milestone in `order` is taken out of any parked line. Refuses (ValueError) a name in both lists or listed twice."""
+def rewrite(text: str, order: list[str], parked: list[str]) -> str:
+    """milestones.txt with its names replaced by `order`, each newly parked milestone added as a `# parked:` line and a
+    milestone in `order` taken off the parked lines; the other comment lines are kept, in place, above. Refuses (ValueError)
+    a name in both lists or listed twice."""
     if len(set(order)) != len(order) or set(order) & set(parked):
         raise ValueError("a milestone is listed twice, or both ordered and parked")
-    head, rest = text.split("## In order", 1)
-    body, _, tail = rest.partition("\n## ")
-    tail = "## " + tail if tail else "## Parked\n"
-    lines = {m.group(1): m.group(2) for m in map(LINE.match, body.splitlines()) if m}
-    ordered = "\n".join(f"{i}. `{n}`{lines.get(n, '')}" for i, n in enumerate(order, 1))
-    out = []
-    for ln in tail.splitlines():
-        if ln.startswith("- "):
-            for n in order:  # unparked: out of its bucket line
-                ln = re.sub(rf"`{re.escape(n)}`(,\s*)?", "", ln)
-            if not re.search(r"`[^`]+`", ln):
-                continue
-        out.append(ln)
-    already = set(re.findall(r"`([^`]+)`", "\n".join(out)))
-    out += [f"- `{n}` — parked by the owner{(' ' + today) if today else ''}." for n in parked if n not in already]
-    return f"{head}## In order\n\n{ordered}\n\n" + "\n".join(out).rstrip("\n") + "\n"
+    lines = text.splitlines()
+    pk = target_milestones.PARKED
+    comments = [ln for ln in lines if ln.lstrip().startswith("#") and not ln.strip().startswith(pk)]
+    was = [ln.strip()[len(pk):].strip() for ln in lines if ln.strip().startswith(pk)]
+    keep = [n for n in was if n not in order] + [n for n in parked if n not in was]
+    return "\n".join([*comments, *(f"{pk} {n}" for n in keep), *order]) + "\n"
 
 
 def _git(cwd, *a) -> subprocess.CompletedProcess:
@@ -61,7 +51,7 @@ def save(root, order: list[str], parked: list[str], branch: str = "integration")
         _git(wt, "checkout", "-q", "-B", LANE, f"origin/{branch}")
     f = wt / FILE
     try:
-        new = rewrite(f.read_text(), order, parked, time.strftime("%Y-%m-%d"))
+        new = rewrite(f.read_text(), order, parked)
     except (OSError, ValueError) as e:
         return 1, str(e)
     if new == f.read_text():

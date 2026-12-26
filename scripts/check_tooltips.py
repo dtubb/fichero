@@ -27,7 +27,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 VIEWS_DIR = ROOT / "fichero" / "fichero" / "Views"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 # Current toolbar-tooltip backlog. Keys are `relative/path.swift#signature`.
 #: Empty, and that is the finished state of the #1954 migration backlog.

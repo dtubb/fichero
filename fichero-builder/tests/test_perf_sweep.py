@@ -526,7 +526,7 @@ class _FakeGh:
         if a[:2] == ("issue", "create"):
             args = list(a)
             self.issues.append({"number": 100 + len(self.issues), "title": args[args.index("--title") + 1], "body": args[args.index("--body") + 1],
-                                "state": "OPEN", "milestone": args[args.index("--milestone") + 1] if "--milestone" in args else ""})
+                                "state": "OPEN", "labels": [], "milestone": args[args.index("--milestone") + 1] if "--milestone" in args else ""})
             return f"https://github.com/o/r/issues/{99 + len(self.issues)}\n"
         if a[:2] == ("issue", "edit"):
             i = next(x for x in self.issues if str(x["number"]) == a[2])
@@ -630,3 +630,18 @@ def test_the_review_carries_the_simplicity_duplication_practice_and_accessibilit
     assert "accessibilityLabel" in review_lenses.ACCESSIBILITY and "keyboard" in review_lenses.ACCESSIBILITY
     assert "by what it DOES" in review_lenses.DUPLICATION
     assert "Lint is the guards' job" in review_lenses.PRACTICE
+
+
+def test_a_warning_issue_at_zero_with_needs_your_test_is_held_not_closed():
+    """#8414: the perf warnings closer reads each issue's labels; a needs-your-test one at zero is held, and the pass goes on."""
+    from fichero_builder import perf_warnings as pw
+    rows = pw.build_rows(xcode={"mac": []}, swiftlint={"count": 0, "rules": []}, ruff={"E501": 3, "F401": 1}, pbxproj=PBXPROJ)
+    gh, measured = _FakeGh(), {("ruff", "-")}
+    pw.file_issues(rows, measured, "r1", gh)
+    for i in gh.issues:
+        i["labels"] = [{"name": "needs-your-test"}] if "E501" in i["title"] else []
+    pw.file_issues([r for r in rows if r["kind"] not in ("E501", "F401")], measured, "r2", gh)
+    state = {"E501" if "E501" in i["title"] else "F401": i["state"] for i in gh.issues if "ruff" in i["title"]}
+    assert state == {"E501": "OPEN", "F401": "CLOSED"}, state
+    listed = [c for c in gh.calls if c[:2] == ("issue", "list")][-1]
+    assert "labels" in listed[listed.index("--json") + 1].split(","), "the labels come from GitHub, not an empty list"

@@ -96,6 +96,8 @@ def delete_step(root, listed, retain_h: float = RETAIN_H) -> tuple[int, int, lis
             left.append(f"{p}: in use or too new now")
             continue
         kb = _kb(p)
+        if p.name.startswith("review-agy-"):  # the read-only copy has no write bit: give the owner back write before rm -rf
+            subprocess.run(["chmod", "-R", "u+w", str(p)], capture_output=True, text=True)
         if p.name.startswith("check-tree-") and repo:
             subprocess.run(["git", "-C", repo, "worktree", "remove", "--force", "--force", str(p)], capture_output=True, text=True)
         if p.exists() and j is not None:

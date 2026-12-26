@@ -4,7 +4,7 @@
 Rule: mkdocs builds EVERY `.md` under `docs_dir` into a public page. `nav` controls
 site navigation, NOT publication. A page left out of `nav` is still live at its URL,
 just unlinked — which is how /ROADMAP/, /CLAUDE/ and /archive/ all shipped publicly
-without anyone deciding to publish them. See agents/ROADMAP.md.
+without anyone deciding to publish them. See AGENTS.md.
 
 So every built page must be either:
   - reachable from `nav`, or
@@ -49,7 +49,7 @@ from _scan_files import scan_rglob
 ROOT = Path(__file__).resolve().parent.parent
 MKDOCS = ROOT / "mkdocs.yml"
 ALLOWLIST = Path(__file__).resolve().parent / "check_docs_publication_allowlist.json"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 _MD_IN_NAV = re.compile(r":\s*([A-Za-z0-9_][A-Za-z0-9_./-]*\.md)\s*$")
 _DOCS_DIR = re.compile(r"^docs_dir:\s*(\S+)", re.M)

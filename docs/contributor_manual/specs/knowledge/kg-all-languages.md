@@ -361,6 +361,11 @@ of about one day.
 Specialists (section 5) are not steps here: each is a fine-tune or distil run in the per-step loop of the master plan's
 section 0.2, started when a cell's score is below its floor and the base cannot reach it.
 
+## Decisions
+
+- 2026-12-19 owner: Every language is handled generically, from the source model's language registry. (moved from the master plan of 2026-11-28, §0.3 (6), #8514)
+- 2026-12-19 owner (#8183): Entities and statements are scored per language, not once: each language gets a profile, a cell per step in a coverage matrix scored by the knowledge bench, a tier (Supported, Measured, Unknown), a multilingual base model and a specialist per language where its scores call for one, brought in by script family. (moved from the master plan of 2026-11-28, §4.7.1, #8514)
+
 ## Open questions for the owner
 
 1. **The floors.** What score must each step reach for a language to be Supported? A starting proposal: tokens words

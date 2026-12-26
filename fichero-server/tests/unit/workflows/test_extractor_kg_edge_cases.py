@@ -465,7 +465,9 @@ class TestDateClaimMetadata:
         ):
             await _run_extractor(
                 dates_section,
-                {"text": "..."},
+                # The date is written on the page: a row the page does not hold is
+                # dropped (`kg.dates.date-rows-grounded`).
+                {"text": "El 12 de mayo de 1930 se firmó la escritura."},
                 {
                     "library_path": str(test_package),
                     "selected_doc_ids": [container_doc.id],
@@ -501,7 +503,8 @@ class TestDateClaimMetadata:
         ):
             await _run_extractor(
                 dates_section,
-                {"text": "..."},
+                # On the page, as `kg.dates.date-rows-grounded` requires.
+                {"text": "The litigation ran from May to August 1930."},
                 {
                     "library_path": str(test_package),
                     "selected_doc_ids": [container_doc.id],

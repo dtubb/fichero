@@ -67,6 +67,8 @@ extension FocusedValues {
 struct ReaderExportMenuItems: View {
     @Environment(LibraryManager.self) private var libraryManager
     @FocusedValue(\.readerExportTargets) private var targets
+    /// What the engine writes (`GET /api/formats`), so a format it gains is offered without an app change (#5162).
+    @State private var formats: [PageExportChoice.Format] = []
 
     private var currentLibrary: LibraryManager.LibraryReference? {
         guard let libraryId = libraryManager.currentLibraryId else { return nil }
@@ -107,17 +109,20 @@ struct ReaderExportMenuItems: View {
             // offering it for a multi-selection would promise something the
             // format cannot express.
             Menu("Export Page As") {
-                ForEach(PageExportRunner.Format.allCases, id: \.rawValue) { format in
-                    Button(format.menuTitle) {
+                ForEach(PageExportChoice.offers(formats, georeferencing: false)) { format in
+                    Button(format.title) {
                         guard let item = targets?.items.first, let library = currentLibrary else { return }
                         Task {
-                            await PageExportRunner.exportPage(
-                                documentId: item.id, documentName: item.name,
-                                format: format, library: library
+                            await PageExportRunner.exportPass(
+                                documentId: item.id, passId: nil, format: format, library: library
                             )
                         }
                     }
                 }
+            }
+            .task(id: libraryManager.currentLibraryId) {
+                guard let library = currentLibrary else { formats = []; return }
+                formats = (try? await library.documentService.formats()) ?? []
             }
             .disabled(currentLibrary == nil || targets?.items.count != 1)
 

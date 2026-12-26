@@ -278,6 +278,13 @@ Between machines a transfer is always a copy. The sending engine pushes; the far
   Mac should read on it (a read run's `place: cluster`, `target` the cluster's id) and Start sends that read there
   as a read-at-scale run under its step; for a caller who is not the owner nothing binds.
 
+`GET /api/recipes/candidates/provider-models` · `GET`/`PUT`/`DELETE /api/recipes/cards/edit` (#6588)
+
+- The Models window's search over the model lists of the cloud providers that are set up (OpenRouter first): a card per
+  model with its provider, price per page and Usable, and a line for each provider that did not answer. A card's edit
+  (`PUT`) keeps the user's corrections beside the published card, `DELETE` lets them go; each answers `audit_id`, so an
+  edit or a revert is one undo step (`card.set_edit`).
+
 `GET /api/recipes/hands` · `GET`/`PUT /api/recipes/samples` · `POST`/`GET /api/recipes/stages/{stage}/try`
 
 - Which hand: the curated hands for a script, those of the period's centuries, each with its Hugging Face tags
@@ -1923,3 +1930,14 @@ Spec: `docs/contributor_manual/specs/source/models-chains-and-projects.md` (`sou
 - `DELETE /api/recipes/candidates/bookmark` — let a bookmark go; refused (409), naming the step, while a step of the open project's recipe uses it.
 - `POST /api/segments/document/{doc_id}/text-layer` — a PDF page's regions, lines and words as segments from its own text layer, with no model run.
 - `GET /api/segments/document/{doc_id}/types` — the region types the editor's Type menu and the Inspector's Type row offer for this page.
+
+## A set's vocabulary and a term's concordance (#7017)
+
+Read-only; both read the `kind` reading (`transcription` by default, at `level`) of every line under `folder_id` (the whole project when empty). A `folder_id` that is not a live document of the project is `404`; an unknown `sort`, or a concordance `term` that is only punctuation, is `422`.
+
+- `GET /api/terms/vocabulary` — every term the set's sources use: count, rate per thousand words read, documents, first and last attestation (`sort`, `descending`, `min_count`, `limit`).
+- `GET /api/terms/concordance` — every occurrence of `term` in its line, the term centred with `window` words each side; each row names its line and page (`sort` left, right, date or order; `limit` and `offset` page the rows, `count` stays the total).
+
+## Run one tool alone (#6052)
+
+`POST /api/workflow-execution/run-tool` — run one tool (`tool_name`, its `config` over the tool's defaults) on the `selection` as a one-step run named for the tool; it starts as `/execute` does and answers `202` with the `thread_id` and `stream_url`. An unknown tool is `404`; a tool whose kind of model is not installed, whose settings are refused, or that writes to a path or runs a program is `400`, in words.

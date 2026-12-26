@@ -1925,6 +1925,7 @@ workflow by hand: a hand run is a job like any other.
   agent (MCP)" or "… the command line"; another account by its name (`jobs.note_stopper`, `jobs.stopped_by`;
   `fichero-server/tests/unit/jobs/test_a_stopped_run_says_who_stopped_it.py`).
 - `activity.recipe-run.stopped-by-unknown-says-stopped` — **[OK]** (#6005) a system stop with no known stopper reads "Stopped", never "Stopped by you"; the person's own Stop still reads "Stopped by you". Built: `jobs.note_stopper` records the engine's own stop (the action's actor "system", no client) as nobody, and `jobs.stopped_by` then says "Stopped". The engine's own stops name nobody too: `jobs.stop_everything` (a restore, a bulk Undo) keeps a stop someone already asked for, else "Stopped"; a run's step stopped because its run was (`runner.request_cancel`, `runner._stop_child_if_asked`) names whoever stopped the run (`jobs.pass_stopper`). Tests: `fichero-server/tests/unit/jobs/test_a_stopped_run_says_who_stopped_it.py::test_a_system_stop_with_no_known_stopper_says_stopped_6005`, `::test_a_restores_stop_of_every_job_names_nobody_6005`, `::test_a_runs_step_stopped_with_its_waiting_run_says_who_stopped_the_run_6005`, `::test_a_running_runs_step_stopped_at_its_next_look_says_who_stopped_the_run_6005`.
+- `activity.recipe-run.stop-reaches-its-step-8505` — **[PARTIAL]** (#8505) a Stop (`POST /api/workflow-execution/threads/{id}/cancel`, `workflow stop`) given a recipe run's id reaches the step run the recipe is parked on: the recipe's id is a `run-a-recipe` job, not a workflow thread, so it has no registry entry and no run row, and the call used to answer `not_running` while the paused step run kept its "waiting" row forever. Rule: when the id is a recipe job, the call acts on the step run that job is waiting on (its running child job) and answers `cancelled` under the recipe's id; an id that is neither a workflow thread nor a recipe job still answers `not_running`. The step run is settled as in `activity.recipe-run.pause-reaches-its-step`. Not built yet: the step's row saying "paused" rather than "running" after a spend-cap pause. Tests: `fichero-server/tests/unit/api/test_recipe_cancel_reaches_its_step_8505.py` (`test_a_stop_on_a_paused_recipe_job_settles_the_step_run_it_waits_on`, `test_an_unknown_id_that_is_no_recipe_job_is_still_not_running`). Built: the recipe-id lookup is `recipe_step_run` in `fichero-server/src/fichero_server/execution/cancellation.py`, called from `cancel_workflow`.
 - `activity.recipe-run.pause-reaches-its-step` — **[OK]** (#5933, Fable runner review 2 HIGH 2; found 2026-10-20) Pause on a recipe run's row did nothing (the kind had no pause, so the call answered `running` and nothing happened), and a step's run paused through its own Pause read as FAILED: the recipe said "the engine stopped while this was running; try it again", carried on to the next step and batch with those pages unread, and ended "Done with failures". Rule: Pause on a running recipe row asks the recipe to pause (it waits at its next step) and pauses the step's run in flight, and says so on the row ("Pausing at its next step"); Resume on that row lets the recipe go on and resumes the step's run from its checkpoint. A step whose run is paused (by the recipe's Pause, or by a person on that run's own row) is WAITING, never failed and never moved on from, and it does not hold the lane while it waits (the recipes lane is one wide, so a sleeping recipe would block every other one; ## 656): the recipe PARKS, going back to waiting with "Paused with its run" and leaving the lane, and is taken up again (looking every few seconds while the run stays paused) when the run is resumed, at the step it parked on, adopting that run instead of starting another so nothing is read twice. Resume on the recipe row clears its pause, takes it up at once and resumes the run in the background (the call answers at once; a resume that fails is said on the row). Resume on a parked recipe whose awaited run a person paused resumes that run too (## 660). If only the run's JOB ROW is gone but the run's own state is not, the recipe keeps waiting on that run and adopts its outcome when retaken (nothing is read twice; ## 666). If that run's row is gone with its state, Resume says so on the row ("Its step run is gone; the recipe starts that step again") and the recipe starts the step again; it never answers 500 (## 663). The recipe's Pause between steps says "Paused between steps", not "Paused with its run". A failed resume is said through the store's own connection, not the request's (the callback runs on another thread). A Stop on a parked recipe ends it now and stops that run too. The same holds for a step that joined another live run which then pauses (`_join_live_run`). A Pause during a sub-workflow's fan-out is kept as `activity.durable.paused-stays-paused` says: the pages of a CHILD run are counted under the top run, so the runner does not cut them mid-read either (## 652). A model call's slot row whose body is ended by its run's Pause or Stop ends `cancelled` ("Paused with its run" / "Stopped by you"), never `failed` with the pause's words; Resume makes a new row for the call, the cancelled one stays as the record (#5936; `fichero-server/tests/unit/jobs/test_a_paused_call_is_not_a_failed_slot_5936.py`). Tests: `fichero-server/tests/unit/recipes/test_recipe_pause_5933.py` (16 with #5932's, green 2026-10-27).
 - `activity.job-tree-to-a-depth` — **[OK]** (#5605) `GET /api/activity/jobs/{id}?depth=N` returns the job
   and N levels under it (`depth=1`: a run and its steps); each row it cuts keeps its rolled-up counts and
@@ -1975,7 +1976,7 @@ workflow by hand: a hand run is a job like any other.
   `tests/unit/recipes/test_recipe_remote_placement.py::test_start_sends_the_read_to_huggingface_as_one_run_under_its_step`).
   Not yet: the Swift row and Inspector. Built: far state `landing` while a shard's pages are being landed (`landing_now`). Test:
   `fichero-server/tests/unit/api/test_remote_runs_in_activity.py`,
-  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py`.
+  `fichero-server/tests/unit/remote_read/test_read_at_scale_job.py` (#8391: the status shows a packaging failure's cause as `package_error`).
 - `activity.remote.actions` — **[PARTIAL]** (#5740) Cancel (`POST /api/reading-at-scale/jobs/{id}/cancel`, cancels the
   far-side shards), Retry failed shards (`.../resend-failed`, only those) and Catch up (`.../catch-up`: a live run
   skips its next wait; a run the scheduler dropped is queued again and carries on from its recorded shards), the
@@ -2342,6 +2343,8 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   mirror, so it is more than a column), cost for priced runs,
   the provider of a job row (only its model is recorded), and job rows whose subject is not a document
   id (a page read from a file with no document names the file).
+- `activity.document.outcome-per-entry` **[GAP]** (#8349) — each entry of "What has been run" shows its outcome: done; failed, with the one-line reason and a way to open the run in Activity; stopped or paused; running. A failed run never reads as done, and "No reading yet" stays true for a page whose runs all failed. Counts ("3 runs") separate done from failed. Owner report 2026-12-21: every Transcribe run on a page had failed (#8348, a model not installed) yet all were listed as having run. Test (to write): test_run_history_shows_each_outcome_and_failed_runs_leave_reading_state_8349: a page with one done and two failed runs shows three entries with the right outcome and reason, and the page's reading state is unchanged.
+
 - `activity.window.measures` — **[PARTIAL]** (#5415) the measures that matter, per run, step and
   page, rolled up the tree, are the table's main columns: **time to run, cost, greenhouse gas, images
   run and steps run**. Built in the engine: each node of `GET /api/activity/jobs/{id}` has `seconds`,
@@ -2432,6 +2435,12 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   (`fichero-server/tests/unit/jobs/test_waiting_says_why.py`). Not yet seen in the app. The job
   tree (`GET /api/activity/jobs/{id}`) asks the same function for each waiting row it returns
   (`activity.list-and-tree-agree`).
+- `activity.list-under-a-second` — **[PARTIAL]** (#8457) the background-jobs list (`GET /api/activity/jobs`) answers in under 1 s at
+  p95 with 1,000+ jobs. A caller of a running poll waits at most `single_flight.DEADLINE_S`; after that it gets the last good
+  answer with `stale: true`. A run's checkpoint is read through one reader per library, kept for the process, not one per run per
+  poll. Built: the deadline and the kept reader; tests `fichero-server/tests/unit/activity/test_list_under_a_second_8457.py`
+  (1,200 jobs and 50 runs under 1 s; a 5 s query and the second caller's stale answer; one checkpointer over five polls).
+  Not yet done: the slow-poll log of the owner's library has not been read to name any further slow subquery.
 - `activity.list-and-tree-agree` — **[PARTIAL]** (#5606) a row has one state and one reason, whichever
   surface reads it: the jobs list (`GET /api/activity/jobs`) and the job tree
   (`GET /api/activity/jobs/{id}`) give every row the same state and reason, decided in one place
@@ -4802,6 +4811,13 @@ Beside the other stages. Fichero Server first, then the app.
 
 Fixture: two recorded job trees from the engine's route (a recipe run with two steps, one step retried on one page and re-run with another model; a second run touching one of the same pages), the run records behind them, and a pane list with one Activity leaf. Every test above reads these; none drives a live engine.
 
+## Decisions
+
+- 2026-11-28 owner: q.29 Split `activity-pane.md` and `models-chains-and-projects.md`, and merge the segment and training specs (6)? Answer: yes, one spec lane, in Phases 1 and 2. (moved from the questions list, #8514)
+- 2026-11-28 manager (#7119): The fix for the spinners is one source: the engine's job tree. Run, Step, File, Tool (#7118) needs an engine tool-level change first, then the outline. (moved from the master plan of 2026-11-28, §4.5, #8514)
+- 2026-12-13 owner: Ruled 2026-12-13: Activity says what is done and on what; the run's row is the recipe's name alone. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
+- 2026-12-10 owner: The main window hides the Activity pane and the Models pane, each in its own window only, with no windowing redesign; the 15 task routes fold into activity jobs, each start an action that reports as a job. (moved from the old build order, §In order, #8514)
+
 ## Open questions — answered (the review's proposals, accepted by the manager 2026-11-13 night)
 
 1. A FILE row is the document with its page count ("Register 3 · 120 pages"); pages under a disclosure.
@@ -4824,3 +4840,7 @@ Fixture: two recorded job trees from the engine's route (a recipe run with two s
 12. **A workspace saved with an Activity, Activity Graphs or Models leaf (2026-12-10).** Once no main window shows those panes, what does such a workspace do when it is restored? Recommended: it opens without that leaf, the neighbouring pane taking its room, and nothing else opens by itself.
 13. **The compact stack's Activity screen (2026-12-10).** An iPhone, and an iPad in one narrow window, have no second window to open. Does the compact stack keep its Activity screen there? Recommended: yes, on a device with one window only; the Mac's main window loses it with the mode.
 14. **The names of the job kinds (surface review 2026-12-10).** The table under "the job kinds and their names" proposes seven new names. Are they right, and should the two ids spelled with an underscore (`kg_metrics`, `vector_repair`) be respelled with a hyphen like the rest, which changes stored rows? Recommended: take the seven names; leave the two ids, which no person sees.
+
+## Open questions
+
+- The table of job kinds (52 kinds) has three draft lines the owner approves: one kind shows its id for a name, seven names are proposed. (asked 2026-12-11 in the old build order, §In order; moved #8514)

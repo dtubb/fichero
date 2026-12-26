@@ -13,9 +13,9 @@ reading and not saying so.
 
 `as-written` is PAGE order (ruled 2026-09-26) and its sequence comes from
 `segment_readings.segment_order_key`, IMPORTED. This module owns no sort of its
-own: a third rule beside that one and `segments._segment_row_sort_key` is the
-drift both of their docstrings warn about, and one of the two had a defect found
-by enumerating them (`a79b901d8`).
+own: a second rule beside that one is the drift its docstring warns about; the
+segments route's own creation-order key had a defect found by enumerating them
+(`a79b901d8`) and is gone, the route serving box order too (#8185).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from __future__ import annotations
 import uuid
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
@@ -1502,12 +1502,12 @@ async def list_document_orders(
 
 @router.get("/{order_id}/entries", response_model=ReadingOrderEntryListResponse)
 async def list_order_entries(
-    order_id: str,
+    request: Request, order_id: str,
     parent_entry_id: Optional[str] = Query(
         None, description="One level at a time; omit for the top level"
     ),
     db: Database = Depends(get_library_database),
-) -> ReadingOrderEntryListResponse:
+):
     """`GET /api/reading-orders/{order_id}/entries` — one LEVEL of one order.
 
     One level at a time on purpose: orders nest (regions in order, lines in order
@@ -1518,14 +1518,14 @@ async def list_order_entries(
         raise HTTPException(
             status_code=422,
             detail=f"{order_id} is an order of items; list it with GET /api/organize/orders/{order_id}/entries")
-    return ReadingOrderEntryListResponse(
-        order_id=order_id,
-        parent_entry_id=parent_entry_id,
-        entries=[
-            ReadingOrderEntryRead(**row.model_dump())
-            for row in entries_in_sequence(db, order_id, parent_entry_id=parent_entry_id)
-        ],
-    )
+    from fichero_server.core import change_cache
+    tag = change_cache.etag(str(db.path.parent), ("entries", order_id, parent_entry_id))  # 304 before any read (#8413)
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers={"ETag": tag})
+    rows = entries_in_sequence(db, order_id, parent_entry_id=parent_entry_id)
+    body = ReadingOrderEntryListResponse(order_id=order_id, parent_entry_id=parent_entry_id,
+                                         entries=[ReadingOrderEntryRead(**r.model_dump()) for r in rows])
+    return Response(body.model_dump_json(), media_type="application/json", headers={"ETag": tag})
 
 
 @router.get("/{order_id}/neighbours", response_model=NeighboursResponse)

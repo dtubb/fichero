@@ -106,40 +106,36 @@ def _quiesce_library_database(library_path: Path, *, close: bool) -> None:
 
 def _load_known_library_config(library_path: Path):
     """Return the registered KnownLibrary row for a package, if any."""
-    from fichero_server.db import Database
     from fichero_server.models import KnownLibrary
+
+    registry_db = _open_registry()
+    if registry_db is None:
+        return None
+    matches = registry_db.query(
+        KnownLibrary,
+        path=nfc_path(str(library_path.resolve())),
+    )
+    return matches[0] if matches else None
+
+
+def _open_registry():
+    """The engine's one open registry Database (migrations ran when it opened), or None before it exists (#8468)."""
+    from fichero_server.db.manager import database_for_file
 
     registry_db_path = settings.global_library_path / "fichero.duckdb"
     if not registry_db_path.exists():
         return None
-
-    registry_db = Database(registry_db_path)
-    try:
-        matches = registry_db.query(
-            KnownLibrary,
-            path=nfc_path(str(library_path.resolve())),
-        )
-        return matches[0] if matches else None
-    finally:
-        registry_db.conn.close()
+    return database_for_file(registry_db_path)
 
 
 def _list_known_libraries():
     """Return every known library; each gets a daily snapshot unless its interval says otherwise."""
-    from fichero_server.db import Database
     from fichero_server.models import KnownLibrary
 
-    registry_db_path = settings.global_library_path / "fichero.duckdb"
-    if not registry_db_path.exists():
+    registry_db = _open_registry()
+    if registry_db is None:
         return []
-
-    registry_db = Database(registry_db_path)
-    try:
-        libraries = registry_db.all(KnownLibrary)
-    finally:
-        registry_db.conn.close()
-
-    return list(libraries)
+    return list(registry_db.all(KnownLibrary))
 
 
 def _effective_interval(library) -> float:

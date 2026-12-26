@@ -786,9 +786,11 @@ def _current_rss_mb() -> int:
     try:
         import resource
 
+        import sys
+
         # ru_maxrss is BYTES on macOS, KB on Linux.
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        return int(peak / (1 << 20)) if peak > (1 << 30) else int(peak / 1024)
+        return int(peak / (1 << 20)) if sys.platform == "darwin" else int(peak / 1024)
     except Exception:  # pragma: no cover - platform without resource
         return -1
 

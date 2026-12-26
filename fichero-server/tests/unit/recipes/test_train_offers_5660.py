@@ -18,7 +18,7 @@ RECIPE = {"steps": [
     {"id": "read", "job": "read-a-line"}, {"id": "names", "job": "find-names-tag-words"},
     {"id": "dates", "job": "work-out-dates"},
 ]}
-NONE = {"pages": [], "unmarked": 0, "region_pages": 0}
+NONE = {"pages": [], "unmarked": 0, "region_pages": 0, "names_refusal": "the names set has 0 words to train on"}
 
 
 def _ways(offer):
@@ -40,11 +40,9 @@ def test_each_trainable_step_is_offered_its_ways_and_where_they_run():
         ("huggingface-jobs", "training.start_vision_lora")]
     assert [(t["place"], t["starts"]) for t in regions["yolo"]["targets"]] == [
         ("this-mac", "training.start_regions_here")]
-    # The spaCy trainer is a job with no action that starts it yet: listed, never offered as if it ran.
-    assert names["spacy-ner"]["available"] is False and "not available yet" in names["spacy-ner"]["why"]
-    assert names["spacy-ner"]["targets"] == []
-    # And so it asks for no count of corrections that nothing here would read (#5659 hands-on pass).
-    assert offers[2]["readiness"] == {"ready": False, "sentence": None}
+    # The spaCy trainer starts on this Mac (#8125); it asks for the names set's words, never corrected lines (#5659).
+    assert [(t["place"], t["starts"]) for t in names["spacy-ner"]["targets"]] == [("this-mac", "training.start_names_here")]
+    assert offers[2]["readiness"] == {"ready": False, "sentence": NONE["names_refusal"]}
     places = {t["place"] for o in offers for w in o["ways"] for t in w["targets"]}
     assert places <= {"this-mac", "huggingface-jobs"}
 

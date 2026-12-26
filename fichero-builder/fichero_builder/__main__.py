@@ -11,7 +11,7 @@ from pathlib import Path
 
 import json
 
-from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, work
+from fichero_builder import check_tool, cli_worker, client, journal, models, spec_tool, steps, try_run, waiting, work
 from fichero_builder import run as run_mod
 
 # `builder selftest`: its own file plus the existing tests of the rules it guards, by id (never copied into test_selftest.py)
@@ -84,6 +84,7 @@ def main(argv=None) -> int:
     r.add_argument("--seq", type=int, default=0, help="with --feed: the first brief's message number")
     r.add_argument("--attach", default="", help="watch the live session in this tmux pane instead of starting one (a watcher that died; local.run.sessions-survive-watchers)")
     r.add_argument("--base", default="", help="with --attach: the head the step was sent at")
+    r.add_argument("--resume", default="", help="start by resuming this Claude session in the worktree (#8491); a fresh session when it cannot")
     r.add_argument("--idle", action="store_true", help="with --attach: no step is out (the session waits for its next message)")
     r.add_argument("--pinned", help="the pinned copy the run starts from: the worker's red prediction judges with it and never makes one")
     r.add_argument("--rules", help="the queue's <feed>/rules.json: the caps and [models], re-read every tick in place of --root's (#6851)")
@@ -100,8 +101,8 @@ def main(argv=None) -> int:
     c.add_argument("--maintainer", action="store_true", help="a maintainer batch: a changed pinned file is recorded in the pinned-checks row, not refused; point --pinned at the candidate's own tree")
     c.add_argument("--state", help="where the journal lives (default: see run --state)")
     ms = sub.add_parser("milestone", help="a milestone's open issues as one cluster brief per build-order step; questions, never guesses")
-    ms.add_argument("name", nargs="?", help="the milestone (default: the first under `## In order` in specs/build-order.md with open issues)")
-    ms.add_argument("--spec", help="the APPROVED spec whose Build order places the issues (default: the build-order line's `Spec:` path)")
+    ms.add_argument("name", nargs="?", help="the milestone (default: the first in specs/milestones.txt with open issues)")
+    ms.add_argument("--spec", help="the APPROVED spec whose Build order places the issues (default: the spec whose `> Milestone:` line names the milestone)")
     ms.add_argument("--repo-dir", default=str(Path.cwd())), ms.add_argument("--out", required=True, help="where the brief files go")
     ms.add_argument("--base", help="the base sha the briefs name (default: origin/<[land].branch> in --repo-dir)")
     ms.add_argument("--gh", default="gh")
@@ -119,7 +120,7 @@ def main(argv=None) -> int:
     rv.add_argument("--repo-dir", default=str(Path.cwd())), rv.add_argument("--report", help="check: the report file (default review-<area>.md in the review worktree)")
     rv.add_argument("--base", help="start: the commit the review worktree is made from (default origin/<[land].branch>)"), rv.add_argument("--scope", default="", help="start: what the review covers, in the brief")
     rv.add_argument("--milestone", help="start: fetch this milestone's issues into the brief; approve: the milestone the issues are filed in"), rv.add_argument("--spec", help="start: fetch the issues of this spec's milestone into the brief; approve: the review's spec, relative to the worktree")
-    rv.add_argument("--after", default="", help="approve: the build-order line the milestone goes after (default last)"), rv.add_argument("--desc", default="", help="approve: the build-order line's text")
+    rv.add_argument("--after", default="", help="approve: the milestones.txt line the milestone goes after (default last)")
     rv.add_argument("--written-by", default="", help="start, approve: the Written-By trailer's text (the model and harness, from the brief)")
     rv.add_argument("--gh", default="gh"), rv.add_argument("--enqueue", action="store_true", help="approve: after the spec commit has landed, queue the milestone's steps (builder milestone M --enqueue)")
     rv.add_argument("--state", help="where the journal, the queue and the approve's map live (default: the owner's journal dir)")
@@ -147,7 +148,7 @@ def main(argv=None) -> int:
     tr.add_argument("--specs", action="store_true", help="needs-spec on an issue inside a spec milestone that no spec cites, off one a spec cites; buckets left alone")
     tr.add_argument("--milestones", action="store_true", help="an issue goes to the milestone of the spec that cites it and loses its spec:* hint; a spec-less bug to Next release; empty milestones close; a spec-less milestone gets a write-the-spec issue")
     tr.add_argument("--assignees", action="store_true", help="the gh login on needs-your-decision / needs-your-test only; other assignees cleared")
-    tr.add_argument("--order", action="store_true", help="read specs/build-order.md and print proposed lines for milestones it lacks; never writes it")
+    tr.add_argument("--order", action="store_true", help="read specs/milestones.txt and print proposed lines for milestones it lacks; never writes it")
     tr.add_argument("--move", type=int, metavar="N", help="move issue N to the milestone --to, with --reason as its comment; never a close")
     tr.add_argument("--to", metavar="MILESTONE", help="the milestone --move moves the issue to (it must exist)")
     tr.add_argument("--close", type=int, metavar="N", help="close issue N as --as (not-planned default) with --reason as its comment; only with --owner-approved")
@@ -244,7 +245,7 @@ def main(argv=None) -> int:
     rl.add_argument("--mac", default="local", help="candidate machines for the Mac chain, comma-separated, first usable wins"), rl.add_argument("--ios", default="local"), rl.add_argument("--check-runner", default="local")
     rl.add_argument("--floor-gb", type=int, default=60, help="the free disk a runner needs")
     al = sub.add_parser("alert", help="answer one alert row (dev-workflows.run.loop-alerts): retry | park | ask-owner, or approve | send-back for needs-maintainer")
-    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer")
+    al.add_argument("id"), al.add_argument("action"), al.add_argument("--text", default="", help="send-back of a worker's question: the answer"), al.add_argument("--for-builder", action="store_true", help="the answer is a ruling for every lane, not only the step's (#8491)")
     al.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     al.add_argument("--gh", default="gh"), al.add_argument("--root", default=str(Path.cwd()), help="the checkout gh runs from (ask-owner)")
     bd = sub.add_parser("build", help="the dev DMG through the project's own script, as the owner: one journal row, the DMG's path and pass or fail; a full release is refused")
@@ -293,7 +294,7 @@ def main(argv=None) -> int:
     ln.add_argument("--gh", default="gh"), ln.add_argument("--state")
     od = sub.add_parser("order", help="the owner's build order (JSON {order, parked}) as one commit on branch build-order, queued as a tiny batch the loop lands")
     od.add_argument("--file", required=True), od.add_argument("--root", default=str(Path.cwd())), od.add_argument("--state")
-    rm = sub.add_parser("roadmap", help="the roadmap as data: `check` refuses a milestone in no phase, in two, or not in build-order.md or on GitHub, and a phase with no exit; `areas` prints a `Spec: <area>` title per code area with no spec; `questions` lists the owner's unanswered questions")
+    rm = sub.add_parser("roadmap", help="the plan as data (milestones.txt, the snapshot of GitHub's milestone order): `check` refuses a listed milestone not on GitHub and reports the gaps; `areas` prints a `Spec: <area>` title per code area with no spec; `questions` lists the specs' open questions")
     rm.add_argument("what", choices=("check", "questions", "areas")), rm.add_argument("--root", default=str(Path.cwd())), rm.add_argument("--gh", default="gh")
     rm.add_argument("--json", action="store_true"), rm.add_argument("--all", action="store_true", help="questions: answered ones too"), rm.add_argument("--state")
     tb = sub.add_parser("triage-bulk", help="the backlog triage in bulk: `plan` reads only; `apply` closes the next 50 with evidence, a tenth reviewed by a second model; `undo BATCH` reopens a batch")
@@ -378,7 +379,7 @@ def main(argv=None) -> int:
                 print(f"REFUSED: {e}")
                 return 1
             a.spec = a.spec or str(spec)
-            print(f"milestone {a.name} (first in build-order.md), spec {a.spec}")
+            print(f"milestone {a.name} (first in milestones.txt), spec {a.spec}")
         if not a.spec:
             print("REFUSED: --spec is needed when the milestone is named")
             return 1
@@ -437,6 +438,8 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         rc, msg = queue.answer(a.id, a.action, gh=a.gh, cwd=a.root, text=a.text)
+        if rc == 0 and a.action == "send-back" and (f := waiting.save_ruling(a.id, a.text, a.for_builder)):  # a person's answer is a ruling (#8491)
+            msg += f"; saved as a ruling in {Path(f).name}"
         print(msg)
         return rc
     if a.cmd == "heavy":
@@ -963,7 +966,7 @@ def main(argv=None) -> int:
             procs.predict = lambda head: ""
     end = run_mod.run(a.root, a.worktree, a.brief, name=a.name, model=a.model, kind=a.kind, tmux_session=a.session,
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
-                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base)
+                      provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base, resume=a.resume)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 

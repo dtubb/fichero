@@ -11,6 +11,10 @@ hand. Hand-written commands remain in ``fichero_cli.__main__`` until a command
 split has a concrete ownership boundary.
 """
 
+# Same as `version` in fichero-cli/pyproject.toml (a test pins them equal); read without package metadata, which
+# a checkout run through PYTHONPATH has none of (#8356).
+__version__ = "2026.7.24"
+
 from fichero_cli.client import DEFAULT_BASE_URL, FicheroClient, FicheroError
 
 __all__ = ["FicheroClient", "FicheroError", "DEFAULT_BASE_URL"]

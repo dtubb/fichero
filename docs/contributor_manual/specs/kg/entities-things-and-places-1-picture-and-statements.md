@@ -9,7 +9,7 @@
 > direction, the list of parts, the acceptance and the matrices. The parts are one spec in four files, split on
 > 2026-12-15 so that no file is longer than a step may change; "here" and "this spec" in any part mean the whole
 > umbrella, a section named in quotation marks is found through the index's list, and "Step N.M here" is a step
-> of part 4 (`kg/entities-things-and-places-4-build-order.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
+> of part 4 (`kg/entities-things-and-places-4-stages-and-steps.md`). Tags as in the index: **[OK]** · **[PARTIAL]** ·
 > **[GAP]** · **[PROPOSED]**; every line that is not [OK] cites an issue.
 
 ## Owner rulings 2026-12-15
@@ -20,7 +20,7 @@ taken; three were changed (R7, R14, R15).
 
 | # | Ruling | Where it is written |
 |---:|---|---|
-| R1 | The knowledge work gets **two lanes**, one on Fichero Server and one on the app. | `roadmap.yaml`, phase `knowledge` |
+| R1 | The knowledge work gets **two lanes**, one on Fichero Server and one on the app. | the retired roadmap data, phase `knowledge` |
 | R2 | **Eleven kinds, once**, as a set; a project's own entity types of today become categories. "Any kind beneath thing" reads "any kind but person". | Alpha order rows 10 and 11; notes in `kg/people-and-lives.md` Steps 1.2 and 6.1, `kg/ontological-layer.md` Step 1.1, `kg/things-and-their-lives.md` Stage 1 |
 | R3 | **One audit row per export and per publish.** This reverses, for exports, the ruling of 2026-09-19 that no list is kept. | `etp.rights.every-release-is-audited` |
 | R4 | RDF speaks **CIDOC-CRM with Linked Art** as the main model, schema.org beside it. | "Data model as RDF" |
@@ -41,7 +41,7 @@ taken; three were changed (R7, R14, R15).
 | R19 | **Keep the knowledge milestones and add `entities-things-and-places`.** | the GitHub plan |
 | R20 | **One search, three ways** of writing it (Ask, Keyword, Graph); tokens carry over. | "Searching the graph" |
 | R21 | Show Query **says which parts are Fichero's own functions**; Export offers the search "as a portable query". | `etp.search.compiles-to-sparql-by-one-function`, `etp.search.every-search-opens-saves-reruns-and-exports` |
-| R22 | **Alpha 1 has no fixed date.** It ships when the first taxonomy and knowledge screens land: kinds, cards, Suggested, the paragraph. (It was 20 December.) | `roadmap.yaml` phase-1; the Alpha order's first cut |
+| R22 | **Alpha 1 has no fixed date.** It ships when the first taxonomy and knowledge screens land: kinds, cards, Suggested, the paragraph. (It was 20 December.) | the retired roadmap data phase-1; the Alpha order's first cut |
 | R23 | **The issue sweep is applied directly** by the manager: an issue already fixed, a duplicate or a stale one is closed with its evidence and a comment giving the reason. | the GitHub plan |
 | R24 | **A valuation is an attestation, not a transaction.** The **confidence target** may be lowered by a project, never below 80 in 100, and an export states the target. | `etp.life.events-for-every-kind`; the row "The export itself" |
 | R25 | **Rights are enforced inside Alpha:** sensitivity, the gate at export, publish and the API, and the audit row land with Alpha's export. | Alpha order rows 27 to 32, above the first export (row 37) |
@@ -62,7 +62,7 @@ taken; three were changed (R7, R14, R15).
 | R35 | **Readers for LAZ and E57 are approved as dependencies.** | `etp.model3d.point-cloud-is-a-source-kind`: laspy with lazrs; pye57 |
 | R36 | **A matrix made elsewhere is read** from a table of relations (CSV) and from the single most-used program's file; others on request. | `etp.arch.matrix-imports`, Step 8.9 |
 | R37 | **Each of the four built things with no home gets one; nothing built is dropped:** inclusion in a project's graph, comments on names and statements, the second SPARQL door, the speaker views. | `etp.screen.inclusion-in-a-projects-graph`, `etp.screen.comments-on-names-and-statements`, `etp.screen.second-sparql-door-is-a-documented-alias`, `etp.screen.statements-by-speaker`, Steps 1.10 to 1.13 |
-| R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; `roadmap.yaml`; the GitHub plan |
+| R38 | **The tidy-ups are done:** the two card lines reworded, the two knowledge lanes leave `rotate:`, the two empty milestones are listed to close. | `kg/kg-entities-and-statements.md`; the retired roadmap data; the GitHub plan |
 | R39 | **Alpha 1's Suggested shows the suggestions already built;** the new predictor replaces them later. | `etp.screen.suggested-shows-what-is-built`, Step 1.14; Alpha order rows 25, 89 and 90 |
 | R40 | **Sensitive, and nobody there to ask: hold.** The outside look-up (or the export, or the answer) is skipped for that item, and the item goes on a "Waiting for You" list. | `etp.rights.sensitive-by-default-asks-first`, `etp.authority.nothing-restricted-is-sent-unasked`, `etp.rights.seen-and-set-in-the-app` |
 | #7822 | **The paragraph says who says so** (owner's review of real output, 2026-12-15: "En 1736, sanó a un niño enfermo" stated as fact). Attribution, disagreement, agency that is not a person's as the source states it, the tables for French, Portuguese, Italian, German, Latin and Arabic, and lives in more than one language: first queued as four steps in the lane `kg-paragraph`; **restructured the same day** after the critical review: the extraction that feeds the paragraph is designed in "From the page to a statement" and its steps are Alpha rows 22.1 to 22.81, above the paragraph. | "Lives of everything", the parts table; "From the page to a statement"; Alpha order rows 22.8, 22.22, 22.25 and 26; Alpha 1's acceptance |
@@ -440,7 +440,7 @@ document says it (provider, model, the reviewer).
   `char_end`, with the quoted slice beside it. The statement's own list is the union of its components' anchors plus
   any span that holds the whole clause, ordered by segment order and then by start. No second anchor type is made.
   Acceptance: a seller's name broken over two lines is stored as two anchors whose slices, joined in order, are the
-  name; the statement lists both, before the buyer's anchor that follows them. *Built:* (audit 2026-12-20, #8183) an ordered list of anchors, one per line, for a quotation only (`metadata["quote_lines"]` in `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_quotes_on_their_words.py::test_a_quotation_is_anchored_on_its_words_on_its_line_and_its_speaker_is_a_mention`. *Not built:* the list on the claim and on each component. *Test:*
+  name; the statement lists both, before the buyer's anchor that follows them. *Built:* (audit 2026-12-20, #8183) an ordered list of anchors, one per line, for a quotation only (`metadata["quote_lines"]` in `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_quotes_on_their_words.py::test_a_quotation_is_anchored_on_its_words_on_its_line_and_its_speaker_is_a_mention`. *Built:* (#7939) the list on the claim and on its subject, verb and object: `KnowledgeClaim.evidence_anchors` and `component_anchors` (`models/knowledge.py`), one anchor per tied line a span covers (`line_anchors`) and the clause's span joined with the components' anchors, each place once, by line order then start (`_ordered_evidence` in `workflows/tools/extractors.py`), read back through `GET /api/claims/{id}`; tested by `fichero-server/tests/unit/workflows/test_evidence_anchors_are_ordered.py::test_a_name_broken_over_two_lines_is_two_anchors_listed_before_the_buyer` and `::test_a_statement_on_a_page_with_no_lines_has_no_evidence_anchors`. *Not built:* the roles, the date's words, the speaker and the amount as components; a quotation's list on the claim (it is still `metadata["quote_lines"]`); the lists of claims stored before this (they stay empty until a migration). *Test:*
   test_evidence_anchors_are_ordered.py.
 - `etp.statement.anchor-offsets-are-half-open-code-points` — **[PARTIAL]** (#8183) `char_start` and `char_end` count
   Unicode code points of the named reading's stored text, unnormalised, as a half-open interval: the slice is
@@ -450,7 +450,7 @@ document says it (provider, model, the reviewer).
   `fichero/fichero/Models/InspectorStatements.swift`), extracted into one function every request that sends an
   offset calls, including `fichero/fichero/Models/ClaimSourceRequest.swift`, which forwards offsets and is audited
   against it. Acceptance: on a line with a combining accent, a character outside the Basic Multilingual Plane and a
-  right-to-left word, a selection in the app and the same slice in the engine give the same two integers. *Built:* (audit 2026-12-20, #8183) the app's UTF-16 to code-point conversion, in two places (`ReaderMark.swift`, private, and `InspectorStatements.swift`); tested by `fichero/Tests/Unit/general/Models/ReaderMarkTests.swift`. (#7939) Promoting a highlight to a claim converts the highlight's UTF-16 offsets to code points for the claim's offsets and its `source_anchor`, and `core/utf16_offsets.py` says annotations are UTF-16 and claims code points; tested by `fichero-server/tests/unit/api/test_anchor_offsets_are_code_points.py::test_a_promoted_highlight_gives_the_claim_code_point_offsets`. *Not built:* the one shared function, `ClaimSourceRequest.swift` calling it, and the refusal of an empty anchor (`models/anchors.py` checks only that end is not before start). *Test:*
+  right-to-left word, a selection in the app and the same slice in the engine give the same two integers. *Built:* (audit 2026-12-20, #8183) the app's UTF-16 to code-point conversion, in two places (`ReaderMark.swift`, private, and `InspectorStatements.swift`); tested by `fichero/Tests/Unit/general/Models/ReaderMarkTests.swift`. (#7939) Promoting a highlight to a claim converts the highlight's UTF-16 offsets to code points for the claim's offsets and its `source_anchor`, and `core/utf16_offsets.py` says annotations are UTF-16 and claims code points; tested by `fichero-server/tests/unit/api/test_anchor_offsets_are_code_points.py::test_a_promoted_highlight_gives_the_claim_code_point_offsets`. (#7939) The one shared function, `CodePointOffset.of(utf16:in:)` (`fichero/fichero-core/Sources/FicheroCore/Claims/CodePointOffset.swift`), called by `ReaderMark.swift`, `InspectorStatements.swift` and `ReaderTextEdit.swift`, whose own copies are deleted; `ClaimSourceRequest.swift`, audited against it, forwards the engine's code points and measures none, so it does not call it. The acceptance line is tested on both sides: `fichero/Tests/Unit/general/Models/SpanOffsetConversionTests.swift` and `fichero-server/tests/unit/api/test_anchor_offsets_are_code_points.py::test_the_apps_selection_and_the_engines_slice_give_the_same_two_integers`. *Not built:* the refusal of an empty anchor (`models/anchors.py` checks only that end is not before start). *Test:*
   test_anchor_offsets_are_code_points.py; SpanOffsetConversionTests.swift.
 - `etp.statement.quotation-is-checked-exactly` — **[PARTIAL]** (#8183) when an anchor is written, the engine slices the
   named reading at its offsets and compares the slice with the quotation code point for code point, with no folding,
@@ -459,7 +459,7 @@ document says it (provider, model, the reviewer).
   every candidate; not found, it is **unplaced**. A folded match (old spelling, missing accent) is a proposal shown
   with both strings, never written as exact. Acceptance: a quotation that differs from the page by one accent is not
   written as an exact anchor, and a name that occurs twice on the line gives an ambiguous anchor with two candidates.
-  *Built:* (audit 2026-12-20, #8183) an exact find on the page, then an accent- and case-folded fallback stored with `source_text_anchor="fuzzy"` (`_fuzzy_anchor`, `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_fuzzy_source_anchor.py`. *Not built:* a folded match kept as a proposal instead of written, the ambiguous outcome (the first match is taken today), and unplaced as a state. *Test:* test_quotation_is_checked_exactly.py.
+  *Built:* (audit 2026-12-20, #8183) an exact find on the page, then an accent- and case-folded fallback stored with `source_text_anchor="fuzzy"` (`_fuzzy_anchor`, `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_fuzzy_source_anchor.py`. (#7939) A statement's quotation found once on the page takes those offsets with `metadata["anchor_state"] = "exact"`; found more than once it writes no offsets, keeps every candidate in `metadata["anchor_candidates"]` and is `ambiguous`; not found and with no folded match it is `unplaced` (`_exact_places` and `_write_kg_rows`, `workflows/tools/extractors.py`); tested by `fichero-server/tests/unit/workflows/test_quotation_is_checked_exactly.py`. *Not built:* a folded match kept as a proposal instead of written with offsets (asked: `test_fuzzy_source_anchor.py` pins the offsets today), and the same outcomes on a quotation's own words (`_anchor_quotation`). *Test:* test_quotation_is_checked_exactly.py.
 - `etp.statement.anchor-names-its-revision` — **[PARTIAL]** (#8183) an anchor names the exact reading it was measured on
   (`representation_id`), and offsets are never read against another reading. When that reading is superseded, the
   anchor is carried over by matching characters (`readings.replace_stretch`, as
@@ -468,15 +468,15 @@ document says it (provider, model, the reviewer).
   reading's stored alignment, or the statement is refused for grounding; a statement is never anchored on a derived
   level only. Acceptance: correcting a word before the name on the line moves the anchor's offsets with the name;
   deleting the name leaves the anchor unplaced and the statement shown as unplaced, not silently re-anchored.
-  *Built:* (audit 2026-12-20, #8183) `SourceAnchor.representation_id`; `readings.replace_stretch` carries a stretch by characters and reports it unplaced, tested by `fichero-server/tests/unit/api/test_document_derived_text.py` (`TestAStretchSurvivesTheReadingChanging`); highlights follow a correction (`actions/highlight_reanchor.py`, `fichero-server/tests/unit/api/test_highlights_follow_corrections.py`). *Not built:* claims carried over; `replace_stretch` has no caller outside the tests. *Test:* test_anchor_names_its_revision.py.
+  *Built:* (audit 2026-12-20, #8183) `SourceAnchor.representation_id`; `readings.replace_stretch` carries a stretch by characters and reports it unplaced, tested by `fichero-server/tests/unit/api/test_document_derived_text.py` (`TestAStretchSurvivesTheReadingChanging`); highlights follow a correction (`actions/highlight_reanchor.py`, `fichero-server/tests/unit/api/test_highlights_follow_corrections.py`). statements follow a correction (`actions/highlight_reanchor.py::reanchor_claims`, called by the page-text cache writer): carried over by `replace_stretch`, else `anchor_state` ambiguous or unplaced with offsets cleared, tested by `fichero-server/tests/unit/api/test_anchor_names_its_revision.py`. *Not built:* the app does not show a statement's `anchor_state` (unplaced or ambiguous); component anchors are kept on the reading they were measured on, not re-found in the new one. *Test:* test_anchor_names_its_revision.py.
 - `etp.statement.ambiguous-and-unplaced-are-outcomes` — **[PARTIAL]** (#8183) an anchor's state is one of `exact`,
   `ambiguous` (candidates kept) or `unplaced` (the quotation kept, no offsets). A statement with any unplaced or
   ambiguous component is not grounded: it is kept as a proposal, shown with the state of each component, counted by
   the benchmark, and never asserted to the graph or printed in the paragraph as attested. A person resolves an
   ambiguous anchor by choosing a candidate. Acceptance: a page with one exact, one ambiguous and one unplaced
-  statement writes three statements, of which only the first is grounded. *Built:* (audit 2026-12-20, #8183) the outcomes for highlights (`actions/highlight_reanchor.py`: lost, ambiguous) and for stretches (`PlacedStretch` in `models/readings.py`). *Not built:* the state on a claim's anchor, and the rule that such a claim is never asserted or printed as attested. *Test:*
+  statement writes three statements, of which only the first is grounded. *Built:* (audit 2026-12-20, #8183) the outcomes for highlights (`actions/highlight_reanchor.py`: lost, ambiguous) and for stretches (`PlacedStretch` in `models/readings.py`). (#7939) A claim checked against its page records its anchor's state (`metadata["anchor_state"]`: exact, ambiguous with `anchor_candidates`, or unplaced), tested by `fichero-server/tests/unit/workflows/test_quotation_is_checked_exactly.py`. *Not built:* the state of each component, a person choosing a candidate, and the rule that such a claim is never asserted or printed as attested. *Test:*
   test_anchor_outcomes.py.
-- `etp.statement.page-only-claims-migrate` — **[GAP]** (#8183) a stored claim that names only a page (no segment,
+- `etp.statement.page-only-claims-migrate` — **[PARTIAL]** (#8183) a stored claim that names only a page (no segment,
   no reading, no offsets: today's `kg_mentions` rows and claims without an anchor) is migrated by searching its
   quotation, or its entities' surface forms where it has none, in the page's current readings under the rules of
   `etp.statement.quotation-is-checked-exactly`. A unique exact match becomes an anchor; anything else is kept with
@@ -485,8 +485,8 @@ document says it (provider, model, the reviewer).
   `fichero-server/src/fichero_server/models/knowledge.py`, which name a document and no reading) migrate by the same
   rule. This contract lands before grounding (row 22.3) and date extraction (row 22.4). Acceptance: on a fixture
   library of three page-only claims, one unique, one repeated and one absent, migration gives one exact anchor, one
-  ambiguous and one unplaced, and a second run changes nothing. *Test:* test_page_only_claims_migrate.py.
-- `etp.statement.mention-index-is-not-the-evidence` — **[PARTIAL]** (#8183) the `kg_mentions` table
+  ambiguous and one unplaced, and a second run changes nothing. *Built:* (#7939) the `anchor_page_only_claims` migration (`db/migrations/page_only_claims.py`, run through `migration.run` and `POST /api/migrations/run`, each change logged for `migration.rollback`): a claim with a page and no segment, reading, offsets or `anchor_state` has its quotation (`metadata["source_text"]`), else its subject's surface form (`subject_canonical`), looked for exactly in the page's current text (`page_content`); found once it takes the offsets, the anchor on its line's reading and that line in `evidence_anchors` (`exact`), found more than once it is `ambiguous` with `anchor_candidates`, not found `unplaced`; the page reference stays, and a claim with an `anchor_state` is left, so a second run changes nothing; tested by `fichero-server/tests/unit/db/test_page_only_claims_migrate.py::test_three_page_only_claims_give_one_exact_one_ambiguous_one_unplaced_and_a_second_run_changes_nothing` and `::test_a_dry_run_counts_the_claims_and_changes_none`. *Not built:* evidential dates (`EvidentialDateRange.source_char_start`/`source_char_end`) migrated by the same rule; the object's surface form and an entity's other name forms searched; the migration run on its own when a project opens (it runs when asked). *Test:* test_page_only_claims_migrate.py.
+- `etp.statement.mention-index-is-not-the-evidence` — **[OK]** (#8183) the `kg_mentions` table
   (`fichero-server/src/fichero_server/db/__init__.py`) is the graph's index from an entity to the pages that name it,
   rebuilt from the record; the evidence is the record's anchors (claims, entity name forms, evidential dates), which
   the page export already writes with their reading and span (`fichero-server/src/fichero_server/page_export.py`).
@@ -494,7 +494,7 @@ document says it (provider, model, the reviewer).
   existing spans, and the index is derived from them. The date words a date claim keeps today (`date_text`,
   `date_normalized`) are migrated into the date value (`kg.qualifier.date-value-precedence-and-migration`), not
   dropped. Acceptance: dropping and rebuilding `kg_mentions` from the record gives the same rows, and the page export
-  of a page is unchanged by the rebuild. *Built:* (audit 2026-12-20, #8183) `kg_mentions` is rebuilt from the claims table (`db/__init__.py`, called from `knowledge/rebuild.py`); tested by `fichero-server/tests/unit/db/test_rebuild_remakes_the_link_table.py::test_rebuild_remakes_a_dropped_and_a_damaged_table_to_the_written_rows`. *Not built:* the rebuild from entity name forms and evidential dates, and the check that the page export is unchanged. *Test:* test_mention_index_rebuilds_from_record.py.
+  of a page is unchanged by the rebuild. *Built:* (audit 2026-12-20, #8183) `kg_mentions` is rebuilt from the claims table (`db/__init__.py`, called from `knowledge/rebuild.py`); tested by `fichero-server/tests/unit/db/test_rebuild_remakes_the_link_table.py::test_rebuild_remakes_a_dropped_and_a_damaged_table_to_the_written_rows`. (#8183, ruled 2026-12-24, kg-build-11 option A) the index also holds one row per page an entity's name forms and evidential dates name (`claim_id` NULL, role `name` or `date`; a name's page is its `when` date's `source_page_label`; a name or date with no page gets no row), written and deleted with the entity (`db/kg_mentions.py`) and remade by the rebuild; the statement counts read from the index leave those rows out. *Test:* `fichero-server/tests/unit/db/test_mention_index_rebuilds_from_record.py::test_dropping_and_rebuilding_gives_the_same_rows_and_the_page_export_is_unchanged`, `::test_an_entitys_name_forms_and_dates_index_the_pages_they_name`, `::test_resaving_an_entity_replaces_its_rows_and_deleting_it_removes_them` and `::test_the_statement_counts_read_from_the_index_stay_as_they_were`. **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
 - `etp.statement.five-independent-fields` — **[PARTIAL]** (#8183) a statement carries five fields that never stand in for
   one another: **evidence** (the state of its anchors: grounded when every component is exact, otherwise ambiguous or
   unplaced, per `etp.statement.ambiguous-and-unplaced-are-outcomes`; or "from no page", explicit, for a hand-made
@@ -1092,3 +1092,28 @@ kept. An extraction that writes "Thing > Tool" speaks none of them (#7973). The 
   `kg.categories.proposed.row.<id>`, `kg.categories.proposed.accept`, `kg.categories.model-made.<id>`,
   `kg.categories.models-may-add`, `kg.categories.starter`. *Use:* forty proposed candlesticks accepted in one
   sitting. *Test:* MembershipsBulkReviewTests.swift.
+
+### Behaviours: colonial records, extraction and claims (cited from section M of `kg-entities-and-statements.md`)
+
+The full behaviour, its found counts and its test are in section M of `kg/kg-entities-and-statements.md`; each line
+here names the same identifier and does not restate it.
+
+- `etp.colonial.every-folder-with-a-reading-is-extracted` — **[GAP]** (#8357) the entity step and the claim step run
+  on every folder that has a chosen reading, with a per-folder coverage table of pages read, extracted and failed,
+  and a failed run's partial rows are marked or taken back. Full: `kg.review.every-folder-with-a-reading-is-extracted-and-reported`.
+  *Test (to write):* test_extraction_coverage_report.py.
+- `etp.colonial.claim-is-a-typed-fact` — **[GAP]** (#8358) a claim writes subject, verb and object with a verbatim
+  span checked against the reading; a span not found is rejected and a non-fact is dropped before it is stored.
+  Full: `kg.review.claim-is-a-typed-fact-with-a-quoted-span`. *Test (to write):* test_claim_typed_fact_shape.py.
+- `etp.colonial.dates-in-date-fields` — **[GAP]** (#8359) a date lives in a date field with its role, precision and
+  quoted words, never as a subject or an entity; a reviewed model pass proposes it and a person accepts each row.
+  Full: `kg.review.dates-live-in-date-fields-with-role-and-source`. *Test (to write):* test_date_cleanup_pass.py.
+- `etp.colonial.names-anchored-in-the-chosen-reading` — **[PARTIAL]** (#8360) the entity extractor reads the chosen
+  reading only and anchors each name by page and offset; an unanchorable name is a defect row. Full:
+  `kg.review.extractor-reads-and-anchors-the-chosen-reading`. *Test:* test_entity_anchor_in_chosen_reading.py.
+- `etp.colonial.taxonomy-seeded-for-the-period` — **[GAP]** (#8361; builder #7929) a taxonomy tree for colonial
+  property and religious records is seeded, and a proposal never defaults to `other`. Full:
+  `kg.review.taxonomy-for-colonial-property-and-religious-records`. *Test (to write):* test_seeded_period_taxonomy.py.
+- `etp.colonial.relation-kinds-and-typed-amounts` — **[GAP]** (#8366) a registry of relation kinds with typed ends,
+  an evidence span and a role-bearing date, and amounts as typed fields with value, currency and unit. Full:
+  `kg.review.relation-kinds-and-typed-amounts`. *Test (to write):* test_relation_kinds_and_amounts.py.

@@ -45,7 +45,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fichero_server.recipes.assemble import Answers, Card
+from fichero_server.recipes.assemble import Answers, Card, Measurement
 from fichero_server.recipes.names import TAG_ALIASES as _TAG_ALIASES, hub_tags as _hub_tags
 from fichero_server.llm.local_model_facts import GIB, gib
 
@@ -1634,7 +1634,7 @@ def _hub_row(card: Card, before: dict[str, Any], languages: frozenset[str], now:
             "offered_because": card.offered_because, "size_gb": card.size_gb,
             "runs_here": card.runs_here, "cannot_run_because": card.cannot_run_because,
             "runs_on": card.runs_on, "found_for": sorted({*before.get("found_for", []), *languages}), "found_at": now,
-            **({"bookmarked": True} if before.get("bookmarked") else {})}
+            **{k: before[k] for k in ("bookmarked", "measured") if before.get(k)}}
 
 
 def _write_hub(data: dict[str, Any]) -> None:
@@ -1797,7 +1797,7 @@ def hub_cards(languages: frozenset[str] | None, skip_repos: set[str] = frozenset
             id=str(row["id"]) if own and row.get("id") else f"{'remote' if remote else 'mlx' if runs_here else 'hf'}:hf/{repo}@main",
             pin=dict(own) if own else {"hf": repo, "revision": "main"}, runs_on=runs_on, offered_only=remote,
             jobs=frozenset(row["jobs"]) if own and row.get("jobs") else READER_JOBS, runs_here=runs_here, cannot_run_because=str(row.get("cannot_run_because") or ""),
-            scripts=frozenset(row["scripts"]) if row.get("scripts") else None,
+            scripts=frozenset(row["scripts"]) if row.get("scripts") else None, measured=tuple(Measurement(**m) for m in row.get("measured") or ()),
             languages=_tags(row.get("languages")), material=frozenset(row.get("material") or ()),
             open_licence=_is_open(str(row.get("licence") or "")), trainable=not remote,
             size_gb=float(row.get("size_gb") or 0), licence=str(row.get("licence") or ""),

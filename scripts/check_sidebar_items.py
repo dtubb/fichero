@@ -13,7 +13,7 @@ Limits: this is not a full Swift compiler or runtime navigation proof. It checks
 that each sidebar leaf item type has a corresponding `AppViewMode` destination
 case and that the destination case appears in the content router. Structural
 sidebar items (`folder`, `libraryHeader`) are intentionally ignored. See
-agents/ROADMAP.md for the guardrail roadmap.
+AGENTS.md for the guardrails.
 
 Usage:
     python3 scripts/check_sidebar_items.py
@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
-RULE_DOC = "agents/ROADMAP.md"
+RULE_DOC = "AGENTS.md"
 
 SIDEBAR_SOURCES = [
     SWIFT_ROOT / "Models" / "SidebarItem.swift",

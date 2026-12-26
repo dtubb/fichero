@@ -457,7 +457,7 @@ statement labels; `formats-and-training.md` should say that one export gives all
 ## 9. Proposed spec changes and builder steps
 
 Each step is about a day, engine before app, with the app half in the same step or the next. "Amends row N" means it
-changes a row of the umbrella's build order (`kg/entities-things-and-places-4-build-order.md`) and adds none. A step
+changes a row of the umbrella's build order (`kg/entities-things-and-places-4-stages-and-steps.md`) and adds none. A step
 marked **Q** waits for an owner answer (section 10). Spec paths are under `docs/contributor_manual/specs/`.
 
 ### Stage A: measure first

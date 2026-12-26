@@ -16,7 +16,10 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import typer
 from pydantic import BaseModel
+
+from fichero_cli import __version__
 
 # Keys tried, in order, to identify and label an item within a list.
 _ID_KEYS = (
@@ -111,7 +114,32 @@ def render(data: Any, *, as_json: bool = False) -> str:
     data = _to_jsonable(data)
     if as_json:
         return json.dumps(data, indent=2, default=str, sort_keys=True)
-    return _human(data).rstrip() or "(no data)"
+    return "\n".join([*skipped_step_lines(data), _human(data).rstrip() or "(no data)"])
+
+
+def skipped_step_lines(data: Any) -> list[str]:
+    """Each step a recipe plan skipped, with its reason and fix: the plan's `skipped` list (#8472).
+
+    A plan says every step is skipped and points at this list ("see why"); without these lines a run could not tell why.
+    """
+    skipped = data.get("skipped") if isinstance(data, dict) else None
+    if not isinstance(skipped, list):
+        return []
+    lines: list[str] = []
+    for entry in skipped:
+        if not isinstance(entry, dict) or "why" not in entry:
+            continue
+        lines.append(f"skipped {entry.get('step', '?')}: {entry.get('why') or 'no reason given'}")
+        if entry.get("fix"):
+            lines.append(f"  fix: {entry['fix']}")
+    return lines
+
+
+def document_row(doc: dict | Any) -> str:
+    """One `docs list` row: the document's id first, so a scripted run can pass it to `docs get` or `--documents` (#8472)."""
+    if isinstance(doc, BaseModel):
+        doc = doc.model_dump(mode="json")
+    return f"{doc.get('id', '(no id)')}  {render_document(doc)}"
 
 
 def _to_jsonable(data: Any) -> Any:
@@ -360,3 +388,17 @@ def render_top_entity(entity: dict | Any, *, as_json: bool = False) -> str:
     # Align 3 columns: 30, 15, 10
     items = [(name, kind, claim_count)]
     return _align_columns(items, [30, 15, 10])
+
+
+# `fichero --version`: prints the installed version and exits without an engine (#8356).
+def _print_version(value: bool) -> None:
+    if value:
+        typer.echo(__version__)
+        raise typer.Exit()
+
+
+def version_option() -> bool:
+    return typer.Option(
+        False, "--version", callback=_print_version, is_eager=True,
+        help="Print the installed version and exit (no engine needed).",
+    )

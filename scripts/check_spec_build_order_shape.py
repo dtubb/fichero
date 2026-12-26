@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Every spec's build order must have one fixed shape (pipeline.build-order-shape, #6116).
 
-The shape (specs/_TEMPLATE.md, "Build order"; defined by
-docs/contributor_manual/specs/harness/deterministic-conductor.md):
+The shape (defined by docs/contributor_manual/specs/harness/deterministic-conductor.md;
+the spec template has had no Build order since #8514):
 
     ## Build order
     ### Stage N — title                      (optional)

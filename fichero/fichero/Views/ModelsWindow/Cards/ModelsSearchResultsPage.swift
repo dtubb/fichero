@@ -10,6 +10,8 @@ struct ModelsSearchResultsPage: View {
     /// The project's finder; nil with no project open, and the online group says so.
     let finder: ModelFinderStore?
     let activity: ActivityStore?
+    /// The cloud providers' model lists that hold the words (`models.search.includes-provider-catalogs`).
+    var catalog: ModelsCatalogStore?
     @Binding var selection: ModelsCard?
 
     var body: some View {
@@ -18,6 +20,26 @@ struct ModelsSearchResultsPage: View {
                   empty: "Nothing on this Mac holds \u{201C}\(search)\u{201D}.")
             group("Your Providers", rows.filter { $0.place != .thisMac }.map { ModelsCardRules.card($0, madeBy: $0.provider) },
                   empty: "None of your providers' models holds \u{201C}\(search)\u{201D}.")
+            if let catalog {
+                Section("Provider Catalogs") {
+                    ForEach(catalog.providerSearch.notes, id: \.self) { Text($0).foregroundStyle(.secondary) }
+                    if catalog.providerSearch.cards.isEmpty {
+                        Text("No provider's model list holds \u{201C}\(search)\u{201D}.").foregroundStyle(.secondary)
+                    }
+                    ForEach(catalog.providerSearch.cards) { card in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(card.name)
+                                Text([card.provider, card.price].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(card.usableWords).foregroundStyle(card.usable ? Color.green : Color.secondary)
+                        }
+                        .accessibilityIdentifier("models.search.provider.\(card.id)")
+                    }
+                }
+            }
             Section {
                 if let finder {
                     if let line = finder.searchLine { Text(line).foregroundStyle(.secondary) }
@@ -34,7 +56,9 @@ struct ModelsSearchResultsPage: View {
         // A short pause after the last key, then the words narrow the finder's list and reach the online search.
         .task(id: search) {
             try? await Task.sleep(for: .milliseconds(600))
-            guard !Task.isCancelled, let finder else { return }
+            guard !Task.isCancelled else { return }
+            await catalog?.searchProviders(search)
+            guard let finder else { return }
             await finder.setSearch(search)
             if search.trimmingCharacters(in: .whitespaces).count >= 3 { await finder.searchOnline() }
         }

@@ -166,3 +166,12 @@ def test_a_short_line_beside_a_column_does_not_make_the_page_two_columns():
     """A page number off to the side of one column is not a column: it comes where it sits, at the foot."""
     boxes = [(50, y, 700, y + 30) for y in range(50, 900, 40)] + [(850, 950, 900, 980)]
     assert reading_order(boxes) == list(range(len(boxes)))
+
+
+def test_right_to_left_lines_level_across_the_gutter_are_read_the_right_column_then_the_left():
+    """Layout 1 on a right-to-left page: lines level across the gutter, a paragraph break level in both columns."""
+    boxes = _lines_in_two_columns(20, gap_at=500)
+    got = reading_order(boxes, direction="rtl")
+    right = [i for i in got if boxes[i][0] > 500]
+    assert got == right + [i for i in got if boxes[i][0] < 500], "every right-column line before any left-column line"
+    assert [boxes[i][1] for i in right] == sorted(boxes[i][1] for i in right)

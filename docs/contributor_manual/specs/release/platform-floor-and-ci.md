@@ -852,6 +852,10 @@ The cost of each recommendation, in steps:
 | Actions takes the Swift checks | 5 | Steps 1.1, 1.3, 6.1 to 6.3 |
 | Xcode Cloud for TestFlight only | 3 | Stage 7 |
 
+## Decisions
+
+- 2026-11-28 owner: q.26 The macOS floor: stay on 26 for 1.0? Answer: macOS 15 now (from the platform-floor spec, Q1); ask again about 14 for the client alone. (moved from the questions list, #8514)
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |

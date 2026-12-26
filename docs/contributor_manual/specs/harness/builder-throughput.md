@@ -204,7 +204,7 @@ and a new file for the rollback. Serves: reliable.
 - `local.burn.a-lane-never-stops-silently` [GAP] (#7769) — a step carries the `milestone` it was added with and `burn add`
   records the milestone on the lane whatever `add` was; `continue_lane` falls back to the newest step's milestone, and a
   lane that still has none writes one `burn` row `state=no-milestone` instead of stopping without a word. Test
-  `fichero-builder/tests/test_burn.py`.
+  `fichero-builder/tests/test_burn.py` (its #8414 tests of how a burn verdict closes an issue belong to `local.close.one-decision`).
 - `local.train.start-row-and-named-waits` [GAP] (#7816) — every train writes one `train-start` row (`id`, `steps`, `area`,
   `state=started`) when it starts (its own event: `train` rows stay one per train, written at its end); the heavy-lock label
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
@@ -227,7 +227,8 @@ and a new file for the rollback. Serves: reliable.
   `fichero-builder/tests/test_train_queue.py::test_size_min_unset_is_no_floor_the_size_halves_down_to_one`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_a_red_train_does_not_halve_the_next_ones_size`,
   `fichero-builder/tests/test_train_queue.py::test_with_size_min_the_train_after_a_red_carries_four_and_its_search_still_names_the_culprit`,
-  `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast.
+  `fichero-builder/tests/test_train_queue.py::test_with_size_min_steps_left_unresolved_still_board_alone`. Serves: fast. Built (#8309): a train the loop timed out halves the memory through the same `train_size.remember`, the floor applying. The
+  same file holds `local.train.start`'s test that a due train starts before the lane sweep (#8557), which reads no size. Its cleared-step landing tests belong to `local.train.cleared-steps-land-off-cursor`.
 - `local.check.cited-issue-must-exist` [GAP] (#7817) — `do_check` asks `gh issue view` for each issue number the range
   cites, before any rung or train, and fails naming the numbers that resolve to no issue; a `gh` failure that is not a
   missing number judges nothing. The landing's issues step reports such a number as a warning and goes on: a pushed step is
@@ -344,7 +345,11 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   report of `local.throughput.before-after-report` prints, for each guard and each review lens, the reds that reached
   a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
   classes. Test: owed, in `fichero-builder/tests/test_loop.py` (round 3 is not sent with the key at 2; the lane's
-  next step starts in the same tick).
+  next step starts in the same tick). Still owed: #8564 added only an intake test to that file, and it also holds
+  `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count. #8562 added a SIGTERM test to the
+  same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
+  it is not this bullet's test, which is still owed. #8496 added two land-tree tests to the same file
+  (`dev-workflows.run.loop-external-land-writable`); they change no round count either.
 
 ### Phase 4. Take out what does not pay
 
@@ -379,6 +384,24 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   loop of lane names whose every step is landed or dropped, with one `queue` row `only-pruned`. Test: owed, in
   `fichero-builder/tests/test_journal_cached.py` (a row before midnight is read after the rotation; the tick row has
   no `lanes`; a finished lane leaves `only`).
+- [PARTIAL] `local.lean.journal-cache-is-bounded` (#8550) — the loop held 4.7 GB after 36 h and the status page 2.2 GB within 25 minutes of a
+  restart, because `journal.read_cached` kept every parsed row of every key for the life of the process. A reader that passes `cap`
+  keeps the newest `cap` rows of its key (never over `HARD_CAP`); with no `cap` (the default) a key keeps every row, so the
+  history readers see all of theirs: `bulk_triage` apply, recheck and undo read only `triage-bulk` and `landed` rows by marker,
+  and `roadmap_rows` reads by time window. Only the loop's tick path and the status page pass a cap; the status page reads `journal.status_rows()` (noise skipped at parse time, a
+  `TAIL_ROWS` window) plus the last 20 `tick` rows for the heartbeat; the tick-path readers (`heartbeat_check`, the velocity check,
+  `run._spent_today` and `_spent_week`) use cached filtered readers (`velocity_rows`, `cost_rows`, `markers`), never the whole-file
+  `journal.read()`. Test: `fichero-builder/tests/test_journal_bounded.py` (`test_cached_rows_stay_under_the_cap_over_many_ticks_and_renders`,
+  `test_a_cap_keeps_the_newest_rows_and_new_bytes_still_parse`, `test_the_rendered_rows_are_in_time_order`,
+  `test_the_tick_path_readers_never_read_the_whole_file`).
+  The Roadmap keeps its full 90 days: `journal.roadmap_rows()` reads only `landed` queue, `eta` and `burn-verdict` rows by a 90-day time window, never the row cap.
+  Test: `test_the_roadmap_keeps_a_90_day_old_landing_past_the_row_cap`.
+  An old backlog-triage batch is still undone past the caps: `fichero-builder/tests/test_bulk_triage.py::test_undo_reaches_an_old_batch_beyond_the_journal_row_caps`.
+  Alert lookups read by marker, uncapped: the console's open-alert list and `queue.answer` read `journal.alert_rows()` (every `alert` and `alert-answer` row), so an alert older than the caps is still shown and answerable.
+  Test: `test_an_unanswered_alert_older_than_the_caps_is_listed_open_and_answerable`.
+  Every alert reader goes through `alert_rows()`: `queue.answer`, `close_alerts`, `auto_retry_mechanical`, `start_error_block`, `stray_alert` and the `plan` alert's duplicate check, `waiting.save_ruling`, and `check_tool._rung_alert` and the build-remote streak check; `heartbeat_check` and `check_stall` keep their `KEY_CAP` marker reads (their alerts are one per silence).
+  Test: `test_every_alert_reader_sees_an_old_open_alert_past_the_caps`.
+  Decisions: bounded journal cache, owner 2026-12-23 (#8550).
 - `local.flow.blocked-is-seen-and-holds-what-depends` [GAP] (#7762) — this corrects
   `local.speed.blocked-is-set-aside`, which parks with no word to anyone. A turn is BLOCKED only when the turn's last
   non-empty line starts with `BLOCKED:` (the regex in `run.py` is anchored to the final line, not to any line). The
@@ -394,7 +417,7 @@ Last week 349 issues were opened and 88 closed; of 350 sampled, 187 were filed b
 than the current phase. The spec is the backlog; an issue is for work that is next.
 
 - `local.issues.filed-for-the-current-phase-only` [GAP] (#7762) — `builder steps` and `builder milestone` file a step
-  issue only for a Build order step of the current phase and the one after it (`roadmap.yaml` names the phase); a
+  issue only for a Build order step of the current phase and the one after it (the retired roadmap data names the phase); a
   later step stays a heading in its spec, and its issue is filed when its phase becomes current. Behind
   `[triage].file_ahead` (unset = every step, today; the manager sets 1). Test: owed, in the builder's steps tests (a
   spec with steps in three phases files the first two; moving the phase files the third; nothing is filed twice).
@@ -674,3 +697,38 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 - Behaviours: `local.issues.filed-for-the-current-phase-only`, `local.issues.filing-follows-closing`, `local.issues.findings-stay-out-of-plan-milestones`
 - Tests: fichero-builder/tests/test_triage_verb.py
 - Size: M
+
+## Decisions
+
+- 2026-11-28 owner: q.18 Six writing lanes and one spec lane, on one phase, until Alpha 1? Answer: 6 writing lanes + 1 spec lane. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.19 Pause the knowledge-graph, read-any-hand product steps, canvas organise and the code audit now (section 8)? Answer: keep KG, canvas organize and read-any-hand working forward so they aren't forgotten: give each a phase, and one slot of the 6 rotates through them. The code audit runs behind each phase. (moved from the questions list, #8514)
+- undated owner: q.20 Of the six Fable spec lanes: run `spec-seg-metadata` now, let the three already sent finish, hold `spec-research` and `spec-affordances`? Answer: Moot 2026-11-28: all six Fable spec lanes ran and landed or are landing; their build steps follow the roadmap phases. (moved from the questions list, #8514)
+- 2026-11-28 owner: q.21 Drop the Pro as a check runner? Answer: yes, drop the Pro as a check runner (the air, the iMac x2 and the M4 Air run checks). (moved from the questions list, #8514)
+- 2026-12-01 owner: Builder: slow tests run nightly and each step runs a fast tier; GitHub Actions and Xcode Cloud take checks, within the [ci] caps; runners run flat out, limited by swap. (moved from the master plan of 2026-11-28, §0.1 (Q51), #8514)
+- 2026-12-18 owner: Builder capacity: GitHub's free xcode-27 runners take Swift compiles and tests (builder-try --compile); Xcode Cloud is paid overflow and the owner's call; an Ultra Mac is considered for local training on private archives and for Swift builds. (moved from the master plan of 2026-11-28, §0.2 (6), #8514)
+- 2026-12-19 owner: Two long-context Opus lanes, one for the source model and one for statements, each step reviewed by Codex. (moved from the master plan of 2026-11-28, §0.3 (7), #8514)
+- 2026-12-20 owner (#8274): A disk sweep. (moved from the master plan of 2026-11-28, §0.4 (10), #8514)
+- 2026-12-18 owner (#8107): Builder speed is no longer work that runs alongside: it goes first, because every milestone is remaining work divided by the landing rate and the rate is held down by the builder. The way out is a merge queue fed by checks that already ran everything, on many hosted machines; GitHub's hosted runners, free for a public repository, are far cheaper than more Macs. (moved from the master plan of 2026-11-28, §1.0a, #8514)
+- 2026-12-18 owner: Each builder-speed item lands by itself and is watched for a train cycle before the next; any lane error, refused slot configuration or loop tick over 60 seconds reverts it. (moved from the master plan of 2026-11-28, §1.0a (rule), #8514)
+- 2026-12-19 owner: Overlapping (speculative) trains are stacked three deep, once 4 of an area's last 5 trains are green (it was overlap = 2). (moved from the master plan of 2026-11-28, §1.0a (10), #8514)
+- 2026-12-18 owner: More hosted capacity (a larger GitHub plan) only when the free plan's concurrency is the measured limit. (moved from the master plan of 2026-11-28, §1.0a (13), #8514)
+- 2026-12-19 owner: Lane count since 2026-12-19: 6 writing lanes, 2 knowledge lanes (owner 2026-12-15: one on Fichero Server, one on the app) and 2 long-context Opus lanes (0.3, row 7: the source model, and statements), each Opus step reviewed by Codex; plus at most 1 spec lane. All land through one pool of trains, so more lanes change the order, not the total. The 2026-11-28 count was 6 writing lanes plus at most 1 spec lane (question 18). (moved from the master plan of 2026-11-28, §8, #8514)
+- 2026-11-28 manager: Set feed_milestones false until the roadmap file drives it; cut [loop].only to the phase's lanes; delete stale parked briefs for closed issues (#7079, #7081, #7082, #7083 in seg-finish and seg-hang). The builder lanes builder-plan, builder-fixes, builder-speed, agent-profiles, credit-stop, ci-actions get one lane's worth of work from section 10, nothing else. spec-seg-metadata runs as the one spec lane. (moved from the master plan of 2026-11-28, §8, #8514)
+- 2026-12-18 owner: Xcode Cloud as paid overflow for Swift builds and tests, when the free runners' concurrency is the measured limit (1.0a, row 13): not started, the owner's call (question 58). Today Xcode Cloud archives on release tags only. (moved from the master plan of 2026-11-28, §8.1, #8514)
+- 2026-11-28 manager: Builder roadmap steps: builder roadmap check refuses a milestone in no phase or two phases, a phase with no exit; the loop takes only and lanes from the current phase when [loop].from_roadmap = true (hand-named lanes and owner-bugs still run); feed_milestones restricted to the current phase, batching 3 to 5 issues a step; each lane and step row carries phase and tier; builder triage in bulk, each change a reason row in the journal. (moved from the master plan of 2026-11-28, §10, #8514)
+- undated owner: Standing track builder-speed (milestones Builder, test-environment-contract) has its own lane beside every tier: slow tests nightly, a fast tier per step, hosted checks within the [ci] caps (question 51). (moved from the old build order, §Tiers, #8514)
+- 2026-11-28 owner: `rotate:` (owner 2026-11-28): one slot of the current phase goes to the rotating lanes (canvas-organize, read-any-hand) in turn so the paused areas keep moving; a lane keeps the slot until it lands a step, runs out of steps or blocks. (moved from the old roadmap data, §header, #8514)
+- 2026-12-15 owner: The two knowledge lanes left `rotate:` on 2026-12-15 (owner ruling R38 of kg/entities-things-and-places.md): they have two lanes of their own. (moved from the old roadmap data, §header, #8514)
+- 2026-12-15 owner: The knowledge work has two lanes, one on Fichero Server and one on the app (owner's ruling R1 of kg/entities-things-and-places.md). (moved from the old roadmap data, §header, #8514)
+- 2026-12-19 owner: Builder speed comes first (master plan 0.3 and 9.3): the phase `builder` is listed first but stays `beside:`, so the loop still takes its lanes from the current non-beside phase. No release date is worked to; phases 1 to 4 no longer carry `ends:`. (moved from the old roadmap data, §header, #8514)
+- 2026-12-19 owner: Phase-5 keeps one `ends:`: the middle of the measured range for when the spec lines end (late January to mid-June 2027, at 30 landings a day measured and 86 a day the target), re-measured weekly in the plan's 9.3. (moved from the old roadmap data, §header, #8514)
+- 2026-12-19 owner: Two long-context Opus lanes were added, each step reviewed by Codex: the source model's works phase-1's `source-model`, the statements lane is the third lane of `knowledge`. Their lane ids are the manager's to add. (moved from the old roadmap data, §header, #8514)
+- 2026-12-19 owner: Phase `builder` (Builder speed first, and beside every phase; 1 lane) exit: the thirteen items of the master plan's 1.0a have landed, in order: trains split by area, runner trouble never a red train, bigger batches, the build lock kept across a train's Swift rungs, checks judging the tree the train will judge, guards on GitHub Actions, the Python suites on GitHub, a second train on GitHub's runners, flaky cases quarantined, stacked trains three deep, whole tests back in the checks, FicheroCore's fast Swift tests, and more hosted capacity only when concurrency is the measured limit; and 86 landings a day is held for a week. (moved from the old roadmap data, §phase builder, #8514)
+- 2026-12-19 owner: Phase `knowledge` has 3 lanes: one on Fichero Server and one on the app (R1, 2026-12-15), plus the long-context Opus lane for statements (2026-12-19), each step reviewed by Codex. (moved from the old roadmap data, §phase knowledge, #8514)
+- undated manager: Lane counts per phase: builder 1, phase-1 6, knowledge 3, phase-2 6, phase-3 6, phase-4 6, phase-5 6, after-1.0 6, security-deps 1. Lane ids: phase-1 seg-draw, seg-finish, seg-inspector, runner-reliability, activity, launch; phase-2 and phase-3 sharing-pairing-dead-simple-ux; phase-4 research. A phase's lane ids also name a lane that starts there for a milestone a later phase finishes. (moved from the old roadmap data, §phase lanes, #8514)
+- undated manager: Worker model-selection policy (token economy): default workers to the cheap tier (Claude Sonnet for frontend, codex 5.4-mini for backend); escalate to Opus / codex 5.5 only for keystone or cross-cutting work (new stores, the action layer, high-blast-radius). Workers run in external worktrees, never the Agent tool's `.claude/worktrees/` (uvicorn --reload watches the repo). (moved from the June 2026 agents roadmap, Worker model policy, #8514)
+
+## Open questions
+
+- Xcode Cloud as paid overflow for Swift builds and tests: yes, and up to what monthly spend? Recommended: not yet; only when the free GitHub runners' concurrency is the measured limit (1.0a, row 13), then with a monthly cap the owner sets. (asked 2026-12-18 in the master plan of 2026-11-28, §13 q58; moved #8514)
+- An Ultra Mac for local training on private archives and for Swift builds: buy it, and when? Recommended: decide when the first MLX student (entities or modernization) has a measured training time on the current Macs; before that the need is not measured. (asked 2026-12-18 in the master plan of 2026-11-28, §13 q59; moved #8514)

@@ -13,8 +13,11 @@ struct SourceFolderAccess: Equatable {
         folder = URL(fileURLWithPath: sourcePath).deletingLastPathComponent()
     }
 
-    /// The refusal as the endpoint words it: no source found for a folder the app has no bookmark for.
+    /// The refusal as the endpoint words it: no source found for a folder the app has no bookmark for, or the engine's
+    /// `access_not_granted`.
     static func isFolderRefusal(_ error: Error) -> Bool {
+        // The engine's reason, when it gives one (#6306): only a missing grant is a folder to pick.
+        if case StorageServiceError.originalUnreachable(let unreachable) = error { return unreachable.accessIsNotGranted }
         let text = String(describing: error).lowercased()
         return text.contains("no source found") || text.contains("has_bookmark")
     }

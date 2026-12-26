@@ -66,7 +66,7 @@ struct ActivityModelEntry: Equatable, Identifiable, Sendable {
     }
 
     /// The newest failure on a model today: the row's words and the button of its fix (`models.row.using-now-and-last-failed`).
-    struct Failure: Equatable, Sendable {
+    struct Failure: Equatable, Hashable, Sendable {
         let words: String
         var kind: String?
         var button: String?
@@ -160,11 +160,85 @@ struct ActivityModelEntry: Equatable, Identifiable, Sendable {
     struct SetUp: Equatable, Hashable, Sendable {
         let place: Place
         let provider: String
+        /// Where its data goes, from the address (`models.place.egress-from-the-address`).
+        var egress: Egress = .thisMac
+        /// Calls to this cloud provider holding a slot now, and how many may (`models.row.credit-and-limits`); nil off the cloud.
+        var callsInFlight: Int?
+        var callsCap: Int?
+        /// The newest no-credit, key-refused or rate-limited failure today on one of its models.
+        var credit: Failure?
 
-        init(place: Place, provider: String) { self.place = place; self.provider = provider }
+        init(place: Place, provider: String, egress: Egress = .thisMac, callsInFlight: Int? = nil, callsCap: Int? = nil,
+             credit: Failure? = nil) {
+            self.place = place; self.provider = provider; self.egress = egress; self.callsInFlight = callsInFlight
+            self.callsCap = callsCap; self.credit = credit
+        }
 
         init(_ place: Components.Schemas.ActivityPlace) {
-            self.init(place: Place(rawValue: place.place.rawValue) ?? .thisMac, provider: place.provider)
+            self.init(place: Place(rawValue: place.place.rawValue) ?? .thisMac, provider: place.provider,
+                      egress: Egress(rawValue: place.egress?.rawValue ?? "") ?? .thisMac,
+                      callsInFlight: place.callsInFlight, callsCap: place.callsCap,
+                      credit: place.credit.map { Failure(words: $0.words, kind: $0.kind, button: $0.button) })
+        }
+
+        /// The Where-its-data-goes column, in words.
+        var egressWords: String { egress.words }
+
+        /// "2 of 4 calls in flight", "—" off the cloud (`models.row.credit-and-limits`).
+        var limitsWords: String {
+            guard let callsInFlight else { return "—" }
+            return callsCap.map { "\(callsInFlight) of \($0) calls in flight" } ?? "\(callsInFlight) calls in flight"
+        }
+
+        /// The credit line: the failure's words, or "—" when none (never a guess).
+        var creditWords: String { credit?.words ?? "—" }
+    }
+
+    /// Where a place's data goes, read from its address and never from its name.
+    enum Egress: String, Hashable, Sendable {
+        case thisMac = "this-mac", ownMachine = "own-machine", provider, institution
+
+        var words: String {
+            switch self {
+            case .thisMac: "Stays on this Mac"
+            case .ownMachine: "A machine of your own"
+            case .provider: "The provider"
+            case .institution: "The institution"
+            }
+        }
+    }
+
+    /// A model trained in this project, a row under This Mac › Trained here (`models.trained.are-rows`).
+    struct Trained: Equatable, Identifiable, Sendable {
+        let id: String
+        let name: String
+        let kind: String
+        var sizeBytes: Int?
+        /// What it was trained on: pages, lines, lines a person checked, held-out pages; empty when its card keeps none.
+        var groundTruth: [String: Int] = [:]
+
+        init(id: String, name: String, kind: String, sizeBytes: Int? = nil, groundTruth: [String: Int] = [:]) {
+            self.id = id; self.name = name; self.kind = kind; self.sizeBytes = sizeBytes; self.groundTruth = groundTruth
+        }
+
+        init(_ model: Components.Schemas.TrainedModel) {
+            self.init(id: model.id, name: model.name, kind: model.kind, sizeBytes: model.sizeBytes,
+                      groundTruth: model.groundTruth?.additionalProperties.compactMapValues { $0 } ?? [:])
+        }
+
+        /// The row it is in the one list, under This Mac › Trained here (`models.trained.are-rows`).
+        static let provider = "Trained here"
+        var row: ActivityModelEntry {
+            ActivityModelEntry(id: id, name: name, place: .thisMac, provider: Self.provider, sizeBytes: sizeBytes)
+        }
+
+        /// "120 pages · 3,400 lines · 900 checked by a person · 12 held out", "—" when the card keeps no counts
+        /// (`models.ground-truth.counts`).
+        var groundTruthWords: String {
+            let parts: [(String, String)] = [("pages", "pages"), ("lines", "lines"),
+                                             ("lines_checked_by_a_person", "checked by a person"), ("held_out_pages", "held out")]
+            let shown = parts.compactMap { key, label in groundTruth[key].map { "\($0.formatted()) \(label)" } }
+            return shown.isEmpty ? "—" : shown.joined(separator: " · ")
         }
     }
 

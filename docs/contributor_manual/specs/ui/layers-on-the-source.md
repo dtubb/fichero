@@ -214,7 +214,7 @@ a box and how sure it is stay as its stroke (`layers.state.drawn`), not its colo
   and `script` but no `direction` (`models/__init__.py:914-915`), and `resolve_direction`
   (`llm/language_policy.py:974`) has a reading rung that nothing can fill; the page-text read
   calls it without a reading (`segment_readings.py:968-979`). Needed: the direction of a reading
-  is worked out from its script (the cascade in `source/languages-scripts-signs.md`).
+  is worked out from its script (the cascade in `source/languages-scripts-signs.md`). **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 
 ### C. Entities on the source
 
@@ -234,7 +234,7 @@ a box and how sure it is stay as its stroke (`layers.state.drawn`), not its colo
   (`MentionOnSegment`, `segment_readings.py:1365-1420`), and the Inspector's Statements section
   reads it (`InspectorStatementsSection.swift:50`). Because nothing writes those supports (above),
   it is empty for extracted entities. The layer needs the same answer for a whole page in one read
-  (`layers.model.one-read`).
+  (`layers.model.one-read`). **Not built 2026-12-24 (#8185):** `segment_readings.py`'s retired-word batch is one helper, `_retired_memo`, which the new resolver `segment_resolver.page_segments` shares (`source.store.one-resolver`); this behaviour is unchanged.
 - `layers.entities.shown-on-text-and-image` — **[GAP]** (#1659) with the Names layer on, a mention
   anchored to a span is underlined in the text (Reader lines mode, inline text) and its line's box
   carries a light wash on the image; a mention anchored to a segment only washes that segment.

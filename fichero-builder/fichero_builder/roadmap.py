@@ -1,7 +1,10 @@
-"""The roadmap as data (master plan 2026-11-28, section 10, steps 2 and 3): `roadmap.yaml` beside build-order.md names the phases,
-each with its milestones, lanes and exit; `questions.yaml` holds the owner's open questions. PyYAML is imported lazily (an
-optional dependency, like duckdb for the history): with no PyYAML every reader here raises Missing, which callers turn into one
-refusal row, never a traceback."""
+"""The plan as data, read from the one plan (owner 2026-12-23, #8513/#8514): the milestones in build order are
+`docs/contributor_manual/specs/milestones.txt`, read only through fichero_builder.target_milestones (its names, and its
+`# parked:` lines); the order of work inside a milestone is the issue order in the GitHub Project "Fichero 1.0". There are
+no phases any more: each milestone is its own step of the plan, so `current()` is the first milestone with open issues and
+the ETA groups by milestone. The owner's open questions are each spec's `## Open questions`. Readers raise Missing when the
+milestones file cannot be read; callers turn it into one refusal row, never a traceback. PyYAML is still imported lazily
+for code-areas.yaml."""
 from __future__ import annotations
 
 import json
@@ -9,12 +12,13 @@ import re
 import subprocess
 from pathlib import Path
 
-ROADMAP = Path("docs/contributor_manual/specs/roadmap.yaml")
-QUESTIONS = Path("docs/contributor_manual/roadmap/questions.yaml")
+from fichero_builder import target_milestones
+
+ROADMAP = Path(target_milestones.PATH)
 
 
 class Missing(RuntimeError):
-    """The roadmap cannot be read (no PyYAML, no file, or not YAML)."""
+    """The plan cannot be read (no milestones file, or a YAML file it needs with no PyYAML)."""
 
 
 def _yaml(p: Path):
@@ -29,10 +33,15 @@ def _yaml(p: Path):
 
 
 def load(root) -> dict:
-    d = _yaml(Path(root) / ROADMAP)
-    if not isinstance(d, dict) or not isinstance(d.get("phases"), list):
-        raise Missing(f"{ROADMAP} has no `phases:` list")
-    return d
+    """{"phases": one per milestone, in build order, each {id, title, milestones: [it], exit}}: the shape the loop, the ETA and
+    the console read. A phase is a milestone now; its exit is the milestone's own (every line of its spec [OK], its issues closed)."""
+    try:
+        names = target_milestones.names(root)
+    except OSError as e:
+        raise Missing(f"{ROADMAP} cannot be read: {e}"[:300]) from e
+    if not names:
+        raise Missing(f"{ROADMAP} names no milestone")
+    return {"phases": [{"id": m, "title": m, "milestones": [m], "exit": f"every issue of {m} is closed"} for m in names]}
 
 
 def groups(d: dict) -> dict[str, set[str]]:
@@ -41,12 +50,11 @@ def groups(d: dict) -> dict[str, set[str]]:
 
 
 def build_order(root) -> tuple[list[str], list[str]]:
-    """build-order.md's milestones: (In order, Parked)."""
-    from fichero_builder import triage
-    t = (Path(root) / triage.BUILD_ORDER).read_text()
-    head, _, parked = t.partition("\n## Parked")
-    ino = head.partition("\n## In order")[2]
-    return list(dict.fromkeys(re.findall(r"^\d+\.\s+`([^`]+)`", ino, re.M))), list(dict.fromkeys(re.findall(r"`([^`]+)`", parked)))
+    """milestones.txt's milestones: (in build order, parked)."""
+    try:
+        return list(dict.fromkeys(target_milestones.names(root))), list(dict.fromkeys(target_milestones.parked(root)))
+    except OSError as e:
+        raise Missing(f"{ROADMAP} cannot be read: {e}"[:300]) from e
 
 
 def github_milestones(root, gh: str = "gh") -> set[str] | None:
@@ -71,11 +79,11 @@ def breaks(d: dict, in_order: list[str], parked: list[str], on_github: set[str] 
         for m in p.get("milestones") or ():
             seen.setdefault(m, []).append(pid)
             if m not in in_order and m not in parked:
-                other.append(f"phase {pid}: milestone {m!r} is not in build-order.md")
+                other.append(f"phase {pid}: milestone {m!r} is not in milestones.txt")
             if on_github is not None and m not in on_github:
                 not_gh.append((pid, m))
         rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
-        other += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: build-order.md puts it before" for a, b in zip(rank, rank[1:]) if b < a]
+        other += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: milestones.txt puts it before" for a, b in zip(rank, rank[1:]) if b < a]
         planned += [(pid, m) for m in p.get("planned") or ()]
     other += [f"milestone {m!r} is in {len(ps)} phases: {', '.join(ps)}" for m, ps in seen.items() if len(ps) > 1]
     return {"no-phase": [m for m in in_order if m not in seen], "not-on-github": not_gh, "planned": planned, "other": other}
@@ -83,12 +91,12 @@ def breaks(d: dict, in_order: list[str], parked: list[str], on_github: set[str] 
 
 def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None) -> tuple[list[str], list[str]]:
     """(refusals, notes). Refused: a phase with no id or no exit, a phase id twice, an In order milestone in no phase or in two, a
-    phase's milestone not in build-order.md or not on GitHub, and a phase that lists two In order milestones the other way round
-    from build-order.md (the only milestone order). Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
+    phase's milestone not in milestones.txt or not on GitHub, and a phase that lists two milestones the other way round
+    from milestones.txt (the only milestone order). Noted: each phase's `planned:` milestones, and a GitHub that did not answer."""
     br = breaks(d, in_order, parked, on_github)
     bad = br["other"] + [f"phase {pid}: milestone {m!r} is not on GitHub" for pid, m in br["not-on-github"]]
-    bad += [f"milestone {m!r} (build-order.md, In order) is in no phase" for m in br["no-phase"]]
-    notes = [f"phase {pid} plans {m!r}, not yet a milestone in build-order.md" + ("" if on_github is None or m in on_github else " or on GitHub")
+    bad += [f"milestone {m!r} (milestones.txt) is in no phase" for m in br["no-phase"]]
+    notes = [f"phase {pid} plans {m!r}, not yet a milestone in milestones.txt" + ("" if on_github is None or m in on_github else " or on GitHub")
              for pid, m in br["planned"]]
     if on_github is None:
         notes.append("GitHub did not answer: the milestones were not checked against it")
@@ -98,7 +106,6 @@ def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] |
 CODE_AREAS = Path("docs/contributor_manual/specs/code-areas.yaml")
 KINDS = ("code-area-no-spec", "code-area-unmapped", "spec-no-milestone", "milestone-no-phase", "milestone-not-on-github", "milestone-planned-only", "issue-no-milestone",
          "issue-no-behaviour", "behaviour-no-issue", "phase-milestone-no-lane")
-_ALSO = re.compile(r"\bAlso:\s*([^—\n]+)")
 
 
 def open_issues(root, gh: str = "gh") -> list[dict] | None:
@@ -134,14 +141,9 @@ def area_issue_titles(root) -> list[str]:
 
 
 def placed_specs(root) -> set[str]:
-    """Spec paths (under specs/) that build-order.md's In order lines name, as `Spec:` or `Also:`."""
+    """Spec paths (under specs/) whose `> Milestone:` line names a milestone of milestones.txt."""
     from fichero_builder import triage
-    text = (Path(root) / triage.BUILD_ORDER).read_text()
-    ordered = text.split("## In order", 1)[1].split("\n## ", 1)[0] if "## In order" in text else ""
-    out = {s for _, s in triage.build_order(root)[0] if s}
-    for m in _ALSO.finditer(ordered):
-        out |= {x.strip().strip("`") for x in m.group(1).split(",") if x.strip()}
-    return out
+    return {s for _, s in triage.build_order(root)[0] if s}
 
 
 def gaps(root, d: dict, in_order: list[str], parked: list[str], on_github: set[str] | None, issues: list[dict] | None,
@@ -156,10 +158,10 @@ def gaps(root, d: dict, in_order: list[str], parked: list[str], on_github: set[s
     specs = [(str(sp.relative_to(Path(root) / triage.SPECS)), sp.read_text()) for sp in triage.spec_files(root)]
     bullets = [b for rel, text in specs for b in issue_reconcile.parse_bullets(rel, text)]
     out["spec-no-milestone"] = [f"{p['spec']}: {p['problem']}" for p in issue_reconcile.spec_milestone_problems(
-        [(rel, t) for rel, t in specs if rel not in placed], lambda path, n: "" if triage.matches(n, names) else f"milestone {n!r} is not in build-order.md")]
+        [(rel, t) for rel, t in specs if rel not in placed], lambda path, n: "" if triage.matches(n, names) else f"milestone {n!r} is not in milestones.txt")]
     out.update(code_area_gaps(root))
     br = breaks(d, in_order, parked, on_github)
-    out["milestone-no-phase"] = [f"{m} (build-order.md, In order)" for m in br["no-phase"]]
+    out["milestone-no-phase"] = [f"{m} (milestones.txt)" for m in br["no-phase"]]
     out["milestone-not-on-github"] = [f"{m} (phase {pid})" for pid, m in br["not-on-github"]]
     out["milestone-planned-only"] = [f"{m} (phase {pid}) is planned, not yet a milestone" for pid, m in br["planned"]]
     if issues is not None:
@@ -202,9 +204,22 @@ def open_counts(root, gh: str = "gh") -> dict[str, int] | None:
 
 
 def questions(root, unanswered_only: bool = True) -> list[dict]:
-    d = _yaml(Path(root) / QUESTIONS)
-    qs = (d or {}).get("questions") or []
-    return [q for q in qs if not unanswered_only or q.get("answer") in (None, "")]
+    """The owner's open questions: every bullet or numbered line under a spec's `## Open questions` heading (one plan, #8514:
+    questions live in their spec). `unanswered_only` drops a line that starts **Answered**. {id, group, question, recommended,
+    milestone}: id is `<spec>:<n>`, group the spec's area."""
+    from fichero_builder import triage
+    out = []
+    for p in triage.spec_files(root):
+        text = p.read_text()
+        rel = p.relative_to(Path(root) / triage.SPECS).as_posix()
+        for sec in re.findall(r"(?ms)^## Open questions[^\n]*\n(.*?)(?=^#{1,2} |\Z)", text):
+            items = [ln for ln in sec.splitlines() if re.match(r"^(?:- |\d+\. )", ln) and ln.strip() not in ("- …", "- ...")]
+            for n, ln in enumerate(items, 1):
+                q = re.sub(r"^(?:- |\d+\. )", "", ln).strip()
+                if unanswered_only and re.match(r"\**Answered", q):
+                    continue
+                out.append({"id": f"{rel}:{n}", "group": rel.split("/")[0], "question": q, "recommended": "", "milestone": triage.spec_milestone(text)})
+    return out
 
 
 def main(a) -> int:

@@ -585,6 +585,10 @@ a specific behavior above beyond this cross-reference, pending their own design 
   this precisely rather than forcing a fit: whoever asked for it to wait on this spec should be
   told it does not belong, so it can go back to its own milestone's queue.
 
+## Decisions
+
+- 2026-10-06 owner (#5543): Character-level post-correction (ByT5-class) is added as a job (correct-characters) with its A/B, in the registry; feast days and liturgical dates are source.date.* (#5542). (moved from the master plan of 2026-11-28, §16, #8514)
+
 ## Open questions (for the creative director / maintainer, not decided here)
 
 1. **Answered** (design lead 2026-10-04, applying the spec's lean): Delegate to one shared fold and retire the others behind it. Which of the four existing folding schemes (`_fold_for_search` NFD, `_entity_writer._fold_

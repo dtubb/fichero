@@ -12,6 +12,23 @@ struct InstallToolsWindowTests {
         return dir
     }
 
+    @Test("the post-install self-check fails loudly on a missing target and passes on a wrapper that answers (#8356)")
+    func theSelfCheckRunsTheWrapper() async throws {
+        let root = try scratch()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let missing = await InstallToolsWindow.selfCheck(path: root + "/nope", module: "fichero_cli")
+        #expect(missing?.contains("--version") == true)
+        let cli = root + "/fichero"
+        try "#!/bin/sh\necho 2026.7.24\n".write(toFile: cli, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: cli)
+        #expect(await InstallToolsWindow.selfCheck(path: cli, module: "fichero_cli") == nil)
+        let mcp = root + "/fichero-mcp"
+        try "#!/bin/sh\nread line\necho '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}'\n"
+            .write(toFile: mcp, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: mcp)
+        #expect(await InstallToolsWindow.selfCheck(path: mcp, module: "fichero_mcp.server") == nil)
+    }
+
     @Test func aMissingProposedFolderIsCreatedBeforeThePanelOpens() throws {
         let root = try scratch()
         defer { try? FileManager.default.removeItem(atPath: root) }

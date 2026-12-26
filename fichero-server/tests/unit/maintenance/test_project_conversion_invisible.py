@@ -359,5 +359,10 @@ class TestAHalfConvertedProjectReadsTheSame:
 
         assert [f.document_id for f in run.failures] == [failed_doc]
         assert run.pages_converted == PAGES - 1
-        # The failed page is untouched and still answers from its block.
-        assert _seam(client, failed_doc) == before
+        # The failed page is untouched and still answers from its block; its provisional pass now says why
+        # (`source.store.one-resolver`, #8185).
+        after = _seam(client, failed_doc)
+        assert [p.pop("conversion_problem") for p in before["passes"]] == [None]
+        assert [p.pop("conversion_problem") for p in after["passes"]] == [run.failures[0].reason]
+        assert run.failures[0].reason == "this page cannot convert"
+        assert after == before

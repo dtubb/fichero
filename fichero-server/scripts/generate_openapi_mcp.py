@@ -30,6 +30,7 @@ from openapi_operations import (  # noqa: E402
     _identifier,
     _is_event_stream,
     field_doc,
+    takes_session_library,
 )
 
 OUTPUT = ROOT / "fichero-mcp" / "src" / "fichero_mcp" / "openapi_tools_generated.py"
@@ -133,11 +134,16 @@ def _emit_tool(op: Operation, name: str, images: set[tuple[str, str]] = frozense
     agent_defaults = dict(op.agent_defaults)
     for qp in op.query_params:
         var = _identifier(qp.name, used)
-        query.append((qp.name, var))
         annotation = "list[str]" if qp.schema_type == "array" else _PY_TYPES.get(qp.schema_type, "str")
         doc = qp.description or f"Query parameter {qp.name}."
         if qp.name in agent_defaults:  # `x-fichero-agent-defaults`: what an agent asks unless told otherwise
             doc += f" An agent's default: {json.dumps(agent_defaults[qp.name])}."
+        if takes_session_library(qp):  # a required library falls back to the session's library (#8442)
+            query.append((qp.name, f"_rt.session_library({var}, {json.dumps(f'{op.method} {op.path}')})"))
+            doc += " Defaults to the session's library."
+            params.append(_param(var, annotation, doc, False, None))
+            continue
+        query.append((qp.name, var))
         params.append(_param(var, annotation, doc, qp.required, agent_defaults.get(qp.name)))
     body_fields: list[tuple[str, str]] = []
     body_var = None

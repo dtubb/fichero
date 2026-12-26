@@ -328,6 +328,15 @@ class DatabaseManager:
                     except Exception:
                         logger.exception("Package paths could not be made relative")
 
+                    # Words packed before their `PackedWord` index existed are found by id again (#5395), once.
+                    try:
+                        from fichero_server.models.packed_words import backfill_packed_word_index
+
+                        if added := backfill_packed_word_index(db):
+                            logger.info("Packed word index: %d row(s) added for words packed before it existed", added)
+                    except Exception:
+                        logger.exception("Packed word index could not be backfilled")
+
                     # The text a reading's document field lost to the artifact's provenance: a background job, never in the open
                     # (queue_if_needed reads one setting and never raises).
                     from fichero_server.maintenance import image_marker_repair
@@ -809,7 +818,7 @@ def _stop_jobs(package_path: str | None) -> None:
     First its runs in flight are stopped and noted (#5608, `run_account.closing_runs`), before a job thread
     could let one end in words that are not how it ended: opening it again marks them interrupted."""
     from fichero_server.execution import jobs
-    from fichero_server.workflows.run_account import closing_runs
+    from fichero_server.workflows.run_account import closing_runs, release_readers
 
     keys = [package_path] if package_path is not None else db_manager.open_library_paths()
     for key in keys:
@@ -823,6 +832,7 @@ def _stop_jobs(package_path: str | None) -> None:
         except Exception:
             logger.exception("Could not stop the runs in flight of %s", key)
     jobs.stop(package_path)
+    release_readers(package_path)
 
 
 # Global singleton

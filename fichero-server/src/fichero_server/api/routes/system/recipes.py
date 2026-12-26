@@ -32,7 +32,7 @@ from fichero_server.api.routes.document.format_import import ErrorDetail as _Err
 from fichero_server.db import Database
 from fichero_server.db.embeddings import search_embedder
 
-from fichero_server.recipes import places
+from fichero_server.recipes import places, start_repeat
 from fichero_server.recipes.cloud_cap import (
     cap_refusals,
     catalogue_runs,
@@ -1442,6 +1442,7 @@ class ModelCandidate(BaseModel):
     rule_rank: Optional[int] = Field(default=None, description="its place by the rules' fixed order among the "
                                      "candidates they keep; null when refused or not in the rules")
     refused: Optional[str] = Field(default=None, description="the rules' first reason it cannot do the job here")
+    script_fit: Optional[str] = Field(default=None, description=("how the card stands on the project's scripts (#8373): not-read (its card states scripts, not the asked one), " "measured (a measurement on the project's pages covers it), stated (its card states it, unmeasured), " "unstated (its card names no script: unknown, never a reader of every script); null when no script is asked"))
     needs_permission: bool = Field(default=False, description="a cloud reader the project may not use until the person has said pages may leave this Mac: shown greyed, \"needs permission\" (`source.onboard.pages-may-leave`, #5768)")
     installed: Optional[bool] = Field(default=None, description=(
         "whether its model is already on this Mac (an MLX model in the store, a spaCy pipeline, a bundled Kraken "
@@ -1529,6 +1530,9 @@ class ModelCandidateList(BaseModel):
         "this Mac does this yet', so the row never shows an empty chooser (`wide.picker.empty-says-why`)"))
     fix: Optional[str] = Field(default=None, description=(
         "the nearest fix for `why`, in words: the smallest download the list names, with its size, or adding a cloud key"))
+    coverage: Optional[str] = Field(default=None, description=("whether a card states or measures the asked scripts (#8373): 'read' (a candidate stated or measured for them), " "'none' (no card lists them: general vision models are unknown until measured); null when no script is asked"))
+    script_gap: Optional[str] = Field(default=None, description=("set with coverage 'none': 'no reader on file reads <script> script; general vision models may: measure them on 5 pages'"))
+    bakeoff_offer: Optional[str] = Field(default=None, description=("set with coverage 'none': the bake-off offered on a sample, whose results update the cards (#8342)"))
     search_job: Optional[SearchJob] = Field(default=None, description=(
         "with online=true: the open project's search job (`find-models`, on the network lane): the call answers "
         "at once with what is kept, and a later call, once the job is done, lists what it found (#5594)"))
@@ -1728,10 +1732,8 @@ async def model_candidates(
     `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each
     as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
-
     from fichero_server.recipes.assemble import (
-        READ_MATERIALS, READING_JOBS, _refusal, lists_project_languages, needs_permission, offered_to_compare, rank_key)
-    from fichero_server.recipes.assemble import other_period
+        READ_MATERIALS, READING_JOBS, _refusal, lists_project_languages, script_coverage, needs_permission, offered_to_compare, other_period, rank_key, script_fit as card_script_fit)
     from fichero_server.recipes.discovery import (
         NO_PROJECT,
         TIER_WORDS,
@@ -1746,14 +1748,10 @@ async def model_candidates(
         candidate_installed,
         candidate_place,
         STEP_SEARCHES,
-        discover,
-        egress_allowed,
-        size_words,
+        discover, egress_allowed, size_words,
     )
-    from fichero_server.recipes.discovery import _hub_key
-    from fichero_server.recipes.discovery import cached_hub as discovery_cached_hub
+    from fichero_server.recipes.discovery import _hub_key, cached_hub as discovery_cached_hub
     from fichero_server.recipes.names import resolve_language, resolve_script
-
     from fichero_server.recipes.jobs import get_job
 
     if get_job(job) is None:
@@ -1881,8 +1879,9 @@ async def model_candidates(
         availability_words=availability_words(c), chosen=c.id == pick, default_pick=chosen_id is None and c.id == pick, fit=fit(c),
         link=model_link(c), other_period=other_period(c, a), compared_by_default=c.id in compared,
         bookmark_key=keys[c.id], bookmarked=bool(keys[c.id] and (kept.get(keys[c.id]) or {}).get("bookmarked")),
-        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material),
+        cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material), script_fit=card_script_fit(c, a, material),
     ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
+    coverage = script_coverage(a, [i.script_fit for i in items])  # read before the search and the tier cap (#8373)
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
     needle = (q or "").strip().lower()  # an empty needle is in every name
@@ -1890,6 +1889,7 @@ async def model_candidates(
     why, fix = _nothing_here_yet(items)
     return ModelCandidateList(
         job=job, items=items, count=len(items), sources=[CandidateSource(**s) for s in sources], why=why, fix=fix,
+        **coverage,
         search_job=SearchJob(id=search["id"], state=search["state"], reason=search.get("reason"))
         if search else None)
 
@@ -2369,17 +2369,17 @@ _PLAN_READS: ContextVar[dict | None] = ContextVar("start_plan_reads", default=No
 def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list[str] | tuple[str, ...] = (),
                 first_pages: Optional[int] = None, memo: Optional[dict] = None,
                 steps: Optional[list[str] | tuple[str, ...]] = None,
-                documents: Optional[list[str]] = None) -> dict[str, Any]:
+                documents: Optional[list[str]] = None, model: Optional[str] = None, redo: Optional[list[str]] = None) -> dict[str, Any]:
     """The Start plan, over the whole project, one folder's live pages or the chosen `documents` (#6811) (`source.recipe.folder-scoped-start`).
     LookupError for a folder not in the project. `memo`: another plan's reads of the library in this same request, kept: the
     setup, the jobs, the caps and the spending are read fresh every time."""
     from fichero_server.recipes import runner
-    from fichero_server.recipes.done import annotate, material, pages_for
+    from fichero_server.recipes.done import annotate, explicit_done_skips, material, pages_for
     from fichero_server.recipes.layers import addable_now, explain
     from fichero_server.recipes.project import read_proposed, read_start
     from fichero_server.recipes.answers import spend_cap
     from fichero_server.recipes.start import place_runs, plan_start
-    from fichero_server.recipes.train_offers import offered, train_ahead, train_offers
+    from fichero_server.recipes.train_offers import offered, train_ahead, train_offers, uncounted
 
     library = _library(db)
     setup = read_project_setup(library)
@@ -2447,7 +2447,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         setting = {**setting, "why": held}
     every_offer = train_offers(setup["recipe"], _counted_once(db, memo), stays_local=train_local, setting=setting,
                                spend_cap=cap, clusters=clusters, noise_band=read_noise_band(library), stays_why=train_why)
-    plan["train_offers"] = offered(every_offer)
+    plan.update(uncounted=uncounted(_counted_once(db, memo)["left_out"]), train_offers=offered(every_offer))  # #8471
     plan["train_ahead"] = train_ahead(every_offer)
     from fichero_server.recipes.train_offers import spend_this_month
 
@@ -2455,7 +2455,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
     from fichero_server.llm import spend as cloud_spend
 
     cloud_models = [(str(w.get("provider_override") or ""), str(w.get("model_override") or ""))
-                    for w in plan["workflows"] if str(w.get("runs_on")).startswith("cloud") and w.get("model_override")]
+                    for w in plan["workflows"] if str(w.get("runs_on")).startswith("cloud") and w.get("model_override")] + cloud_spend.given_model_pairs(model, plan["workflows"])  # the `--model` Start was given runs every step (#8464)
     plan["cloud_cap"] = cloud_spend.plan_line(str(library), estimate_usd=plan["estimate"].get("total_cost_usd"),
                                               cloud_models=cloud_models, pages=plan["estimate"]["pages"])
     if plan["cloud_cap"]["over"] and not folder_id:
@@ -2471,8 +2471,7 @@ def _start_plan(db: Database, folder_id: Optional[str] = None, *, clusters: list
         # Nothing to run on: said, not run (seen 2026-10-11, a Start whose material never arrived ran every step
         # on nothing and failed each, "not run on 1 of 0 folders").
         plan["refusals"] = [*plan["refusals"], NO_MATERIAL]
-    annotate(db, plan, unfinished, within, memo=memo)
-    return plan
+    return explicit_done_skips(annotate(db, plan, unfinished, within, memo=memo), steps, set(redo or ()))  # #8462
 
 
 def _counted_once(db: Database, memo: dict) -> dict[str, Any]:
@@ -2688,14 +2687,14 @@ NO_MATERIAL = "This project has no material yet: add your pages in Set Up › Yo
 
 def _accept_asked(db: Database, accepted: list[str], folder_id: Optional[str], clusters: list[str], ctx: ActionContext,
                   memo: Optional[dict] = None, first_pages: Optional[int] = None,
-                  steps: Optional[list[str]] = None, documents: Optional[list[str]] = None) -> None:
+                  steps: Optional[list[str]] = None, documents: Optional[list[str]] = None, model: Optional[str] = None) -> None:
     """Start's yes to the cloud models with no listed price it names: the ones sent (`StartRequest.accept_unpriced`), else
     every one the plan lists, since pressing Start is the yes (#6259), taken before Start's own action so it outlives a refused Start
     (`ai.where.accept-unpriced-cloud-model`). Each by `cloud.accept_unpriced`, the one accept action.
     Only a model the plan names can be accepted here."""
     try:
         plan = _start_plan(db, folder_id, clusters=clusters, memo=memo,
-                           **only_if_set(first_pages=first_pages, steps=steps or None, documents=documents))
+                           **only_if_set(first_pages=first_pages, steps=steps or None, documents=documents, model=model))
     except LookupError as exc:  # a folder not in the project
         raise ValueError(str(exc)) from exc
     asked = set(plan["cloud_cap"]["unpriced_models"]) if plan.get("cloud_cap") else set()
@@ -2778,7 +2777,7 @@ async def start_project(
             # caps again, so the spending check still runs under the gate, just before the run is queued.
             _accept_asked(db, request.accept_unpriced if request else [], folder_id, clusters, ctx, memo=reads,
                           first_pages=first if not request or documents is None else None,
-                          steps=request.steps if request else None, documents=documents)
+                          steps=request.steps if request else None, documents=documents, model=request.model if request else None)
             token = _PLAN_READS.set(reads)
             try:
                 registry.invoke(db, "project.start", {"redo": redo, "folder_id": folder_id,
@@ -2795,14 +2794,14 @@ async def start_project(
             finally:
                 _PLAN_READS.reset(token)
 
-        await asyncio.to_thread(accept_then_start)
+        await asyncio.to_thread(start_repeat.start_once, _library(db), http.headers, request, accept_then_start)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     clusters = _cluster_names(http)
     return StartPlan(**await asyncio.to_thread(lambda: _as_started(
         db, _start_plan(db, folder_id, clusters=clusters, memo=reads,
                         **only_if_set(first_pages=first, steps=(request.steps if request else None) or None,
-                                      documents=documents)), reads)),
+                                      documents=documents, model=request.model if request else None, redo=redo or None)), reads)),
                      from_tries=from_tries[0])
 
 
@@ -3087,15 +3086,6 @@ def _refuse_unfit_for_segments(db: Database, plan: dict, segments: list[str]) ->
         refuse_unfit_selection(db, list(workflow.nodes) if workflow else [], selection)
 
 
-def _refuse_model_for(plan: dict, model: str) -> None:
-    """A run's chosen model goes to its workflow steps only; a step with no model to choose is refused in words."""
-    from fichero_server.recipes.runner import _title_of
-
-    for card in plan["runs"]:
-        if card["card"] != "workflow":
-            raise ValueError(f"{_title_of(card)} has no model to choose")
-
-
 class RereadEditedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     segment_ids: list[str] = Field(min_length=1, description="the lines whose shape was just changed (after the person stops dragging)")
@@ -3184,13 +3174,11 @@ def _action_start(db: Database, params: StartParams, ctx: ActionContext) -> tupl
         try:
             plan = _start_plan(db, params.folder_id, clusters=params.clusters, memo=_PLAN_READS.get(),
                                **only_if_set(first_pages=params.first_pages, steps=params.steps or None,
-                                             documents=params.documents))
+                                             documents=params.documents, model=params.model, redo=params.redo or None))
         except LookupError as exc:  # a folder not in the project
             raise ValueError(str(exc)) from exc
         if params.segments:
             _refuse_unfit_for_segments(db, plan, params.segments)
-        if params.model:
-            _refuse_model_for(plan, params.model)
         if NO_MATERIAL in plan["refusals"]:  # said alone: nothing else matters until there is material (#5813)
             raise ValueError(NO_MATERIAL)
         if plan["refusals"]:

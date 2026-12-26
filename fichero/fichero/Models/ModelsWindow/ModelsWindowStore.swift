@@ -18,6 +18,8 @@ final class ModelsWindowStore {
     /// The engine's 409 words naming the steps that use the row Delete was pressed on; set, the next yes deletes anyway.
     var deleteWarning: String?
     var errorMessage: String?
+    /// What the last Unload gave back, in the Fichero Server's names (`models.row.what-unloading-gives-back`).
+    var notice: String?
 
     private let client: FicheroClient
 
@@ -120,6 +122,7 @@ final class ModelsWindowStore {
     func press(_ verb: String, rows: [ActivityModelEntry]) async {
         switch verb {
         case "Unload": if !rows.isEmpty { await unloadIdle() }
+        case "Download again": if let row = rows.first { await downloadAgain(row) }
         case "Delete" where rows.count == 1: await press(rows[0])
         case "Delete": deleteWarning = nil; pendingDeletes.removeAll(); pendingDeletes.append(contentsOf: rows)
         default: break
@@ -169,16 +172,28 @@ final class ModelsWindowStore {
     }
 
     /// The buttons this store acts on; the window draws no other.
-    static func handles(_ button: String) -> Bool { button == "Unload" || button == "Delete" }
+    static func handles(_ button: String) -> Bool { button == "Unload" || button == "Delete" || button == "Download again" }
 
     /// Unload the models nothing is using. ponytail: the engine has no per-model unload (`models.manage.load-and-unload`).
     private func unloadIdle() async {
         do {
-            _ = try await client.api.unloadIdleModelsApiActivityModelsUnloadIdlePost().ok
+            let freed = try await client.api.unloadIdleModelsApiActivityModelsUnloadIdlePost().ok.body.json.freed ?? []
+            notice = ModelsWindowModel.unloadWords(freed: freed)
             errorMessage = nil
         } catch {
             errorMessage = "Could not unload: \(error.localizedDescription)"
         }
+    }
+
+    /// An installed model that will not load is fetched again through the one download path, from the card that names it; with
+    /// no such card in the last search, the person is told to search for it.
+    private func downloadAgain(_ row: ActivityModelEntry) async {
+        guard let card = finder.candidates.first(where: { $0.name == row.name }) else {
+            errorMessage = "Search for \(row.name) to download it again."
+            return
+        }
+        errorMessage = nil
+        await finder.download(card)
     }
 
     private func setBookmark(_ candidate: Components.Schemas.ModelCandidate, kept: Bool) async {

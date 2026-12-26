@@ -26,7 +26,7 @@ def _patch(db, value, attrs):
 def _undo(db, audit_id):
     audit = db.get(ActionAudit, audit_id)
     name, params = registry.get(audit.action_name).invert(audit.before, audit.after, CTX)
-    return registry.invoke(db, name, params, CTX)
+    return registry.invoke(db, name, params, CTX, inverse_of=audit_id)
 
 
 def _world(db):

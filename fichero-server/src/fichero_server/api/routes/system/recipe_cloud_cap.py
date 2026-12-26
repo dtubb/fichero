@@ -4,14 +4,14 @@ place (`ai.where.cloud-spend-cap`) and the bake-off's (#4951, `source.try.bakeof
 
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action as registry_action, registry, started_by_for
 from fichero_server.api.auth import action_context
-from fichero_server.api.main import get_library_database, get_library_database_for_write
+from fichero_server.api.main import editor_or_owner_only, get_library_database, get_library_database_for_write
 from fichero_server.api.routes.document.format_import import ErrorDetail as _ErrorDetail
 from fichero_server.api.routes.system.recipes import (
     BakeoffRecommendation, Figure, ProjectSetup, _answers, _bakeoff, _library, _whole_setup, known_cards, normalise_answers,
@@ -100,6 +100,28 @@ def _action_change_run_cap(db: Database, params: RunCapParams, ctx: ActionContex
     return after, ChangeSpec(domains=["project"], target_ids=[], before=before, after=after, emit_type="project.run_cap_changed")
 
 
+class CardEditParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(description="the card's id")
+    edit: dict = Field(description="the person's corrections as they are to be kept; empty lets them all go")
+
+
+def _invert_card_edit(before: dict | None, after: dict | None, ctx: ActionContext):
+    return ("card.set_edit", {"id": (after or {})["id"], "edit": (before or {}).get("edit", {})})
+
+
+@registry_action("card.set_edit", CardEditParams, domains=["project"], undoable=True, invert=_invert_card_edit)
+def _action_set_card_edit(db: Database, params: CardEditParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Keep or revert the person's corrections to a published card (`models.card.editable`): audited, and Undo puts the
+    corrections as they were."""
+    from fichero_server.recipes import cards
+
+    before = {"id": params.id, "edit": dict(cards.card_edits().get(params.id, {}))}
+    cards.replace_card_edit(params.id, params.edit)
+    after = {"id": params.id, "edit": dict(params.edit)}
+    return after, ChangeSpec(domains=["project"], target_ids=[], before=before, after=after, emit_type="project.card_edited")
+
+
 # =============================================================================
 # The bake-off, slice 1: the readers (#4951, `source.try.bakeoff-is-the-same-tool`). The evaluation job run on
 # the project's corrected sample pages; one comparison code path (`recipes/bakeoff.py`).
@@ -138,6 +160,11 @@ class BakeoffPageScore(BaseModel):
                        "against the reference, for this page: not read, never scored as 100% CER (#5531)")
     why: Optional[str] = Field(default=None, description="why the page was not read: the reader's error or what "
                                "it said, else 'returned no text'")
+    page_cer: Optional[float] = Field(default=None, description="the page read as a run reads it (the line finder, the "
+                                      "reader, the reading order) against the checked text (#6822)")
+    matched_cer: Optional[float] = Field(default=None, description="the same chain with each checked line matched to "
+                                         "the found line over it, so a bad order is told from bad reading (#6822)")
+    whole_page_why: Optional[str] = Field(default=None, description="why the page has no whole-page figures")
 
 
 class BakeoffRow(BaseModel):
@@ -175,6 +202,15 @@ class BakeoffRow(BaseModel):
     why: Optional[str] = Field(default=None, description="why it has no score (not on this Mac, not in this build, "
                                "remote, still running, or 'not measured: read N of M pages (why)')")
     wer: Optional[float] = Field(default=None, description="a reader's word error rate over the pages it read (#5660)")
+    page_cer: Optional[float] = Field(default=None, description="its character error rate on the page read as a run "
+                                      "reads it: the line finder, the reader, the reading order (#6822)")
+    matched_cer: Optional[float] = Field(default=None, description="the same with each checked line matched to the "
+                                         "found line over it (#6822)")
+    answers_asked: Optional[int] = Field(default=None, description="a vision model: the requests it was asked (#6824)")
+    answers_unreadable: Optional[int] = Field(default=None, description="of those, the requests that came back as "
+                                              "something other than the list asked for (#6824)")
+    answers_note: Optional[str] = Field(default=None, description="'14 of 30 answers not readable', beside the CER; "
+                                        "none when every answer was readable (#6824)")
     lines_found: Optional[int] = Field(default=None, description="a line finder: the checked lines it found")
     granularity: Optional[Literal["lines", "region", "page"]] = Field(default=None, description=(
         "how a vision model was asked (#5722): a line, a region or the whole page a request; one row for each way it "
@@ -574,3 +610,87 @@ def unadopt_try(db: Database, params: TryUnadoptParams, ctx: ActionContext) -> t
         retract_representation(db, RepresentationRetractParams(representation_id=reading_id), ctx)
     return {"retracted": len(params.reading_ids)}, ChangeSpec(domains=["representation"], target_ids=params.reading_ids, before=None,
                                                               after={"retracted": params.reading_ids}, emit_type="representation.retracted", document_ids=[])
+
+
+class CardEditRequest(BaseModel):
+    """The person's corrections to one published card."""
+
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(description="the card's id")
+    fields: dict[str, Any] = Field(description="name (short_name), note, languages, scripts, handwriting_scripts, material, "
+                                               "licence, cer_published, memory_gb; a list field set to null means any")
+
+
+class CardEditView(BaseModel):
+    id: str
+    published: dict[str, Any] = Field(description="the card's editable fields as published")
+    edit: dict[str, Any] = Field(description="the person's corrections, empty when none")
+    card: dict[str, Any] = Field(description="the card as the runner and the recipe designer read it, edits applied")
+    audit_id: Optional[str] = Field(default=None, description="the audit row of an edit or revert just made; Undo reverses it")
+
+
+def _card_edit_view(card_id: str) -> CardEditView:
+    from fichero_server.recipes import cards
+
+    published = cards.published_card(card_id)
+    if published is None:
+        raise HTTPException(status_code=404, detail=f"{card_id} is not a card Fichero ships")
+    edit = cards.card_edits().get(card_id, {})
+
+    def fields(card: Any) -> dict[str, Any]:
+        return {name: sorted(v) if isinstance(v := getattr(card, name), frozenset) else v for name in cards.EDITABLE_FIELDS}
+
+    read = next(c for c in cards.all_seed_cards() if c.id == card_id)
+    return CardEditView(id=card_id, published=fields(published), edit=edit, card=fields(read))
+
+
+@router.get("/cards/edit", response_model=CardEditView)
+async def get_card_edit(id: str) -> CardEditView:
+    """A card beside the person's corrections to it (`models.card.editable`)."""
+    return _card_edit_view(id)
+
+
+@router.put("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
+async def put_card_edit(request: CardEditRequest, db: Database = Depends(get_library_database_for_write),
+                        ctx: ActionContext = Depends(action_context)) -> CardEditView:
+    """Keep the person's corrections to a card; the published card stays (`card.set_edit`, audited and undoable). 404 for a card
+    Fichero does not ship, 422 in words for a field that cannot be edited or a value of the wrong kind."""
+    from fichero_server.recipes import cards
+
+    try:
+        kept = {**cards.card_edits().get(request.id, {}), **cards.checked_edit(request.id, request.fields)}
+        done = registry.invoke(db, "card.set_edit", {"id": request.id, "edit": kept}, ctx)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"{request.id} is not a card Fichero ships") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return _card_edit_view(request.id).model_copy(update={"audit_id": done.audit_id})
+
+
+@router.delete("/cards/edit", response_model=CardEditView, dependencies=[Depends(editor_or_owner_only)])
+async def revert_card_edit(id: str, db: Database = Depends(get_library_database_for_write),
+                           ctx: ActionContext = Depends(action_context)) -> CardEditView:
+    """Revert: let the corrections go, so the published card is the one read again (`card.set_edit` with none kept)."""
+    _card_edit_view(id)  # 404 for a card Fichero does not ship
+    done = registry.invoke(db, "card.set_edit", {"id": id, "edit": {}}, ctx)
+    return _card_edit_view(id).model_copy(update={"audit_id": done.audit_id})
+
+
+class ProviderModelSearch(BaseModel):
+    cards: list[dict[str, Any]] = Field(description="a card per model: provider, price_per_page, usable, usable_words")
+    sources: list[dict[str, Any]] = Field(description="a row per provider asked, saying whether it answered and why not")
+
+
+@router.get("/candidates/provider-models", response_model=ProviderModelSearch)
+async def provider_model_candidates(q: str = "") -> ProviderModelSearch:
+    """The window's search over the model lists of the cloud providers that are set up (`models.search.includes-provider-catalogs`,
+    OpenRouter first): cards with provider, price per page and Usable ("Needs a key at OpenRouter" with no key)."""
+    from fichero_server.api.routes.ai.provider_models import live_openrouter_models
+    from fichero_server.recipes.provider_search import search_provider_catalogs
+    from fichero_server.security.provider_keys import has_api_key
+
+    from fichero_server.recipes import discovery
+
+    found = await search_provider_catalogs(
+        q, {"openrouter": ("OpenRouter", live_openrouter_models)}, has_api_key, online=discovery.egress_allowed())
+    return ProviderModelSearch(**found)

@@ -926,6 +926,38 @@ again, is what the shipped "Translate the Reviewed Transcription" workflow alrea
 
 How the run behaves is `recipes-run.md`'s (`recipes-run.translate.*`).
 
+### The recipe steps, one spec each (#8508; DRAFT until the owner rules)
+
+Every step has its own contract file under `source/steps/`, and the mechanisms they share are defined once in `source/steps/shared-mechanisms.md` (page image, images per prompt and batching, model reference, one price source, one step result, one registry, a cancellable context, a status snapshot). This spec keeps the journey and screens; a step's inputs and outputs, model choice, limits, cap, cancel and resume, per-page errors, progress words and tests are in its file. Status is from the code as read on 2026-12-23: built, partial or broken (not built where a line is [GAP]).
+
+| Step id | Display name | Workflow | Node | Status | Spec |
+|---|---|---|---|---|---|
+| `split-pages` | Split pages | Split Pages | split_pages | built | `source/steps/split-pages.md` |
+| `find-regions` | Find regions | none (bespoke card) | none | built | `source/steps/find-regions.md` |
+| `find-lines` | Find lines | Detect Segments (Kraken) and Detect Segments (Apple Vision, lines only) | detect-regions | partial | `source/steps/find-lines.md` |
+| `leave-out` | Leave out | none (bespoke card) | none | built | `source/steps/leave-out.md` |
+| `prepare-the-image` | Prepare the image | none | none | built | `source/steps/prepare-the-image.md` |
+| `read-a-line` | Read each line | Transcribe (Kraken) and Read Lines (Kraken lines, vision model) | kraken-htr / kraken-lines-model | broken | `source/steps/read-a-line.md` |
+| `read-a-page` | Read the whole page | Transcribe HTR | transcribe | broken | `source/steps/read-a-page.md` |
+| `correct` | Review the reading | Review the Reading | r1, r3 (`transcribe_review`), reference-search | broken | `source/steps/correct.md` |
+| `tie-text-to-lines` | Tie text to lines | none (check card) | none | built | `source/steps/tie-text-to-lines.md` |
+| `find-where-readers-disagree` | Find where readers disagree | none (stage `read`) | none | built | `source/steps/find-where-readers-disagree.md` |
+| `translate-transliterate-normalise` | Translate, transliterate or normalise | Modernización (Spanish) for a level; Translate to English (Historical) (`paleo_translate_english`, `start.py:787`) for a language | analyze (shown to the person as `modern`) | broken | `source/steps/translate-transliterate-normalise.md` |
+| `find-names-tag-words` | Find names | Extract Entities | extract-entities | built | `source/steps/find-names-tag-words.md` |
+| `find-statements` | Find statements | Extract SVO -> Claims (`extract-svo`) | extract-svo | partial | `source/steps/find-statements.md` |
+| `work-out-dates` | Work out dates | Work Out Dates | date_extract | partial | `source/steps/work-out-dates.md` |
+| `find-the-script` | Find the script | Classify Script | classify | partial | `source/steps/find-the-script.md` |
+| `transcribe-speech` | Transcribe speech | Transcribe Audio | whisper | partial | `source/steps/transcribe-speech.md` |
+| `find-documents-in-a-folder` | Find documents in a folder | none (bespoke card) | none | partial | `source/steps/find-documents-in-a-folder.md` |
+| `split-into-entries` | Split into entries | none (bespoke card) | none | partial | `source/steps/split-into-entries.md` |
+| `describe-for-the-catalogue` | Describe for the catalogue | none (bespoke card) | none | partial | `source/steps/describe-for-the-catalogue.md` |
+| `extract-to-a-table` | Extract to a table | none (bespoke card) | none | partial | `source/steps/extract-to-a-table.md` |
+| `make-a-vector` | Make a vector | none (bespoke card) | none | partial | `source/steps/make-a-vector.md` |
+| `pull-out-passages` | Pull out passages | none (bespoke card) | none | partial | `source/steps/pull-out-passages.md` |
+
+- `designer.steps.one-spec-per-step` [PARTIAL] (#8508) — each step id above has one file under `source/steps/` following one template, and the index lists every step id in `recipes/seed/topics.yaml`. Test: test_step_specs_cover_every_step_8508 (to write).
+- `designer.steps.use-the-shared-mechanisms` [GAP] (#8508) — no step builds its own image path, lines-per-call, model resolution, result type or progress sentence; each uses its `step.shared.*` mechanism. Test: the same file.
+
 ### 6c. The Statements recipe (#8024; R51, R52)
 
 The designer shows the knowledge recipe as the **Statements** recipe, in four stages: Find statements, Check
@@ -1520,6 +1552,16 @@ setting, the pages-may-leave question and the spend caps (a path shows them and 
 answers or writes them); training never automatic; three candidates compared; every existing
 `source.onboard.stages.*` page behaviour; the routes as the one estimator.
 
+### Any script gets a whole recipe: YOLO regions, no silent fallback, palm-leaf, try-stage offers (#8397, with #8373, #8382, #8396)
+
+Found 2026-12-21 setting up a recipe for a Balinese palm-leaf set (owner: "YOLO can do this; look at recipes, get one set up properly"). Code today: `yolo-doclaynet-11n` installs (`local-models download yolo`) and `llm/layout_defaults.py` names YOLO models per kind, but the Detect Segments node takes only apple, kraken or vlm; a copy with `provider: "yolo"` ran Apple Vision and the run read "completed" under the YOLO name; `recipes assemble --languages kaw --scripts Bali --material handwriting --cloud-allowed` returns no steps and no gaps; "palm-leaf" is refused as a material; `recipes try-stage find-regions` refuses "choose it first" with no way to.
+
+- `designer.yolo.region-finder` — **[GAP]** (#8397, #8373) a YOLO layout model is a first-class region finder: the Detect Segments node and a recipe's find-regions step take provider `yolo` and a model, the per-kind default comes from `layout_defaults`, and the candidates list (#8373) offers the installed and installable ones. A recipe then runs regions (YOLO), Kraken lines inside the regions, and the line reader (#8396). A YOLO model that is not installed is refused with the download offered, never replaced. *Acceptance:* provider yolo with an installed model runs YOLO and the run names it; with none installed it is refused with "download it". *Test (to write):* `test_detect_segments_yolo_8397.py`.
+- `designer.provider.unknown-is-refused-never-substituted` — **[GAP]** (#8397, #8382) a step whose provider is not one the node knows is refused before it runs, naming the provider and listing the choices; no node runs a different provider from the one named, and a run's recorded provider is the one that ran. *Acceptance:* `provider: "nonesuch"` is refused with the choices; the Apple Vision fallback under another name is removed, not guarded. *Test (to write):* `test_unknown_provider_refused_8397.py`.
+- `designer.assemble.any-script-whole-recipe-with-gaps` — **[GAP]** (#8397, #8373) `recipes assemble` for any script returns segment, lines and read with the best candidates the project has, and lists the gaps in words ("no reader on file for Bali: try these, or train"); an empty recipe with no gap is a failure, never an answer. *Acceptance:* `--languages kaw --scripts Bali --material handwriting --cloud-allowed` returns steps and at least the reader gap. *Test (to write):* `test_assemble_for_bali_8397.py`.
+- `designer.material.palm-leaf-and-other-formats` — **[GAP]** (#8397) the materials are handwriting, print, typescript, text and also palm-leaf, scroll, inscription and birch bark; each has layout defaults that fit it (palm-leaf: wide, few long lines, holes) read by the region finder and the assembler; the refusal message lists every accepted material. *Test (to write):* `test_palm_leaf_material_8397.py`.
+- `designer.try-stage.offers-to-choose` — **[GAP]** (#8397) `recipes try-stage` on a stage the project has not chosen, in a library opened without onboarding, says what it would choose and offers to choose it (a flag or an answer to one question); it never only refuses. *Test (to write):* `test_try_stage_offers_to_choose_8397.py`.
+
 ## Test matrix (paste from `../TEST-TEMPLATE.md`, tick the legs this surface touches)
 
 | Leg | This surface? | Pins | File |
@@ -1681,6 +1723,17 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
    the maintainer's judgement on each cell (which reader for damaged handwriting; whether Review defaults on
    for a large cloud model) is what makes the table right. *Recommend:* rule row by row on approval; the
    table is data, so a changed row is a one-line change and a test.
+
+### Folder recipes (#8351)
+
+The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
+
+
+## Decisions
+
+- 2026-11-28 owner: q.7 Without corrected lines, may Compare show "agreement between readers"? Answer: as recommended: shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor. (moved from the questions list, #8514)
+- 2026-12-20 owner (#8276): Recipes build on the source model and speak to it; nothing is hardcoded. A recipe's steps read the source's languages, scripts and signs from the source model: any language, any Glottolog languoid, any script, any sign list. Each writing tradition has a reading guide; 'Look at the material' detects them, and a source may hold several languages. (moved from the master plan of 2026-11-28, §0.4 (1), #8514)
+- 2026-11-28 manager: Three 'compare' features with one name (4.2): one spec section should name them: Compare tools on a step (with ground truth: a measure; without: agreement, labelled so), Compare prompts, Compare two runs. (moved from the master plan of 2026-11-28, §6, #8514)
 
 ## Open questions for the owner (the 2026-12-10 design review)
 
@@ -2204,3 +2257,15 @@ The names table itself (one name per step, a run per target, the rename table, t
 - Tests: SetUpWordsTests, SetUpOpensTheEditorTests (fichero/Tests/Unit/general/Views/Onboarding/, to write)
 - Work: after `../ui/recipes-window.md` Step 1.2, which makes the window the link opens.
 - Size: S
+
+### A model named on the command line is part of the plan (owner 2026-12-22, #8464)
+
+- `recipes.override-is-in-the-plan` — **[GAP]** (#8464) a `--model provider/model` Start is given is part of the plan's cloud
+  cap line: a cloud model it names with no listed price is in `cloud_cap.unpriced_models`, so `--accept-unpriced` for that model
+  is accepted and the run goes on, and an accept for a model the plan does not name is still refused. *Test:*
+  `fichero-server/tests/unit/recipes/test_override_is_in_the_plan_8464.py`.
+- `recipes.unpriced-hf-assumed-price` — **[GAP]** (#8464) a Hugging Face serverless model gets the price its provider's listing
+  gives (`hf_listing_prices`, the router's `/v1/models`, the highest price among the providers serving it, never a lower one);
+  where the listing gives none it stays unpriced: the plan lists it apart at the assumed price per call, it is booked at that
+  assumed price once accepted, and it is counted against the cap. *Test:*
+  `fichero-server/tests/unit/llm/test_hf_listing_price_8464.py`.

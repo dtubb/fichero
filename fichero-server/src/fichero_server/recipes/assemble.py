@@ -640,6 +640,34 @@ def measured_on(card: Card, a: Answers | None, material: str) -> Measurement | N
     return max(found, key=lambda m: m.cer)
 
 
+def script_fit(card: Card, a: Answers | None, material: str) -> str | None:
+    """How a card stands on the project's scripts (#8373): "not-read" when its card states scripts and not all of the
+    asked ones, "measured" when a measurement on the project's pages covers them, "stated" when its card states
+    them with no measurement, "unstated" when its card names no script (a generic vision model: unknown, never a
+    reader of every script). None without asked scripts."""
+    if a is None or not a.scripts:
+        return None
+    if card.scripts is not None and not all(_card_covers(card, x) for x in a.scripts):
+        return "not-read"
+    if measured_on(card, a, material) is not None:
+        return "measured"
+    return "stated" if card.scripts is not None else "unstated"
+
+
+def script_coverage(a: Answers | None, fits: list[str | None]) -> dict[str, str]:
+    """The finder's answer for a script no card states or measures (#8373): `coverage` read/none, and with none the
+    sentence and the bake-off offered. Empty without asked scripts."""
+    from fichero_server.recipes.names import script_name  # lazy (#3950)
+
+    if a is None or not a.scripts:
+        return {}
+    if any(f in ("stated", "measured") for f in fits):
+        return {"coverage": "read"}
+    return {"coverage": "none",
+            "script_gap": f"no reader on file reads {_and([script_name(x) for x in sorted(a.scripts)])} script; general vision models may: measure them on 5 pages",
+            "bakeoff_offer": "measure the general vision models on a 5-page sample: a bake-off updates their cards for this script"}
+
+
 def _measured_what(m: Measurement) -> str:
     from fichero_server.recipes.names import script_name  # lazy (#3950)
 

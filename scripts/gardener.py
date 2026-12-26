@@ -31,7 +31,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "scripts"
-ROADMAP_PATH = ROOT / "agents" / "ROADMAP.md"
+# The milestones in build order: the one plan (owner 2026-12-23, #8514), read through choose_next.plan_tiers.
 
 
 @dataclass(frozen=True)
@@ -371,7 +371,7 @@ def file_issues_for_new_gaps(snapshots: list[GuardrailSnapshot]) -> tuple[list[s
 
 def _choose_next_payload() -> dict[str, Any]:
     choose_next = _load_module("fichero_choose_next", SCRIPTS_DIR / "choose_next.py")
-    tiers = choose_next.parse_roadmap()
+    tiers = choose_next.plan_tiers(ROOT)
     if not tiers:
         return {"selection": {"issues": []}, "tiers": []}
     issues = choose_next.load_issues(tiers, fixture=None, limit=1000)
@@ -387,7 +387,7 @@ def _choose_next_payload() -> dict[str, Any]:
 
 def summarize_milestone_progress() -> list[tuple[str, int, int]]:
     choose_next = _load_module("fichero_choose_next", SCRIPTS_DIR / "choose_next.py")
-    tiers = choose_next.parse_roadmap(ROADMAP_PATH)
+    tiers = choose_next.plan_tiers(ROOT)
     progress: list[tuple[str, int, int]] = []
     seen = set()
     for tier in tiers:
@@ -435,7 +435,7 @@ def render_text_report(
     for snapshot in snapshots:
         lines.append(f"- {_format_progress(snapshot)}")
 
-    lines.extend(["", "Milestone progress (roadmap):"])
+    lines.extend(["", "Milestone progress (the one plan, in build order):"])
     for milestone, open_count, total_count in milestone_progress:
         lines.append(f"- {milestone}: open={open_count}, total={total_count}")
 

@@ -140,3 +140,20 @@ def test_a_check_tree_is_locked_so_another_users_worktree_prune_cannot_drop_its_
     hidden.rename(dest)
     check_tool.drop_tree(str(repo), str(dest))
     assert not dest.exists() and not list((repo / ".git" / "worktrees").iterdir()) if (repo / ".git" / "worktrees").exists() else not dest.exists()
+
+
+def test_an_old_read_only_review_copy_is_listed_and_removed_though_its_dirs_have_no_write_bit(world, monkeypatch):
+    root, wr, repo, make = world
+    rd = scratch.review_dir()
+    c = rd / "review-agy-old00000"
+    (c / "sub").mkdir(parents=True)
+    (c / "sub" / "a.py").write_text("x\n")
+    (c / "sub" / "a.py").chmod(0o400)
+    (c / "sub").chmod(0o500)
+    c.chmod(0o500)
+    os.utime(c, (time.time() - 7 * 3600,) * 2)
+    monkeypatch.setattr(scratch, "_held", lambda: "")
+    f, n, _kb = scratch.list_step(root)
+    assert f.read_text().split() == [str(c)]
+    scratch.delete_step(root, f)
+    assert not c.exists()

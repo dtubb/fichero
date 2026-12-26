@@ -10,7 +10,9 @@ them (through `_cascade_delete_kg_rows`).
   mention it) and none of them is live, unless a person verified it.
 
 The one seam for knowledge reads: the claims list, the entities list, the graph's
-neighbourhood and the knowledge search call it.
+neighbourhood and the knowledge search call it. It also leaves out a statement a later run of the
+same step replaced on its page (`kg.statement.a-rerun-replaces-its-predecessor`): the row is kept
+as history with `metadata.superseded_by_run`, and no read shows it.
 """
 
 from __future__ import annotations
@@ -37,8 +39,31 @@ def claim_is_hidden(claim: Any, trashed: set[str]) -> bool:
     return bool(sources) and sources <= trashed
 
 
+#: Set on a statement a later run of the same step replaced on its page; names that run.
+SUPERSEDED_BY_RUN_KEY = "superseded_by_run"
+
+
+def is_superseded(claim: Any) -> bool:
+    return bool((getattr(claim, "metadata", None) or {}).get(SUPERSEDED_BY_RUN_KEY))
+
+
+def live_claims(claims: Iterable[Any]) -> list[Any]:
+    """The statements no later run replaced, for a read that applies no Trash rule."""
+    return [claim for claim in claims if not is_superseded(claim)]
+
+
+#: Is any statement superseded? (The claims list keeps its one-page read only when none is.)
+_ANY_SUPERSEDED_SQL = "SELECT 1 FROM knowledgeclaims WHERE json_extract_string(metadata, '$.superseded_by_run') IS NOT NULL LIMIT 1"
+
+
+def any_superseded(db: Any) -> bool:
+    from fichero_server.models.knowledge import KnowledgeClaim
+
+    return bool(db.count(KnowledgeClaim)) and db.execute_fetchone(_ANY_SUPERSEDED_SQL) is not None  # count: creates the table
+
+
 def visible_claims(db: Any, claims: Iterable[Any], trashed: set[str] | None = None) -> list[Any]:
-    claims = list(claims)
+    claims = live_claims(claims)
     trashed = trashed_document_ids(db) if trashed is None else trashed
     if not trashed:
         return claims

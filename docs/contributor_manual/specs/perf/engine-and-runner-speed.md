@@ -110,7 +110,7 @@ Four rules every line below serves:
 | Mock provider | `fichero-server/src/fichero_server/llm/mock.py` (`mock_chat_response`, `mock_vision_response`, `mock_structured_response`), chosen by `provider == "mock"` | [PARTIAL]: answers from a prompt prefix; no fault answers (empty, content filter, timeout, quota) |
 | Token and cost accounting | `collect_usage` in `llm/__init__.py`, `aggregate_usage` in `llm/usage.py` | [OK] |
 | SQL statement counter | `count_statements` in `fichero-server/src/fichero_server/core/duckdb_session.py` | [OK]; not recorded per step |
-| Reading error rate | `character_error_rate` in `fichero-server/src/fichero_server/workflows/transcription_accuracy.py` | [PARTIAL]: copies in `training/one_trainer.py`, `training/evaluation.py` (`word_errors`, `wer_over`), `training/reasons_ab.py`; `build-order.md` step 0.10 already orders them folded into one, on grapheme clusters |
+| Reading error rate | `character_error_rate` in `fichero-server/src/fichero_server/workflows/transcription_accuracy.py` | [PARTIAL]: copies in `training/one_trainer.py`, `training/evaluation.py` (`word_errors`, `wer_over`), `training/reasons_ab.py`; the retired build order step 0.10 already orders them folded into one, on grapheme clusters |
 | Names F1 with a noise band | `score_names`, `noise_band` in `fichero-server/src/fichero_server/knowledge/names_scorer.py` | [OK] |
 | Statements and dates scoring | `score_statements` in `knowledge/statements_scorer.py`; `score_date_and_place` in `knowledge/date_and_place.py` | [PARTIAL]: shaped for the knowledge graph's own review rows, not for truth files |
 | Table cell F1, search recall@k, split and region overlap | none for truth files; an `_iou` helper in `recipes/samples.py` | [GAP] |
@@ -120,7 +120,7 @@ Four rules every line below serves:
 | Evaluation route and CLI | `fichero-server/src/fichero_server/api/routes/evaluation.py`; the generated `evaluation` group in `fichero-cli/src/fichero_cli/openapi_surface_generated.py` | [PARTIAL]: no bench job behind them; the module `fichero_server/evaluation/language_bench.py` exists, the bench route, the CLI command and the MCP tool do not |
 | Who made a reading | `made_by_a_person` in `fichero-server/src/fichero_server/models/segments.py`; `unmarked_import_pages` in `fichero-server/src/fichero_server/recipes/bakeoff.py` | [OK] as the one rule; no bench case imports truth and trains on it, or checks a remote reading's provenance |
 | A rung on a machine without its tool | `PERF_MISSING` in `fichero-builder/fichero_builder/check_tool.py` | [PARTIAL]: "not run" only for a perf crash that matches the pattern; any other missing interpreter is judged red (#8288) |
-| Language fixtures, one folder per script family | ordered in `compute/correct-measure-distil.md` section F and `build-order.md` step 0.1 | [GAP] |
+| Language fixtures, one folder per script family | ordered in `compute/correct-measure-distil.md` section F and the retired build order step 0.1 | [GAP] |
 | Bundled OFL fonts | `fichero-server/src/fichero_server/resources/fonts/` (Junicode, Noto Syriac, Coptic, Mongolian, Cherokee) | [PARTIAL]: no Arabic-script, handwriting or typewriter face |
 | Corpus manifest with SHA-256 | `scripts/perf_corpus.json`, generator `scripts/perf_fixture.py` | [PARTIAL]: two corpora, one page each, no truth, no language or hand fields |
 | Ratchet judge with noise band, cold and warm runs, thermal VOID | `scripts/perf_trial.py` (`judge`, `measure_key`, `compare`, `judge_measure`, `NOISE = 0.10`, `MEASURES`) | [PARTIAL]: every measure is lower-is-better; no quality measure; no deterministic/hardware split |
@@ -590,6 +590,11 @@ types, the image and reading cases, the text, extraction and output cases with t
 (`testbench.steps.recipes-end-to-end`), the per-step recorder (`testbench.speed.per-step-figures`), the stub remote
 launcher, the idle leg and the nightly report (`testbench.ratchet.hardware-only-when-idle`,
 `testbench.run.nightly-report`), and the record command (`testbench.cloud.recording-is-explicit-and-budgeted`).
+
+## Decisions
+
+- 2026-12-21 manager (#8315): Priority lanes; no baseline yet: the first step measures how long a hand run waits behind a batch run and the target is set from it. (moved from the master plan of 2026-11-28, §0.5 (#8315), #8514)
+- 2026-12-01 owner: q.51 How are the builder's tests and checks run? Answer: Slow tests run nightly; each step runs a fast tier. GitHub Actions and Xcode Cloud take checks, within the [ci] caps. Runners run flat out, limited by swap. (moved from the questions list, #8514)
 
 ## Open questions for the reviewers
 

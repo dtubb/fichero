@@ -2,7 +2,7 @@
 
 Scope set by the owner on 2026-11-28: "it's not really clear where they're chosen; they're all at the top; maybe the
 bottom makes more sense". This is a review and a proposal. It changes no app or engine code. The pane head is the
-owner's own work (`roadmap/master-plan-2026-11-28.md`, section 3.8 item 15 and question 22), so the build plan in
+owner's own work (the retired master plan of 2026-11-28, section 3.8 item 15 and question 22), so the build plan in
 section 5 waits for the owner's answers and files no build step.
 
 Read at `origin/integration` af8624c044. Every `path:line` below is from that tree.

@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -518,3 +519,78 @@ def test_a_collected_try_that_fell_back_runs_the_original_args_and_collect_with_
     assert m._try(_try_args(world, tests=[], collect=True)) == 0
     assert ran == [("guards", ["check_a"])]
     assert m._try(_try_args(world, collect=True)) == 2 and "REFUSED" in capsys.readouterr().out and len(ran) == 1
+
+
+@pytest.mark.parametrize("kind,args", [("tests", ("fichero-server/test_x.py",)), ("guards", ("check_x",))])
+@pytest.mark.parametrize("conclusion", ["cancelled", "timed_out"])
+def test_cancelled_run_writes_result_not_silence(world, kind, args, conclusion):
+    """local.try.always-a-verdict (#8489): a run GitHub cancelled or timed out is a result the worker reads, never a wait for nothing."""
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, kind, args), h=Hosted(conclusion=conclusion), scan=_clean)
+    stored = json.loads(try_run.paths(world["state"], "lane-x")[1].read_text())
+    assert stored["head"] == world["head"] and stored["state"] == got["state"] == "cancelled" and stored["infra"] is True
+    assert stored["run_url"].endswith("/actions/runs/77") and conclusion in stored["why"]
+    assert try_run.report(stored).startswith("CANCELLED: https://github.com/")
+
+
+def test_a_try_the_loop_lost_in_a_restart_gets_a_cancelled_result_that_collect_reads(world):
+    req = _ask(world)
+    req_path = try_run.paths(world["state"], "lane-x")[0]
+    req_path.replace(req_path.with_suffix(".taken"))  # taken by a loop that has since restarted: no thread runs it
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == []
+    got = try_run.wait_result(world["state"], "lane-x", req["head"], 1)
+    assert got and got["state"] == "cancelled" and got["infra"] is True and "restarted" in got["why"]
+    assert not req_path.with_suffix(".taken").exists(), "written once"
+
+
+def test_a_taken_try_whose_thread_still_runs_or_that_has_its_result_is_left(world, monkeypatch):
+    gate = threading.Event()
+    monkeypatch.setattr(try_run, "run_one", lambda *a, **k: gate.wait(5))
+    _ask(world)
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == ["lane-x"]
+    assert try_run.tick(str(world["engine"]), lambda b: "", world["state"]) == []
+    assert not try_run.paths(world["state"], "lane-x")[1].exists(), "a live try is never answered for it"
+    gate.set()
+
+
+def test_a_swift_try_waits_at_most_twenty_five_minutes(world, monkeypatch):
+    seen = []
+    monkeypatch.setattr(actions, "fetch_swift", lambda repo, head, branch, land, mode, only, timeout_s, h=None: seen.append(timeout_s) or {"state": "green", "run": 77})
+    try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "swift-tests", ("FicheroTests/Suite",)), h=Hosted(), scan=_clean)
+    assert seen == [try_run.SWIFT_CAP_MIN * 60] and try_run.SWIFT_CAP_MIN <= 25
+
+
+def test_gate_route_skips_host_marked_down(world, monkeypatch):
+    """local.runners.host-down-skip (#8489): after one ssh timeout a host is skipped for check_tool.HOST_DOWN_S, then tried once again."""
+    from fichero_builder import runner_prep
+    cfg = check_tool.Config(worker_test_remote="m4:~/g", build_remotes=("imac:~/fichero-gate",), swift_tests=("build-tool", "-scheme", "S"))
+    seen = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda tree, c, cmd, name, **k: seen.append(c.build_remote) or {"ok": True, "results": [{}]})
+    runner_prep.note_host("m4", {"runner": "m4:~/g", "reachable": False, "detail": "ssh m4: timed out after 30 s"})
+    assert try_run.gate_route(str(world["engine"]), world["head"], str(world["pinned"]), "compile", [], cfg) == ({"state": "green"}, "imac")
+    assert seen == ["imac:~/fichero-gate"], "the host marked down is not tried"
+    check_tool._hosts_down().write_text(json.dumps({"m4": time.time() - check_tool.HOST_DOWN_S}))  # its window is over: one try again
+    try_run.gate_route(str(world["engine"]), world["head"], str(world["pinned"]), "compile", [], cfg)
+    assert seen[1:] == ["m4:~/g"]
+    runner_prep.note_host("m4", {"runner": "m4:~/g", "reachable": False, "detail": "no route to host"})
+    assert not check_tool._host_marked("m4"), "only a timeout marks a host down"
+
+
+class InputsHosted(Hosted):
+    def dispatch(self, ref, inputs=None, workflow=None):
+        super().dispatch(ref, inputs, workflow)
+        self.inputs = dict(inputs)
+
+
+def test_a_guards_try_runs_the_branchs_own_guard_scripts_and_the_land_gate_keeps_the_pinned_ones(world):
+    """local.try.guards-from-branch (#8487): a try judges the branch by its own check paths, so a guard the step adds or changes runs
+    as the branch has it. The workflow file still comes from the pinned ref; the land gate's guards keep the pinned overlay."""
+    h = InputsHosted()
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_x",)), h=h, scan=_clean)
+    assert got["state"] == "green"
+    assert h.inputs["head"] == h.inputs["pinned"] == world["head"], "the overlay is the head's own: the branch's guard scripts"
+    assert ("dispatch", actions.GUARDS_WORKFLOW, actions.GUARDS_REF) in h.calls
+    pushed = [c for c in h.calls if c[0] == "push" and c[2] == actions.GUARDS_REF]
+    assert pushed and pushed[0][1] != world["head"], "guards.yml itself is the pinned copy's, never the branch's"
+    gate = InputsHosted()
+    actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, ["check_x"], 30, h=gate)
+    assert gate.inputs["pinned"] == "b" * 40, "the land gate's guards are judged by the pinned check paths"

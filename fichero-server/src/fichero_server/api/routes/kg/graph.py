@@ -245,6 +245,7 @@ def traverse(
     include_claims: bool = Query(default=True),
     db: Database = Depends(get_library_database),
 ) -> TraverseResponse:
+    from fichero_server.knowledge.trash_visibility import live_claims
     from fichero_server.models.knowledge import (
         KnowledgeClaim,
         KnowledgeClaimLink,
@@ -284,7 +285,7 @@ def traverse(
         for link in db.query_in(KnowledgeClaimLink, "claim_id", frontier):
             links_of.setdefault(link.claim_id, []).append(link)
         targets = {
-            c.id: c for c in db.query_in(KnowledgeClaim, "id", [link.related_claim_id for links in links_of.values() for link in links])
+            c.id: c for c in live_claims(db.query_in(KnowledgeClaim, "id", [link.related_claim_id for links in links_of.values() for link in links]))
         }
         next_frontier: list[str] = []
         for current_id in frontier:
@@ -297,7 +298,7 @@ def traverse(
                     cut = True
                     claim_ids = claim_ids[:room]
                 position = {cid: i for i, cid in enumerate(claim_ids)}
-                for claim in sorted(db.query_in(KnowledgeClaim, "id", claim_ids), key=lambda c: position[c.id]):
+                for claim in sorted(live_claims(db.query_in(KnowledgeClaim, "id", claim_ids)), key=lambda c: position[c.id]):
                     if claim.id not in visited:
                         visited.add(claim.id)
                         nodes.append(TraverseNode(

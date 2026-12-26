@@ -175,6 +175,54 @@ class Gentle:
         self.measured["seconds"] = round(float(self.measured.get("seconds", 0.0)) + seconds, 1)
 
 
+def run_gentle(db: Any, job_id: str, detail: dict[str, Any], call: Callable[[Gentle], Any], *, device: str,
+               training_reason: str, restart_note: str) -> tuple[Any, Gentle]:
+    """Run `call(gentle)` as the training of a job that starts again from the beginning when stopped.
+
+    A cancel saves the phase `cancelled` and raises `JobCancelled`; any other stop saves `waiting` with
+    `restart_note` after the reason and raises `JobDeferred`. Returns `call`'s result and the `Gentle`, whose
+    time is recorded."""
+    gentle = Gentle(db, job_id, detail)
+    gentle.measured.update({"device": device})
+    remote_job._save(db, job_id, detail, phase="training", reason=training_reason)
+    started = time.monotonic()
+    try:
+        result = call(gentle)
+    except _Stop as stop:
+        gentle.record(time.monotonic() - started)
+        gc.collect()
+        if stop.kind == "cancel":
+            remote_job._save(db, job_id, detail, phase="cancelled", reason=stop.reason)
+            raise jobs.JobCancelled(stop.reason) from None
+        reason = f"{stop.reason}; {restart_note}"
+        remote_job._save(db, job_id, detail, phase="waiting", reason=reason)
+        raise jobs.JobDeferred(reason) from None
+    gentle.record(time.monotonic() - started)
+    gc.collect()
+    return result, gentle
+
+
+def queue_names_job(db: Any, rows: list[dict], kind: str, card: str, request: Any, *,
+                    started_by: str) -> dict[str, Any]:
+    """Queue a names-set training job (`rows` from `build_names_set`) whose detail carries `request`; the set must have a validation page with a
+    name on it to stop on, or this is refused in words."""
+    if not any(r["split"] == "validation" and r["spans"] for r in rows):
+        raise ValueError("the names set has no validation page with a name on it, so training would have no "
+                         "score to stop on: check pages in more folders")
+    detail = {"card": card, "request": request.model_dump(), "phase": "waiting",
+              "history": [{"phase": "waiting", "at": remote_job._now()}]}
+    return {"job_id": jobs.enqueue(db, kind, f"training:{uuid.uuid4()}", started_by=started_by,
+                                   detail=json.dumps(detail))}
+
+
+def land_folder(target: Path, folder: Path, card: dict[str, Any]) -> None:
+    """Replace `target` with a copy of `folder` and write `card` beside it."""
+    shutil.rmtree(target, ignore_errors=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(folder, target)
+    (target / "card.json").write_text(json.dumps(card, indent=2), encoding="utf-8")
+
+
 def ketos_args(request: TrainKrakenHereRequest, data: Path, out: Path, *, base_file: str | None,
                resume: Path | None, threads: int) -> list[str]:
     """`ketos` arguments: the Hugging Face trainer's settings (`hf_kraken_train.py`), sized for a Mac."""

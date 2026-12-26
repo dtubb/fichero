@@ -4,7 +4,7 @@
 
 > **Historical (marked 2026-12-01).** Superseded by `../specs/ai/local-runtimes.md`, which owns how each local model
 > runs (MLX in the engine's process, Ollama and LM Studio as local servers, downloads, memory) and by the master plan
-> (`../roadmap/master-plan-2026-11-28.md`) for the order. This plan describes the backend as it was on 2026-07-05.
+> (the retired master plan of 2026-11-28) for the order. This plan describes the backend as it was on 2026-07-05.
 
 Issue: #2615
 

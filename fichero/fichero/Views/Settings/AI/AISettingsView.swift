@@ -42,7 +42,7 @@ struct AISettingsView: View {
             if !appState.isBackendRunning {
                 Form {
                     Section {
-                        Label("Backend not connected", systemImage: "exclamationmark.triangle")
+                        Label("Fichero Server not connected", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.secondary)
                     }
                 }

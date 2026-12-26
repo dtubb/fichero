@@ -172,6 +172,23 @@ def _validate_prototype_schema(
         raise HTTPException(422, str(exc)) from exc
 
 
+def _check_category_parent(
+    db: Database, dimension: ClassificationDimension, parent_key: str | None, *, key: str | None = None
+) -> None:
+    """A category's parent is in its own tree: a person is never under a thing (`kg.card.person-is-never-under-thing`).
+    With `key` (a move), the parent is not the category itself nor beneath it: a cycle would break every read of the tree."""
+    from fichero_server.models.entity_taxonomy import TREES, TaxonomyError, ancestry, check_parent
+
+    if dimension not in TREES:
+        return
+    try:
+        check_parent(db, dimension, parent_key)
+        if key is not None and parent_key is not None and key in ancestry(db, parent_key):
+            raise TaxonomyError(f"{key!r} cannot go under {parent_key!r}, which is beneath it")
+    except TaxonomyError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
 def create_value_impl(
     db: Database, request: ClassificationCreateRequest
 ) -> ClassificationValue:
@@ -188,6 +205,7 @@ def create_value_impl(
                 f"{request.dimension.value}={request.key} already exists",
             )
     _validate_prototype_schema(request.dimension, request.attributes, db=db, key=request.key)
+    _check_category_parent(db, request.dimension, request.parent_key)
     value = ClassificationValue(**request.model_dump(), is_builtin=False)
     db.save(value)
     return value
@@ -235,6 +253,8 @@ def patch_value_impl(
         raise HTTPException(404, f"Value not found: {value_id}")
     if request.attributes is not None:
         _validate_prototype_schema(value.dimension, request.attributes, db=db, key=value.key)
+    if request.parent_key is not None:
+        _check_category_parent(db, value.dimension, request.parent_key, key=value.key)
     for field, val in request.model_dump(exclude_unset=True).items():
         setattr(value, field, val)
     value.updated_at = utc_now()
@@ -387,6 +407,10 @@ def _invert_restore(
 def _action_create_value(
     db: Database, params: ClassificationCreateRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
+    from fichero_server.models.entity_taxonomy import TREES
+
+    if params.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person makes the categories; a model proposes into them and never creates one")
     value = create_value_impl(db, params)
     after = _snap_value(value)
     spec = ChangeSpec(
@@ -540,6 +564,8 @@ def _action_reapply_copy(
 ) -> tuple[dict, ChangeSpec]:
     from fichero_server.api.routes.document.documents import restore_documents_impl
 
+    if not ctx.is_undo:
+        raise HTTPException(403, "classification.reapply_copy only puts back a reverted copy; it is reached by undo alone")
     original_documents = _documents_now(db, params.documents)
     for snapshot in params.values:
         db.save(ClassificationValue(**snapshot))
@@ -564,6 +590,10 @@ def _action_patch_value(
     existing = db.get(ClassificationValue, params.value_id)
     if existing is None:
         raise HTTPException(404, f"Value not found: {params.value_id}")
+    from fichero_server.models.entity_taxonomy import TREES
+
+    if existing.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person edits the categories; a model proposes into them and never renames, moves or retires one")
     before = _snap_value(existing)
     patch = ClassificationPatchRequest(
         **params.model_dump(exclude={"value_id"}, exclude_unset=True)
@@ -603,6 +633,11 @@ def _action_patch_value(
 def _action_delete_value(
     db: Database, params: ClassificationDeleteParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
+    from fichero_server.models.entity_taxonomy import TREES
+
+    existing = db.get(ClassificationValue, params.value_id)
+    if existing is not None and existing.dimension in TREES and (ctx.run_id or ctx.via_mcp):
+        raise HTTPException(403, "a person edits the categories; a model proposes into them and never deletes one")
     deleted = delete_value_impl(db, params.value_id)
     before = _snap_value(deleted)
     spec = ChangeSpec(
@@ -625,7 +660,9 @@ def _action_delete_value(
 def _action_restore_value(
     db: Database, params: ClassificationRestoreParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    """Re-create a deleted value from its snapshot (preserving its id)."""
+    """Re-create a deleted value from its snapshot (preserving its id); reached by undo alone."""
+    if not ctx.is_undo:
+        raise HTTPException(403, "classification.restore only puts back what a delete removed; it is reached by undo alone")
     value = ClassificationValue(**params.snapshot)
     db.save(value)
     after = _snap_value(value)

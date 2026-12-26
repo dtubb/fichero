@@ -81,7 +81,10 @@ def test_the_handoff_successor_keeps_the_role_its_window_and_its_label(state):
     from test_dry_run import HEALTHY, Fake  # the same fake session the handoff test uses
 
     (state / "wt").mkdir()
-    fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "context": 900, "tokens": 900, "fresh": 900, "last_text": "HANDOFF READY"}, HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
+    # The ended session's own figures (turns, tokens) differ from its successor's: run.run skips a reading equal to them as
+    # the old file read again (#8211, #8259).
+    ready = {**HEALTHY, "idle": True, "turns": 160, "context": 900, "tokens": 900, "fresh": 900, "last_text": "HANDOFF READY"}
+    fake = Fake([HEALTHY, ready, HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}])
     starts = []
     real = fake.start
     fake.procs.start = lambda *a: starts.append(a[4]) or real(*a)
@@ -278,3 +281,31 @@ def test_a_workers_command_writes_no_bytecode(state, monkeypatch):
     monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
     queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, {"step": "1.1", "brief": str(state / "brief"), "issues": []})
     assert "PYTHONDONTWRITEBYTECODE=1" in popens[0]
+
+
+SID = "0b3f6c1e-5d2a-4c8e-9f71-2a6d4e8b9c10"
+
+
+@pytest.mark.parametrize("recorded", [SID, ""])
+def test_a_revived_step_with_a_recorded_session_is_launched_with_resume_and_one_without_is_not(state, monkeypatch, recorded):
+    """local.queue.waiting-keeps-session (#8491): the writer's Claude session is resumed in the same worktree; with no id, a fresh one."""
+    popens = []
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: popens.append(argv[-1]) or object())
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "")
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    step = {"step": "1.1", "brief": str(state / "brief"), "issues": [], **({"claude_session": recorded} if recorded else {})}
+    queue.real_procs(state).start({"id": "mf", "worktree": str(state / "wr" / "wt-mf"), "seq": 0}, step)
+    assert (f"--resume {SID}" in popens[0]) is bool(recorded) and ("--resume" in popens[0]) is bool(recorded)
+
+
+def test_a_session_whose_pinned_copy_is_gone_is_moved_to_a_fresh_one(state, monkeypatch):
+    """#8488: the session's hooks point at a removed pinned copy and Bash is blocked; builder_moved's reason restarts it."""
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(queue.work, "_git", lambda *a, **k: type("R", (), {"returncode": 0})())
+    moved = queue.real_procs(state).builder_moved
+    gone, here = state / "pinned-abc1234", state / "pinned-def5678"
+    here.mkdir()
+    assert "is gone" in moved({"session_pin": str(gone)})
+    assert moved({"session_pin": str(here)}) == "" and moved({}) == ""

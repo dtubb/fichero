@@ -156,3 +156,63 @@ def reanchor_mark_targets(
             ann.targets = targets
             db.save(ann)
     return counts
+
+
+def reanchor_claims(db: Any, document_id: str, old_text: str, new_text: str) -> dict[str, int]:
+    """Carry every placed statement on ``document_id`` from ``old_text`` to ``new_text`` by its
+    characters (`etp.statement.anchor-names-its-revision`, `readings.replace_stretch`): found once,
+    its offsets and line anchors move with its words; found several times, ``anchor_state`` is
+    ``ambiguous`` with the candidates kept; not found, ``unplaced``. When not placed, the offsets and line
+    anchors are cleared and ``source_excerpt`` is kept: never re-measured by position. Offsets are
+    code points. Returns counts by outcome."""
+    from fichero_server.checking.tie_text import line_spans
+    from fichero_server.models.knowledge import KnowledgeClaim
+    from fichero_server.models.readings import replace_stretch
+    from fichero_server.workflows.tools._page_anchor import _exact_places, line_anchors
+    from fichero_server.workflows.tools.extractors import _on_line
+
+    counts = {"moved": 0, "unchanged": 0, "ambiguous": 0, "unplaced": 0}
+    claims = [c for c in db.query(KnowledgeClaim, source_document_id=document_id)
+              if c.source_char_start is not None and c.source_char_end is not None]
+    if not claims or old_text == new_text:
+        return counts
+    lines = None
+    for claim in claims:
+        start, end = claim.source_char_start, claim.source_char_end
+        # The page text is the document's cache, not one reading; the line anchors name their readings.
+        placed = replace_stretch(old_text=old_text, char_start=start, char_end=end,
+                                 new_text=new_text, new_representation_id=document_id)
+        meta = dict(claim.metadata or {})
+        if placed.placed:
+            if (placed.char_start, placed.char_end) == (start, end):
+                counts["unchanged"] += 1
+                continue
+            if lines is None:
+                lines = line_spans(db, document_id, new_text)
+            on_lines = line_anchors(lines, document_id, placed.char_start, placed.char_end)
+            claim.source_char_start, claim.source_char_end = placed.char_start, placed.char_end
+            claim.source_anchor = _on_line(claim.source_anchor, on_lines[0] if on_lines else None)
+            claim.evidence_anchors = on_lines
+            # ponytail: component anchors are line-relative and name the reading they were measured on,
+            # so they stay true of that reading; re-finding each component in the new line is the upgrade.
+            meta["anchor_state"] = "exact"
+            for key in ("anchor_candidates", "anchor_reason"):
+                meta.pop(key, None)
+            counts["moved"] += 1
+        else:
+            candidates = _exact_places(new_text, old_text[start:end]) if 0 <= start < end <= len(old_text) else []
+            if len(candidates) > 1:
+                meta["anchor_state"] = "ambiguous"
+                meta["anchor_candidates"] = [list(place) for place in candidates]
+            else:
+                meta["anchor_state"] = "unplaced"
+                meta.pop("anchor_candidates", None)
+            meta["anchor_reason"] = placed.reason
+            claim.source_char_start = claim.source_char_end = None
+            claim.evidence_anchors, claim.component_anchors = [], {}
+            if claim.source_anchor is not None:
+                claim.source_anchor = claim.source_anchor.model_copy(update={"char_start": None, "char_end": None})
+            counts[meta["anchor_state"]] += 1
+        claim.metadata = meta
+        db.save(claim)
+    return counts

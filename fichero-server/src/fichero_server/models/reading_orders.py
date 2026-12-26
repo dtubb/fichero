@@ -10,12 +10,11 @@ own provenance — and not a property of the segments.
 
 THE ORDERING RULE IS IMPORTED, NEVER RE-DERIVED. `as-written` is PAGE order
 (ruled 2026-09-26): down the page and across the line, which is
-``segment_readings.segment_order_key``. Creation order, which
-``segments._segment_row_sort_key`` uses for the app's index mapping, answers a
-different question and would report the order of the editing session rather than
+``segment_readings.segment_order_key``, which the segments route serves too
+(#8185). Creation order would report the order of the editing session rather than
 the order of the source. This module holds no sort of its own, and that is
-deliberate: a third rule beside those two is the drift both of their docstrings
-already warn about, and one of them had a defect (`a79b901d8`) found by
+deliberate: a second rule beside that one is the drift its docstring
+already warns about, and an earlier one had a defect (`a79b901d8`) found by
 enumerating them rather than by using one.
 """
 

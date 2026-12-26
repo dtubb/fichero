@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from fichero_server.models.knowledge import KnowledgeEntity
-from fichero_server.models import Document
+from fichero_server.models import DocType, Document
 
 
 # What a chat prompt holds of one page: the passages that matched with a little either side (#6789).
@@ -129,6 +129,7 @@ class GraphAwareRetriever:
                     "kind": "page",
                     "char_start": start,
                     "char_end": end,
+                    "page_number": doc.sequence if doc.doc_type == DocType.page else None,
                 }
             )
 

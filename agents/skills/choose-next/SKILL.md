@@ -1,6 +1,6 @@
 ---
 name: choose-next
-description: Manager picks the next work batch to delegate — reads agents/ROADMAP.md + GitHub milestones/issues, finds the highest-incomplete tier with ready work, and returns 1 big issue OR 3–10 small same-milestone issues sized for a worker's context.
+description: Manager picks the next work batch to delegate — reads the one plan (the GitHub Project's milestones in build order and its issue order), finds the first milestone with ready work, and returns 1 big issue OR 3–10 small same-milestone issues sized for a worker's context.
 ---
 
 # /choose-next
@@ -10,15 +10,14 @@ right order. Do not implement — just select and hand off.
 
 ## Steps
 
-1. **Read the roadmap (source of truth for order):**
+1. **Read the plan (source of truth for order):** the GitHub Project "Fichero 1.0",
+   one milestone per spec in build order (owner 2026-12-23, #8514):
    ```bash
-   sed -n '1,140p' agents/ROADMAP.md
+   python3 scripts/choose_next.py --json   # milestones.txt order + the Project's issue order; offline: the first milestone
    ```
-   The tiers are: 0 Gates/Verify → 1 Infrastructure → 2 Right-approaches (observable) →
-   3 Features → 3b Domain → 4 Mactastic → 5 Testing → 6 Profiling → 7 UI-consistency.
-   **Pick the lowest-numbered tier that still has incomplete, ready work.**
+   **Pick the first milestone in build order that still has incomplete, ready work.**
 
-2. **Find ready issues in that tier's milestone(s):**
+2. **Find ready issues in that milestone:**
    ```bash
    gh issue list --milestone "<milestone>" --state open --limit 40 \
      --json number,title,labels --jq '.[] | "\(.number)\t\(.title)"'

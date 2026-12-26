@@ -29,10 +29,10 @@ from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
 from fichero_server.knowledge.mentions import entities_mentioned_in, page_mentions, sync_source_documents
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.knowledge import EntityType
+from fichero_server.workflows.tools._page_anchor import _exact_places, _fuzzy_anchor, _ordered_evidence, line_anchors
 
 import asyncio
 import dataclasses
-import difflib
 import json
 import logging
 import re as _re
@@ -1498,7 +1498,7 @@ async def _run_extractor(
                     # grounding guard. Drops hallucinated events that
                     # don't appear in the source.
                     grounding_text=chunk_text,
-                    run_id=state.get("task_id"),
+                    run_id=state.get("task_id"), recipe_id=state.get("workflow_id"),
                 )
         except Exception as exc:
             logger.error(f"{section['name']}: KG write failed: {exc}")
@@ -2154,18 +2154,6 @@ def _temporal_scope(
     return normalized, normalized, t_precision
 
 
-# Fuzzy verbatim anchoring (#4494 follow-up). A model's supporting quote is
-# often a light paraphrase of the page — a dropped "Also", a "Those" the model
-# left out — so an EXACT substring search finds nothing and a genuine statement
-# is orphaned with no page anchor (observed: "believed to be among His Party"
-# vs the page's "Also Believed to be Among Those in His Party"). Rather than
-# reject outright, find the CLOSEST real page span: tokenise both, align with
-# difflib, and if enough of the quote's words land contiguously on the page,
-# anchor to that REAL span. The stored quote is then the page's OWN words (a
-# true substring, so highlight still lands), and the model's version is kept as
-# a labelled `model_paraphrase` signal so nothing pretends it was verbatim.
-_ANCHOR_WORD_RE = _re.compile(r"\S+")
-
 # First-person pronoun subjects, accent-folded. A first-person pronoun subject
 # ("I", "we", "nosotros") in an authored document resolves to the AUTHOR when no
 # nearer antecedent names it — a diary's "I wrote …" is the diarist's statement,
@@ -2190,53 +2178,6 @@ def _is_first_person_subject(subject: str | None) -> bool:
         return False
     folded = _re.sub(r"^(the|el|la|los|las|un|una|a|an)\s+", "", folded)
     return folded in _FIRST_PERSON_PRONOUN_SUBJECTS
-
-
-def _fold_for_anchor(word: str) -> str:
-    """Case-, accent- and edge-punctuation-folded word, for fuzzy alignment."""
-    folded = unicodedata.normalize("NFKD", word)
-    folded = "".join(ch for ch in folded if not unicodedata.combining(ch))
-    return folded.casefold().strip(".,;:!?¿¡\"'“”‘’()[]{}")
-
-
-def _fuzzy_anchor(
-    page: str,
-    quote: str,
-    *,
-    min_coverage: float = 0.75,
-    max_span_ratio: float = 3.0,
-) -> tuple[int, int] | None:
-    """Character span of ``page`` best matching ``quote``, or None.
-
-    Word-level difflib alignment on case/accent-folded tokens. Requires at
-    least two quote words (a one-word quote is too weak to anchor without
-    false hits), that ``min_coverage`` of the quote's words align onto the
-    page, and that the matched page window does not balloon past
-    ``max_span_ratio`` × the quote length (which would mean the words matched
-    scattered across unrelated text rather than one contiguous span).
-    """
-    page_words = [(m.start(), m.end()) for m in _ANCHOR_WORD_RE.finditer(page)]
-    page_norm = [_fold_for_anchor(page[s:e]) for s, e in page_words]
-    quote_norm = [
-        folded
-        for folded in (_fold_for_anchor(w) for w in _ANCHOR_WORD_RE.findall(quote))
-        if folded
-    ]
-    if len(quote_norm) < 2 or not page_norm:
-        return None
-    matcher = difflib.SequenceMatcher(a=page_norm, b=quote_norm, autojunk=False)
-    blocks = [b for b in matcher.get_matching_blocks() if b.size]
-    if not blocks:
-        return None
-    matched_words = sum(b.size for b in blocks)
-    if matched_words / len(quote_norm) < min_coverage:
-        return None
-    first_page_word = blocks[0].a
-    last_page_word = blocks[-1].a + blocks[-1].size - 1
-    span_words = last_page_word - first_page_word + 1
-    if span_words > max_span_ratio * len(quote_norm):
-        return None
-    return page_words[first_page_word][0], page_words[last_page_word][1]
 
 
 # A quotation on its own words (`source.extract.quotes-on-their-words`, #5598). The model gives the
@@ -2267,16 +2208,8 @@ def line_anchor(lines: list[Any], document_id: str, start: int, end: int) -> Sou
     """A span `[start, end)` of a page text, on the line it starts on (`lines` from `tie_text.line_spans`
     over the same text): the segment, the reading the tie gave it, and the span within that reading. None
     when the span is on no tied line."""
-    from fichero_server.checking.tie_text import lines_under
-
-    under = lines_under(lines, start, end)
-    if not under:
-        return None
-    first = under[0]
-    return SourceAnchor(document_id=document_id, segment_id=first.segment_id,
-                        representation_id=first.representation_id,
-                        char_start=max(start, first.start) - first.start,
-                        char_end=min(end, first.end) - first.start)
+    on_lines = line_anchors(lines, document_id, start, end)
+    return on_lines[0] if on_lines else None
 
 
 def _on_line(anchor: SourceAnchor | None, on_line: SourceAnchor | None) -> SourceAnchor | None:
@@ -2504,7 +2437,7 @@ def _write_kg_rows(
     provider: str | None = None,
     model: str | None = None,
     grounding_text: str | None = None,
-    run_id: str | None = None,
+    run_id: str | None = None, recipe_id: str | None = None,
     joined: Any = None,
 ) -> tuple[list[str], list[str]]:
     """Persist extractor items as KnowledgeEntity + KnowledgeClaim rows.
@@ -2514,16 +2447,14 @@ def _write_kg_rows(
     document. Sections with ``entity_type=None`` (dates) produce claims
     only — the date itself is the claim, no canonical entity to dedup.
 
-    ``page_label`` and ``source_excerpt`` carry per-page provenance — set
-    when the caller is processing per-page chunks via ``_split_into_pages``.
-    Both fields land on the ``KnowledgeClaim`` so cross-doc views can
-    answer "which page of which document mentions this entity?"
+    ``page_label`` and ``source_excerpt`` carry per-page provenance — set when the caller is processing
+    per-page chunks via ``_split_into_pages`` — onto each ``KnowledgeClaim``: which page of which
+    document mentions this entity.
 
-    ``grounding_text`` (#1114 issue 3) — full source chunk text used by
-    the event grounding guard to drop event items that aren't supported
-    by the source text. Source_excerpt is truncated to 500 chars for
-    storage; grounding_text is the full chunk so the check sees the
-    whole context. None disables the guard (fail-open).
+    ``grounding_text`` (#1114 issue 3) — full source chunk text used by the event grounding guard to drop
+    event items the source does not support (the excerpt is truncated to 500 chars). None disables it.
+
+    ``run_id``, the step (the section's name) and ``recipe_id`` go on every statement; this step's earlier runs on the page are superseded (#8575).
     """
     if section.get("name") == "citation_usage_extract":
         _write_citation_usage_rows(
@@ -2544,6 +2475,7 @@ def _write_kg_rows(
         KnowledgeClaim,
     )
     from fichero_server.workflows.tools._entity_writer import run_attribution, upsert_entity, save_claim
+    from fichero_server.workflows.curation_guard import adopt_run, run_stamp, supersede_earlier_runs
     from fichero_server.knowledge._common import slug_verb
 
     entity_type = section.get("entity_type")
@@ -2857,9 +2789,10 @@ def _write_kg_rows(
     # entity is, so an object that a later item names resolves too and the
     # section's objects are looked up once.
     queued: list[tuple[bool, dict[str, Any]]] = []
+    stamp = run_stamp(run_id, section.get("name"), recipe_id)
 
     def queue_claim(for_entity: bool, **kwargs: Any) -> None:
-        queued.append((for_entity, kwargs))
+        queued.append((for_entity, {**kwargs, "metadata": {**(kwargs.get("metadata") or {}), **stamp}}))
 
     for item in items:
         if not isinstance(item, dict):
@@ -3031,16 +2964,24 @@ def _write_kg_rows(
         model_paraphrase: str | None = None
         fuzzy_paraphrase: str | None = None
         unverified_source_text: str | None = None
+        anchor_state: str | None = None
+        anchor_candidates: list[list[int]] = []
         if raw_source_text:
             # Looked for in the WHOLE page (`page_text`: the grounding text, else the excerpt), never only
             # the stored excerpt, its first 500 characters: a statement later on the page was "not
             # found", so it had no span and could not rest on its line (2026-10-10).
             if page_text:
-                idx = page_text.find(raw_source_text)
-                if idx >= 0:
+                found_at = _exact_places(page_text, raw_source_text)
+                if len(found_at) == 1:
                     verbatim_source_text = raw_source_text
-                    char_start = idx
-                    char_end = idx + len(raw_source_text)
+                    char_start, char_end = found_at[0]
+                    anchor_state = "exact"
+                elif found_at:
+                    # Found more than once: which place the model meant is not known, so no offsets are
+                    # written and every candidate is kept (`etp.statement.quotation-is-checked-exactly`).
+                    verbatim_source_text = raw_source_text
+                    anchor_state = "ambiguous"
+                    anchor_candidates = [list(span) for span in found_at]
                 else:
                     # Exact substring failed. Before refuting the quote, try to
                     # anchor to the CLOSEST real span — a light paraphrase (a
@@ -3057,6 +2998,7 @@ def _write_kg_rows(
                         # We looked, and these words are not on the page. That is
                         # a refuted quote, and the reason #4494 exists.
                         model_paraphrase = raw_source_text
+                        anchor_state = "unplaced"
             else:
                 # We could NOT look — this call has no page text (the
                 # non-paginated extraction path). "Refuted" and "unchecked"
@@ -3076,6 +3018,11 @@ def _write_kg_rows(
         excerpt = verbatim_source_text or predicate or page_excerpt or None
 
         meta: dict[str, Any] = {}
+        if anchor_state:
+            # exact, ambiguous (candidates kept) or unplaced (`etp.statement.ambiguous-and-unplaced-are-outcomes`).
+            meta["anchor_state"] = anchor_state
+        if anchor_candidates:
+            meta["anchor_candidates"] = anchor_candidates
         if verb:
             meta["verb"] = verb
         if obj:
@@ -3125,6 +3072,8 @@ def _write_kg_rows(
         # only speaker (`quote_kw`): none is guessed from the excerpt.
         quote = None
         quote_kw: dict[str, Any] = {}
+        evidence_anchors: list[SourceAnchor] = []
+        component_anchors: dict[str, list[SourceAnchor]] = {}
         if section.get("anchor_on_quoted_words"):
             quote = _anchor_quotation(db, item, container_id, page_excerpt, grounding_text)
             from fichero_server.models.knowledge import QuotationKind
@@ -3132,7 +3081,8 @@ def _write_kg_rows(
             quote_kw = {"quotation_kind": QuotationKind.verbatim, "detect_speaker": False}
         if quote is not None:
             for key in ("source_text", "source_text_anchor", "source_text_anchor_reason",
-                        "model_paraphrase", "source_text_rejected_reason"):
+                        "model_paraphrase", "source_text_rejected_reason", "anchor_state",
+                        "anchor_candidates"):
                 meta.pop(key, None)
             meta.update(quote.meta)
             char_start, char_end = quote.start, quote.end
@@ -3148,6 +3098,8 @@ def _write_kg_rows(
             # (`source.extract.statements-on-segments`, #4932): the same tie seam the quotation uses.
             source_anchor = _on_line(source_anchor,
                                      line_anchor(page_lines(), container_id, char_start, char_end))
+            evidence_anchors, component_anchors = _ordered_evidence(
+                page_lines(), container_id, page_text, (char_start, char_end), item)
 
         # Two-axis classification on every claim:
         #   epistemic_status — how firmly asserted (tentative/confirmed/rejected)
@@ -3278,6 +3230,8 @@ def _write_kg_rows(
                     metadata=meta,
                     epistemic_status=epistemic,
                     source_anchor=source_anchor,
+                    evidence_anchors=evidence_anchors,
+                    component_anchors=component_anchors,
                     subject_canonical=None,
                     predicate_verb=verb or None,
                     object_phrase=obj or None,
@@ -3382,6 +3336,8 @@ def _write_kg_rows(
             source_char_start=char_start,
             source_char_end=char_end,
             source_anchor=source_anchor,
+            evidence_anchors=evidence_anchors,
+            component_anchors=component_anchors,
             claim_type=ctype or ClaimType.fact,
             metadata=meta,
             epistemic_status=epistemic,
@@ -3456,8 +3412,8 @@ def _write_kg_rows(
             written_claim_ids.append(claim_id)
             claim = db.get(KnowledgeClaim, claim_id)
             if claim is not None:
-                claims_to_embed.append(claim)
-
+                claims_to_embed.append(adopt_run(db, claim, stamp))
+    supersede_earlier_runs(db, document_id=container_id, page_label=page_label, step=section.get("name"), run_id=run_id)
     if claims_to_embed:
         db.schedule_claim_embeddings(claims_to_embed)
 

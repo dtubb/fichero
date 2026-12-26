@@ -559,7 +559,7 @@ private struct LanguageSearchPopover: View {
             } else {
                 // A selectable row collection (each row toggles a language
                 // column in/out) belongs in a native List, not a hand-rolled
-                // ScrollView + LazyVStack (agents/ROADMAP.md).
+                // ScrollView + LazyVStack (AGENTS.md).
                 List {
                     ForEach(results) { language in
                         languageRow(language)

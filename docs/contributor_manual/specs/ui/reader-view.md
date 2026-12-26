@@ -732,3 +732,8 @@ Added by the UX review (2026-12-10); each is the owner's, as 1 to 9 are:
 - (#973) Book-native page numbers and chapter markers for book-shaped sources; backend detection feature, no current spec owner
 - (#1493) Chapter jump-list atop Content tab from BookStructureNode; design-gated on thinking-layer #1488
 - (#2418) Investigation of iOS/iPad text-editor parity with the Mac RTF editor; capability confirmed missing, not scheduled; Future of reader-view
+
+## Decisions
+
+- 2026-12-21 manager (#8316): Views work with proposed target: direction per line, a wrong-script flag, the ground-truth pass shown first, a warning for uncovered lines; a view harness (a walk, screenshots, engine-side checks, nightly); direction right on every line of the 8-script set, 0 engine-side check failures. (moved from the master plan of 2026-11-28, §0.5 (#8316), #8514)
+- undated: Decision with no spec home or a partial one: Reader view: seven answered questions, among them the Reader's transcript is read-only, no split inside one pane, a windowed transcript for very large folders (deleted 2026-07-14 audit and design, 3dbab6748b). Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 5, #8514)

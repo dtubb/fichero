@@ -6,7 +6,7 @@
 > confirmed, how a catalogue entry is made from them, and how it is exported to standard schemas.
 >
 > Design-led (Testing Constitution). **Status: DRAFT** (2026-10-03). Item 2 and 3 of
-> the spec plan (`../../roadmap/master-plan-2026-11-28.md`, section 16). Builds on the prototypes that already exist (`models/node_prototypes.py`,
+> the spec plan (the retired master plan of 2026-11-28, section 16). Builds on the prototypes that already exist (`models/node_prototypes.py`,
 > #2591), the job registry (`describe-for-the-catalogue`, `extract-to-a-table` in
 > `models-chains-and-projects.md`), and the cascade (`languages-scripts-signs.md`).
 
@@ -253,6 +253,10 @@ declarations, the two walks and the templates are `attributes-and-prototypes.md`
 To be filled at approval. Fixtures: real items from the maintainer's projects (a Jesuit letter, a
 1740 sale record, a diary entry), with the entry each should render and the EAD each
 should export.
+
+## Decisions
+
+- 2026-10-03 owner: Specs to write 2 and 3: catalogue entries that show, not tell (facts of each item from metadata fields and claims, no AI interpretation; #5365 prototypes); cataloguing and metadata on prototypes. (moved from the master plan of 2026-11-28, §16, #8514)
 
 ## Open questions
 

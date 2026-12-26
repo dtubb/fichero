@@ -33,24 +33,16 @@ enum ReaderMark {
         for line in lines {
             let length = line.text.utf16.count
             let start = max(selection.location, offset), end = min(NSMaxRange(selection), offset + length)
-            if start < end, let span = codePoints(of: line.text, utf16From: start - offset, to: end - offset) {
+            if start < end,
+               let low = CodePointOffset.of(utf16: start - offset, in: line.text),
+               let high = CodePointOffset.of(utf16: end - offset, in: line.text) {
                 out.append(EditorialRecordRequest(
                     segmentId: line.segmentId, kind: kind.rawValue, representationId: line.representationId,
-                    charStart: span.start, charEnd: span.end, place: nil
+                    charStart: low, charEnd: high, place: nil
                 ))
             }
             offset += length + 1
         }
         return out
-    }
-
-    private static func codePoints(of text: String, utf16From: Int, to utf16To: Int) -> (start: Int, end: Int)? {
-        let units = text.utf16
-        guard let low = units.index(units.startIndex, offsetBy: utf16From, limitedBy: units.endIndex),
-              let high = units.index(units.startIndex, offsetBy: utf16To, limitedBy: units.endIndex),
-              let start = low.samePosition(in: text.unicodeScalars),
-              let end = high.samePosition(in: text.unicodeScalars) else { return nil }
-        let scalars = text.unicodeScalars
-        return (scalars.distance(from: scalars.startIndex, to: start), scalars.distance(from: scalars.startIndex, to: end))
     }
 }

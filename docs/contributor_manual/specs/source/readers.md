@@ -16,7 +16,7 @@
 > chose, with no case written for one language or script ("The readers offered follow the languages and scripts chosen").
 > The comparison's one flow, its measures and why it does not work today are `compute/training-and-evaluation.md`'s ("The
 > bake-off, end to end", "Evaluation: one scorer"); this file's Build order holds the steps that repair it (Stage 0),
-> because this milestone is where tier 4 of `build-order.md` builds the readers. Recipe, Step and Tool are the words of
+> because this milestone is where tier 4 of the retired build order builds the readers. Recipe, Step and Tool are the words of
 > `source/processing-model.md`.
 > Tags: **[OK]** built and pinned · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and
 > contradicting the line. Every non-[OK] line cites an issue; "→ #N" names the issue filed for the line.
@@ -170,7 +170,7 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
 
 ### The kinds of reader
 
-- `readers.kinds.one-table` — **[PARTIAL]** (#5533, #5981 → #6821) every kind of reader the engine can run is one row of one
+- `readers.kinds.one-table` — **[OK]** (#5533, #5981 → #6821) every kind of reader the engine can run is one row of one
   list with what it is asked (a line on its baseline, a line's picture, a region's lines, a page), and every row can
   be read with in a recipe AND measured by the bake-off. Built: Kraken (LSTM and PP-OCRv6), Apple Vision, MLX and cloud
   vision models, in both (`tests/unit/recipes/test_bakeoff_readers.py`, `tests/unit/recipes/test_bakeoff_granularity_5722.py`).
@@ -179,19 +179,22 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   so a reader the recipe can run cannot be compared.
   Built since: a TrOCR pin is the `trocr` kind (read through `trocr_runtime.read_lines`), and a Kraken reader on the Hub
   and a reader Fichero trained are Kraken readers, each a row of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
-- `readers.kinds.trocr-is-measured-and-bounded` — **[GAP]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
+- `readers.kinds.trocr-is-measured-and-bounded` — **[OK]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
   kind, reads through `trocr_runtime.read_lines` there as in a run, and its batch is a run setting with the Kraken
   default of one (today a fixed 8 in `economy_htr.trocr_transcribe_lines`, with no knob in `model_run_settings.KNOBS`).
   Built: the batch is the `trocr` `batch_size` run setting (`model_run_settings.KNOBS`), one line by default; the workflow
-  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`).
+  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`). Built: a TrOCR pin is the `trocr` family of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py::test_a_trocr_a_hub_kraken_and_a_trained_pin_each_have_a_family_and_a_reader`).
 - `readers.kinds.page-reader-reads-the-page` — **[GAP]** (#5980) a page-level OCR model is given the page's picture
   (reduced to the model's own limit) and answers the page's text; its lines are tied to the found lines by the tie
   step. Today "asked by page" is every line's picture in one request (`evaluation.requests_for`), which such a model
   was not made for. Measured (the table above): a 0.9B page reader reads Fraktur print at 4.6% for the whole page,
   in order, where the line reader's page comes out 26% wrong; on a hand it reads 28 to 99%, so it is a print reader.
-- `readers.kinds.prompt-names-the-material` — **[GAP]** (#5533 → #6826) the instruction to a vision model says what the
+- `readers.kinds.prompt-names-the-material` — **[PARTIAL]** (#5533 → #6826) the instruction to a vision model says what the
   page is from the project's answers (print, typescript or a hand; the script; the direction). Today it always says
-  "a photographed handwritten page" (`line_reader.PROMPT`), for a newspaper too.
+  "a photographed handwritten page" (`line_reader.PROMPT`), for a newspaper too. Built: the line and re-ask prompts say
+  "printed page", "typewritten page" or "handwritten page" from the project's saved material, "page" when it ticked
+  several, and "handwritten page" when it saved none (`reading_prompt.page_words`, `page_source.page_reading_source`;
+  `tests/unit/llm/test_line_reader_refusal.py::test_the_line_prompt_names_the_material`). Not built: the whole-page prompt.
 - `readers.kinds.apple-vision-says-what-it-reads` — **[PARTIAL]** (#5715) Apple Vision is offered for the languages
   this Mac's Vision lists and refused in words for the rest (built: `VisionLocaleRefused`, "Apple Vision can't read
   Arabic on this Mac"; `tests/unit/workflows/test_refusal_for_every_page_fails_the_node_at_once_2026_10_19.py`). Not built: its card still lists
@@ -359,7 +362,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   Built: `bakeoff.recommend` orders price, local, pages an hour, `peak_memory_gb`, then CER, and does not weigh a local
   reader whose peak leaves less than `MEMORY_HEADROOM_GB` free on this Mac
   (`tests/unit/recipes/test_reader_tiers_recommendation_5922.py`).
-- `readers.bakeoff.every-measured-specialist-takes-part` — **[GAP]** (#5533 → #6821) every seeded reader measured for the
+- `readers.bakeoff.every-measured-specialist-takes-part` — **[OK]** (#5533 → #6821) every seeded reader measured for the
   project's script and material takes part (they read a page in seconds); the limit of two a kind stays for the slow
   kinds (MLX, cloud). Today `PER_KIND = 2` for Kraken too, so of five Latin-script readers the rules' order admits
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.
@@ -370,6 +373,9 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
   lines matched (so a bad order is told from bad reading). `training.eval.lines-found` scores the finder alone; this
   line scores the chain. Today only given lines are read (`evaluation.read_with_kraken`).
+  Built: each read page also gets `page_cer` (the lines Kraken's finder finds, read, in `layout_order.reading_order`
+  order) and `matched_cer` (each checked line matched to the found line over it); a page whose lines could not be found
+  keeps `whole_page_why` instead (`tests/unit/recipes/test_bakeoff_readers.py`).
 - `readers.bakeoff.policy-follows-the-convention` — **[GAP]** (#5441 → #6825) the ranking uses the policy that matches
   how the project's checked text is written, and the row shows every policy. A reader trained to a convention is not
   ranked down for it: the same reading scores 25% under the default policy and 7% without case and punctuation
@@ -393,7 +399,8 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   in no region go through the same cut. Tests: the three layouts measured on the corpus as boxes
   (`fichero-server/tests/unit/media/test_layout_order.py::test_lines_level_across_the_gutter_are_read_one_column_then_the_other`,
   `fichero-server/tests/unit/media/test_layout_order.py::test_blocks_broken_at_the_same_height_are_read_a_whole_column_at_a_time`,
-  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first`),
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first`,
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_lines_level_across_the_gutter_are_read_the_right_column_then_the_left`),
   a payload of lines in no region
   (`fichero-server/tests/unit/media/test_layout_order.py::test_a_payload_of_lines_in_no_region_comes_out_column_by_column`)
   and a page number beside one column that stays where it sits
@@ -434,9 +441,11 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   its reference (three times) is "not read: the answer ran on (N characters against M)", as a too-short one is
   (`training.eval.not-read-is-not-100`); it is never summed. Today `evaluation.judge_page` judges only too little text
   (`READ_SHARE`), so one looping page puts a reader at 600% or more.
+  Built: `evaluation.judge_page` calls a page more than three times its reference's characters not read, with why "the answer ran on (N characters against M)", and it carries no CER (`fichero-server/tests/unit/recipes/test_bakeoff_not_read.py`).
 - `readers.vlm.unreadable-answers-are-counted` — **[GAP]** (#5722 → #6824) a row says how many requests came back as
   something other than the list asked for ("14 of 30 answers not readable"), beside its CER. Today those lines are
   empty readings inside the CER (`evaluation.read_with_vision` says why only when EVERY answer failed).
+  Built: `read_with_vision` counts the requests asked and the ones not answered as the list asked for; a row carries `answers_asked`, `answers_unreadable` and `answers_note` (`fichero-server/tests/unit/recipes/test_bakeoff_granularity_5722.py`).
 - `readers.vlm.memory-is-the-measured-peak` — **[PARTIAL]** (#5641) a local model's memory on its card is the peak
   measured reading on this Mac once it has read, the estimate before (`ai.where.one-memory-number`). Built: the
   estimate (`llm/local_inference.py` `fit_estimate`, `fichero-server/tests/unit/llm/test_mlx_fit_estimate_5641.py`).
@@ -611,6 +620,11 @@ they are enough), the app's in Step 0.5.
 | MCP | y | `fichero_models_catalog` carries a card's measurements and memory; `fichero_check_*` carries the three figures | `fichero-mcp/tests/test_mcp_generated.py` |
 | Perf (run on purpose) | y | the corpus measure itself: CER on given lines, of the page, order kept, seconds and peak memory per script and reader, kept as a baseline that a model or rule change is compared with | `fichero-server/tests/perf/` (to write; the scripts of 2026-11-19 and 2026-11-20 are the start) |
 
+## Decisions
+
+- 2026-11-28 manager: Deleted overlay_report.py (Kraken lines drawn beside Apple Vision boxes and scored on the same pages): the comparison lives on as Compare Readers, but the scored, drawn overlay as a repeatable check does not; it is the natural test for Find Lines' missing measure (4.7). Put a line in source/readers.md (milestone readers-measured), Phase 3. (moved from the master plan of 2026-11-28, §15.2, #8514)
+- 2026-12-13 owner: Stage 0 comes first and makes the comparison of readers work from its button to a changed step, with the measures by name (Steps 0.1 to 0.6); Steps 1.4 and 1.5 make the readers offered follow the chosen languages and scripts by one rule, with no case written for a named language or script. (moved from the old build order, §In order, #8514)
+
 ## Open questions for the owner
 
 1. **Nastaliq.** The ruling of `models-chains-and-projects.md` section 8b says a nastaliq hand gets "needs a model" and
@@ -624,3 +638,7 @@ they are enough), the app's in Step 0.5.
    the CATMuS convention ranks by `catmus-as-written`; the row always shows both.
 4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the winner and the runner-up only. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
    default for the winner and the runner-up only.
+
+## Open questions
+
+- Deleted bbox-lab/lab2.py: the enlarged-crop second pass and the overlapping strips have no spec line; their measured results went with the file. One GAP line each in source/readers.md if the numbers still matter, otherwise record that they were tried. (asked 2026-11-28 in the master plan of 2026-11-28, §15.2; moved #8514)

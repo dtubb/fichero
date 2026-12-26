@@ -87,6 +87,9 @@ struct DocumentCanvas: View {
 
         /// The inert stand-in bar holds the bottom edge only without the live view, whose bar and head are the real ones.
         var showsStandInBar: Bool { if case .live = self { false } else { true } }
+        /// The thumbnail stands in for an original that could not be read: the preview marks it as the small copy
+        /// (#6306), so it is not taken for the page itself. A thumbnail shown while the original still loads is not.
+        var marksSmallCopy: Bool { self == .live(sayingUnavailable: true) }
     }
 
     /// Any pixels mount the live view, so its toolbar, overlays and Edit Segments work over a thumbnail too.

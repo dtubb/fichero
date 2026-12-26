@@ -18,6 +18,9 @@ import Foundation
 /// the page and says the region is unknown. A confidently wrong highlight over
 /// a manuscript asserts that a word appears somewhere it does not — worse than
 /// no highlight, because the reader has no way to discover it is wrong.
+///
+/// Offsets: `charStart`/`charEnd` are the claim's code points as the engine sent them, forwarded unchanged. Nothing
+/// here is measured in a text view, so nothing goes through `CodePointOffset`.
 enum ClaimSourceRequest {
 
     /// What the caller can promise the user about where this claim came from.

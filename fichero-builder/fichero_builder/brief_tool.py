@@ -12,7 +12,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import small_worker
+from fichero_builder import small_worker, waiting
 
 TRUSTED = {"OWNER", "MEMBER", "COLLABORATOR"}  # spec:197
 _PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)+[\w.+-]+\.(?:py|swift|md|sh|toml|json|ts|yml|yaml))(?:::(\w+))?")
@@ -200,7 +200,7 @@ DONE_LINE = r"(?m)^.*\b(?:builder\s+)?done\s+{lane}\b.*\n?"
 NOT_READABLE = "<an owner path not readable by workers; paste the text into the brief: {name}>"
 
 
-def for_worker(text: str, lane_id: str, owner_paths: re.Pattern = OWNER_PATH, cap: int = INLINE_CAP, allow: tuple = ()) -> tuple[str, list[str]]:
+def for_worker(text: str, lane_id: str, owner_paths: re.Pattern = OWNER_PATH, cap: int = INLINE_CAP, allow: tuple = (), rulings: str = "") -> tuple[str, list[str]]:
     """A brief written for the owner's own session, made one a managed worker (the jail user) can carry out (alert 544, 2026-11-11):
     an owner path is rewritten to say workers cannot read it, except a FILE under one of `allow` (the owner's allowlist, [jail].inline_paths;
     its real path, so no link leads out), whose contents go below the brief (an excerpt of `cap` bytes, owner paths inside it rewritten);
@@ -244,4 +244,7 @@ def for_worker(text: str, lane_id: str, owner_paths: re.Pattern = OWNER_PATH, ca
         notes.append(f"cut {n} `done {lane_id}` line(s)")
     if blocks:
         out = out.rstrip("\n") + "\n\n" + "\n\n".join(blocks.values()) + "\n"
+    if (ruled := waiting.with_rulings(out, rulings)) != out:  # local.answer.rulings-carry-to-the-lane (#8491): the lane's rulings, written in place
+        out = ruled
+        notes.append("the lane's rulings")
     return out, notes

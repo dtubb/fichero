@@ -185,7 +185,10 @@ def outlines(binary: str, repo_dir: str, files: list[str], timeout_s: float = 60
         return None
 
 
-def answers(root, timeout_s: float = 60.0) -> bool:
+INDEX_WAIT_S = 180.0  # #8491: a cold server under load took over 60 s to list its tools; 48 session starts in one day fell back to grep
+
+
+def answers(root, timeout_s: float = INDEX_WAIT_S) -> bool:
     """The copied code-index server answers an MCP initialize and lists `search_symbols` within `timeout_s`
     (local.speed.worker-starts-with-the-code-index-loaded). False when none is provided, it does not answer, or the tool is missing."""
     if not (w := wrapper(root)):

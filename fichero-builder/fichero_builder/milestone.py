@@ -212,7 +212,7 @@ def where_map(spec_path, step: str, repo: str, binary: str, issues=()) -> list[s
             *(f"{f}: {', '.join(syms) or '(no symbols)'}" for f, syms in found.items())]
 
 
-MASTER_PLAN = "docs/contributor_manual/roadmap/master-plan-2026-11-28.md"
+PROJECT = "https://github.com/users/dtubb/projects/16"  # the one plan, the GitHub Project "Fichero 1.0" (owner 2026-12-23, #8514)
 ARCHITECTURE = "docs/contributor_manual/architecture/"
 LANDED_MAX = 10
 
@@ -232,14 +232,30 @@ def landed_commits(repo: str, numbers: list[int], limit: int = LANDED_MAX) -> li
     return r.stdout.splitlines()
 
 
+def _place(spec_path, repo: str) -> str:
+    """The step's place in the one plan: its milestone's place in build order (milestones.txt, the snapshot of GitHub's order),
+    and that the order inside the milestone is the Project's issue order. '' when the milestone is not listed."""
+    from fichero_builder import target_milestones, triage
+    try:
+        name = triage.spec_milestone(Path(spec_path).read_text())
+        at = target_milestones.position(name, repo) if name else None
+    except OSError:
+        return ""
+    if not at:
+        return ""
+    return (f"{target_milestones.PATH}: your milestone {name} is {at[0]} of {at[1]} in build order; inside it the order of work is "
+            f"the issue order in the GitHub Project ({PROJECT})")
+
+
 def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[int], queued=()) -> list[str]:
     """What a worker reads itself, as paths with one line each, never pasted text (local.builder.milestone-brief-names-context-by-path):
-    the milestone spec and the step's Build order entry, the master plan's section 7, the architecture rules, the commits already landed
+    the milestone spec and the step's Build order entry, the milestone's place in the one plan, the architecture rules, the commits already landed
     for the milestone's issues (at most LANDED_MAX) and the sibling steps queued, in a train or planned in this batch."""
     rel = _spec_rel(spec_path, repo)
     out = [f"{rel}: the milestone spec; its Build order, Step {step}, is yours, read it whole"]
-    if (Path(repo) / MASTER_PLAN).is_file():
-        out.append(f"{MASTER_PLAN}: the master plan, read section 7")
+    place = _place(spec_path, repo)
+    if place:
+        out.append(place)
     if (Path(repo) / ARCHITECTURE).is_dir():
         out.append(f"{ARCHITECTURE}: the architecture rules; read the ones for the code you change")
     landed = landed_commits(repo, numbers)

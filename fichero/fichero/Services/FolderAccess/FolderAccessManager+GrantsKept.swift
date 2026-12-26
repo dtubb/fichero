@@ -35,16 +35,19 @@ import Foundation
         var didStart: Bool
     }
 
-    /// What `restoredBookmarks` decided: the stored set, the folders now accessible, and a note per problem.
+    /// What `restoredBookmarks` decided: the stored set, the folders now accessible, a note per problem, and the
+    /// stored folders whose bookmark no longer resolves (kept, to be named until reconnected or removed).
     struct RestoredBookmarks {
         var bookmarks: [String: Data]
         var folders: [URL]
         var dropped: [String]
+        var lost: [String] = []
     }
 
     /// Resolve every stored bookmark, minting a stale one again from where it now resolves (a new build's
     /// signature makes the old bookmark stale, #7116) and keeping the result in the stored set. A bookmark that
-    /// will not resolve or resolves into the Trash is dropped and named in `dropped`; one that will not refresh
+    /// will not resolve or resolves into the Trash is kept, named in `dropped` and listed in `lost` (#6307: a lost
+    /// grant is named until the person reconnects or removes it, never removed quietly); one that will not refresh
     /// keeps its stored entry and is named in `dropped` too. Nothing here prompts.
     nonisolated static func restoredBookmarks(
         _ stored: [String: Data],
@@ -54,12 +57,15 @@ import Foundation
         var bookmarks: [String: Data] = [:]
         var folders: [URL] = []
         var dropped: [String] = []
+        var lost: [String] = []
         for (path, data) in stored {
             let resolved: ResolvedBookmark
             do {
                 resolved = try resolve(data)
             } catch {
-                dropped.append("\(path): does not resolve (\(error.localizedDescription))")
+                bookmarks[path] = data
+                lost.append(path)
+                dropped.append("\(path): does not resolve, kept (\(error.localizedDescription))")
                 continue
             }
             let (url, isStale, didStart) = (resolved.url, resolved.isStale, resolved.didStart)
@@ -78,7 +84,9 @@ import Foundation
             // bookmark is broken, not moved.
             if url.pathComponents.contains(".Trash") {
                 url.stopAccessingSecurityScopedResource()
-                dropped.append("\(path): resolved into the Trash (\(url.path))")
+                bookmarks[path] = data
+                lost.append(path)
+                dropped.append("\(path): resolved into the Trash (\(url.path)), kept")
                 continue
             }
             do {
@@ -89,7 +97,7 @@ import Foundation
             }
             folders.append(url)
         }
-        return RestoredBookmarks(bookmarks: bookmarks, folders: folders, dropped: dropped)
+        return RestoredBookmarks(bookmarks: bookmarks, folders: folders, dropped: dropped, lost: lost.sorted())
     }
 }
 

@@ -1,4 +1,4 @@
-"""local.roadmap.check and local.roadmap.questions (master plan 2026-11-28, section 10 step 2)."""
+"""local.roadmap.check and local.roadmap.questions, read from the one plan: milestones.txt (owner 2026-12-23, #8513/#8514)."""
 from __future__ import annotations
 
 import builtins
@@ -18,20 +18,37 @@ def phases(*ps):
 
 
 def test_the_check_refuses_each_kind_of_bad_roadmap_and_notes_planned_milestones():
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     d = phases(["a", "b"], ["b", "z"])
     d["phases"].append({"id": "p0", "milestones": [], "planned": ["new-one"]})
     bad, notes = roadmap.check(d, in_order=["a", "b", "c"], parked=["z"], on_github={"a", "b"})
     assert "phase id 'p0' is used twice" in bad and "phase p0 has no exit" in bad
-    assert "milestone 'b' is in 2 phases: p0, p1" in bad and "milestone 'c' (build-order.md, In order) is in no phase" in bad
-    assert "phase p1: milestone 'z' is not on GitHub" in bad and not any("'z' is not in build-order" in b for b in bad), "a Parked one is in build-order"
-    assert notes == ["phase p0 plans 'new-one', not yet a milestone in build-order.md or on GitHub"]
-    assert roadmap.check(phases(["a", "q"]), ["a"], [], None)[0] == ["phase p0: milestone 'q' is not in build-order.md"]
+    assert "milestone 'b' is in 2 phases: p0, p1" in bad and "milestone 'c' (milestones.txt) is in no phase" in bad
+    assert "phase p1: milestone 'z' is not on GitHub" in bad and not any("'z' is not in milestones.txt" in b for b in bad), "a parked one is listed"
+    assert notes == ["phase p0 plans 'new-one', not yet a milestone in milestones.txt or on GitHub"]
+    assert roadmap.check(phases(["a", "q"]), ["a"], [], None)[0] == ["phase p0: milestone 'q' is not in milestones.txt"]
 
 
 def test_the_committed_roadmap_passes_against_the_committed_build_order():
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     d = roadmap.load(REPO)
-    bad, _ = roadmap.check(d, *roadmap.build_order(REPO), on_github=None)
-    assert bad == [] and roadmap.groups(d)["phase-1"] >= {"source-model", "activity"}
+    ordered, parked = roadmap.build_order(REPO)
+    bad, _ = roadmap.check(d, ordered, parked, on_github=None)
+    assert bad == [] and roadmap.groups(d)["source-model"] == {"source-model"}
+    assert [p["id"] for p in d["phases"]] == ordered and "Bugs - *" in parked
+    from fichero_builder import target_milestones
+    assert ordered == target_milestones.names(REPO), "one reader: the roadmap reads milestones.txt through target_milestones"
+
+
+def test_build_order_and_load_read_the_milestones_file_with_its_parked_lines(tmp_path):
+    """#8514: the same answers as the old build-order reader (ordered milestones, parked list), from milestones.txt."""
+    (tmp_path / roadmap.ROADMAP).parent.mkdir(parents=True)
+    (tmp_path / roadmap.ROADMAP).write_text("# header\n# parked: Bugs - *\n# parked: old\nfirst\nsecond\n")
+    assert roadmap.build_order(tmp_path) == (["first", "second"], ["Bugs - *", "old"])
+    assert roadmap.groups(roadmap.load(tmp_path)) == {"first": {"first"}, "second": {"second"}}
+    assert roadmap.current(roadmap.load(tmp_path), {"first": 0, "second": 2}.get)["id"] == "second"
+    with pytest.raises(roadmap.Missing):
+        roadmap.load(tmp_path / "nowhere")
 
 
 def test_the_current_phase_is_the_first_not_beside_with_open_issues():
@@ -43,9 +60,13 @@ def test_the_current_phase_is_the_first_not_beside_with_open_issues():
 
 
 def test_questions_lists_the_unanswered_ones(tmp_path):
-    (tmp_path / roadmap.QUESTIONS).parent.mkdir(parents=True)
-    (tmp_path / roadmap.QUESTIONS).write_text("questions:\n  - {id: 1, question: a, answer: yes}\n  - {id: 2, question: b, answer: null}\n  - {id: 3, question: c}\n")
-    assert [q["id"] for q in roadmap.questions(tmp_path)] == [2, 3] and len(roadmap.questions(tmp_path, False)) == 3
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): open questions live in each spec's `## Open questions`.
+    (tmp_path / "docs/contributor_manual/specs/ui").mkdir(parents=True)
+    (tmp_path / "docs/contributor_manual/specs/ui/a.md").write_text(
+        "# A\n\n> Milestone: m1\n\n## Open questions\n\n1. **Answered** (owner): a\n2. b?\n- c?\n\n## Test matrix\n\n- not a question\n")
+    qs = roadmap.questions(tmp_path)
+    assert [q["question"] for q in qs] == ["b?", "c?"] and qs[0]["milestone"] == "m1" and qs[0]["id"] == "ui/a.md:2"
+    assert len(roadmap.questions(tmp_path, False)) == 3
 
 
 def test_with_no_pyyaml_the_verbs_refuse_with_a_row_not_a_traceback(tmp_path, monkeypatch, capsys):
@@ -53,32 +74,32 @@ def test_with_no_pyyaml_the_verbs_refuse_with_a_row_not_a_traceback(tmp_path, mo
     real = builtins.__import__
     monkeypatch.setattr(builtins, "__import__", lambda name, *a, **k: (_ for _ in ()).throw(ImportError(name)) if name == "yaml" else real(name, *a, **k))
     monkeypatch.setattr(journal, "STATE", tmp_path)
-    monkeypatch.setattr("sys.argv", ["builder", "roadmap", "questions", "--root", str(REPO), "--state", str(tmp_path)])
+    monkeypatch.setattr("sys.argv", ["builder", "roadmap", "areas", "--root", str(REPO), "--state", str(tmp_path)])  # code-areas.yaml needs PyYAML
     assert cli.main() == 2 and "REFUSED: PyYAML is not installed" in capsys.readouterr().out
     assert [r["ok"] for r in journal.read() if r.get("event") == "roadmap"] == [False]
 
 
 def test_from_roadmap_takes_the_current_phases_lanes_keeps_hand_named_ones_and_caps_the_workers(tmp_path, monkeypatch):
-    """local.loop.from-roadmap: the current phase's lane ids, [loop].only's hand-named lanes and owner-bugs; its lanes plus the spec lane."""
+    """local.loop.from-roadmap: the current milestone's lane, [loop].only's hand-named lanes and owner-bugs; no phase lane cap."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     from fichero_builder import queue
     monkeypatch.setattr(journal, "STATE", tmp_path)
     for k, v in (("PHASE", {}), ("LANES_CAP", [0]), ("ONLY", [()])):
         monkeypatch.setattr(queue, k, v)
     (tmp_path / roadmap.ROADMAP).parent.mkdir(parents=True)
-    (tmp_path / roadmap.ROADMAP).write_text("phases:\n  - {id: p1, exit: x, lanes: 6, lane_ids: [seg-draw, activity], milestones: [a]}\n"
-                                            "  - {id: p2, exit: y, lanes: 4, lane_ids: [recipes], milestones: [b]}\n")
+    (tmp_path / roadmap.ROADMAP).write_text("a\nb\n")
     counts = {"a": 2, "b": 5}
     calls = []
     oc = lambda root: calls.append(1) or dict(counts)  # noqa: E731
     cfg = {"from_roadmap": True, "only": ["hand-lane"]}
     queue.from_roadmap(tmp_path, cfg, now=1000.0, open_counts=oc)
-    assert queue.ONLY[0] == ("seg-draw", "activity", "a", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 7, "the milestone's own lane too"
+    assert queue.ONLY[0] == ("a", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 0, "the first open milestone's own lane"
     counts["a"] = 0
     queue.from_roadmap(tmp_path, cfg, now=1000.0 + queue.ROADMAP_S - 1, open_counts=oc)
-    assert len(calls) == 1 and queue.ONLY[0][0] == "seg-draw", "GitHub is asked at most every ROADMAP_S"
+    assert len(calls) == 1 and queue.ONLY[0][0] == "a", "GitHub is asked at most every ROADMAP_S"
     queue.from_roadmap(tmp_path, cfg, now=1000.0 + queue.ROADMAP_S, open_counts=oc)
-    assert queue.ONLY[0] == ("recipes", "b", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 5, "phase 1 has no open issues: phase 2"
-    assert [r["phase"] for r in journal.read() if r.get("state") == "phase"] == ["p1", "p2"]
+    assert queue.ONLY[0] == ("b", "hand-lane", "owner-bugs") and queue.LANES_CAP[0] == 0, "a has no open issues: b"
+    assert [r["phase"] for r in journal.read() if r.get("state") == "phase"] == ["a", "b"]
     queue.from_roadmap(tmp_path, {"only": ["hand-lane"]}, now=99999.0, open_counts=oc)
     assert queue.LANES_CAP[0] == 0, "the flag off: no cap, [loop].only as written"
 
@@ -122,11 +143,12 @@ def test_the_rotating_lane_is_ticked_and_the_feed_takes_only_the_phases_mileston
     monkeypatch.setattr(journal, "STATE", tmp_path)
     for k, v in (("PHASE", {}), ("LANES_CAP", [0]), ("ONLY", [()]), ("_SKIPPED", set())):
         monkeypatch.setattr(queue, k, v)
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     (tmp_path / roadmap.ROADMAP).parent.mkdir(parents=True)
-    (tmp_path / roadmap.ROADMAP).write_text("rotate: [kg]\nphases:\n  - {id: p1, exit: x, lanes: 6, lane_ids: [seg], milestones: [a]}\n")
+    (tmp_path / roadmap.ROADMAP).write_text("a\n")
     monkeypatch.setattr(queue, "load", lambda: [_lane("kg", ["queued"])])
-    queue.from_roadmap(tmp_path, {"from_roadmap": True}, now=1.0, open_counts=lambda root: {"a": 3})
-    assert queue.ONLY[0] == ("seg", "a", "kg", "owner-bugs")
+    queue.from_roadmap(tmp_path, {"from_roadmap": True, "rotate": ["kg"]}, now=1.0, open_counts=lambda root: {"a": 3})
+    assert queue.ONLY[0] == ("a", "kg", "owner-bugs"), "the rotating lanes are [loop].rotate in harness.toml"
     (tmp_path / "harness.toml").write_text("")
     monkeypatch.setattr(triage, "build_order", lambda root: ([("b", "x.md"), ("a", "a.md")], []))
     asked = []
@@ -136,25 +158,26 @@ def test_the_rotating_lane_is_ticked_and_the_feed_takes_only_the_phases_mileston
 
 
 def test_the_check_refuses_a_phase_that_lists_its_milestones_out_of_build_order():
-    """build-order.md is the only milestone order: a phase names milestones, and never in another order."""
+    """milestones.txt is the only milestone order: a phase names milestones, and never in another order."""
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     bad, _ = roadmap.check(phases(["b", "z", "a"], ["c"]), in_order=["a", "b", "c"], parked=["z"], on_github=None)
-    assert bad == ["phase p0 lists 'a' after 'b': build-order.md puts it before"], "a Parked milestone has no place in the order"
+    assert bad == ["phase p0 lists 'a' after 'b': milestones.txt puts it before"], "a parked milestone has no place in the order"
     assert roadmap.check(phases(["a", "c"], ["b"]), ["a", "b", "c"], [], None)[0] == [], "a phase is a release box: only each list's own order is judged"
 
 
 def fake_repo(tmp_path):
     specs = tmp_path / "docs/contributor_manual/specs"
     (specs / "area").mkdir(parents=True)
-    (specs / "build-order.md").write_text(
-        "## In order\n\n1. `m1` — tier 1 · GAP 1 · BROKEN 0 · Spec: area/a.md · Also: area/c.md — text\n2. `m2` — tier 1 — text\n\n## Parked\n\n- `z`\n")
+    (specs / "milestones.txt").write_text("# parked: z\nm1\nm2\n")
     (specs / "area/a.md").write_text("> Milestone: m1\n\n- `a.one` **[GAP]** (#1) x\n- `a.two` [GAP] no issue\n- `a.three` [BROKEN] x\n- `a.four` [OK] x\n")
     (specs / "area/b.md").write_text("> Milestone: nowhere\n\n- `b.one` [OK] x\n")
-    (specs / "area/c.md").write_text("no milestone line, but build-order names it with Also\n")
+    (specs / "area/c.md").write_text("> Milestone: m1\n\na second spec of m1\n")
     (specs / "area/d.md").write_text("no milestone line at all\n\n- `d.one` [OK] x\n")
     return tmp_path
 
 
 def test_gaps_counts_each_break_of_the_chain(tmp_path):
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): milestones.txt is the order; a phase is a milestone.
     root = fake_repo(tmp_path)
     d = {"phases": [{"id": "p1", "exit": "x", "milestones": ["m1", "gone"], "planned": ["soon"], "lane_ids": ["lane-x"]}]}
     issues = [{"number": 1, "milestone": "m1", "title": "t", "body": "", "labels": []}, {"number": 2, "milestone": "m1", "title": "t", "body": "", "labels": []},
@@ -162,8 +185,8 @@ def test_gaps_counts_each_break_of_the_chain(tmp_path):
     g = roadmap.gaps(root, d, ["m1", "m2"], ["z"], {"m1", "m2"}, issues, [{"id": "other", "steps": []}])
     c = roadmap.report(g, [])["counts"]
     assert set(c) == set(roadmap.KINDS)
-    assert g["spec-no-milestone"] == ["area/b.md: milestone 'nowhere' is not in build-order.md", "area/d.md: no milestone header or TBD"]
-    assert g["milestone-no-phase"] == ["m2 (build-order.md, In order)"]
+    assert g["spec-no-milestone"] == ["area/b.md: milestone 'nowhere' is not in milestones.txt", "area/d.md: no milestone header or TBD"]
+    assert g["milestone-no-phase"] == ["m2 (milestones.txt)"]
     assert g["milestone-not-on-github"] == ["gone (phase p1)"] and c["milestone-planned-only"] == 1
     assert g["issue-no-milestone"] == ["#3"] and g["issue-no-behaviour"] == ["#2 (m1)"], "an ops bucket owes no behaviour"
     assert g["behaviour-no-issue"] == ["area/a.md: a.two [GAP] names no open issue", "area/a.md: a.three [BROKEN] names no open issue"]

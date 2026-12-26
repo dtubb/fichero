@@ -135,7 +135,10 @@ def test_place_moves_an_unplaced_issue(state, monkeypatch):
 def test_add_lane_picks_spec_1_without_a_builder_spec_and_burn_1_with_one(state, monkeypatch):
     specs = state / "docs/contributor_manual/specs"
     specs.mkdir(parents=True)
-    (specs / "build-order.md").write_text("| Milestone | Place | Spec | Builder format | GAP |\n|---|---|---|---|---|\n| old | x | ui/old.md | no | 1 |\n| new | x | ui/new.md | yes | 1 |\n")
+    # Spec-change: the plan moved to the GitHub Project (owner 2026-12-23, #8513/#8514): a milestone's spec is the one whose `> Milestone:` line names it.
+    (specs / "ui").mkdir()
+    (specs / "ui/old.md").write_text("# Old\n\n> Milestone: old\n\nprose, no tagged behaviour\n")
+    (specs / "ui/new.md").write_text("# New\n\n> Milestone: new\n\n- `new.thing.works` [GAP] (#1) it works.\n")
     (state / "harness.toml").write_text('[loop]\nonly = ["a", "b"]\nlanes = 2\n')
     added = []
     monkeypatch.setattr(queue, "load", lambda: [])
@@ -271,3 +274,26 @@ def test_a_step_runs_on_its_own_role_in_a_session_of_its_own(state):
     for _ in range(4):
         queue.tick(fake.procs, h, workers_n=1, push=False, out=lambda s: None)
     assert [x[1] for x in fake.starts] == ["burn-1", "burn-2"] and fake.stops, "the triage session is ended; the next step starts fresh on the lane's model"
+
+
+def test_a_needs_your_test_or_residue_issue_is_never_closed_by_a_done_verdict(state, monkeypatch):
+    """#8414: the one closure decision holds needs-your-test and residue for burn too."""
+    fake = FakeGh({1: {"state": "OPEN", "labels": [{"name": "needs-your-test"}]}, 2: {"state": "OPEN", "labels": [{"name": "residue"}]}})
+    monkeypatch.setattr(burn, "_gh", fake)
+    verdicts(burn.verdict_file(state, "burn-m1", "burn-1"), {"issue": 1, "verdict": "done", "evidence": "e"}, {"issue": 2, "verdict": "done", "evidence": "e"})
+    got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2]}, "", root=state, workroot=str(state))
+    assert [(r["issue"], r["applied"]) for r in got] == [(1, False), (2, False)]
+    assert not [a for a in fake.calls if a[:2] == ("issue", "close")]
+
+
+def test_a_pass_over_several_verdicts_reads_the_specs_once(state, monkeypatch):
+    """#8414 review: closure.owning (the one reader of the owning bullets) runs once per pass, not once per issue."""
+    from fichero_builder import closure, triage
+    reads = []
+    monkeypatch.setattr(triage, "spec_files", lambda root: reads.append(root) or [])
+    fake = FakeGh({n: {"state": "OPEN", "labels": []} for n in (1, 2, 3)})
+    monkeypatch.setattr(burn, "_gh", fake)
+    verdicts(burn.verdict_file(state, "burn-m1", "burn-1"), *({"issue": n, "verdict": "done", "evidence": "e"} for n in (1, 2, 3)))
+    got = burn.apply_step({"id": "burn-m1"}, {"step": "burn-1", "issues": [1, 2, 3]}, "", root=state, workroot=str(state))
+    assert [r["applied"] for r in got] == [True, True, True] and len(reads) == 1, reads
+    assert closure.owning.__doc__ and "once per pass" in closure.owning.__doc__

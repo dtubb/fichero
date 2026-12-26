@@ -43,7 +43,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Callable
 
-from fichero_server.recipes.assemble import APPLE_LINES_PIN, Answers, Card, Choice, _chosen, _rank_key, _refusal, in_period
+from fichero_server.recipes.assemble import APPLE_LINES_PIN, Answers, Card, Choice, Measurement, _chosen, _rank_key, _refusal, in_period
 from fichero_server.recipes.cards import all_seed_cards, seed_cards
 
 #: The recipe step this slice compares: the reader, the step with the most choice.
@@ -309,7 +309,7 @@ def _live_passes(db: Any) -> list[Any]:
     """Every live pass, the columns the counts ask of it: every Start plan and every finished step counts them (`counted`)."""
     from fichero_server.models.segments import SegmentPass
 
-    return db.query_fields(SegmentPass, ("document_id", "provenance_kind", "ground_truth", "import_format", "model", "created_at"),
+    return db.query_fields(SegmentPass, ("id", "document_id", "provenance_kind", "ground_truth", "import_format", "model", "created_at"),
                            deleted_at=None)
 
 
@@ -339,16 +339,63 @@ def unmarked_import_pages(db: Any) -> int:
 
 
 def ground_truth(db: Any, page_ids: list[str] | None) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
-    """(the sample pages with their corrected lines counted, the pages left out and why)."""
-    from fichero_server.training.evaluation import reference_page
+    """(the sample pages with their corrected lines counted, the pages left out and why).
 
+    Counted from the stored lines and readings in a fixed number of queries, whatever the page count: no page
+    is exported or reparsed (`recipes.start-plan.cost-does-not-grow-with-pages`, #8478), so a page whose export
+    would fail (#8471) is still counted. `reference_page` stays the one that hands a page's lines to a run.
+
+    ponytail: the counting reading is the newest as-written one, a person's over a machine's; a reading a person
+    chose by hand (`ReadingChoice`) is not looked up. The upgrade is the page derivation's batch counting.
+    """
+    from fichero_server.models import ContentRepresentation, Document
+    from fichero_server.models.segments import Segment, made_by_a_person
+    from fichero_server.models.knowledge import ProvenanceKind
+    from fichero_server.training.kraken_set import line_flag
+
+    wanted = list(dict.fromkeys(page_ids or person_made_pages(db)))
+    live = _live_passes(db)
+    names = {d.id: d.name for d in db.query_fields(Document, ("id", "name"))}
+    segments: dict[str, list[Any]] = {}
+    for seg in db.query_fields(Segment, ("id", "document_id", "pass_id", "kind"), deleted_at=None):
+        if seg.kind == "line":
+            segments.setdefault(seg.pass_id, []).append(seg)
+    counted: dict[str, tuple[bool, str]] = {}  # segment id -> (a person's, the text)
+    for row in sorted(db.query_fields(ContentRepresentation, ("segment_id", "kind", "level", "content", "provenance_kind",
+                                                              "retracted_at", "created_at"), not_null=("segment_id",)),
+                      key=lambda r: r.created_at):
+        if row.kind != "transcription" or row.retracted_at is not None or (row.level or "as_written") != "as_written":
+            continue
+        human = row.provenance_kind == ProvenanceKind.human.value
+        if human or not counted.get(row.segment_id, (False, ""))[0]:
+            counted[row.segment_id] = (human, row.content or "")
+
+    def lines_of(pass_id: str, only_people: bool) -> int:
+        return sum(1 for seg in segments.get(pass_id, ())
+                   if seg.id in counted and (counted[seg.id][0] or not only_people)
+                   and line_flag(counted[seg.id][1], False) is None)
+
+    by_page: dict[str, list[Any]] = {}
+    for p in live:
+        by_page.setdefault(p.document_id, []).append(p)
     pages, left_out = [], []
-    for page_id in dict.fromkeys(page_ids or person_made_pages(db)):
-        page, why = reference_page(db, page_id, None)
-        if page is None:
-            left_out.append({"document_id": page_id, "why": str(why)})
+    for page_id in wanted:
+        if page_id not in names:
+            left_out.append({"document_id": page_id, "why": "no such page"})
+            continue
+        passes = by_page.get(page_id, [])
+        chosen = [p for p in passes if made_by_a_person(p)]
+        only_people = not chosen
+        if only_people:  # no person-made pass: the newest pass holding lines a person corrected (#5499)
+            chosen = [p for p in passes if lines_of(p.id, True)]
+        if not chosen:
+            left_out.append({"document_id": page_id, "why": "no pass made by a person"})
+            continue
+        lines = lines_of(max(chosen, key=lambda p: p.created_at).id, only_people)
+        if not lines:
+            left_out.append({"document_id": page_id, "why": "the pass made by a person has no read lines"})
         else:
-            pages.append({"document_id": page_id, "name": page["name"], "lines": len(page["lines"])})
+            pages.append({"document_id": page_id, "name": names[page_id], "lines": lines})
     return pages, left_out
 
 
@@ -475,12 +522,19 @@ def _scored_row(entry: dict[str, Any]) -> dict[str, Any]:
     return {"cer": cer, "policy": DEFAULT_POLICY_NAME if cer is not None else None,
             "scores": {name: s.get("cer") for name, s in j["scores"].items()} if j["measured"] else {},
             "per_page": [{"document_id": p["document_id"], "name": p["name"], "lines": p["lines"],
-                          "cer": p["scores"][DEFAULT_POLICY_NAME].get("cer"), "read": p["read"], "why": p["why"]}
+                          "cer": p["scores"][DEFAULT_POLICY_NAME].get("cer"), "read": p["read"], "why": p["why"],
+                          "page_cer": ((p.get("page_text") or {}).get(DEFAULT_POLICY_NAME) or {}).get("cer"),
+                          "matched_cer": ((p.get("matched") or {}).get(DEFAULT_POLICY_NAME) or {}).get("cer"),
+                          "whole_page_why": p.get("whole_page_why")}
                          for p in j["per_page"]],
             "measured": j["measured"], "pages_read": j["pages_read"], "pages_total": j["pages_total"],
-            "why": j["why"], "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
+            "why": j["why"], "answers_asked": j["answers_asked"], "answers_unreadable": j["answers_unreadable"],
+            "answers_note": j["answers_note"],
+            "pages_per_hour": speed.get("pages_per_hour"), "seconds": speed.get("seconds"),
             "peak_memory_gb": speed.get("peak_memory_gb"),
-            "wer": wer_over(j["per_page"]) if j["measured"] else None}
+            "wer": wer_over(j["per_page"]) if j["measured"] else None,
+            "page_cer": j["page_text"][DEFAULT_POLICY_NAME]["cer"] if j["measured"] else None,
+            "matched_cer": j["matched"][DEFAULT_POLICY_NAME]["cer"] if j["measured"] else None}
 
 
 def _rank(rows: list[dict[str, Any]], material: str, volume: int) -> list[dict[str, Any]]:
@@ -618,7 +672,7 @@ def result(db: Any, library: Path, bakeoff_id: str) -> dict[str, Any]:
         row["name"] = c.get("name") or _name_of(c["card"])
         row.update(cer=None, policy=None, scores={}, per_page=[], pages_per_hour=None, seconds=None, peak_memory_gb=None,
                    measured=False, pages_read=None, pages_total=None, why=c["not_scored"], wer=None,
-                   granularity=None, lines_per_request=c.get("lines_per_request"))
+                   page_cer=None, matched_cer=None, granularity=None, lines_per_request=c.get("lines_per_request"))
         if c["not_scored"] is not None:
             rows.append(row)
             continue
@@ -987,3 +1041,20 @@ def lines_result(db: Any, record: dict[str, Any]) -> dict[str, Any]:
     return {**{k: record[k] for k in ("id", "job_id", "step", "started_at", "pages", "left_out", "lines")},
             "state": state, "reason": job["reason"] if job else None, "rows": ranked, "winner": winner,
             "no_winner_why": no_winner}
+
+
+def record_measurement(card: Card, m: Measurement) -> bool:
+    """Keep a bake-off's measurement of a Hub card for one script and material (#8373): its CER on the pages with
+    ground truth, the date and the page count. It replaces the same script and material. False when the card is not
+    in the kept Hub list (nothing to update)."""
+    from fichero_server.recipes.discovery import _hub_file, _hub_key, _write_hub, cached_hub
+
+    data = _hub_file()
+    found = cached_hub()
+    row = found.get(_hub_key(card))
+    if row is None:
+        return False
+    kept = [x for x in row.get("measured") or [] if (x["script"], x.get("material")) != (m.script, m.material)]
+    row["measured"] = [*kept, {"script": m.script, "material": m.material, "cer": m.cer, "date": m.date, "pages": m.pages}]
+    _write_hub({**data, "found": found})
+    return True

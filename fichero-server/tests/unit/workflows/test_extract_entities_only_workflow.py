@@ -14,6 +14,7 @@ from fichero_server.workflows.default_workflows import _load_preset_files
 from fichero_server.workflows.runtime import build_initial_state, to_workflow_def
 from fichero_server.workflows.tools.extract_all import _EntitiesOnly, _EntityOnly
 from fichero_server.workflows.tools.extract_entities_only import extract_entities_only
+from fichero_server.workflows.tools.extractors import NAME_NOT_WRITTEN
 from fichero_server.llm import LLMConfig
 
 import fichero_server.workflows.tools  # noqa: F401
@@ -55,6 +56,9 @@ def test_extract_entities_preset_persists_entities_and_is_idempotent(tmp_path: P
     # #2092: the run reports which language each document was extracted in.
     # Popped so the counts below stay the subject of this assertion.
     assert first_summary.pop("languages_used") == {"English": 2}
+    # #8360 (kg.review.extractor-reads-and-anchors-the-chosen-reading): each name the page does not write is a defect row.
+    assert [(d["name"], d["why"]) for d in first_summary.pop("defects")] == [("Ada Mock", NAME_NOT_WRITTEN)] * 2
+    assert first_summary.pop("coverage")  # the per-folder coverage is #8357's; its own test pins it
     assert first_summary == {
         "documents_processed": 2,
         "entity_mentions_processed": 4,
@@ -76,6 +80,8 @@ def test_extract_entities_preset_persists_entities_and_is_idempotent(tmp_path: P
     assert not second.get("error")
     second_summary = second["outputs"]["extract-entities"]["summary"]
     assert second_summary.pop("languages_used") == {"English": 2}
+    assert [(d["name"], d["why"]) for d in second_summary.pop("defects")] == [("Ada Mock", NAME_NOT_WRITTEN)] * 2
+    assert second_summary.pop("coverage")
     assert second_summary == {
         "documents_processed": 2,
         "entity_mentions_processed": 4,
@@ -148,6 +154,8 @@ def test_extract_entities_tool_accepts_singleton_document_payload_without_unpack
 
     assert result["count"] == 1
     assert result["summary"].pop("languages_used") == {"English": 1}
+    assert [(d["name"], d["why"]) for d in result["summary"].pop("defects")] == [("Ada Mock", NAME_NOT_WRITTEN)]
+    assert result["summary"].pop("coverage")
     assert result["summary"] == {
         "documents_processed": 1,
         "entity_mentions_processed": 2,

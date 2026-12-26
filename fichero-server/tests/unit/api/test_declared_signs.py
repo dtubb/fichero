@@ -110,6 +110,25 @@ class TestTheSignListAndItsInstances:
         items = client.get("/api/signs").json()["items"]
         assert [(i["code_point"], i["name"]) for i in items] == [("U+F1AC", "MUFI abbreviation sign")]
 
+    def test_the_sign_list_is_searched_by_authority_and_catalogue_number(self, db, client, mufi_page):
+        """`source.sign.list-authority`: "number 561 in Thompson" finds the sign, code point or none."""
+        doc, segment_id = mufi_page
+        _declare(db, segment_id, list_references=[{"authority": "MUFI", "number": "F1AC"}])
+        for name, number in (("T561", "561"), ("T562", "562")):
+            registry.invoke(db, "sign.declare", {"name": name, "picture_segment_id": segment_id,
+                                                 "list_references": [{"authority": "Thompson", "number": number}]}, CTX)
+
+        def names(query):
+            return [i["name"] for i in client.get("/api/signs" + query).json()["items"]]
+
+        assert names("?authority=Thompson&number=561") == ["T561"]
+        assert names("?authority=Thompson") == ["T561", "T562"]
+        assert names("?authority=thompson&number=561") == ["T561"], "an authority's name is matched whatever its case"
+        assert names("?number=561") == ["T561"]
+        assert names("?authority=MUFI&number=561") == [], "the number is looked for in the authority named"
+        assert names("?authority=Thompson&number=56") == [], "a catalogue number is matched whole"
+        assert len(names("")) == 3
+
     def test_withdrawing_is_undoable_and_leaves_the_readings_alone(self, db, client, mufi_page):
         doc, segment_id = mufi_page
         before = sum((r.content or "").count(SIGN) for r in db.all(ContentRepresentation))

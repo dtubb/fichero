@@ -346,3 +346,7 @@ source view for audio and video (`source/audio-and-video-sources.md`).
   tool run alone from the bar and the context menu).
 - The code at `9b60a1ae4f`: `workflows/registry.py`, `workflows/tools/`, `api/routes/workflow/workflows.py`,
   `features.yaml`, `WorkflowInspector+DataLoading.swift`.
+
+## Open questions
+
+- The spec is a draft the owner approves: the catalogue of tools a step can use (154 registered, 138 that run), the 27 named in no other spec. (asked 2026-12-10 in the old build order, §In order; moved #8514)

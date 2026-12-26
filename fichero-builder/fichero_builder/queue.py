@@ -41,8 +41,9 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size
+from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
+from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
 ROUNDS, RESTARTS = 2, 2
 DISPATCH: list = [()]  # [loop].dispatch: external lanes the loop runs itself, as managed worker lanes (#6466); the verb sets it
@@ -293,7 +294,7 @@ def train_overdue() -> list[str]:
     for tid, th in ((FIRST_TID[0], TRAIN_THREAD[0]), (SECOND.get("tid", ""), SECOND.get("thread")), (HOSTED.get("tid", ""), HOSTED.get("thread"))):
         if not tid or th is None or not th.is_alive() or tid in ABANDONED or tid not in TRAIN_STARTED:
             continue
-        t0, spec, *_ = TRAIN_STARTED[tid]
+        t0, spec, area, size, _left = TRAIN_STARTED[tid]
         if _now() - t0 < TRAIN[0].max_run_min * 60 + TRAIN_GRACE_S:
             continue
         ABANDONED.add(tid)
@@ -308,6 +309,8 @@ def train_overdue() -> list[str]:
                        detail=f"the loop timed out the train thread {th.name}: alive past {TRAIN[0].max_run_min:g} min with no verdict")
         alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict (its thread hung; the loop "
               f"timed it out); its {len(keys)} step(s) wait for the next train", str(journal.path()), [])
+        train_size.remember(_mem(area), size, res, TRAIN[0], area)  # #8309: a train the loop timed out shrinks the next one, kept across a restart
+        _train_memory(save_it=True)
         TRAIN_DONE[tid] = res
         apply_train(res, spec)
         out.append(tid)
@@ -440,7 +443,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
                               **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
-    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}")
+    journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}", brief=str(brief), issues=list(issues), worktree=lane["worktree"])  # the parked sweep queues a lost step again from it (#8491)
     return ""
 
 
@@ -482,6 +485,7 @@ class Procs:
     inline_paths: tuple = ()  # [jail].inline_paths: the owner folders a hand-written brief may inline a file from (brief_tool.for_worker)
     on_branch: Callable[[dict, str], bool] = lambda lane, head: False  # lane, head -> every commit of head is on origin/<branch> by patch (git cherry)
     ahead_of_origin: Callable[[dict], bool] = lambda lane: False  # lane -> its tree has commits past origin/<branch> (#6507: a retried batch's DONE)
+    range_state: Callable[[dict], tuple] = lambda lane: ("", "")  # lane -> (class of an empty DONE range, the land branch), done_range.range_state
     nightly: object = None  # nightly.Cfg from [nightly] (run.nightly-build); None = the project has none
     nightly_runners: object = None  # nightly.Runners; None = no nightly
     nightly_spawn: Callable[[str, str], object] | None = None  # (sha, night) -> start the night detached (local.nightly.detached); None = a thread
@@ -527,6 +531,7 @@ class Procs:
     # (lane, step, the under head it was held at) -> '' or why (work.REBASE_CONFLICT marks a conflict): the kept commits onto the tree's head
     stack_resume: Callable[[dict, dict, str], str] = lambda lane, step, under: ""
     build_free: Callable[[], bool] = lambda: True  # a runner that can build the app is free for a second train (local.train.second-train-on-the-first)
+    merge_check: Callable[[str, list, list], str] = lambda tid, heads, spec: "no merge check"  # (train id, heads, spec) -> '' or why (area_trains.checked)
     hosted_report: Callable[[str, str], object] | None = None  # (first train id, its candidate): [train].hosted_track = "report" runs the candidate on hosted runners and journals the agreement
     train_run: Callable[[list, str], train.Result] | None = None  # ([{key, head}] in queue order, train id) -> the merge train's result; None = no train, each step lands by itself
     # local.speed.one-review-per-stage: (lane, the held steps of one stage in order) -> {ok, text}: ONE review of their whole range; None = per-step reviews
@@ -578,14 +583,14 @@ def tree_check(lane: dict, s: dict, handles: dict, procs: Procs) -> list[str]:
 def stray_alert(lane_id: str, step: str, moved: list[str]) -> str:
     """One alert per move, not one per step that saw it: a move an open alert already names is a `stray-write-seen` row naming
     this step and that alert. Returns the alert id."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: the same move is not alerted again because its alert is old
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok") and r.get("rule") != "outside-tree-moved"}  # the rule's answer still names the move
     what = "a tree outside the step's own moved: " + "; ".join(moved)
     for r in reversed(rows):
         if r.get("event") == "alert" and r.get("id") not in answered and r.get("moves") == sorted(moved):
             journal.append("queue", lane=lane_id, step=step, state="stray-write-seen", detail=f"the same move as alert {r['id']}: {'; '.join(moved)}"[:300])
             return r["id"]
-    n = sum(1 for r in rows if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"
     journal.append("alert", id=aid, lane=lane_id, step=step, what=what[:300], evidence=str(journal.STATE / "journal.jsonl"), actions=[], moves=sorted(moved))
     _answer_by_rule(aid, what)
@@ -688,7 +693,7 @@ def claim(lane: dict, s: dict) -> bool:
         lanes = load()
         fresh = next((x for x in lanes if x["id"] == lane["id"]), None)
         f = next((x for x in fresh["steps"] if x["step"] == s["step"]), None) if fresh else None
-        if f is None or f["state"] != "queued":
+        if f is None or f["state"] != "queued" or queue_after.refuse_beside_sent(fresh, f, s, lambda x: state_view(fresh, x)["state"] in ("sent", "fixing"), lambda: save(lanes)):  # #8484
             return False
         f["state"], s["state"], s["issues"] = "sent", "sent", f["issues"]
         save(lanes)
@@ -872,7 +877,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     """local.flow.idle-sessions-close: with [loop].close_idle_sessions, a session whose step is not being written is closed once its
     handoff is newer than its last write; the handoff is kept for the step's next session (`_reopen_brief`). With none, the session
     stays open and one `idle-kept` row says why. True when it was closed."""
-    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external":
+    if not CLOSE_IDLE[0] or lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: fix rounds keep the window
         return False
     if not (text := procs.handoff_of(lane)):
         if s.get("idle_kept") != why:
@@ -892,7 +897,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
 def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
     the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
-    if lane["id"] not in handles or lane.get("kind") == "external":
+    if lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: a step in fix rounds keeps its window, so send_fix reaches it
         return
     if text := procs.handoff_of(lane):
         keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
@@ -1105,7 +1110,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if lane["cursor"] < len(lane["steps"]) and (s := lane["steps"][lane["cursor"]])["state"] == "sent":
             cont = journal.STATE / f"stopped-{lane['id']}-{s['step']}.txt"
             cont.write_text(Path(brief_of(s)).read_text().rstrip("\n") + "\n\n" + STOPPED)
-            s["resume_brief"] = str(cont)
+            waiting.fresh(s)["resume_brief"] = str(cont)  # #8491: never the stopped session resumed
             move(s, "queued", "stopped by the owner: resume starts a fresh session from the tree")
         else:
             store(lane)
@@ -1151,8 +1156,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         journal.append("queue", lane=lane["id"], step=s["step"], state="cursor-advanced", detail=f"the cursor stood on a {s['state']} step with a queued one behind it")
         store(lane)
         s = lane["steps"][lane["cursor"]]
+    s = pieces.go_on(lane, s, importlib.import_module(__name__)) if s["state"] == "blocked" and lane.get("kind") == "external" and lane["cursor"] < len(lane["steps"]) - 1 else s  # #8553: a bounced piece comes back alone
     if s["state"] == "parked":
-        if h is not None:  # a parked step holds no slot: its idle window is closed
+        if h is not None and not waiting.keeps_session(s, _now()):  # a parked step holds no slot: its idle window is closed
             _close_idle(lane, s, handles, procs, "its step is parked")
             h = None
         return False  # the lane's last step, parked: an answer `retry` or `builder done` takes it again
@@ -1162,24 +1168,24 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             store(lane)
             return False
         age_h = (_now() - s["blocked_at"]) / 3600
-        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
+        if h is not None and age_h * 3600 >= IDLE_BLOCKED_S and not waiting.keeps_session(s, _now()) and _close_when_idle(lane, s, handles, procs, "its step is blocked 30 min or more"):
             h = None
-        if age_h < BLOCKED_H[0]:
-            return False
-        if s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
-            s["block_retries"] = 1
+        due = s.get("why", "").startswith("the worker was parked") and procs.park_cleared(lane)  # #8259: a park whose resume time has come waits for nothing
+        if age_h < BLOCKED_H[0] and not due: return False  # noqa: E701
+        if due or s.get("block_retries", 0) < 1:  # once: a fresh session on the brief plus the question
+            s["block_retries"] = s.get("block_retries", 0) if due else 1  # a cap resume spends no retry
             q = journal.STATE / f"question-{lane['id']}-{s['step']}.txt"
             fix = journal.STATE / f"retry-{lane['id']}-{s['step']}.txt"
             fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + "\n\n" + fix_text(s["step"], "last session",
                            (q.read_text() if q.is_file() else s.get("why", "")).strip()))
-            s["resume_brief"], s["rounds"], s["restarts"] = str(fix), 0, 0
+            s["resume_brief"], s["rounds"], s["restarts"], kept = str(fix), 0, 0, waiting.keep_or_fresh(s, _now())  # judged while blocked_at is still set
             s.pop("blocked_at")
-            if h is not None:  # a fresh session, never the one that blocked
+            if h is not None and not kept:  # a fresh session, never the one that blocked, unless it waits on a question within the window (#8491)
                 procs.stop(lane)
                 del handles[lane["id"]]
-            lane["feed"] = ""
+            lane["feed"] = lane["feed"] if lane["id"] in handles else ""
             close_alerts(lane["id"], s["step"], f"retried after {age_h:.0f} h blocked")
-            journal.append("queue", lane=lane["id"], step=s["step"], state="blocked-retry", detail=f"blocked {age_h:.0f} h: retried once in a fresh session")
+            journal.append("queue", lane=lane["id"], step=s["step"], state="park-cleared" if due else "blocked-retry", detail="its park has cleared: a fresh session takes the step" if due else f"blocked {age_h:.0f} h: retried once in a fresh session")
             move(s, "done" if lane.get("kind") == "external" and s.get("head") else "queued", f"blocked {age_h:.0f} h: retried once in a fresh session")
             return True
         _park(lane, s, f"blocked {age_h:.0f} h after its retry: parked at the end of the lane")
@@ -1343,7 +1349,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             bp = Path(brief_of(s))
             # alert 544: a brief written for the owner's session, made the worker's. SECURITY: only the owner's hand-written brief may
             # inline from [jail].inline_paths; a resume brief carries findings (the worker's own words) and inlines nothing
-            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths)
+            fixed, notes = brief_tool.for_worker(bp.read_text(), lane["id"], allow=() if s.get("resume_brief") else procs.inline_paths, rulings=waiting.rulings_for(lane["id"]))
             if notes:
                 bp.write_text(fixed)  # in place, so a fix round appends to the same text
                 journal.append("queue", lane=lane["id"], step=s["step"], state="brief-inlined", detail="; ".join(notes)[:300])
@@ -1411,7 +1417,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "sent", f"message {lane['seq']}")
         return True
     if s["state"] == "sent":
-        row = procs.row(lane)
+        row = waiting.note_session(s, procs.row(lane))  # #8491: the writer's session id, for a resume
         if row is None and SILENT_MIN[0] > 0 and _now() - s.get("entered_at", _now()) >= SILENT_MIN[0] * 60 \
                 and (why := procs.silent_run(lane, SILENT_MIN[0] * 60)):
             # local.run.silent-run-restarts (2026-12-06 uds-path-fits: "sent (message 1)" for 2 h, its run's log one shell-init line)
@@ -1490,8 +1496,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
-        if not row.get("moved") and not procs.ahead_of_origin(lane):  # #6507: a retried batch's commits predate this session; the tree past origin counts
-            return block(s, "the worker said DONE with no commit on this step")
+        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
@@ -1951,16 +1956,16 @@ def reorder(lane_id: str, step: str, action: str, to: int | None = None, why: st
             # local.queue.drop-takes-a-queued-step: only a step that never started; one with a round, a head or a session is in flight
             return f"{lane_id} {step} is queued but has started ({', '.join(started)}): park it first"
         if action == "move":
-            lane["steps"].remove(s)
-            at = min(max(cur, to if to is not None else cur), len(lane["steps"]))
+            lane["steps"].remove(s)  # #8484: a step in flight keeps the cursor
+            at = min(max(cur + (i != cur and state_view(lane, lane["steps"][cur])["state"] in ("sent", "fixing")), to if to is not None else cur), len(lane["steps"]))
             lane["steps"].insert(at, s)
             journal.append("queue", lane=lane_id, step=step, state="moved", detail=f"to index {at} (the cursor is at {cur})")
         elif action == "park":
             _park(lane, s, "parked from the console")
         elif action == "drop":  # #6589: a parked step that is superseded, or a queued one that never started, leaves the lane; its record is this row
-            if not why.strip():
-                return "drop needs --text: why the step is no longer wanted"
+            if not why.strip(): return "drop needs --text: why the step is no longer wanted"  # noqa: E701
             lane["steps"].remove(s)
+            lane["set_aside"] = s.get("head") or lane.get("set_aside", "")  # #8564: the intake never takes this head again (the writer's tree still holds it)
             journal.append("queue", lane=lane_id, step=step, state="dropped", detail=f"{why.strip()[:300]} (head {str(s.get('head', ''))[:10]})")
         else:
             s["state"], s["why"], s["entered_at"] = "queued", "", _now()
@@ -2045,28 +2050,16 @@ def lane_head(worktree: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
-def related(worktree: str, old: str, new: str) -> bool:
-    """`new` is a descendant of `old`, or a rewrite of it (some commit of old's patch is in new: `git cherry` '-')."""
+def rewrites(worktree: str, old: str, new: str) -> bool:
+    """`new` rewrites `old`: not a descendant of it (that is the next piece, #8553), and some commit of old's patch is in new (`git cherry` '-')."""
     g = ["git", "-c", "safe.directory=*", "-C", worktree]
     if subprocess.run(g + ["merge-base", "--is-ancestor", old, new], capture_output=True).returncode == 0:
-        return True
+        return False
     r = subprocess.run(g + ["cherry", old, new], capture_output=True, text=True)
     return r.returncode == 0 and any(ln.startswith("-") for ln in r.stdout.splitlines())
 
 
 APPROVALS = ("approve_red", "approve_weakened", "approve_pinned_new", "approve_guard_data", "approve_kind", "approvals", "approved_head", "approved_tests", "maintainer")
-
-
-def land_tree(lane: dict, sha: str) -> tuple[str, str]:
-    """(path, '') of `land-<lane>` beside the lane's worktree, made or reset at `sha` as the owner; the lane's own tree and
-    branch are never touched (its agent works there). ('', why) when git refuses."""
-    path = str(Path(lane["worktree"]).resolve().parent / f"land-{lane['id']}")
-    g = ["git", "-c", "safe.directory=*"]
-    if Path(path).is_dir():
-        r = subprocess.run(g + ["-C", path, "checkout", "-q", "-f", "-B", f"land-{lane['id']}", sha], capture_output=True, text=True)
-    else:
-        r = subprocess.run(g + ["-C", lane["worktree"], "worktree", "add", "-q", "-f", "-B", f"land-{lane['id']}", path, sha], capture_output=True, text=True)
-    return (path, "") if r.returncode == 0 else ("", (r.stderr or r.stdout).strip()[-300:])
 
 
 IN_LADDER = ("checking", "reviewing", "sent")
@@ -2075,8 +2068,8 @@ IN_LADDER = ("checking", "reviewing", "sent")
 def done(lane_id: str, sha: str = "") -> str:
     """`builder done <lane> [sha]`: an external lane's DONE (dev-workflows.run.loop-external-intake). The sha (default: the
     lane's HEAD now) is a snapshot: `land-<lane>` is made there and the chain takes it, so later commits go in the next batch.
-    A blocked step is re-taken from the new sha (the lane fixed its findings); a finished lane gets a new batch step; a batch
-    already in the ladder refuses (one at a time). '' or why it is refused."""
+    A blocked step is re-taken from the new sha (the lane fixed its findings); a finished lane gets a new batch step; behind a batch
+    in the ladder a rewrite of it supersedes it and any other head is the next piece (pieces.stack, #8553). '' or why it is refused."""
     with journal.Lock("queue"):
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
@@ -2088,9 +2081,9 @@ def done(lane_id: str, sha: str = "") -> str:
         elif lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] in IN_LADDER and not (
                 lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") and not lane["steps"][lane["cursor"]].get("settling")
                 and (sha := sha or lane_head(lane["worktree"]))
-                and sha != lane["steps"][lane["cursor"]].get("head") and lane["steps"][lane["cursor"]].get("head")
-                and related(lane["worktree"], lane["steps"][lane["cursor"]]["head"], sha)):
-            why = f"{lane_id} has a batch in the ladder: one at a time; run done again after it lands (a newer head of the same work supersedes it)"
+                and (own := lane["steps"][lane["cursor"]].get("piece_head") or lane["steps"][lane["cursor"]].get("head")) and sha != own
+                and rewrites(lane["worktree"], own, sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
+            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF)
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"
         elif Path(lane["worktree"]).is_dir() and missing(lane["worktree"], "integration", sha) == 0:
@@ -2100,27 +2093,25 @@ def done(lane_id: str, sha: str = "") -> str:
                 n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
                 lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
                                       "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            s = lane["steps"][lane["cursor"]]
-            # no tree on this machine (a lane named by hand): the old DONE, taken from the lane's worktree
-            path, why = land_tree(lane, sha) if Path(lane["worktree"]).is_dir() else ("", "")
+            s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
+            path, why = land_tree(lane, sha, pieces.tree_n(lane, s)) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
+            old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
             if not why and s["state"] in ("checking", "reviewing"):  # a newer head of the same work: the old check is cancelled, its approvals and alerts end with it (only once the new head is taken: a refused done cancels nothing)
                 from fichero_builder import check_tool
-                old_head = s.get("head", "")
                 journal.STATE.mkdir(parents=True, exist_ok=True)
                 check_tool.cancel_file(old_head).write_text(sha)
                 for k in APPROVALS:
                     s.pop(k, None)
                 journal.append("queue", lane=lane_id, step=s["step"], state="superseded", detail=f"{old_head[:9]} by {sha[:9]}: its check is cancelled")
             if not why:
-                s.pop("settling", None)
-                s.pop("retry_of", None)  # #6506: a fresh done is green-first again
-                for k in ("train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):  # a new head is not the one a train judged
-                    s.pop(k, None)
-                s.update(state="done", head=sha, why=f"DONE {sha} (external)", rounds=0, restarts=0, **({"land_tree": path} if path else {}))
+                pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
+                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
                 save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
+    elif NOT_WRITABLE in why:  # #8496: one alert naming the path and its owner, before any rebase runs
+        alert(lane_id, s["step"] if s else "-", why, lane_id, [])
     return why
 
 
@@ -2165,9 +2156,9 @@ RETRY_SCANNED = [-1]  # the journal size at the loop's last scan for mechanical 
 def auto_retry_mechanical() -> list[str]:
     """Throughput review 2026-11-24, item 7 (54 plain `retry` answers): an open alert that says "live session" or "DONE with no commit"
     is answered `retry` once per lane and step by the loop itself, with an `auto-retry` row. The second one is a person's."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: alerts and their answers by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    tried = {(r.get("lane"), r.get("step")) for r in rows if r.get("event") == "auto-retry"}
+    tried = {(r.get("lane"), r.get("step")) for r in journal.read_cached(markers=(b'"event": "auto-retry"',)) if r.get("event") == "auto-retry"}
     out = []
     for a in rows:
         if a.get("event") != "alert" or not a.get("id") or a["id"] in answered or not MECHANICAL.search(a.get("what", "")) or "retry" not in a.get("actions", []):
@@ -2186,7 +2177,7 @@ def auto_retry_mechanical() -> list[str]:
 def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
     """Manager defect 2026-11-02: an alert about a superseded head stayed open on the console. Every open alert of this lane and
     step is answered `superseded` (never park: that would act on the live step), so a new head or a passed step clears them."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the step is still closed
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     ids = [r["id"] for r in rows if r.get("event") == "alert" and r.get("lane") == lane_id and r.get("step") == step and r.get("id") and r["id"] not in answered]
     for i in ids:
@@ -2197,7 +2188,7 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
 def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None) -> str:
     """One `alert` row: what failed in a line, where its evidence is, what the manager may answer (dev-workflows.run.loop-alerts).
     `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues."""
-    n = sum(1 for r in journal.rows() if r.get("event") == "alert") + 1
+    n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
     extra = {"issues": issues} if issues else {}
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
@@ -2349,7 +2340,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
     """The manager's one verb: retry or approve re-run the step, send-back gives it to a new session with the finding,
     park leaves it, ask-owner puts it on GitHub for the owner. An action the alert does not offer is refused, with a row.
     `only` (local.queue.nothing-stays-parked): the step states the caller may act on, judged under the lock; any other is refused."""
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no row cap: an alert older than the cap of `rows()` is still answerable
     if alert_id == "all" and action == "dismiss":  # owner 2026-11-08: Dismiss All answers every open alert at once
         answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
         ids = list(dict.fromkeys(r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered))
@@ -2507,7 +2498,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
                 s["resume_brief"] = str(note)
             if action == "send-back":
                 fix = journal.STATE / f"sendback-{alert_id}.txt"
-                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {a['evidence']}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
+                fix.write_text(Path(s["brief"]).read_text().rstrip("\n") + OWNER_PATH.sub("<a path outside the jail>", f"\n\nSent back by the manager: {a['what']}\nEvidence: {waiting.readable(a['evidence'])}\n" + (f"Answer: {text.strip()}\n" if text.strip() else "")) + test_python_line())
                 s["resume_brief"] = str(fix)
             lane["paused"] = False
             save(lanes)
@@ -2528,7 +2519,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
 def heartbeat_check(tick_s: float = 30.0, ticks: int = 3, now: float | None = None) -> str | None:
     """The watchdog (dev-workflows.run.loop-alerts): reads only the journal. No `loop` tick row for `watchdog.heartbeat_limit`
     (`ticks` measured ticks, 90 s to 10 min) is an alert, once per silence (a later tick row ends it)."""
-    rows = journal.read()
+    rows = journal.read_cached(markers=(b'"event": "loop"', b'"event": "alert'), cap=journal.KEY_CAP)  # #8550: not the whole file
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "loop" and rows[k].get("state") == "tick"), -1)
     age, tick_s, limit = watchdog.heartbeat_limit(rows, tick_s, ticks, now or time.time())
     if age is not None and age <= limit:
@@ -2554,7 +2545,7 @@ def check_stall(now: float | None = None) -> str | None:
     waiting for a busy ladder slot no longer hold the others (marked stale; the gate in tick_lane skips them). The runners' down
     marks are the probe's (count_slots). Returns the new alert's id, or None."""
     t = _now() if now is None else now
-    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'))
+    rows = journal.read_cached(markers=(b'"checking"', b'"check-stall"', b'"alert-answer"'), cap=journal.KEY_CAP)
     ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
     stall = lambda r: r.get("event") == "alert" and r.get("step") == "check-stall"  # noqa: E731
     i = next((k for k in range(len(rows) - 1, -1, -1) if rows[k].get("event") == "queue" and rows[k].get("state") == "checking"), -1)
@@ -3054,7 +3045,7 @@ def start_error_block(block, lane: dict, s: dict, why: str, tail: str, evidence:
     is quiet and one `recover` row (rule start-error-one-alert) names that alert, so N lanes dying on one cause are one alert."""
     cls = start_error_class(tail)
     why, mark = f"{why} (start error class: {cls})", f"(start error class: {cls})"
-    rows = journal.rows()
+    rows = journal.alert_rows()  # #8550: by marker, no cap
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
     if same := next((r["id"] for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in answered and mark in r.get("what", "")), None):
         journal.append("recover", rule="start-error-one-alert", lane=lane["id"], step=s["step"], error_class=cls, alert=same,
@@ -3276,7 +3267,7 @@ def velocity_when_due() -> None:
         return
     VELOCITY_AT[0] = _now()
     try:
-        watchdog.velocity_check(load(), journal.read(), TRAIN_SIZE[0], _now(),
+        watchdog.velocity_check(load(), journal.velocity_rows(), TRAIN_SIZE[0], _now(),
                                 alert=lambda why: alert("-", "velocity", why, str(journal.STATE / "journal.jsonl"), ["dismiss"]))
     except Exception:  # noqa: BLE001 - the velocity check never stops the tick
         journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
@@ -3389,10 +3380,10 @@ def clean_up(lane: dict, ref: str, on_removed: Callable[[str], None] = lambda tr
             continue
         if any(o is not s and o.get("land_tree") == tree and o["state"] != "landed" for o in lane["steps"]):
             continue  # a later batch is using this same snapshot
-        if heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip()) != s["head"]:
-            continue  # the tree was reset to a newer sha: it is not this step's snapshot any more
-        if _cg(tree, "merge-base", "--is-ancestor", s["head"], ref).returncode == 0:
-            _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
+        if not (h := heads.setdefault(tree, _cg(tree, "rev-parse", "HEAD").stdout.strip())) or _cg(tree, "merge-base", "--is-ancestor", h, ref).returncode or (
+                h != s["head"] and ((c := _cg(tree, "cherry", ref, s["head"])).returncode or "+" in c.stdout)):
+            continue  # it holds an unlanded sha, or not this step's head nor its rebased landing (#8553 review #5: the chain rebases the snapshot, so a landed piece's tree is never at its own head)
+        _remove_tree(lane, s["step"], tree, _cg(tree, "rev-parse", "--path-format=absolute", "--git-common-dir").stdout.strip() or lane["worktree"], on_removed)
     wt = lane["worktree"]
     if (lane.get("kind") == "external" or not lane["steps"] or lane["cursor"] < len(lane["steps"]) or any(s["state"] != "landed" for s in lane["steps"])
             or os.path.basename(wt) != f"wt-{lane['id']}" or not os.path.isdir(wt)):
@@ -3855,21 +3846,21 @@ def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str
 
 
 GATHER_TOLD: list = [0.0]  # the oldest wait a `train-gathering` row was written for: one row a spell
-GATHER_DUE: dict = {}  # area -> (that area's oldest wait, when its train was first seen due): gather_min counts from the second (#8279)
+GATHER_DUE: dict = {}  # area -> (oldest wait, when first seen due, steps waiting, when that count last grew): gather_min counts from the last (#8279)
 
 
 def _gathering(waiting: list, base_tid: str = "", area: str = "") -> bool:
     """local.train.gathers-what-is-near (#7762). With `[train].gather_min`, a train that is due but has room (fewer steps than
     `max_steps`) does not start while a step of another lane is in its check or review now and the train has been due under
-    gather_min minutes (counted from when it was first due, #8279): the steps about to pass ride with it. Never for a second
-    train, a step marked `train_due`, or with nothing in a check. One `train-gathering` row a spell."""
-    g = train_areas.overlay(TRAIN[0], area).gather_min
+    gather_min minutes (from when it was first due, #8279, or another step last boarded, #8487; never past max_wait_min from due):
+    the steps about to pass ride with it. Never for a second train, a step marked `train_due`, or with nothing in a check. One `train-gathering` row a spell."""
+    g, most = (c := train_areas.overlay(TRAIN[0], area)).gather_min, c.max_wait_min * 60
     if g <= 0 or base_tid or not waiting or len(waiting) >= TRAIN[0].max_steps or any(s.get("train_due") for _l, s in waiting):
         return False
     oldest = min(s.get("train_since", 0) for _l, s in waiting)
-    if GATHER_DUE.get(area, (None, 0))[0] != oldest:  # `_is_due` asks only once the train is due: the gather wait starts now
-        GATHER_DUE[area] = (oldest, _now())
-    if _now() - GATHER_DUE[area][1] >= g * 60:
+    if (new := GATHER_DUE.get(area, (None, 0))[0] != oldest) or len(waiting) > GATHER_DUE[area][2]:  # `_is_due` asks once due: the wait starts; #8487: a step boarded inside it: it opens again
+        GATHER_DUE[area] = (oldest, _now() if new else GATHER_DUE[area][1], len(waiting), _now())
+    if _now() - GATHER_DUE[area][3] >= g * 60 or _now() - GATHER_DUE[area][1] >= most:
         return False
     near = lone.near(waiting, load(), _ours, TRAIN[0].by_area)
     if near and GATHER_TOLD[0] != oldest:
@@ -4007,12 +3998,6 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     left = n - len(waiting)  # the rest wait for the next train
     tid, spec = _board(waiting, base_tid, "-h" if hosted else "-2")
     return tid, spec, size, left, area
-
-
-def _train_guard_data(spec: list, repo: str) -> dict:
-    """#7728: head -> the guard data each boarded step's approve keeps as head's copy (guard_data_for at the boarded head)."""
-    steps = {f"{x['id']}/{s['step']}": s for x in load() for s in x.get("steps") or ()}
-    return {x["head"]: guard_data_for({**steps[x["key"]], "head": x["head"]}, repo) for x in spec if x["key"] in steps}
 
 
 def _board(waiting: list, base_tid: str, tag: str = "-2") -> tuple[str, list]:
@@ -4161,7 +4146,7 @@ def _hosted_track(procs: Procs):
     return cand, pick
 
 
-def train_when_due(procs: Procs, chains: dict | None) -> None:
+def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
     """local.train.start: when `[train].min_steps` steps wait, or the oldest has waited `[train].max_wait_min`, one train runs over them
     (a thread; inline when `chains` is None). One at a time; a step's cheap rungs never wait for it."""
     procs.swift_canary()
@@ -4246,7 +4231,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             alert("-", "train", f"the merge train {tid} could not run: {type(e).__name__}: {e}"[:300], str(journal.path()), [])
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
-            held = owed_held(res, spec)  # local.train.whole-tests-against-base: a step held for its owed tests is not landed
+            held = owed_held(res := area_trains.checked(procs, tid, res, spec), spec)  # areas-run-at-once: another area landed under it; a step held for its owed tests is not landed
             journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
                            cause=train.cause(res.result, res.why or (res.bisect or [""])[-1], res.base_red),
                            **({"known_reds": sum(int(x.get("known_reds", 0)) for x in res.rungs), "base_runs": sum(int(x.get("base_runs", 0)) for x in res.rungs)} if train.reds_on() else {}),
@@ -4275,13 +4260,10 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
             del g[:-5]
             _train_memory(save_it=True)
         if res.result not in train.NO_VERDICT and not res.aside and not config_error:  # the loop's own rules error says nothing about the steps
-            sizes, recent = _mem(area)
-            recent.append(train.verdict(res))
-            del recent[:-5]
-            sizes[0] = train.size_after(size, res, TRAIN[0], area)
+            train_size.remember(_mem(area), size, res, TRAIN[0], area)
             _train_memory(save_it=True)
         apply_train(res, spec, procs)
-        area_trains.rebase(TRAIN[0], tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)
+        area_trains.rebase(TRAIN[0], procs, tid, area, res, _live_train_ids(), TRAIN_STARTED, base_tid)
 
     def run_it(body=run_it):  # the loop's deadline entries for this train go when its thread ends (TRAIN_STARTED holds its spec)
         try:
@@ -4307,6 +4289,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> None:
         FIRST_TID[0], FIRST_AREA[0] = tid, area
         TRAIN_THREAD[0] = hosted_track.FIRST_THREADS[tid] = threading.Thread(target=run_it, name="merge-train", daemon=True)
         TRAIN_THREAD[0].start()
+    return True  # a train started (#8557: the tick's second call is skipped)
 
 
 INFRA_LAST: dict = {}  # runner -> how many infra results in a row named it; a train that ran on it and proved something clears it
@@ -4401,7 +4384,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                 elif key in res.back and ci.park_if_same_red(lane, st, res.back[key], res.id, _park, alerts):
                     continue
                 elif key in res.back:
-                    st["train_back"] = {"ok": False, **res.back[key]}
+                    st["train_back"] = {"ok": False, **res.back[key]}; st.pop("train_id", None); st.pop("train_pos", None)  # noqa: E702  #8607: a sent-back step is no longer boarded
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
                     ci.keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
@@ -4410,17 +4393,17 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     why = f"the merge train {res.id} is red with this step alone in it, after a train that left it unjudged"
                     st["train_back"] = {"ok": False, "kind": "red", "why": why,
                                         "findings": f"{why}.\n" + "\n".join(res.bisect) + (f"\n{red['name']} on the train candidate:\n{red['tail']}" if red else "")}
-                    st["train_red_head"] = st["head"]
+                    st["train_red_head"] = st["head"]; st.pop("train_id", None); st.pop("train_pos", None)  # noqa: E702  #8607
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-sent-back", detail=f"{res.id}: {why}"[:260])
                     continue
                 else:
                     st.pop("train_id", None)
                     if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
                         st["train_unresolved_head"] = st["head"]
-                    if res.result == "cancelled":  # its base did not land: it boards the next train at once (speed idea 4)
-                        st["train_due"] = res.id
-                    elif res.result == "swift-held":  # no runner fits: it waits for one, never at once (local.reliable.swift-held-is-its-own-result)
-                        st["waits_for"], st["waits_why"] = "swift-runner", res.why[:200]
+                    # cancelled: its base did not land, it boards the next train at once (speed idea 4); swift-held: no runner fits, it waits for one
+                    # (local.reliable.swift-held-is-its-own-result); infra: it re-boards after a back-off (local.train.dead-runners-are-probed-again, #8552)
+                    st.update({"cancelled": {"train_due": res.id}, "swift-held": {"waits_for": "swift-runner", "waits_why": res.why[:200]},
+                               "infra": {"owed_wait_until": _now() + runner_wait.REBOARD_S}}.get(res.result, {}))
                     continue
                 journal.append("queue", lane=lane["id"], step=st["step"], state="train-cleared" if key in res.landed else "train-sent-back",
                                detail=f"{res.id}: " + ("green; lands in train order" if key in res.landed else res.back[key]["why"][:200]))
@@ -4450,18 +4433,18 @@ def _safe(fn, *a):
     return r
 
 
-def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out) -> bool:
-    """A step a train cleared lands wherever its lane's cursor stands (2026-12-11: four stayed `done` once the cursor had moved past,
-    and held later steps in train_waits). The cursor is put on it for one tick_lane pass, then back where it was. The pass gets its own empty
-    handles and chains, and keeps the lane's session record (feed, session_steps, sent_misses): they belong to the step the cursor really stands on."""
+def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: bool, out, cursor_ctx: tuple | None = None) -> bool:
+    """A step a train cleared lands wherever its lane's cursor stands: one tick_lane pass with the cursor on it (own empty handles and chains, the lane's session record kept), then the cursor back."""
     busy = False
-    for key in [x["step"] for i, x in enumerate(lane["steps"]) if i != lane["cursor"] and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
+    for key in [x["step"] for i, x in enumerate(lane["steps"]) if (cursor_ctx or i != lane["cursor"]) and x["state"] == "done" and x.get("train_cleared") and x.get("head") and not x.get("part2") and not x.get("left")]:  # a split or left-over step inserts steps at the cursor: it waits for it
         cur = next((x for x in load() if x["id"] == lane["id"]), None)
         names = [x["step"] for x in cur["steps"]] if cur else []
         if key not in names or (cur["steps"][names.index(key)]["state"], bool(cur["steps"][names.index(key)].get("train_cleared"))) != ("done", True):
             continue
-        old = cur["cursor"]
-        mine = {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
+        if cur["cursor"] == names.index(key):  # #8279: the cursor's own step lands as tick_lane always lands it (session, moves-on, verify-all), once its train's earlier steps have
+            busy = (not train_waits(cur, cur["steps"][cur["cursor"]]) and tick_lane(cur, procs, cursor_ctx[0], workers_n, push, out, cursor_ctx[1])) or busy
+            continue
+        old, mine = cur["cursor"], {k: cur[k] for k in ("feed", "session_steps", "sent_misses") if k in cur}
         cur["cursor"] = names.index(key)
         snapshot(cur)
         try:
@@ -4470,8 +4453,7 @@ def _land_cleared_off_cursor(lane: dict, procs: Procs, workers_n: int, push: boo
             back = next(x for x in load() if x["id"] == lane["id"])
             snapshot(back)
             back.pop("sent_misses", None)
-            back.update(mine)
-            back["cursor"] = old
+            back.update(mine, cursor=old)
             store(back)
     return busy
 
@@ -4510,8 +4492,7 @@ TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the late
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     journal.STATE.mkdir(parents=True, exist_ok=True)
-    t0 = time.monotonic()
-    stacks = journal.STATE / "tick-stack.txt"
+    t0, stacks = time.monotonic(), journal.STATE / "tick-stack.txt"
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
         try:
@@ -4524,17 +4505,16 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
 
 
 def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
-    workers_n = WRITERS[0] or workers_n  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick
-    workers_n = min(workers_n, LANES_CAP[0]) if LANES_CAP[0] else workers_n  # local.loop.from-roadmap: the phase's lane count
+    workers_n = min(WRITERS[0] or workers_n, LANES_CAP[0] or float("inf"))  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick; local.loop.from-roadmap: the phase's lane count
     busy = False
-    DISK_HELD.clear()
-    PARKED.clear()
+    DISK_HELD.clear(), PARKED.clear()
     _mark("sweeps")
     _safe(tip_tick, procs)
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
-    _safe(requeue_stranded_trains)
+    _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607
+    early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
     for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
@@ -4559,6 +4539,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
                 continue
             journal.append("loop", state="lane-error", lane=lane["id"], detail=traceback.format_exc()[-1500:])
             out(f"{lane['id']}: lane error (journal row lane-error); the loop goes on")
+    busy = lane_priority.land_cleared_passes(load, lambda: lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up), lambda lane: _safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, (handles, chains))) or busy  # #8279: land only, never manage or tick_lane again
     _mark("alerts")
     _safe(idle_alert, chains)
     _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))
@@ -4568,7 +4549,8 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(held_alert)
     _safe(disk_floor_alerts, procs)
     _mark("train")
-    _safe(train_when_due, procs, chains)
+    if early is None and "train_when_due" not in HELPER_FAILS:  # #8557: and after it, unless the early call started a train or raised (one row a tick)
+        _safe(train_when_due, procs, chains)
     _safe(daily_when_due, procs, chains)
     _safe(nightly_when_due, procs, chains)
     _mark("watchdog")
@@ -4699,8 +4681,8 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         hosts: dict = {}
         for name in check_tool._runners(cfg):
             hosts.setdefault(name.partition(":")[0], []).append(name)
-        for names in hosts.values():
-            row = probe(names[0])  # the host's row
+        for host, names in ((h, n) for h, n in hosts.items() if not check_tool._host_marked(h)):  # #8489: a timed-out host, once per window
+            row = runner_prep.note_host(host, probe(names[0]))  # the host's row
             if DISK_FLOOR_GB[0] and row.get("free_gb") is not None and row["free_gb"] < DISK_FLOOR_GB[0]:  # local.check.gate-run-sweep
                 try:
                     check_tool.sweep_gate_runs(names[0], cfg.run_keep_h)
@@ -4787,7 +4769,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     steps = [s["state"] for x in load() for s in x["steps"]]
     waiting, pile = sum(1 for t in steps if t in CHECK_WAITING), sum(1 for t in steps if t in LAND_WAITING)
     per_core = os.getloadavg()[0] / (os.cpu_count() or 1) if per_core is None else per_core
-    spent = watcher.spent_today(journal.read_cached(), time.strftime("%Y-%m-%d")) if spent is None else spent
+    spent = watcher.spent_today(journal.cost_rows(), time.strftime("%Y-%m-%d")) if spent is None else spent
     if swap_mb is None:
         swap_mb = budget.swap_mb()
         if swap_mb is None and not SWAP_UNREAD[0]:  # one row a spell; the writers never go up while it lasts
@@ -4797,7 +4779,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     tight = "" if swap_mb is None else budget.swap_tight(swap_mb, pressure)
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
-    pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',)), TRAIN_SIZE[0] or TRAIN[0].max_steps)
+    pace = landing_rate(journal.read_cached(markers=(b'"event": "train"',), cap=journal.KEY_CAP), TRAIN_SIZE[0] or TRAIN[0].max_steps)
     pile_h = pile / pace if pace else None
     held = bool(pace) and now - PACE_LAST[0] < PACE_HOLD_S  # the pile and room rules wait; the checks, load and swap downs never do
     new, reason = cur, ""
@@ -4853,7 +4835,7 @@ def from_roadmap(root, cfg: dict, now: float | None = None, open_counts=None) ->
             p = roadmap.current(d, counts.get)
             PHASE.update(at=now, id=p["id"] if p else "", lanes=int(p.get("lanes") or 0) if p else 0,
                          lane_ids=tuple(p.get("lane_ids") or ()) if p else (), milestones=tuple(p.get("milestones") or ()) if p else (),
-                         rotate=tuple(d.get("rotate") or ()), why="")
+                         rotate=tuple(cfg.get("rotate") or d.get("rotate") or ()), why="")  # [loop].rotate in harness.toml
             if PHASE["id"] != was:  # one row a change of phase
                 journal.append("loop", state="phase", phase=PHASE["id"], lanes=PHASE["lanes"], lane_ids=list(PHASE["lane_ids"]))
         except roadmap.Missing as e:
@@ -4879,7 +4861,7 @@ def _has_work(lane: dict | None) -> bool:
 
 
 def rotation(order: tuple, lanes: list[dict]) -> str:
-    """Owner 2026-11-28: one slot of the phase rotates through `roadmap.yaml`'s `rotate:` lanes (KG, canvas-organize, read-any-hand), so
+    """Owner 2026-11-28: one slot of the phase rotates through the plan's `rotate:` lanes (KG, canvas-organize, read-any-hand), so
     none is forgotten. A lane keeps the slot until it lands a step, runs out of steps, or blocks; then the next one with work takes it.
     The turn is kept in `<state>/rotation.json`; '' when none has work."""
     if not order:
@@ -4963,7 +4945,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     ROUNDS = int(cfg.get("rounds", ROUNDS))
     MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
-    BLOCKED_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0]))
+    BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))
@@ -5120,12 +5102,12 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         retry_rules_blocked(out)
         if getattr(procs, "root", ""):  # presubmit judges with the live loop's checkout, whoever runs `builder done`
             (journal.STATE / "live-root").write_text(str(Path(procs.root).resolve()) + "\n")
-    if heartbeat and TRAIN[0].infra_is_not_red and threading.current_thread() is threading.main_thread():
-        def stop_loop(_sig, _frame):  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
-            train.INTERRUPT.set()
-            for t in (TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")):
-                if t is not None and t.is_alive():
-                    t.join(20)
+    if heartbeat and threading.current_thread() is threading.main_thread():  # #8562: the stop is the loop's, whatever [train] says
+        def stop_loop(_sig, _frame):  # local.loop.stop-starts-nothing: nothing new starts; the work in flight ends, at most 600 s
+            train.INTERRUPT.set()  # the running train ends `interrupted` at its next rung (its steps wait, the size memory is untouched)
+            def trains():  # read afresh: a train may end while we wait
+                return TRAIN_THREAD[0], SECOND.get("thread"), HOSTED.get("thread")
+            loop_stop.wait(trains, chains)  # writes the `stopping` row, then waits at most 600 s for what is in flight
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_loop)
     tick_at = 0.0
@@ -5146,7 +5128,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 out(m)
         for x in filter(_ours, load()):  # dev-workflows.run.loop-external-intake: an external lane past its thresholds is taken as if done ran
             cur = x["steps"][x["cursor"]]["state"] if x["cursor"] < len(x["steps"]) else "landed"
-            if x.get("kind") == "external" and not x.get("hold") and cur in ("queued", "landed") and (sha := procs.intake(x)):
+            if x.get("kind") == "external" and not x.get("hold") and cur in ("queued", "landed") and (sha := procs.intake(x)) and sha not in {x.get("set_aside"), *(st.get("head") for st in x["steps"] if st["state"] == "parked")}:  # #8564: never a set-aside head
                 why = done(x["id"], sha)
                 out(f"{x['id']}: intake at {sha[:9]}" + (f" refused: {why}" if why else ""))
         seen = journal.path().stat().st_size if journal.path().exists() else 0
@@ -5315,13 +5297,13 @@ CAP_PARK = re.compile(r"park: today's spend ([\d.]+) USD reached the cap ([\d.]+
 
 
 def day_cap_park_cleared(rows: list[dict], lane_id: str, day_usd: float, today: str = "") -> bool:
-    """The lane's last park was the day cap, and it no longer holds: another day, or today's cost rows are under the cap now."""
+    """The lane's last park no longer holds: its `resume_at` (#8259: a day or week cap reset, an hour after a quota refusal) has come, or it was the day cap and it is another day or today's cost rows are under the cap now."""
     from fichero_builder import watcher
     today = today or time.strftime("%Y-%m-%d")
     last = next((r for r in reversed(rows) if r.get("event") == "watch" and r.get("task") == lane_id and str(r.get("what", "")).startswith("park")), None)
-    if last is None or not CAP_PARK.match(str(last.get("what", ""))):
-        return False  # a provider refusal, a generation cap, a week cap: still a person's call
-    return not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd
+    if last is None or not (cap := CAP_PARK.match(str(last.get("what", "")))) and not last.get("resume_at"):
+        return False  # a provider error, a generation cap, a handoff loop: no resume time, still a person's call
+    return time.time() >= float(last.get("resume_at") or "inf") or bool(cap) and (not str(last.get("ts", "")).startswith(today) or watcher.spent_today(rows, today) < day_usd)
 
 
 FOLLOW_MIN_S = 1800.0  # [loop].follow_min_s
@@ -6096,7 +6078,7 @@ def real_procs(root) -> Procs:
         else:
             lane.pop("host"), lane.pop("remote_user", None)
         cmd = work.run_cmd(a, model, "--feed", feed, "--seq", lane["seq"], "--rules", feed / "rules.json",
-                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi)
+                           *(("--role", role) if role else ()), *(("--host", host) if host else ()), *pi, *(("--resume", step["claude_session"]) if step.get("claude_session") and kind[0] == "claude" and not host else ()))  # #8491
         return spawn(j, lane, cmd)
 
     def spawn(j, lane, cmd):
@@ -6136,6 +6118,8 @@ def real_procs(root) -> Procs:
         pin = Path(lane.get("session_pin") or "").name.removeprefix("pinned-")
         if not pin:
             return ""
+        if not Path(lane["session_pin"]).is_dir():  # #8488: its hooks point at a copy that is gone (Bash is blocked): a fresh session on the current pin
+            return f"the session's pinned copy {lane['session_pin']} is gone"
         tip = land_tool.resolve_branch(repo, branch)
         r = work._git(repo, "diff", "--quiet", pin, tip, "--", "fichero-builder/")
         return f"the builder code moved: the session runs pinned-{pin}, the land branch is at {tip[:9]}" if r.returncode == 1 else ""
@@ -6348,7 +6332,7 @@ def real_procs(root) -> Procs:
         deadline = time.time() + TRAIN[0].max_run_min * 60
         merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
                                                     infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
-                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=_train_guard_data(spec, str(repo)))
+                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo)))
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
@@ -6403,12 +6387,12 @@ def real_procs(root) -> Procs:
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
                  on_branch=lambda lane, head: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch, head) == 0,
-                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
+                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
                  silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load())),
-                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
+                 landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, merge_check=lambda tid, heads, spec: area_trains.real_merge_check(root, repo, branch, tid, heads, spec, TRAIN[0].max_run_min), hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",
                  workroot=str(rules.get("jail", {}).get("workroot", "")), blob=blob, root=str(root), jail_gh=bool(rules.get("jail", {}).get("gh")),
@@ -6632,7 +6616,7 @@ def next_in_order(root, taken: set, gh: str = "gh") -> tuple | None:
             journal.append("queue", lane=lane, step="-", state="question", detail=q[-300:])
         if planned["questions"]:  # the owner places them: ONE alert for the milestone listing every question (not 25)
             what = f"{lane}: {len(planned['questions'])} question(s) to place: " + "; ".join(planned["questions"])
-            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.rows()):
+            if not any(r.get("event") == "alert" and r.get("lane") == lane and r.get("step") == "plan" and r.get("what") == what[:300] for r in journal.alert_rows()):
                 alert(lane, "plan", what, str(spec_path), ["park"])
         if not planned["clusters"]:
             _SKIPPED.add(lane)
