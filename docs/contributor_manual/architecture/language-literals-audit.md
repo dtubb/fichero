@@ -53,6 +53,14 @@ Ranked by user impact (a wrong or empty knowledge graph for a non-English or non
 | `loaders/iiif_loader.py` lang-branch x1 (239) | English | Prefers `en` among IIIF labels | the manifest's own language is not preferred | profile: the project's languages first |
 | `catalogue_sheet.py` lang-branch x1 (360) | English, Spanish | Writes two label rows, `en` and `es` | a sheet in another language gets no labels | profile: the project's languages |
 
+The guard scans all of `fichero-server/src/fichero_server`, wider than the folders the brief lists (knowledge, workflows, recipes and
+so on), on purpose: the audit found sites in `api`, `importers`, `llm`, `loaders` and `db`, and a literal added there is as much
+a hardcoded language as one in `knowledge`.
+
+The app's Swift was searched for the same literals and none outside localisation was found (language-code comparisons,
+`source_is_english`, Spanish record keys, month and weekday lists); Swift is audited here but not guarded, because the guard reads
+Python only. Extending it to Swift is the first item of the later pass below.
+
 Not counted by the guard (a later pass, ranked after the above): word lists in prompt text, Swift sources, and regexes over words
 inside functions. The guard's four detectors catch module-level lists, language-code comparisons, Spanish record keys and
 `*_en` fields; widen them in the step that removes the last site of a kind.
