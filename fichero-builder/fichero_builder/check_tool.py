@@ -4359,7 +4359,7 @@ def _swift_canary_record(host: str, out: dict) -> dict:
         _rung_alert(f"swift-canary-{time.strftime('%Y-%m-%d')}-{host.partition(':')[0]}", f"the Swift canary says {host} is unfit: {out['why']}")
     elif out["fit"] and host.partition(":")[0] not in swift_benched() and not swift_held_lately():  # a canary runs where the route lets no
         # Swift run go (2026-12-06 08:21-12:47: fit, a train, held, down), so a held spell keeps the fact
-        swift_down_ran(False, host)  # a case ran there: the down fact ends (it counts toward no green and is no Swift rung)
+        swift_down_ran(True, host)  # #8634: a case ran there: Swift is up, and a canary pass is a green toward SWIFT_UP_GREENS (trains do not run Swift while it is down)
     return out
 
 
