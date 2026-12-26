@@ -189,7 +189,7 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   step. Today "asked by page" is every line's picture in one request (`evaluation.requests_for`), which such a model
   was not made for. Measured (the table above): a 0.9B page reader reads Fraktur print at 4.6% for the whole page,
   in order, where the line reader's page comes out 26% wrong; on a hand it reads 28 to 99%, so it is a print reader.
-- `readers.kinds.prompt-names-the-material` — **[BUILT]** (#5533 → #6826) the instruction to a vision model says what the
+- `readers.kinds.prompt-names-the-material` — **[PARTIAL]** (#5533 → #6826) the instruction to a vision model says what the
   page is from the project's answers (print, typescript or a hand; the script; the direction). Built: the line and re-ask
   prompts say "printed page", "typewritten page" or "handwritten page" from the project's saved material, "page" when it
   ticked several, and "handwritten page" when it saved none (`reading_prompt.page_words`, `page_source.page_reading_source`;
