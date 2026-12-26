@@ -32365,6 +32365,122 @@
         }
       }
     },
+    "/api/kg/clear/preview": {
+      "get": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "Clear Preview",
+        "description": "What a `kg.clear` with this scope would remove. Read-only.",
+        "operationId": "clear_preview_api_kg_clear_preview_get",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "Folder Id"
+            }
+          },
+          {
+            "name": "include_edits",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Edits"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Clear Preview Api Kg Clear Preview Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kg/clear": {
+      "post": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "Clear Graph",
+        "description": "Clear the stored graph (or one folder's tree) in one audited, undoable action; `audit_id` undoes it.",
+        "operationId": "clear_graph_api_kg_clear_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KgClearRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Clear Graph Api Kg Clear Post"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/entities/bulk": {
       "post": {
         "tags": [
@@ -70350,12 +70466,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70373,6 +70491,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -91663,6 +91782,23 @@
         ],
         "title": "KeywordCloudListResponse",
         "description": "Envelope for the keyword cloud list."
+      },
+      "KgClearRequest": {
+        "properties": {
+          "include_edits": {
+            "type": "boolean",
+            "title": "Include Edits",
+            "default": false
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KgClearRequest"
       },
       "KgComment": {
         "properties": {
