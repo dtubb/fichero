@@ -11,6 +11,7 @@
 //
 
 @testable import Fichero
+import FicheroAPIClient
 import Foundation
 import Testing
 
@@ -287,5 +288,20 @@ struct LaunchSecretHandoverTests {
         #expect(process.standardInput is Pipe)
         #expect(process.environment?.values.contains(secret) == false)
         #expect(process.arguments?.contains(secret) == false)
+    }
+}
+
+/// Local socket mode with sharing off serves no TLS, so the app prepares none and spawns no TLS-preparation
+/// process (#8258). Sharing on, or a TCP transport, still prepares it.
+@Suite("TLS preparation is skipped in local socket mode (#8258)")
+@MainActor
+struct SkipsTLSPreparationTests {
+    @Test("socket transport with sharing off skips; sharing on or TCP does not")
+    func decision() {
+        let uds = TransportMode.uds(path: "/tmp/fichero.sock")
+        let https = TransportMode.https
+        #expect(EmbeddedBackendService.skipsTLSPreparation(hostingEnabled: false, transport: uds))
+        #expect(!EmbeddedBackendService.skipsTLSPreparation(hostingEnabled: true, transport: uds))
+        #expect(!EmbeddedBackendService.skipsTLSPreparation(hostingEnabled: false, transport: https))
     }
 }

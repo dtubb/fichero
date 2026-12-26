@@ -37,7 +37,7 @@ from fichero_server.core.single_flight import single_flight
 import logging
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Any, Callable, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Sequence
 
 import duckdb
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
@@ -2366,9 +2366,9 @@ def _read_dependency_versions() -> dict[str, str]:
         # rest of `_static_dependency_versions()`), not runtime-provisioned
         # — kept in this try/except only because status() still does an
         # import-check, which can legitimately fail on a broken build.
-        from fichero_server.llm.kraken_runtime import runtime_status
+        from fichero_server.llm.kraken_runtime import is_installed
 
-        kraken_version = runtime_status().get("kraken_version")
+        kraken_version = package_version("kraken") if is_installed() else None  # metadata only: runtime_status() imports scipy (#8258)
         if kraken_version:
             deps["kraken"] = str(kraken_version)
     except Exception as exc:  # noqa: BLE001 -- same reasoning as the mlx branch above
@@ -2643,10 +2643,10 @@ def _reset_dependency_report() -> None:
 
 
 def _sharing_health():
-    from fichero_server.db.app import get_app_db  # lazy: app-import budget (#3950)
-    from fichero_server.security.sharing_report import sharing_report
+    """The sharing block from the last background reading: health never opens the app database or runs Tailscale (#8258)."""
+    from fichero_server.security.sharing_report import health_block
 
-    return sharing_report(get_app_db())
+    return health_block()
 
 
 def _with_server_proof(response: HealthResponse, nonce: str | None) -> HealthResponse:
@@ -2768,7 +2768,6 @@ def get_knowledge_row_counts(db: Database = Depends(get_library_database)):
 # Importing the nested module directly keeps exactly one entry per route.
 from fichero_server.api.routes import training as training_routes  # noqa: E402
 from fichero_server.api.routes import check as check_routes  # noqa: E402
-from fichero_server.api.routes import workers as workers_routes  # noqa: E402
 from fichero_server.api.routes import find_documents as find_documents_routes  # noqa: E402
 from fichero_server.api.routes import evaluation as evaluation_routes  # noqa: E402
 from fichero_server.api.routes import reading_at_scale as reading_at_scale_routes  # noqa: E402
@@ -2778,36 +2777,13 @@ from fichero_server.api.routes import (  # noqa: E402
     ingest,
     library,
     search,
-    workflow_execution,
-)
-from fichero_server.api.routes.kg import (  # noqa: E402
-    claim_search as kg_claim_search,
-    comments as kg_comments,
-    entity_curation as kg_entity_curation,
-    graph as kg_graph,
-    predictions as kg_predictions,
-    pykeen as kg_pykeen,
-    rebuild as kg_rebuild,
-    render as kg_render,
-    search as kg_search,
-    claim_analysis as kg_claim_analysis,
-    curation_rules as kg_curation_rules,
-    inclusion as kg_inclusion,
-    nlp_draft_purge as kg_nlp_draft_purge,
-    review as kg_review,
-    review_precision as kg_review_precision,
-    sparql as kg_sparql,
-    triangulation as kg_triangulation,
 )
 from fichero_server.api.routes.ai import (  # noqa: E402
     cloud_caps,
     hpc,
     local_inference,
     local_models,
-    model_comparison,
-    models,
     multilingual,
-    providers,
 )
 from fichero_server.api.routes.auth import (  # noqa: E402
     accounts as auth_accounts,
@@ -2822,11 +2798,7 @@ from fichero_server.api.routes.citation import (  # noqa: E402
     rendering as citation_rendering,
     usages as citation_usages,
 )
-from fichero_server.api.routes.claim import (  # noqa: E402
-    claims,
-    curation as claim_curation,
-    links as claim_links,
-)
+from fichero_server.api.routes.claim import links as claim_links  # noqa: E402
 from fichero_server.api.routes.document import (  # noqa: E402
     annotations,
     artifacts,
@@ -2865,15 +2837,8 @@ from fichero_server.api.routes.entity import (  # noqa: E402
     entities,
     inspector as entity_inspector, taxonomy as entity_taxonomy_routes,
 )
-from fichero_server.api.routes.ingest import (  # noqa: E402
-    export,
-    iiif,
-    image_editing,
-)
-from fichero_server.api.routes.interpretation import (  # noqa: E402
-    canvas,
-    hermeneutics,
-)
+from fichero_server.api.routes.ingest import export, image_editing  # noqa: E402
+from fichero_server.api.routes.interpretation import canvas  # noqa: E402
 from fichero_server.api.routes.library import (  # noqa: E402
     entity_types as library_entity_types,
     items as library_items,
@@ -2881,24 +2846,15 @@ from fichero_server.api.routes.library import (  # noqa: E402
     registry as library_registry,
     sync as library_sync,
 )
-from fichero_server.api.routes.mcp import (  # noqa: E402
-    integrations,
-    servers as mcp_servers,
-    tools as mcp_tools,
-)
-from fichero_server.api.routes.research import agents as research_agents  # noqa: E402
 from fichero_server.api.routes.search import (  # noqa: E402
     explain as search_explain,
 )
 from fichero_server.api.routes.system import (  # noqa: E402
     actions,
     actions_registry,
-    activity,
-    activity_history,
     agent_memory,
     bookmarks,
     changes,
-    chat,
     conversion,
     fonts,
     locations,
@@ -2914,18 +2870,59 @@ from fichero_server.api.routes.system import (  # noqa: E402
     views,
 )
 from fichero_server.api.routes.workflow import (  # noqa: E402
-    batch,
-    chains,
     orchestration,
-    schedules,
     tasks,
-    triggers,
-    workflows,
 )
 
 _api_stamp("route imports complete")
 
 RouteSpec = tuple[object, str, list[str]]
+
+from fichero_server.api.lazy_routes import LazyRouter as _LazyRouter, hidden_route_modules  # noqa: E402
+
+# The tier-hidden route groups (a prefix in ROUTE_PREFIX_TIERS). `TYPE_CHECKING` carries the real import for readers and
+# for scripts/check_duplicate_paths.py, which maps a route name to its file from it; at run time the name is a stand-in.
+if TYPE_CHECKING:
+    from fichero_server.api.routes.system import activity
+    from fichero_server.api.routes.system import activity_history
+    from fichero_server.api.routes.workflow import batch
+    from fichero_server.api.routes.workflow import chains
+    from fichero_server.api.routes.system import chat
+    from fichero_server.api.routes.claim import curation as claim_curation
+    from fichero_server.api.routes.claim import claims
+    from fichero_server.api.routes.interpretation import hermeneutics
+    from fichero_server.api.routes.ingest import iiif
+    from fichero_server.api.routes.mcp import integrations
+    from fichero_server.api.routes.kg import claim_analysis as kg_claim_analysis
+    from fichero_server.api.routes.kg import claim_search as kg_claim_search
+    from fichero_server.api.routes.kg import comments as kg_comments
+    from fichero_server.api.routes.kg import curation_rules as kg_curation_rules
+    from fichero_server.api.routes.kg import entity_curation as kg_entity_curation
+    from fichero_server.api.routes.kg import graph as kg_graph
+    from fichero_server.api.routes.kg import inclusion as kg_inclusion
+    from fichero_server.api.routes.kg import nlp_draft_purge as kg_nlp_draft_purge
+    from fichero_server.api.routes.kg import predictions as kg_predictions
+    from fichero_server.api.routes.kg import pykeen as kg_pykeen
+    from fichero_server.api.routes.kg import rebuild as kg_rebuild
+    from fichero_server.api.routes.kg import render as kg_render
+    from fichero_server.api.routes.kg import review as kg_review
+    from fichero_server.api.routes.kg import review_precision as kg_review_precision
+    from fichero_server.api.routes.kg import search as kg_search
+    from fichero_server.api.routes.kg import sparql as kg_sparql
+    from fichero_server.api.routes.kg import triangulation as kg_triangulation
+    from fichero_server.api.routes.mcp import servers as mcp_servers
+    from fichero_server.api.routes.mcp import tools as mcp_tools
+    from fichero_server.api.routes.ai import model_comparison
+    from fichero_server.api.routes.ai import models
+    from fichero_server.api.routes.ai import providers
+    from fichero_server.api.routes.research import agents as research_agents
+    from fichero_server.api.routes.workflow import schedules
+    from fichero_server.api.routes.workflow import triggers
+    from fichero_server.api.routes import workers as workers_routes
+    from fichero_server.api.routes import workflow_execution
+    from fichero_server.api.routes.workflow import workflows
+else:
+    globals().update(hidden_route_modules())
 
 _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (activity.router, "/api", ["activity"]),
@@ -3189,6 +3186,8 @@ _CUMULATIVE_ROUTE_PREFIX_SET = {
 def _route_spec_public_prefix(route_spec: RouteSpec) -> str:
     """Resolve the public URL prefix a RouteSpec exposes."""
     router, include_prefix, _ = route_spec
+    if isinstance(router, _LazyRouter):
+        return router.public_prefix
     router_prefix = getattr(router, "prefix", "") or ""
     exposed_prefix = f"{include_prefix}{router_prefix}" if router_prefix else include_prefix
     for public_prefix in sorted(ROUTE_PREFIX_TIERS, key=len, reverse=True):
@@ -3235,7 +3234,7 @@ def get_route_specs_for_tier(feature_tier: str) -> Sequence[RouteSpec]:
     """Return routers enabled for the given feature tier."""
     normalized_tier = feature_tier if feature_tier in _VALID_FEATURE_TIERS else "release"
     return [
-        route_spec
+        (route_spec[0].resolve() if isinstance(route_spec[0], _LazyRouter) else route_spec[0], *route_spec[1:])
         for route_spec in _CORE_ROUTE_SPECS
         if _route_spec_enabled_for_tier(route_spec, normalized_tier)
     ]

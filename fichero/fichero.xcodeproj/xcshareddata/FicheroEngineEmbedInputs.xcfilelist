@@ -40,6 +40,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/client_presence.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/contract_identity_generated.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/errors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/feature_tiers_generated.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/lazy_routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/library_header.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/main.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/__init__.py

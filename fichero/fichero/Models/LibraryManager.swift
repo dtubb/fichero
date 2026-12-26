@@ -62,6 +62,10 @@ class LibraryManager {
     /// Saved library paths whose volume had not answered when restore went on without them (#7105). They stay in the
     /// saved list, and each opens (or is reported missing) when its answer arrives.
     var unansweredSavedLibraryPaths: [String] = []
+    /// Set by `FicheroApp.init` once it has restored the saved libraries: the ready transition then does not restore a
+    /// second time (a path that answered late opens itself, `savedLibraryAnsweredLate`). Unset on a host with no launch
+    /// restore (iOS), where the ready transition is the one restore (#8258).
+    var savedLibrariesRestoredAtLaunch = false
     /// Each project's load state: the one place it is held. Only open, load, grant and removal move it
     /// (`engine.library-load-state-is-one-machine`). A project with no entry is `.notLoaded`.
     var libraryLoadStates: [UUID: LibraryLoadState] = [:]
