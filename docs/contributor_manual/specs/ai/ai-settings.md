@@ -711,7 +711,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
 
 - `keys.per-call-key-resolution` — **[OK]** a workflow already in progress must pick up a
   key change without a process restart. `llm.get_api_key(provider)`
-  (`fichero-server/src/fichero_server/llm/__init__.py:1222-1246`) resolves per call through a
+  (`fichero-server/src/fichero_server/llm/__init__.py:1311-1336`) resolves per call through a
   process-level cache that both the Keychain write path (`keychain.py`'s
   `_invalidate_llm_api_key_cache`) and the app-supplied path
   (`provider_keys.py`'s `_invalidate_llm_cache`) bust on every write/supply/forget. Pinned:
