@@ -435,7 +435,30 @@ def nightly(ref: str, tsv: str) -> dict:
         counts[r.cls] = counts.get(r.cls, 0) + 1
     acted: list[dict] = []  # #8622: each close and each comment, for the one journal row the queue writes
     applied = apply_rows([r for r in rows if r.cls in ("CLOSE-A", "CLOSE-B", "KEEP")], milestones=False, keep_comments=True, partly_only=True, ref=ref, acted=acted, labels=labels)
-    return {"ref": ref, "open": len(issues), **counts, **applied, "actions": acted}
+    return {"ref": ref, "open": len(issues), **counts, **applied, "actions": acted, "sampled": sample_closes(ref)}
+
+
+def sample_closes(ref: str, cwd=None, now: float | None = None, k: int = 5) -> list[dict]:
+    """plan.close.sample-check (#8622): up to `k` random closes of the last day (`issue-close` rows) re-checked by script: the sha is
+    on `ref` and every test file the close named exists there. A failed one is reopened with one comment and an `issue-close` row
+    `reopen`. [{issue, sha, ok, why}]."""
+    import random
+    import time
+    from fichero_builder import journal
+    cut = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime((now or time.time()) - 86400))
+    rows = [r for r in journal.read_cached(markers=(b'"event": "issue-close"',)) if r.get("event") == "issue-close" and r.get("action") == "close" and r.get("ts", "") >= cut]
+    out = []
+
+    def git(*a) -> bool:
+        return subprocess.run(["git", "-C", str(cwd or "."), *a], capture_output=True, text=True).returncode == 0
+    for r in random.sample(rows, min(k, len(rows))):
+        why = ("its commit is not on " + ref) if not git("merge-base", "--is-ancestor", r["sha"], ref) else \
+              "; ".join(f"its test {t} is not on {ref}" for t in r.get("tests") or [] if not git("cat-file", "-e", f"{ref}:{t}"))
+        out.append({"issue": r["issue"], "sha": r["sha"], "ok": not why, "why": why})
+        if why:
+            subprocess.run([GH, "issue", "reopen", str(r["issue"]), "--comment", f"Reopened by the nightly sample of closes: {why} (closed at {r['sha'][:9]})."], capture_output=True, text=True)
+            journal.append("issue-close", issue=r["issue"], action="reopen", bullets=r.get("bullets", []), sha=r["sha"], train=r.get("train", ""), why=why)
+    return out
 
 
 # ---- link audit (report only; the safe milestone moves are applied by --link-apply) -----------

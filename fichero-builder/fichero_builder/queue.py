@@ -6206,7 +6206,7 @@ def real_procs(root) -> Procs:
                            cwd=str(pkg), capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(pkg)})
         return r.returncode, (r.stdout + r.stderr)[-2000:]
 
-    env = {**os.environ, "PYTHONPATH": str(pkg)}
+    env = {**os.environ, "PYTHONPATH": str(pkg), client.state_env(): str(journal.STATE)}  # the reconcile reads this loop's journal (sample-check)
     mod = [sys.executable, "-m", "fichero_builder.issue_reconcile"]  # as a module: never the package folder first on sys.path (its queue.py shadows the stdlib one)
 
     def reconcile(lane, step, head):  # never raises: the step has landed
