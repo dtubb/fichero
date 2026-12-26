@@ -125,7 +125,7 @@ struct BakeoffSection: View {
     private func materialTestRow(_ test: MaterialTestStore, pages: [String]) -> some View {
         @Bindable var test = test
         HStack {
-            Button("Test on These Pages") { Task { await test.start(pages: pages) } }
+            Button("Test on These Pages") { Task { if await test.start(pages: pages) { await test.follow() } } }
                 .controlSize(.small)
                 .disabled(test.isStarting || pages.isEmpty)
             Text("Spend at most $").font(.caption).foregroundStyle(.secondary)
@@ -134,6 +134,7 @@ struct BakeoffSection: View {
             if test.isStarting { ProgressView().controlSize(.small) }
         }
         if let started = test.started { Text(MaterialTestStore.summary(started)).font(.caption).foregroundStyle(.secondary) }
+        if let state = test.state { Text(state == "failed" ? "The test failed: \(test.stateReason ?? "no reason given")" : "The test is \(state).").font(.caption).foregroundStyle(.secondary) }
         if let refusal = test.refusal { Text(refusal).font(.callout).foregroundStyle(.secondary) }
         if let error = test.errorMessage { Label(error, systemImage: "exclamationmark.triangle").font(.body).foregroundStyle(.orange) }
     }

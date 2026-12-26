@@ -28,4 +28,10 @@ struct MaterialTestStoreTests {
         let store = MaterialTestStore(client: FicheroClient(libraryPath: "/tmp/test-material-cap.fichero"))
         #expect(store.capUSD == MaterialTestStore.defaultCapUSD)
     }
+
+    @Test("a run is followed until it is done, failed, cancelled or cleared")
+    func finalStates() {
+        #expect(MaterialTestStore.finalStates == ["done", "failed", "cancelled", "cleared"])
+        #expect(!MaterialTestStore.finalStates.contains("running"))
+    }
 }

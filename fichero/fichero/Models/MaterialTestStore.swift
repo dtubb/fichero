@@ -78,6 +78,18 @@ final class MaterialTestStore {
         }
     }
 
+    /// States after which the run changes no more.
+    static let finalStates: Set<String> = ["done", "failed", "cancelled", "cleared"]
+
+    /// Read the run every few seconds until it ends or the task is cancelled.
+    func follow(everySeconds: Double = 3) async {
+        while !Task.isCancelled {
+            await refresh()
+            if let state, Self.finalStates.contains(state) { return }
+            try? await Task.sleep(for: .seconds(everySeconds))
+        }
+    }
+
     /// What a started run says beside the button: how many models, on how many pages, for up to how much.
     static func summary(_ started: Started) -> String {
         let models = started.candidates.count == 1 ? "1 model" : "\(started.candidates.count) models"
