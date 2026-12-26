@@ -185,7 +185,7 @@ cap of US$20 a run.
   `fichero-server/tests/unit/llm/test_reading_prompt_8408.py` (a Balinese page names Balinese script (Bali) and Old
   Javanese; a test fails if a module builds its own hint).
 
-- `reading-card.image.full-resolution-or-bands` — **[GAP]** (#8395, #8382, #8383) a page reaches the model at the
+- `reading-card.image.full-resolution-or-bands` — **[PARTIAL]** (#8395, #8382, #8383) a page reaches the model at the
   resolution its text needs, or the run says it did not. A Gemini model (provider `google`, or `openrouter` with a
   `gemini` model) is sent `media_resolution: "high"` on each image part (`llm/vision_call.image_part`); a single image
   taller than `TILE_EDGE` (2048 px) is read in bands, one call each, and the answers joined top to bottom; the answer
@@ -193,7 +193,9 @@ cap of US$20 a run.
   most 8 words to a page over 1M px to a Gemini call that took in under 1,120 tokens (the cost of one image at high) raises
   `PageUnreadError` ("saw a thumbnail, the text was too small to read") and saves no reading. Not yet: a per-card
   budget (Anthropic long-edge limits, Gemini `ultra`), and bands by line or region rather than by height. *Test:*
-  `fichero-server/tests/unit/llm/test_media_resolution_8395.py`.
+  `fichero-server/tests/unit/llm/test_media_resolution_8395.py`. Built 2026-12-26: the joined answer of a page read in
+  bands is cached under the page's key, so a second run of the same page makes no model call
+  (`test_a_page_read_in_bands_is_not_read_again_on_a_second_run`).
 
 - `reading-card.resolve.most-specific-first` — **[GAP]** (#8293) for a language and script pair the card is found in
   the order of section 2: languoid and script, languoid, the languoid's parents up to the language level, script,

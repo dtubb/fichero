@@ -105,3 +105,23 @@ def test_a_provider_that_is_not_gemini_is_not_judged_by_its_token_count(monkeypa
     config = LLMConfig(provider="openrouter", model="anthropic/claude-x", api_key="k")
     _, text = _call(monkeypatch, config, [_uri(2000, 1500)], [_answer("x", tokens_in=300, out=1)])
     assert str(text) == "x"
+
+
+def test_a_page_read_in_bands_is_not_read_again_on_a_second_run(monkeypatch):
+    config = LLMConfig(provider="openrouter", model="google/gemini-3-flash-preview", api_key="k")
+    page = [_uri(1000, vision_call.TILE_EDGE * 2 + 100)]
+    _call(monkeypatch, config, [_uri(400, 300)], [_answer("warm up")])  # installs the fakes
+    answers = [_answer("top"), _answer("middle"), _answer("bottom")]
+    calls = []
+
+    class _Model:
+        async def ainvoke(self, messages):
+            calls.append(messages[0])
+            return answers.pop(0)
+
+    monkeypatch.setattr(llm, "get_langchain_model", lambda c: _Model())
+    prompt = f"Read the tall page. ({next(_unique)})"
+    first = asyncio.run(llm.vision(page, prompt, config))
+    second = asyncio.run(llm.vision(page, prompt, config))
+    assert len(calls) == 3
+    assert str(second) == str(first) == "top\nmiddle\nbottom"
