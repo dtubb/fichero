@@ -299,7 +299,7 @@ SIGNS_FIXTURE = FIXTURES / "mufi_clm13027-38r.signs.json"
 def _stabilizer(ids: dict):
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
