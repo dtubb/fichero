@@ -172,8 +172,9 @@ For the graph find bar, the path chain and the graph List toggle.
   draws the focus and the neighbours of the chosen kinds. Tests:
   `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::theGraphDrawsOnlyTheChosenKinds.
 - `kg.render.first-focus-is-a-person` — **[OK]** (#5032, #6774) with nothing chosen, the graph
-  opens on the document's most corroborated person, else its most corroborated name of a
-  shown kind (`GraphKind.firstFocus`; corroboration count stands for "most connected").
+  opens on the document's most connected person, else its most connected name. Built:
+  `GraphKind.firstFocus` measures "most connected" by the entity's corroboration count and
+  considers names of the shown kinds.
   Tests: `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::firstFocusIsTheMostCorroboratedPersonNotTheFirstEntity.
 - `kg.render.an-object-that-is-not-a-name-stays-in-the-sentence` — **[PARTIAL]** (#5032, #6772, #6773) a
   statement whose object is a phrase ("sold a share of the mine") is still seen from the graph:
