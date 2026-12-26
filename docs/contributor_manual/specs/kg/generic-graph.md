@@ -10,6 +10,9 @@ before needs no code change: only data (a language profile, labels), or none at 
 > of happening grow from its sources and a person accepts them, that the source's own words are always kept, and that
 > nothing joins by spelling alone.
 >
+> Revised 2026-12-26 (#8479) after two reviews of the landed spec; the acceptance text of its lines changed by that
+> revision, as the manager's fix brief orders.
+>
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-22**, from the owner's direction of that day (the graph
 > works for any kind of document in any number of languages; a fixed list of 30-50 verbs is not enough; "must be
 > generic: generic documents and languages") and two independent design reviews (`manager-data/kg-generic/`), with the
