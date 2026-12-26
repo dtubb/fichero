@@ -186,3 +186,15 @@ def test_an_unknown_id_is_left_out_and_counted_not_a_404(db, client):
 
 def test_an_empty_selection_is_refused(client):
     assert client.get("/api/segments/inspect").status_code == 422
+
+
+def test_a_value_set_on_the_parent_region_is_inherited_from_parent_not_a_500(db, client):
+    """#8413: the form read `.segment_id` off a resolution that did not carry it, so a line under a region that states a fact was a 500."""
+    doc_id = _import(db, SYRIAC)
+    segments = _page(client, doc_id)
+    line = next(s for s in segments if s["kind"] == "line" and s.get("parent_segment_id"))
+    region = next(s for s in segments if s["id"] == line["parent_segment_id"])
+    assert _update(client, [{"segment_id": region["id"], "expected_version": region["version"], "direction": "ttb"}]).status_code == 200
+
+    row = _rows(_inspect(client, [line["id"]]))["direction"]
+    assert (row["state"], row["value"], row["inherited_from"]) == ("inherited", "ttb", "parent")
