@@ -1,5 +1,5 @@
-@testable import Fichero
 import CoreGraphics
+@testable import Fichero
 import FicheroCore
 import Testing
 

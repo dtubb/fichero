@@ -24,7 +24,8 @@ struct CandidateFitGreyedRowTests {
 
     private static let big = candidate(
         "mlx:hf/mlx-community/Qwen2.5-VL-7B-Instruct-8bit@main", "Qwen2.5-VL 7B (8-bit)",
-        fit: #"{"word":"won't fit","reason":"needs 11.2 GB with an 8,192-token context; this Mac has 8 GB","smaller":"Qwen2.5-VL 3B (4-bit)"}"#
+        fit: #"{"word":"won't fit","reason":"needs 11.2 GB with an 8,192-token context; this Mac has 8 GB","#
+            + #"smaller":"Qwen2.5-VL 3B (4-bit)"}"#
     )
     private static let small = candidate(
         "mlx:hf/mlx-community/Qwen2.5-VL-3B-Instruct-4bit@main", "Qwen2.5-VL 3B (4-bit)",
