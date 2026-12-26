@@ -2185,12 +2185,12 @@ def close_alerts(lane_id: str, step: str, why: str) -> list[str]:
     return ids
 
 
-def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None) -> str:
+def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], issues: list[int] | None = None, subject: list[str] = (), at: float = 0.0) -> str:
     """One `alert` row: what failed in a line, where its evidence is, what the manager may answer (dev-workflows.run.loop-alerts).
-    `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues."""
+    `issues` is for an alert with no queue step behind it (a review's owner question): `ask-owner` puts it on those issues. `subject` and `at`: what a repeating alert is about and when (`journal.told_since`)."""
     n = journal.next_alert_number()
     aid = f"{lane_id.lstrip('-') or 'harness'}-{step}-{n}"  # the console refuses an id that starts with "-": a lane named "-" made Dismiss do nothing
-    extra = {"issues": issues} if issues else {}
+    extra = ({"issues": issues} if issues else {}) | ({"subject": list(subject), "at": at} if subject else {})
     journal.append("alert", id=aid, lane=lane_id, step=step, what=(why.strip().splitlines() or [""])[0][:300], evidence=evidence, actions=actions, **extra)
     _answer_by_rule(aid, why)
     return aid
@@ -4040,7 +4040,7 @@ def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
 
 
 REDS_LANE = "base-reds-now"  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: the lane of a fix step no landing owns
-REDS_TOLD: dict = {}  # "cap" / (case, "expired") / (case, "no-lane") -> True: one alert each per process
+REDS_TOLD: dict = {}  # "cap" / (case, "no-lane") -> True: one alert each per process (reds-expired: once a day, from the journal)
 
 
 def _case_file(case: str, kind: str, repo: str) -> str:
@@ -4097,9 +4097,8 @@ def reds_tick(root, now: float | None = None) -> list[str]:
             elif REDS_TOLD.setdefault((case, "no-lane"), False) is False:
                 REDS_TOLD[(case, "no-lane")] = True
                 alert("-", "reds-fix", f"the known red {case} has no fix step: neither a lane that landed {path or 'its file'} nor the lane {REDS_LANE} is in the queue", str(journal.STATE / train.BASE_REDS), ["retry"])
-        if age >= cfg.reds_expire_h * 3600 and not REDS_TOLD.get((case, "expired")):
-            REDS_TOLD[(case, "expired")] = True
-            alert("-", "reds-expired", f"the known red {case} is over {cfg.reds_expire_h:g} h old; its fix step {v.get('fix') or '(none)'} has not landed", str(journal.STATE / train.BASE_REDS), [])
+        if age >= cfg.reds_expire_h * 3600 and (subj := f"{case}|{v.get('fix') or ''}") not in journal.told_since("reds-expired", now - journal.REPEAT_S):
+            alert("-", "reds-expired", f"the known red {case} is over {cfg.reds_expire_h:g} h old; its fix step {v.get('fix') or '(none)'} has not landed", str(journal.STATE / train.BASE_REDS), [], subject=[subj], at=now)
     if len(entries) > cfg.reds_max and not REDS_TOLD.get("cap"):
         REDS_TOLD["cap"] = True
         alert("-", "reds-cap", f"{len(entries)} known reds on the list, over [train].reds_max {cfg.reds_max}: no new flaky entry is added while over", str(journal.STATE / train.BASE_REDS), [])

@@ -112,6 +112,15 @@ def alert_rows() -> list[dict]:
     return read_cached(markers=(b'"event": "alert',), keep=lambda r: r.get("event") in ("alert", "alert-answer"))
 
 
+REPEAT_S = 24 * 3600  # local.alert.once-a-day (#8491): a repeating alert's same subject is raised at most once in this long
+
+
+def told_since(step: str, since: float) -> set[str]:
+    """local.alert.once-a-day (#8491): the subjects of the `step` alerts raised at or after `since` (each row's `at`), read from the journal so a
+    restart of the loop does not raise them again."""
+    return {x for r in alert_rows() if r.get("event") == "alert" and r.get("step") == step and float(r.get("at") or 0) >= since for x in r.get("subject") or ()}
+
+
 def next_alert_number() -> int:
     """One more than the highest number any alert id ends in: the number of the next alert. Not a count of rows, which the cap of
     `rows()` shrinks as old alerts age out, so an id is never used twice (#8550). Reads `alert_rows()`."""

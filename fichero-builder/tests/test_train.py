@@ -2141,6 +2141,29 @@ def test_an_entry_at_121_min_has_one_fix_step_and_a_second_pass_files_none(one_l
     assert any(r.get("step") == "reds-expired" for r in journal.read() if r["event"] == "alert"), "an entry over 72 h is one alert"
 
 
+def test_a_reds_expired_alert_is_raised_once_a_day_across_restarts(one_list, monkeypatch):
+    """local.alert.once-a-day (#8491): six reds-expired alerts came several times a night; REDS_TOLD lives only as long as the loop."""
+    import time as t
+
+    from fichero_builder import journal, queue
+    monkeypatch.setattr(queue, "TRAIN", [train.REDS[0]])
+    monkeypatch.setattr(queue, "REDS_TOLD", {})
+    (one_list / "base-reds.json").write_text("{}")
+    for f in ("pytest-base-reds.json", "flaky.json", "known-reds.json"):
+        (one_list / f).unlink()
+    now = t.time()
+    train.reds_add(["tests/test_q.py::test_old"], "pytest", "base-red", "b", now=now - 73 * 3600)
+    train.reds_update(lambda d: d["tests/test_q.py::test_old"].update(fix="gone/reds-fix-test-old"))
+    expired = lambda: [r for r in journal.read() if r["event"] == "alert" and r.get("step") == "reds-expired"]  # noqa: E731
+    queue.reds_tick(str(one_list), now=now)
+    assert len(expired()) == 1
+    monkeypatch.setattr(queue, "REDS_TOLD", {})  # the loop restarted
+    queue.reds_tick(str(one_list), now=now + 23 * 3600)
+    assert len(expired()) == 1, "the same case and fix step within a day: no second alert"
+    queue.reds_tick(str(one_list), now=now + 24 * 3600 + 1)
+    assert len(expired()) == 2, "a day later it is raised again"
+
+
 def test_adaptive_departure_never_falls_under_a_configured_min_steps_of_three_and_a_singleton_still_times_out():
     """train-fill (#6589): after five greens one and two ordinary steps wait, three board, a lone step boards when max_wait/2 is up."""
     cfg = train.Cfg(min_steps=3, max_steps=8, max_wait_min=15)

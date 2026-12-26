@@ -71,6 +71,30 @@ def test_a_queued_head_with_no_writer_for_over_two_hours_alerts_once_naming_the_
     assert len([r for r in journal.read() if r["event"] == "alert"]) == 1
 
 
+def test_a_starved_alert_dismissed_is_not_raised_again_for_the_same_lanes_within_a_day_after_a_restart(state, monkeypatch):
+    """local.alert.once-a-day (#8491): the starved alert came about every 30 min; a restart empties STARVED_TOLD, the journal does not."""
+    lanes = [_lane("late", ["queued"], steps_at=1000.0), _lane("holder", ["sent"])]
+    handles = {"holder": object()}
+    now = 1000.0 + 2 * 3600 + 1
+    assert _starved(handles, lanes, now) == ["late"]
+    aid = [r for r in journal.read() if r["event"] == "alert"][0]["id"]
+    journal.append("alert-answer", id=aid, action="dismiss", ok=True, detail="seen")
+    monkeypatch.setattr(lane_priority, "STARVED_TOLD", set())  # the loop restarted
+    assert _starved(handles, lanes, now + 23 * 3600) == [], "the same lane and step within a day: no second alert"
+    lanes.append(_lane("new", ["queued"], steps_at=now))
+    assert _starved(handles, lanes, now + 23 * 3600) == ["new"], "a lane that changed is named"
+    assert "late/" not in [r for r in journal.read() if r["event"] == "alert"][-1]["what"], "only the lanes that changed"
+
+
+def test_a_starved_alert_after_a_day_names_the_lanes_again(state, monkeypatch):
+    lanes = [_lane("late", ["queued"], steps_at=1000.0), _lane("holder", ["sent"])]
+    handles = {"holder": object()}
+    now = 1000.0 + 2 * 3600 + 1
+    assert _starved(handles, lanes, now) == ["late"]
+    monkeypatch.setattr(lane_priority, "STARVED_TOLD", set())
+    assert _starved(handles, lanes, now + 24 * 3600 + 1) == ["late"]
+
+
 def test_a_lane_with_a_session_is_not_starved(state):
     lanes = [_lane("w", ["queued"], steps_at=0.0)]
     assert _starved({"w": object()}, lanes, 10 * 3600) == []

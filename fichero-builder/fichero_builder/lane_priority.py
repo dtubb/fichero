@@ -1,5 +1,7 @@
 """Lane order and starvation for the lanes phase (#8315): which lanes have work, which priority lane ticks first, which queued heads wait too long."""
 
+from fichero_builder import journal
+
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
@@ -80,12 +82,15 @@ def blocked_alert_ids(lanes: list, blocked: list, alert_rows: list) -> list[str]
 
 
 def starved_alert(handles: dict, lanes: list, now: float, ours, alert, writing: tuple, evidence: str, alert_rows: list | None = None) -> list[str]:
-    """One alert naming the lanes whose queued head has had no writer for over 2 h (once each) and what holds the writer slots. The lanes named."""
-    late = [x for x in starved([x for x in lanes if ours(x)], handles, now) if x not in STARVED_TOLD]
+    """One alert naming the lanes whose queued head has had no writer for over 2 h (once each, and none a `starved` alert named in the last day:
+    local.alert.once-a-day) and what holds the writer slots. The lanes named."""
+    told = journal.told_since("starved", now - journal.REPEAT_S)
+    late = [x for x in starved([x for x in lanes if ours(x)], handles, now) if x not in STARVED_TOLD and f"{x[0]}/{x[1]}" not in told]
     if late:
         STARVED_TOLD.update(late)
         blocked = blocked_holders(lanes, handles, now)
-        alert("-", "starved", starved_text(late, holders(lanes, handles, writing), blocked, blocked_alert_ids(lanes, blocked, alert_rows or [])), evidence, ["dismiss"] if blocked else [])
+        alert("-", "starved", starved_text(late, holders(lanes, handles, writing), blocked, blocked_alert_ids(lanes, blocked, alert_rows or [])), evidence, ["dismiss"] if blocked else [],
+              subject=[f"{a}/{b}" for a, b in late], at=now)
     return [a for a, _ in late]
 
 
