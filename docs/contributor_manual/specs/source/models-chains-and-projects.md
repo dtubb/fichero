@@ -2955,6 +2955,7 @@ Projects
 - `cli.start-project-refuses-unknown-step` — **[OK]** (#8472): `fx recipes start-project --steps a,b` splits a comma list into steps and refuses an unknown step name, listing the valid names. *Test:* `fichero-cli/tests/test_cli_steps_comma_list_8472.py`.
 - `cli.start-project-says-why-skipped` — **[OK]** (#8472): `fx recipes start-project` prints each skipped step with its reason. *Test:* `fichero-cli/tests/test_cli_start_project_skip_reasons_8472.py`.
 - `cli.docs-list-prints-ids` — **[OK]** (#8472): `fx docs list` prints each document's id on its row, and the JSON output carries it. *Tests:* `fichero-cli/tests/test_cli_docs_list_ids_8472.py`.
+- `cli.allow-cloud-asks-first` — **[OK]** (#8472): `fichero recipes allow-cloud` turns cloud on for the project only after a person says yes; with no terminal and no `--yes` it changes nothing and exits 1 saying to run it again with `--yes`; `--yes` skips the question for a script, and `--no-allowed` asks nothing. *Test:* `fichero-cli/tests/test_cli_cloud_and_keys_8472.py`.
 - `source.recipe.failed-step-offered-again` — **[OK]** (#5498; built: `runner.unfinished_steps`, the plan's
   `last_run`/`last_why`; tested in `fichero-server/tests/unit/recipes/test_recipe_runs_to_spec.py`) a step the
   project's last finished run did not do (failed, partial, or not run) stays in the Start plan, even beside a layer's
