@@ -133,7 +133,7 @@ archive holds anything for those years at all.
 | Part | What it is | Who makes it |
 |---|---|---|
 | mention | a stretch of a page where a person is named or pointed at ("the said widow", "his son") | the reader and the tagger propose; a person corrects |
-| person | the mentions a person agreed are one human being, with the forms of the name as written | links accepted by a person; identical forms joined by a stated rule |
+| person | the mentions a person agreed are one human being, with the forms of the name as written | links accepted by a person; identical forms are NOT joined by a rule (withdrawn 2026-12-22, #8479, `graph.identity.spelling-never-joins` in `kg/generic-graph.md`) |
 | link | "these two mentions (or two persons) are the same", with its reasons, its maker and its state | proposed by a rule or a model, labelled; decided by a person |
 | relation | a typed tie between two persons (parent, spouse, child, witness for, owner of, and the project's own types), resting on statements | a person, or a proposal a person accepts |
 | statement | what one source says, on a stretch | as `kg/kg-entities-and-statements.md` |
@@ -312,7 +312,7 @@ person's own machine, are never sent anywhere, and are never set beside another 
   with its two ends, its maker (a named rule or a model with its version), its state, and its reasons as a list in
   which every reason is counted or read from the pages (dates that overlap, a shared co-named person, a shared
   place, the same role, the same spelling key) with the two stretches it rests on. A reason is never a sentence a
-  model wrote. *Test (to write):* test_link_proposal_reasons.py (every reason row has two stretch ids; a payload with
+  model wrote. **Narrowed 2026-12-22 (#8479) by `graph.identity.model-reasons-tied-to-stretches` in `kg/generic-graph.md`: a model may write a reason when it points at a stretch of each passage; the spelling key is one signal among several and never a reason to join alone.** *Test (to write):* test_link_proposal_reasons.py (every reason row has two stretch ids; a payload with
   free prose in a reason is refused).
 - `people.record.person-decides` — **[GAP]** (#5340, #5545 → #7003) the states of a link are proposed, accepted,
   rejected and cannot tell; only a person's action moves a link to accepted, and "cannot tell" is kept and counted.
@@ -778,8 +778,7 @@ link; every line resolves to a stretch.
 
 ## Rules set by the owner's answers
 
-- Identical name forms inside one project join by rule without asking, labelled as a rule join and undoable
-  (`people.record.person-decides`).
+- Identical name forms inside one project join only by a person's decision; **the rule join was withdrawn 2026-12-22 (#8479, `graph.identity.spelling-never-joins` in `kg/generic-graph.md`)**.
 - Living people: one setting per project, default 100 years (`people.privacy.living-date-holds-back-proposals`).
 - Biography pages use the default life-event sections and the seeded relation types; a recipe may add its own event
   kinds (`people.bio.sections-by-life-event-and-relation`).

@@ -379,9 +379,7 @@ paid model was used).
   marked unreviewed. With fewer than 50 labelled rows for a kind there is no trust line and
   everything above keep is queued.
 - `kg.confidence.what-is-never-automatic` — **[PARTIAL]** (#6280, #5416; owner rulings
-  2026-10-29) no threshold ever lets a machine: set a decision state; merge two names (only the
-  unmistakable rule of `kg.resolve.unmistakable-auto-merge` merges, and it is a rule, not a
-  score); choose an authority link; put a name into the catalogue's access points; delete a row
+  2026-10-29) no threshold ever lets a machine: set a decision state; merge two names (**no rule merges: `kg.resolve.unmistakable-auto-merge` was withdrawn 2026-12-22, #8479, by `graph.identity.spelling-never-joins` in `kg/generic-graph.md`**); choose an authority link; put a name into the catalogue's access points; delete a row
   a person made or decided. Built: the writer proposes and never merges on similarity
   (`upsert_entity` stage 1.6 and after, #5409). Not built: the refusal of a machine actor on
   claim review (#5416).

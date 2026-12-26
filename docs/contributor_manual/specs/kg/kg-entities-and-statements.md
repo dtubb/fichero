@@ -1390,9 +1390,7 @@ The five questions asked on 2026-11-30 for section L are answered (below, Ruling
   fields the canonical entities carry (`kg.attr.person-fields`, `kg.attr.place-fields`,
   `kg.attr.sheets-are-views`). How a person reviews is a first-class UX question:
   `review-names-and-statements.md`.
-- Merges are proposed, never automatic unless unmistakable: identical after accents and marked
-  abbreviations are normalised, same type, on the same pages or folder
-  (`kg.resolve.unmistakable-auto-merge`). Anything unclear, such as a gender variant of a given
+- Merges are proposed, never automatic (**the unmistakable exception was withdrawn 2026-12-22, #8479, by `graph.identity.spelling-never-joins` in `kg/generic-graph.md`**). Anything unclear, such as a gender variant of a given
   name with the same surname, is flagged for the owner (`kg.resolve.unclear-is-flagged`).
 - One review queue or lens for everything flagged (merge proposals, a type in doubt, an uncertain
   name, a date disagreement), each with its pages and excerpts and one-press accept, merge,

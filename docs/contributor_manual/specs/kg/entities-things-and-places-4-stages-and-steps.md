@@ -2,6 +2,7 @@
 
 > Milestone: entities-things-and-places
 > Spec: kg/entities-things-and-places-4-stages-and-steps.md
+> Superseded in part 2026-12-22 (#8479): the generic-graph build order in `kg/generic-graph.md` re-orders and adds steps for events, roles, type records, dates and migration; where the two disagree that order governs.
 > Manual: TBD — the same part of the manual as the index names (`kg/entities-things-and-places.md`).
 >
 > Design-led (Testing Constitution). **Status: DRAFT 2026-12-15.** This is **part 4 of 4** of the umbrella spec for
