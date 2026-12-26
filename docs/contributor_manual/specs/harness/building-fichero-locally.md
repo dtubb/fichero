@@ -3253,9 +3253,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   Question for a person, never a fallback, and no credential is copied or created. Exception (#8216): when `[review].rotation` names
   more than one role, the up-front login check is skipped, a role that fails (no login, a timeout, no verdict line) is a failed run,
   and its group passes to the next role in the rotation, never to none; a one-role rotation keeps the
-  Question; a one-role rotation other than the default `["reviewer"]` names that role as the reviewer. An `antigravity` review role runs `agy --print … --sandbox` from an argument list in one read-only copy of the checkout (no `.git`, no write bits, symlinks kept as links, made once per review by `harness_review.py`, handed to `codex.agy_review` and removed in its `drop_tree`; no module cache, test `test_agy_review_reuses_the_callers_copy_and_leaves_it_in_place`), with the four-key
+  Question; a one-role rotation other than the default `["reviewer"]` names that role as the reviewer. An `antigravity` review role runs `agy --print … --sandbox` from an argument list in one read-only copy of the checkout (no `.git`, no write bits, symlinks kept as links, made once per review and removed at its end), with the four-key
   environment allowlist, and writes one `cost` row (provider `antigravity`, plan `subscription`). Built: review roles, the rotation
-  and the Antigravity review; the rotation and Antigravity tests are in `test_codex_provider.py`. A builder role on codex runs through `cli_worker` (#8216) as
+  and the Antigravity review; the rotation and Antigravity tests are in `test_codex_provider.py`. The Antigravity copy is made once per review by `harness_review.py`, handed to `codex.agy_review` and removed in its `drop_tree`, with no module cache (`test_agy_review_reuses_the_callers_copy_and_leaves_it_in_place`, `test_a_review_in_several_groups_makes_one_copy_for_all_of_them_and_removes_it`). A builder role on codex runs through `cli_worker` (#8216) as
   `codex exec --sandbox workspace-write` in the lane's worktree, once the adapter is admitted (`cli_worker.admitted_kind`); `queue.worker_kind`
   does not refuse it. Tests:
   `fichero-builder/tests/test_codex_provider.py`.
