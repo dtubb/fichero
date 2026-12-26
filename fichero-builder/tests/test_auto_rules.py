@@ -74,3 +74,23 @@ def test_a_rebase_refusal_is_retried_once_by_the_rule_and_the_second_is_the_mana
     rows = [r for r in journal.read() if r.get("rule") == "rebase-boilerplate"]
     assert len(rows) == 1 and rows[0]["state"] == "retry", "retried once, by the rule, with a journal row"
     assert tq.steps()["1.2"]["state"] == "blocked", "the second refusal blocks as before"
+
+
+def test_ten_steps_hit_by_one_network_outage_raise_one_alert(state, monkeypatch):
+    """#8634: 24 steps failed to start in one outage and each was a person's alert."""
+    monkeypatch.setattr(queue, "_NET_OUTAGE", [0.0])
+    ids = [queue.network_outage_alert("l", f"1.{i}", "the network is down: the rebase onto origin/integration did not run: Could not resolve host") for i in range(10)]
+    assert len([i for i in ids if i]) == 1 and len([r for r in journal.read() if r["event"] == "alert"]) == 1
+
+
+def test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked(qstate):  # noqa: F811
+    import dataclasses
+
+    import test_queue_verb as tq
+    tq.lane(qstate)
+    queue._NET_OUTAGE[0] = 0.0
+    fake, said = tq.Fake(), ["the network is down: the rebase onto origin/integration did not run: Could not resolve host"] * 3
+    fake.procs = dataclasses.replace(fake.procs, rebase=lambda lane: said.pop() if said else "")  # three ticks down, then the network is back
+    assert tq.run(fake) == 0
+    assert tq.steps()["1.2"]["state"] == "landed" and not [r for r in journal.read() if r.get("rule") == "rebase-boilerplate"]
+    assert len([r for r in journal.read() if r["event"] == "alert"]) == 1, "three failed ticks, one alert"
