@@ -92,7 +92,7 @@ RUN: frozenset[str] = frozenset({
     "campaign.restore", "canvas.item.restore", "canvas.layout.restore", "citation.restore", "claim.restore",
     "claim.restore_link", "editorial.restore", "editorial.restore_many", "entity.restore", "finddocs.unaccept",
     "finddocs.unadjust", "hand.restore", "image.restore_batch", "image.restore_blank", "image.restore_proposals",
-    "image.revert_prepared", "kg.claim_rule.restore", "kg.comment.restore", "kg.entity_rule.restore",
+    "image.revert_prepared", "kg.claim_rule.restore", "kg.clear.restore", "kg.comment.restore", "kg.entity_rule.restore",
     "library-link.restore", "mention.restore", "pykeen.restore_prediction", "pykeen.restore_review",
     "reading_order.flow_restore", "reading_order.restore", "reading_order.restore_default",
     "reading_order.restore_place", "reference.restore", "research.checklist.restore", "research.note.restore",

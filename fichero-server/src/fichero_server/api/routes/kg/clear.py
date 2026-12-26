@@ -11,11 +11,15 @@ back on undo. `preview_clear` runs the same plan without writing anything, so it
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.api.auth import request_actor
+from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.api.routes.claim.claims import _descendant_doc_ids, delete_claim_impl, restore_claim_impl
 from fichero_server.db import Database
 from fichero_server.db.kg_mentions import claim_mention_rows
@@ -32,6 +36,13 @@ from fichero_server.models.knowledge import (
 
 
 class KgClearParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    include_edits: bool = False
+    folder_id: str | None = None
+
+
+class KgClearRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     include_edits: bool = False
@@ -149,3 +160,28 @@ def _action_restore_clear(db: Database, params: KgClearRestoreParams, ctx: Actio
         entity_ids=[row["id"] for row in params.entities],
     )
     return {"restored_claims": len(params.claims), "restored_entities": len(params.entities)}, spec
+
+
+router = APIRouter(prefix="/kg/clear")
+
+
+@router.get("/preview")
+def clear_preview(
+    folder_id: str | None = Query(default=None),
+    include_edits: bool = Query(default=False),
+    db: Database = Depends(get_library_database),
+) -> dict[str, int]:
+    """What a `kg.clear` with this scope would remove. Read-only."""
+    return preview_clear(db, folder_id=folder_id, include_edits=include_edits)
+
+
+@router.post("")
+def clear_graph(
+    request: KgClearRequest,
+    db: Database = Depends(get_library_database_for_write),
+    actor: str = Depends(request_actor),
+) -> dict[str, Any]:
+    """Clear the stored graph (or one folder's tree) in one audited, undoable action; `audit_id` undoes it."""
+    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
+    result = registry.invoke(db, "kg.clear", request.model_dump(mode="json"), ctx)
+    return {**result.result, "audit_id": result.audit_id}

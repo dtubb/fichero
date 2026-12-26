@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from starlette.requests import Request
 
 import fichero_server.api.routes.kg.clear  # noqa: F401  (registers kg.clear)
@@ -19,6 +20,7 @@ from fichero_server.api.routes.kg.clear import preview_clear
 from fichero_server.knowledge import entity_vectors
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.routes.system.actions_registry import undo_action
+from fichero_server.db import Database
 from fichero_server.models import ActionAudit, DocType, Document
 from fichero_server.models.knowledge import (
     ClaimCurationState,
@@ -90,6 +92,13 @@ def _mention_claims(db) -> set[str]:
 
 def _clear(db, **params):
     return registry.invoke(db, "kg.clear", params, _ctx())
+
+
+@pytest.fixture(autouse=True)
+def _no_embedder(monkeypatch):
+    """Undo re-embeds the restored entities; the tests here do not load the embedding model. A test that counts
+    the re-embeds sets its own instance-level stub, which wins over this one."""
+    monkeypatch.setattr(Database, "embed_entities", lambda self, entities, **kwargs: 0)
 
 
 def test_library_clear_removes_all_but_the_confirmed_claim(db):
