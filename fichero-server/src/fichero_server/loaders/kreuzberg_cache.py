@@ -192,7 +192,7 @@ def prepare_pdfium(logger=None) -> None:
                     logger.warning(
                         "pdfium: no bundled libpdfium.dylib and no pypdfium2 "
                         "source to place — kreuzberg PDF extraction will fail "
-                        "closed to the fitz fallback"
+                        "closed to the pypdf fallback"
                     )
                 return
         tmpdir = Path(os.environ.get("TMPDIR", "/tmp"))
@@ -239,7 +239,7 @@ import sys  # noqa: E402 — deliberate: runs after prepare_pdfium is defined
 #
 # The gate probes kreuzberg's PDF extraction ONCE, in a SUBPROCESS with a
 # hard timeout — a hang or a kill in the probe can never touch the engine.
-# When the probe fails, callers skip kreuzberg for PDFs (fitz still extracts
+# When the probe fails, callers skip kreuzberg for PDFs (pypdf still extracts
 # text layers; scans import as page images pending OCR) instead of gambling
 # the process on it.
 # ---------------------------------------------------------------------------
@@ -267,7 +267,7 @@ def kreuzberg_pdf_usable(logger=None) -> bool:
         # A sandboxed engine cannot give kreuzberg a loadable pdfium: kreuzberg always extracts its own
         # copy to $TMPDIR, which the sandbox quarantines (macOS then shows "libpdfium.dylib Not
         # Opened"), the hard link to the signed bundle copy is refused, and the probe's worker cannot
-        # start (it hung 60 s, 2026-10-10 00:10). PDFs go to fitz/pypdfium2, whose pdfium is the
+        # start (it hung 60 s, 2026-10-10 00:10). PDFs go to pypdf/pypdfium2, whose pdfium is the
         # signed one inside the bundle. No probe, so nothing ever extracts.
         _KREUZBERG_PDF_USABLE = False
         if logger:
@@ -277,11 +277,11 @@ def kreuzberg_pdf_usable(logger=None) -> bool:
     if _is_quarantined(bind):
         # The sandbox could neither hard-link the bundled pdfium here nor strip the quarantine from its copy,
         # and a quarantined pdfium wedges the bind: the probe below would hang its full 60 s on every run
-        # before the fitz split took over (seen 2026-10-10 in the Dev Embedded app). Go straight to fitz.
+        # before the pypdf split took over (seen 2026-10-10 in the Dev Embedded app). Go straight to pypdf.
         _KREUZBERG_PDF_USABLE = False
         if logger:
             logger.warning("kreuzberg PDF extraction off for this run: its pdfium copy at %s is quarantined "
-                           "(text-layer PDFs extract via fitz)", bind)
+                           "(text-layer PDFs extract via pypdf)", bind)
         return _KREUZBERG_PDF_USABLE
     try:
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as f:
@@ -296,7 +296,7 @@ def kreuzberg_pdf_usable(logger=None) -> bool:
             logger.warning(
                 "kreuzberg PDF probe failed (rc=%s) — scanned-PDF text "
                 "extraction disabled for this run; text-layer PDFs still "
-                "extract via fitz. stderr tail: %s",
+                "extract via pypdf. stderr tail: %s",
                 returncode,
                 (stderr or b"")[-300:].decode(errors="replace"),
             )
@@ -435,7 +435,7 @@ def _fork_worker(env: dict, timeout: int) -> tuple[int, bytes]:
     can never establish its sandbox — it wedges in `_libsecinit_appsandbox`
     (a >60s hang in the real container; a SIGTRAP from an unsandboxed parent),
     before Python starts. The probe then always times out → kreuzberg disabled
-    → fitz split → no searchable text. (Dev works via `python -m`; Dev Embedded
+    → pypdf split → no searchable text. (Dev works via `python -m`; Dev Embedded
     worked because its engine is COPIED unsandboxed — so #4555, validated there
     2026-08-09, never saw this; only the sandboxed DMG channel hits it.)
 
@@ -445,7 +445,7 @@ def _fork_worker(env: dict, timeout: int) -> tuple[int, bytes]:
     process isolation #4555 wants — a hung pdfium bind costs the child its life
     at `timeout`, never the engine's. Blast radius is confined: the child only
     reads a PDF and writes a temp JSON, never the DB or shared state, and any
-    child failure already degrades to the fitz split, exactly as today.
+    child failure already degrades to the pypdf split, exactly as today.
 
     UNVERIFIED IN A SEALED BUNDLE until the next DMG rebuild — the fork path is
     proven functionally in the dev venv, and the sandbox-hang avoidance is

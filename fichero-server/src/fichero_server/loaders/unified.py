@@ -3,7 +3,7 @@ Unified media loader that routes to appropriate specialized loaders.
 
 Supported loaders:
 - IIIF: URL-based IIIF manifests
-- PDF: PyMuPDF for page rendering + text extraction
+- PDF: pypdfium2 for page rendering, pypdf for text extraction
 - Image: PIL + rawpy + system tools for HEIC/JXL
 - Document: Kreuzberg for Office docs, EPUBs, plain text
 """
@@ -27,7 +27,7 @@ class UnifiedLoader:
 
     Automatically detects file type and uses the best loader:
     - Images (JPG, PNG, TIFF, HEIC, RAW, etc.) → ImageLoader
-    - PDFs → PDFLoader (PyMuPDF for images + text)
+    - PDFs → PDFLoader (pypdfium2 for images, pypdf for text)
     - Office docs (DOCX, XLSX, PPTX) → DocumentLoader (Kreuzberg)
     - EPUBs → DocumentLoader (Kreuzberg)
     - IIIF manifests → IIIFLoader

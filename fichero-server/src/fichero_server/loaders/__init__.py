@@ -7,7 +7,7 @@ Each format uses the optimal library:
 - Images (JPG, PNG, TIFF, etc.): PIL/Pillow
 - RAW images (CR2, NEF, ARW): rawpy
 - HEIC/HEIF (iPhone): heif-convert system tool
-- PDFs → Images: PyMuPDF (fast, no poppler dependency)
+- PDFs → Images: pypdfium2 (no poppler dependency)
 - PDFs → Text: Kreuzberg (when text extraction is needed)
 - Office docs (DOCX, XLSX, PPTX): Kreuzberg
 - EPUB: Kreuzberg
@@ -37,7 +37,7 @@ if TYPE_CHECKING:  # pragma: no cover - import-time typing only
 # These re-exports used to be eager, so importing ANYTHING from this package —
 # including the `kreuzberg_cache` submodule, which api.main imports at engine
 # startup purely for a cache-migration side effect — ran unified.py and its
-# image/pdf loaders, dragging PIL (and rawpy/PyMuPDF) onto the boot path. PIL is
+# image/pdf loaders, dragging PIL (and rawpy) onto the boot path. PIL is
 # only needed when media is actually loaded. Mirrors workflows/__init__ (#3950).
 # Importing a real submodule (`from fichero_server.loaders import kreuzberg_cache`)
 # still works: __getattr__ raises AttributeError for unknown names, so the

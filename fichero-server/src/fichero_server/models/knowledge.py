@@ -1850,7 +1850,7 @@ class KnowledgeClaim(BaseModel):
     component_anchors: dict[str, list[SourceAnchor]] = Field(default_factory=dict, description=(
         "Each component's anchors (`subject`, `verb`, `object`), one per line it runs over, in reading order. "
         "A component whose words are not found once inside the clause has no entry."))
-    # Was `source_bbox` (PDF pixels, unnamed); `SourceAnchor.space` states it, so PyMuPDF records `space=pixel`.
+    # Was `source_bbox` (PDF pixels, unnamed); `SourceAnchor.space` states it, so a PDF text search result records `space=pixel`.
     # --- multi-source ---
     source_type: SourceType = SourceType.document
     source_ids: list[str] = Field(default_factory=list)  # additional source doc IDs

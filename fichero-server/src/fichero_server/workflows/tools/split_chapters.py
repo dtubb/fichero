@@ -55,64 +55,29 @@ def _chapter_title_from_line(line: str) -> str | None:
     return None
 
 
-def _outline_with_pypdf(path: Path) -> list[tuple[str, int]]:
-    """Read outline rows with pypdf (bundled with the app, 2026-10-09)."""
-    from pypdf import PdfReader
-
+def _outline_rows(doc: Any) -> list[tuple[str, int]]:
+    """Outline rows ``(normalised title, 1-based page)`` from an open ``PdfFile``, every level flattened."""
     try:
-        reader = PdfReader(str(path))
-        outline = getattr(reader, "outline", None)
-        if outline is None:
-            outline = getattr(reader, "outlines", [])
+        raw = doc.outline()
     except Exception as exc:
-        logger.debug("pypdf outline read failed for %s: %s", path, exc)
+        logger.debug("PDF outline read failed for %s: %s", doc.path, exc)
         return []
-
     rows: list[tuple[str, int]] = []
-
-    def walk(items: Any) -> None:
-        for item in list(items or []):
-            if isinstance(item, list):
-                walk(item)
-                continue
-            title = _normalise_title(str(getattr(item, "title", "") or ""))
-            if not title:
-                continue
-            try:
-                page_number = int(reader.get_destination_page_number(item)) + 1
-            except Exception:
-                continue
-            if page_number > 0:
-                rows.append((title, page_number))
-
-    try:
-        walk(outline)
-    except Exception as exc:
-        logger.debug("pypdf outline flatten failed for %s: %s", path, exc)
-        return []
+    for _level, title, page in raw:
+        title = _normalise_title(title)
+        if title:
+            rows.append((title, page))
     return rows
 
 
-def _outline_top_level(path: Path) -> tuple[list[tuple[str, int]], int]:
-    """The outline's top-level rows as (title, page) and the PDF's page count."""
-    from fichero_server.media.pdf_render import PdfPages
-
-    with PdfPages(path) as pdf:
-        rows = [
-            (_normalise_title(title), page)
-            for level, title, page in pdf.outline()
-            if level == 1 and _normalise_title(title)
-        ]
-        return rows, pdf.count
-
-
 def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
+    """Each page's text through ``PdfPages.text`` (the import's reader) and its large heading through ``PdfPages.lines``."""
     from fichero_server.media.pdf_render import PdfPages
 
     pages: list[PdfPageText] = []
     with PdfPages(path) as pdf:
-        for index in range(pdf.count):
-            text = pdf.text(index)
+        for index in range(1, pdf.count + 1):
+            text = pdf.text(index - 1)
             first_lines = tuple(
                 line.strip()
                 for line in text.splitlines()[:5]
@@ -120,20 +85,22 @@ def _page_texts_from_pdf(path: Path) -> list[PdfPageText]:
             )
             pages.append(
                 PdfPageText(
-                    sequence=index + 1,
+                    sequence=index,
                     text=text,
                     first_lines=first_lines,
-                    large_heading=_large_heading(pdf.sized_runs(index)),
+                    large_heading=_large_heading_from_lines(pdf.lines(index - 1)),
                 )
             )
     return pages
 
 
-def _large_heading(runs: list[tuple[str, float, float]]) -> str | None:
-    """The largest run in the top 180 points of a page, when it is at least 1.35 times the page's mean run
-    size and 3 to 90 characters long. ``runs`` are `PdfPages.sized_runs` rows."""
-    spans = [(_normalise_title(text), size, top) for text, size, top in runs]
-    spans = [span for span in spans if span[0]]
+def _large_heading_from_lines(lines: list[tuple[str, float, float]]) -> str | None:
+    """The biggest line near the top of a page (``PdfPages.lines`` rows) when it is clearly larger than the page's
+    average."""
+    spans = [(title, size, top) for text, size, top in lines if (title := _normalise_title(text))]
+    if not spans:
+        return None
+
     top_spans = [span for span in spans if span[2] < 180]
     if not top_spans:
         return None
@@ -200,10 +167,11 @@ def _ranges_from_starts(
 def detect_chapter_ranges(pdf_path: str | Path) -> list[ChapterRange]:
     """Detect chapter ranges from outline, heading heuristics, or fallback."""
     path = Path(pdf_path)
-    outline_rows, page_count = _outline_top_level(path)
-    pypdf_rows = _outline_with_pypdf(path)
-    if pypdf_rows:
-        outline_rows = pypdf_rows
+    from fichero_server.media.pdf_text import PdfFile
+
+    with PdfFile(path) as doc:
+        page_count = doc.page_count
+        outline_rows = _outline_rows(doc)
     if outline_rows:
         ranges = _ranges_from_starts(
             [(title, page, "outline") for title, page in outline_rows],
