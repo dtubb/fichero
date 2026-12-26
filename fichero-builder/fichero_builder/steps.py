@@ -25,7 +25,7 @@ def parse(text: str) -> tuple[str, list[dict]]:
     head = text.splitlines()[:20]
     if not any("**Status: APPROVED" in line for line in head):
         raise Refused("the spec is not APPROVED (a `> **Status: APPROVED` line in its first 20 lines); a PROPOSED spec is not filed")
-    m = next((re.match(r">\s*Milestone:\s*(\S+)", line) for line in head if line.startswith(">") and "Milestone:" in line), None)
+    m = next((re.match(r">\s*Milestone:\s*(\S.*?)\s*$", line) for line in head if line.startswith(">") and "Milestone:" in line), None)
     if not m:
         raise Refused("the spec has no `> Milestone: <name>` line")
     lines = text.splitlines()

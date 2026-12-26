@@ -241,3 +241,13 @@ def test_a_failed_list_of_a_milestone_that_exists_files_nothing(tmp_path, monkey
     with pytest.raises(steps.Refused, match="nothing filed"):
         steps.run("spec.md", say=lambda s: None, text=_spec_of_n(3))
     assert not any(a[:2] in (("issue", "create"), ("issue", "edit")) for a in seen) and journal.read() == []
+
+
+def test_a_milestone_named_with_several_words_is_filed_under_its_full_name(env):
+    """plan.file.milestone-name-with-spaces (#8554): `Milestone:\\s*(\\S+)` kept the first word."""
+    env.spec.write_text(SPEC.format(status="APPROVED").replace("> Milestone: thing\n", "> Milestone: Builder: agent profiles\n"))
+    assert env() == 0
+    issues = env.db()["issues"]
+    assert {i["milestone"] for i in issues} == {"Builder: agent profiles"}
+    assert "Builder: agent profiles Step 1.1: the model" in {i["title"] for i in issues}
+
