@@ -123,3 +123,22 @@ def test_the_history_keeps_its_newest_records(tmp_path, monkeypatch):
     path.write_text("".join(f"{i}\n" for i in range(5)))
     engine_bench._trim(path)
     assert path.read_text().splitlines() == ["2", "3", "4"]
+
+
+def test_the_cold_run_is_discarded_and_each_figure_is_the_median_of_the_warm_runs(tmp_path):
+    class Alternating(FakeEngine):
+        def run(self, workload, pages):
+            out = super().run(workload, pages)
+            out["seconds"] = [600.0, 30.0, 60.0, 90.0][len(self.seen) % 4 - 1] if workload == "kraken" else 30.0
+            return out
+
+    corpus.generate(tmp_path / "corpus", 4, 40)
+    base = tmp_path / "base.json"
+    base.write_text(json.dumps({"tolerances": TOL}))
+    engine = Alternating(tmp_path / "corpus")
+    out = []
+    engine_bench.main(["--corpus", str(tmp_path / "corpus"), "--history", str(tmp_path / "h"), "--baseline", str(base)], engine=engine, out=out.append)
+    assert engine.seen.count("kraken") == 4, "1 cold + 3 warm"
+    row = json.loads(out[-1].removeprefix("PERF-RESULT "))["rows"][0]
+    assert row["pages_per_min"] == pytest.approx(4.0)  # 4 pages in the median warm run of 60 s; the 600 s cold run is not in it
+    assert "seconds_per_page|kraken|" in "".join(json.loads(base.read_text())["figures"]), "recorded from the median"
