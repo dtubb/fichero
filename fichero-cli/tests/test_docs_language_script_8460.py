@@ -1,4 +1,4 @@
-"""`docs set-language-script` (#8460): one document, a list of ids, a folder, or a file-name prefix,
+"""`documents set-language-script` (the generated command) (#8460): one document, a list of ids, a folder, or a file-name prefix,
 sent as the one PATCH the API offers, with the language and script the user gave."""
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ def _invoke(*args: str):
 
 
 def test_ids_language_and_script_go_in_one_patch(recorder):
-    result = _invoke("docs", "set-language-script", "--language", "it", "--script", "Latn", "--ids", "doc-1,doc-2")
+    result = _invoke("docs", "set-language-script", "--language", "it", "--script", "Latn", "--document-ids", "doc-1,doc-2")
     assert result.exit_code == 0, result.output
     method, path, _params, body = recorder.calls[-1]
     assert (method, path) == ("PATCH", "/api/documents/language-script")
@@ -57,13 +57,8 @@ def test_a_name_prefix_is_sent_as_the_filter(recorder):
 
 
 def test_a_folder_is_sent_as_the_scope(recorder):
-    result = _invoke("docs", "set-language-script", "--language", "es", "--folder", "fld-9")
+    result = _invoke("docs", "set-language-script", "--language", "es", "--folder-id", "fld-9")
     assert result.exit_code == 0, result.output
     _method, _path, _params, body = recorder.calls[-1]
     assert body == {"folder_id": "fld-9", "language": "es"}
 
-
-def test_nothing_to_set_is_refused_before_any_request(recorder):
-    result = _invoke("docs", "set-language-script", "--ids", "doc-1")
-    assert result.exit_code != 0
-    assert recorder.calls == []

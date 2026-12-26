@@ -243,8 +243,8 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   takes `document_ids`, `folder_id` (every document inside, at any depth) or `name_prefix`, with `language`
   and/or `script`; an unknown language or script is refused 422 and nothing is written; the change is the
   undoable action `document.set_language_script` and a person's setting, so detection does not overwrite it.
-  The recipe resolver reads a document's own tag before the project's language. CLI: `docs set-language-script
-  --language it --script Latn --ids a,b` (or `--folder`, `--name-prefix`); MCP: the generated
+  The recipe resolver reads a document's own tag before the project's language. CLI: the generated `docs set-language-script
+  --language it --script Latn --document-ids a,b` (or `--folder-id`, `--name-prefix`); MCP: the generated
   `fichero_documents_set_language_script`. Not built: `docs create` takes neither field.
   Tests: `fichero-server/tests/unit/api/test_document_language_script_8460.py`,
   `fichero-cli/tests/test_docs_language_script_8460.py`.
