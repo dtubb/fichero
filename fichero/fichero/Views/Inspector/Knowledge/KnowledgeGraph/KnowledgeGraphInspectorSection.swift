@@ -47,6 +47,9 @@ struct KnowledgeGraphInspectorSection: View {
     /// section's resync. Replaces the retired `.ficheroClaim*` NotificationCenter
     /// bus; the store also owns the grouped KG read and every claim write (#3186).
     @Environment(ClaimStore.self) var claimStore
+    /// The Clear graph menu runs `kg.clear` through the actions service and registers its undo step.
+    @Environment(ActionStore.self) var actionStore: ActionStore?
+    @Environment(WindowSteps.self) var windowSteps: WindowSteps?
     // Promoted `private` → internal: spaceQuickLookPopover lives in +Views.
     /// Crop fetch seam for the Space-key source quick-look (#3449/#3425). Optional
     /// so the preview is a safe no-op if a host hasn't injected the store.

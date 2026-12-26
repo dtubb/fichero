@@ -6775,7 +6775,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": "KgClearRequest",
-        "response_model": null
+        "response_model": "KgClearResponse"
       },
       {
         "method": "GET",

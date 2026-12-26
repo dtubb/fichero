@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, ConfigDict
@@ -23,6 +22,13 @@ class KgClearRequest(BaseModel):
     folder_id: str | None = None
 
 
+class KgClearResponse(BaseModel):
+    deleted_claims: int
+    deleted_entities: int
+    kept_claims: int
+    audit_id: str | None = None
+
+
 router = APIRouter(prefix="/kg/clear")
 
 
@@ -36,13 +42,13 @@ def clear_preview(
     return preview_clear(db, folder_id=folder_id, include_edits=include_edits)
 
 
-@router.post("")
+@router.post("", response_model=KgClearResponse)
 def clear_graph(
     request: KgClearRequest,
     db: Database = Depends(get_library_database_for_write),
     actor: str = Depends(request_actor),
-) -> dict[str, Any]:
+) -> KgClearResponse:
     """Clear the stored graph (or one folder's tree) in one audited, undoable action; `audit_id` undoes it."""
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
     result = registry.invoke(db, "kg.clear", request.model_dump(mode="json"), ctx)
-    return {**result.result, "audit_id": result.audit_id}
+    return KgClearResponse(**result.result, audit_id=result.audit_id)
