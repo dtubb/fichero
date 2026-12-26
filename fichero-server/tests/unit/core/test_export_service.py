@@ -236,12 +236,13 @@ def test_export_parquet_uses_database_parquet_writer(db, tmp_path, monkeypatch):
 
     export_parquet(db, tmp_path / "records", target_id=root.id)
 
-    assert len(calls) == 4
+    assert len(calls) == 5
     assert {Path(output_path).name for _, output_path, _ in calls} == {
         "documents.parquet",
         "entities.parquet",
         "claims.parquet",
         "mentions.parquet",  # each name where the page writes it (#5603)
+        "segments.parquet",  # the one stream carries segments (#4943)
     }
 
 
