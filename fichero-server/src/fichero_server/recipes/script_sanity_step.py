@@ -14,12 +14,19 @@ from fichero_server.core.timeutil import utc_now
 from fichero_server.recipes import script_sanity as ss
 
 
+#: Each line's counting reading, `(db, rows) -> {segment id: text}`: set by the routes module that owns it (`api/routes/system/recipe_cloud_cap.py`),
+#: so the engine layer imports nothing from `api/` (`check_engine_package_layout`).
+COUNTING_TEXTS: Any = None
+
+
 def _page_lines(db: Any, doc_id: str) -> list[tuple[str, str]]:
-    from fichero_server.api.routes.document.segment_readings import counting_texts
     from fichero_server.models import Segment
 
+    if COUNTING_TEXTS is None:
+        raise RuntimeError("the routes are not loaded: no way to read each line's counting reading")
+
     rows = [r for r in db.query(Segment, document_id=doc_id) if r.kind == "line" and r.deleted_at is None and not r.is_furniture]
-    texts = counting_texts(db, rows)
+    texts = COUNTING_TEXTS(db, rows)
     return [(r.id, texts[r.id]) for r in rows if texts.get(r.id)]
 
 

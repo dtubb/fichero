@@ -53,3 +53,10 @@ def test_scripts_found_in_the_readings_stand_in_when_the_project_names_none(db, 
 def test_a_stopped_run_says_so(db, monkeypatch):
     _fake_lines(monkeypatch, {"p": []})
     assert step.run_step(db, ["p"], "run-1", {}, stop=lambda: True) == (None, "cancelled", "Stopped by you")
+
+
+def test_the_routes_module_wires_the_counting_reading_hook_instead_of_the_engine_importing_the_api():
+    import fichero_server.api.routes.system.recipe_cloud_cap  # noqa: F401
+    from fichero_server.recipes import script_sanity_step
+
+    assert script_sanity_step.COUNTING_TEXTS is not None
