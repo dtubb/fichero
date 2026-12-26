@@ -28,7 +28,7 @@ struct RecipesTeachView: View {
                         Chart(Array(line.points.enumerated()), id: \.offset) { index, point in
                             LineMark(x: .value("Evaluation", index + 1), y: .value("Error per step", point.errorPerStep))
                             PointMark(x: .value("Evaluation", index + 1), y: .value("Error per step", point.errorPerStep))
-                                .help(point.help)
+                                .accessibilityLabel(point.help)
                         }
                         .frame(height: 160)
                         .accessibilityIdentifier("recipes-window.teach.view.trend")
@@ -146,6 +146,15 @@ struct RecipesTeachView: View {
         return found
     }
 
+    /// The package's facts read the engine's JSON as a dictionary; the generated types encode back to it.
+    private static func object<T: Encodable>(_ value: T) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value)
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        return object
+    }
+
     private func load() async {
         let api = library.trainedModelsStore.client.api
         do {
@@ -153,7 +162,7 @@ struct RecipesTeachView: View {
                 note = "Could not read the project's training tree."
                 return
             }
-            let treeJSON = try tree.body.json
+            let treeJSON = try Self.object(try tree.body.json)
             guard let probe = TeachViewFacts(tree: treeJSON, trend: nil, stepName: stepName) else {
                 note = "This step is not in the project's training tree."
                 return
@@ -163,7 +172,8 @@ struct RecipesTeachView: View {
                 note = "Could not read this step's trend."
                 return
             }
-            let full = TeachViewFacts(tree: treeJSON, trend: try trend.body.json, stepName: stepName) ?? probe
+            let trendJSON = try Self.object(try trend.body.json)
+            let full = TeachViewFacts(tree: treeJSON, trend: trendJSON, stepName: stepName) ?? probe
             offers = await readOffers(full)
             canSwitchBack = await readCanSwitchBack(full.stepId)
             facts = full
