@@ -147,11 +147,19 @@ paid model was used).
   `model`, `provenance_kind`, `EntityMatchCandidate.method` and `reason`, the typed link's
   `provenance_kind` and `created_by`. Not built: the prompt version (#6278); the tagger's
   draft marked as a draft on the name's entry (`kg.names.says-who-made-it`).
-- `kg.prov.every-row-rests-on-a-stretch` — **[PARTIAL]** (#5488) a mention and a statement rest
+- `kg.prov.every-row-rests-on-a-stretch` — **[OK]** (#5488) a mention and a statement rest
   on a stretch of a line of a page (and so on a region of the image), as a Web Annotation style
   selector. Built: character offsets on all 133 measured statements
-  (`source_char_start`, `source_char_end`). Not built: the segment anchor (`source_anchor` was
-  empty on all 133; `kg.one.mention-is-the-link` in `kg-entities-and-statements.md`).
+  (`source_char_start`, `source_char_end`). *Built since (checked 2026-12-25, #5488, #4932):* on a tied
+  page a mention and a statement name their line, its reading and the span in it (`source_anchor`'s
+  `segment_id`, `representation_id`, `char_start`, `char_end`; `workflows/tools/extractors.py`, `line_anchor`),
+  and the page's Web Annotations target that line with a `TextPositionSelector` on the reading
+  (`api/routes/ingest/iiif.py`, `_record_target`); on a page with no lines the target is the canvas with the
+  words' position in the page text. Tests:
+  `fichero-server/tests/unit/core/test_export_reads_the_record.py::test_w3c_annotations_carry_machine_mentions_and_statements_with_selectors_and_the_run`,
+  `::test_on_a_page_with_no_lines_a_mention_points_at_the_words_in_the_page_text`, and
+  `fichero-server/tests/unit/workflows/test_names_as_mentions.py::test_a_statement_rests_on_the_line_its_words_start_on`.
+  Statements stored before the anchor stay page-only until their migration (`etp.statement.page-only-claims-migrate`).
 - `kg.prov.exported-as-prov` — **[GAP]** (#4755, #4641) the RDF and JSON-LD exports say who made
   each statement and from what in PROV-O terms (the run an Activity, the model or person an
   Agent, the page the Entity it was derived from), and a statement the project has not confirmed
