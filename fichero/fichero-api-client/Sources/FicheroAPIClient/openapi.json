@@ -32322,49 +32322,6 @@
         }
       }
     },
-    "/api/kg/comments": {
-      "get": {
-        "tags": [
-          "knowledge-graph"
-        ],
-        "summary": "List Comments",
-        "description": "The live comments on one node, oldest first; a reply carries its `parent_id`. Nothing is listed on a node the\ncaller may not read (a page the caller is denied, a claim or entity resting only on such pages).",
-        "operationId": "list_comments_api_kg_comments_get",
-        "parameters": [
-          {
-            "name": "anchor_id",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Anchor Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CommentListResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/kg/clear/preview": {
       "get": {
         "tags": [
@@ -32462,6 +32419,49 @@
                 "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
                 "schema": {
                   "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/kg/comments": {
+      "get": {
+        "tags": [
+          "knowledge-graph"
+        ],
+        "summary": "List Comments",
+        "description": "The live comments on one node, oldest first; a reply carries its `parent_id`. Nothing is listed on a node the\ncaller may not read (a page the caller is denied, a claim or entity resting only on such pages).",
+        "operationId": "list_comments_api_kg_comments_get",
+        "parameters": [
+          {
+            "name": "anchor_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Anchor Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentListResponse"
                 }
               }
             }
