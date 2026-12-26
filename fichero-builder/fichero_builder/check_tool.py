@@ -1334,7 +1334,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
                 if not again.get("ok"):  # red on a second gate dir too: the runner was not the cause; this ladder retries no more
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
-                return again if again.get("ok") else res
+                return {**again, "placement": res["placement"]} if again.get("ok") else res
     return res
 
 

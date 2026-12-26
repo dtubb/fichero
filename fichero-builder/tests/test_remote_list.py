@@ -80,6 +80,9 @@ def test_a_red_after_a_runner_change_is_retried_once_on_the_runner_that_is_back_
     assert res["ok"] is True and res["remote"] == "imac:~/g" and ran == ["air:~/g", "imac:~/g"]
     row = next(r for r in journal.read() if r["event"] == "runner-retry")
     assert row["first"] == "air:~/g" and row["retried"] == "imac:~/g" and row["ok"] is True
+    assert res["placement"]["tried"] == ["air:~/g"] and "proposed" in res["placement"], "#8288: the retry result keeps the first dispatch's placement"
+    pr = next(r for r in journal.read() if r.get("state") == "pytest-run")
+    assert pr["tried"] == ["air:~/g"], "the pytest-run row of a passing retry still names what was tried"
 
 
 
