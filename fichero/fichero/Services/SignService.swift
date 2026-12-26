@@ -96,6 +96,47 @@ struct SignService {
         }
     }
 
+    /// The imported sign lists, by authority, without their entries (`decipher.list.several`, #5330).
+    func signLists() async throws -> [(id: String, name: String, authority: String, entryCount: Int)] {
+        let response = try await client.api.listSignListsApiSignsListsGet()
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.items.map {
+                (id: $0.id, name: $0.name, authority: $0.authority, entryCount: $0.entryCount)
+            }
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// How many entries one imported list holds (`decipher.list.several`, #5330).
+    func signListEntryCount(listId: String) async throws -> Int {
+        let response = try await client.api.getSignListApiSignsListsListIdGet(path: .init(listId: listId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.entries.count
+        case .notFound, .unprocessableContent:
+            return 0
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// Import a published list from CSV; whether it was kept (`decipher.list.import`, #5330).
+    func importSignList(name: String, authority: String, csv: String) async throws -> Bool {
+        let response = try await client.api.importSignListApiSignsListsImportPost(
+            body: .json(.init(name: name, authority: authority, csv: csv))
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.ok
+        case .unprocessableContent:
+            return false
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
     /// The live description of one mark, and the project's allographs by id, to name it.
     func letterforms(segmentId: String) async throws -> [InspectorSigns.Letterform] {
         let response = try await client.api.descriptionOfSegmentApiLetterformsSegmentSegmentIdGet(
