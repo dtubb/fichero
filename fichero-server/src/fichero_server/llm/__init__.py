@@ -1961,6 +1961,11 @@ async def chat(
     """
     from langchain_core.messages import HumanMessage, SystemMessage
 
+    from fichero_server.llm import fake_cloud
+
+    if not stream and (faked := fake_cloud.answer("chat", config, prompt if isinstance(prompt, str) else str(prompt))) is not None:
+        return faked
+
     _enforce_local_only_provider(config, kind="chat")
 
     # Apple Intelligence (Foundation Models) lives outside LangChain — Swift-
@@ -2868,6 +2873,11 @@ async def vision(
     Returns:
         Analysis text
     """
+    from fichero_server.llm import fake_cloud
+
+    if (faked := fake_cloud.answer("vision", config, prompt, images)) is not None:
+        return faked
+
     _enforce_local_only_provider(config, kind="vision")
 
     # Apple Vision recognizes; it does not answer. `_apple_vision_dispatch`
@@ -2965,6 +2975,10 @@ async def audio_transcription(
     language: str | None = None,
 ) -> str:
     """Transcribe audio through LangChain's OpenAI-compatible parser."""
+    from fichero_server.llm import fake_cloud
+
+    if (faked := fake_cloud.answer("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None:
+        return faked
     from langchain_community.document_loaders.parsers.audio import OpenAIWhisperParser
     from langchain_core.document_loaders import Blob
 
@@ -3517,6 +3531,11 @@ async def chat_structured(
     extract_all + cleanup, where the model emitted free-form text we
     asked nicely to be JSON, then parsed and prayed.
     """
+    from fichero_server.llm import fake_cloud
+
+    if (faked := fake_cloud.answer("structured", config, prompt, schema=schema)) is not None:
+        return faked
+
     _enforce_local_only_provider(config, kind="structured chat")
 
     if config.provider == "apple":
