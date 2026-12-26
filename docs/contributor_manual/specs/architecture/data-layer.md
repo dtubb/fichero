@@ -419,7 +419,7 @@ imported and its tests were not run.
 
 - `data.backup.project-daily` [OK] — is `safety.snapshot.daily`, `safety.snapshot.holds-the-database` and
   `safety.snapshot.taken-while-open`. Tests: `fichero-server/tests/unit/db/test_storage_snapshots.py`,
-  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`. The scheduler reads the known libraries through the registry's one open connection (`engine.idle-no-repeat-migrations`, #8468).
+  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`. The scheduler reads the known libraries through the registry's one open connection (`engine.idle-no-repeat-migrations`, #8468). Built (#8291): the snapshot poll default is 300 s and reads the registry through the one open connection; test `fichero-server/tests/unit/db/test_storage_snapshots.py::test_scheduled_ticks_read_the_registry_through_the_managers_instance`.
 - `data.backup.proved-by-reading-back` [PARTIAL] — a snapshot is refused unless its copy reads back to the row
   counts at the moment of the copy (`db/manager.py:577-714`, #5562). Held in part: an empty copy is refused
   (`test_an_unflushed_copy_is_refused_rather_than_recorded`) and a copy is openable and complete
@@ -465,7 +465,7 @@ The database review's `data.security.no-untrusted-pickle` is superseded: its rul
 ### Memory
 
 - `data.memory.one-budget` [OK] — all open DuckDB instances share one budget scaled to the Mac
-  (`core/duckdb_session.py:158-441`). Test: `fichero-server/tests/unit/core/test_duckdb_memory_budget.py`.
+  (`core/duckdb_session.py:158-441`). Test: `fichero-server/tests/unit/core/test_duckdb_memory_budget.py`. Built (#8291): `core/duckdb_session.py` remembers the newest connections of one file, so a file reopened more than four times keeps its cap; test `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped`.
 - `data.memory.budget-names-what-it-leaves-out` [GAP] — the budget's log line says LanceDB and models are not in
   it, and an open-project count beyond what the floors allow is refused or warned. Step 4.8, #8094.
 
