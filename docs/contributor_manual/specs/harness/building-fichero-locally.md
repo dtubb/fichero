@@ -391,7 +391,7 @@ With no stronger model on call, quality is whatever the gates enforce. These are
   they're properly combined"; review rulings f, i, j and G2) `scripts/check_spec_families.py` reads each spec's `> Milestone:`
   line (the reader `check_spec_milestones.py` uses) and, for the family of every milestone at or before the cursor
   (`plan.cursor.committed-line`), lists: a family of two or more specs with no index spec (its stem is the milestone's slug, or it
-  has a `## Family` section) or with two; a member not listed in the index's `## Family` section, or a listed path that does
+  has a `## Family` section, which stands offline for the milestone's `Spec:` line: `plan.family.one-index-spec`) or with two; a member not listed in the index's `## Family` section, or a listed path that does
   not exist; one behaviour id defined in two spec files; two specs on one topic (the same first heading, or stems or headings
   that differ only by a `-v2`, `-new`, `-draft`, `-notes` or `-plan` suffix or by a date); and a build-order or steps heading
   outside the index spec. A family after the cursor gets one report line and never fails. The family rules live only here
