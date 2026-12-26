@@ -1,0 +1,85 @@
+{
+ "fichero-server/src/fichero_server/api/routes/ingest/core.py": {
+  "lang-key": 2
+ },
+ "fichero-server/src/fichero_server/catalogue_sheet.py": {
+  "lang-branch": 1
+ },
+ "fichero-server/src/fichero_server/db/__init__.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/finddocs/cues.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/formats/abbreviation_markup.py": {
+  "word-list": 2
+ },
+ "fichero-server/src/fichero_server/histdate.py": {
+  "word-list": 6
+ },
+ "fichero-server/src/fichero_server/importers/legacy_10_archive.py": {
+  "lang-key": 8
+ },
+ "fichero-server/src/fichero_server/importers/sergio_import.py": {
+  "lang-key": 1
+ },
+ "fichero-server/src/fichero_server/knowledge/_common.py": {
+  "word-list": 3
+ },
+ "fichero-server/src/fichero_server/knowledge/dedupe.py": {
+  "word-list": 2
+ },
+ "fichero-server/src/fichero_server/knowledge/entity_vectors.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/knowledge/spacy_ner.py": {
+  "lang-branch": 2,
+  "word-list": 3
+ },
+ "fichero-server/src/fichero_server/knowledge/spacy_svo.py": {
+  "lang-branch": 1
+ },
+ "fichero-server/src/fichero_server/knowledge/svo_quality.py": {
+  "word-list": 6
+ },
+ "fichero-server/src/fichero_server/knowledge/wikidata_enrich.py": {
+  "lang-branch": 1
+ },
+ "fichero-server/src/fichero_server/llm/multilingual.py": {
+  "lang-branch": 4
+ },
+ "fichero-server/src/fichero_server/loaders/iiif_loader.py": {
+  "lang-branch": 1
+ },
+ "fichero-server/src/fichero_server/models/knowledge.py": {
+  "en-column": 3
+ },
+ "fichero-server/src/fichero_server/recipes/answers.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/recipes/catalogue_step.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/workflows/tools/_entity_writer.py": {
+  "en-column": 3
+ },
+ "fichero-server/src/fichero_server/workflows/tools/catalogue.py": {
+  "lang-key": 10
+ },
+ "fichero-server/src/fichero_server/workflows/tools/consistency_check.py": {
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/workflows/tools/extract_all.py": {
+  "en-column": 4,
+  "word-list": 1
+ },
+ "fichero-server/src/fichero_server/workflows/tools/extraction_invariants.py": {
+  "lang-key": 2
+ },
+ "fichero-server/src/fichero_server/workflows/tools/extractors.py": {
+  "en-column": 1,
+  "lang-branch": 4,
+  "lang-key": 5,
+  "word-list": 1
+ }
+}
