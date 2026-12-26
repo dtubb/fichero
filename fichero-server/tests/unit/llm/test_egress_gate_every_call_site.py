@@ -13,12 +13,6 @@ from pydantic import BaseModel
 from fichero_server import llm
 from fichero_server.llm import LLMConfig, LocalOnlyViolationError
 
-import pytest
-from pydantic import BaseModel
-
-from fichero_server import llm
-from fichero_server.llm import LLMConfig, LocalOnlyViolationError
-
 # scripts/ is not a package: load the repo's scan helper by path (see test_scan_files_skips_nested_worktrees).
 _spec = importlib.util.spec_from_file_location(
     "_scan_files", Path(__file__).resolve().parents[4] / "scripts" / "_scan_files.py")
