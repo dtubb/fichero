@@ -8882,6 +8882,17 @@ def fichero_signs_counts(
     return _rt.call("GET", "/api/signs/sequences/counts", params={"document_ids": document_ids, "seed": seed, "shuffles": shuffles})
 
 
+def fichero_signs_distribution(
+    *,
+    document_ids: Annotated[list[str], Field(description='The pages whose lines are the corpus.')],
+    form_a: Annotated[str, Field(description='One form: a sign.')],
+    form_b: Annotated[str, Field(description='The form it is compared with.')],
+    min_occurrences: Annotated[Optional[int], Field(description='Fewer occurrences of either form give no verdict.')] = None,
+) -> Any:
+    'Sign Distribution\n\nTwo forms that differ by a component, compared by position and neighbours (`decipher.parts.distribution-test`).\n\nRoute: GET /api/signs/sequences/distribution (toolset `signs`; reads).'
+    return _rt.call("GET", "/api/signs/sequences/distribution", params={"document_ids": document_ids, "form_a": form_a, "form_b": form_b, "min_occurrences": min_occurrences})
+
+
 def fichero_signs_list_instances(
     *,
     sign_id: Annotated[str, Field(description='Sign Id')],
@@ -11103,6 +11114,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_signs_list", "signs", "GET", "/api/signs", fichero_signs_list),
     GeneratedTool("fichero_signs_declare", "signs", "POST", "/api/signs", fichero_signs_declare),
     GeneratedTool("fichero_signs_counts", "signs", "GET", "/api/signs/sequences/counts", fichero_signs_counts),
+    GeneratedTool("fichero_signs_distribution", "signs", "GET", "/api/signs/sequences/distribution", fichero_signs_distribution),
     GeneratedTool("fichero_signs_list_instances", "signs", "GET", "/api/signs/{sign_id}/instances", fichero_signs_list_instances),
     GeneratedTool("fichero_signs_withdraw", "signs", "POST", "/api/signs/{sign_id}/withdraw", fichero_signs_withdraw),
     GeneratedTool("fichero_source_settings_put", "source-settings", "PUT", "/api/source-settings", fichero_source_settings_put),

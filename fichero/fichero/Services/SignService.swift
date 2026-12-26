@@ -80,6 +80,22 @@ struct SignService {
         }
     }
 
+    /// Two signs compared by position and neighbours: contrastive, overlapping or complementary, or no verdict
+    /// when either has too little data (`decipher.parts.distribution-test`, #5331).
+    func distribution(documentIds: [String], formA: String, formB: String) async throws -> String? {
+        let response = try await client.api.signDistributionApiSignsSequencesDistributionGet(
+            query: .init(documentIds: documentIds, formA: formA, formB: formB)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.verdict
+        case .unprocessableContent:
+            return nil
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
     /// The live description of one mark, and the project's allographs by id, to name it.
     func letterforms(segmentId: String) async throws -> [InspectorSigns.Letterform] {
         let response = try await client.api.descriptionOfSegmentApiLetterformsSegmentSegmentIdGet(

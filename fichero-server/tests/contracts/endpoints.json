@@ -12881,6 +12881,37 @@
       },
       {
         "method": "GET",
+        "path": "/signs/sequences/distribution",
+        "operation_id": "sign_distribution_api_signs_sequences_distribution_get",
+        "summary": "Sign Distribution",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "document_ids",
+            "required": true,
+            "type": "array"
+          },
+          {
+            "name": "form_a",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "form_b",
+            "required": true,
+            "type": "string"
+          },
+          {
+            "name": "min_occurrences",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "DistributionResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/{sign_id}/instances",
         "operation_id": "list_sign_instances_api_signs__sign_id__instances_get",
         "summary": "List Sign Instances",
