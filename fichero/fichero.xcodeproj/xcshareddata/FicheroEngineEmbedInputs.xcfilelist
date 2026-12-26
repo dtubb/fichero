@@ -467,8 +467,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/llm/model_recommendations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/model_run_settings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/model_types.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/multilingual.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/openrouter_listing_prices.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/orchestration_policy.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/places.py
+$(SRCROOT)/../fichero-server/src/fichero_server/llm/price_listing.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/prompt_fragments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/prompts.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/provider_about.py
