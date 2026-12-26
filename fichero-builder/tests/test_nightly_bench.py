@@ -56,3 +56,24 @@ def test_a_failed_bench_run_is_a_red_row_and_never_a_red_night(state):
     n = Night()
     n.runners.bench = lambda sha: (1, "boom")
     assert run(n) and not n.alerts and states() == ["bench-red"]
+
+
+def test_the_real_bench_runner_makes_the_corpus_chains_four_trials_and_keeps_its_history_outside_the_clone(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(nightly, "_on", lambda machine, script, timeout, tail=2000: seen.append((script, timeout)) or (0, ""))
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    cfg = nightly.Cfg((22, 0), (0, 0), "imac:~/fichero-nightly", "local", "local", "dev", 1)
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\n')
+    nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").bench("c" * 40)
+    script, timeout = seen[0]
+    assert timeout == nightly.BENCH_S and "bench_corpus.py bench-corpus" in script
+    assert script.count("fichero_server.evaluation.engine_bench") == nightly.BENCH_TRIALS and "; " not in script.split("bench_corpus.py")[1]
+    assert '"$HOME"/fichero-bench/history.jsonl' in script and '"$HOME"/gate1/venv/bin/python' in script
+    (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga"]\n')
+    seen.clear()
+    rc, out = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").bench("c" * 40)
+    assert seen == [] and bench_verdict_refused(out)
+
+
+def bench_verdict_refused(out):
+    return nightly.bench_verdict(out) == "refused"

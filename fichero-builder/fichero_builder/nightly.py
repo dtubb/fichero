@@ -494,31 +494,34 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             return rc, out
         return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
 
+    def gate_py(refused: str) -> str:
+        """The Python of the check runner's gate: `python3` here, else the venv of the gate [check].remote names for that host (a remote bare
+        python3 has no fichero-server dependencies); no such gate -> "" (the caller says REFUSED)."""
+        if cfg.check_runner == "local":
+            return "python3"
+        ccfg = check_tool.load(root)
+        gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
+        return _q(check_tool._gate_python(ccfg, gate)) if gate else ""
+
+    def no_gate(what: str) -> tuple:
+        return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
+
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        # a remote runner's bare python3 has no fichero-server dependencies: the venv of the gate [check].remote names for that host
-        # (check_tool._gate_python), never the nightly clones' dir; with no such gate nothing is dispatched and the row is refused
-        if cfg.check_runner == "local":
-            py = "python3"
-        else:
-            ccfg = check_tool.load(root)
-            gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
-            if not gate:
-                return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
-            py = _q(check_tool._gate_python(ccfg, gate))
+        py = gate_py("perf")
+        if not py:
+            return no_gate("perf")
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
-    def bench(sha):  # the perf part's clone and gate Python; 1 cold + 3 warm trials, each one PERF-RESULT line
+    def bench(sha):  # the same clone rule; the corpus is generated in it, the history and baseline live beside the clones so they outlive them
         t = tree(cfg.check_runner, "bench")
-        py = "python3" if cfg.check_runner == "local" else ""
+        py = gate_py("bench")
         if not py:
-            ccfg = check_tool.load(root)
-            gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
-            if not gate:
-                return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
-            py = _q(check_tool._gate_python(ccfg, gate))
-        run = f"{py} fichero-server/scripts/bench_engine.py --corpus {_q(t)}/bench-corpus --history bench-history.jsonl"
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && for i in 1 2 3 4; do {run}; done", BENCH_S, tail=None)
+            return no_gate("bench")
+        keep = '"$HOME"/fichero-bench'
+        run = f"PYTHONPATH=fichero-server/src {py} -m fichero_server.evaluation.engine_bench --corpus bench-corpus --baseline {keep}/baseline.json --history {keep}/history.jsonl"
+        trials = " && ".join([run] * BENCH_TRIALS)  # && so a failed trial fails the run
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {trials}", BENCH_S, tail=None)
 
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
