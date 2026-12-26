@@ -149,3 +149,28 @@ def test_words_the_reference_reading_places_carry_boxes_in_the_images_pixels(db,
     [only] = body["lines"]
     assert [round(v) for v in only["words"][0]["bbox"]] == [100, 200, 200, 80]
     assert [round(v) for v in only["words"][1]["bbox"]] == [400, 200, 300, 80]
+
+
+def test_two_stored_readings_that_differ_on_one_line_are_the_only_disagreement_and_no_model_is_called(db, client, monkeypatch):
+    """#8434 item 2 (ruled): the find-where-readers-disagree step compares the two stored readings of each line and never
+    re-reads the page. Two readings that differ on one line give exactly that line as a disagreement; a line with only
+    one stored reading is recorded in `not_compared` with the reason, not compared."""
+    import fichero_server.llm as llm_pkg
+
+    def no_model(*_a, **_k):
+        raise AssertionError("the disagreement route called a model: it must only compare stored readings")
+
+    for name in ("complete", "generate", "chat", "read_page", "read_line"):
+        monkeypatch.setattr(llm_pkg, name, no_model, raising=False)
+    page, pass_row = _page(db)
+    line_a, line_b = _lines(db, page, pass_row, 2)
+    _read(db, page, line_a, "Yten dixo el testigo", run="run-1")
+    _read(db, page, line_a, "Yten dixo al testigo", run="run-2")
+    _read(db, page, line_b, "Dixo la testigo", run="run-1")
+
+    body = _disagreement(client, page.id)
+
+    assert [ln["segment_id"] for ln in body["lines"]] == [line_a.id]
+    [only] = body["lines"]
+    assert [w["text"] for w in only["words"] if w["agreement"] < 1.0] == ["el"]
+    assert body["not_compared"] == [{"segment_id": line_b.id, "why": "one reading of this line: nothing to compare"}]
