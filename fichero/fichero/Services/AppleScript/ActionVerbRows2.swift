@@ -115,6 +115,8 @@ enum ActionVerbRows2 {
         "kg claim rule delete": "kg.claim_rule.delete",
         "kg claim rule delete many": "kg.claim_rule.delete_many",
         "kg claim rule restore": "kg.claim_rule.restore",
+        "kg clear": "kg.clear",
+        "kg clear restore": "kg.clear.restore",
         "kg comment add": "kg.comment.add",
         "kg comment restore": "kg.comment.restore",
         "kg comment withdraw": "kg.comment.withdraw",
@@ -150,9 +152,7 @@ enum ActionVerbRows2 {
         "page mark checked": "page.mark_checked",
         "page restore checked": "page.restore_checked",
         "page unmark checked": "page.unmark_checked",
-        "pass choose working": "pass.choose_working",
-        "pass clear working": "pass.clear_working",
-        "pattern add claim": "pattern.add_claim"
+        "pass choose working": "pass.choose_working"
     ]
 }
 #endif
