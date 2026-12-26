@@ -59,7 +59,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   pulls packages with no licence metadata). An upper bound or an exact pin in a manifest that the file does not list
   fails a check naming the file and the line; a row whose review date has passed is an alert, not a red. Test (to
   write): `test_check_dependency_exceptions.py` in `fichero-server/tests/unit/scripts/`.
-  Built: the list is `fichero-server/dependency-exceptions.toml` and `builder deps` reads it. Not built: the manifest check. *Built note (#4609):* the `PyMuPDF` hold is gone with the dependency; `duckdb` is the one held version left.
+  Built: the list is `fichero-server/dependency-exceptions.toml` and `builder deps` reads it. Not built: the manifest check. **Built:** (#4609) the `PyMuPDF` hold is gone with the dependency; `duckdb` is the one held version left.
 - `deps.weekly.swift-pins-report` [PARTIAL] (#6600) — every `Package.resolved` in the repository, the Xcode project's
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
