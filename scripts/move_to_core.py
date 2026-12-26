@@ -42,7 +42,7 @@ HOSTED = "fichero/Tests/Unit"
 _TYPE = re.compile(r"\b(struct|enum|class|actor|protocol|extension)\b")
 _MODS = r"(?:(?:public|open|package|internal|private|fileprivate|static|class|final|nonisolated|mutating|nonmutating|override|convenience|required|indirect|lazy|weak|unowned|dynamic)(?:\([^)]*\))?\s+)*"
 _MEMBER = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(" + _MODS + r")(struct|enum|class|actor|protocol|typealias|func|var|let|init|subscript|case)\b")
-_ACCESS_WORD = re.compile(r"\b(?:public|open|private|fileprivate)\b")
+_ACCESS_WORD = re.compile(r"\b(?:public|open|private|fileprivate)\b(?!\(set\))")  # `private(set)` names the setter only: the getter is internal
 _TESTABLE = re.compile(r"^([ \t]*)@testable[ \t]+import[ \t]+Fichero[ \t]*$", re.MULTILINE)
 
 
@@ -74,17 +74,18 @@ def _interface(code: str) -> tuple[list[tuple[int, re.Match]], list[dict]]:
                 stack.append({"type": bool(t) and in_types, "kind": t.group(1) if t else "", "stored": [], "init": False, "line": n})
             elif ch == "}" and stack:
                 f = stack.pop()
-                if f["kind"] == "struct" and f["stored"] and not f["init"]:
+                if (f["kind"] == "struct" and f["stored"] or f["kind"] == "class") and not f["init"]:
                     bare.append(f)
     return missing, bare
 
 
 def interface_problems(code: str) -> list[str]:
     """Declarations of `code` (comments and strings blanked) that sit outside any function body and have no access word, and structs
-    whose stored properties have no explicit initialiser."""
+    whose stored properties have no explicit initialiser, and classes with none (their implicit one is internal)."""
     missing, bare = _interface(code)
     out = [(n, f"line {n}: `{code.splitlines()[n - 1].strip()[:70]}` has no access word") for n, _m in missing]
-    out += [(f["line"], f"line {f['line']}: a struct with stored properties has no explicit `init` (its memberwise one is internal)") for f in bare]
+    out += [(f["line"], f"line {f['line']}: a class has no explicit `init` (its implicit one is internal)" if f["kind"] == "class"
+             else f"line {f['line']}: a struct with stored properties has no explicit `init` (its memberwise one is internal)") for f in bare]
     return [text for _n, text in sorted(out, key=lambda x: x[0])]
 
 
@@ -106,6 +107,10 @@ def promote(src: str) -> str:
             depth += clines[j].count("(") - clines[j].count(")")
             j += 1
     for f in bare:
+        if f["kind"] == "class":  # every stored property of a class has a default, so its implicit init takes none
+            pad = re.match(r"[ \t]*", lines[f["line"] - 1]).group(0) + "    "
+            edits.append((f["line"], 0, 0, f"{pad}public init() {{}}\n\n"))
+            continue
         params, body = [], []
         for ln in f["stored"]:
             text = lines[ln - 1]
