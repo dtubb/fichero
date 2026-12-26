@@ -260,3 +260,14 @@ def test_a_draft_index_with_a_stage_marker_files_only_the_steps_from_that_stage(
     assert [i["title"] for i in env.db()["issues"]] == ["thing Step 2.1: the view"]
     env.spec.write_text(SPEC.format(status="DRAFT"))
     assert env() == 1 and "APPROVED" in capsys.readouterr().err, "a DRAFT with no marker is still refused"
+
+
+def test_a_heading_after_the_last_step_ends_its_fields(tmp_path):
+    """plan.file.from-stage (#8622): a non-step heading inside the Build order (the index's demoted history section) ends the step
+    before it; that section's `- Behaviours:` lines are never read into the last step."""
+    from fichero_builder import steps
+    text = ("# I\n> **Status: DRAFT**\n> Milestone: m\n\n## Build order\n<!-- steps: file from Stage 2 -->\n\n### Stage 2 — two\n\n"
+            "#### Step 2.1 — Last\n- Behaviours: `a.b.c`\n\n### From an old spec — history\n\n"
+            "##### Step 1.2 — old\n- Behaviours: `old.x.y`\n- Depends on: 1.1\n")
+    s = steps.parse(text)[1]
+    assert [x["id"] for x in s] == ["2.1"] and s[0]["fields"]["Behaviours"] == "`a.b.c`" and s[0]["depends"] == [], s

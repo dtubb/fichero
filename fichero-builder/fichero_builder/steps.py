@@ -45,6 +45,8 @@ def parse(text: str) -> tuple[str, list[dict]]:
         elif s := _STEP.match(line):
             cur = {"id": s.group(1), "title": s.group(2), "stage": stage or s.group(1).split(".")[0], "fields": {}}
             steps.append(cur)
+        elif line.startswith("#"):  # any other heading ends the step (the index's demoted history section after its last step)
+            cur = None
         elif cur and (f := _FIELD.match(line)):
             cur["fields"][f.group(1)] = f.group(2)
     if from_stage is not None:
