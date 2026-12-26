@@ -8,15 +8,13 @@ from pathlib import Path
 
 import pytest
 
-_SCRIPTS = Path(__file__).parents[3] / "scripts"
-_SPECS = {}
-for _name in ("bench_corpus", "bench_engine"):
-    _spec = importlib.util.spec_from_file_location(_name, _SCRIPTS / f"{_name}.py")
-    _mod = importlib.util.module_from_spec(_spec)
-    sys.modules[_name] = _mod
-    _spec.loader.exec_module(_mod)
-    _SPECS[_name] = _mod
-corpus, driver = _SPECS["bench_corpus"], _SPECS["bench_engine"]
+from fichero_server.evaluation import engine_bench
+
+_spec = importlib.util.spec_from_file_location("bench_corpus", Path(__file__).parents[3] / "scripts" / "bench_corpus.py")
+corpus = importlib.util.module_from_spec(_spec)
+sys.modules["bench_corpus"] = corpus
+_spec.loader.exec_module(corpus)
+driver = engine_bench
 
 
 class FakeEngine:
@@ -44,7 +42,7 @@ def _run(tmp_path, degrade=False):
     corpus.generate(tmp_path / "corpus", 4, 40)
     history = tmp_path / "bench-history.jsonl"
     out = []
-    code = driver.main(["--corpus", str(tmp_path / "corpus"), "--history", str(history)], engine=FakeEngine(tmp_path / "corpus", degrade), out=out.append)
+    code = driver.main(["--corpus", str(tmp_path / "corpus"), "--history", str(history), "--baseline", str(tmp_path / "base.json")], engine=FakeEngine(tmp_path / "corpus", degrade), out=out.append)
     return code, out, history
 
 
@@ -71,7 +69,7 @@ def test_a_degraded_reading_shows_beside_the_speed(tmp_path):
 
 def test_history_is_appended_and_perf_result_is_the_last_line(tmp_path):
     _, out, history = _run(tmp_path)
-    driver.main(["--corpus", str(tmp_path / "corpus"), "--history", str(history)], engine=FakeEngine(tmp_path / "corpus"), out=out.append)
+    driver.main(["--corpus", str(tmp_path / "corpus"), "--history", str(history), "--baseline", str(tmp_path / "base.json")], engine=FakeEngine(tmp_path / "corpus"), out=out.append)
     lines = history.read_text().splitlines()
     assert len(lines) == 2
     record = json.loads(lines[0])
@@ -80,6 +78,42 @@ def test_history_is_appended_and_perf_result_is_the_last_line(tmp_path):
     assert out[-1].startswith("PERF-RESULT ")
 
 
-def test_the_real_engine_has_no_readings_source_and_says_so(tmp_path):
+def test_the_real_engine_has_no_readings_source_and_says_refused_never_a_regression(tmp_path):
     with pytest.raises(NotImplementedError):
         driver.SoakEngine(tmp_path).readings("kraken", [1])
+    corpus.generate(tmp_path / "corpus", 2, 40)
+    out = []
+    assert driver.main(["--corpus", str(tmp_path / "corpus"), "--history", str(tmp_path / "h"), "--baseline", str(tmp_path / "b")], engine=type("E", (), {"run": lambda self, w, p: (_ for _ in ()).throw(NotImplementedError("no readings source"))})(), out=out.append) == 0
+    result = json.loads(out[-1].removeprefix("PERF-RESULT "))
+    assert result["ok"] is False and result["reds"][0].startswith("REFUSED") and not (tmp_path / "h").exists()
+
+
+ROW = {"workload": "kraken", "pages_per_min": 10.0, "p95_s": 1.0, "peak_rss_mb": 100.0, "sql_per_page": 8.0, "model_loads": 1, "cer": 0.1}
+BASE = {"figures": {f"kraken|{k}|Mac": v for k, v in ROW.items() if k != "workload"}}
+
+
+def test_the_verdict_keys_ok_reds_void_come_from_the_baseline_and_the_idle_check():
+    assert driver.judge([ROW], BASE, "Mac", "nominal", True)["ok"] is True
+    slow = driver.judge([{**ROW, "pages_per_min": 9.0}], BASE, "Mac", "nominal", True)
+    assert slow["ok"] is False and "pages_per_min" in slow["reds"][0]
+    worse = driver.judge([{**ROW, "cer": 0.11}], BASE, "Mac", "nominal", True)
+    assert worse["ok"] is False and "cer" in worse["reds"][0]
+    busy = driver.judge([{**ROW, "pages_per_min": 1.0}], BASE, "Mac", "nominal", False)
+    assert busy["ok"] is True and busy["void"].startswith("VOID"), "a busy machine does not judge timed figures"
+    counted = driver.judge([{**ROW, "sql_per_page": 9.0, "pages_per_min": 1.0}], BASE, "Mac", "nominal", False)
+    assert counted["ok"] is False and counted["void"] == "", "a counted regression is red on a busy machine"
+    assert driver.judge([ROW], BASE, "", "nominal", True)["reds"][0].startswith("REFUSED")
+    assert driver.judge([ROW], BASE, "Mac", None, True)["reds"][0].startswith("REFUSED")
+
+
+def test_a_first_measurement_is_recorded_in_the_baseline_and_never_red(tmp_path):
+    first = driver.judge([ROW], {}, "Mac", "nominal", True)
+    assert first["ok"] is True and first["recorded"]["kraken|pages_per_min|Mac"] == 10.0
+
+
+def test_the_history_keeps_its_newest_records(tmp_path, monkeypatch):
+    monkeypatch.setattr(driver, "HISTORY_KEEP", 3)
+    path = tmp_path / "h"
+    path.write_text("".join(f"{i}\n" for i in range(5)))
+    driver._trim(path)
+    assert path.read_text().splitlines() == ["2", "3", "4"]
