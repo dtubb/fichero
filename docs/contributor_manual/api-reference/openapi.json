@@ -79354,6 +79354,14 @@
             "type": "array",
             "title": "Readers"
           },
+          "not_compared": {
+            "items": {
+              "$ref": "#/components/schemas/NotCompared"
+            },
+            "type": "array",
+            "title": "Not Compared",
+            "description": "the lines with fewer than two stored readings, with the reason"
+          },
           "page_agreement": {
             "type": "number",
             "nullable": true,
@@ -99353,6 +99361,25 @@
           "stemming"
         ],
         "title": "NormalizeResponse"
+      },
+      "NotCompared": {
+        "properties": {
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "segment_id",
+          "why"
+        ],
+        "title": "NotCompared",
+        "description": "A line that was not compared, and why (fewer than two stored readings of it)."
       },
       "NotFoundResponse": {
         "properties": {
