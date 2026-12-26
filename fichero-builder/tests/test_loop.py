@@ -136,6 +136,20 @@ def test_a_note_for_a_later_step_stays_queued_and_the_current_steps_message_hold
     assert [r["state"] for r in journal.read() if r["event"] == "queue" and r.get("state") in ("told", "tell-queued")] == ["tell-queued", "told"]
 
 
+def test_a_note_for_a_later_step_is_queued_with_no_live_session_and_a_done_step_is_refused(state):  # #8484
+    lane(state)
+    st = ["--state", str(state / "s")]
+    assert not queue.load()[0].get("feed")
+    assert cli.main(["queue", "tell", "--lane", "m1", "--step", "1.2", "--text", "LATER-NOTE", *st]) == 0
+    assert "LATER-NOTE" in (state / "b1.2").read_text()
+    assert [r["state"] for r in journal.read() if r["event"] == "queue" and str(r.get("state", "")).startswith("tell")] == ["tell-queued"]
+    lanes = queue.load()
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    assert cli.main(["queue", "tell", "--lane", "m1", "--step", "1.1", "--text", "TOO-LATE", *st]) == 1
+    assert "TOO-LATE" not in (state / "b1.1").read_text()
+
+
 def _alerts():
     return [r for r in journal.read() if r["event"] == "alert"]
 
