@@ -23,7 +23,11 @@ from __future__ import annotations
 import uuid
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+import hashlib
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
@@ -1502,12 +1506,13 @@ async def list_document_orders(
 
 @router.get("/{order_id}/entries", response_model=ReadingOrderEntryListResponse)
 async def list_order_entries(
+    request: Request,
     order_id: str,
     parent_entry_id: Optional[str] = Query(
         None, description="One level at a time; omit for the top level"
     ),
     db: Database = Depends(get_library_database),
-) -> ReadingOrderEntryListResponse:
+):
     """`GET /api/reading-orders/{order_id}/entries` — one LEVEL of one order.
 
     One level at a time on purpose: orders nest (regions in order, lines in order
@@ -1518,7 +1523,7 @@ async def list_order_entries(
         raise HTTPException(
             status_code=422,
             detail=f"{order_id} is an order of items; list it with GET /api/organize/orders/{order_id}/entries")
-    return ReadingOrderEntryListResponse(
+    body = ReadingOrderEntryListResponse(
         order_id=order_id,
         parent_entry_id=parent_entry_id,
         entries=[
@@ -1526,6 +1531,11 @@ async def list_order_entries(
             for row in entries_in_sequence(db, order_id, parent_entry_id=parent_entry_id)
         ],
     )
+    # An unchanged level revalidates with `If-None-Match` and costs no body (#8413).
+    etag = '"' + hashlib.sha256(body.model_dump_json().encode()).hexdigest()[:32] + '"'
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers={"ETag": etag})
+    return JSONResponse(content=jsonable_encoder(body), headers={"ETag": etag})
 
 
 @router.get("/{order_id}/neighbours", response_model=NeighboursResponse)
