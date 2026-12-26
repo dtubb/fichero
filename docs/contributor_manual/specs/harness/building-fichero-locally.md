@@ -8509,6 +8509,222 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: fichero-builder/tests/test_ui_smoke.py, fichero-builder/tests/test_queue_verb.py, fichero-builder/tests/test_nightly.py, fichero-builder/tests/test_verify_all_reds.py, fichero-builder/tests/test_perf_sweep.py
 - Size: S
 
+
+**Spec to close, stages 17 to 24** (`harness/spec-to-close.md`, #8622 #8613 #8554). Manager ruling 2026-12-25: that member spec carries no steps; they are here. Step 17.1 (the guard change) lands first. In every step the first commit is the owed test, red, and the code follows in the same step. Stage 18's guards each start from a baseline that only shrinks. The `Part of` check of Step 20.3 only warns until Step 19.1 has filed the step issues. Step 23.3 retires `step:*` only after Step 19.2's test is green. A stale snapshot (Step 22.3) warns and is still used. `steps.parse` files nothing until the index spec's Status reads APPROVED.
+
+
+### Stage 17 — Unblock
+
+#### Step 17.1 — An index spec may carry its steps; the template quote and the spec brief say so; the template drops `Phase:` and its guard stops requiring it (D5)
+- Behaviours: `plan.spec.index-holds-steps`, `plan.spec.template-entry`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Size: S
+
+#### Step 17.2 — `steps.parse` reads a milestone name of several words
+- Behaviours: `plan.file.milestone-name-with-spaces`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 17.1
+- Size: S
+
+#### Step 17.3 — The snapshot is generated from GitHub's ranks, and can be rolled back
+- Behaviours: `plan.order.milestone-rank-is-github`, `plan.order.snapshot-generated`, `plan.order.snapshot-rollback`
+- Tests: fichero-builder/tests/test_sync.py, fichero-builder/tests/test_order_verb.py
+- Size: M
+
+#### Step 17.4 — The family's tests to spec, and the micro rule
+- Behaviours: `plan.tests.family-tests-step`, `plan.review.micro-per-step`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 17.2
+- Size: M
+
+### Stage 18 — Guards, each with a baseline that only shrinks
+
+#### Step 18.1 — The family guard, offline
+- Behaviours: `plan.family.milestone-owns-a-family`, `plan.family.one-index-spec`, `plan.family.index-lists-members`, `plan.guard.offline-half`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Depends on: 17.1
+- Size: M
+
+#### Step 18.2 — Every open bullet of an APPROVED family is in one step
+- Behaviours: `plan.spec.every-open-bullet-in-a-step`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Depends on: 18.1
+- Size: S
+
+#### Step 18.3 — The four-rule guard as a nightly report
+- Behaviours: `plan.guard.four-rules`, `plan.guard.ratchet`
+- Tests: fichero-builder/tests/test_link_audit.py
+- Depends on: 18.1
+- Size: M
+
+### Stage 19 — From spec to issue
+
+#### Step 19.1 — Steps are filed on a spec landing; the step issue owns its bullets
+- Behaviours: `plan.file.steps-on-spec-landing`, `plan.file.step-issue-is-the-owner`, `plan.file.outside-a-step`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 17.2
+- Size: M
+
+#### Step 19.2 — The `spec-step` label; the step is read without a `step:` label
+- Behaviours: `plan.file.spec-step-label`, `plan.labels.step-read-without-label`
+- Tests: fichero-builder/tests/test_steps_verb.py, fichero-builder/tests/test_milestone_verb.py
+- Depends on: 19.1
+- Size: S
+
+#### Step 19.3 — The brief names the step, its issue and its behaviour ids
+- Behaviours: `plan.read.brief-stamps-the-link`
+- Tests: fichero-builder/tests/test_milestone_verb.py
+- Depends on: 19.1
+- Size: S
+
+### Stage 20 — Landing and closing
+
+#### Step 20.1 — The train writes the flips; proposal rows go
+- Behaviours: `plan.land.flip-in-the-train`
+- Tests: fichero-builder/tests/test_train_flip.py
+- Size: M
+
+#### Step 20.2 — A hand flip, an unknown id and a flip with no test are refused
+- Behaviours: `plan.land.flip-is-the-only-flip`, `plan.land.unknown-id-refused`, `plan.land.behaviour-needs-a-test`
+- Tests: fichero-builder/tests/test_train_flip.py, fichero-builder/tests/test_landed_verb.py
+- Depends on: 20.1
+- Size: M
+
+#### Step 20.3 — A commit cites its step issue; the two lines are written down in one wording
+- Behaviours: `plan.land.commit-cites-step`, `plan.land.trailers-documented`
+- Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_brief_trailers.py
+- Depends on: 19.1, 19.3
+- Size: S
+
+#### Step 20.4 — Close on bullets, with a journal row and batched reads
+- Behaviours: `plan.close.on-bullets`, `plan.close.journal-row`, `plan.close.batched-reads`
+- Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_closure.py
+- Depends on: 20.1
+- Size: M
+
+#### Step 20.5 — A step closes its sub-issues; old numbers become sub-issues
+- Behaviours: `plan.close.parents`, `plan.file.old-numbers-become-sub-issues`
+- Tests: fichero-builder/tests/test_closure.py
+- Depends on: 19.1, 20.4
+- Size: M
+
+#### Step 20.6 — The nightly pass; a milestone closes when it is done
+- Behaviours: `plan.close.nightly`, `plan.close.milestone`
+- Tests: fichero-builder/tests/test_issue_reconcile.py, fichero-builder/tests/test_closure.py
+- Depends on: 20.4
+- Size: M
+
+#### Step 20.7 — A visible change goes to the manager's test, not to a hold
+- Behaviours: `plan.close.manager-test`
+- Tests: fichero-builder/tests/test_closure.py
+- Depends on: 20.4
+- Size: M
+
+### Stage 21 — The sync
+
+#### Step 21.1 — `builder sync`: one writer, a dry run, a budget, every issue an item
+- Behaviours: `plan.sync.one-writer`, `plan.sync.when`, `plan.sync.rate-budget`, `plan.sync.adds-items`
+- Tests: fichero-builder/tests/test_sync.py
+- Depends on: 17.3
+- Size: M
+
+#### Step 21.2 — Order, the display field, Unranked and the milestone's `Spec:` line
+- Behaviours: `plan.order.field-written-by-sync`, `plan.order.display-field`, `plan.order.unranked`, `plan.family.milestone-names-index`
+- Tests: fichero-builder/tests/test_sync.py
+- Depends on: 18.1, 21.1
+- Size: M
+
+#### Step 21.3 — The order inside a milestone and its blocked-by links
+- Behaviours: `plan.order.inside-is-the-spec`, `plan.order.blocked-by-derived`
+- Tests: fichero-builder/tests/test_sync.py
+- Depends on: 19.1, 21.2
+- Size: M
+
+#### Step 21.4 — Status and the Behaviours count
+- Behaviours: `plan.status.derived`, `plan.status.behaviours-count`
+- Tests: fichero-builder/tests/test_sync.py
+- Depends on: 20.4, 21.1
+- Size: M
+
+#### Step 21.5 — The closed label set, one setter each
+- Behaviours: `plan.labels.closed-set`, `plan.labels.one-setter-each`
+- Tests: fichero-builder/tests/test_triage_tool.py
+- Depends on: 21.1
+- Size: M
+
+#### Step 21.6 — Notes have one place each; the manual page is written
+- Behaviours: `plan.notes.one-place-each`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Depends on: 20.4
+- Size: S
+
+### Stage 22 — The handout
+
+#### Step 22.1 — The one reader: the active milestone only, held issues skipped
+- Behaviours: `plan.read.one-reader`, `plan.read.active-milestone-only`, `plan.read.skips-held`
+- Tests: fichero-builder/tests/test_plan_reader.py
+- Depends on: 21.3
+- Size: M
+
+#### Step 22.2 — Unblocked only, one milestone at a time, never idle silently
+- Behaviours: `plan.read.unblocked-only`, `plan.read.one-milestone-at-a-time`, `plan.read.never-idle-silently`
+- Tests: fichero-builder/tests/test_plan_reader.py
+- Depends on: 22.1
+- Size: M
+
+#### Step 22.3 — A stale snapshot warns and is still used
+- Behaviours: `plan.order.snapshot-age-guard`
+- Tests: fichero-builder/tests/test_plan_reader.py
+- Depends on: 22.1
+- Size: S
+
+### Stage 23 — One-off cleanup (manager scripts; each has a dry run and a journal row per write)
+
+#### Step 23.1 — Every spec names one milestone
+- Behaviours: `plan.cleanup.milestone-lines`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Depends on: 18.1
+- Size: M
+
+#### Step 23.2 — Every milestone has its index spec; duplicate specs are merged
+- Behaviours: `plan.cleanup.index-specs`, `plan.family.combine-only-duplicates`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
+- Depends on: 23.1
+- Size: M
+
+#### Step 23.3 — The old labels are retired
+- Behaviours: `plan.cleanup.labels-retired`
+- Tests: fichero-builder/tests/test_triage_tool.py
+- Depends on: 19.2, 21.5
+- Size: S
+
+#### Step 23.4 — The Phase field is deleted
+- Behaviours: `plan.status.fields-removed`
+- Tests: fichero-builder/tests/test_sync.py
+- Depends on: 21.4
+- Size: S
+
+#### Step 23.5 — The Builder milestone is triaged
+- Behaviours: `plan.cleanup.builder-milestone`
+- Tests: fichero-builder/tests/test_link_audit.py
+- Depends on: 18.3, 20.6
+- Size: M
+
+### Stage 24 — Macro review (two strong models, the whole family against the code)
+
+#### Step 24.1 — The halfway macro review of the Builder family
+- Behaviours: `plan.review.macro-per-milestone`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 20.6
+- Size: M
+
+#### Step 24.2 — The closing macro review of the Builder family
+- Behaviours: (placed in 24.1: the same review, run when the last step lands)
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 24.1, 23.5
+- Size: M
+
+
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
 
 
