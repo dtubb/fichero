@@ -7,7 +7,6 @@ pages and nothing else. Through the route Set Up calls; Kraken faked at its seam
 from __future__ import annotations
 
 import pytest
-from fichero_server.recipes import bakeoff
 from tests.unit.recipes.test_bakeoff_contenders_5660 import apple_here  # noqa: F401  (fixture)
 from tests.unit.recipes.test_bakeoff_readers import (  # noqa: F401  (fixtures)
     MEDIEVAL,
@@ -21,9 +20,9 @@ from tests.unit.recipes.test_bakeoff_readers import (  # noqa: F401  (fixtures)
 )
 
 
-def _ground(db, tmp_path, folder):
+def _ground(db, tmp_path, doc_folder):
     for i in (1, 2, 3):
-        _corrected(db, tmp_path, f"SM_NPQ_C01_00{i}", folder)
+        _corrected(db, tmp_path, f"SM_NPQ_C01_00{i}", doc_folder)
 
 
 def test_with_six_eligible_readers_exactly_the_two_named_are_run(client, db, tmp_path, folder, readers,  # noqa: F811
