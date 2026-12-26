@@ -173,8 +173,11 @@ def test_date_svo_stores_the_date_as_a_value_never_the_subject(_capture_save_cla
     meta = claim["metadata"]
     assert meta["date_text"] == "23 de julio de 1933"
     assert meta["date_normalized"] == "1933-07-23"
-    assert meta["verb"] == "records"
-    assert meta["object"] == "the filing of the original mining petition"
+    # A date is a field of the row, never its content (#8578): the text is the date as the page words it, and the
+    # verb and object the model returned are not composed onto it or kept beside it.
+    assert claim["text"] == "23 de julio de 1933"
+    assert "verb" not in meta and "object" not in meta
+    assert claim.get("predicate_verb") is None and claim.get("object_phrase") is None
 
 
 def test_date_row_not_written_on_the_page_is_dropped(_capture_save_claim) -> None:
@@ -423,10 +426,9 @@ def test_source_text_lands_in_excerpt_and_metadata(_capture_save_claim) -> None:
     assert claim["metadata"]["source_text"] == quote
 
 
-def test_source_text_absent_falls_back_to_predicate(_capture_save_claim) -> None:
-    """No source_text → source_excerpt falls back to the predicate (old
-    behaviour) and metadata.source_text is NOT set, so the UI knows the
-    excerpt is constructed rather than quoted."""
+def test_source_text_absent_leaves_the_excerpt_empty_never_the_predicate(_capture_save_claim) -> None:
+    """No source_text and no page → source_excerpt is empty (#8577: a statement's source is never its own
+    predicate), and metadata.source_text is NOT set, so the UI knows there is no quoted evidence."""
     db, captured = _capture_save_claim
     _write_kg_rows(
         db,
@@ -439,7 +441,8 @@ def test_source_text_absent_falls_back_to_predicate(_capture_save_claim) -> None
         container_id="doc-1",
     )
     claim = captured[0]
-    assert claim["source_excerpt"] == "signed the deed"
+    assert not claim["source_excerpt"]
+    assert claim["source_excerpt"] != "signed the deed"
     assert "source_text" not in claim["metadata"]
 
 

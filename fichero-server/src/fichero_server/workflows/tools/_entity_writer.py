@@ -2389,7 +2389,7 @@ def save_claim(
                 for prior in claims_of_document(db, source_document_id)
                 if not prior.source_page_label
             ]
-        for prior in existing:
+        for prior in (p for p in existing if p.time_start == time_start):  # a dated row: same wording, other date = other row (#8578)
             if _same_claim_identity(
                 prior,
                 entity_ids=entity_ids_set,

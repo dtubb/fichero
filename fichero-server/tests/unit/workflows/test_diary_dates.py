@@ -340,18 +340,24 @@ def test_claim_dates_are_validated_and_the_model_is_told_the_page_date(svo_libra
 
     assert "This page is dated 1923-03-14." in systems[0]
     assert "volume covering 1923" in systems[0]
-    claims = {c.metadata["date_text"] + "|" + (c.predicate_verb or ""): c
-              for c in db.query(KnowledgeClaim, source_document_id="page")}
-    placeholder = claims["March 14|wrote"]
+    # A dated row carries the date and no verb or object (#8578): the rows are told apart by their date text and
+    # by whether the date was kept.
+    rows = db.query(KnowledgeClaim, source_document_id="page")
+    assert all(c.predicate_verb is None and "verb" not in c.metadata for c in rows)
+    by_text: dict[str, list[KnowledgeClaim]] = {}
+    for c in rows:
+        by_text.setdefault(c.metadata["date_text"], []).append(c)
+    assert sorted(by_text) == ["1/1/52", "March 14", "the 36th"] and len(by_text["March 14"]) == 2
+    placeholder = next(c for c in by_text["March 14"] if c.time_start is None)
     assert placeholder.time_start is None and placeholder.time_end is None
     assert placeholder.metadata["date_flags"][0]["value"] == "YYYY-03-14"
-    impossible = claims["the 36th|noted"]
+    impossible = by_text["the 36th"][0]
     assert impossible.time_start is None
     assert "no day 36" in impossible.metadata["date_flags"][0]["reason"]
-    far = claims["1/1/52|fall due"]
+    far = by_text["1/1/52"][0]
     assert far.time_start == "1952-01-01"
     assert far.metadata["date_flags"][0]["reason"] == "more than a year from the page's own date"
-    good = claims["March 14|records"]
+    good = next(c for c in by_text["March 14"] if c.time_start is not None)
     assert good.time_start == "1923-03-14" and "date_flags" not in good.metadata
 
 

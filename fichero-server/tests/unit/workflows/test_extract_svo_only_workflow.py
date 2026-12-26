@@ -22,6 +22,15 @@ import fichero_server.workflows.tools  # noqa: F401
 FIXTURE_TEXT = "Ada Mock signed the ledger. Mockton borders the river."
 
 
+
+def _the_unknown_subject_is_recorded_not_dropped_silently(summary: dict, page_doc_ids: list[str]) -> None:
+    """The Tadó triple (subject not a page entity) is kept out of the graph and said in the summary, per page (#8578)."""
+    dropped = summary.pop("dropped_subjects")
+    assert sorted(d["document_id"] for d in dropped) == sorted(page_doc_ids)
+    assert {(d["subject"], d["reason"]) for d in dropped} == {("Tadó", "subject is not one of the page's entities")}
+    per_page = summary.pop("dropped_subjects_per_page")
+    assert sorted(per_page.values()) == [1] * len(page_doc_ids)
+
 def test_extract_svo_preset_persists_claims_and_is_idempotent(tmp_path: Path):
     library_path, parent_doc_id, page_doc_ids = _seed_extractable_library(tmp_path)
     db = db_manager.get_database(library_path)
@@ -94,6 +103,7 @@ def test_extract_svo_preset_persists_claims_and_is_idempotent(tmp_path: Path):
         first_summary = first["outputs"]["extract-svo"]["summary"]
         # #2092: the run reports which language each document was extracted in.
         assert first_summary.pop("languages_used") == {"English": 2}
+        _the_unknown_subject_is_recorded_not_dropped_silently(first_summary, page_doc_ids)
         assert first_summary == {
             "documents_processed": 2,
             "entities_processed": 4,
@@ -110,6 +120,7 @@ def test_extract_svo_preset_persists_claims_and_is_idempotent(tmp_path: Path):
         assert not second.get("error")
         second_summary = second["outputs"]["extract-svo"]["summary"]
         assert second_summary.pop("languages_used") == {"English": 2}
+        _the_unknown_subject_is_recorded_not_dropped_silently(second_summary, page_doc_ids)
         assert second_summary == {
             "documents_processed": 2,
             "entities_processed": 4,
