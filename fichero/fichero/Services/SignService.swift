@@ -63,6 +63,23 @@ struct SignService {
         }
     }
 
+    /// How often each sign occurs in the lines of these pages, most frequent first, and the pages this reader
+    /// may not read (#5180) -- the sign-sequence counts (`decipher.seq.counts`, #5333).
+    func sequenceCounts(documentIds: [String]) async throws -> (counts: [(sign: String, frequency: Int)], withheld: Int) {
+        let response = try await client.api.signCountsApiSignsSequencesCountsGet(
+            query: .init(documentIds: documentIds)
+        )
+        switch response {
+        case .ok(let okResponse):
+            let body = try okResponse.body.json
+            return (body.signs.map { (sign: $0.sign, frequency: $0.frequency) }, body.withheld ?? 0)
+        case .unprocessableContent:
+            return ([], 0)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
     /// The live description of one mark, and the project's allographs by id, to name it.
     func letterforms(segmentId: String) async throws -> [InspectorSigns.Letterform] {
         let response = try await client.api.descriptionOfSegmentApiLetterformsSegmentSegmentIdGet(
