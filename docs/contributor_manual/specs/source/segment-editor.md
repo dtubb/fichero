@@ -1143,7 +1143,8 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
     only the place changes and scaled when the size does, so a polygon scales with its frame;
   - drag-inside-to-move was already built.
 
-  Pinned by `BoxResizeTests`. **Still PARTIAL:** the PDF page, and a run on screen.
+  Pinned by `BoxResizeTests`, and by the hosted `BoxResizeDrawnTests` for the drawn handles and `SegmentEdit.mapped`
+  (#8548). **Still PARTIAL:** the PDF page, and a run on screen.
 
 - `source.editor.labels-in-their-direction` — **[PARTIAL]** (#5199) a label drawn for a segment -- the hover
   label on the image, the Segments pane's rows and strip and grid captions -- is laid out in the segment's
