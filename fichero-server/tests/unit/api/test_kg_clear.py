@@ -14,7 +14,9 @@ import asyncio
 from starlette.requests import Request
 
 import fichero_server.api.routes.kg.clear  # noqa: F401  (registers kg.clear)
+import fichero_server.api.routes.kg.clear as clear_module
 from fichero_server.api.routes.kg.clear import preview_clear
+from fichero_server.knowledge import entity_vectors
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.routes.system.actions_registry import undo_action
 from fichero_server.models import ActionAudit, DocType, Document
@@ -182,3 +184,44 @@ def test_folder_clear_preview_counts_without_clearing(db):
     assert preview == {"claims": 4, "entities": 2}
     assert _ids(db, KnowledgeClaim) == before_claims
     assert not [row for row in db.all(ActionAudit) if row.action_name == "kg.clear"]
+
+
+def _derived_stores(monkeypatch, db):
+    """Record the derived-store calls: entity vector removals, entity re-embeds, and kg.nt rebuilds."""
+    removed: list[str] = []
+    embedded: list[str] = []
+    rebuilt: list[dict] = []
+    monkeypatch.setattr(entity_vectors, "remove", lambda db, entity_id: removed.append(entity_id))
+    monkeypatch.setattr(clear_module, "rebuild_kg", lambda db, **kwargs: rebuilt.append(kwargs) or {})
+    monkeypatch.setattr(db, "embed_entities", lambda entities, **kwargs: embedded.extend(e.id for e in entities) or 0)
+    return removed, embedded, rebuilt
+
+
+def test_clear_removes_the_vectors_of_the_entities_it_deletes(db, monkeypatch):
+    _fixture(db)
+    removed, _, _ = _derived_stores(monkeypatch, db)
+    _clear(db)
+    assert sorted(removed) == ["e1", "e2"]
+
+
+def test_clear_refreshes_the_triple_file_without_touching_vectors(db, monkeypatch):
+    _fixture(db)
+    _, _, rebuilt = _derived_stores(monkeypatch, db)
+    _clear(db)
+    assert rebuilt == [{"vectors": False, "triples": True}]
+
+
+def test_undo_reindexes_the_restored_entities_and_refreshes_the_triple_file(db, monkeypatch):
+    _fixture(db)
+    _, embedded, rebuilt = _derived_stores(monkeypatch, db)
+    result = _clear(db)
+    _undo(db, result.audit_id)
+    assert sorted(embedded) == ["e1", "e2"]
+    assert len(rebuilt) == 2
+
+
+def test_preview_touches_no_derived_store(db, monkeypatch):
+    _folder_fixture(db)
+    removed, embedded, rebuilt = _derived_stores(monkeypatch, db)
+    preview_clear(db, folder_id="fold-d")
+    assert (removed, embedded, rebuilt) == ([], [], [])
