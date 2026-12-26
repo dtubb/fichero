@@ -623,7 +623,8 @@ The translation record, one per statement (or name form) and target:
   (422) a write that sends more than 64 translations or a patch that would leave the claim with
   more than 64, a `target` that is neither `translation:<BCP 47>` nor a lower-case level name,
   a text field over 10,000 characters or a name field over 256, and `translations: null` on a
-  patch. Not
+  patch. `corrected_by` and `corrected_at` are set by the server from the authenticated
+  actor (`agent:<actor>` through an agent surface); a client-sent value is ignored. Not
   built: the English display fields are not migrated into it (section G's row), and no Swift
   test shows that no app store holds a translation. *Test:*
   `fichero-server/tests/unit/models/test_statement_translation_record.py`.
