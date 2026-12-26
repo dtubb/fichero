@@ -27,6 +27,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_spec_milestones as spec_milestones  # noqa: E402  (the `> Milestone:` reader and BUILD_ORDER; it puts fichero-builder on the path)
 from check_spec_no_duplicates import BULLET  # noqa: E402  (the one behaviour-bullet pattern of the spec guards)
+from _scan_files import scan_rglob  # noqa: E402  (never reads a hidden worktree copy)
 from fichero_builder import target_milestones  # noqa: E402
 
 STRICT = False  # ponytail: report-only for 48 hours after landing (review G2); a later commit sets True, with no baseline
@@ -65,7 +66,7 @@ def _title(text: str) -> str:
 
 def problems(specs_dir: Path) -> list[tuple[set[str], str]]:
     """Every family problem as (the milestones it touches, the line), over the whole tree."""
-    texts = {p: p.read_text(encoding="utf-8") for p in sorted(specs_dir.rglob("*.md")) if not p.name.startswith("_")}
+    texts = {p: p.read_text(encoding="utf-8") for p in sorted(scan_rglob(specs_dir, "*.md")) if not p.name.startswith("_")}
     owner = {p: m for p in texts if (m := spec_milestones._declared_milestone(p))}
     rel = {p: p.relative_to(specs_dir).as_posix() for p in texts}
     found: list[tuple[set[str], str]] = []
@@ -80,7 +81,7 @@ def problems(specs_dir: Path) -> list[tuple[set[str], str]]:
         indexes = [p for p in members if p.stem == slug(m) or _family_section(texts[p]) is not None]
         if len(indexes) != 1:
             what = "no index spec" if not indexes else "two index specs: " + ", ".join(rel[p] for p in indexes)
-            found.append(({m}, f"{m}: {len(members)} specs and {what} (stem `{slug(m)}`, or a `## Family` section)"))
+            found.append(({m}, f"{m}: {len(members)} specs and {what} (stem `{slug(m)}`, or a `## Family` section: the index a `Spec:` line names carries one)"))
             continue
         index = index_of[m] = indexes[0]
         listed = set(LISTED.findall(_family_section(texts[index]) or ""))

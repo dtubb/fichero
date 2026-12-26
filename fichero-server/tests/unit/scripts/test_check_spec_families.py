@@ -104,3 +104,10 @@ def test_report_only_exits_zero_until_strict(tmp_path):
     code, lines = _run(tmp_path, files, strict=False)
     assert code == 0 and any("no index spec" in ln for ln in lines), lines
     assert _mod.STRICT is False, "report-only for its first 48 hours (review G2): a later commit sets it"
+
+
+def test_a_spec_copy_in_a_hidden_directory_is_not_read(tmp_path):
+    """The shared `scan_rglob` (scripts/_scan_files.py): a hidden worktree copy under the specs dir is never a second spec."""
+    hidden = {".claude/worktrees/x/area/alpha-area.md": INDEX, ".claude/worktrees/x/area/alpha-more.md": MEMBER}
+    code, lines = _run(tmp_path, {"area/alpha-area.md": INDEX, "area/alpha-more.md": MEMBER, **hidden})
+    assert code == 0 and not [ln for ln in lines if ln.startswith("FAIL")], lines
