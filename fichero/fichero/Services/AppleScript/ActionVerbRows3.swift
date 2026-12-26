@@ -96,6 +96,7 @@ enum ActionVerbRows3 {
         "research task restore": "research.task.restore",
         "research task update": "research.task.update",
         "review accept": "review.accept",
+        "review propose": "review.propose",
         "review queue": "review.queue",
         "review reject": "review.reject",
         "review restore pair": "review.restore_pair",
@@ -151,8 +152,7 @@ enum ActionVerbRows3 {
         "segment restore version": "segment.restore_version",
         "segment restore versions": "segment.restore_versions",
         "segment simplify": "segment.simplify",
-        "segment split": "segment.split",
-        "segment translate": "segment.translate"
+        "segment split": "segment.split"
     ]
 }
 #endif

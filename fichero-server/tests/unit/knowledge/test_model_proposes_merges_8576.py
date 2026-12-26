@@ -116,7 +116,8 @@ def test_a_run_asks_at_most_its_cap(db):
 
 
 def _propose(client, db, monkeypatch, answer, **body):
-    """`POST /api/kg/review/propose`, then its job as the scheduler runs it; the model is stubbed at `llm.chat`."""
+    """`review.propose` through `POST /api/actions/invoke` (the door the CLI and MCP use), then its job as the scheduler
+    runs it; the model is stubbed at `llm.chat`."""
     import json
 
     import fichero_server.llm as llm
@@ -130,9 +131,9 @@ def _propose(client, db, monkeypatch, answer, **body):
 
     monkeypatch.setattr(llm, "chat", chat)
     monkeypatch.setattr(jobs._scheduler, "wake", lambda key: None)  # the test runs the job itself
-    r = client.post("/api/kg/review/propose", json=body)
+    r = client.post("/api/actions/invoke", json={"name": "review.propose", "params": body})
     assert r.status_code == 200, r.text
-    job_id = r.json()["job_id"]
+    job_id = r.json()["result"]["job_id"]
     subject = db.execute_fetchone("SELECT subject FROM jobs WHERE id = ?", [job_id])[0]
     jobs.load_kinds(again=True)
     jobs.KINDS["propose-merges"].run(db, subject)

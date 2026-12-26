@@ -5263,16 +5263,6 @@ def fichero_knowledge_graph_reject_pair(
     return _rt.call("POST", f"/api/kg/review/pairs/{pair_id}/reject")
 
 
-def fichero_knowledge_graph_propose_merges(
-    *,
-    max_calls: Annotated[Optional[int], Field(description='At most this many model calls, one per group of names. Default: 20.')] = None,
-    model: Annotated[Optional[str], Field(description="The model; the library's text model when neither is named.")] = None,
-    provider: Annotated[Optional[str], Field(description="The model's provider; the library's text model when neither is named.")] = None,
-) -> Any:
-    'Ask a model which entities are the same, for a person to decide\n\nQueue one `propose-merges` job: names of one type that cheap signals join are shown to the model in groups, with\nthe lines they came from; each pair it says are one entity goes into the review queue (method `model`, its reason, and\nthe evidence). Nothing is merged: accept or reject each pair. Through `review.propose`.\n\nRoute: POST /api/kg/review/propose (toolset `knowledge-graph`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/kg/review/propose", json=_rt.body({"max_calls": max_calls, "model": model, "provider": provider}))
-
-
 def fichero_knowledge_graph_review_summary(
 ) -> Any:
     'Review queue summary for badge counts\n\nRoute: GET /api/kg/review/summary (toolset `knowledge-graph`; reads).'
@@ -10727,7 +10717,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_queue_pair", "knowledge-graph", "POST", "/api/kg/review/pairs", fichero_knowledge_graph_queue_pair),
     GeneratedTool("fichero_knowledge_graph_accept_pair", "knowledge-graph", "POST", "/api/kg/review/pairs/{pair_id}/accept", fichero_knowledge_graph_accept_pair),
     GeneratedTool("fichero_knowledge_graph_reject_pair", "knowledge-graph", "POST", "/api/kg/review/pairs/{pair_id}/reject", fichero_knowledge_graph_reject_pair),
-    GeneratedTool("fichero_knowledge_graph_propose_merges", "knowledge-graph", "POST", "/api/kg/review/propose", fichero_knowledge_graph_propose_merges),
     GeneratedTool("fichero_knowledge_graph_review_summary", "knowledge-graph", "GET", "/api/kg/review/summary", fichero_knowledge_graph_review_summary),
     GeneratedTool("fichero_knowledge_graph_search_kg", "knowledge-graph", "GET", "/api/kg/search", fichero_knowledge_graph_search_kg),
     GeneratedTool("fichero_knowledge_graph_sparql_query_legacy", "knowledge-graph", "POST", "/api/kg/sparql", fichero_knowledge_graph_sparql_query_legacy),

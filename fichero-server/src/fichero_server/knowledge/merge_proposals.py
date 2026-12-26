@@ -8,8 +8,9 @@
    `EntityMatchCandidate` (method `model`) per proposed member, with the model's reason and the lines each side was read
    from. Never a merge: the review queue's accept and reject decide. A pair ever queued (pending, accepted, rejected) is
    not proposed again, and a group with no new pair costs no call.
-3. The run: `start` queues one `propose-merges` job on the remote lane (`review.propose`, `POST /api/kg/review/propose`);
-   `run` asks the named model with `llm.chat` (its egress gate applies) and the entity vectors as `near`.
+3. The run: the audited action `review.propose` (through `POST /api/actions/invoke`, the CLI's `actions invoke` and the
+   MCP tool `fichero_actions_invoke`) queues one `propose-merges` job on the remote lane; `run` asks the named model, or
+   the library's text model, with `llm.chat` (its egress gate applies) and the entity vectors as `near`.
 """
 from __future__ import annotations
 
@@ -17,6 +18,10 @@ import asyncio
 import json
 import uuid
 from collections.abc import Callable
+
+from pydantic import BaseModel, Field
+
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, started_by_for
 
 from fichero_server.knowledge.dedupe import _Union, _entity_survivor_rank, normalize_name, spelling_key
 from fichero_server.models.knowledge import (
@@ -155,13 +160,29 @@ def propose_merges(db, ask: Callable[[dict], dict], *, near: Near | None = None,
 KIND = "propose-merges"
 
 
-def start(db, *, provider: str, model: str, max_calls: int, started_by: str) -> dict[str, str]:
+class ProposeMergesRequest(BaseModel):
+    provider: str | None = Field(default=None, description="The model's provider; the library's text model when neither is named.")
+    model: str | None = Field(default=None, description="The model; the library's text model when neither is named.")
+    max_calls: int = Field(default=20, ge=1, le=500, description="At most this many model calls, one per group of names.")
+
+
+@action("review.propose", ProposeMergesRequest, domains=["job"], undoable=False)
+def _action_propose(db, params: ProposeMergesRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Queue one `propose-merges` job; nothing is merged, each proposed pair waits in the review queue."""
     from fichero_server.execution import jobs
 
-    request = {"provider": provider, "model": model, "max_calls": max_calls}
+    provider, model = params.provider, params.model
+    if not (provider and model):
+        from fichero_server.db.app import get_app_db
+
+        defaults = get_app_db().get_ai_defaults()
+        provider = defaults.get("default_text_provider") or "apple"
+        model = defaults.get("default_text_model") or "apple-intelligence"
+    request = {"provider": provider, "model": model, "max_calls": params.max_calls}
     job_id = jobs.enqueue_remote(db, KIND, f"{KIND}:{uuid.uuid4()}", target=provider, detail=json.dumps({"request": request}),
-                                 reason=f"Waiting to propose entity merges with {model}", started_by=started_by)
-    return {"job_id": job_id}
+                                 reason=f"Waiting to propose entity merges with {model}", started_by=started_by_for(ctx))
+    return {"job_id": job_id}, ChangeSpec(domains=["job"], target_ids=[job_id], after={"job_id": job_id, "kind": KIND},
+                                          emit_type="job.created")
 
 
 def run(db, subject: str) -> dict:

@@ -10,7 +10,6 @@ Endpoints:
 - POST   /api/kg/review/pairs/{id}/accept  — merge candidate into survivor
 - POST   /api/kg/review/pairs/{id}/reject  — keep distinct (labelled neg)
 - GET    /api/kg/review/labels          — accumulated decisions (for training)
-- POST   /api/kg/review/propose         — a model proposes merges, as one job (#8576)
 """
 
 from __future__ import annotations
@@ -29,6 +28,7 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.api.auth import request_actor
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
 from fichero_server.db import Database
+from fichero_server.knowledge import merge_proposals  # registers `review.propose` and its job (#8576)
 from fichero_server.models.knowledge import (
     EntityMatchCandidate,
     KnowledgeEntity,
@@ -94,7 +94,6 @@ def _run_retrain(db: Database, _subject: str = "library") -> None:
 
 def register_job_kinds() -> None:
     from fichero_server.execution import jobs
-    from fichero_server.knowledge import merge_proposals
 
     merge_proposals.register_job_kinds()  # `review.propose`'s job
 
@@ -679,40 +678,3 @@ async def queue_pair(
     ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
     result = registry.invoke(db, "review.queue", request.model_dump(mode="json"), ctx)
     return ReviewPairResponse.model_validate(result.result)
-
-
-class ProposeMergesRequest(BaseModel):
-    provider: str | None = Field(default=None, description="The model's provider; the library's text model when neither is named.")
-    model: str | None = Field(default=None, description="The model; the library's text model when neither is named.")
-    max_calls: int = Field(default=20, ge=1, le=500, description="At most this many model calls, one per group of names.")
-
-
-@action("review.propose", ProposeMergesRequest, domains=["job"], undoable=False)
-def _action_propose(db: Database, params: ProposeMergesRequest, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
-    from fichero_server.actions.registry import started_by_for
-    from fichero_server.knowledge import merge_proposals
-
-    provider, model = params.provider, params.model
-    if not (provider and model):
-        from fichero_server.db.app import get_app_db
-
-        defaults = get_app_db().get_ai_defaults()
-        provider = defaults.get("default_text_provider") or "apple"
-        model = defaults.get("default_text_model") or "apple-intelligence"
-    started = merge_proposals.start(db, provider=provider, model=model, max_calls=params.max_calls,
-                                    started_by=started_by_for(ctx))
-    return started, ChangeSpec(domains=["job"], target_ids=[started["job_id"]],
-                               after={"job_id": started["job_id"], "kind": merge_proposals.KIND}, emit_type="job.created")
-
-
-@router.post("/propose", summary="Ask a model which entities are the same, for a person to decide")
-async def propose_merges(
-    request: ProposeMergesRequest,
-    db: Database = Depends(get_library_database_for_write),
-    actor: str = Depends(request_actor),
-) -> dict[str, str]:
-    """Queue one `propose-merges` job: names of one type that cheap signals join are shown to the model in groups, with
-    the lines they came from; each pair it says are one entity goes into the review queue (method `model`, its reason, and
-    the evidence). Nothing is merged: accept or reject each pair. Through `review.propose`."""
-    ctx = ActionContext(actor=actor, library_path=str(Path(db.path).parent))
-    return registry.invoke(db, "review.propose", request.model_dump(), ctx).result
