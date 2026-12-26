@@ -495,7 +495,7 @@ Callers are outside the type's own file, excluding tests. The source is `grep -w
 | `RegionEditTarget` | FicheroCore/RegionEditTarget.swift | ZoomableImagePreviewMac+Regions (`commitRegionMove`, `deleteSelectedRegions`, `combineSelectedRegions`) |
 | `SegmentEditingMode` (+ `SegmentEditAction`, `SegmentDeleteKeyAction`, same file) | Views/Preview/ImageViewer/Regions/SegmentEditingMode.swift | WindowState, RegionInteractionLayer, ZoomableImagePreviewMac, ZoomableImagePreviewMac+Regions |
 | `SegmentEditCommand` (`plan`, `mergePlan`, `Update`, `Merge`, refusals) | Models/SegmentEditCommand.swift | **uncalled** — the only other mention is a doc comment in ReadingOrderMove.swift:14 |
-| `SegmentSelection` | Models/SegmentSelection.swift | **uncalled, CONFIRMED** — referenced only by SegmentEditCommand (itself uncalled). `SegmentSelection.shared` is declared (:30) and never read or written anywhere else in the app, so nothing writes a selection into it |
+| `SegmentSelection` | fichero-core/Sources/FicheroCore/SegmentSelection.swift | **uncalled, CONFIRMED** — referenced only by SegmentEditCommand (itself uncalled). `SegmentSelection.shared` is declared (:30) and never read or written anywhere else in the app, so nothing writes a selection into it |
 | `PageExportRunner` / `PageImportRunner` | App/Menus/*.swift | ReaderExportMenuItems (ReaderExportCommands.swift:110–131), which FileMenuCommands.swift:192 and ReadingPaneView.swift:529 mount; `PageImportRunner.Outcome/Result` also in DocumentService+PageIO |
 | `DocumentService.exportPage/importPage` (extension) | Services/DocumentService+PageIO.swift | PageExportRunner, PageImportRunner |
 

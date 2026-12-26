@@ -1,6 +1,6 @@
 import FicheroAPIClient
 import Foundation
-@testable import Fichero
+import FicheroCore
 import Testing
 
 /// #5641: each MLX candidate says whether it fits this Mac ("fits", "tight", "won't fit") with the engine's reason,

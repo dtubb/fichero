@@ -7412,8 +7412,10 @@ Swift checks in minutes:
 
 - `local.pace.core-package-first` [GAP] (#7513; after #8118 lands) — FicheroCore is the first Swift priority once
   #8118 has landed: logic moves out of the app target into Swift packages (`code-organization.md`) and is tested
-  hostless with `swift test`, on the Macs and on GitHub's macOS runners, with no app build and no build lock. A
-  step that changes only package code is judged by `swift test` of the packages it touches.
+  hostless with `swift test`, on the Macs and on GitHub's macOS runners. A step or train that changes only package
+  code is judged by `swift test` of the packages it touches, with no app build and no build lock; a change to a `public`
+  declaration, a migration commit and a mixed train keep the app's compile (the one rule is
+  `code-org.core.train-skips-hosted` in `code-organization.md`).
   Built: each package run of the swift-core rung appends a `swift-core-time` journal row (package, runner, `timing`,
   files, seconds, ok); `timing` is `cold` (no earlier run of that package on that runner), `no-change` (the same file
   names as that run), `one-file-edit` (one changed file under the package) or `warm`; test
