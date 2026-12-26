@@ -117,12 +117,6 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
         bound = (profiles.role_bound(profiles.AGENTS, role), head)
     hook = {"type": "command", "command": _hook_cmd(root, worktree, scratch, bound)}
     handoff = {"hooks": [{"type": "command", "command": " ".join(shlex.quote(str(x)) for x in (sys.executable, client.script(root, "harness_handoff_hook.py", _HANDOFF)))}]}
-    settings = {"skipDangerousModePermissionPrompt": True, "hooks": {
-        "PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}],
-        "PostToolUse": [handoff], "Stop": [handoff]}}
-    if effort:  # the adapter's "effort" answer: the row decides, the builder sets neither --effort nor CLAUDE_CODE_EFFORT_LEVEL
-        settings[adapters.ClaudeCode.effort_key] = effort
-    (scratch / "settings.json").write_text(json.dumps(settings, indent=1))
     # the worker's git must open owner-made trees (the engine repo, the ladder's scratch worktrees) or every call there dies with
     # "dubious ownership" (first real check, 2026-11-01): _READ_PROMPT exports safe.directory=* into the worker's own environment.
     # The worker commits as Claude, never as the jail user (a host name leaked, 2026-11-02): the name and email go in THIS
@@ -140,6 +134,16 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     for name in missing:
         journal.append("mcp-missing", server=name, role=role, stack=stack, project=project)
     journal.append("mcp-delivered", servers=sorted(servers), role=role)  # whether this session had jcodemunch (#8296)
+    settings = {"skipDangerousModePermissionPrompt": True, "hooks": {
+        "PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}],
+        "PostToolUse": [handoff], "Stop": [handoff]}}
+    if "jcodemunch" in servers:  # workers-jcodemunch-hook: the index's own hooks steer Read/Grep to the index; written at every start, so a lane made earlier gets them on restart
+        wrapper = shlex.quote(servers["jcodemunch"]["command"])
+        settings["hooks"]["PreToolUse"].append({"matcher": "Read|Grep|Glob|Bash", "hooks": [{"type": "command", "command": f"{wrapper} hook-pretooluse"}]})
+        settings["hooks"]["PostToolUse"].append({"matcher": "Edit|Write", "hooks": [{"type": "command", "command": f"{wrapper} hook-posttooluse"}]})
+    if effort:  # the adapter's "effort" answer: the row decides, the builder sets neither --effort nor CLAUDE_CODE_EFFORT_LEVEL
+        settings[adapters.ClaudeCode.effort_key] = effort
+    (scratch / "settings.json").write_text(json.dumps(settings, indent=1))
     (scratch / "mcp.json").write_text(json.dumps({"mcpServers": servers}))  # with --strict-mcp-config: this file is all the worker gets
     # a linked worktree's .git is a file: ask git where hooks live (the clone's shared hooks dir)
     hooks = subprocess.run(["git", "-C", str(worktree), "rev-parse", "--path-format=absolute", "--git-path", "hooks"],

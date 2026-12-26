@@ -57,6 +57,26 @@ def test_claude_code_argv(tmp_path, monkeypatch):
     assert list(json.loads((scratch / "mcp.json").read_text())["mcpServers"]) == ["jcodemunch", "jdocmunch"]
 
 
+def test_settings_carry_the_jcodemunch_hooks_on_every_start(tmp_path, monkeypatch):
+    """workers-jcodemunch-hook: every start rewrites settings.json with both jcodemunch hooks (so a lane made earlier gets them on restart)."""
+    write_rules(tmp_path, "")
+    wt = tmp_path / "wt"
+    wt.mkdir()
+    subprocess.run(["git", "-C", str(wt), "init", "-q"], check=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gc"))
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    (scratch / "settings.json").write_text('{"hooks": {}}')  # a lane made before the change
+    start_tool.prepare(tmp_path, wt, "do it", scratch)
+    s = json.loads((scratch / "settings.json").read_text())["hooks"]
+    mcp = json.loads((scratch / "mcp.json").read_text())["mcpServers"]["jcodemunch"]["command"]
+    pre = [h for g in s["PreToolUse"] if g["matcher"] == "Read|Grep|Glob|Bash" for h in g["hooks"]]
+    post = [h for g in s["PostToolUse"] if g.get("matcher") == "Edit|Write" for h in g["hooks"]]
+    assert [h["command"] for h in pre] == [f"{mcp} hook-pretooluse"]
+    assert [h["command"] for h in post] == [f"{mcp} hook-posttooluse"]
+
+
 def test_a_hostile_brief_reaches_the_shell_as_one_argument(tmp_path, monkeypatch):
     """harness_start shell-quotes every word; the wrapper takes the brief as $2, so command text in it is never run."""
     import shlex
