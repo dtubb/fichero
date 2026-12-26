@@ -64,10 +64,8 @@ def _swift_launching(dfd: int, d) -> bool:
 
 def _open_dir(d: Path) -> int:
     """The slots dir as a handle. The workroot is writable by the jail user, so a symlink planted at `d` is refused (ELOOP), never chmodded or written through."""
-    d.mkdir(parents=True, exist_ok=True)
+    d.mkdir(parents=True, exist_ok=True, mode=0o755)  # the jail user opens the owner's slot files but cannot create, remove or rename any; made here, so no chmod (bandit B103)
     dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
-    if os.fstat(dfd).st_uid == os.getuid():
-        os.fchmod(dfd, 0o755)  # the jail user opens the owner's slot files but cannot create, remove or rename any
     return dfd
 
 
