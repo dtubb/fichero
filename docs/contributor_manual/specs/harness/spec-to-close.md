@@ -221,6 +221,14 @@ None: no screen. The console's Milestones view is `builder-console`'s; it reads 
 
 None: no control.
 
+## What the person sees
+
+- **Where it opens:** nothing in the app. The maintainer reads the GitHub Project (views grouped by build order, with Status and Behaviours) and the issue comments; the builder's status pane shows the same rows.
+- **Empty:** a milestone with no open issue shows no rows; an issue with nothing left is closed, not commented.
+- **Loading:** an issue whose step is dispatched shows its step as running; a step that has not started is a wait, never a red.
+- **Error:** a failed close or comment is counted as an error in the nightly summary and named in the journal, never silently dropped.
+- **Acceptance:** a spec line goes from issue to Project to landing to a line marked built to a closed issue, with each action named in the nightly summary; pinned by `test_spec_to_close.py`.
+
 ## UX completeness (required on EVERY surface)
 
 Not a user-facing surface. What the owner sees is the GitHub Project: the views group by "Build order", sort by Order, and
