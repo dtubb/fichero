@@ -59,9 +59,11 @@
   it goes with the rows it was read from. Rows a person confirmed stay (a claim `curated` or human-edited, an entity
   `verified`, and any entity a kept claim names) unless `include_edits` (the app's "also my edits") is set. Undo is
   per-row through the action layer: the action records each removed row, and `kg.clear.restore` writes them back. No
-  storage snapshot is taken. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`. *Not built:* the API
-  route, the CLI and MCP commands, the app menu item with its confirm, the folder scope (whether a folder clear includes
-  its subfolders is open, not ruled), and clearing the derived stores (the entity vectors and the RDF triple file). *Test:*
+  storage snapshot is taken. A folder scope (owner ruling 2026-12-26) takes the folder and every subfolder under it: a claim
+  goes when its source page is in that tree, an entity only when all its source documents are. A preview counts the same
+  plan read-only, with no audit row. A clear removes the deleted entities' vectors and refreshes the RDF triple file; undo
+  re-embeds the restored entities. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`. *Not built:* the API
+  route, the CLI and MCP commands, the app menu item with its confirm. *Test:*
   `fichero-server/tests/unit/api/test_kg_clear.py`.
 
 ### Standards coverage (is it all in the design?)
