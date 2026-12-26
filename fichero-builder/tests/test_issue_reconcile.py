@@ -260,3 +260,5 @@ def test_nightly_comments_no_partly_done_issue_labelled_needs_your_test_and_none
     s = state()
     assert len(s["8"]["comments"]) == 1 and "comments" not in s["10"], "the labelled one is held, the other is told"
     assert [(a["issue"], a["action"]) for a in got["actions"]] == [(8, "commented")]
+    views = [c for c in (tmp_path / "calls").read_text().splitlines() if "issue view" in c and "labels" in c]
+    assert not any(c.split()[2] in ("8", "10") for c in views), "the KEEP rows read the labels the one list call returned"

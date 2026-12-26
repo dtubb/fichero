@@ -240,11 +240,16 @@ def _run_gh(*args: str, **kw) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess([GH, *args], 1, "", str(e))
 
 
-def open_issues() -> dict[int, bool]:
-    """Every open issue -> whether it carries the `type:bug` label."""
+def open_labels() -> dict[int, list[str]]:
+    """Every open issue -> its label names, from one gh call."""
     out = subprocess.run([GH, "issue", "list", "-R", REPO, "--state", "open", "--limit", "5000",
                           "--json", "number,labels"], capture_output=True, text=True, check=True)
-    return {i["number"]: any(lb["name"] == "type:bug" for lb in i["labels"]) for i in json.loads(out.stdout)}
+    return {i["number"]: [lb["name"] for lb in i["labels"]] for i in json.loads(out.stdout)}
+
+
+def open_issues() -> dict[int, bool]:
+    """Every open issue -> whether it carries the `type:bug` label."""
+    return {n: "type:bug" in names for n, names in open_labels().items()}
 
 
 def read_issue(number: int) -> tuple[bool, bool] | None:
@@ -334,7 +339,7 @@ def _already_said(number: int, left_lines: str) -> bool:
 
 
 def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_comments: bool = False, ref: str = "",
-               partly_only: bool = False, acted: list | None = None) -> dict[str, int]:
+               partly_only: bool = False, acted: list | None = None, labels: dict[int, list[str]] | None = None) -> dict[str, int]:
     """Closes CLOSE-A/B with a comment; with `milestones` the KEEP milestone edits; with `keep_comments` the one KEEP comment."""
     counts = {"closed": 0, "kept-milestone": 0, "kept-commented": 0, "errors": 0}
     known: set[str] = set()
@@ -357,12 +362,16 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
                 acted.append({"issue": r.number, "action": "closed"})
         elif r.cls == "KEEP":
             held = False
-            if keep_comments:  # the closers' one rule: a needs-your-test issue gets no comment (local.close.one-decision)
-                seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
-                held = seen.returncode != 0 or closure.decide(labels=seen.stdout.split(), closing=False).action == "hold"
+            wants = keep_comments and not (partly_only and (not r.left or len(r.left) == len(r.spec_ids)))  # partly_only: a row with a done line and a left one
+            if wants:  # the closers' one rule: a needs-your-test issue gets no comment (local.close.one-decision)
+                if labels is not None and r.number in labels:  # the nightly already listed every label: no per-issue call
+                    held = closure.decide(labels=labels[r.number], closing=False).action == "hold"
+                else:
+                    seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
+                    held = seen.returncode != 0 or closure.decide(labels=seen.stdout.split(), closing=False).action == "hold"
                 if held:
                     counts["held"] = counts.get("held", 0) + 1
-            if keep_comments and not held and not (partly_only and (not r.left or len(r.left) == len(r.spec_ids))):  # partly_only: a row with a done line and a left one
+            if wants and not held:
                 body = keep_comment(r, landed)
                 if not _already_said(r.number, "\n".join(f"- {x}" for x in r.left) or f"- {r.note}"):
                     c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=body)
@@ -417,14 +426,15 @@ def after_landing(numbers: list[int], ref: str, landed: str) -> list[dict]:
 
 def nightly(ref: str, tsv: str) -> dict:
     """(b) every open issue: the dry-run TSV, a summary; CLOSE-A/B closed, a partly done KEEP given its one 'what is left' comment."""
-    issues = open_issues()
+    labels = open_labels()
+    issues = {n: "type:bug" in names for n, names in labels.items()}
     rows = reconcile(issues, ref)
     write_tsv(tsv, rows)
     counts: dict[str, int] = {}
     for r in rows:
         counts[r.cls] = counts.get(r.cls, 0) + 1
     acted: list[dict] = []  # #8622: each close and each comment, for the one journal row the queue writes
-    applied = apply_rows([r for r in rows if r.cls in ("CLOSE-A", "CLOSE-B", "KEEP")], milestones=False, keep_comments=True, partly_only=True, ref=ref, acted=acted)
+    applied = apply_rows([r for r in rows if r.cls in ("CLOSE-A", "CLOSE-B", "KEEP")], milestones=False, keep_comments=True, partly_only=True, ref=ref, acted=acted, labels=labels)
     return {"ref": ref, "open": len(issues), **counts, **applied, "actions": acted}
 
 
