@@ -6,6 +6,7 @@ says on which piece, and the writer's next done re-takes the bounced piece (`bou
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from typing import Callable
 
@@ -150,3 +151,45 @@ def _replant(tree: str, base: str, prev: str, p: dict) -> str:
         return "its own commits do not apply without it"
     p.update(piece_head=own, planted_on=prev, head=_git(tree, "rev-parse", "HEAD").stdout.strip())
     return ""
+
+
+TEST_PATH = re.compile(r"(^|/)tests?/|(^|/)test_[^/]*$")  # a commit whose every file is one of these is a test commit
+
+
+def _message(tree: str, sha: str) -> str:
+    return _git(tree, "log", "-1", "--format=%B", sha).stdout
+
+
+def is_test(tree: str, sha: str) -> bool:
+    """A test commit: its subject is a `test` one, or every file it changes is a test file (#6589)."""
+    subject = _message(tree, sha).splitlines()[:1]
+    if subject and re.match(r"test\b", subject[0], re.I):
+        return True
+    files = _git(tree, "diff-tree", "--no-commit-id", "--name-only", "-r", sha).stdout.split()
+    return bool(files) and all(TEST_PATH.search(f) for f in files)
+
+
+def pair(tree: str, a: str, b: str) -> bool:
+    """`a` is a test commit and `b` cites an issue `a` cites: the two are one piece, never split (#6589)."""
+    issues = set(re.findall(r"#(\d+)", _message(tree, a))) & set(re.findall(r"#(\d+)", _message(tree, b)))
+    return bool(issues) and is_test(tree, a)
+
+
+def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool]) -> tuple[str, str]:
+    """The first piece of the hand-in `base..head` (#6589): the longest prefix that fits the bound (`fits(prev, sha)`: the commits
+    from prev to sha) and ends on a commit boundary, never between a test commit and the fix that cites its issue. (sha, '') or
+    ('', why): refused when one commit alone is over the bound, or a test commit and its fix are over it together."""
+    commits = _git(tree, "rev-list", "--reverse", f"{base}..{head}").stdout.split()
+    if not commits:
+        return "", f"nothing to hand in between {base} and {head[:9]}"
+    last = None
+    for k, sha in enumerate(commits):
+        if not fits(base, sha):
+            break
+        if k == len(commits) - 1 or not pair(tree, sha, commits[k + 1]):
+            last = k
+    if last is not None:
+        return commits[last], ""
+    if not fits(base, commits[0]):
+        return "", f"commit {commits[0][:9]} alone is over the bound: split the commit, the reviewer must see all of it"
+    return "", f"the test commit {commits[0][:9]} and its fix are over the bound together, and a test and its fix are never split"
