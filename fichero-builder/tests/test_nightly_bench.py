@@ -4,10 +4,13 @@ from __future__ import annotations
 import json
 
 import pytest
-from test_nightly import CFG, Night, state  # noqa: F401 - state is the journal fixture
+import test_nightly
+from test_nightly import CFG, Night
 
 from fichero_builder import journal, nightly
 
+
+state = test_nightly.state  # the journal fixture, found by pytest under this name
 
 def lines(*trials):
     return "".join("PERF-RESULT " + json.dumps({"ok": True, "reds": [], "void": "", **t}) + "\n" for t in trials)
