@@ -314,6 +314,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
                 db, job_id=job_id, scope_ids=request.scope_ids, out_dir=work / "pkg", shard_size=request.shard_size,
                 longest=request.longest, library_root=Path(db.path).parent,
                 stage=tuple(detail.get("stage") or ("read",)),  # a row queued before stages is the read alone
+                lines_pass=request.lines_pass, given_lines=not request.refind_lines,  # the page's own lines (#8290)
                 step=ReadStep(**{k: v for k, v in step.items() if k in ReadStep.__dataclass_fields__}))
         except Exception as exc:  # the status names the cause, not only the row's kind of failure (#8391)
             detail["package_error"] = f"Packaging the pages failed: {exc}"

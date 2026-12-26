@@ -133,6 +133,36 @@ def pack_shards(package: Path) -> list[str]:
     return names
 
 
+def given_lines_of(db: Any, page_id: str, pass_id: str | None = None) -> dict[str, Any] | None:
+    """The page's own line segments for the runner to read (#8290): the chosen pass's (default: the page's current one),
+    each `{id, polygon, baseline}` in the pixels of the frame `frame` ([width, height]) as the PAGE export writes them; the
+    id is the segment's PAGE id. None when the page has no line with an outline."""
+    from fichero_server.formats.pagexml import PAGE_NS_2019
+    from fichero_server.page_export import ExportRefused, export_page
+    from fichero_server.security.xml_security import parse_xml_string
+
+    try:
+        data = export_page(db, page_id, "pagexml", pass_id=pass_id).data.decode("utf-8")
+    except ExportRefused:
+        return None
+    root = parse_xml_string(data)
+    ns = f"{{{PAGE_NS_2019}}}"
+
+    def points(element: Any) -> list[list[float]]:
+        raw = element.get("points") if element is not None else None
+        return [[float(v) for v in pair.split(",")] for pair in (raw or "").split()]
+
+    page = root.find(f".//{ns}Page")
+    lines = []
+    for line in root.iter(f"{ns}TextLine"):
+        polygon = points(line.find(f"{ns}Coords"))
+        if len(polygon) >= 3 and line.get("id"):
+            lines.append({"id": line.get("id"), "polygon": polygon, "baseline": points(line.find(f"{ns}Baseline"))})
+    if not lines or page is None:
+        return None
+    return {"frame": [int(page.get("imageWidth")), int(page.get("imageHeight"))], "lines": lines}
+
+
 def pages_to_read(db: Any, scope_ids: list[str]) -> list[Any]:
     """Pages under the named documents and folders, in their stored order: files and pages with an
     image here, or a IIIF service to fetch from."""
@@ -161,9 +191,12 @@ def pages_to_read(db: Any, scope_ids: list[str]) -> list[Any]:
 
 def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: ReadStep, out_dir: str | Path,
                        shard_size: int = SHARD_SIZE, longest: int = FETCH_LONGEST,
-                       library_root: Path | None = None, stage: tuple[str, ...] = ("read",)) -> ReadPackage:
+                       library_root: Path | None = None, stage: tuple[str, ...] = ("read",),
+                       lines_pass: str | None = None, given_lines: bool = False) -> ReadPackage:
     """Write the package under `out_dir` (job.json, manifest.json, images/, models/, _fichero/). `stage`: the steps each
-    page goes through where the job runs, in order: the read alone, or the lines then the read (`compute.recipe.fuse-same-place-steps`)."""
+    page goes through where the job runs, in order: the read alone, or the lines then the read (`compute.recipe.fuse-same-place-steps`).
+    `given_lines`: each page carries its own line segments (those of pass `lines_pass`, default the current one) for the runner
+    to read; a page with none is segmented where the job runs (#8290)."""
     from PIL import UnidentifiedImageError
 
     from fichero_server.db.storage import resolve_source
@@ -186,9 +219,11 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
     skipped: list[dict[str, str]] = []
     for page in pages_to_read(db, scope_ids):
         meta = page.metadata if isinstance(page.metadata, dict) else {}
+        own = (given_lines_of(db, page.id, lines_pass) if given_lines else None) or {}
+        carried = {"lines": own["lines"], "lines_frame": own["frame"]} if own else {}
         if meta.get("iiif_service"):
             sources.append({"id": page.id, "iiif_service": meta["iiif_service"],
-                            "canvas": [meta.get("width"), meta.get("height")]})
+                            "canvas": [meta.get("width"), meta.get("height")], **carried})
             continue
         local = resolve_source(page, library_root=library_root)
         if local is None:
@@ -206,7 +241,7 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
         else:
             scaled.rename(out / rel)
             objects[rel] = SyncObject(rel=rel, sha256=sha, size=(out / rel).stat().st_size)
-        sources.append({"id": page.id, "image": rel})
+        sources.append({"id": page.id, "image": rel, **carried})
     if not sources:
         named = ", ".join(s["name"] for s in skipped if s.get("name"))
         raise NotSendable("nothing in scope has an image here or a IIIF service to fetch from"

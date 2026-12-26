@@ -56,10 +56,12 @@ def page_xml(source_id: str, size: tuple[int, int], lines: list[dict[str, Any]],
     rows = []
     for index, line in enumerate(lines, 1):
         polygon, baseline = line.get("polygon") or [], line.get("baseline") or []
-        if len(polygon) < 3 or len(baseline) < 2:
+        if len(polygon) < 3 or (len(baseline) < 2 and not line.get("id")):
             continue
+        # A given line keeps its own id (the page's segment), so its text lands on that line (#8290).
+        mark = f'<Baseline points="{_points(baseline)}"/>' if len(baseline) >= 2 else ""
         rows.append(
-            f'      <TextLine id="l{index}"><Coords points="{_points(polygon)}"/><Baseline points="{_points(baseline)}"/>'
+            f'      <TextLine id={quoteattr(line.get("id") or f"l{index}")}><Coords points="{_points(polygon)}"/>{mark}'
             f'<TextEquiv><Unicode>{escape(line.get("text") or "")}</Unicode></TextEquiv></TextLine>')
     region = (f'    <TextRegion id="r1"><Coords points="0,0 {width},0 {width},{height} 0,{height}"/>\n'
               + "\n".join(rows) + "\n    </TextRegion>\n") if rows else ""
@@ -95,6 +97,22 @@ def find_lines(image: Any) -> list[dict[str, Any]]:
     from kraken import blla
 
     return [line for line in _raw_lines(blla.segment(image, model=_segmenter())) if line["polygon"]]
+
+
+def given_lines(source: dict[str, Any], size: tuple[int, int]) -> list[dict[str, Any]] | None:
+    """The page's own lines the package carried (`id`, `polygon`, `baseline`), scaled from the frame they were cut in to the
+    pixels of the image read; None when the page carried none (its lines are then found) (#8290)."""
+    carried = source.get("lines")
+    if not carried:
+        return None
+    fw, fh = source["lines_frame"]
+    sx, sy = size[0] / fw, size[1] / fh
+
+    def scaled(points: list) -> list[list[float]]:
+        return [[x * sx, y * sy] for x, y in points]
+
+    return [{"id": line["id"], "polygon": scaled(line["polygon"]), "baseline": scaled(line.get("baseline") or [])}
+            for line in carried]
 
 
 def lines_in(found: Path) -> list[dict[str, Any]]:
@@ -269,8 +287,8 @@ def run_shard(package: Path, shard: int, out: Path, *, reader: Callable[..., lis
                 image = Image.open(images / source["image"])
             image.load()
             image = image.convert("RGB")
-            found = None
-            if "lines" in stage:
+            found = given_lines(source, image.size)  # the page's own lines, when the package carried them (#8290)
+            if "lines" in stage and found is None:
                 clock = time.time()
                 if found_file.exists() and (before.get("steps") or {}).get("lines", {}).get("ok"):
                     found = lines_in(found_file)  # found before this task was cut short
