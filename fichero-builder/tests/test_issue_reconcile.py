@@ -34,6 +34,8 @@ if a[:2] == ["issue", "view"]:
         sys.exit(1)
     if "comments" in a:
         print("\n".join(issues[n].get("comments", [])))
+    elif ".labels[].name" in a:
+        print("\n".join(issues[n]["labels"]))
     else:
         print(json.dumps({"state": issues[n]["state"], "labels": [{"name": x} for x in issues[n]["labels"]]}))
 elif a[:2] == ["issue", "comment"]:
@@ -230,3 +232,19 @@ def test_link_audit_reads_issues_through_issue_data_and_compares_the_milestone_t
     assert [(r["number"], r["have"], r["want"]) for r in a["3-milestone-mismatch"]] == [(2, "m2", ["m1"])]
     assert [r["id"] for r in a["2-nonok-no-open-issue"]] == []
     assert a["4-spec-milestone"] == []
+
+
+def test_nightly_says_each_action_and_comments_a_partly_done_issue_once(tmp_path, monkeypatch):
+    """#8622: bullets flipped by earlier landings close their issue in the nightly; a partly done issue gets one 'what is left' comment
+    (never twice); every close or comment is named in the summary the queue journals; needs-your-test holds."""
+    mod, state = _fake(tmp_path, monkeypatch, _issues((1, []), (8, []), (9, ["needs-your-test"])))
+    spec = "# S\n> Milestone: m1\n\n- `a.done` — **[OK]** (#1) pinned by `test_one`\n- `a.x` — **[OK]** (#8) pinned by `test_one`\n" \
+           "- `a.y` — **[GAP]** (#8) not built\n- `a.z` — **[OK]** (#9) pinned by `test_one`\n"
+    monkeypatch.setattr(mod, "load_specs", lambda ref: [("docs/s.md", spec)])
+    first = mod.nightly("HEAD", str(tmp_path / "o.tsv"))
+    s = state()
+    assert s["1"]["state"] == "CLOSED" and s["9"]["state"] == "OPEN" and "comments" not in s["9"]
+    assert s["8"]["state"] == "OPEN" and len(s["8"]["comments"]) == 1 and "a.y" in s["8"]["comments"][0]
+    assert sorted((a["issue"], a["action"]) for a in first["actions"]) == [(1, "closed"), (8, "commented")]
+    again = mod.nightly("HEAD", str(tmp_path / "o.tsv"))
+    assert len(state()["8"]["comments"]) == 1 and again["actions"] == []
