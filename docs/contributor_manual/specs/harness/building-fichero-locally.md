@@ -8637,8 +8637,8 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 19.1, 20.4
 - Size: M
 
-#### Step 20.6 — The nightly pass; a milestone closes when it is done; a model audit only proposes
-- Behaviours: `plan.close.nightly`, `plan.close.milestone`, `plan.close.model-proposes`, `plan.close.sample-check`
+#### Step 20.6 — The nightly pass; a milestone closes when it is done; a sample of closes is re-checked
+- Behaviours: `plan.close.nightly`, `plan.close.milestone`, `plan.close.sample-check`
 - Tests: fichero-builder/tests/test_issue_reconcile.py, fichero-builder/tests/test_closure.py
 - Depends on: 20.4
 - Size: M
@@ -8751,6 +8751,44 @@ one landing at a time: most of them edit the train or the check logic, so
 - Behaviours: `plan.review.macro-per-milestone`, `plan.review.bounded`, `plan.review.reviewer-fallback`
 - Tests: fichero-builder/tests/test_steps_verb.py
 - Depends on: 20.6, 23.5
+- Size: M
+
+### Stage 25 — The gate per milestone (review 2026-12-26 G1 to G6; Builder is grandfathered)
+
+#### Step 25.1 — G1: the build cursor is one committed line
+- Behaviours: `plan.cursor.committed-line`
+- Tests: fichero-builder/tests/test_target_milestones_cursor.py
+- Depends on: 17.3
+- Size: S
+
+#### Step 25.2 — G2: one family guard, scoped to the cursor, report-only for 48 hours, then strict
+- Behaviours: `plan.guard.one-spec-per-topic`
+- Tests: fichero-server/tests/unit/scripts/test_check_spec_families.py
+- Depends on: 25.1, 18.1
+- Size: M
+
+#### Step 25.3 — G3: `builder steps` generates the gate's steps in order
+- Behaviours: `plan.gate.order`, `plan.spec.from-code`, `plan.spec.reviewed`, `plan.review.done-check`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 19.1
+- Size: M
+
+#### Step 25.4 — G4: no build step before the spec is ready; Builder grandfathered
+- Behaviours: `plan.spec.ready-before-start`, `plan.gate.grandfathered`
+- Tests: test_plan_reader.py (new, in fichero-builder/tests)
+- Depends on: 22.2, 25.3
+- Size: M
+
+#### Step 25.5 — G5: the audit's model tier proposes and never closes
+- Behaviours: `plan.close.model-proposes`
+- Tests: fichero-builder/tests/test_closure.py
+- Depends on: 20.6
+- Size: M
+
+#### Step 25.6 — G6: one consolidate step per family with guard problems, before its review
+- Behaviours: `plan.spec.consolidate`
+- Tests: fichero-builder/tests/test_steps_verb.py
+- Depends on: 25.2
 - Size: M
 
 
