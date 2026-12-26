@@ -359,6 +359,8 @@ class SettingResolution(BaseModel):
     basis: str
     #: `None` when no rung stated it — a pinned request, or a derivation.
     level: str | None = None
+    #: The segment whose own value answered (itself or the parent it inherited from), for the inspector's "from parent"; not sent.
+    segment_id: str | None = Field(default=None, exclude=True)
 
 
 class ResolvedSourceSettings(BaseModel):
@@ -481,6 +483,7 @@ def _resolved_for(db: Database, segment_id: Optional[str], document_id: Optional
                 source=resolution.source,
                 basis=resolution.basis,
                 level=resolution.level,
+                segment_id=getattr(resolution, "segment_id", None),
             )
             for key, resolution in (
                 ("language", language),
