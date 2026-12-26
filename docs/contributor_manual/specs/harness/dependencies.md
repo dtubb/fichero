@@ -30,7 +30,7 @@ puts the counts where the manager already looks.
 | What the builder does with its pull requests | merges a green grouped or Actions bump, queues a step for a major or a red one, on the configured day | `local.deps.weekly` (`harness/building-fichero-locally.md`), tests `fichero-builder/tests/test_deps.py` |
 | The vulnerability scanner | osv-scanner over the Python lock and both `Package.resolved` files, in the `security` rung and the security workflow, behind the `osv` switch | `dev-workflows.quality.security-scan-rung` (`harness/building-fichero-locally.md`), `ci.security-workflow` (`harness/github-ci.md`) |
 | The engine's outdated packages | 165 (the brief's count on integration at b2bb8f2b62) | `fichero-server/uv.lock` |
-| Held versions | `duckdb<2` and `PyMuPDF>=1.28,<2`, each with its reason in a comment beside the pin, each written twice | `fichero-server/pyproject.toml` lines 96 to 97 and 408 to 409; 191 and 457 |
+| Held versions | `duckdb<2`, with its reason in a comment beside the pin, written twice | `fichero-server/pyproject.toml` lines 96 to 97 and 408 to 409 |
 | The Xcode project's Swift pins | read by nothing weekly: Dependabot's swift ecosystem reads a `Package.swift`, and the project has only `fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` | `ci.dependabot` says why |
 | The Briefcase support package and its OpenSSL | read by nothing; the bundle carries OpenSSL 3.0.16 | `release/platform-floor-and-ci.md`, Sources P4 and P5 |
 | The Xcode on each runner | read by nothing; recorded once under Findings (2026-12-04) for the worker's Mac only | — |
@@ -55,8 +55,7 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   step `local.deps.weekly` already makes). None waits as queued longer than 7 days without a stated reason on its
   issue; one that does is an alert. Test: `test_deps_weekly.py`.
 - `deps.exceptions.one-list` [PARTIAL] (#6600) — held versions live in one file, each with a reason and a review date:
-  today `duckdb` under 2 (2.0 upgrades a library's storage so that 1.5 cannot open it) and `PyMuPDF` under 2 (2.0
-  pulls packages with no licence metadata). An upper bound or an exact pin in a manifest that the file does not list
+  today `duckdb` under 2 (2.0 upgrades a library's storage so that 1.5 cannot open it). An upper bound or an exact pin in a manifest that the file does not list
   fails a check naming the file and the line; a row whose review date has passed is an alert, not a red. Test (to
   write): `test_check_dependency_exceptions.py` in `fichero-server/tests/unit/scripts/`.
   Built: the list is `fichero-server/dependency-exceptions.toml` and `builder deps` reads it. Not built: the manifest check.
