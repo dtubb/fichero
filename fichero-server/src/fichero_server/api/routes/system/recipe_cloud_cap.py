@@ -694,3 +694,19 @@ async def provider_model_candidates(q: str = "") -> ProviderModelSearch:
     found = await search_provider_catalogs(
         q, {"openrouter": ("OpenRouter", live_openrouter_models)}, has_api_key, online=discovery.egress_allowed())
     return ProviderModelSearch(**found)
+
+
+def _counting_texts(db: Database, rows: list[Any]) -> dict[str, str]:
+    from fichero_server.api.routes.document.segment_readings import counting_texts
+
+    return counting_texts(db, rows)
+
+
+def _wire_recipe_hooks() -> None:
+    """The engine module takes what only the routes layer can read through this hook (`check_engine_package_layout`)."""
+    from fichero_server.recipes import script_sanity_step
+
+    script_sanity_step.COUNTING_TEXTS = _counting_texts
+
+
+_wire_recipe_hooks()

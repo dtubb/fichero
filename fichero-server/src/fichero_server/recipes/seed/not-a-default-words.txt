@@ -1,0 +1,6 @@
+# Words in a model id that keep it from being a CHEAP DEFAULT candidate (#8572: cheap defaults, not Pro). Such a model is still
+# listed and can be added by its address; it is just never the one offered first. Split on / - _ . and :.
+pro
+ultra
+max
+opus

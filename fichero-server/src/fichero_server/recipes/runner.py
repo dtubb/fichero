@@ -2047,10 +2047,10 @@ def _run_card(db: Any, card: dict[str, Any], documents: list[str], kinds: dict[s
     elif card["card"] == "prepare":
         child, state, why = _run_prepare(db, documents, job_id, scratch, paper=card.get("paper") or [],
                                        operations=card.get("operations"))
-    elif card["card"] == "leave-out":
-        from fichero_server.recipes.leave_out import run_step
-
-        child, state, why = run_step(db, documents, job_id, scratch, stop=lambda: _stop_asked(job_id))
+    elif card["card"] in ("leave-out", "script-sanity"):
+        from fichero_server.recipes import leave_out, script_sanity_step
+        own = leave_out if card["card"] == "leave-out" else script_sanity_step
+        child, state, why = own.run_step(db, documents, job_id, scratch, stop=lambda: _stop_asked(job_id))
     elif card["card"] == "regions":
         child, state, why = _run_regions(db, card, documents, job_id, scratch)
     elif card["card"] == "table":
