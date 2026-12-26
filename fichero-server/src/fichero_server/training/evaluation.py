@@ -47,7 +47,9 @@ import os
 import re
 import threading
 import time
+import unicodedata
 import uuid
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -365,7 +367,8 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
     from fichero_server.media.upright import pass_frame
 
     return {"document_id": page_id, "name": doc.name, "photo": photo, "pass_id": chosen.id,
-            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines, "frame": pass_frame(db, chosen)}, None
+            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines,
+            "line_shapes": "imported" if chosen.import_file else "drawn here", "frame": pass_frame(db, chosen)}, None
 
 
 # --- reading and scoring -----------------------------------------------------------------------------
@@ -631,7 +634,6 @@ def _plural(n: int, word: str) -> str:
 def measured(per_page: list[dict[str, Any]], pages: int) -> dict[str, Any]:
     """Whether the candidate read enough of the `pages` to be measured (`MEASURED_SHARE`), the pages it read,
     and, when not, why in words: "not measured: read 2 of 8 pages (returned no text on 6 pages)"."""
-    from collections import Counter
 
     kept = [judge_page(p) for p in per_page]
     read = sum(bool(p["read"]) for p in kept)
@@ -939,13 +941,26 @@ def _whole_page(page: dict[str, Any], found_lines: _FoundLines,
         return {"whole_page_why": f"the page could not be read as a whole: {exc}"}
 
 
+def ranking_policy(pages: list[dict[str, Any]]) -> str:
+    """The policy the bake-off ranks by: `lenient` when the checked text holds letters and no capital and no
+    punctuation mark (the project writes without them), else the default. Every policy's figure stays on the row."""
+    from fichero_server.workflows.transcription_accuracy import DEFAULT_POLICY_NAME
+
+    text = "".join(ln["text"] for p in pages for ln in p["lines"])
+    if any(c.isalpha() for c in text) and not any(c.isupper() or unicodedata.category(c).startswith("P") for c in text):
+        return "lenient"
+    return DEFAULT_POLICY_NAME
+
+
 def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[str, Any],
              *, progress: Any = None) -> dict[str, Any]:
     from fichero_server.llm import collect_usage
-    from fichero_server.workflows.transcription_accuracy import CER_DEFINITION, DEFAULT_POLICY_NAME
+    from fichero_server.llm import kraken_runtime
+    from fichero_server.workflows.transcription_accuracy import CER_DEFINITION
 
     candidates = [EvaluationCandidate(**c) for c in planned["candidates"]]
     pages = [p for p in (reference_page(db, pid, request.checked)[0] for pid in planned["pages"]) if p]
+    policy = ranking_policy(pages)
     trust = {t: sum(p["trust"] == t for p in pages) for t in sorted({p["trust"] for p in pages})}
     models = []
     so_far = _measured_so_far(db, job_id)
@@ -1013,13 +1028,15 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             _keep_measured(db, job_id, key, per_page, seconds, peak)
         models.append({"model": c.model, "reader": c.reader, "granularity": asked,
                        "lines_per_request": c.lines_per_request,
+                       "batch_size": kraken_runtime.reader_batch_size() if c.reader == "kraken" else None,
+                       "line_shapes": dict(Counter(p["line_shapes"] for p in pages)),
                        "role": "trained" if trained_card(c) is not None else "out of the box",
                        **judged(per_page, len(pages)), "speed": speed(seconds, len(pages), peak)})
         if i == len(queue) and not trial_done:
             trial_done = True
             queue += _trial_candidates(models, queue, request)
-    ranked = sorted((m for m in models if m["measured"] and m["scores"][DEFAULT_POLICY_NAME]["cer"] is not None),
-                    key=lambda m: m["scores"][DEFAULT_POLICY_NAME]["cer"])
+    ranked = sorted((m for m in models if m["measured"] and m["scores"][policy]["cer"] is not None),
+                    key=lambda m: m["scores"][policy]["cer"])
     # One model asked three ways is still one candidate: a winner needs two models.
     no_best = no_winner_why(list(dict.fromkeys(m["model"] for m in ranked)))
     band = noise_band(ranked[0]["per_page"]) if ranked else None
@@ -1027,7 +1044,7 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
         from fichero_server.recipes.project import write_noise_band
 
         write_noise_band(Path(db.path).parent, band, pages=ranked[0]["pages_read"], model=ranked[0]["model"])
-    verdicts = gate_trained(models, Path(db.path).parent)
+    verdicts = gate_trained(models, Path(db.path).parent, policy)
     scope = project_scope(db)
     measured_at = datetime.now(timezone.utc).isoformat()
     for m in models:
@@ -1048,20 +1065,19 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             "compared_with": list(dict.fromkeys(o["model"] for o in models if o["model"] != m["model"]))})
     return {"stopped": False, "measured_at": measured_at, "definition": CER_DEFINITION, "trust": trust,
             "noise_band": band,
-            "ranked_by": DEFAULT_POLICY_NAME, "best": None if no_best else ranked[0]["model"],
+            "ranked_by": policy, "best": None if no_best else ranked[0]["model"],
             "best_granularity": None if no_best else ranked[0]["granularity"],
             "no_best_why": no_best, "models": models}
 
 
-def gate_trained(models: list[dict[str, Any]], library: Path) -> dict[str, dict[str, Any]]:
+def gate_trained(models: list[dict[str, Any]], library: Path, policy: str) -> dict[str, dict[str, Any]]:
     """Each trained Kraken reader's verdict against the best out-of-the-box Kraken reader measured on the same pages
     (`distill.gate.one-rule`), with the project's noise band. Too few pages, or nothing to compare with: not measured."""
     from fichero_server.recipes.project import read_noise_band
     from fichero_server.training import gate
-    from fichero_server.workflows.transcription_accuracy import DEFAULT_POLICY_NAME
 
     def cer(m: dict[str, Any]) -> float | None:
-        return m["scores"][DEFAULT_POLICY_NAME]["cer"] if m["measured"] else None
+        return m["scores"][policy]["cer"] if m["measured"] else None
 
     others = [m for m in models if m["role"] == "out of the box" and m["reader"] == "kraken" and cer(m) is not None]
     current = min(others, key=cer, default=None)
@@ -1081,12 +1097,11 @@ def gate_trained(models: list[dict[str, Any]], library: Path) -> dict[str, dict[
 
 
 def words(result: dict[str, Any], pages: int) -> str:
-    from fichero_server.workflows.transcription_accuracy import DEFAULT_POLICY_NAME
-
+    policy = result["ranked_by"]
     best = next((m for m in result["models"] if m["model"] == result.get("best")), None)
     said = f"Scored {len(result['models'])} models on {pages} held-out pages"
     if best:
-        said += f"; best {best['model']} (CER {best['scores'][DEFAULT_POLICY_NAME]['cer']:.3f}, {DEFAULT_POLICY_NAME})"
+        said += f"; best {best['model']} (CER {best['scores'][policy]['cer']:.3f}, {policy})"
     elif result.get("no_best_why"):
         said += f". {result['no_best_why']}"
     return said
