@@ -156,17 +156,17 @@ What is wrong today (measured 2026-12-25):
 ## What this spec amends
 
 Ids in `harness/building-fichero-locally.md`; none is renamed or deleted.
-- `issues.one-template`: its "no Build order or Stage section" clause is replaced by `plan.spec.index-holds-steps`.
-- `issues.one-plan` (3): the known-list count of step sections gives way to "index spec only".
-- `issues.pick-order-step-bug-priority`: replaced by `plan.order.inside-is-the-spec`.
-- `issues.build-order-file-orders-milestones`: kept; `plan.order.snapshot-generated` says who writes the file.
-- `issues.milestone-is-the-spec`: widened from one spec to a family (`plan.family.*`).
-- `issues.label-set-is-closed`: its table is replaced by `plan.labels.closed-set`.
-- `issues.harness-closes-after-integration`: the `landed` label gives way to Status (`plan.status.derived`).
-- `local.close.one-decision`: unchanged; `plan.land.flip-in-the-train` supplies the tags it reads.
-- `dev-workflows.tool.steps`: gains `plan.file.step-issue-is-the-owner` and `plan.file.spec-step-label`.
-- `pipeline.check.rule-c`, `-e`, `-f`, `-g`: folded into `plan.guard.four-rules`; `scripts/spec_pipeline.py check` then calls it.
-- `pipeline.queue.deterministic-order`: its `MILESTONE_PRIORITY` seed is superseded by `plan.order.milestone-rank-is-github`.
+- Amends `issues.one-template`: its "no Build order or Stage section" clause is replaced by `plan.spec.index-holds-steps`.
+- Amends `issues.one-plan` (3): the known-list count of step sections gives way to "index spec only".
+- Amends `issues.pick-order-step-bug-priority`: replaced by `plan.order.inside-is-the-spec`.
+- Amends `issues.build-order-file-orders-milestones`: kept; `plan.order.snapshot-generated` says who writes the file.
+- Amends `issues.milestone-is-the-spec`: widened from one spec to a family (`plan.family.*`).
+- Amends `issues.label-set-is-closed`: its table is replaced by `plan.labels.closed-set`.
+- Amends `issues.harness-closes-after-integration`: the `landed` label gives way to Status (`plan.status.derived`).
+- Amends `local.close.one-decision`: unchanged; `plan.land.flip-in-the-train` supplies the tags it reads.
+- Amends `dev-workflows.tool.steps`: gains `plan.file.step-issue-is-the-owner` and `plan.file.spec-step-label`.
+- Amends `pipeline.check.rule-c`, `-e`, `-f`, `-g`: folded into `plan.guard.four-rules`; `scripts/spec_pipeline.py check` then calls it.
+- Amends `pipeline.queue.deterministic-order`: its `MILESTONE_PRIORITY` seed is superseded by `plan.order.milestone-rank-is-github`.
 
 ## Decisions
 
