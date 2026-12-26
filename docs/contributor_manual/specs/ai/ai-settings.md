@@ -690,7 +690,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   `supply_api_key` (`fichero-server/src/fichero_server/security/provider_keys.py:39-58`)
   logs only the provider name and the fact of supply, explicitly documented ("Never log the
   key") and pinned by
-  `test_supplied_provider_keys.py::test_the_key_is_never_logged`. The two other paths that
+  `fichero-server/tests/unit/security/test_supplied_provider_keys.py::test_the_key_is_never_logged`. The two other paths that
   touch a key value — `set_provider_api_key_impl`'s route-level logging
   (`api/routes/ai/provider_keys.py:114,120`, logs only the provider name) and
   `keychain.py`'s `set_api_key`/`delete_api_key` debug/warning lines (`keychain.py:266-299`,
@@ -715,9 +715,9 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   process-level cache that both the Keychain write path (`keychain.py`'s
   `_invalidate_llm_api_key_cache`) and the app-supplied path
   (`provider_keys.py`'s `_invalidate_llm_cache`) bust on every write/supply/forget. Pinned:
-  `test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
+  `fichero-server/tests/unit/security/test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
   `::test_delete_api_key_invalidates_cache`,
-  `test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
+  `fichero-server/tests/unit/security/test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
 
 ### Test matrix
 
