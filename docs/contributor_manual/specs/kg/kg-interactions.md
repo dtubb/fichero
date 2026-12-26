@@ -54,6 +54,16 @@
 - `kg.interact.keyboard` — **[GAP]** (#4643) ⌘⌫ delete · ⌘A select-all · ⏎ open · F2/double-click rename
   (shared selection grammar, #4436).
 
+- `kg.clear` — **[PARTIAL]** (#8582) one audited action clears a library's stored knowledge graph: statements (claims),
+  entities and their mention rows. A merge candidate is computed on read, never stored, so nothing is cleared for it:
+  it goes with the rows it was read from. Rows a person confirmed stay (a claim `curated` or human-edited, an entity
+  `verified`, and any entity a kept claim names) unless `include_edits` (the app's "also my edits") is set. Undo is
+  per-row through the action layer: the action records each removed row, and `kg.clear.restore` writes them back. No
+  storage snapshot is taken. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`. *Not built:* the API
+  route, the CLI and MCP commands, the app menu item with its confirm, the folder scope (whether a folder clear includes
+  its subfolders is open, not ruled), and clearing the derived stores (the entity vectors and the RDF triple file). *Test:*
+  `fichero-server/tests/unit/api/test_kg_clear.py`.
+
 ### Standards coverage (is it all in the design?)
 - Anchors → W3C Media Fragments / Web Annotation (#4635); Claims/entities → RDF, JSON-LD,
   Linked Art, CIDOC-CRM (#4641); provenance → W3C PROV (#4636); authority → VIAF/Wikidata/
