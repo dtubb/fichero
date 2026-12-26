@@ -1,8 +1,6 @@
 import FicheroAPIClient
 import Foundation
 
-/// The project's declared signs, one sign's uses, and a segment's letterform (`source.sign.*`,
-/// `source.letterform.*`), through the generated client. Reads only.
 /// One imported sign list, without its entries (`decipher.list.several`, #5330).
 struct SignListSummary {
     let id: String
@@ -11,6 +9,8 @@ struct SignListSummary {
     let entryCount: Int
 }
 
+/// The project's declared signs, one sign's uses, and a segment's letterform (`source.sign.*`,
+/// `source.letterform.*`), through the generated client. Reads only.
 @MainActor
 struct SignService {
     let client: FicheroClient
@@ -123,8 +123,10 @@ struct SignService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.entries.count
-        case .notFound, .unprocessableContent:
-            return 0
+        case .notFound:
+            throw SegmentServiceError.unexpectedResponse(404)
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
         case .undocumented(let statusCode, let payload):
             throw await SegmentServiceError.refused(statusCode, payload)
         }
