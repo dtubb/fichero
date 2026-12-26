@@ -248,3 +248,15 @@ def test_nightly_says_each_action_and_comments_a_partly_done_issue_once(tmp_path
     assert sorted((a["issue"], a["action"]) for a in first["actions"]) == [(1, "closed"), (8, "commented")]
     again = mod.nightly("HEAD", str(tmp_path / "o.tsv"))
     assert len(state()["8"]["comments"]) == 1 and again["actions"] == []
+
+
+def test_nightly_comments_no_partly_done_issue_labelled_needs_your_test_and_none_with_nothing_left(tmp_path, monkeypatch):
+    """#8622 review: the KEEP branch reads the labels like the CLOSE branch; a partly done needs-your-test issue gets no comment."""
+    mod, state = _fake(tmp_path, monkeypatch, _issues((8, []), (10, ["needs-your-test"])))
+    spec = "# S\n> Milestone: m1\n\n- `a.x` — **[OK]** (#8) pinned by `test_one`\n- `a.y` — **[GAP]** (#8) not built\n" \
+           "- `a.p` — **[OK]** (#10) pinned by `test_one`\n- `a.q` — **[GAP]** (#10) not built\n"
+    monkeypatch.setattr(mod, "load_specs", lambda ref: [("docs/s.md", spec)])
+    got = mod.nightly("HEAD", str(tmp_path / "o.tsv"))
+    s = state()
+    assert len(s["8"]["comments"]) == 1 and "comments" not in s["10"], "the labelled one is held, the other is told"
+    assert [(a["issue"], a["action"]) for a in got["actions"]] == [(8, "commented")]

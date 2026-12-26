@@ -356,7 +356,13 @@ def apply_rows(rows: list[Row], landed: str = "", milestones: bool = True, keep_
             if ok and acted is not None:
                 acted.append({"issue": r.number, "action": "closed"})
         elif r.cls == "KEEP":
-            if keep_comments and not (partly_only and len(r.left) == len(r.spec_ids)):  # partly_only: a row with a done line
+            held = False
+            if keep_comments:  # the closers' one rule: a needs-your-test issue gets no comment (local.close.one-decision)
+                seen = _run_gh("issue", "view", str(r.number), "-R", REPO, "--json", "labels", "--jq", ".labels[].name")
+                held = seen.returncode != 0 or closure.decide(labels=seen.stdout.split(), closing=False).action == "hold"
+                if held:
+                    counts["held"] = counts.get("held", 0) + 1
+            if keep_comments and not held and not (partly_only and (not r.left or len(r.left) == len(r.spec_ids))):  # partly_only: a row with a done line and a left one
                 body = keep_comment(r, landed)
                 if not _already_said(r.number, "\n".join(f"- {x}" for x in r.left) or f"- {r.note}"):
                     c = _run_gh("issue", "comment", str(r.number), "-R", REPO, "-F", "-", input=body)
