@@ -9872,6 +9872,42 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("clear-graph")
+    def kg_clear_graph_post(
+        ctx: typer.Context,
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        include_edits: Optional[bool] = typer.Option(None, '--include-edits/--no-include-edits', help='Include Edits. Default: false.'),
+    ) -> None:
+        """Clear Graph (POST /api/kg/clear)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/clear"
+            params = None
+            payload = _build_json_payload({
+                "folder_id": folder_id,
+                "include_edits": include_edits,
+            }, {
+                "folder_id": {'type': 'string', 'nullable': True, 'title': 'Folder Id', 'x-cli-required': False},
+                "include_edits": {'type': 'boolean', 'title': 'Include Edits', 'default': False, 'x-cli-required': False},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("clear-preview")
+    def kg_clear_preview_get(
+        ctx: typer.Context,
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Folder Id.'),
+        include_edits: Optional[bool] = typer.Option(None, '--include-edits/--no-include-edits', help='Include Edits.'),
+    ) -> None:
+        """Clear Preview (GET /api/kg/clear/preview)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/kg/clear/preview"
+            params = {
+                "folder_id": folder_id,
+                "include_edits": include_edits,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-comments")
     def kg_list_comments_get(
         ctx: typer.Context,

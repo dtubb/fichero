@@ -4670,6 +4670,24 @@ def fichero_knowledge_graph_unmerge_claims(
     return _rt.call("POST", "/api/kg/claims/unmerge", json=_rt.body({"audit_id": audit_id}))
 
 
+def fichero_knowledge_graph_clear(
+    *,
+    folder_id: Annotated[Optional[str], Field(description='Folder Id.')] = None,
+    include_edits: Annotated[Optional[bool], Field(description='Include Edits. Default: false.')] = None,
+) -> Any:
+    "Clear Graph\n\nClear the stored graph (or one folder's tree) in one audited, undoable action; `audit_id` undoes it.\n\nRoute: POST /api/kg/clear (toolset `knowledge-graph`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", "/api/kg/clear", json=_rt.body({"folder_id": folder_id, "include_edits": include_edits}))
+
+
+def fichero_knowledge_graph_clear_preview(
+    *,
+    folder_id: Annotated[Optional[str], Field(description='Folder Id')] = None,
+    include_edits: Annotated[Optional[bool], Field(description='Include Edits')] = None,
+) -> Any:
+    'Clear Preview\n\nWhat a `kg.clear` with this scope would remove. Read-only.\n\nRoute: GET /api/kg/clear/preview (toolset `knowledge-graph`; reads).'
+    return _rt.call("GET", "/api/kg/clear/preview", params={"folder_id": folder_id, "include_edits": include_edits})
+
+
 def fichero_knowledge_graph_list_comments(
     *,
     anchor_id: Annotated[str, Field(description='Anchor Id')],
@@ -10676,6 +10694,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_knowledge_graph_merge_claims", "knowledge-graph", "POST", "/api/kg/claims/merge", fichero_knowledge_graph_merge_claims),
     GeneratedTool("fichero_knowledge_graph_prune_trivial_claims", "knowledge-graph", "POST", "/api/kg/claims/prune-trivial", fichero_knowledge_graph_prune_trivial_claims),
     GeneratedTool("fichero_knowledge_graph_unmerge_claims", "knowledge-graph", "POST", "/api/kg/claims/unmerge", fichero_knowledge_graph_unmerge_claims),
+    GeneratedTool("fichero_knowledge_graph_clear", "knowledge-graph", "POST", "/api/kg/clear", fichero_knowledge_graph_clear),
+    GeneratedTool("fichero_knowledge_graph_clear_preview", "knowledge-graph", "GET", "/api/kg/clear/preview", fichero_knowledge_graph_clear_preview),
     GeneratedTool("fichero_knowledge_graph_list_comments", "knowledge-graph", "GET", "/api/kg/comments", fichero_knowledge_graph_list_comments),
     GeneratedTool("fichero_knowledge_graph_delete_claim_rule", "knowledge-graph", "DELETE", "/api/kg/curation-rules/claim-rules", fichero_knowledge_graph_delete_claim_rule),
     GeneratedTool("fichero_knowledge_graph_list_claim_rules", "knowledge-graph", "GET", "/api/kg/curation-rules/claim-rules", fichero_knowledge_graph_list_claim_rules),
