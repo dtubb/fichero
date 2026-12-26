@@ -987,6 +987,7 @@ def test_manager_withdraws_waiting_head_atomically(state, capsys, monkeypatch):
     for s in lanes[0]["steps"]:
         s.update(state="train", head="abc123", train_since=1.0, train_wait_land="t0")
     lanes[0]["steps"][2]["train_id"] = "train-1"  # boarded
+    monkeypatch.setattr(queue, "RESUME", {"train-1": {}})  # #8607: a train that is running (an ended one decides nothing)
     queue.save(lanes)
     st = ["--state", str(journal.STATE)]
     assert cli.main(["queue", "send-back", "--lane", "m1", "--step", "1.1", *st]) == 1 and "needs --text" in capsys.readouterr().out

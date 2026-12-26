@@ -9,7 +9,7 @@ def withdraw(lanes: list, lane: dict, s: dict, action: str, why: str) -> str:
     from fichero_builder import queue
     if s["state"] != "train":
         return f"{lane['id']} {s['step']} is {s['state']}: only a train step that waits can be sent back this way"
-    if s.get("train_id"):
+    if s.get("train_id") and s["train_id"] in queue._live_train_ids():  # #8607: a train that ended decides nothing
         return f"{lane['id']} {s['step']} has boarded {s['train_id']}: the train's own verdict decides it"
     if not (why := why.strip()):
         return f"{action} needs --text: why the step goes back"
