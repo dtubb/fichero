@@ -151,9 +151,12 @@ Rules for every format
   and, across two formats, by
   `test_alto.py::TestTheWriterNamesItsLossesWithoutValidating::test_a_pagexml_file_crosses_to_alto_through_the_model`
   — PAGE XML in, ALTO out, with `SourcePage` the only thing between them.
-- `source.format.reuses-the-one-stream` — **[GAP]** (#4943) Parquet, IIIF, W3C annotations, RDF and CSV go out
+- `source.format.reuses-the-one-stream` — **[PARTIAL]** (#4943) Parquet, IIIF, W3C annotations, RDF and CSV go out
   through the exporter's existing record stream, extended to carry segments; no second stream
-  is built.
+  is built. *Built:* `iter_export_records` yields a `segment` record for each live segment of each
+  page, and JSON Lines and the Parquet bundle (`segments.parquet`, a `segments` manifest entry)
+  write it (`tests/unit/formats/test_formats_reuse_the_one_stream_4943.py`). *Not built:* IIIF, W3C
+  annotations, RDF and CSV reading the segment records.
 - `source.format.rights-filtered-once` — **[GAP]** (#4943) restricted material is filtered in that one stream,
   not in each writer.
 - `source.format.schemas-on-disk` — **[OK]** (→ #4943) schemas are kept with Fichero and validation never goes to
