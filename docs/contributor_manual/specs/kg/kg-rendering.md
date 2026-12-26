@@ -430,9 +430,9 @@ under `fichero/Tests/Unit/general/Views/`; engine tests under `fichero-server/te
 - Depends on: 1.1
 - Size: M
 
-#### Step 2.2 — A kinds control, a person-first focus, and no Dates group (#6774, #5008)
+#### Step 2.2 — A kinds control, a person-first focus, and dates listed under their entity (#6774, #5008)
 - Behaviours: `kg.render.graph-shows-chosen-kinds`, `kg.render.first-focus-is-a-person`, `kg.render.dates-are-not-a-kind-of-name`
-- Tests: `GraphKindsControlTests.swift` in Library/ (to write), `test_inspector_has_no_date_kind.py` in fichero-server/tests/unit/kg/ (to write)
+- Tests: `GraphKindsTests.swift` in Library/ (built for the first two), `test_groups_all_kinds_including_dates` (#1068, unchanged)
 - Depends on: 1.1
 - Size: M
 
