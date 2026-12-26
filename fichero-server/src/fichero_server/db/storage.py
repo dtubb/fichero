@@ -50,7 +50,7 @@ from fichero_server.security.path_security import (
     resolve_under_allowed_roots,
 )
 from fichero_server.core.perf import perf_span
-from fichero_server.db.paths import default_server_state_dir
+from fichero_server.db.paths import default_server_state_dir, mtime_ns_or_none
 # Transparency -> WHITE, in one place for the whole engine. Imports no
 # PIL at module scope, so storage.py's lazy _load_pil() still holds.
 from fichero_server.media.image_flatten import flatten_for_opaque_format
@@ -465,7 +465,7 @@ def _resolve_thumbnail_cache_candidate(
 
     # The alias is adopted only against a modified-time identity: a rendition key is a number, not a time, and an alias made
     # for the earlier content would pass it.
-    if not from_display and alias_path.exists() and alias_path.stat().st_mtime_ns >= source_mtime_ns:
+    if not from_display and (alias_ns := mtime_ns_or_none(alias_path)) is not None and alias_ns >= source_mtime_ns:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.replace(alias_path, cache_path)
