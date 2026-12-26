@@ -9792,6 +9792,51 @@
         }
       }
     },
+    "/api/characters": {
+      "get": {
+        "tags": [
+          "characters"
+        ],
+        "summary": "Get Characters",
+        "description": "`GET /api/characters?document_id=` \u2014 the reading's per-character inventory and its out-of-script findings,\nagainst the script its own facts declare. Read-only.",
+        "operationId": "get_characters_api_characters_get",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The page or document whose reading to inspect",
+              "title": "Document Id"
+            },
+            "description": "The page or document whose reading to inspect"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CharactersResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/reading-orders/document/{document_id}": {
       "get": {
         "tags": [
@@ -72341,6 +72386,53 @@
         ],
         "title": "ChallengeResponse"
       },
+      "CharacterFinding": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "another_script, private_use, compatibility, combining_stack or control"
+          },
+          "code_point": {
+            "type": "string",
+            "title": "Code Point"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script"
+          },
+          "line": {
+            "type": "integer",
+            "title": "Line",
+            "description": "1-based line of the reading"
+          },
+          "column": {
+            "type": "integer",
+            "title": "Column",
+            "description": "1-based column on that line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "code_point",
+          "name",
+          "category",
+          "line",
+          "column"
+        ],
+        "title": "CharacterFinding",
+        "description": "A character outside the declared script, or one of the other kinds of out-of-script character."
+      },
       "CharacterRange": {
         "properties": {
           "start": {
@@ -72360,6 +72452,120 @@
           "end"
         ],
         "title": "CharacterRange"
+      },
+      "CharacterRow": {
+        "properties": {
+          "code_point": {
+            "type": "string",
+            "title": "Code Point",
+            "description": "U+ and four or more hex digits"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "description": "Unicode general category (Ll, Mn, Co, ...)"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "ISO 15924 code from Scripts.txt"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "How often the reading uses it; 0 for a table character it never uses"
+          },
+          "used": {
+            "type": "boolean",
+            "title": "Used"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code_point",
+          "name",
+          "category",
+          "count",
+          "used"
+        ],
+        "title": "CharacterRow",
+        "description": "One character: its code point, Unicode name, category and script, and how often the reading uses it."
+      },
+      "CharactersResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "The declared ISO 15924 script; null when nothing states one"
+          },
+          "total_letters": {
+            "type": "integer",
+            "title": "Total Letters"
+          },
+          "script_share": {
+            "type": "number",
+            "nullable": true,
+            "title": "Script Share",
+            "description": "Share of the letters in the declared script; null when none is declared or too few letters"
+          },
+          "wrong_script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Wrong Script",
+            "description": "The whole-reading verdict's sentence when most letters are in another script; null otherwise"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "Findings per kind; the view's tab count"
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterRow"
+            },
+            "type": "array",
+            "title": "Inventory",
+            "description": "Every character the reading uses"
+          },
+          "table": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterRow"
+            },
+            "type": "array",
+            "title": "Table",
+            "description": "The declared script's characters, from Scripts.txt, with counts; empty when no script is declared"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/CharacterFinding"
+            },
+            "type": "array",
+            "title": "Findings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "total_letters",
+          "counts",
+          "inventory",
+          "table",
+          "findings"
+        ],
+        "title": "CharactersResponse"
       },
       "ChatConversationListResponse": {
         "properties": {

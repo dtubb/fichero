@@ -3374,6 +3374,26 @@ def register_generated_openapi_commands(
             return client.request_stream("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    target_app = existing_apps.get('characters')
+    if target_app is None:
+        target_app = typer.Typer(help='Generated OpenAPI commands for characters endpoints.', no_args_is_help=True)
+        root_app.add_typer(target_app, name='characters')
+        existing_apps['characters'] = target_app
+
+    @target_app.command("get")
+    def characters_get_get(
+        ctx: typer.Context,
+        document_id: str = typer.Option(..., '--document-id', help='The page or document whose reading to inspect.'),
+    ) -> None:
+        """Get Characters (GET /api/characters)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/characters"
+            params = {
+                "document_id": document_id,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     target_app = existing_apps.get('chat')
     if target_app is None:
         target_app = typer.Typer(help='Generated OpenAPI commands for chat endpoints.', no_args_is_help=True)

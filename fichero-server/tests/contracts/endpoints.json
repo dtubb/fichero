@@ -2361,6 +2361,24 @@
         "response_model": null
       }
     ],
+    "characters": [
+      {
+        "method": "GET",
+        "path": "/characters",
+        "operation_id": "get_characters_api_characters_get",
+        "summary": "Get Characters",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "document_id",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "request_model": null,
+        "response_model": "CharactersResponse"
+      }
+    ],
     "chat": [
       {
         "method": "POST",

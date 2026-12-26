@@ -1239,6 +1239,11 @@ The app (`fichero/fichero/`):
   refused (gate machines unreachable). Tests: `fichero-server/tests/unit/llm/test_reading_script_matches_tag_8430.py`,
   `fichero-server/tests/unit/llm/test_line_reader_script_8430.py`,
   `fichero-server/tests/unit/workflows/test_reading_script_mark_8430.py`.
+- `reading.characters-inventory` — **[PARTIAL]** (#8597) `GET /api/characters?document_id=` answers the page's per-character
+  inventory (code point, name, category, script, count, used) and its out-of-script findings (a letter outside the
+  script the page's own facts declare, with line and column), plus `script_share` and the `wrong_script` reason. It reads
+  only; a page with no declared script gets the inventory and no findings. The app's `CharactersService` calls the route and reads the tab count (Swift, `CharactersReportTests` in `fichero-core`, NOT compiled
+  here: the iMac gate builds it); the Reader's Characters and Out of script views are not built. Tests: `fichero-server/tests/unit/api/test_characters_spec_8597.py`.
 
 ### Identify Documents: look before reading (#8459, #8430, #8431; owner: "Clearly we need a recipe that can do this.")
 

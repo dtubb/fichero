@@ -2849,7 +2849,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     reading_orders as document_reading_orders,
     segments as document_segments,
     source_settings as document_source_settings,
-    sources,
+    sources, characters as document_characters,
     typed_links as document_typed_links,
     signs as document_signs,
     transfer as document_transfer,
@@ -2963,7 +2963,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # levels, and the one resolve read that says which rung answered. A SEGMENT's
     # facts are set through `segment.update` (ruled 2026-09-26) -- see that
     # module's docstring for why the asymmetry is deliberate.
-    (document_source_settings.router, "/api", ["source-settings"]),
+    (document_source_settings.router, "/api", ["source-settings"]), (document_characters.router, "/api", ["characters"]),
     # Source-model slice 10 (#4930): named reading orders. `neighbours` is always
     # of a NAMED order -- there is no "next segment" call without one, because a
     # page holds several orders and answering from a default would be the engine

@@ -1569,6 +1569,14 @@ def fichero_chains_execute_steps(
     return _rt.call("POST", f"/api/chains/{chain_id}/execute-steps", json=_rt.body({"inputs": inputs}))
 
 
+def fichero_characters_get(
+    *,
+    document_id: Annotated[str, Field(description='The page or document whose reading to inspect')],
+) -> Any:
+    "Get Characters\n\n`GET /api/characters?document_id=` — the reading's per-character inventory and its out-of-script findings,\nagainst the script its own facts declare. Read-only.\n\nRoute: GET /api/characters (toolset `characters`; reads)."
+    return _rt.call("GET", "/api/characters", params={"document_id": document_id})
+
+
 def fichero_chat_chat(
     *,
     conversation_id: Annotated[Optional[str], Field(description='Conversation Id.')] = None,
@@ -10351,6 +10359,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_chains_update", "chains", "PUT", "/api/chains/{chain_id}", fichero_chains_update),
     GeneratedTool("fichero_chains_execute", "chains", "POST", "/api/chains/{chain_id}/execute", fichero_chains_execute),
     GeneratedTool("fichero_chains_execute_steps", "chains", "POST", "/api/chains/{chain_id}/execute-steps", fichero_chains_execute_steps),
+    GeneratedTool("fichero_characters_get", "characters", "GET", "/api/characters", fichero_characters_get),
     GeneratedTool("fichero_chat_chat", "chat", "POST", "/api/chat", fichero_chat_chat),
     GeneratedTool("fichero_chat_list_conversations", "chat", "GET", "/api/chat/conversations", fichero_chat_list_conversations),
     GeneratedTool("fichero_chat_create_conversation", "chat", "POST", "/api/chat/conversations", fichero_chat_create_conversation),
@@ -11231,4 +11240,4 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_views_document", "views", "GET", "/view/document/{doc_id}", fichero_views_document),
     GeneratedTool("fichero_views_global_kg", "views", "GET", "/view/kg/global", fichero_views_global_kg),
 )
-TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "taxonomy", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
+TAGS: tuple[str, ...] = ("actions", "activity", "agent-memory", "ai", "annotations", "artifacts", "auth", "authz", "batches", "bibliography", "bookmarks", "campaigns", "canvas", "chains", "characters", "chat", "check", "citation-rendering", "citation-usages", "citations", "claim-curation", "claim-links", "claims", "classifications", "content-representations", "conversion", "documents", "editorial", "engine", "entities", "evaluation", "export", "find-documents", "folders", "fonts", "formats", "georeference", "hands", "hpc", "iiif", "images", "ingest", "integrations", "knowledge-graph", "letterforms", "library", "library-items", "library-links", "library-sync", "links", "local-inference", "local-models", "locations", "machines", "mcp", "mcp-servers", "migrations", "model-comparison", "models", "multilingual", "notes", "orchestration", "organize", "pages", "pairing", "projects", "providers", "reading-at-scale", "reading-orders", "recipes", "references", "registries", "renditions", "research", "rights", "sandbox", "schedules", "search", "search-explanation", "segments", "settings", "signs", "source-settings", "sources", "storage", "sync-folders", "tasks", "taxonomy", "terms", "topics", "training", "triggers", "users", "views", "workers", "workflow-execution", "workflows",)
