@@ -65,7 +65,7 @@ can do; the table names each such exclusion with its reason.
   `-m <module>` with the checkout's `src` folders on `PYTHONPATH`. With neither, both Install buttons are disabled and
   the window says why. Built: `ToolLauncher` (`fichero-core/Sources/FicheroCore/Install/ToolLauncher.swift`),
   `Views/Settings/Tools/InstallToolsWindow.swift`. Acceptance: a bundle without the embedded server and with no checkout gives a reason and no script. *Test:*
-  `fichero/fichero-core/Tests/FicheroCoreTests/ToolLauncherTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/ToolLauncherTests.swift` (`installingAgainFromAMovedAppWritesTheNewBundlePath`: a reinstall writes the new bundle path).
 - `scripting.install-tools-self-check` — **[OK]** (#8356) after each install the app runs the wrapper once, off the
   main thread: `fichero --version` for the CLI, an MCP `initialize` handshake for `fichero-mcp`. A failure shows the
   exit status and output, in red, instead of "Installed". `fichero --version` prints the version and exits 0 with no

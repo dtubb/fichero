@@ -33,4 +33,12 @@ struct ToolLauncherTests {
         #expect(ToolLauncher.mcpCheck(output: "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}") == nil)
         #expect(ToolLauncher.mcpCheck(output: "")!.contains("no initialize answer"))
     }
+
+    @Test func installingAgainFromAMovedAppWritesTheNewBundlePath() {
+        let launcher = ToolLauncher.choose(bundlePath: "/B/Fichero.app", checkout: "/C", python: "/C/py", fileExists: { $0 == "/C/py" })
+        let before = launcher.script(module: "fichero_cli", bundlePath: "/A/Fichero.app")!
+        let after = launcher.script(module: "fichero_cli", bundlePath: "/B/Fichero.app")!
+        #expect(before.contains("Installed by Fichero (/A/Fichero.app)"))
+        #expect(after.contains("Installed by Fichero (/B/Fichero.app)") && !after.contains("/A/Fichero.app"))
+    }
 }
