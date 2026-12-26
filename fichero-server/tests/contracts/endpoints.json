@@ -12855,6 +12855,32 @@
       },
       {
         "method": "GET",
+        "path": "/signs/sequences/counts",
+        "operation_id": "sign_counts_api_signs_sequences_counts_get",
+        "summary": "Sign Counts",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "document_ids",
+            "required": true,
+            "type": "array"
+          },
+          {
+            "name": "seed",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "shuffles",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "SignCountsResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/{sign_id}/instances",
         "operation_id": "list_sign_instances_api_signs__sign_id__instances_get",
         "summary": "List Sign Instances",

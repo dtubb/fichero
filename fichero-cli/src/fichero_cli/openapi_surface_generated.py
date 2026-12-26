@@ -18807,6 +18807,24 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("counts")
+    def signs_counts_get(
+        ctx: typer.Context,
+        document_ids: list[str] = typer.Option(..., '--document-ids', help='The pages whose lines are the corpus. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        seed: Optional[int] = typer.Option(None, '--seed', help="The shuffle's seed: the same seed gives the same baseline."),
+        shuffles: Optional[int] = typer.Option(None, '--shuffles', help='Shuffled corpora to compare with; 0 for none.'),
+    ) -> None:
+        """Sign Counts (GET /api/signs/sequences/counts)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/signs/sequences/counts"
+            params = {
+                "document_ids": _list_values(document_ids),
+                "seed": seed,
+                "shuffles": shuffles,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-instances")
     def signs_list_instances_get(
         ctx: typer.Context,
