@@ -376,22 +376,22 @@ places: `fichero-server/tests/unit/training/` and `fichero/Tests/Unit/general/Vi
 
 ### B. The window, its sidebar and its editor
 
-- `recipes-window.window.opens-on-the-row` — **[GAP]** (#6052, #4882; app) Window › Recipes opens one window per app
+- `recipes-window.window.opens-on-the-row` — **[PARTIAL]** (#6052, #4882; app) Window › Recipes opens one window per app
   in the shared layout (`windows.pattern.three-columns`), its scene's commands removed as the Models scene's are; a
   link to a recipe, step or tool opens it with that row selected. *Test (to write):* RecipesWindowTests,
-  theSceneIsOnePerAppAndALinkSelectsItsRow.
-- `recipes-window.window.ways-in` — **[GAP]** (#6052; app) the window is reached from where the person is: Project ›
+  theSceneIsOnePerAppAndALinkSelectsItsRow. **Built** (#7703): the scene and its row request (`RecipesWindowTests`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.window.ways-in` — **[PARTIAL]** (#6052; app) the window is reached from where the person is: Project ›
   Edit Recipe…; Edit… beside Set Up… in the main Inspector's Recipe section; "Open in the Editor" on Set Up's Ready
   page and on each page of steps, which closes Set Up and opens the window on that row
   (`designer.step.adjust-in-the-editor`); Edit Instructions… on a step or tool in the bar and the context menu; Show
   in Recipes on a run's row in Activity; Show Step on a trained model's card in Models & Providers. The main window
-  has no toolbar button for it. *Test (to write):* RecipesWaysInTests, eachWayInOpensTheWindowOnItsRow.
-- `recipes-window.sidebar.five-sections-and-search` — **[GAP]** (#6052; app) the sidebar lists This Project, My
+  has no toolbar button for it. *Test (to write):* RecipesWaysInTests, eachWayInOpensTheWindowOnItsRow. **Built** (#7704): each way in asks for the window on its row (`RecipesWaysInTests.eachWayInOpensTheWindowOnItsRow`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.sidebar.five-sections-and-search` — **[PARTIAL]** (#6052; app) the sidebar lists This Project, My
   Recipes, Built-in, Steps and Tools (the Tools section pending owner ruling, Recipes question 5), each row with its
   name, count and state; the search field filters by recipe, step, tool, model or language. Until the one read exists
   (`recipes-window.library.one-read`) the sections are drawn from the step library with its folders and the front
   project's recipe in its Set Up store, which exist. *Test (to write):* RecipesSidebarTests,
-  theSidebarIsFiveSectionsAndSearchFiltersThem.
+  theSidebarIsFiveSectionsAndSearchFiltersThem. **Built** (#7703): the sections and search (`RecipesSidebarTests`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
 - `recipes-window.recipe.steps-in-order` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes question 1) the editor
   opens a recipe as its steps in run order, one row each: on or off, the step's name, its ingredients, its model and
   place, its score. Add Step…, reorder, switch off and remove write through Fichero Server. A step whose ingredient
@@ -418,12 +418,12 @@ places: `fichero-server/tests/unit/training/` and `fichero/Tests/Unit/general/Vi
   editor showing the step's tools wired, with every `workflows.canvas.*` behaviour unchanged; a built-in step or
   recipe is read-only with Duplicate to Edit (`workflows.canvas.locked-preset-is-read-only`). *Test (to write):*
   RecipesWindowTests, aStepShowsTheCanvasAndABuiltInIsReadOnly.
-- `recipes-window.inspector.follows-the-selection` — **[GAP]** (#6052, #4800; app) the Inspector shows, for a recipe,
+- `recipes-window.inspector.follows-the-selection` — **[PARTIAL]** (#6052, #4800; app) the Inspector shows, for a recipe,
   its description, origin, version, the projects using it, its end score and Teach Recipe…; for a step, the tabs
   Step, Teach and Runs; for a tool, Ingredients, Instructions and Makes, the same fields the node config shows
   (`nodeconfig.*`). Runs are Activity's rows for the selection, training runs included; the window keeps no job list
-  (`windows.pattern.work-is-activitys`). *Test (to write):* RecipesInspectorTests, aStepHasThreeTabsAndRunsAreActivitysRows.
-- `recipes-window.inspector.step-groups` — **[GAP]** (#6052; app; pending owner ruling, Recipes question 2) a step's
+  (`windows.pattern.work-is-activitys`). *Test (to write):* RecipesInspectorTests, aStepHasThreeTabsAndRunsAreActivitysRows. **Built** (#7705): the Step, Teach and Runs tabs (`RecipesInspectorTests`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.inspector.step-groups` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes question 2) a step's
   Step tab has these groups in this order, from the fields the step and its tools already carry. **Ingredients**:
   each with its kind and where it comes from ("Lines, from Find Lines"). **Instructions**: the prompt as editable text
   with Reset to Built-in, then the settings that shape the result; one sub-group per tool when the step has several.
@@ -432,11 +432,11 @@ places: `fichero-server/tests/unit/training/` and `fichero/Tests/Unit/general/Vi
   recipes using it. A choice of which reading a step takes (Translate from) is under Ingredients. Fichero Server
   already serves a tool's accepted inputs, its outputs and its built-in prompt (the tool routes of
   `fichero-server/src/fichero_server/api/routes/workflow/workflows.py`); the app half is not built. *Test (to
-  write):* RecipesInspectorTests, theStepTabGroupsAreIngredientsInstructionsModelAndPlaceMakes.
-- `recipes-window.inspector.language-group` — **[GAP]** (#6052; app; pending owner ruling, Recipes question 6) a
+  write):* RecipesInspectorTests, theStepTabGroupsAreIngredientsInstructionsModelAndPlaceMakes. **Built** (#7705): the groups in order (`RecipesInspectorTests.theStepTabGroupsAreIngredientsInstructionsModelAndPlaceMakes`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.inspector.language-group` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes question 6) a
   step's Language group says the language and script the step works in and where the value came from ("Spanish, Latin
   script, from the project"); for Translate, the reading it takes is under Ingredients and its target languages under
-  Instructions. *Test (to write):* RecipesInspectorTests, theLanguageGroupSaysWhereItsValueCameFrom.
+  Instructions. *Test (to write):* RecipesInspectorTests, theLanguageGroupSaysWhereItsValueCameFrom. **Built** (#7705): the language line with its origin (`RecipesInspectorTests.theLanguageGroupSaysWhereItsValueCameFrom`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
 - `recipes-window.recipe.use-run-share` — **[GAP]** (#6052, #6067, #4397; app) Use in This Project makes the recipe
   the project's (the Start plan shows it at once); Run… names the scope before anything runs
   (`workflows.defaults.declared-scope`) and the run is one Activity row; Share… and Import are the designer's
@@ -697,30 +697,30 @@ plan and starts it:
 Hiding, not rewriting, as with the Activity and Models panes: no pane kind is added or removed and the windowing code
 is untouched. Today one flag (`isWorkflowsEnabled`) shows all of these; it becomes two, and the main window's is off.
 
-- `recipes-window.main-sidebar.has-no-workflows` — **[GAP]** (#4882, #6052; app) the main window does not show the
+- `recipes-window.main-sidebar.has-no-workflows` — **[PARTIAL]** (#4882, #6052; app) the main window does not show the
   sidebar's Workflows mode or its key, the Workflows section, Project › Workflows, the workflow item of the Add menu,
   or a workflow as a thing its panes select and open on the canvas. The views stay and are mounted in the Recipes
   window. Kept in the main window: the bar ("Run steps…"), the context menu's Run Step and Run Tool, the Inspector's
   Recipe section, the project's run strip and Set Up. *Test (to write):* MainSidebarHasNoWorkflowsTests,
-  theMainWindowOffersNoWorkflowsModeSectionOrMenuItem.
-- `recipes-window.main-window.opening-a-step-opens-recipes` — **[GAP]** (#4882, #6052; app) anything that opened the
+  theMainWindowOffersNoWorkflowsModeSectionOrMenuItem. **Built** (#7702): the main-window flag hides the mode, its key, the section, Project › Workflows and the Add item (`MainSidebarHasNoWorkflowsTests.theMainWindowOffersNoWorkflowsModeSectionOrMenuItem`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.main-window.opening-a-step-opens-recipes` — **[PARTIAL]** (#4882, #6052; app) anything that opened the
   canvas in the main window opens the Recipes window on that row instead: a step's row wherever it is listed, Edit…
   on a document's menu and on the bar. *Test (to write):* MainSidebarHasNoWorkflowsTests,
-  whatOpenedTheCanvasOpensTheRecipesWindow.
-- `recipes-window.main-window.saved-workspace-falls-back` — **[GAP]** (#6052; app) a saved workspace that names the
+  whatOpenedTheCanvasOpensTheRecipesWindow. **Built** (#7702): a workflow selection maps to a Recipes row and the main window stays in Library (`MainSidebarHasNoWorkflowsTests.whatOpenedTheCanvasOpensTheRecipesWindow`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.main-window.saved-workspace-falls-back` — **[PARTIAL]** (#6052; app) a saved workspace that names the
   hidden mode opens in Library, as a retired mode does on restore, and says nothing. *Test (to write):*
-  MainSidebarHasNoWorkflowsTests, aWorkspaceSavedInTheHiddenModeRestoresToLibrary.
-- `recipes-window.words.recipe-step-tool` — **[GAP]** (#6052; app) every label in this window says Recipe, Step or
+  MainSidebarHasNoWorkflowsTests, aWorkspaceSavedInTheHiddenModeRestoresToLibrary. **Built** (#7702): a saved "workflows" mode restores to Library (`MainSidebarHasNoWorkflowsTests.aWorkspaceSavedInTheHiddenModeRestoresToLibrary`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.words.recipe-step-tool` — **[PARTIAL]** (#6052; app) every label in this window says Recipe, Step or
   Tool (the words are `../source/processing-model.md` sections A and B); "workflow", "chain", "node", "stage" and
   "compound tool" appear in no string the person reads here; a Tool made of other tools is listed as a Tool with "made
   of N tools" (N its count) as secondary text. *Test (to write):*
   RecipesWindowWordsTests, noLabelSaysWorkflowOrNode (a check over the window's string keys) and
-  aToolMadeOfToolsSaysItsCount.
-- `recipes-window.words.instructions-and-ingredients` — **[GAP]** (#6052; app; pending owner ruling, Recipes question
+  aToolMadeOfToolsSaysItsCount. **Built** (#7705): a check over the window's strings (`RecipesWindowWordsTests.noLabelSaysWorkflowOrNode`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
+- `recipes-window.words.instructions-and-ingredients` — **[PARTIAL]** (#6052; app; pending owner ruling, Recipes question
   2) what a step or tool takes in is its Ingredients and what it writes is under Makes, in every label of this window;
   "Reads", "Writes" and "inputs" appear in no string the person reads here. What a tool or step is told to do is its
   Instructions; the text field inside that group may be labelled Prompt. *Test (to write):* RecipesWindowWordsTests,
-  noLabelSaysReadsWritesOrInputs.
+  noLabelSaysReadsWritesOrInputs. **Built** (#7705): a check over the window's strings (`RecipesWindowWordsTests.noLabelSaysReadsWritesOrInputs`); the hosted Swift run of this branch is red with no test named, so the tests are not yet shown green.
 
 ### F. The improvement loop (#8281)
 
