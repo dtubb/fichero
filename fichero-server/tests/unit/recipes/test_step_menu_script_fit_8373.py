@@ -3,22 +3,20 @@
 Recipes window and the CLI/MCP read one ranking and one reason (`source.recipe.candidates-by-script`)."""
 from __future__ import annotations
 
-import pytest
-
 from tests.unit.recipes.test_installed_model_first_to_spec import mac  # noqa: F401  (fixture)
 from tests.unit.recipes.test_step_choices_on_the_plan import _plan, _read_choice, claude_row, project  # noqa: F401  (fixtures)
 
 FITS = {"not-read", "measured", "stated", "unstated"}
 
 
-def test_every_candidate_in_a_steps_menu_says_how_it_fits_the_projects_script(client, project):
+def test_every_candidate_in_a_steps_menu_says_how_it_fits_the_projects_script(client, project):  # noqa: F811
     choice = _read_choice(_plan(client))
     assert choice["candidates"], "the step must list candidates to say how they fit"
     for c in choice["candidates"]:
         assert c["script_fit"] in FITS, f"{c['card']} has no script fit: {c.get('script_fit')!r}"
 
 
-def test_the_step_menu_orders_its_candidates_as_the_cli_ranks_them(client, project):
+def test_the_step_menu_orders_its_candidates_as_the_cli_ranks_them(client, project):  # noqa: F811
     # `recipes model-candidates` (GET /api/recipes/candidates) is the ranking the CLI and MCP show; the step menu on Set Up's
     # plan (and so the Recipes window) must rank the same cards the same way (#8373 expected item 4).
     choice = _read_choice(_plan(client))
