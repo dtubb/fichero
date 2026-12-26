@@ -23,3 +23,22 @@ def withdraw(lanes: list, lane: dict, s: dict, action: str, why: str) -> str:
     queue.save(lanes)
     journal.append("queue", lane=lane["id"], step=s["step"], state="train-withdrawn" if action == "send-back" else "parked", detail=why[:300])
     return ""
+
+
+def release_ended_boardings() -> list[str]:
+    """#8607 every tick: a step sent back by its train (`train_back`) that still names a train with no live thread is no longer boarded: it
+    leaves the train and keeps its verdict, which the lane turns into its fix brief. One `train-unboarded` row each."""
+    from fichero_builder import queue
+    live, out = queue._live_train_ids(), []
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        for x in lanes:
+            for st in x["steps"]:
+                if st["state"] == "train" and "train_back" in st and (tid := st.get("train_id")) and tid not in live:
+                    st.pop("train_id"), st.pop("train_pos", None)
+                    out.append((x["id"], st["step"], tid))
+        if out:
+            queue.save(lanes)
+    for lid, step, tid in out:
+        journal.append("queue", lane=lid, step=step, state="train-unboarded", detail=f"sent back, but still boarded on {tid}, which has ended: it leaves the train")
+    return [f"{lid}/{step}" for lid, step, _t in out]

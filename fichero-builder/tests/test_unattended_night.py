@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from fichero_builder import journal, queue, train
+from fichero_builder import journal, queue, queue_withdraw, train
 from test_train_queue import Clock
 
 
@@ -257,7 +257,7 @@ def test_a_red_train_clears_the_train_id_of_the_step_it_sends_back(world):  # #8
 
 def test_a_step_left_boarded_on_an_ended_train_is_repaired_by_the_next_tick(world):  # #8607
     _ended(world, train_back={"ok": False, "kind": "red", "why": "red"})
-    assert queue.release_ended_boardings() == ["l1/1"]
+    assert queue_withdraw.release_ended_boardings() == ["l1/1"]
     st = first_step("1")
     assert "train_id" not in st and "train_back" in st, "the lane still takes its fix brief"
     assert rows("train-unboarded")
