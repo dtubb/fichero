@@ -52,10 +52,10 @@ def _undo(db, audit_id: str):
 def _fixture(db) -> None:
     """Two folders: D (page P1) and O (page Q). Claims C1, C2 and C3 (confirmed) on P1; C4 on Q.
     Entities E1 (only on P1), E2 (only on Q) and E3 (verified, on P1)."""
-    db.save(Document(id="fold-d", title="D", doc_type=DocType.folder))
-    db.save(Document(id="fold-o", title="O", doc_type=DocType.folder))
-    db.save(Document(id="p1", title="P1", doc_type=DocType.page, parent_id="fold-d"))
-    db.save(Document(id="q", title="Q", doc_type=DocType.page, parent_id="fold-o"))
+    db.save(Document(id="fold-d", name="D", doc_type=DocType.folder))
+    db.save(Document(id="fold-o", name="O", doc_type=DocType.folder))
+    db.save(Document(id="p1", name="P1", doc_type=DocType.page, parent_id="fold-d"))
+    db.save(Document(id="q", name="Q", doc_type=DocType.page, parent_id="fold-o"))
     db.save(KnowledgeEntity(id="e1", canonical_name="Ana", source_document_ids=["p1"]))
     db.save(KnowledgeEntity(id="e2", canonical_name="Bo", source_document_ids=["q"]))
     db.save(
