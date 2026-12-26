@@ -5,9 +5,3 @@ package = "duckdb"
 below = "2"
 reason = "2.0 upgrades a library's storage format so that 1.5 cannot open it"
 review = "2027-03-01"
-
-[[hold]]
-package = "PyMuPDF"
-below = "2"
-reason = "2.0 pulls packages with no licence metadata"
-review = "2027-03-01"
