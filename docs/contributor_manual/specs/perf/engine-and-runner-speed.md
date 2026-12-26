@@ -417,6 +417,21 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   `--mode local` over every ground-truth set through a scratch engine and Fichero's CLI and appends one row per set to the
   history file beside the sets; a set whose error rate rose past the threshold exits 1. Not a train rung. Built: the script;
   not built: the nightly scheduler entry that calls it (harness.toml is a pinned file).
+- `testbench.run.engine-benchmark-driver` — **[PARTIAL]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
+  (`python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE --history FILE`) runs the five workloads
+  (kraken, mlx, cloud-replay, entities, embed) over the 100-page corpus of `fichero-server/scripts/bench_corpus.py`, puts
+  speed, SQL, memory, tokens, cost and CER, entity F1 or recall@5 in each row, appends one record to the history file (newest
+  1000 kept) and prints one `PERF-RESULT` line last with `ok`, `reds` and `void`: counted figures and quality are judged on any
+  machine, timed figures only when idle and nominal (else VOID), a first figure is recorded in the baseline, a run with no
+  machine model or thermal reading is REFUSED. Built: the module and its verdict. Not built: the real readings source (the
+  engine CLI returns no text, entities or ranked pages per page: the run is REFUSED, never red), the route, the CLI command and
+  the MCP tool. Test: `tests/unit/evaluation/test_engine_bench.py`.
+- `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
+  perf on the check runner: it makes the corpus in a clean clone, runs the driver 4 times (1 cold, 3 warm; a failed trial fails
+  the run), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
+  (busy: no alert), `bench-refused` (not four trials, or no readings source) or `bench-red`; only a trial that is red against
+  the baseline sends one alert. Not built: the `[nightly]` table is off in harness.toml (a pinned file), and the one-line
+  `builder measure --machine m4` profile for the Air. Test: `fichero-builder/tests/test_nightly_bench.py`.
 - `testbench.app.results-are-visible` — **[GAP]** (#8272, #8293) every bench row is written to the step-outcome ledger; the
   app's Recipes window measure view shows each step's quality and speed per language against baseline, and a model's row
   and reading card in the Models window show its bench score, corpus version and date. No second store.

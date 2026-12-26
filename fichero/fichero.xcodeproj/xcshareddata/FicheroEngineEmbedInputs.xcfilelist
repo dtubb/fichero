@@ -298,6 +298,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/editorial/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/editorial/leiden.py
 $(SRCROOT)/../fichero-server/src/fichero_server/errors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/evaluation/engine_bench.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/language_bench.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/stress_corpus.py
 $(SRCROOT)/../fichero-server/src/fichero_server/evaluation/view_harness.py
