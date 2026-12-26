@@ -296,7 +296,7 @@ def eligible(cfg, names: tuple, rows: dict) -> tuple:
 def interleave(entries: tuple) -> tuple:
     """local.flow.ring-interleave (#8288): `entries` (runner `host:dir` names) dealt round-robin by host, each host's own order kept, hosts in first-seen
     order, so the ladder slots (slot i starts on entry i mod n) span the machines before any one machine's second directory is used."""
-    by_host: dict = {}
+    by_host: dict[str, list[str]] = {}
     for e in entries:
         by_host.setdefault(e.partition(":")[0], []).append(e)
     return tuple(x for row in zip_longest(*by_host.values()) for x in row if x is not None)

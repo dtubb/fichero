@@ -128,10 +128,10 @@ def test_each_ladder_slot_starts_at_its_own_runner_and_the_base_runs_at_the_next
     for i in range(4):
         check_tool.SLOT[0] = i
         firsts.append(check_tool._run("pytest", ["x"], tmp_path, 5, FOUR, remote=True)["remote"])
-    assert firsts == ["air:~/g", "imac:~/g", "imac:~/g2", "m4:~/g"]
+    assert firsts == ["air:~/g", "imac:~/g", "m4:~/g", "imac:~/g2"], "the ring is dealt round-robin by machine (#8288): the iMac's second dir comes after the M4"
     check_tool.SLOT[0] = 3
     assert check_tool._runners_for_base(FOUR)[0] == "air:~/g", "the base runs: the runner after the slot's own"
-    state["down"] = {"m4:~/g"}
+    state["down"] = {"imac:~/g2"}
     assert check_tool._run("pytest", ["x"], tmp_path, 5, FOUR, remote=True)["remote"] == "air:~/g", "its runner down: the next in the ring"
     check_tool.SLOT[0] = 0
 

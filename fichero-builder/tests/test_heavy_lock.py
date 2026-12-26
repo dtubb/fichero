@@ -752,9 +752,8 @@ def test_three_simultaneous_heavy_requests_reserve_three_distinct_runners(state,
 
 
 # local.flow.ring-interleave (#8288)
-def test_the_first_ladder_slots_start_on_three_machines_not_on_the_imacs_three_directories(monkeypatch):
+def test_the_first_ladder_slots_start_on_three_machines_not_on_the_imacs_three_directories():
     cfg = check_tool.Config(remotes=("imac:~/g", "imac:~/g2", "imac:~/g3", "pro:~/g", "m4:~/g", "m4:~/g2"))
-    monkeypatch.setattr(check_tool, "_dead", lambda x: False)
     assert check_tool._ring(cfg) == ("imac:~/g", "pro:~/g", "m4:~/g", "imac:~/g2", "m4:~/g2", "imac:~/g3")
     assert [r.partition(":")[0] for r in check_tool._ring(cfg)[:3]] == ["imac", "pro", "m4"]
     assert machines.interleave(()) == () and machines.interleave(("a:~/x",)) == ("a:~/x",)
