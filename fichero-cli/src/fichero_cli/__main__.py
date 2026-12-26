@@ -25,7 +25,6 @@ from fichero_cli import run_failure, FicheroClient, FicheroError, client as clie
 from fichero_cli.client import CloudRefusedError
 from fichero_cli.commands.evaluation import evaluation_app
 from fichero_cli.commands.import_project import import_project_command
-from fichero_cli.commands.language_script import docs_set_language_script
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
 from fichero_cli.recipe_start import wrap_recipe_commands
@@ -3451,9 +3450,6 @@ def docs_update(
         return c.request("POST", "/api/actions/invoke", json=body)
 
     _invoke(ctx, op)
-
-
-docs_app.command("set-language-script")(docs_set_language_script)
 
 
 @docs_app.command("import")

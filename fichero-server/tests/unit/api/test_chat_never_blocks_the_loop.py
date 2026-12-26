@@ -9,8 +9,6 @@ import time
 
 import httpx
 
-from fichero_server.api.auth import initialize_token
-
 from fichero_server.models import Conversation
 from tests.unit.api.test_chat_context_is_the_matched_passage import _FakeLLM
 
@@ -33,8 +31,7 @@ async def worst_health_wait(c, running: asyncio.Task) -> float:
 
 def _health_during(client, post_json: dict) -> tuple[int, float]:
     async def run():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test",
-                                     headers={"Authorization": f"Bearer {initialize_token()}"}) as c:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=client.app), base_url="http://test") as c:
             library = dict(client.headers)
             assert (await c.get("/api/health")).status_code == 200  # the first answer reads versions once
             assert (await c.post("/api/chat", json=post_json, headers=library, timeout=60)).status_code == 200  # first use imports lazily
