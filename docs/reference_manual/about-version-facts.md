@@ -36,7 +36,7 @@ Grouped into three layers, in display order:
    Swift Crypto & Certificates, Swift Collections/Algorithms/Numerics, Swift Argument Parser,
    AsyncHTTPClient, OpenAPIKit, Yams.
 2. **Engine (Python)** — FastAPI, Starlette, Uvicorn, Pydantic, DuckDB, LanceDB, LangChain,
-   LangGraph, Model Context Protocol (MCP), spaCy, Kreuzberg, PyMuPDF, pypdfium2, Pillow, OpenCV,
+   LangGraph, Model Context Protocol (MCP), spaCy, Kreuzberg, pypdf, pypdfium2, Pillow, OpenCV,
    fastembed, NumPy, httpx, Rich & Typer, Jinja2, rdflib, PyObjC.
 3. **On-device AI** — MLX (mlx-lm, mlx-vlm, mlx-whisper), Kraken, Whisper.
 

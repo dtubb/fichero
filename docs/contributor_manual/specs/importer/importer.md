@@ -177,16 +177,25 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the size and orientation PyMuPDF gave, a rotated page and an encrypted one included, and with PyMuPDF
   unimportable (`fichero-server/tests/unit/workflows/test_pdf_batch_render.py`). PDF text and metadata are
   `importer.no-agpl-pdf-dependency`.
-- `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text and metadata
-  come through pypdf, pictures through pypdfium2, the dependency is gone from the lock, and a guard fails the
-  build if `fitz` or `pymupdf` is imported again.
-  *Built:* a PDF's info dictionary (title, author, subject, keywords, creation date) is read through pypdfium2
-  (`PdfPages.info`; `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer
-  is read through pypdfium2 (`PdfPages.text`) by the page-text repair and by `PDFLoader`, which also takes its
-  page count and info dictionary there (`fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
+- `importer.no-agpl-pdf-dependency` — **[GAP]** (#4609) no module reads a PDF through PyMuPDF: text, metadata,
+  the outline and pictures come through pypdfium2, the dependency is gone from the lock, and a guard fails the
+  build if `fitz` or `pymupdf` is imported again. Tests:
+  `test_no_engine_module_imports_pymupdf_and_the_lock_does_not_carry_it` in
+  `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`;
+  `test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text` and
+  `test_no_engine_module_imports_pymupdf` in
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
+  `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
+  *Built:* a PDF's info dictionary is read through pypdfium2 (`PdfFile.metadata`;
+  `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer is read through
+  pypdfium2 (`PdfPages.text`, the reader the import uses) by the page-text repair and by `PDFLoader`, which takes
+  its page count and info dictionary through pypdfium2 (`PdfFile.page_count`, `PdfFile.metadata`;
+  `fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
-  read the outline, the page labels, each page's text and its heading sizes through pypdfium2 (`PdfPages.outline`,
-  `label`, `sized_runs`; `fichero-server/tests/unit/cli/test_split_chapters.py`,
+  read the outline through pypdfium2 (`PdfFile.outline`), and the chapter split takes heading sizes from
+  `PdfPages.lines`, with pypdf not importable (`fichero-server/tests/unit/media/test_pdf_text.py`); each page's
+  text (`PdfPages.text`) and the page labels (`PdfPages.label`) come through pypdfium2
+  (`fichero-server/tests/unit/cli/test_split_chapters.py`,
   `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through
   pypdfium2 (`PdfPages.words`, which joins pdfium's characters into words, and `rotation`), and the import (page
   count, page text, page labels, word boxes), the text-layer segments route and the vision step (text, word
@@ -198,18 +207,17 @@ the other deleted; Stage 1 does that before anything else is built on the import
   the colour `/C` after dropping the annotation's appearance stream in memory, because pdfium answers no colour
   while one is there; `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); no engine module
   imports `fitz` or `pymupdf`, held by `test_no_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
-  dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` (the engine's dependencies and the app
-  bundle's list), its lock and `fichero-server/dependency-exceptions.toml`. No test file imports it: each writes
-  its PDFs (annotations, turned text and an AES-256 encrypted file included) with
-  `fichero-server/tests/pdf_writer.py`, and the two that compared pdfium's output with PyMuPDF's now compare it
-  with written-out sizes and recorded boxes; held by `test_no_test_file_imports_pymupdf`,
-  `fichero-server/tests/unit/media/test_pdf_writer.py`. Nothing reads through pypdf, which is in neither the engine's dependencies nor its lock (only
-  the app bundle lists it). A text-layer artifact still records its provider as `pymupdf`, the value saved rows and
-  the app's menu read.
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. PyMuPDF is out of
+  `fichero-server/pyproject.toml`, `requirements.txt` and `uv.lock`, and no module under `fichero-server/src` or
+  `fichero-server/tests` imports `fitz` or `pymupdf`. No test file imports it: each writes its PDFs (annotations,
+  turned text and an AES-256 encrypted file included) with `fichero-server/tests/pdf_writer.py`, and the two that
+  compared pdfium's output with PyMuPDF's now compare it with written-out sizes and recorded boxes; held by
+  `test_no_test_file_imports_pymupdf`, `fichero-server/tests/unit/media/test_pdf_writer.py`.
+  A text-layer artifact still records its provider as `pymupdf`, the value saved rows and the app's menu read.
 - `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
   the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
-  missing library is a PDF with no text and no reason.
+  missing library is a PDF with no text and no reason. *Built note:* the first build (`caa5671b76`) was reverted
+  for step s2c (`c2c089b30c`), so nothing of it is built on this branch and the tag stays `[GAP]`.
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
   page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
   document holding the text of every page, as a copy and as a link
@@ -525,7 +533,7 @@ early by the owner's answer on PyMuPDF. Stage 7 waits for the IIIF spec's work.
 - Tests: new: a PDF page renders to the same size and orientation through pypdfium2, a rotated page and an encrypted one included; the new tests are cases in `fichero-server/tests/unit/workflows/test_pdf_batch_render.py`
 - Size: M
 
-#### Step 2.2 — PDF text and metadata through pypdf; PyMuPDF removed (#4609)
+#### Step 2.2 — PDF text and metadata through pypdfium2; PyMuPDF removed (#4609)
 - Behaviours: `importer.no-agpl-pdf-dependency`
 - Tests: new: no module under `fichero-server/src` imports `fitz` or `pymupdf`, and neither is in the lock; new: a PDF's text and page count match the fixtures' recorded values; the new tests are cases in `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py` and `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`
 - Depends on: 2.1
