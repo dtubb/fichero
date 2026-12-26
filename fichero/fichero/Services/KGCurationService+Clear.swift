@@ -28,16 +28,17 @@ extension KGCurationService {
         }
     }
 
-    /// `kg.clear`: clears the stored graph (or one folder's tree). Undo is the audit row's `audit_id`.
-    func clearGraph(folderId: String?, includeEdits: Bool) async throws {
+    /// `kg.clear`: clears the stored graph (or one folder's tree) and returns the audit row's `audit_id`,
+    /// which the caller registers as one step on the window's `UndoManager` stack (`UndoableChange`).
+    func clearGraph(folderId: String?, includeEdits: Bool) async throws -> String? {
         var body = Components.Schemas.KgClearRequest()
         body.folderId = folderId
         body.includeEdits = includeEdits
         let response = try await client.api.clearGraphApiKgClearPost(body: .json(body))
 
         switch response {
-        case .ok:
-            return
+        case .ok(let okResponse):
+            return try okResponse.body.json.auditId
         case .unprocessableContent(let error):
             let detail = try? error.body.json
             throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")

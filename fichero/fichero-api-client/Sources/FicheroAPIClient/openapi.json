@@ -32447,9 +32447,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "type": "object",
-                  "title": "Response Clear Graph Api Kg Clear Post"
+                  "$ref": "#/components/schemas/KgClearResponse"
                 }
               }
             },
@@ -70466,12 +70464,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70489,6 +70489,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -91796,6 +91797,34 @@
         "additionalProperties": false,
         "type": "object",
         "title": "KgClearRequest"
+      },
+      "KgClearResponse": {
+        "properties": {
+          "deleted_claims": {
+            "type": "integer",
+            "title": "Deleted Claims"
+          },
+          "deleted_entities": {
+            "type": "integer",
+            "title": "Deleted Entities"
+          },
+          "kept_claims": {
+            "type": "integer",
+            "title": "Kept Claims"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deleted_claims",
+          "deleted_entities",
+          "kept_claims"
+        ],
+        "title": "KgClearResponse"
       },
       "KgComment": {
         "properties": {

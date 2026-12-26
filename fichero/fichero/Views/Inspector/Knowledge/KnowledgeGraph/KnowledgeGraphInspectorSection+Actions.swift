@@ -270,7 +270,13 @@ extension KnowledgeGraphInspectorSection {
             pendingGraphClear = nil
         }
         do {
-            try await claimStore.clearGraph(folderId: folderId, includeEdits: includeEdits)
+            guard let actions = actionStore?.actionsService else {
+                claimActionMessage = "Couldn't clear the graph: the actions service isn't available."
+                return
+            }
+            try await claimStore.clearGraph(
+                folderId: folderId, includeEdits: includeEdits, actions: actions, steps: windowSteps
+            )
             claimSelection = []
             claimSelectionAnchor = nil
             claimActionMessage = "Cleared the knowledge graph. Undo restores it."
