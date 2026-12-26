@@ -179,11 +179,11 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   so a reader the recipe can run cannot be compared.
   Built since: a TrOCR pin is the `trocr` kind (read through `trocr_runtime.read_lines`), and a Kraken reader on the Hub
   and a reader Fichero trained are Kraken readers, each a row of the bake-off (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
-- `readers.kinds.trocr-is-measured-and-bounded` — **[GAP]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
+- `readers.kinds.trocr-is-measured-and-bounded` — **[PARTIAL]** (#5981 → #6821) TrOCR takes part in the bake-off as its own
   kind, reads through `trocr_runtime.read_lines` there as in a run, and its batch is a run setting with the Kraken
   default of one (today a fixed 8 in `economy_htr.trocr_transcribe_lines`, with no knob in `model_run_settings.KNOBS`).
   Built: the batch is the `trocr` `batch_size` run setting (`model_run_settings.KNOBS`), one line by default; the workflow
-  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`).
+  tool `economy_htr` still passes its own `batch_size` input (`tests/unit/recipes/test_trocr_runs_here_5981.py`). Not built: TrOCR as its own kind in the bake-off, read through `trocr_runtime.read_lines` there.
 - `readers.kinds.page-reader-reads-the-page` — **[GAP]** (#5980) a page-level OCR model is given the page's picture
   (reduced to the model's own limit) and answers the page's text; its lines are tied to the found lines by the tie
   step. Today "asked by page" is every line's picture in one request (`evaluation.requests_for`), which such a model
