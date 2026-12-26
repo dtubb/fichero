@@ -81,8 +81,8 @@ class Jail:
         """`argv` as the jailed user: clean environment (only `env`), HOME the user's own, optional cwd."""
         path = _path_with_git((env or {}).get("PATH", ""))  # a real git first, never the xcrun shim
         if self.workroot and os.access(self.workroot, os.W_OK | os.X_OK):  # #8262: `pytest` first on PATH takes a test slot
-            from fichero_builder import test_slots
-            path = ":".join(p for p in (test_slots.install_wrapper(self.workroot, self.test_slots), path) if p)
+            from fichero_builder import pytest_slots
+            path = ":".join(p for p in (pytest_slots.install_wrapper(self.workroot, self.test_slots), path) if p)
         env = {**(env or {}), "PATH": path,
                "PYTHONDONTWRITEBYTECODE": "1"}  # #8032: a run from a pinned tree leaves no __pycache__ the owner cannot delete
         if self.workroot:  # pyc of pinned code go under the workroot, never into a pin the loop's user must be able to prune (12-18)
