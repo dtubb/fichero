@@ -494,7 +494,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             return rc, out
         return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
 
-    def gate_py(refused: str) -> str:
+    def gate_py() -> str:
         """The Python of the check runner's gate: `python3` here, else the venv of the gate [check].remote names for that host (a remote bare
         python3 has no fichero-server dependencies); no such gate -> "" (the caller says REFUSED)."""
         if cfg.check_runner == "local":
@@ -503,25 +503,25 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
         return _q(check_tool._gate_python(ccfg, gate)) if gate else ""
 
-    def no_gate(what: str) -> tuple:
+    def no_gate() -> tuple:
         return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
 
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        py = gate_py("perf")
+        py = gate_py()
         if not py:
-            return no_gate("perf")
+            return no_gate()
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
 
     def bench(sha):  # the same clone rule; the corpus is generated in it, the history and baseline live beside the clones so they outlive them
         t = tree(cfg.check_runner, "bench")
-        py = gate_py("bench")
+        py = gate_py()
         if not py:
-            return no_gate("bench")
+            return no_gate()
         keep = '"$HOME"/fichero-bench'
         run = f"PYTHONPATH=fichero-server/src {py} -m fichero_server.evaluation.engine_bench --corpus bench-corpus --baseline {keep}/baseline.json --history {keep}/history.jsonl"
         trials = " && ".join([run] * BENCH_TRIALS)  # && so a failed trial fails the run
-        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {trials}", BENCH_S, tail=None)
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {{ [ -e {keep}/baseline.json ] || cp fichero-server/scripts/bench_baseline.json {keep}/baseline.json; }} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {trials}", BENCH_S, tail=None)
 
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)

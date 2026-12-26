@@ -69,6 +69,7 @@ def test_the_real_bench_runner_makes_the_corpus_chains_four_trials_and_keeps_its
     assert timeout == nightly.BENCH_S and "bench_corpus.py bench-corpus" in script
     assert script.count("fichero_server.evaluation.engine_bench") == nightly.BENCH_TRIALS and "; " not in script.split("bench_corpus.py")[1]
     assert '"$HOME"/fichero-bench/history.jsonl' in script and '"$HOME"/gate1/venv/bin/python' in script
+    assert "[ -e \"$HOME\"/fichero-bench/baseline.json ] || cp fichero-server/scripts/bench_baseline.json" in script, "the baseline is seeded once, never overwritten"
     (tmp_path / "harness.toml").write_text('[check]\nremote = ["air:~/ga"]\n')
     seen.clear()
     rc, out = nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").bench("c" * 40)
