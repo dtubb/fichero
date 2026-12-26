@@ -6021,7 +6021,8 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   fichero-builder/tests/test_train_queue.py (an unknown `[check]` key: one follow, one more start, then one
   alert). (#6589)
 - `local.speed.worker-starts-with-the-code-index-loaded` [OK] (#7171; built 2026-11-30) — `builder run` delivers the brief only once the code
-  index's server has answered, with the index's tools in the session's tool list; when it does not answer in 60 s the
+  index's server has answered, with the index's tools in the session's tool list; when it does not answer in 180 s (a
+  cold server under load took over 60 s; #8491) the session still starts, one `alert:` watch row says the index did not answer, and the
   brief goes out with its code-index rule replaced by one line saying to grep. The `reading` row counts the index calls
   made before the first commit. Today the tools are deferred or still connecting at the first turn: 4 index calls in
   51,057 tool calls since 2026-11-15. The session starts with `ENABLE_TOOL_SEARCH=false`, so the tools are not deferred. The

@@ -448,9 +448,9 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
         out(f"{name}: lane-done before the start")
         return "lane-done"
     stage_comments(brief, worktree)  # before the brief may be replaced by a copy in the worktree
-    if not attach and not procs.index_ready(root):  # no answer from the index server in 60 s: the brief says to grep
+    if not attach and not procs.index_ready(root):  # no answer from the index server in INDEX_WAIT_S: one alert, the brief says to grep (#8491)
         out(f"{name}: the code index did not answer, the brief tells it to grep")
-        journal.append("watch", task=name, what="code index did not answer before the start; the brief's index rule is replaced by a grep line")
+        journal.append("watch", task=name, what=f"alert: the code index did not answer in {codemap.INDEX_WAIT_S:g} s before the start; the session starts and its brief's index rule is replaced by a grep line")
         brief = without_index_rule(brief, worktree, name)
     first = with_done_line(brief, worktree, name, codemap.owner_binary(root))
     try:
