@@ -401,13 +401,24 @@ def adopt_run(db, claim: Any, stamp: dict) -> Any:
     return claim
 
 
+def _made_by_a_step(claim: Any) -> bool:
+    """A statement a find-statements step wrote before runs were recorded: its origin, never its text."""
+    from fichero_server.models.knowledge import ProvenanceKind
+
+    metadata = claim.metadata or {}
+    return (not metadata.get("run_id") and claim.created_by == "extractor"
+            and claim.provenance_kind == ProvenanceKind.workflow and bool(claim.svo_verb)
+            and not metadata.get("citation_entry"))
+
+
 def supersede_earlier_runs(db, *, document_id: str, page_label: str | None, step: str | None,
                            run_id: str | None) -> list[str]:
     """Mark the page's statements from earlier runs of `step` as superseded by `run_id`; returns their ids.
 
     Kept, never deleted, and left out of every read (`trash_visibility.visible_claims`). Only a statement
     nobody reviewed or touched is replaced: one a person confirmed, edited or rejected stays live. A
-    statement that records no run (written before runs were recorded) is left as it is.
+    statement that records no run (written before runs were recorded) is replaced when its origin says a step
+    made it (`_made_by_a_step`); a person's own row has no such origin.
     """
     from fichero_server.knowledge.trash_visibility import SUPERSEDED_BY_RUN_KEY
     from fichero_server.models.knowledge import ClaimCurationState, KnowledgeClaim
@@ -418,8 +429,8 @@ def supersede_earlier_runs(db, *, document_id: str, page_label: str | None, step
         claim for claim in db.query(KnowledgeClaim, source_document_id=document_id)
         if (claim.source_page_label or None) == (page_label or None)
         and claim.curation_state == ClaimCurationState.unreviewed
-        and (claim.metadata or {}).get("step") == step
-        and (claim.metadata or {}).get("run_id") not in (None, run_id)
+        and (((claim.metadata or {}).get("step") == step and (claim.metadata or {}).get("run_id") not in (None, run_id))
+             or _made_by_a_step(claim))
         and not (claim.metadata or {}).get(SUPERSEDED_BY_RUN_KEY)
     ]
     audited_ids = audited_row_ids(db, {claim.id for claim in earlier})
