@@ -11,7 +11,7 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import entity_taxonomy as tx
 from fichero_server.models.category_membership import Basis, CategoryMembership, Kind
-from fichero_server.models.knowledge import KnowledgeEntity
+from fichero_server.models.knowledge import ClassificationValue, KnowledgeEntity
 
 
 def _entity(db: Database, entity_id: str) -> KnowledgeEntity:
@@ -148,3 +148,90 @@ def decide_category(db: Database, category_key: str, entities: Iterable[Knowledg
         if proposals:
             decided.append(entity.id)
     return {"decided": decided, "audit_ids": audit_ids}
+
+
+class MergeParams(BaseModel):
+    source_key: str = Field(max_length=500)
+    target_key: str = Field(max_length=500)
+
+
+class _EntitySnap(BaseModel):
+    entity_id: str = Field(max_length=200)
+    kinds: list[str] = Field(max_length=16)
+    memberships: list[dict] = Field(max_length=1000)
+
+
+class _MergeSnapshot(BaseModel):
+    source: dict
+    children: list[dict] = Field(max_length=5000)
+    entities: list[_EntitySnap] = Field(max_length=100000)
+
+
+class MergeRestoreParams(BaseModel):
+    snapshot: _MergeSnapshot
+
+
+def _value_snap(value: ClassificationValue) -> dict:
+    return value.model_dump(mode="json")
+
+
+@action("classification.merge", MergeParams, domains=["entity", "classification"], undoable=True,
+        invert=lambda before, after, ctx: ("classification.merge_restore", {"snapshot": before}) if before else None)
+def _merge(db: Database, params: MergeParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Repoint a category's members and children into another, remove it; one undo puts every touched row back."""
+    if _is_model(ctx):
+        raise HTTPException(403, "a person merges a category; a model proposes into them and never merges one")
+    try:
+        source = tx.category_or_refuse(db, params.source_key)
+        target = tx.category_or_refuse(db, params.target_key)
+        if source.dimension != target.dimension:
+            raise tx.TaxonomyError("a category merges only into a category of the same tree")
+        if params.target_key in tx.under(db, params.source_key):
+            raise tx.TaxonomyError(f"{params.target_key!r} is beneath {params.source_key!r}; it cannot take its parent's members")
+    except tx.TaxonomyError as exc:
+        raise _refuse(exc) from exc
+    # ponytail: every entity is read to find the members; an index on memberships is the upgrade path past a few thousand.
+    touched = [e for e in db.query(KnowledgeEntity) if any(m.category_key == source.key for m in e.memberships)]
+    children = [v for v in db.query(ClassificationValue, dimension=source.dimension) if v.parent_key == source.key]
+    before = {"source": _value_snap(source), "children": [_value_snap(c) for c in children],
+              "entities": [_snap(e) for e in touched]}
+    for entity in touched:
+        held = {m.category_key for m in entity.memberships}
+        kept = []
+        for m in entity.memberships:
+            if m.category_key != source.key:
+                kept.append(m)
+            elif target.key not in held:
+                kept.append(m.model_copy(update={"category_key": target.key}))
+                held.add(target.key)
+        entity.memberships = kept
+        db.save(entity)
+    for child in children:
+        child.parent_key = target.key
+        db.save(child)
+    db.delete(source)
+    after = {"target": target.key, "entity_ids": [e.id for e in touched]}
+    return after, ChangeSpec(domains=["entity", "classification"], target_ids=[target.id],
+                             entity_ids=[e.id for e in touched], before=before, after=after,
+                             emit_type="classification.updated")
+
+
+@action("classification.merge_restore", MergeRestoreParams, domains=["entity", "classification"])
+def _merge_restore(db: Database, params: MergeRestoreParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    """Put a merged category, its children and every touched entity back exactly; reached by undo alone."""
+    if not ctx.is_undo:
+        raise HTTPException(403, "classification.merge_restore only puts back what a merge changed; it is reached by undo alone")
+    snap = params.snapshot
+    db.save(ClassificationValue(**snap.source))
+    for child in snap.children:
+        db.save(ClassificationValue(**child))
+    for entity_snap in snap.entities:
+        entity = _entity(db, entity_snap.entity_id)
+        entity.kinds = tx.check_kinds(entity_snap.kinds)
+        entity.memberships = [CategoryMembership.model_validate(m) for m in entity_snap.memberships]
+        db.save(entity)
+    restored = snap.source["id"]
+    return {"restored": restored}, ChangeSpec(domains=["entity", "classification"], target_ids=[restored],
+                                              entity_ids=[e.entity_id for e in snap.entities],
+                                              before=None, after={"restored": restored},
+                                              emit_type="classification.created")
