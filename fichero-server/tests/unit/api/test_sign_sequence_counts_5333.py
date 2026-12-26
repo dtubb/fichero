@@ -36,7 +36,7 @@ class TestCounts:
         by = {r["sign"]: r for r in rows}
         assert by["a"]["frequency"] == 3 and by["b"]["frequency"] == 3 and by["c"]["frequency"] == 1
         assert by["c"]["hapax"] is True and by["a"]["hapax"] is False
-        assert by["a"]["rank"] == 1 and by["c"]["rank"] == 3
+        assert by["a"]["rank"] == 1 and by["c"]["rank"] == 2  # dense: signs tied on frequency share a rank
         # Spaces separate nothing here: a sign is a non-space character; first/last are per line.
         assert (by["a"]["first"], by["a"]["last"]) == (2, 1)
         assert (by["c"]["first"], by["c"]["last"]) == (0, 1)
