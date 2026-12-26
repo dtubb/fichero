@@ -2053,13 +2053,8 @@ def _upsert_entity_matched(
     # almost always returns just our row. The cost is one extra
     # query per Stage 4 entity creation — negligible compared to the
     # LLM extraction cost upstream.
-    # A run with an index is the one writer of these rows (stage 1 already reads them from the index), so a sibling
-    # cannot exist and the query is skipped.
-    siblings = [] if run_index() is not None else db.query(
-        KnowledgeEntity,
-        canonical_name=canonical_name,
-        entity_type=entity_type,
-    )
+    # An indexed run is the one writer of these rows (stage 1 reads the index), so no sibling can exist: no query.
+    siblings = [] if run_index() is not None else db.query(KnowledgeEntity, canonical_name=canonical_name, entity_type=entity_type)
     if len(siblings) > 1:
         siblings.sort(key=lambda e: e.created_at)
         survivor = siblings[0]
