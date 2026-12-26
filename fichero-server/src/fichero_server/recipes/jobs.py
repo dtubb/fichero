@@ -15,6 +15,7 @@ a job is what a recipe asks for.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from fichero_server.recipes.topics import Topic, get_topic
 
@@ -69,17 +70,28 @@ def register_job(job: Job) -> Job:
         raise ValueError(f"job {job.id!r} is already registered")
     if job.needs_a_model is None:
         raise ValueError(f"job {job.id!r} does not say whether it needs a model: declare needs_a_model=True or False")
-    if job.topic is None or job.topic.kind != "job":
-        raise ValueError(f"job {job.id!r} has no entry in the topic registry: setup and the manual show it")
     _JOBS[job.id] = job
+    _topics_checked.cache_clear()
     return job
 
 
+@lru_cache(maxsize=1)
+def _topics_checked() -> bool:
+    """Every job has a "job" topic. Read at the first look at the registry, not at import, so the app
+    import does not parse topics.yaml (and load PyYAML) just to register the jobs."""
+    for job in _JOBS.values():
+        if job.topic is None or job.topic.kind != "job":
+            raise ValueError(f"job {job.id!r} has no entry in the topic registry: setup and the manual show it")
+    return True
+
+
 def get_job(job_id: str) -> Job | None:
+    _topics_checked()
     return _JOBS.get(job_id)
 
 
 def all_jobs() -> list[Job]:
+    _topics_checked()
     return list(_JOBS.values())
 
 

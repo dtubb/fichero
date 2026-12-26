@@ -12,7 +12,6 @@ Consortium's published table, shipped with the engine).
 """
 from __future__ import annotations
 
-import gzip
 from functools import lru_cache
 from pathlib import Path
 
@@ -46,6 +45,8 @@ def _autonyms() -> dict[str, str]:
 @lru_cache(maxsize=1)
 def _glottolog() -> dict[str, tuple[str, str, str, str]]:
     """glottocode -> (ISO 639-3 or "", "language" | "dialect", name, a dialect's language glottocode)."""
+    import gzip
+
     rows = {}
     with gzip.open(GLOTTOLOG_FILE, "rt", encoding="utf-8") as f:
         for line in f:
