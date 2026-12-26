@@ -396,7 +396,8 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   in no region go through the same cut. Tests: the three layouts measured on the corpus as boxes
   (`fichero-server/tests/unit/media/test_layout_order.py::test_lines_level_across_the_gutter_are_read_one_column_then_the_other`,
   `fichero-server/tests/unit/media/test_layout_order.py::test_blocks_broken_at_the_same_height_are_read_a_whole_column_at_a_time`,
-  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first`),
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_columns_broken_at_the_same_height_take_the_right_column_whole_first`,
+  `fichero-server/tests/unit/media/test_layout_order.py::test_right_to_left_lines_level_across_the_gutter_are_read_the_right_column_then_the_left`),
   a payload of lines in no region
   (`fichero-server/tests/unit/media/test_layout_order.py::test_a_payload_of_lines_in_no_region_comes_out_column_by_column`)
   and a page number beside one column that stays where it sits
