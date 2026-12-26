@@ -34,7 +34,7 @@ from fichero_server.models.knowledge import (
 )
 from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
-from fichero_server.models.statement_translation import merge_translations, stamp_corrections
+from fichero_server.models.statement_translation import merge_translations, stamp_request
 from fichero_server.models import ClaimListResponse, Document
 
 router = APIRouter(prefix="/claims", tags=["claims"])
@@ -1319,10 +1319,7 @@ def _action_create_claim(
             "provenance_kind": ProvenanceKind.agent if ctx.via_mcp else ProvenanceKind.human,
         }
     )
-    params = params.model_copy(
-        update={"translations": stamp_corrections(params.translations, ctx.actor, agent=ctx.via_mcp)}
-    )
-    claim = create_claim_impl(db, params)
+    claim = create_claim_impl(db, stamp_request(params, ctx.actor, agent=ctx.via_mcp))
     entity_ids = list(claim.entity_ids or [])
     spec = ChangeSpec(
         domains=["claim"],
@@ -1346,12 +1343,7 @@ def _action_create_claim(
 def _action_patch_claim(
     db: Database, params: ClaimPatchActionParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    patch = params.patch
-    if "translations" in patch.model_fields_set and patch.translations is not None:
-        patch = patch.model_copy(
-            update={"translations": stamp_corrections(patch.translations, ctx.actor, agent=ctx.via_mcp)}
-        )
-    claim, before = patch_claim_impl(db, params.claim_id, patch, actor=ctx.actor)
+    claim, before = patch_claim_impl(db, params.claim_id, stamp_request(params.patch, ctx.actor, agent=ctx.via_mcp), actor=ctx.actor)
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=[claim.id],

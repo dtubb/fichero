@@ -105,3 +105,10 @@ def stamp_corrections(
         else entry.model_copy(update={"corrected_by": None, "corrected_at": None})
         for entry in entries
     ]
+
+
+def stamp_request(request, actor: str, *, agent: bool):
+    """`request` (a claim create or patch) with the translations it sent stamped by `stamp_corrections`."""
+    if "translations" not in request.model_fields_set:
+        return request
+    return request.model_copy(update={"translations": stamp_corrections(request.translations, actor, agent=agent)})
