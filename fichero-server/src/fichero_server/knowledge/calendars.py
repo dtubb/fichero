@@ -25,6 +25,8 @@ from convertdate import (
     persian,
 )
 
+from fichero_server.core.failure_text import MissingInWords
+
 Parts = tuple[int, int, int]
 
 
@@ -68,7 +70,7 @@ def get_calendar(name: str) -> Calendar:
     try:
         return CALENDARS[name]
     except KeyError:
-        raise KeyError(f"unknown calendar {name!r}; known: {sorted(CALENDARS)}") from None
+        raise MissingInWords(f"unknown calendar {name!r}; known: {sorted(CALENDARS)}") from None
 
 
 def to_jdn(calendar: str, year: int, month: int, day: int) -> int:
