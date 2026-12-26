@@ -56,3 +56,10 @@ def legacy_values(conn) -> dict[str, dict[str, dict[str, str]]]:
         if not all(is_ref(v) for v in (*env.values(), *headers.values())):
             found[sid] = {"env": env, "headers": headers}
     return found
+
+
+def legacy_values_locked(app_db) -> dict[str, dict[str, dict[str, str]]]:
+    """`legacy_values` on the app database's one shared connection, read under its lock (#8569): a read outside it can
+    pick up another request's result set."""
+    with app_db._lock:
+        return legacy_values(app_db.conn)

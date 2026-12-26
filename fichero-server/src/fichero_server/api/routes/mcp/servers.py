@@ -355,7 +355,9 @@ async def reload_mcp_tools_in_workflow_registry(
 async def take_migrated_mcp_secrets(_owner: None = Depends(_require_owner_or_bootstrap)):
     """The values of rows saved before #8070, for the app to keep in the Keychain. Read-only: a row keeps its values
     until the app supplies them (`PUT .../secrets`), which is what moves them out (#8070)."""
-    return MCPMigratedSecretsResponse(servers=get_app_db().legacy_mcp_secrets())
+    from fichero_server.security import mcp_secrets
+
+    return MCPMigratedSecretsResponse(servers=mcp_secrets.legacy_values_locked(get_app_db()))
 
 
 @router.put("/mcp-servers/{server_id}/secrets", response_model=MCPServerResponse)
@@ -370,7 +372,7 @@ async def supply_mcp_server_secrets(
     app_db = get_app_db()
     if not app_db.get_mcp_server(server_id):
         raise HTTPException(status_code=404, detail=f"Server not found: {server_id}")
-    legacy = server_id in app_db.legacy_mcp_secrets()
+    legacy = server_id in mcp_secrets.legacy_values_locked(app_db)
     mcp_secrets.supply(server_id, request.env, request.headers)
     server = app_db.get_mcp_server(server_id)
     if legacy:  # the app now holds the values: the row keeps references, a note names it, the file is checkpointed
