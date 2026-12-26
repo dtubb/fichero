@@ -243,6 +243,40 @@ extension KnowledgeGraphInspectorSection {
         }
     }
 
+    /// Shows the preview counts, then asks the person to confirm. Nothing is cleared here.
+    func requestClearGraph(folderId: String?) async {
+        claimActionMessage = nil
+        do {
+            let counts = try await claimStore.clearPreview(folderId: folderId)
+            let target = folderId == nil ? "the whole library" : "this folder and its subfolders"
+            pendingGraphClear = PendingGraphClear(
+                folderId: folderId,
+                title: "Clear the knowledge graph of \(target)?",
+                message: "This removes \(counts.claims) claim\(counts.claims == 1 ? "" : "s") and \(counts.entities) "
+                    + "entit\(counts.entities == 1 ? "y" : "ies"). Rows you confirmed stay. Undo restores them."
+            )
+        } catch {
+            claimActionMessage = "Couldn't count the graph to clear: \(error.localizedDescription)"
+        }
+    }
+
+    func applyClearGraph(folderId: String?) async {
+        isClearingGraph = true
+        claimActionMessage = nil
+        defer {
+            isClearingGraph = false
+            pendingGraphClear = nil
+        }
+        do {
+            try await claimStore.clearGraph(folderId: folderId)
+            claimSelection = []
+            claimSelectionAnchor = nil
+            claimActionMessage = "Cleared the knowledge graph. Undo restores it."
+        } catch {
+            claimActionMessage = "Couldn't clear the graph: \(error.localizedDescription)"
+        }
+    }
+
     // Promoted `private` → internal: invoked from the prune alert in `body`.
     func applyPruneTrivialClaims(
         scope: KGCurationService.PruneTrivialScope
