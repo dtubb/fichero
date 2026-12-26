@@ -619,7 +619,11 @@ The translation record, one per statement (or name form) and target:
   routes with every field of the record; a second write for the same target replaces the entry
   and keeps the old one in the audit. Built: `StatementTranslation` on `KnowledgeClaim` and
   `EntityName`; the claim create route takes the list, the patch route replaces each sent entry
-  by target and keeps the others, and a write naming one target twice is refused (422). Not
+  by target and keeps the others, and a write naming one target twice is refused (422). The routes also refuse
+  (422) a write that sends more than 64 translations or a patch that would leave the claim with
+  more than 64, a `target` that is neither `translation:<BCP 47>` nor a lower-case level name,
+  a text field over 10,000 characters or a name field over 256, and `translations: null` on a
+  patch. Not
   built: the English display fields are not migrated into it (section G's row), and no Swift
   test shows that no app store holds a translation. *Test:*
   `fichero-server/tests/unit/kg/test_statement_translation_record.py`.
