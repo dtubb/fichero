@@ -24,6 +24,12 @@
 > **Reviewed 2026-12-09** (owner's direction on predictions and kinds): placed in tier 6 of the retired build order after
 > `ontological-layer`; the section "One life, hybrids, maps and suggestions" was added; no behaviour changed.
 >
+> **Revised 2026-12-26** (step spec-entities-gaps-3, DRAFT, not yet ruled by the owner): the transactions section adds the
+> property acts of the period (lease, lien, dowry, exchange, auction sale, entail, partition) and maps each transaction
+> kind to the relation kinds of `kg.review.relation-kinds-and-typed-amounts` (#8366); the chain section states which
+> disagreements fork a holder and which do not. Two behaviours are added (`things.transaction.property-acts-are-seeded`,
+> `things.transaction.relation-kinds-are-the-registry`), both [GAP] and untested. No behaviour is built; no tag changed to [OK].
+>
 > **Umbrella (2026-12-15, #7819):** this spec is a child of `kg/entities-things-and-places.md`, which gives the one picture of entities,
 > things and places, the Alpha build order across the child specs and the data model as RDF. This file keeps its
 > lines, ids, tests and steps; the umbrella points here and restates none of them.
@@ -132,20 +138,39 @@ value within a stated band. A thing that is a part of another (the paten of a ch
 ### Transactions
 
 A transaction is an event of a project-owned kind with roles (`kg.card.transaction-is-an-event-with-roles`). This spec
-seeds the kinds that change a thing's owner, keeper or place, each mapped to one CIDOC-CRM change:
+seeds the kinds that change a thing's owner, keeper or place, each mapped to one CIDOC-CRM change. The last column names
+the relation kinds of the registry of `kg.review.relation-kinds-and-typed-amounts` (#8366, section M of
+`kg/kg-entities-and-statements.md`) that a transaction of that kind writes. This spec adds no relation kind of its own.
 
-| Kind | Changes | Roles |
-|---|---|---|
-| bought / sold (one event, two sides) | owner | the thing, from, to, the price, an agent |
-| given, donated | owner | the thing, from, to |
-| inherited, bequeathed | owner | the thing, the dead, the heir, the will |
-| pawned, lent, deposited, returned | keeper | the thing, from, to, the term |
-| confiscated, stolen, lost, found | owner or keeper | the thing, from, to if named |
-| moved | place | the thing, from place, to place, who carried it |
-| valued, inventoried | none (an attestation) | the thing, the holder, the valuer, the amount |
+| Kind | Changes | Roles | Relation kinds (#8366) |
+|---|---|---|---|
+| bought / sold (one event, two sides) | owner | the thing, from, to, the price, an agent | sold to, bought by, price of |
+| given, donated | owner | the thing, from, to | owned by (from the date) |
+| inherited, bequeathed | owner | the thing, the dead, the heir, the will | owned by (from the date) |
+| pawned, lent, deposited, returned | keeper | the thing, from, to, the term | none in the registry yet: proposed `holds in custody of` |
+| confiscated, stolen, lost, found | owner or keeper | the thing, from, to if named | owned by |
+| moved | place | the thing, from place, to place, who carried it | located in |
+| valued, inventoried | none (an attestation) | the thing, the holder, the valuer, the amount | price of |
+
+The property acts of the period are seeded the same way. Each is one event with roles, proposed by a model pass from
+the reading and accepted by a person:
+
+| Kind | Changes | Roles | Relation kinds (#8366) |
+|---|---|---|---|
+| leased (arrendamiento, arriendo) | keeper, for the term | the thing, lessor, lessee, the term, the rent | leased to, price of |
+| mortgaged, pledged as security (hipoteca, censo) | none (a lien: an encumbrance, not a holder) | the thing, debtor, creditor, the sum, the term | none: a lien is a statement on the thing |
+| dowered (dote) | owner | the thing, the giver, the recipient, the marriage | owned by (from the date) |
+| exchanged (permuta) | owner, both ways in one event | the thing given, the thing received, each party | sold to, bought by (one per side) |
+| sold at auction, adjudicated (remate, adjudicación) | owner | the thing, the buyer, the court or auctioneer, the price, the auction | sold to, bought by, price of |
+| entailed (vinculación, mayorazgo) | none (a restriction on the holder's right, not a holder) | the thing, the founder, the entail's heirs, the instrument | owned by |
+| divided among heirs (partición) | owner, per share | the thing, the estate, each heir, the share | owned by (from the date) |
 
 Each role rests on the source's words; a role the source does not name stays empty and is shown as not stated.
-The project may add kinds; the seeded ones may be renamed, never silently removed.
+The project may add kinds; the seeded ones may be renamed, never silently removed. A lien and an entail change no
+holder, so they are never a link of the chain; they are statements on the thing, shown in its page's sections.
+A relation kind the registry does not hold is refused, never written as a free verb
+(`things.transaction.relation-kinds-are-the-registry`). The keeper kind `holds in custody of` is not in the registry
+of #8366 and is a proposed addition to it, for the owner to accept or refuse.
 
 ### The provenance chain
 
@@ -153,9 +178,11 @@ The chain is computed, not written. From the accepted (or attested) transactions
 engine returns one link per holder: who, from when to when as the sources bound it, and the event that starts and ends
 the holding, each with its source. Between two links the chain says whether the passage is recorded (an event names
 both sides) or a gap (the next holder is attested with no event from the last). An inventory or valuation that names a
-holder confirms the holding without making a link. Two sources that disagree (two buyers, two dates) both stay in the
-chain as a fork, side by side. Owner, keeper and place are three strands; the default view shows ownership and the
-other two on request.
+holder confirms the holding without making a link. Two sources that disagree on who held the thing (two buyers, two heirs,
+two dates of one sale) both stay in the chain as a fork, side by side. A disagreement on a price, a term or a rent is a
+field of two events and is not a fork of the holder. A lease passes the keeper strand only, a lien and an entail pass no
+strand, and a partition gives each heir a share of the owner strand; each of these is a link only if an event names
+its holder. Owner, keeper and place are three strands; the default view shows ownership and the other two on request.
 
 ### Shared with people-and-lives
 
@@ -213,6 +240,17 @@ other two on request.
   the source's words for it; a role the source does not give is empty and returned as `not_stated`, never filled from
   another event; an amount is the typed value of `kg.card.transaction-is-an-event-with-roles`. *Test (to write):*
   test_transaction_roles_rest_on_words.py.
+- `things.transaction.property-acts-are-seeded` — **[GAP]** (#5546 → #7382) the property acts of the period (leased,
+  mortgaged or pledged, dowered, exchanged, sold at auction or adjudicated, entailed, divided among heirs) are seeded
+  as event kinds beside the table's, each marked with its change (owner, keeper, place, a lien or a restriction that
+  changes no holder) and its roles; a model pass proposes an act from the reading and a person accepts it, and no
+  model writes one. *Test (to write):* test_property_act_kinds_seeded.py (a lease changes the keeper and no owner; a
+  mortgage changes no holder and yields no chain link; an auction sale yields the buyer role and the price).
+- `things.transaction.relation-kinds-are-the-registry` — **[GAP]** (#8366 → #7382) each transaction kind writes only
+  the relation kinds of the registry of `kg.review.relation-kinds-and-typed-amounts` (#8366), with typed ends and the
+  event's span; an amount is that registry's typed value, never prose in an object phrase; a kind the registry does not
+  hold is refused. *Test (to write):* test_transaction_relation_kinds.py (a sale of a thing for 3501 pesos writes "sold
+  to" and "bought by" with typed ends and the amount typed; a pawn with an unregistered custody kind is refused).
 
 ### C. The provenance chain
 
@@ -259,8 +297,9 @@ Step 2.1 are the first three of an open list (`etp.life.strands-are-a-seeded-ope
 
 
 #### Step 1.2 — Transaction kinds seeded, with roles resting on the source's words (#7382)
-- Behaviours: `things.transaction.kinds-are-seeded`, `things.transaction.roles-rest-on-words`
-- Tests: test_transaction_kinds_seeded.py, test_transaction_roles_rest_on_words.py
+- Behaviours: `things.transaction.kinds-are-seeded`, `things.transaction.roles-rest-on-words`, `things.transaction.property-acts-are-seeded`, `things.transaction.relation-kinds-are-the-registry`
+- Tests: test_transaction_kinds_seeded.py, test_transaction_roles_rest_on_words.py, test_property_act_kinds_seeded.py, test_transaction_relation_kinds.py
+- Waits for: `kg.review.relation-kinds-and-typed-amounts` (#8366) for the registry the last two behaviours write into
 - Size: M
 
 
@@ -293,9 +332,11 @@ that reads back unchanged.
    archive tells it (filed, copied, scanned). Options: (a) keep it apart, as the record of the source; (b) show it in
    the same chain view, as the chain of the document taken as a thing, its steps marked as the archive's record;
    (c) convert it into statements whose source is the catalogue record. (a) changes nothing; (c) is one model.
-2. **The seeded transaction kinds.** Is the table above the right starting list for the projects you see (colonial
+2. **The seeded transaction kinds.** Are the two tables above the right starting list for the projects you see (colonial
    notarial records, church inventories, estate papers), and should valuation count as a transaction or only as an
-   attestation of a holder?
+   attestation of a holder? The property-act rows are a proposal from the 2026-12-26 revision; the owner accepts, renames
+   or drops each. Also for the owner: add `holds in custody of` to the registry of `kg.review.relation-kinds-and-typed-amounts`
+   (#8366), which the pawn, loan and deposit rows need.
 3. **Three strands or one.** Show owner, keeper and place as three strands (closer to CIDOC-CRM, more to read), or one
    chain with the kind of change on each link?
 4. **Answered** (the owner's ruling of 2026-11-30, quoted at `kg/kg-entities-and-statements.md` `kg.card.enslavement-is-an-event-the-source-asserts`, with `kg.card.person-is-never-under-thing`): no transaction kind takes a person in the thing role; such acts are section L's events. **A thing that is also a person's property in law.** A person held in slavery is never a thing
