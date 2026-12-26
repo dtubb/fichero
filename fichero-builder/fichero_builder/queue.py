@@ -1692,8 +1692,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
             brief.write_text(PART2_BRIEF.format(step=s["step"], part2=s["part2"], commits=part2_commits or "(none listed)"))
-            lane["steps"].insert(lane["cursor"], {"step": f"{s['step']}-part2", "brief": str(brief), "issues": [], "waits": [], "state": "queued",
-                                                  "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+            lane["steps"].insert(lane["cursor"], {"step": f"{s['step']}-part2", "brief": str(brief), "issues": [], "waits": [], "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
             journal.append("queue", lane=lane["id"], step=f"{s['step']}-part2", state="queued", detail=f"the rest of {s['step']}, on the pushed branch {s['part2']}")
         if left_parts:
             name = f"{s['step']}-left"
@@ -1702,10 +1701,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             brief = Path(s["brief"]).with_name(f"{slug(lane['id'])}-{slug(name)}.txt")
             have = parts_of(Path(s["brief"]).read_text())
             brief.write_text("\n\n".join(have[p][1] for p in sorted(left_parts)) + "\n")  # the owner's own part text only: the worker's reasons are never in a brief the inliner reads
-            lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": sorted({n for p in left_parts for n in have[p][0]}), "waits": [],
-                                                  "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            journal.append("queue", lane=lane["id"], step=name, state="queued",
-                           detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
+            lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": sorted({n for p in left_parts for n in have[p][0]}), "waits": [], "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+            journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
         if not off_cursor:
             end_session(lane, s, handles, procs)
             moved_on(lane, s["step"])
