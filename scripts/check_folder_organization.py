@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Folder-organization guardrail — flag Swift dumping-ground directories.
 
-Rule (#1940/#1944): directories under `fichero/fichero` should not collect a
+Rule (#1940/#1944): directories under `fichero/fichero` and the FicheroCore package
+(`fichero/fichero-core/Sources` and `Tests`, rules 1 and 5 only, #8260) should not collect a
 large number of unrelated Swift files directly in one folder. Put files in a
 feature-specific subfolder when a directory becomes a catch-all.
 
@@ -115,6 +116,20 @@ KNOWN_SHARED_STATE: dict[str, str] = {
 }
 
 
+CORE_SOURCES = "fichero-core/Sources/FicheroCore"
+CORE_TESTS = "fichero-core/Tests/FicheroCoreTests"
+
+
+def folder(rel: str) -> Path:
+    """An app folder is relative to `fichero/fichero`; a package folder (`fichero-core/...`) to `fichero`."""
+    return SWIFT_ROOT.parent / rel if rel.startswith("fichero-core/") else SWIFT_ROOT / rel
+
+
+def _core_dirs(rel: str) -> list[Path]:
+    root = folder(rel)
+    return sorted([root, *(p for p in scan_rglob(root, "*") if p.is_dir())]) if root.is_dir() else []
+
+
 def direct_swift_files(directory: Path) -> list[Path]:
     return sorted(p for p in directory.iterdir() if p.is_file() and p.suffix == ".swift")
 
@@ -140,6 +155,11 @@ def scan() -> dict[str, list[str]]:
                 reasons.append(f"a folder named for a layer ({directory.name}): name it for the feature")
         if reasons:
             found[rel] = reasons
+    for directory in _core_dirs(CORE_SOURCES) + _core_dirs(CORE_TESTS):  # the package keeps the file cap (#8260)
+        count = len(direct_swift_files(directory))
+        if count > MAX_DIRECT_SWIFT_FILES:
+            found[directory.relative_to(SWIFT_ROOT.parent).as_posix()] = [
+                f"{count} Swift files directly in one directory (limit: {MAX_DIRECT_SWIFT_FILES})"]
     return found
 
 
@@ -156,6 +176,11 @@ def scan_test_mirror() -> dict[str, int]:
             continue
         if not (SWIFT_ROOT.joinpath(*parts[1:])).is_dir():
             found["/".join(parts)] = len(direct_swift_files(directory))
+    tests, sources = folder(CORE_TESTS), folder(CORE_SOURCES)
+    for directory in _core_dirs(CORE_TESTS):  # the package's test folders mirror its source folders (#8260)
+        rel = directory.relative_to(tests)
+        if rel.parts and direct_swift_files(directory) and not (sources / rel).is_dir():
+            found[f"{CORE_TESTS}/{rel.as_posix()}"] = len(direct_swift_files(directory))
     return found
 
 
@@ -195,7 +220,7 @@ def scan_shared_state() -> dict[str, str]:
 
 def print_list(found: dict[str, list[str]]) -> None:
     print(f"Folder-organization offenders ({len(found)} directories):\n")
-    for rel, reasons in sorted(found.items(), key=lambda item: (-len(direct_swift_files(SWIFT_ROOT / item[0])), item[0])):
+    for rel, reasons in sorted(found.items(), key=lambda item: (-len(direct_swift_files(folder(item[0]))), item[0])):
         tag = "known" if rel in KNOWN_VIOLATIONS else "NEW"
         print(f"  [{tag}] {rel}")
         for reason in reasons:
@@ -206,7 +231,7 @@ def print_list(found: dict[str, list[str]]) -> None:
 
 
 def file_count(rel: str) -> int:
-    return len(direct_swift_files(SWIFT_ROOT / rel))
+    return len(direct_swift_files(folder(rel)))
 
 
 def over_baseline(found: dict[str, list[str]]) -> dict[str, str]:
@@ -358,7 +383,10 @@ def main() -> int:
         failed = True
         print(f"\n  ✗ {len(new_orphans)} test folder(s) with no app folder to mirror:")
         for rel in new_orphans:
-            print(f"      Tests/Unit/{rel}  →  fichero/fichero/{rel.split('/', 1)[1]}/ (the test folder mirrors an app folder)")
+            if rel.startswith(CORE_TESTS):
+                print(f"      fichero/{rel}  →  fichero/{CORE_SOURCES}{rel[len(CORE_TESTS):]}/ (the test folder mirrors a package folder)")
+            else:
+                print(f"      Tests/Unit/{rel}  →  fichero/fichero/{rel.split('/', 1)[1]}/ (the test folder mirrors an app folder)")
     if new_shared:
         failed = True
         print(f"\n  ✗ {len(new_shared)} view-local state type(s) read by a second feature:")
@@ -400,5 +428,5 @@ def _require_scan_roots_4382(*roots):
 
 
 if __name__ == "__main__":
-    _require_scan_roots_4382(SWIFT_ROOT)
+    _require_scan_roots_4382(SWIFT_ROOT, folder(CORE_SOURCES), folder(CORE_TESTS))
     raise SystemExit(main())
