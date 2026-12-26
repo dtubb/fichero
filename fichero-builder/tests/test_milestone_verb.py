@@ -502,3 +502,13 @@ def test_the_jail_passes_a_worker_no_github_token(tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "t0ken")
     argv = Jail(user="u", workroot=str(tmp_path), sudo="sudo").argv(["true"], env={"PATH": "/usr/bin"})
     assert not any("TOKEN" in a or "t0ken" in a for a in argv), argv
+
+
+def test_the_context_names_the_step_its_title_its_behaviour_ids_and_its_blockers(tmp_path):
+    """plan.read.brief-stamps-the-link (#8622): the brief's context line for the step carries its title, the behaviour ids it owes
+    and the steps it depends on, read from the spec's Build order."""
+    (tmp_path / "s.md").write_text("# S\n> **Status: APPROVED**\n> Milestone: m one\n\n## Build order\n\n### Stage 2 — two\n\n"
+                                   "#### Step 2.1 — The first\n- Behaviours: `a.b.c`, `a.b.d`\n\n"
+                                   "#### Step 2.2 — The second\n- Behaviours: `a.b.e`\n- Depends on: 2.1\n")
+    out = milestone.context_lines(tmp_path / "s.md", "2.2", str(tmp_path), {"clusters": []}, [])
+    assert "Step 2.2 — The second: it owes a.b.e; after step 2.1" in out, out

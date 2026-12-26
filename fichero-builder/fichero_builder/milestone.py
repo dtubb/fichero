@@ -247,12 +247,27 @@ def _place(spec_path, repo: str) -> str:
             f"the issue order in the GitHub Project ({PROJECT})")
 
 
+def _step_stamp(spec_path, step: str, repo: str) -> str:
+    """plan.read.brief-stamps-the-link (#8622): `Step N.M — title: it owes <ids>; after step X`, from the spec's Build order (build_order,
+    the one parser); '' when the spec has no such step."""
+    try:
+        s = next((s for s in build_order(spec_path, root=repo) if s["number"] == step.split(".p")[0]), None)
+    except (OSError, ValueError):
+        return ""
+    if s is None:
+        return ""
+    ids = ", ".join(s["behaviours"]) or "no behaviour id"
+    return f"Step {s['number']} — {s['title']}: it owes {ids}" + (f"; after step {', '.join(s['depends_on'])}" if s["depends_on"] else "")
+
+
 def context_lines(spec_path, step: str, repo: str, planned: dict, numbers: list[int], queued=()) -> list[str]:
     """What a worker reads itself, as paths with one line each, never pasted text (local.builder.milestone-brief-names-context-by-path):
     the milestone spec and the step's Build order entry, the milestone's place in the one plan, the architecture rules, the commits already landed
     for the milestone's issues (at most LANDED_MAX) and the sibling steps queued, in a train or planned in this batch."""
     rel = _spec_rel(spec_path, repo)
     out = [f"{rel}: the milestone spec; its Build order, Step {step}, is yours, read it whole"]
+    if stamp := _step_stamp(spec_path, step, repo):
+        out.append(stamp)
     place = _place(spec_path, repo)
     if place:
         out.append(place)
