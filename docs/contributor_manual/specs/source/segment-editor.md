@@ -993,6 +993,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   (`testPreviewTheSegmentsListAndTheReaderNameTheSamePassOnAPageWithTwoPasses`,
   `testAPassChangeEventMovesThatPagesSegmentsListToTheNewWorkingPassInPlace`). PARTIAL until seen on
   screen: a Detect Segments run finishing on an open page.
+  Fixtures re-recorded 2026-12-26 from the engine's answer (#7410); this suite reads them unchanged apart from the statements row, which carries no confidence.
 - `source.editor.library-lists-segments` — **[PARTIAL]** (#4941) the Library can list segments as rows, so
   project-wide questions about segments are ordinary Library searches.
   **Genuinely absent on BOTH sides, and the engine side blocks the app side** (read on disk
