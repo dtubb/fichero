@@ -6,10 +6,10 @@ from pathlib import Path
 from fichero_builder import journal
 
 
-def _append(step: dict, text: str, p: str) -> None:
+def _append(step: dict, text: str, head: str) -> None:
     for f in filter(None, (step["brief"], step.get("resume_brief"))):  # #7166: a restarted session reads only its brief; the brief first, so the retry brief stays the newer file
         with Path(f).open("a", encoding="utf-8") as fh:
-            fh.write(f"\n\nTold to the running session ({p}):\n{text.rstrip(chr(10))}\n")
+            fh.write(f"\n\n{head}:\n{text.rstrip(chr(10))}\n")
 
 
 def tell(a) -> int:
@@ -34,7 +34,7 @@ def tell(a) -> int:
                 print(f"REFUSED: {why} {want!r} in lane {a.lane}")
                 journal.append("queue", lane=a.lane, step=want, state="tell-refused", detail=why)
                 return 1
-            _append(lane["steps"][idx], text, "queued for this step")
+            _append(lane["steps"][idx], text, "Queued for this step")
             journal.append("queue", lane=a.lane, step=want, state="tell-queued", detail=text[:300])
             return 0
         if not lane.get("feed"):
@@ -47,7 +47,7 @@ def tell(a) -> int:
         p.write_text(text.rstrip("\n") + "\n")
         p.chmod(0o644)
         if cur:
-            _append(cur, text, p.name)
+            _append(cur, text, f"Told to the running session ({p.name})")
         queue.save(lanes)
     journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
     return 0

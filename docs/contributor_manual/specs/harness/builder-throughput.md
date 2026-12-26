@@ -344,7 +344,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   today, and its lane goes on. `builder status` prints the count of steps parked by the cap in the last 24 h, and the
   report of `local.throughput.before-after-report` prints, for each guard and each review lens, the reds that reached
   a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
-  classes. Test: owed, in `fichero-builder/tests/test_loop.py` (#8484 added a tell test there) (round 3 is not sent with the key at 2; the lane's
+  classes. Test: owed, in `fichero-builder/tests/test_loop.py` (round 3 is not sent with the key at 2; the lane's
   next step starts in the same tick). Still owed: #8564 added only an intake test to that file, and it also holds
   `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count. #8562 added a SIGTERM test to the
   same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
