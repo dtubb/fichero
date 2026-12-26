@@ -3,6 +3,7 @@ reviews and lands that step, then sends the next brief into the SAME session; fi
 only when the worker is gone. The processes are fakes; the transitions and rows are real."""
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -42,6 +43,12 @@ class Fake:
 
     def landed(self, lane, head, push):
         self.landed_calls.append((head, push))
+        if self.landed_rc == 0:  # a real landing moves origin/integration to the snapshot it landed: the loop sees the land (no re-take)
+            s = lane["steps"][lane["cursor"]] if lane.get("steps") and lane["cursor"] < len(lane["steps"]) else {}
+            tree = s.get("land_tree", "")
+            sha = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() if tree else ""
+            if sha:
+                subprocess.run(["git", "-C", lane["worktree"], "update-ref", "refs/remotes/origin/integration", sha], capture_output=True)
         return self.landed_rc, "landed" if self.landed_rc == 0 else "REFUSED (verdict): no READY"
 
     def stop(self, lane):

@@ -158,7 +158,7 @@ def test_after_the_first_piece_lands_the_rest_is_handed_in_again_at_the_original
     queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
     assert queue.done("lane-x") == ""
     fake = Fake()
-    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None, once=True)
     assert len(fake.landed_calls) == 1, fake.landed_calls
     rest = next(x for x in steps_of("lane-x") if x["step"] == "batch-2")
     assert rest["why"] == f"DONE {heads[-1]} (external)", rest
