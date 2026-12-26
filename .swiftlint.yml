@@ -2,6 +2,7 @@
 # nested configs, so every rule lives here.
 included:
   - fichero/fichero
+  - fichero/fichero-core/Sources
 
 excluded:
   - fichero/fichero/Services/*Generated.swift

@@ -58,6 +58,7 @@ REQUIRES_MACOS = "swiftlint"  # the hosted Linux Guards job skips this guard by 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_BASELINE = ROOT / "scripts" / "swiftlint_warning_baseline.json"
 SWIFT_DIR = "fichero/fichero"
+SWIFT_DIRS = (SWIFT_DIR, "fichero/fichero-core/Sources")  # the app and the FicheroCore package, both in the config's `included` (#8260)
 SWIFT_SRC = ROOT / SWIFT_DIR
 CONFIGS = (".swiftlint.yml",)
 DISABLE = "swiftlint:disable"
@@ -214,9 +215,9 @@ def _git(*args: str) -> str:
 
 
 def _changed_swift(merge_base: str) -> tuple[list[str], list[str]]:
-    """(files to lint at the merge-base, files to lint at HEAD), the item's app Swift files."""
+    """(files to lint at the merge-base, files to lint at HEAD), the item's app and package Swift files."""
     fields = _git(
-        "diff", "--no-renames", "--name-status", "-z", merge_base, "HEAD", "--", f"{SWIFT_DIR}/*.swift"
+        "diff", "--no-renames", "--name-status", "-z", merge_base, "HEAD", "--", *(f"{d}/*.swift" for d in SWIFT_DIRS)
     ).split("\0")[:-1]
     before, after = [], []
     for status, name in zip(fields[::2], fields[1::2]):
@@ -249,7 +250,7 @@ def _count_by_rule(rev: str, files: list[str], configs_rev: str) -> Counter:
             _extract(rev, files, tree)
             # Linted with no cache and the one root config, so its excludes keep their paths.
             result = subprocess.run(
-                [swiftlint, "lint", "--quiet", "--no-cache", "--reporter", "json", SWIFT_DIR],
+                [swiftlint, "lint", "--quiet", "--no-cache", "--reporter", "json", *(d for d in SWIFT_DIRS if (Path(tree) / d).is_dir())],
                 cwd=tree, capture_output=True, text=True, timeout=300,
             )
         except (OSError, subprocess.SubprocessError) as exc:
