@@ -7,7 +7,8 @@ Each offer names the ways to train (fine-tune or distil), and for each the place
 audited action that starts it: only trainers and places the engine already has. A way with no trainer here is
 listed as not available yet, never offered as if it ran. Whether the project has enough corrected material is
 the bake-off's one count (`bakeoff.ground_truth`, `bakeoff.readiness`) at the train step's line threshold, so the
-offer says how many more lines and pages it needs in the same words.
+offer says how many more lines and pages it needs in the same words. The names step counts the pages checked for names
+instead: its offer is ready when the names set can train a tagger, else it says why (`spacy_names_local.refusal`).
 """
 from __future__ import annotations
 
@@ -20,6 +21,9 @@ HF_JOBS = {"place": "huggingface-jobs", "name": "Hugging Face Jobs"}
 
 #: The teacher that means the person's own corrected lines (`training.kraken_set.PERSON`, #5700).
 PERSON = "person"
+
+#: What the names offer says when its counts carry no names set: nothing checked is known.
+NO_NAMES_COUNT = "no pages have been checked for names yet"
 
 #: Per trainable job, its ways to train: (method, how, says, [(place, action that starts it)]); no places: not
 #: available yet, with why. Places are the ones the engine trains on today; a cluster (ACENET) or another Mac
@@ -46,7 +50,7 @@ WAYS: dict[str, list[dict[str, Any]]] = {
     ],
     "find-names-tag-words": [
         {"method": "spacy-ner", "how": "fine-tune", "says": "Fine-tune a spaCy names model on your corrected names",
-         "targets": [], "why": "not available yet: the spaCy trainer exists as a job on this Mac, but nothing starts it from here"},
+         "targets": [(THIS_MAC, "training.start_names_here")]},
     ],
 }
 
@@ -121,6 +125,8 @@ def _does(mode: str) -> str:
 def _params(action: str, job: str, counts: dict[str, Any], teacher: str | None = None) -> dict[str, Any] | None:
     """What the app posts with `action`, as-is (#5660 item 9): the engine fills it, never the app. None when the
     engine cannot yet (no teacher: no reader has read this project's lines)."""
+    if action == "training.start_names_here":  # trains on the whole names set: no page scope, no teacher
+        return {"name": "names"}
     scope = counts.get("scope_ids") or []
     if not scope:
         return None
@@ -187,15 +193,18 @@ def _regions_readiness(pages: int) -> dict[str, Any]:
 def counted(db: Any) -> dict[str, Any]:
     """What the offers are counted on: the corrected pages and their lines (the bake-off's one counting rule), the
     imported pages nobody marked ground truth, and how many pages hold a person's regions."""
+    from fichero_server.knowledge.names_set import build_names_set
     from fichero_server.models.segments import Segment
     from fichero_server.recipes.bakeoff import ground_truth, unmarked_import_pages
+    from fichero_server.training import spacy_names_local
     from fichero_server.training.yolo_set import REGION_KINDS
 
     pages, left_out = ground_truth(db, None)
     regions = {s.document_id for s in db.query_fields(Segment, ("document_id", "kind"), provenance_kind="human", deleted_at=None)
                if s.kind in REGION_KINDS}
     return {"pages": pages, "left_out": left_out, "unmarked": unmarked_import_pages(db), "region_pages": len(regions),
-            "teacher": _teacher(db), "scope_ids": _roots(db)}
+            "teacher": _teacher(db), "scope_ids": _roots(db),
+            "names_refusal": spacy_names_local.refusal(build_names_set(db)[0])}
 
 
 def uncounted(left_out: list[dict[str, str]]) -> dict[str, Any]:
@@ -259,6 +268,9 @@ def train_offers(recipe: dict | None, counts: dict[str, Any], *, stays_local: bo
             ready = {"ready": False, "sentence": None}
         elif job == "find-regions":
             ready = _regions_readiness(counts["region_pages"])
+        elif job == "find-names-tag-words":  # the names set's own refusal, not a count of corrected lines
+            why = counts.get("names_refusal", NO_NAMES_COUNT)
+            ready = {"ready": why is None, "sentence": why}
         else:
             ready = readiness(counts["pages"], counts["unmarked"],
                               min_lines=at_least.get(job) or at_least.get(step.get("id")) or TRAIN_OFFERED_FROM_LINES)
@@ -302,7 +314,7 @@ def train_ahead(offers: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 #: The jobs a start on this Mac makes; one that is waiting, running, paused or done means training has started.
-_HERE_KINDS = ("train-on-this-mac", "train-regions-on-this-mac")
+_HERE_KINDS = ("train-on-this-mac", "train-regions-on-this-mac", "train-names-on-this-mac")
 
 
 def due_starts(offers: list[dict[str, Any]]) -> list[tuple[str, dict[str, Any]]]:

@@ -491,9 +491,11 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   rows are what the folder's corrections support: corrected lines → Kraken reader and vision LoRA; corrected
   regions → YOLO layout; confirmed names → names tagger; each with its count. The plan comes from one engine
   `GET`; the app draws it (`compute.tune.start-sheet` is the sheet's home; this line is what fills it).
-- `training.propose.greyed-until-enough` — **[GAP]** (#5536, #5440) a row below its kind's minimum is greyed
+- `training.propose.greyed-until-enough` — **[PARTIAL]** (#5536, #5440) a row below its kind's minimum is greyed
   with its count and how many more it needs, in the readiness sentence's form (`bakeoff.readiness`); it is
-  offered again when there are enough.
+  offered again when there are enough. Built: the Start plan's offers (`recipes/train_offers.py`), including the names
+  offer, whose readiness is the names set's own refusal (`spacy_names_local.refusal`); tested in
+  `fichero-server/tests/unit/recipes/test_train_offers_5660.py` and `test_names_train_offer.py`. Not built: the sheet row.
 - `training.propose.at-threshold` — **[GAP]** (#5440, #5941; owner, 2026-12-08, the learning loop) when a step has gathered its kind's
   threshold of new corrections since its last training (a number per kind, 200 lines for a Kraken reader to start; boxes for YOLO, units
   for normalise), Fichero offers "Train a better reader for this project" (named for the step), saying the time, the place (this
@@ -505,7 +507,9 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   on this Mac or on Hugging Face, or a Create ML word tagger, and is scored by precision and recall per kind. The set it
   trains on, the trainer and the pages that count are `kg.teach.names-set-from-corrections`,
   `kg.teach.spacy-trained-on-this-mac` and `kg.teach.page-is-checked-for-names` (`kg/kg-confidence-and-provenance.md`,
-  section K); this line is the row on the sheet.
+  section K); this line is the row on the sheet. Built: the Start plan's names offer starts `training.start_names_here` on
+  this Mac once the names set can train a tagger and says what is missing until then (`recipes/train_offers.py`); tested in
+  `fichero-server/tests/unit/recipes/test_names_train_offer.py`. Not built: Hugging Face, Create ML, the sheet row.
 - `training.propose.tesseract-line-reader` — **[GAP]** (#5554; added 2026-11-30 from the milestone mapping; the prose is
   in `distillation.md`, "Best practice the loop enforces") Tesseract's line reader is fine-tuned from line images and
   their corrected text (tesstrain, starting from the language's data), on the CPU; the result is a model in the project
