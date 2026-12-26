@@ -1296,7 +1296,7 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     return None
 
 
-@machines_.pytest_row
+@machines_.dispatched
 def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
     """run_command with a fresh scratch env, its HOME and base dirs removed afterwards (no litter per rung). `remote`: an
     engine pytest run, sent to the first reachable of [check].remote when one is set; a red whose tail names no test and no source
@@ -1307,7 +1307,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if cfg.machines:
         return _run_placed(name, argv, root, timeout_s, cfg, extra, cwd, log)
     # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
-    pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
+    pick = "" if BASE_RUN[0] else machines_.reserve(lambda busy: route(argv, cfg, name, busy=busy, heavy_=True, otherwise="slot order"), _owned(cfg))  # #8288: atomic with the pick
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()

@@ -9,7 +9,7 @@ import time
 import pytest
 
 from fichero_builder import __main__ as cli
-from fichero_builder import check_tool, journal
+from fichero_builder import check_tool, journal, machines
 
 
 @pytest.fixture
@@ -724,3 +724,28 @@ def test_the_pytest_run_row_names_the_proposed_the_actual_the_refused_and_the_lo
     row = next(r for r in journal.read() if r.get("state") == "pytest-run")
     assert (row["proposed"], row["host"], row["tried"], row["lock_wait_s"]) == ("m4:~/g", "imac", ["imac:~/g", "m4:~/g"], 12.0)
     assert list(row["refused"]) == ["pro:~/g"], "the unfit Pro is refused before dispatch; the M4 that timed out (and is now marked down) was tried, not refused"
+
+
+# local.flow.atomic-reserve (#8288)
+def test_three_simultaneous_heavy_requests_reserve_three_distinct_runners(state, monkeypatch):
+    """The router picks the least loaded runner for each; with no reservation all three read the same rows and pick the same one."""
+    import threading
+    cfg = check_tool.Config(remotes=("m4:~/g", "imac:~/g", "pro:~/g"))
+    row = {"reachable": True, "load": 0.1, "cores": 8, "free_ram_gb": 8.0, "free_gb": 50.0, "swap_mb": 0.0, "at": time.time()}
+    rows = {r: dict(row) for r in cfg.remotes}
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: rows)
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: rows)
+    monkeypatch.setattr(check_tool, "_DEAD", {})
+    all_picked, ran, lock = threading.Barrier(3, timeout=20), [], threading.Lock()
+
+    def fake_remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem):
+        all_picked.wait()  # every request has picked its runner before any one finishes: three runs in flight at once
+        with lock:
+            ran.append(rem)
+        return {"ok": True, "exit_code": 0, "stdout_tail": "", "stderr_tail": "", "seconds": 1, "remote": True, "runner": rem}
+    monkeypatch.setattr(check_tool, "_remote_run", fake_remote_run)
+    threads = [threading.Thread(target=check_tool._run, args=("pytest", ["pytest", "x"], ".", 60, cfg), kwargs={"remote": True}) for _ in range(3)]
+    [t.start() for t in threads]
+    [t.join(30) for t in threads]
+    assert sorted(ran) == sorted(cfg.remotes), ran
+    assert machines.reserve(lambda busy: "x") == "x" and not machines._RESERVED, "a reservation lives only as long as its run"
