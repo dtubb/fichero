@@ -243,3 +243,7 @@ Owner report: with an entity selected (in the entity list or the Inspector), cli
 - `inspector.entity.following-a-mention-keeps-it` **[GAP]** (#8386) — clicking a location of the selected entity opens that page with the entity still selected in the Inspector and the entity list, the clicked mention highlighted and the entity's other mentions on that page marked. Test (to write): test_following_a_location_keeps_the_entity_selected_8386.
 - `inspector.entity.step-through-mentions` **[GAP]** (#8386) — next and previous mention move through the entity's locations without losing the entity; Back returns to the previous page and to the selection held there. Test (to write): test_next_previous_mention_keeps_entity_and_back_restores_8386.
 - `inspector.entity.selection-changes-only-by-the-person` **[GAP]** (#8386) — the selected entity changes only when the person picks another entity or clears it; opening a page, following a link or stepping never changes it. Test (to write): test_entity_selection_changes_only_when_the_person_changes_it_8386.
+
+## One owner (#8407)
+
+Entity selection and mentions (#8374, #8386): one implementation, the section above.

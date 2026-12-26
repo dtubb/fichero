@@ -330,3 +330,7 @@ Waits for the usage harness's watchers (its step 1.3) and the stress corpus's ce
 3. Should a run stop, or only warn, when the share of `likely-not-on-the-page` lines on its first pages is high?
 4. Which known texts ship for `echo-of-an-edition`, and in which scripts first?
 5. Is the mark shown to a person reading a shared or published library, or only to those who can edit it?
+
+## One owner (#8407)
+
+Scoring and evidence (#8298, #8317, #8330, #8342, #8387, #8301): one scoring service for every view. The evidence rulings are in `source/read-any-hand.md`, "One owner and the rulings (#8407)"; link them, do not copy them here.
