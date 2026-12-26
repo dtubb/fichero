@@ -326,7 +326,11 @@ def close(gh: str, n: int, reason: str, as_: str, approved: bool, dry: bool) -> 
         raise Refused("--reason is required: it is the issue's comment")
     body = f"{reason.strip()}\n\nClosed as {as_} through `builder triage --close` (owner-approved)."
     labels = [] if dry else _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()  # #8414: rule (1) on the labels read now; --dry calls no gh
-    if (d := closure.decide(labels=labels, why=GH_REASON[as_])).action != "close":
+    own = closure.owning().get(n, [])  # plan.close.not-done-needs-no-open-bullet: an open owning bullet holds the close
+    if (d := closure.decide(labels=labels, why=GH_REASON[as_], behaviours=own)).action != "close":
+        if open_ := ", ".join(b for b, tag in own if tag not in closure.DONE_TAGS):
+            journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip(), held_by=open_)
+            return f"#{n} held: the open bullet(s) {open_} own it; re-point their (#N) to the surviving issue first"
         journal.append("triage", what="held", dry=dry, issue=n, close_as=as_, reason=reason.strip())
         return f"#{n} held: it is labelled {closure.HOLD_LABEL}, and only the owner's tick closes it"
     if not dry:
