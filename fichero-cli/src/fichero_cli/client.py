@@ -112,19 +112,16 @@ TRANSLATE_WORKFLOW_NAME = "Translate"
 # Matches fichero/api/auth.py::_token_file_path — the engine owns the writer,
 # this is the reader.
 _TOKEN_PATH = Path.home() / "Library" / "Application Support" / "Fichero" / ".api-key"
+
+
+def _app_bundle_id() -> str:  # the app whose container and engine socket are read: the owner's unless the test app is named (#8322)
+    return (os.environ.get("FICHERO_APP_BUNDLE_ID") or "").strip() or "app.fichero.fichero"
+
+
 # The SANDBOXED app writes the same layout inside its container (#4222 class:
 # two engines, two prefixes). The CLI must find the embedded engine's key and
 # certs there too, or "Sharing on" still reads as "CLI broken".
-_CONTAINER_SUPPORT = (
-    Path.home()
-    / "Library"
-    / "Containers"
-    / "app.fichero.fichero"
-    / "Data"
-    / "Library"
-    / "Application Support"
-    / "Fichero"
-)
+_CONTAINER_SUPPORT = Path.home() / "Library" / "Containers" / _app_bundle_id() / "Data" / "Library" / "Application Support" / "Fichero"
 _CONTAINER_TOKEN_PATH = _CONTAINER_SUPPORT / ".api-key"
 _CLI_SESSION_PATH = _TOKEN_PATH.with_name("cli-session.json")
 
@@ -491,7 +488,8 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         return forced
     if base_url_was_explicit or os.environ.get("FICHERO_API_URL"):
         return None
-    candidate = Path.home() / "Library" / "Containers" / "app.fichero.fichero" / "Data" / "tmp" / "fichero.sock"
+    bundle = _app_bundle_id()
+    candidate = Path.home() / "Library" / "Containers" / bundle / "Data" / "tmp" / "fichero.sock"
     if len(str(candidate).encode()) > 104:  # same rule as EngineConfig.udsSocketPath
         fallback_dir = Path(f"/tmp/fichero-{os.getuid()}")
         try:
@@ -503,6 +501,8 @@ def _app_socket_to_dial(base_url: str, *, base_url_was_explicit: bool) -> str | 
         candidate = fallback_dir / "fichero.sock"
     if not candidate.is_socket():
         return None
+    if bundle != "app.fichero.fichero":
+        return str(candidate)  # a named app is wanted: a TCP engine on 8765 is another one, never a reason to skip it
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     probe.settimeout(0.3)
     try:
