@@ -64,8 +64,8 @@
   plan read-only, with no audit row. A clear removes the deleted entities' vectors and refreshes the RDF triple file; undo
   re-embeds the restored entities. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`, mounted at `POST /api/kg/clear`
   and `GET /api/kg/clear/preview`; the CLI and MCP commands are generated from them. The app has a "Clear graph" menu in the
-  knowledge graph inspector (this folder and its subfolders, or the whole library), with a confirm that shows the preview
-  counts. *Not built:* the app's "also my edits" tick: the menu never clears confirmed rows. *Test:*
+  knowledge graph inspector (this folder and its subfolders, or the whole library), with an "Also my edits" tick that sets
+  `include_edits`, and a confirm that shows the preview counts. *Test:*
   `fichero-server/tests/unit/api/test_kg_clear.py`.
 
 ### Standards coverage (is it all in the design?)
