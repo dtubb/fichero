@@ -307,7 +307,8 @@ def pytest_row(run: Callable) -> Callable:
             runner = res.get("runner") or "" if ssh else ""
             journal.append("check", state="pytest-run", rung=bound.arguments["name"], host=runner.partition(":")[0] if ssh else ("" if none else "here"),
                            gate=runner.partition(":")[2], backend="ssh" if ssh else ("none" if none else "local"), ok=bool(res.get("ok")),
-                           exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")))
+                           exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")), lock_wait_s=res.get("lock_wait_s") or 0,
+                           **{k: (res.get("placement") or {}).get(k) for k in ("proposed", "tried", "refused")})  # #8288: where the router proposed it, the runners tried and the ones refused
         return res
     return wrapped
 
