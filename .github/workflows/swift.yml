@@ -137,6 +137,8 @@ jobs:
         run: |
           set -o pipefail
           echo "BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
+          # #8548: the FicheroCore package's tests must build on their own (a test using an app-only type broke it unseen)
+          (cd fichero/fichero-core && swift build --build-tests)
           # COMPILATION_CACHE_ENABLE_CACHING=NO: its store is the multi-GB sparse file that filled the disk (#8489); the cached
           # DerivedData and the restored mtimes are what keep a warm build incremental
           if [ "$MODE" = "ios-sim" ]; then
