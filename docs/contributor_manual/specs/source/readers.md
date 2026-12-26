@@ -190,9 +190,10 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   was not made for. Measured (the table above): a 0.9B page reader reads Fraktur print at 4.6% for the whole page,
   in order, where the line reader's page comes out 26% wrong; on a hand it reads 28 to 99%, so it is a print reader.
 - `readers.kinds.prompt-names-the-material` — **[PARTIAL]** (#5533 → #6826) the instruction to a vision model says what the
-  page is from the project's answers (print, typescript or a hand; the script; the direction). Built: the line and re-ask
-  prompts say "printed page", "typewritten page" or "handwritten page" from the project's saved material, "page" when it
-  ticked several, and "handwritten page" when it saved none (`reading_prompt.page_words`, `page_source.page_reading_source`;
+  page is from the project's answers (print, typescript or a hand; the script; the direction). Today it always says
+  "a photographed handwritten page" (`line_reader.PROMPT`), for a newspaper too. Built: the line and re-ask prompts say
+  "printed page", "typewritten page" or "handwritten page" from the project's saved material, "page" when it ticked
+  several, and "handwritten page" when it saved none (`reading_prompt.page_words`, `page_source.page_reading_source`;
   `tests/unit/llm/test_line_reader_refusal.py::test_the_line_prompt_names_the_material`). Not built: the whole-page prompt.
 - `readers.kinds.apple-vision-says-what-it-reads` — **[PARTIAL]** (#5715) Apple Vision is offered for the languages
   this Mac's Vision lists and refused in words for the rest (built: `VisionLocaleRefused`, "Apple Vision can't read
