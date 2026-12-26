@@ -716,7 +716,7 @@ def _working(handles: dict) -> int:
     fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
     nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles) - sum(1 for x in lanes.values() if lane_priority.freed(x, handles, _now()))  # local.flow.priority-admission; #8635 blocked on a person
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -4542,7 +4542,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     busy = lane_priority.land_cleared_passes(load, lambda: lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up), lambda lane: _safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, (handles, chains))) or busy  # #8279: land only, never manage or tick_lane again
     _mark("alerts")
     _safe(idle_alert, chains)
-    _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))
+    _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json"), journal.alert_rows()))
     _safe(external_pane_alert)
     _safe(late_start_alert)
     _safe(park_alert)
@@ -4601,7 +4601,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min", "priority",
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "lanes_max", "lanes_min", "priority",
                  "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
@@ -4955,6 +4955,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
     DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
+    lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("blocked_free_minutes", 20))  # #8635
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one

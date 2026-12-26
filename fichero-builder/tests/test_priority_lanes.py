@@ -143,3 +143,70 @@ def test_without_priority_demand_a_worker_keeps_its_session_at_done(state):
     handles = {"ord": "proc-0"}
     queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
     assert "ord" not in fake.stops and "ord" in handles
+
+
+def _blocked_pair(state, age_s):
+    """Two lanes with a kept session whose step has been blocked for `age_s`, and one queued head with no session."""
+    for n in ("b1", "b2", "head"):
+        queue.add(n, f"/w/{n}", "1.1", str(state / "b"), [1])
+    for lane in queue.load():
+        if lane["id"] != "head":
+            lane["steps"][0].update(state="blocked", why="a question", entered_at=queue._now() - age_s)
+            queue.store(lane)
+
+
+def test_two_steps_blocked_on_a_person_past_the_threshold_free_their_slots_for_a_queued_head(state):
+    """#8635: with a cap of 2, two steps blocked for over [loop].blocked_free_minutes plus one queued head: the head is sent in one tick."""
+    _blocked_pair(state, 21 * 60)
+    fake = Fake()
+    queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["head"]
+
+
+def test_a_step_blocked_for_less_than_the_threshold_still_holds_its_slot(state):
+    _blocked_pair(state, 5 * 60)
+    fake = Fake()
+    queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)
+    assert fake.starts == []
+
+
+def test_the_blocked_threshold_is_a_per_tick_key_and_defaults_to_twenty(state):
+    assert "blocked_free_minutes" in queue.PER_TICK_KEYS
+    queue.apply_loop_cfg({})
+    assert lane_priority.BLOCKED_FREE_MIN[0] == 20
+    _blocked_pair(state, 8 * 60)
+    queue.apply_loop_cfg({"blocked_free_minutes": 5})
+    fake = Fake()
+    queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["head"]
+    queue.apply_loop_cfg({})
+
+
+def test_an_answered_step_gets_its_slot_back_before_a_new_head(state):
+    """#8635: answered, the step leaves `blocked`; its kept session counts again and the new head waits for a slot."""
+    _blocked_pair(state, 21 * 60)
+    handles = {"b1": "proc-0", "b2": "proc-1"}
+    for lane in queue.load():
+        if lane["id"] == "b1":
+            lane["steps"][0].update(state="sent", entered_at=queue._now())
+            queue.store(lane)
+    assert queue._working(handles) == 1, "b1 holds a slot again, b2 stays freed"
+    fake = Fake()
+    queue.tick(fake.procs, handles, workers_n=1, push=False, out=lambda s: None)
+    assert fake.starts == [], "with a cap of 1 the answered step's slot is not given to the new head"
+
+
+def test_the_starved_alert_says_how_many_holders_are_blocked_and_lists_their_alert_ids(state):
+    queue.add("b1", "/w/b1", "1.1", str(state / "b"), [1])
+    queue.add("starved", "/w/starved", "1.1", str(state / "b"), [2])
+    now = queue._now()
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0]["entered_at"] = now - (3 * 3600 if x["id"] == "starved" else 30 * 60)
+        if x["id"] == "b1":
+            x["steps"][0]["state"] = "blocked"
+    aid = queue.alert("b1", lanes[0]["steps"][0]["step"], "needs an answer", "e", [])
+    got = lane_priority.starved_alert({"b1": object()}, lanes, now, queue._ours, queue.alert, queue.WRITING, "e", journal.alert_rows())
+    assert got == ["starved"]
+    row = [r for r in journal.read() if r["event"] == "alert" and r["step"] == "starved"][0]
+    assert "1 of them blocked on the manager" in row["what"] and aid in row["what"]
