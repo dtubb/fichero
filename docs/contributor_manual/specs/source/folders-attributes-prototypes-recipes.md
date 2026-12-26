@@ -484,3 +484,13 @@ entity proposal for the unit. A check fails when a prototype declares a field th
    or catalogue above the file's own metadata?
 4. **Tags.** `proto.tags.not-inherited` says a folder's tag is not a value of what is inside it. This spec leaves
    that line as it is: tags are attributes that do not walk. Is that still wanted under "one chain for everything"?
+
+## One owner and the rulings (#8407)
+
+Owner of the inheritance resolver (#8318, #8321, #8352, #8355, #8369, under #8370) and of recipe resolution (#8323, #8351, #8370): one resolver (`source_settings.py:445-460`, `language_policy.py:600-616`) and one design, this spec. The other issues are closed into it as their work lands; link them, do not copy their lines here.
+
+Rulings from the independent review of the 2026-12-21 findings (owner's later rulings win):
+
+- **Detection is evidence (#8321 vs #8355).** A detector's or a model's answer is a guess in the sense of "3. An answer says its level and its source". A setting is applied only when a person accepts it, or a folder setting exists; nothing applies a guess on its own.
+- **A folder's choice wins over automatic language matching (#8323 vs #8351).** The recipe a unit is read by is the chain's ("4. A recipe is a fact on the chain"), never replaced by a recipe picked because the language matches. A one-run override is explicit: the person names the recipe for that run, and it does not become the unit's recipe.
+- **Provenance (#8336 vs #8394).** An import whose provenance is unknown is asked about and stays "unknown" until answered; it is never defaulted to machine or to person. This spec's sources are the five of section 3; "unknown" is the absence of an answer, not a sixth source.

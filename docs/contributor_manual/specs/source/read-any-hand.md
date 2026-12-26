@@ -1511,3 +1511,9 @@ None open. All were ruled or answered:
 ## Open questions
 
 - Publishing Fichero's comparison by script, which would fill the gap of public leaderboards for handwritten historical text, is the owner's call. (asked 2026-12-21 in the master plan of 2026-11-28, §0.5 (evidence); moved #8514)
+
+## One owner and the rulings (#8407)
+
+Owner of provenance and the default reading (#8316, #8320, #8336, #8394): shared provenance, with the unknown-provenance ruling in `folders-attributes-prototypes-recipes.md`, "One owner and the rulings (#8407)". Scoring and evidence (#8298, #8317, #8330, #8342, #8387, #8301) are one scoring service for every view, owned by `reading/hallucination-trust.md`.
+
+Ruling (#8317 vs #8311): checked training material respects whole-page holdout and licences (Rulings 3 and 6 above); a score is shown only with the minimum evidence of Ruling 7, and below it the line says "not enough checked yet".

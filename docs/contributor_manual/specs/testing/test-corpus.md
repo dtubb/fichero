@@ -110,3 +110,7 @@ Print is where readers are good and imports are large; it tests speed, layout (c
 2. [MISSING] The manager writes `set.yaml` for the existing sets (on the Lab disk) and runs the index; the first GAPS.md goes in the next COVERAGE review.
 3. [MISSING] The harness filters by `set.yaml` (`--script`, `--material`, `--use`), and scores per set into `Fichero Lab/Results/`.
 4. [MISSING] Add early print sets and the review's ranked additions, a few at a time, each with a finding run.
+
+## One owner (#8407)
+
+Corpus spec and manifest (#8300, #8327): one corpus catalogue, this spec. Execution harness (#8302, #8307, #8335, #8367): one harness, in which audits, user runs and app runs are scenarios; #8307's module exists, so check it before adding another. The other issues are closed into these as their work lands.

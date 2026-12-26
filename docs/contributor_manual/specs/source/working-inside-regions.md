@@ -221,3 +221,7 @@ The hard gate at approval: the same region, run from the app, the command line, 
 4. **The wrong-script bar.** More than half the letters in another script is this draft's bar; a mixed-script hand (Judaeo-Spanish in Latin and Hebrew letters) may need the bar per project.
 5. **Which issue owns which point.** The direction names #8403 for reuse, #8398 for objects and orientation, #8401 for inheritance and #8382 for nothing silent. #8399, #8396, #8397 and #8389 belong to this step and are not tied to a point here; each behaviour cites #8403 until they are.
 6. **Objects as pages.** When a found object should become a page of its own by the split and when it stays a region is left to the person or the recipe here; a default per material kind is not proposed.
+
+## One owner (#8407)
+
+Line identity and region scope (#8389, #8396, #8399, #8403): one model, this spec. Cache correctness is kept separate from segmentation quality.

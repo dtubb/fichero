@@ -2462,3 +2462,7 @@ is the source for the manuals' workspace screenshots. (As of 2026-09-16 the buil
 - (#2325) Volumetric KG in a RealityKit volume on visionOS; future.
 - (#2398) ARKit/immersive Spaces view placing documents on walls and floor; vision.
 - (#2426) Pin a document preview to a wall in ARKit (Vision Pro, iPhone); vision.
+
+## One owner (#8407)
+
+Pane-local state (#8333, #8388): per-pane state (`SegmentStore.swift:190-206`), this spec. Thumbnails (#8334) are separate.

@@ -658,3 +658,7 @@ Most were ruled on 2026-09-19: see "Rulings of 2026-09-19" and "Still open" in
 
 ## Triaged from the backlog (2026-10-04)
 - `source.dir.above-the-line` **[GAP]** (#5006): a source's page progression (the next page to the left for a right-to-left bound book), the Reader's scroll axis (sideways for vertical scripts) and a long scroll read along its own axis all take their direction from the cascade, and a person can override them for a source or for a pane.
+
+## One owner and the rulings (#8407)
+
+Owner of the language and script chooser (#8350, #8401, #8402): one component; selection and Change Kind stay separate. Owner of the language, script and direction settings is `folders-attributes-prototypes-recipes.md`, "One owner and the rulings (#8407)", which holds the rulings on detection as evidence and on provenance; the settings lines above (`source.settings.*`, `source.import.*`) follow them and are not restated.
