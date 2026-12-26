@@ -1,0 +1,72 @@
+{
+ "key": "auction_lot",
+ "label": "Auction lot",
+ "parent_key": null,
+ "attributes": {
+  "lot": {
+   "type": "text",
+   "labels": {
+    "en": "Lot",
+    "es": "Lote"
+   },
+   "order": 1
+  },
+  "item": {
+   "type": "long_text",
+   "labels": {
+    "en": "Item",
+    "es": "Objeto"
+   },
+   "order": 2
+  },
+  "appraised_value": {
+   "type": "number",
+   "labels": {
+    "en": "Appraised value",
+    "es": "Tasación"
+   },
+   "order": 3
+  },
+  "buyer": {
+   "type": "entity_ref",
+   "labels": {
+    "en": "Buyer",
+    "es": "Comprador"
+   },
+   "order": 4
+  },
+  "price_paid": {
+   "type": "number",
+   "labels": {
+    "en": "Price paid",
+    "es": "Precio de remate"
+   },
+   "order": 5
+  },
+  "date": {
+   "type": "date",
+   "labels": {
+    "en": "Date",
+    "es": "Fecha"
+   },
+   "role": "date",
+   "order": 6
+  },
+  "notary": {
+   "type": "entity_ref",
+   "labels": {
+    "en": "Notary",
+    "es": "Escribano"
+   },
+   "order": 7
+  },
+  "witnesses": {
+   "type": "long_text",
+   "labels": {
+    "en": "Witnesses",
+    "es": "Testigos"
+   },
+   "order": 8
+  }
+ }
+}
