@@ -168,6 +168,8 @@ ON_BASE = "ALREADY-ON-BASE"  # do_rebase's shell says the head already holds ori
 AUTOSTASH_KEPT = re.compile(r"autostash resulted in conflicts|applying them\s+resulted in conflicts")
 NETWORK_BLIP = re.compile(r"unable to access|Could not resolve host|Failed to connect|Connection (timed out|reset)|early EOF")
 NETWORK_RETRY_S = 20
+NETWORK_TRIES = 4  # #8634: a rebase or fetch that fails on the network is tried again after 1x, 2x, 3x NETWORK_RETRY_S
+NETWORK_DOWN = "the network is down"  # do_rebase's why starts with it when the retries ended on a network error: a retry later, never a conflict
 REF_LOCK_RACE = re.compile(r"cannot lock ref '[^']+': is at [0-9a-f]+ but expected [0-9a-f]+")
 REF_LOCK_TRIES, REF_LOCK_RETRY_S = 3, 2
 
@@ -232,9 +234,13 @@ def do_rebase(a, branch: str) -> str:
     cmd = (f"{g} -C {wt} fetch -q origin && {{ {g} -C {wt} merge-base --is-ancestor origin/{q(branch)} HEAD && echo {ON_BASE} || "
            f"{g} -C {wt} rebase -q --autostash origin/{q(branch)}; }}")
     r = as_worker(a, cmd)
-    if r.returncode and NETWORK_BLIP.search(r.stderr or r.stdout or ""):  # manager 2026-11-08: a GitHub blip is not a conflict; once more
-        time.sleep(NETWORK_RETRY_S)
+    for i in range(NETWORK_TRIES):  # manager 2026-11-08: a GitHub blip is not a conflict; #8634: nor is a 35-minute DNS outage, so it backs off
+        if not (r.returncode and NETWORK_BLIP.search(r.stderr or r.stdout or "")):
+            break
+        time.sleep(NETWORK_RETRY_S * (i + 1))
         r = as_worker(a, cmd)
+    if r.returncode and NETWORK_BLIP.search(r.stderr or r.stdout or ""):
+        return f"{NETWORK_DOWN}: the rebase onto origin/{branch} did not run: {(r.stderr or r.stdout).strip()[-200:]}"
     for i in range(REF_LOCK_TRIES):  # two fetches into the shared object repo at once (2026-11-25, alerts 1883, 1892-1894): a race, never a conflict
         if not (r.returncode and REF_LOCK_RACE.search(r.stderr or r.stdout or "")):
             break

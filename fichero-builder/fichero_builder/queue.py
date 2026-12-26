@@ -1378,6 +1378,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
                 if not s.get("stacked_on") and (why := procs.rebase(lane)):  # a stacked step stays on the head under it
+                    if why.startswith(work.NETWORK_DOWN):  # #8634: not a conflict and not the manager's: queued again, one alert an outage
+                        network_outage_alert(lane["id"], s["step"], why)
+                        move(s, "queued", why)
+                        return True
                     if work.REBASE_CONFLICT not in why:
                         if not s.get("rebase_auto"):  # rule rebase-boilerplate: the first rebase refusal is retried once by the rule; a second is the manager's
                             s["rebase_auto"] = True
@@ -1411,6 +1415,10 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 if first:  # one follow and one alert per head, not one per tick
                     got = _follow_now(getattr(procs, "root", "") or "")
                     alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])
+                return True
+            if str(e).startswith(work.NETWORK_DOWN):  # #8634: the start's rebase met a network outage: queued again, one alert an outage
+                network_outage_alert(lane["id"], s["step"], str(e))
+                move(s, "queued", str(e))
                 return True
             return block(s, f"the step could not start: {e}")
         lane["session_step"], lane["session_head"] = s["step"], procs.head_of(lane)  # what an adopting loop checks (items: step and head must match)
@@ -2202,6 +2210,18 @@ def _answer_by_rule(aid: str, why: str) -> None:
         if pattern.match(why.strip()):
             journal.auto_answer(aid, rule, "dismiss", detail)
             break
+
+
+NET_OUTAGE_QUIET_S = 1800  # #8634: a network failure within this long of the last one is the same outage
+_NET_OUTAGE = [0.0]
+
+
+def network_outage_alert(lane_id: str, step: str, why: str) -> str:
+    """#8634: a rebase that ended on a network error (work.NETWORK_DOWN) leaves its step queued for a retry. The first one of an outage is
+    one alert; each later one inside NET_OUTAGE_QUIET_S of the last adds none. Returns the alert id, '' when this was not the first."""
+    first = time.time() - _NET_OUTAGE[0] > NET_OUTAGE_QUIET_S
+    _NET_OUTAGE[0] = time.time()
+    return alert(lane_id, step, f"{why.strip().splitlines()[0][:200]}; the steps wait queued and start again by themselves (one alert for this outage)", str(journal.path()), []) if first else ""
 
 
 # (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of

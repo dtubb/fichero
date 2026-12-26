@@ -1299,3 +1299,22 @@ def test_with_a_train_a_passed_check_whose_base_moved_goes_to_review_at_its_own_
         assert [c for c in chain.calls if c[0] == "review"] and kinds.count("check") == 1
     else:
         assert before and kinds.count("check") > 1, "no train: a range that cannot land is rebased and checked again first"
+
+
+def test_a_dns_outage_that_outlasts_the_retries_is_network_down_not_a_conflict(scratch, monkeypatch):
+    """#8634 (2026-12-25, 35 min without DNS): "Could not resolve host" is tried again with a backoff, then said as the network, never "conflict left to a person"."""
+    sleeps, calls = [], []
+    monkeypatch.setattr(work.time, "sleep", sleeps.append)
+    monkeypatch.setattr(work, "NETWORK_RETRY_S", 5)
+    real = work.as_worker
+
+    def down(a, cmd, *args, **kw):
+        if " rebase " in cmd:
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 128, "", "fatal: unable to access 'https://github.com/x.git/': Could not resolve host: github.com")
+        return real(a, cmd, *args, **kw)
+
+    monkeypatch.setattr(work, "as_worker", down)
+    why = work.do_rebase(scratch.a, "integration")
+    assert why.startswith(work.NETWORK_DOWN) and "conflict" not in why and work.REBASE_CONFLICT not in why
+    assert len(calls) == work.NETWORK_TRIES + 1 and sleeps == [5, 10, 15, 20], "tried again with a growing wait"
