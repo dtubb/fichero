@@ -3,6 +3,8 @@
 #if os(macOS)
 enum ActionVerbRows4 {
     static let rows: [String: String] = [
+        "segment restore versions": "segment.restore_versions",
+        "segment simplify": "segment.simplify",
         "segment split": "segment.split",
         "segment translate": "segment.translate",
         "segment uncarry": "segment.uncarry",
