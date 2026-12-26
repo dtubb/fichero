@@ -47,6 +47,7 @@ _HIDDEN_ROUTE_GROUPS: dict[str, tuple[str, dict[str, str]]] = {
     "iiif": ("ingest.iiif", {"router": "/api/iiif", "source_router": "/api/iiif"}),
     "integrations": ("mcp.integrations", {"router": "/api/integrations"}),
     "kg_claim_analysis": ("kg.claim_analysis", {"router": "/api/kg"}),
+    "kg_clear": ("kg.clear", {"router": "/api/kg"}),
     "kg_claim_search": ("kg.claim_search", {"router": "/api/kg"}),
     "kg_comments": ("kg.comments", {"router": "/api/kg"}),
     "kg_curation_rules": ("kg.curation_rules", {"router": "/api/kg"}),
