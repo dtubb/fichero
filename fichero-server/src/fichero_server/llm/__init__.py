@@ -631,24 +631,16 @@ _TEXT_MODEL_ALIASES = {"$small", "$medium", "$large"}
 _VISION_MODEL_ALIASES = {"$vision_small", "$vision_medium", "$vision_large"}
 _MODEL_ALIASES = _TEXT_MODEL_ALIASES | _VISION_MODEL_ALIASES
 _MODEL_PROFILE_PREFIXES = ("$profile:", "profile:")
-_MODEL_RECORD_ID = re.compile(r"[0-9a-f]{32}")
-
-
-def is_model_record_id(value: str | None) -> bool:
-    """Whether a value is a saved model record's id (a model profile's, 32 hex characters), as a recipe step's
-    chosen model is handed to the workflow as its provider (#8494)."""
-    return bool(_MODEL_RECORD_ID.fullmatch((value or "").strip()))
 
 
 def extract_model_profile_reference(value: str | None) -> str | None:
-    """Extract a model profile id/name from a provider-style reference: a `$profile:`/`profile:` prefix, or a
-    saved model record's bare id (#8494), which is the same record the prefix names."""
+    """Extract a model profile id/name from a provider-style reference."""
     raw = (value or "").strip()
     for prefix in _MODEL_PROFILE_PREFIXES:
         if raw.startswith(prefix):
             ref = raw[len(prefix):].strip()
             return ref or None
-    return raw if is_model_record_id(raw) else None
+    return None
 
 
 class AppleUnavailableError(RuntimeError):
