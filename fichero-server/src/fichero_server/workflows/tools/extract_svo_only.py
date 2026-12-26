@@ -46,6 +46,7 @@ from fichero_server.llm.language_policy import (
     resolve_language,
     resolve_script,
 )
+from fichero_server.workflows.tools.statement_review import review_page, review_requested
 from fichero_server.knowledge.relations import relation_of, relation_rejection, relation_vocabulary
 from fichero_server.models import Document
 from fichero_server.workflows.registry import register_tool
@@ -600,6 +601,13 @@ async def extract_svo_only(
                         "claim_location": place,
                     }
                 )
+
+            if review_requested(inputs) and claims_by_entity:
+                # A second model judges the page's statements in one call; a rejection is recorded, never silent.
+                claims_by_entity, rejected = await review_page(
+                    db, doc_id, record["text"], claims_by_entity, llm_config, extraction_sem)
+                dropped_subjects.extend({"document_id": doc_id, "page": _page_label(documents[record["index"]]) or "", **r}
+                                        for r in rejected)
 
             for _norm_key, (section_key, entity) in entity_by_norm.items():
                 claim_list = claims_by_entity.get(entity.name)
