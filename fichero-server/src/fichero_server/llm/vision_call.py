@@ -218,9 +218,11 @@ async def call_vision_model(config: Any, prompt: str, images: list[str], cache_k
         return await _read(config, prompt, images, cache_key)
     parts = [await _read(config, prompt, [band], (cache_key, "band", i)) for i, band in enumerate(bands)]
     first = parts[0]
-    return ModelText("\n".join(str(p) for p in parts), getattr(parts[-1], "finish_reason", None),
-                     getattr(first, "diagnostics", None), sum(getattr(p, "input_tokens", None) or 0 for p in parts) or None,
-                     _image_size(images))
+    joined = ModelText("\n".join(str(p) for p in parts), getattr(parts[-1], "finish_reason", None),
+                       getattr(first, "diagnostics", None), sum(getattr(p, "input_tokens", None) or 0 for p in parts) or None,
+                       _image_size(images))
+    _remember(cache_key, joined)  # under the page's own key, which `vision()` looks up: a re-run makes no band call
+    return joined
 
 
 async def _read(config: Any, prompt: str, images: list[str], cache_key: Any) -> Any:
@@ -266,13 +268,20 @@ async def _read(config: Any, prompt: str, images: list[str], cache_key: Any) -> 
     # AND every later RUN with an instant replay of the failure — Ann's
     # ensemble re-runs were failing from cache in 1s without a single
     # provider call (2026-08-24).
+    _remember(cache_key, result)
+    return result
+
+
+def _remember(cache_key: Any, result: Any) -> None:
+    """Cache a non-empty answer under `cache_key`, dropping the oldest entry when full."""
+    from fichero_server import llm
+
     if isinstance(result, str) and result.strip():
         with llm._LLM_RESULT_CACHE_LOCK:
             if len(llm._LLM_RESULT_CACHE) >= llm._LLM_RESULT_CACHE_MAX:
                 oldest = next(iter(llm._LLM_RESULT_CACHE))
                 del llm._LLM_RESULT_CACHE[oldest]
             llm._LLM_RESULT_CACHE[cache_key] = result
-    return result
 
 
 __all__ = ["ModelRefusedError", "PageUnreadError", "ReasoningMandatoryError", "call_vision_model", "finish_reason_from", "one_reason",
