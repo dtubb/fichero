@@ -847,6 +847,13 @@ corrections, HTR text with its errors, Spanish, statements, linking, a Hugging F
   the pages or the names themselves unless the project's rights allow it. *Test (to write):*
   test_names_model_card_for_publishing.py (the card of a trained tagger holds counts and scores and no page text).
 
+### L. The review trail, and how much of a run was read (#8365, #8357)
+
+Cited from section M of `kg-entities-and-statements.md`; that section holds the full behaviour and its found counts.
+
+- `kg.review.review-trail-and-precision` — **[GAP]** (#8365) every extraction run ends in the review queue, a sample first; each entity and claim records who checked it, what and when, at every state change; each model's precision is measured from that reviewed sample and reported by `get-review-precision`. It extends `kg.teach.precision-from-review-decisions` (#5545), which counts only the decisions that exist. *Test (to write):* test_review_trail_and_precision.py (accept one of two proposals: the reviewer, what and when are recorded; the folder count reads 1 of 2; the maker's precision is not null).
+- `kg.review.every-folder-with-a-reading-is-extracted-and-reported` — **[PARTIAL]** (#8357) the coverage measure of a run, per folder: pages selected, read, extracted and failed, each failure with its reason. Built for the names step (the run summary's `coverage`). *Test (to write):* test_extraction_coverage_report.py (three pages, one failing: the table says 2 extracted and 1 failed, with why).
+
 ## Build order
 
 Each step is one builder step (25 files at most), engine first, with the test written red from
