@@ -35,7 +35,6 @@ from pathlib import Path
 from urllib.parse import unquote
 from uuid import uuid4
 
-import ftfy
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -149,6 +148,8 @@ def _collision_key(path: str | Path) -> str:
     """The one spelling two library paths share when they are one name written two ways: NFC, with a name whose
     bytes were read in the wrong encoding ("ChocÃ³") read back as the text it was ("Chocó")
     (`storage.mojibake-surface-only`, #3077)."""
+    import ftfy  # lazy: ftfy pulls ~38 modules (wcwidth, codecs) the app import budget counts
+
     return nfc_path(ftfy.fix_encoding(nfc_path(path)))
 
 

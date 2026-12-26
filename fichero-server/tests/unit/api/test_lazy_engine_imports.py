@@ -59,6 +59,7 @@ HEAVY_MODULES = [
     "markupsafe",
     # The folder watcher: started when a trigger watches a folder, never at engine start (2026-10-12).
     "watchdog",
+    "ftfy",
 ]
 
 # Ceiling on modules imported to build the app. Measured 1799 before #3950,
