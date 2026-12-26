@@ -38,7 +38,6 @@ from fichero_server.models.knowledge import (
     SourceGenre,
     SourceType,
 )
-from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
 from fichero_server.models import ClaimListResponse, Document
 
 router = APIRouter(prefix="/claims", tags=["claims"])
@@ -505,6 +504,7 @@ def _delete_claim_links_for_claim(db: Database, claim_id: str) -> list[dict[str,
 
 def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeClaim:
     """Create + persist a knowledge claim (validation + heuristic attribution)."""
+    from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject  # lazy: off the app import (#8119)
     refuse_date_subject(request.subject_canonical)
     # Validate source document exists (manual claims have no source doc)
     if request.source_document_id is not None:
@@ -618,6 +618,7 @@ def patch_claim_impl(
     and the thing it corrected. Provenance is stamped through #4415's guard —
     the same mechanism dates (#3322 5b) and catalogue re-runs already use.
     """
+    from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject  # lazy: off the app import (#8119)
     from fichero_server.workflows.curation_guard import record_superseded, stamp
     from fichero_server.workflows.tools._entity_writer import claim_identity_snapshot
 

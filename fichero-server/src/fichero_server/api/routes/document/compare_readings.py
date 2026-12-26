@@ -19,7 +19,6 @@ from pydantic import BaseModel, Field, model_validator
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
 from fichero_server.llm.read_guard import read_flag_of
-from fichero_server.llm.script_guard import WRONG_SCRIPT_MARK
 from fichero_server.models import Artifact, Document
 from fichero_server.workflows.run_comparison import RunComparisonError
 from fichero_server.workflows.transcription_accuracy import (
@@ -379,6 +378,7 @@ def _placed_words(by_segment: dict, words: list, count: int, width: Optional[int
 
 def _script_marked(row: Any, artifacts: dict[str, Any]) -> bool:
     """True when the artifact a reading came from carries the wrong_script mark (#8430)."""
+    from fichero_server.llm.script_guard import WRONG_SCRIPT_MARK  # lazy: off the app import (#8119)
     artifact = artifacts.get(row.derived_from_artifact_id)
     flag = read_flag_of(artifact) if artifact is not None else None
     return flag is not None and flag.get("kind") == WRONG_SCRIPT_MARK

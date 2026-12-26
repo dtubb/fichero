@@ -32,7 +32,6 @@ from fichero_server.api.main import (
 from fichero_server.models import Workflow
 from fichero_server.workflows.activity import get_activity_tracker
 from fichero_server.workflows.run_progress import summarize_run_state
-from fichero_server.workflows.run_scope import PATH_WRITING_TOOLS
 from fichero_server.workflows.workflow_store import WorkflowStore
 
 
@@ -587,6 +586,7 @@ async def run_tool_alone(
     """Run ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row
     (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the
     tool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed."""
+    from fichero_server.workflows.run_scope import PATH_WRITING_TOOLS  # lazy: off the app import (#8119)
     from fichero_server.api.routes.workflow.workflows import model_kind  # noqa: PLC0415
     from fichero_server.workflows.registry import get_tool_def  # noqa: PLC0415
     from fichero_server.workflows.selection import SelectionRefused, selection_document_ids  # noqa: PLC0415

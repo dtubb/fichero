@@ -12,7 +12,6 @@ from pydantic import BaseModel
 
 from fichero_server.api.main import get_library_database, whole_library_reader_only
 from fichero_server.db import Database
-from fichero_server.knowledge.review_precision import precision_by_maker
 
 router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg")
 
@@ -44,4 +43,5 @@ class ReviewPrecision(BaseModel):
 @router.get("/review-precision", response_model=ReviewPrecision)
 def get_review_precision(db: Database = Depends(get_library_database)) -> ReviewPrecision:
     """Per maker (provider, model, prompt version) and per kind: how much of what a person reviewed they verified."""
+    from fichero_server.knowledge.review_precision import precision_by_maker  # lazy: off the app import (#8119)
     return ReviewPrecision(makers=precision_by_maker(db))

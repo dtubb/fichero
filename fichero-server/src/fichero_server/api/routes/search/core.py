@@ -38,7 +38,6 @@ from fichero_server.db import (
     _search_result_preview,
     _search_match_terms,
 )
-from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits, keyword_entity_hits
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import DocType, Document, EmbeddingStatsResponse, SavedSearch
 from fichero_server.core.off_loop import off_loop
@@ -868,6 +867,7 @@ def _run_entity_semantic_queries(
     queries: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
+    from fichero_server.api.routes.search.keyword_hits import keyword_entity_hits  # lazy: off the app import (#8119)
     items: list[dict[str, Any]] = []
     for query in queries:
         try:
@@ -888,6 +888,7 @@ def _run_claim_semantic_queries(
     queries: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
+    from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits  # lazy: off the app import (#8119)
     items: list[dict[str, Any]] = []
     for query in queries:
         try:

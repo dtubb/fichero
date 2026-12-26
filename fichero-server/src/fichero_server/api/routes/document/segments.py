@@ -25,7 +25,6 @@ import uuid
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from fichero_server.media.layout_order import line_axis
 from fichero_server.media.rendition_boxes import SegmentsOnRendition
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,7 +40,7 @@ from fichero_server.api.routes.document.segment_conversion import (
     is_converted,
 )
 from fichero_server.api.library_header import optional_library_path
-from fichero_server.api.routes.document.segment_inspect_rows import SegmentInspectRead, inspect_selection
+from fichero_server.api.routes.document.segment_inspect_rows import SegmentInspectRead
 from fichero_server.api.routes.document.segment_representations import (
     KNOWN_KINDS,
     SegmentRepresentation,
@@ -5265,6 +5264,7 @@ def proposed_baseline(rect: list[float], direction: str | None, orientation: flo
     `orientation` (`source.segment.text-orientation`) is the degrees clockwise the text is turned on the page: the
     baseline is worked out upright, in the box's own frame, and carried to the page by that turn.
     ponytail: the turn is taken to the nearest quarter, as a box says nothing about a tilt; a drawn baseline is exact."""
+    from fichero_server.media.layout_order import line_axis  # lazy: off the app import (#8119)
     x, y, w, h = rect
     if line_axis(direction) in ("ttb", "btt"):
         points = [[0.5, 1.0], [0.5, 0.0]] if direction == "btt" else [[0.5, 0.0], [0.5, 1.0]]
@@ -5455,6 +5455,7 @@ class SegmentSplitPart(BaseModel):
 def estimated_cut(rect: list[float], fraction: float, direction: str | None) -> list[list[float]]:
     """Two rects from one, cut at `fraction` of the text along the line's direction: the FIRST is
     the text before the cut. `rtl` text starts at the right edge, `ttb` and `ttb-lr` at the top."""
+    from fichero_server.media.layout_order import line_axis  # lazy: off the app import (#8119)
     x, y, w, h = rect
     if line_axis(direction) == "ttb":
         return [[x, y, w, h * fraction], [x, y + h * fraction, w, h * (1 - fraction)]]
@@ -6980,6 +6981,7 @@ def inspect_segments(
     """`GET /api/segments/inspect?segment_ids=...` -- the Inspector's form for a selection: the rows of its level, each with
     its state across the selection (set, inherited, mixed, none) and its choices (`source.editor.inspector-form-comes-from-the-engine`).
     An id that is not found, is deleted, or is on a page the caller may not read is left out and counted in `withheld`."""
+    from fichero_server.api.routes.document.segment_inspect_rows import inspect_selection  # lazy: off the app import (#8119)
     ids = list(dict.fromkeys(segment_ids))
     found = [row for row in (db.get(Segment, i) for i in ids) if row is not None and row.deleted_at is None]
     readable = set(readable_documents(request, x_fichero_library_path, sorted({r.document_id for r in found})))

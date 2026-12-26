@@ -26,7 +26,6 @@ from fastapi.responses import FileResponse
 
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
-from fichero_server.db.document_paths import package_file
 from fichero_server.media.region_crops import RegionCropUnavailable
 from fichero_server.media.segment_pictures import (
     SIZE_LIMIT,
@@ -79,6 +78,7 @@ async def get_segment_picture(
     ),
     db: Database = Depends(get_library_database),
 ):
+    from fichero_server.db.document_paths import package_file  # lazy: off the app import (#8119)
     try:
         options = SegmentPictureOptions(
             size=size, margin=margin, straighten=straighten, mask=mask
