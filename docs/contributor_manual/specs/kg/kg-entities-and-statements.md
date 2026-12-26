@@ -272,7 +272,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   refuse a date or a bare number as a subject; the dates section stores the date in `date_values` and
   `time_start` and gives the claim no subject. Not yet built: an entity named a date, and a date inside an
   entity's name or description. *Tests:*
-  `fichero-server/tests/unit/kg/test_date_never_subject_or_entity.py`,
+  `fichero-server/tests/unit/workflows/test_date_never_subject_or_entity.py`,
   `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_svo_stores_the_date_as_a_value_never_the_subject`.
 - `kg.dates.excerpt-is-the-date-words` — **[GAP]** (#8359) `source_excerpt` on a date value holds the
   date words as written and nothing else; a value whose excerpt is not a span containing the date's own
@@ -312,7 +312,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   review queues, the graph, the entity and document inspectors. A statement a person confirmed, edited or rejected
   is never superseded, and one the re-run reproduces stays live under the new run. The page shows one live set per
   step. *Built:* (#8575; `curation_guard.supersede_earlier_runs`, `trash_visibility.visible_claims`;
-  `fichero-server/tests/unit/kg/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
+  `fichero-server/tests/unit/workflows/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
   versions a recipe step yet, #6278); a step that finds nothing on a page on its re-run leaves the earlier
   statements live; statements written before runs were recorded are not superseded.
 - `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
@@ -626,7 +626,7 @@ The translation record, one per statement (or name form) and target:
   patch. Not
   built: the English display fields are not migrated into it (section G's row), and no Swift
   test shows that no app store holds a translation. *Test:*
-  `fichero-server/tests/unit/kg/test_statement_translation_record.py`.
+  `fichero-server/tests/unit/models/test_statement_translation_record.py`.
 - `kg.lang.original-is-never-replaced` — **[PARTIAL]** (#7162) no write path puts translated
   words into `predicate_verb`, `object_phrase`, `text` or a name's preferred form, and grounding,
   anchoring, duplicate detection, merge proposals and the search of record read the original
@@ -1211,7 +1211,7 @@ of `../source/models-chains-and-projects.md`; the second paragraph is Step 5.1 o
 
 #### Step 9.2 — The translation record on the statement; the English fields migrated; the original guarded (#7162)
 - Behaviours: `kg.lang.translation-is-a-field-on-the-statement`, `kg.lang.original-is-never-replaced`
-- Tests: `fichero-server/tests/unit/kg/test_statement_translation_record.py`; to write: `test_translation_never_reaches_the_original.py` in fichero-server/tests/unit/kg/
+- Tests: `fichero-server/tests/unit/models/test_statement_translation_record.py`; to write: `test_translation_never_reaches_the_original.py` in fichero-server/tests/unit/kg/
 - Depends on: 9.1
 - Size: M
 
