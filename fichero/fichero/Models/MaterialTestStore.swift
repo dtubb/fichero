@@ -50,7 +50,7 @@ final class MaterialTestStore {
                 started = try success.body.json
                 return true
             case .unprocessableContent(let error):
-                refusal = (try? error.body.json)?.detail?.description ?? "The engine would not test these pages."
+                refusal = (try? error.body.json)?.detail.sentence ?? "The engine would not test these pages."
             case .undocumented(let code, let body):
                 errorMessage = await EngineErrorDetail.message(from: body) ?? "Could not test these pages (HTTP \(code))"
             }
