@@ -1733,7 +1733,7 @@ async def model_candidates(
     as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
     from fichero_server.recipes.assemble import (
-        READ_MATERIALS, READING_JOBS, _refusal, lists_project_languages, script_coverage, needs_permission, offered_to_compare, other_period, rank_key, script_fit as card_script_fit)
+        READ_MATERIALS, READING_JOBS, _refusal, kept_order, lists_project_languages, script_coverage, needs_permission, offered_to_compare, other_period, script_fit as card_script_fit)
     from fichero_server.recipes.discovery import (
         NO_PROJECT,
         TIER_WORDS,
@@ -1798,8 +1798,7 @@ async def model_candidates(
     # material where a project may have several. The step's own model stays, said as refused.
     if worth_only:
         cards = for_the_project(cards, job, a, material, chosen_id)
-    kept = sorted((c for c in cards if c.runs_here and not c.offered_only and _refusal(job, c, a, material) is None),
-                  key=lambda c: rank_key(job, c, material, a))
+    kept = kept_order(job, cards, a, material)
     rank = {c.id: i for i, c in enumerate(kept, 1)}
     # No reader chosen for the step (nothing saved yet, or the project's recipe has no such step): the top-ranked model that runs
     # on this Mac at no cost (a download is free: the plan offers it) is already the pick, not waiting for a click (`source.find.free-local-model-is-the-default-pick`).
@@ -2346,14 +2345,23 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
     from fichero_server.recipes.where_it_runs import places_it_can_run
 
     mac_gb, hf_ready = this_mac_memory_gb(), bool(remote_compute(price=False)["available"])  # never the network
-    from fichero_server.recipes.assemble import rank_key, script_fit  # the models finder's words and order (#8373)
+    from fichero_server.recipes.assemble import kept_order, script_fit  # the models finder's words and order (#8373)
 
     material = a.materials[0] if a and a.materials else "handwriting"
-    return step_choices(setup["recipe"], setup["answers"], _offered_cards(a), may_leave=may_leave, pages=pages,
+    offered = _offered_cards(a)
+    # the candidates route's place: the kept cards numbered by the rules, every other card one shared tail place (#8373)
+    places: dict[str, dict[str, int]] = {}
+
+    def _place(j: str, c: Any) -> int:
+        if j not in places:
+            places[j] = {k.id: i for i, k in enumerate(kept_order(j, offered, a, material), 1)}
+        return places[j].get(c.id, len(places[j]) + 1)
+
+    return step_choices(setup["recipe"], setup["answers"], offered, may_leave=may_leave, pages=pages,
                         places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters),
                         fits=(lambda c: script_fit(c, a, material)) if a is not None else None,
-                        rank=lambda j, c, picked: (c.id != picked, _offered_order(c)[0] != 0, rank_key(j, c, material, a),
-                                                   _offered_order(c), c.id))  # the candidates route's own order (#8373)
+                        rank=(lambda j, c, picked: (c.id != picked, _offered_order(c)[0] != 0, _place(j, c),
+                                                    _offered_order(c), c.id)) if a is not None else None)  # the candidates route's own order (#8373)
 
 
 def _reader_notes(runs: list[dict[str, Any]]) -> list[str]:
