@@ -718,9 +718,6 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   `test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
   `::test_delete_api_key_invalidates_cache`,
   `test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
-  Built note (#8494, not part of this bullet's rule): `llm/__init__.py` also holds `is_model_record_id` and
-  `extract_model_profile_reference`, which read a bare 32-hex saved-model id as the model profile it names
-  (`test_translate_model_record_8494.py`). `get_api_key` and the key cache are unchanged.
 
 ### Test matrix
 

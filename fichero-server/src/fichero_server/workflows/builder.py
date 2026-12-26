@@ -294,30 +294,15 @@ def _resolve_node_llm_config_inner(
         or node_def.config.get("model_profile")
     )
     if not profile_ref:
-        from fichero_server.llm import extract_model_profile_reference
+        from fichero_server.workflows.model_record import profile_reference
 
-        profile_ref = extract_model_profile_reference(node_provider)
+        profile_ref = profile_reference(node_provider)
     if profile_ref:
-        from fichero_server.llm import (
-            is_model_record_id,
-            resolve_model_profile_for_capability,
-        )
-        from fichero_server.llm.model_profiles import ModelProfileNotFoundError
+        from fichero_server.workflows.model_record import resolve_profile_reference
 
-        try:
-            return resolve_model_profile_for_capability(
-                str(profile_ref),
-                base_config=workflow_llm_config,
-                required_capability=required_capability,
-            )
-        except ModelProfileNotFoundError as exc:
-            if not is_model_record_id(str(profile_ref)):
-                raise
-            # A step's chosen model whose record was deleted: said as that, never as an unknown provider (#8494).
-            raise ValueError(
-                "the model chosen for this step is missing (its saved model no longer exists). "
-                "Choose a model for this step again in its settings."
-            ) from exc
+        return resolve_profile_reference(
+            profile_ref, base_config=workflow_llm_config, required_capability=required_capability,
+        )
 
     if node_provider or node_model:
         provider = node_provider or workflow_llm_config.provider
