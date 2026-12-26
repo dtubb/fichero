@@ -521,9 +521,10 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   parent keeps every value and shows a value whose field is no longer declared as "no longer asked"; a merge of two
   categories repoints their things and their children in one audited action with one undo and answers the old key;
   retiring hides a category and changes no entity. *Built:* rename, move and retire are edits of the classification value
-  through `/api/classifications` (audited, undoable; a move to a descendant is refused). *Not built:* a merge of two
-  categories as one audited action with one undo, the old key answering as the new one, and a value whose field is
-  no longer declared shown as "no longer asked". *Test (to write):* test_taxonomy_edits.py.
+  through `/api/classifications` (audited, undoable; a move to a descendant is refused). A value whose field is no
+  longer declared is kept and reads `no_longer_asked` (`models/node_prototypes.py` `effective_node_attributes`).
+  *Not built:* a merge of two categories as one audited action with one undo, and the old key answering as the new
+  one. *Test:* fichero-server/tests/unit/models/test_taxonomy_edits.py.
 - `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[PARTIAL]** (#5365, #1678 → #NEW-5) membership of an
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
