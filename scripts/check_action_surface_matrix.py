@@ -44,6 +44,8 @@ MENU_FILES = {
     MENUS_DIR / "ViewMenuPaneSections.swift",
     MENUS_DIR / "ImagePreviewMenuCommands.swift",
     MENUS_DIR / "AddItemMenu.swift",
+    # The scene body's Edit menu (Rename, Delete), moved out of FicheroApp.swift (#8515).
+    MENUS_DIR / "Scene" / "EditMenuCommands.swift",
     # `CommandMenu("Page")`/`CommandMenu("Project")` (were Read/Knowledge), inserted at
     # FicheroApp.swift:524 — genuinely a menu file, just never added here
     # (found 2026-09-27: it holds six of the "New …" creation buttons this
