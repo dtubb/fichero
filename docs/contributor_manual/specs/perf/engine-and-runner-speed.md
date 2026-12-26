@@ -117,7 +117,7 @@ Four rules every line below serves:
 | Sample files of each type | `test-fixtures/files/` (PDF, JPG, TIFF, PNG, DOCX, WAV, MP3, HEIC, JP2 and others) via `fichero-server/tests/fixture_paths.py` (`sample_file`) | [PARTIAL]: one of each, no truth, no spread, no EXIF rotation, no multi-frame TIFF, no mixed-size PDF |
 | Public PAGE and ALTO pages with provenance | `fichero-server/tests/unit/formats/fixtures/` and its `PROVENANCE.md` (Arabic, Cree syllabics, tables, multilingual ALTO); the vendored corpus `fichero-server/tests/unit/formats/fixtures/corpus/CORPUS.md` adds vertical Chinese and Japanese, Syriac, Greek and Ajami | [OK] as reader fixtures. XML only, no images: they serve the import and export round-trip case, never reading or layout. Two rows are CC-BY-SA-4.0 |
 | Ground-truth catalogue | `docs/contributor_manual/testing/ground-truth-catalogue.yaml` and its `.md` (#8277: 45 sets covered, 38 candidates, 30 of the candidates' licences UNVERIFIED) | [PARTIAL]: not read by any code; it becomes the manifest's candidate list |
-| Evaluation route and CLI | `fichero-server/src/fichero_server/api/routes/evaluation.py`; the generated `evaluation` group in `fichero-cli/src/fichero_cli/openapi_surface_generated.py` | [PARTIAL]: no bench job behind them; the module `fichero_server/evaluation/language_bench.py` exists, the bench route, the CLI command the MCP tool do not |
+| Evaluation route and CLI | `fichero-server/src/fichero_server/api/routes/evaluation.py`; the generated `evaluation` group in `fichero-cli/src/fichero_cli/openapi_surface_generated.py` | [PARTIAL]: no bench job behind them; the module `fichero_server/evaluation/language_bench.py` exists, the bench route, the CLI command and the MCP tool do not |
 | Who made a reading | `made_by_a_person` in `fichero-server/src/fichero_server/models/segments.py`; `unmarked_import_pages` in `fichero-server/src/fichero_server/recipes/bakeoff.py` | [OK] as the one rule; no bench case imports truth and trains on it, or checks a remote reading's provenance |
 | A rung on a machine without its tool | `PERF_MISSING` in `fichero-builder/fichero_builder/check_tool.py` | [PARTIAL]: "not run" only for a perf crash that matches the pattern; any other missing interpreter is judged red (#8288) |
 | Language fixtures, one folder per script family | ordered in `compute/correct-measure-distil.md` section F and the retired build order step 0.1 | [GAP] |
@@ -221,7 +221,7 @@ Local models load from the local cache only (`HF_HUB_OFFLINE`, as the test conft
 
 ### Recording new answers
 
-Recording is its own command its own run: it is started by a person, never by the ladder or the nightly; it names the
+Recording is its own command and its own run: it is started by a person, never by the ladder or the nightly; it names the
 steps and the budget in dollars, capped in `harness.toml [spend]`; it runs the same cases in record mode, which is new
 (send, then append: today's `capturing` sends nothing), stops when the budget is
 spent, and writes one JSONL book per step and model under the corpus folder (key, text, usage, finish reason, model id,
@@ -240,7 +240,7 @@ set, each scored by the metrics of its steps.
 | Prepare images (`prepare-the-image`) | faded, rotated, EXIF-rotated, blank pages | expected orientation and size; blank flagged | orientation and size exact; blank recall |
 | Split pages (`split-pages`) | spreads in JPG, PDF and TIFF, dark and bright gutters, one rotated | cut positions | cut IoU at 0.9; split precision and recall |
 | Find regions (`find-regions`) | one and two columns, marginalia, tables | regions with kinds | precision and recall at IoU 0.5, per kind |
-| Find lines (`find-lines`) | every hand script | line boxes and reading order | line IoU at 0.5; reading order exact |
+| Find lines (`find-lines`) | every hand and script | line boxes and reading order | line IoU at 0.5; reading order exact |
 | Leave out (`leave-out`) | pages with decorations and blank backs | which regions are left | precision and recall |
 | Find the script (`find-the-script`) | every script | script code | accuracy |
 | Read a line, read a page (`read-a-line`, `read-a-page`; Kraken, local and replayed cloud readers) | every language and hand | line text | CER on grapheme clusters after aligning each predicted line to the truth line with the greatest polygon overlap, reading order scored apart; order-based CER only for single-column pages; WER where the script has spaces |
@@ -301,7 +301,7 @@ it for both legs.
 - **Tightening.** A better figure tightens the baseline only in a run that asks to (as `perf_ratchet.py` does with
   `FICHERO_PERF_TIGHTEN=1`); loosening is a hand edit refused by `raised_baselines` unless the commit carries a reason.
 
-## Where it runs, the one command the nightly report
+## Where it runs, the one command and the nightly report
 
 | Tier | Where | Trigger | Budget | Cost |
 |---|---|---|---|---|
@@ -317,7 +317,7 @@ The deterministic leg is not the perf rung; `[check.perf]` keeps the hardware le
 job's 15-minute limit holds the 8-minute smoke budget with room for its other tests.
 
 **The bench is an engine job.** It is an engine module, `fichero_server/evaluation/` (`language_bench.py` its language
-harness, #8293), started by `POST /api/evaluation/bench`, the generated CLI command the MCP tool, with a
+harness, #8293), started by `POST /api/evaluation/bench`, the generated CLI command and the MCP tool, with a
 `python -m fichero_server.evaluation.language_bench` entry for a worker. It takes the leg (`deterministic|hardware`), the
 set (`smoke|full`) and the steps (job ids, repeatable), writes one row per case to the step-outcome ledger
 (`stepcontract.errors.ledger`: commit, Mac model, thermal, load, corpus hash, every figure; no second history file) and
@@ -404,9 +404,9 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   ones, writes its rows to the step-outcome ledger and prints one `PERF-RESULT` line; the perf rung and the GitHub job call
   it.
 - `testbench.run.is-an-engine-job` — **[PARTIAL]** (#8272, #8293) the bench is an engine module, `fichero_server/evaluation/`
-  (`language_bench.py` its language harness), started by `POST /api/evaluation/bench`, the generated CLI command the
+  (`language_bench.py` its language harness), started by `POST /api/evaluation/bench`, the generated CLI command and the
   MCP tool, with a `python -m` entry; a command in `scripts/` only starts a scratch engine and calls it. Built: the module
-  `evaluation/language_bench.py` and its `python -m` entry; not built: the route, the generated CLI command the MCP tool.
+  `evaluation/language_bench.py` and its `python -m` entry; not built: the route, the generated CLI command and the MCP tool.
 - `testbench.run.language-bench-guard` — **[OK]** (#8272) `scripts/check_language_bench.py` runs the language bench
   (`python -m fichero_server.evaluation.language_bench --mode fake-cloud --stand-in`) over two fixture sets under
   `fichero-server/tests/fixtures/language_bench` and fails when a set has no row, a pass (first-read, review) is missing from
@@ -429,7 +429,7 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   `tests/unit/evaluation/test_engine_bench.py`.
 - `testbench.run.engine-benchmark-readings` — **[GAP]** (#8263 folded into #8272) the real engine returns the text, entities
   and ranked pages per page to the driver (the engine CLI has no command for it: every real run is REFUSED, never red), and the
-  bench is started by `POST /api/evaluation/bench`, the generated CLI command the MCP tool.
+  bench is started by `POST /api/evaluation/bench`, the generated CLI command and the MCP tool.
 - `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
   perf on the check runner: it makes the corpus in a clean clone, runs the driver once (it discards a cold run, runs 3 warm ones and judges and records each figure's median), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
   (busy: no alert), `bench-refused` (not exactly one result line, or no readings source) or `bench-red`; only a result that is red against
