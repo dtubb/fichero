@@ -251,3 +251,12 @@ def test_a_milestone_named_with_several_words_is_filed_under_its_full_name(env):
     assert {i["milestone"] for i in issues} == {"Builder: agent profiles"}
     assert "Builder: agent profiles Step 1.1: the model" in {i["title"] for i in issues}
 
+
+def test_a_draft_index_with_a_stage_marker_files_only_the_steps_from_that_stage(env, capsys):
+    """plan.file.from-stage (#8622): the 29 steps are filed without approving the whole Builder index."""
+    text = SPEC.format(status="DRAFT").replace("### Stage 2 — second\n", "### Stage 2 — second\n\n<!-- steps: file from Stage 2 -->\n")
+    env.spec.write_text(text)
+    assert env() == 0, capsys.readouterr().err
+    assert [i["title"] for i in env.db()["issues"]] == ["thing Step 2.1: the view"]
+    env.spec.write_text(SPEC.format(status="DRAFT"))
+    assert env() == 1 and "APPROVED" in capsys.readouterr().err, "a DRAFT with no marker is still refused"

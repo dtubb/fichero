@@ -14,6 +14,7 @@ from fichero_builder import journal
 _STEP = re.compile(r"^####\s+Step\s+(\d+\.\d+)\s+—\s+(.*?)(?:\s+\(#\d+\))?\s*$")
 _STAGE = re.compile(r"^###\s+Stage\s+(\d+)\b")
 _FIELD = re.compile(r"^-\s+(Behaviours|Tests|Depends on|Size):\s*(.*?)\s*$")
+_FROM = re.compile(r"^<!--\s*steps:\s*file from Stage\s+(\d+)\s*-->\s*$", re.M)  # plan.file.from-stage: only stages N and later are filed
 
 
 class Refused(Exception):
@@ -21,9 +22,11 @@ class Refused(Exception):
 
 
 def parse(text: str) -> tuple[str, list[dict]]:
-    """(milestone, steps in file order). Refuses a spec that is not APPROVED or names no milestone or has no steps."""
+    """(milestone, steps in file order). Refuses a spec that is not APPROVED or names no milestone or has no steps. A spec whose
+    build order has a `<!-- steps: file from Stage N -->` line is read for stages N and later only, APPROVED or not (plan.file.from-stage)."""
     head = text.splitlines()[:20]
-    if not any("**Status: APPROVED" in line for line in head):
+    from_stage = int(f.group(1)) if (f := _FROM.search(text)) else None
+    if from_stage is None and not any("**Status: APPROVED" in line for line in head):
         raise Refused("the spec is not APPROVED (a `> **Status: APPROVED` line in its first 20 lines); a PROPOSED spec is not filed")
     m = next((re.match(r">\s*Milestone:\s*(\S.*?)\s*$", line) for line in head if line.startswith(">") and "Milestone:" in line), None)
     if not m:
@@ -44,6 +47,8 @@ def parse(text: str) -> tuple[str, list[dict]]:
             steps.append(cur)
         elif cur and (f := _FIELD.match(line)):
             cur["fields"][f.group(1)] = f.group(2)
+    if from_stage is not None:
+        steps = [s for s in steps if int(s["stage"]) >= from_stage]
     if not steps:
         raise Refused("the build order has no `#### Step N.M — title` headings")
     for i, s in enumerate(steps):
