@@ -482,9 +482,10 @@ async def get_thread_history(
     """
     try:
         # Get checkpointer
-        from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
+
+        checkpointer = shared_reader(db.path)
 
         # Check if thread exists
         config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
@@ -695,9 +696,10 @@ async def list_threads(
         List of threads with their current status
     """
     try:
-        from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
+
+        checkpointer = shared_reader(db.path)
 
         thread_ids = await checkpointer.alist_threads(limit=limit)
 
@@ -1059,9 +1061,10 @@ async def delete_thread(
         404: Thread not found
     """
     try:
-        from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer  # noqa: PLC0415
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
+
+        checkpointer = shared_reader(db.path)
 
         # Check if thread exists in either canonical store. Accepted runs are
         # persisted before the first checkpoint, so delete must not depend on
@@ -1174,15 +1177,14 @@ async def _cancel_settled_run(
 
     # #4315: settle any documents the run left at Status.processing.
     try:
-        from fichero_server.workflows.checkpointer import (  # noqa: PLC0415
-            AsyncDuckDBCheckpointer,
-        )
         from fichero_server.workflows.completion import (  # noqa: PLC0415
             collect_processed_document_ids,
             finalize_run_documents,
         )
 
-        checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+        from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
+
+        checkpointer = shared_reader(db.path)
         tup = await checkpointer.aget_tuple(
             {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
         )

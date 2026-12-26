@@ -385,9 +385,10 @@ async def settle_documents_for_dead_run(
     Returns the number of documents settled. Raises nothing: a recovery sweep
     must never break library-open, and the caller logs.
     """
-    from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer
 
-    checkpointer = AsyncDuckDBCheckpointer.from_db_path(db.path)
+    from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
+
+    checkpointer = shared_reader(db.path)
     tup = await checkpointer.aget_tuple(
         {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
     )

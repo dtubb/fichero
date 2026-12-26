@@ -306,17 +306,25 @@ def release_readers(path: Any = None) -> None:
             reader.__exit__()
 
 
-async def _checkpoint(db: Any, thread_id: str) -> tuple[dict[str, Any], list[Any]]:
+def shared_reader(db_path: Any) -> Any:
+    """The library's one kept checkpointer: every route and sweep that reads or edits checkpoints takes it here, never
+    a connection of its own (#8413). A stand-in that is not a real checkpointer is returned but not kept."""
     from fichero_server.workflows.checkpointer import AsyncDuckDBCheckpointer
 
+    key = _reader_key(db_path)
+    reader = _READERS.get(key)
+    if reader is None:
+        reader = AsyncDuckDBCheckpointer.from_db_path(db_path, setup_once=True)
+        if isinstance(reader, AsyncDuckDBCheckpointer):
+            _READERS[key] = reader
+    return reader
+
+
+async def _checkpoint(db: Any, thread_id: str) -> tuple[dict[str, Any], list[Any]]:
     import asyncio
 
-    key = _reader_key(db.path)
-    checkpointer = _READERS.get(key)
-    if checkpointer is None:
-        # Opened off the loop (the connect and the table setup wait on the database), once per library.
-        checkpointer = _READERS[key] = await asyncio.to_thread(
-            lambda: AsyncDuckDBCheckpointer.from_db_path(db.path, setup_once=True))
+    # Opened off the loop (the connect and the table setup wait on the database), once per library.
+    checkpointer = await asyncio.to_thread(shared_reader, db.path)
     found = await checkpointer.aget_tuple({"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}})
     if not found:
         return {}, []
