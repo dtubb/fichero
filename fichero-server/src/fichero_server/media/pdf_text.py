@@ -1,7 +1,7 @@
 """``PdfFile``: an open PDF for the readers that want its page count, info dictionary and outline (#4609).
 
 It is a ``PdfPages`` (``media/pdf_render.py``, pypdfium2): text, labels, word boxes, lines, sizes, pictures,
-metadata and the outline all come through that one reader. Neither PyMuPDF nor pypdf is used in the engine.
+metadata and the outline all come through that one reader. PyMuPDF is not used in the engine.
 """
 
 from __future__ import annotations
