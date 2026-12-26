@@ -380,7 +380,9 @@ def test_a_canary_with_eight_cases_and_one_failed_keeps_the_runner_fit_and_ends_
     out = check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
     assert out["fit"] is True and out["cases"] == 8 and check_tool.swift_canary_unfit() == {}
     d = check_tool.swift_down()
-    assert d["down"] is False and d["greens"] == 0, "back, but the canary counts as no green and no Swift rung"
+    assert d["down"] is False and d["greens"] == 1, "back, and the canary pass is one green (#8634); no Swift rung"
+    check_tool.swift_canary(state, CANARY_CFG, "m4:~/g")
+    assert check_tool.swift_down() is None, "#8634: two canary passes with cases lift the down fact with no train's Swift run"
 
 
 def test_an_unfit_runner_is_checked_again_after_15_minutes_and_a_pass_clears_down(state, monkeypatch):

@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -716,7 +716,7 @@ def _working(handles: dict) -> int:
     fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
     nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles) - sum(1 for x in lanes.values() if lane_priority.freed(x, handles, _now()))  # local.flow.priority-admission; #8635 blocked on a person
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -1412,7 +1412,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     got = _follow_now(getattr(procs, "root", "") or "")
                     alert(lane["id"], s["step"], f"the loop's code refuses the rules ({str(e)[:150]}); the step waits queued (follow: {got or 'none'})", str(journal.path()), [])
                 return True
-            return block(s, f"the step could not start: {e}")
+            return net_outage.requeue(alert, move, lane["id"], s, str(e)) if str(e).startswith(work.NETWORK_DOWN) else block(s, f"the step could not start: {e}")  # #8634: an outage queues it again
         lane["session_step"], lane["session_head"] = s["step"], procs.head_of(lane)  # what an adopting loop checks (items: step and head must match)
         move(s, "sent", f"message {lane['seq']}")
         return True
@@ -4542,7 +4542,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     busy = lane_priority.land_cleared_passes(load, lambda: lane_priority.order(load(), handles, _green_first, _ours, needs_clean_up), lambda lane: _safe(_land_cleared_off_cursor, lane, procs, workers_n, push, out, (handles, chains))) or busy  # #8279: land only, never manage or tick_lane again
     _mark("alerts")
     _safe(idle_alert, chains)
-    _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json")))
+    _safe(lambda: lane_priority.starved_alert(handles, load(), _now(), _ours, alert, WRITING, str(journal.STATE / "queue.json"), journal.alert_rows()))
     _safe(external_pane_alert)
     _safe(late_start_alert)
     _safe(park_alert)
@@ -4601,7 +4601,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "lanes_max", "lanes_min", "priority",
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "lanes_max", "lanes_min", "priority",
                  "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
@@ -4954,7 +4954,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
-    DONE_STALE_H[0] = float(cfg.get("done_stale_hours", 6))
+    DONE_STALE_H[0], lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("done_stale_hours", 6)), float(cfg.get("blocked_free_minutes", 20))  # #8635
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
@@ -6327,12 +6327,12 @@ def real_procs(root) -> Procs:
             return TRAIN_DONE.get(first_tid)
         hosted_track.report(first_tid + "-r", cand, land_tool.resolve_branch(repo, branch), ci.Hosted(cicfg, str(repo)), cicfg, tell, local)
 
-    def train_run(spec, tid, base="", resume=None, area="", hosted=False):
-        pinned = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch))
-        deadline = time.time() + TRAIN[0].max_run_min * 60
-        merge, rung, rungs_for = train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area,
-                                                    infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once,
-                                                    owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo)))
+    def _runners(spec, tid, base, area, deadline=0.0):  # (pinned tree, deadline, merge, rung, rungs_for) over the land branch's tip as it is now: the train's and a restart's alike
+        pinned, deadline = work.ensure_pinned(str(root), "", land_tool.resolve_branch(repo, branch)), deadline or time.time() + TRAIN[0].max_run_min * 60
+        return (pinned, deadline, *train.real_runners(repo, branch, pinned, tid, deadline, base=base, scans=tip_watch.scans_on_train(TRAIN[0].security_perf, TRAIN[0].scans_at_tip), area=area, infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once, owed={x["head"]: x.get("owed") or [] for x in spec}, guard_data=area_trains.guard_data(spec, str(repo))))
+
+    def train_run(spec, tid, base="", resume=None, area="", hosted=False, deadline=0.0):  # `deadline`: a restart keeps the train's own
+        pinned, deadline, merge, rung, rungs_for = _runners(spec, tid, base, area, deadline)
         cicfg = ci.load(tomllib.loads((root / "harness.toml").read_text()))  # local.ci.*: read each train, so a change needs no restart
         base_sha = base or land_tool.resolve_branch(repo, branch)
         tell = lambda m: alert("-", "train", m, str(journal.path()), [])  # noqa: E731
@@ -6373,7 +6373,7 @@ def real_procs(root) -> Procs:
                 run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
             if hosted is not None:
                 ci.daily(cicfg, tell)
-            return res
+            return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: _runners(spec, tid, base, area, deadline)[2:4], lambda resume: train_run(spec, tid, base, resume, area, False, deadline))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed
         finally:  # the candidate refs are only kept while the train runs: a ref pins its commits against gc
             train.drop_refs(repo, tid)
             train_record(tid).unlink(missing_ok=True)
@@ -6381,7 +6381,7 @@ def real_procs(root) -> Procs:
     procs = Procs(start=start, alive=lambda h: h.poll() is None, send=send, model_of=model_of, builder_moved=builder_moved,
                  handoff_of=lambda lane: handoff_newer(j, lane) if (j := jail.load(root)) else "",
                  park_cleared=park_cleared, watched=lambda lane: run_alive(jail.load(root), lane.get("feed", "")), thin=thin_snapshots, autofix=lambda lane, step, findings, skip: work.autofix(ns(lane), step["step"], findings, Path(step["brief"]).read_text(), skip), free_gb=lambda: shutil.disk_usage(rules.get("jail", {}).get("workroot") or str(root)).free / 1e9,
-                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch), row=row, chain=chain,
+                 drop_index=drop_index, premerge=premerge, deps=deps_job(root), deps_cfg=deps_cfg(root), deps_lock=deps_lock_job(root), gh_watch=gh_watch_job(root)[0], gh_watch_s=gh_watch_job(root)[1], uv_prune=(lambda: as_worker("uv cache prune")) if rules.get("jail", {}).get("user") else None, worker_cli=worker_cli_job(root, rules, mdl), rebase=lambda lane: work.do_rebase(ns(lane), branch, raises=True), row=row, chain=chain,
                  stack_hold=lambda lane, step, under: work.stack_hold(ns(lane), step["step"], under),
                  build_free=lambda: check_tool.build_lock_free(check_tool.load(root)),
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),

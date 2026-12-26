@@ -454,3 +454,35 @@ def test_a_mixed_xctest_and_swift_testing_red_is_not_a_run_cut_early(tmp_path, m
     Fake(monkeypatch, tmp_path, [(0, ""), (65, (fx / "swift-test-20261207-115231-imac.log").read_text())])
     b = check_tool.swift_tests(tmp_path, cfg, only=sel)
     assert not b["ok"] and "early" not in b and set(b["failing"]) < set(r["failing"]), "the base's one red is one of the candidate's"
+
+
+def _swift_tree(tmp_path):
+    t = tmp_path / "fichero" / "Tests" / "Unit" / "general"
+    t.mkdir(parents=True)
+    (t / "ClientTests.swift").write_text("import FicheroAPIClient\nstruct ClientTests {}\n")
+    (t / "ViewTests.swift").write_text("struct ViewTests {}\n")
+    (t / "MoreTests.swift").write_text("struct MoreTests {}\n")
+    (t / "TestFixtures.swift").write_text("enum TestFixtures {}\n")
+    return check_tool.Config(build_paths=("fichero/",), swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit",
+                             swift_client_dir="fichero/fichero-api-client/Sources/FicheroAPIClient")
+
+
+def test_a_diff_of_only_the_generated_client_runs_the_suites_that_use_the_client(tmp_path):
+    """local.train.swift-by-reach (#8600)."""
+    cfg = _swift_tree(tmp_path)
+    assert check_tool.swift_affected(tmp_path, ["fichero/fichero-api-client/Sources/FicheroAPIClient/Types.generated.swift"], cfg) == ["FicheroTests/ClientTests"]
+
+
+def test_a_changed_shared_test_support_file_runs_the_whole_plan_and_the_row_says_why(tmp_path):
+    cfg = _swift_tree(tmp_path)
+    files = ["fichero/Tests/Unit/general/TestFixtures.swift"]
+    assert check_tool.swift_affected(tmp_path, files, cfg) is None
+    assert "shared test support changed" in check_tool.swift_whole_why(files, cfg)
+    assert check_tool.swift_affected(tmp_path, ["fichero/Tests/Unit/general/ViewTests.swift"], cfg) == ["FicheroTests/ViewTests"]
+
+
+def test_the_row_says_how_many_suites_ran_and_how_many_were_left_out(tmp_path):
+    from fichero_builder import swift_reach
+    cfg = _swift_tree(tmp_path)
+    assert swift_reach.counts(["FicheroTests/ViewTests"], tmp_path, cfg) == {"suites_ran": 1, "suites_left_out": 2}
+    assert swift_reach.counts(None, tmp_path, cfg) == {}

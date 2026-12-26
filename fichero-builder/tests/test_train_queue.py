@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas, work
+from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas, train_rebase, work
 from test_queue_verb import Fake
 
 
@@ -59,6 +59,7 @@ class Trained:
         queue.TRAIN[0] = cfg or train.Cfg()
         self.fake, self.bad, self.conflict, self.rungs, self.trains, self.areas = Fake(), set(bad), set(conflict), [], [], []
         self.fake.procs.train_run = self.run_train
+        self.resumes = []
         self.fake.procs.sleep = lambda s: setattr(clock, "t", clock.t + 600)  # ten minutes a tick
         self.fake.chain = self.chain
         self.fake.procs.chain = self.chain
@@ -79,10 +80,15 @@ class Trained:
         hit = [h for h in cand.split("+") if h in self.bad and name == "swift-tests" and not fixed]
         return not hit, f"{name} failed: {hit}" if hit else "ok"
 
-    def run_train(self, spec, tid, area=None):
+    def run_train(self, spec, tid, area=None, resume=None, **kw):
         self.trains.append([x["key"] for x in spec])
         self.areas.append(area)
-        return train.run_train(spec, merge=self.merge, rung=self.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid=tid)
+        self.resumes.append(resume)
+        passed = {}  # the rows the run reports as passed: a train a landing cancelled restarts with the unreached ones (#8567, as queue.train_run)
+        res = train.run_train(spec, merge=self.merge, rung=self.rung, rungs_for=lambda hs: ["build", "swift-tests", "unit"], tid=tid, resume=resume,
+                              on_progress=lambda kind, value: passed.__setitem__(value["name"], value) if kind == "passed" else None)
+        return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], passed, lambda: (self.merge, self.rung),
+                                           lambda r: self.run_train(spec, tid, area=area, resume=r))
 
     def go(self, n=4):
         return queue.run(self.fake.procs, workers_n=n, push=True, out=lambda s: None)
@@ -2487,7 +2493,8 @@ def test_a_landing_with_disjoint_files_leaves_the_other_train_running_and_rechec
 
 def test_a_landing_with_a_shared_file_restarts_the_other_train(world):
     t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["a.py", "both.py"], "h2": ["both.py"]})
-    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"] and t.trains.count(["l2/2"]) == 2
+    restarts = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-restart"]
+    assert len(restarts) == 1 and cancelled == [] and t.trains.count(["l2/2"]) == 2
     assert checks == [] and set(states().values()) == {"landed"}
 
 
@@ -2507,11 +2514,14 @@ def test_a_disjoint_landing_in_the_other_area_keeps_the_running_train_and_its_gr
     assert set(states().values()) == {"landed"}
 
 
-def test_a_landing_that_touches_a_step_file_still_cancels_the_running_train(world):
-    """local.train.areas-run-at-once (#8425): a shared file cancels the running train as before, and its step boards again."""
+def test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_new_tip(world):
+    """local.train.areas-run-at-once (#8567): a shared file cancels the running run once; the train restarts on the new tip (its own steps
+    merged onto it) and lands. Its unreached green rungs are passed on the restart (train_rebase tests)."""
     t, checks, cancelled = _app_lands_while_other_runs(world, {"h1": ["app.py", "shared.py"], "h2": ["shared.py"]})
-    assert len(cancelled) == 1 and "tip moved" in cancelled[0]["detail"], "the shared file cancels it"
+    restarts = [r for r in journal.read() if r["event"] == "train" and r.get("state") == "train-restart"]
+    assert len(restarts) == 1 and cancelled == [], "one restart on the tip, and no cancelled result of the train"
     assert t.trains.count(["l2/2"]) == 2 and checks == [] and set(states().values()) == {"landed"}
+    assert t.resumes[-1] == {"candidate": "h2", "passed": {}, "conflicts": {}}, "the restart merges the train's steps onto the tip as it is now"
 
 
 def test_the_merge_check_runs_only_the_guards_on_the_merge():
@@ -2522,10 +2532,10 @@ def test_the_merge_check_runs_only_the_guards_on_the_merge():
     def rung(name, cand):
         ran.append((name, cand))
         return True, "ok"
-    assert area_trains.merge_check(["a", "b"], merge, rung) == "" and ran == [("guards", "cand")]
-    assert "conflicts" in area_trains.merge_check(["a"], lambda h: ("c", {"a": "conflict"}), rung) and len(ran) == 1
-    assert "boom" in area_trains.merge_check(["a"], merge, lambda n, c: (False, "boom"))
-    assert area_trains.merge_check(["a"], merge, lambda n, c: (None, "no runner")), "held is not green"
+    assert area_trains.merged(["a", "b"], merge, rung)[1] == "" and ran == [("guards", "cand")]
+    assert "conflicts" in area_trains.merged(["a"], lambda h: ("c", {"a": "conflict"}), rung)[1] and len(ran) == 1
+    assert "boom" in area_trains.merged(["a"], merge, lambda n, c: (False, "boom"))[1]
+    assert area_trains.merged(["a"], merge, lambda n, c: (None, "no runner"))[1], "held is not green"
 
 
 def test_the_real_merge_check_is_based_on_the_tip_as_it_is_now(state_rules, monkeypatch):

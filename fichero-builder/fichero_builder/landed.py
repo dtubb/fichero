@@ -315,6 +315,35 @@ def closes_on_landing(cited: list[dict], view: tuple[set[int], set[int], bool] |
     return closing, [{"kind": "owed", "number": n, "rest": "", "commit": c} for n in sorted(owed - named) for c in commits]
 
 
+def behaviour_issues(root, commits: list[dict]) -> list[dict]:
+    """#8622: `behaviour` entries for the issues whose owning bullets a `Behaviour:` trailer of these commits names, whatever numbers
+    the commits cite: a step issue is done when the bullets it owns are, and its commits often cite only older sub-issue numbers.
+    One entry per issue and commit naming one of its bullets; `update_issues` decides each through `closure.decide`."""
+    own = closure.owning(root)
+    out = []
+    for c in commits:
+        ids = set(BEHAVIOUR_ID.findall(c.get("message", "")))
+        out += [{"kind": "behaviour", "number": n, "rest": "", "commit": c} for n, bs in sorted(own.items()) if ids & {b for b, _ in bs}]
+    return out
+
+
+OPEN_TAG = re.compile(r"^--\s+`([^`]+)`\s+\**\[(GAP|PARTIAL|PROPOSED|BROKEN)\]")
+DONE_TAG = re.compile(r"^\+-\s+`([^`]+)`\s+\**\[(OK|BUILT)\]")
+
+
+def untrailed_spec_flips(repo, commits: list[dict]) -> list[tuple[str, str]]:
+    """#8622 (4): [(short sha, behaviour id)] of the spec bullets a commit turns from an open tag to [OK]/[BUILT] without a
+    `Behaviour: <id>` trailer naming them: the landing's issue closer reads only the trailers."""
+    out = []
+    for c in commits:
+        diff = _git(repo, "show", "--format=", "-U0", c["sha"], "--", str(SPECS)).stdout.splitlines()
+        was = {m.group(1) for ln in diff if ln.startswith("-") and (m := OPEN_TAG.match(ln))}
+        now = {m.group(1) for ln in diff if (m := DONE_TAG.match(ln))}
+        named = set(BEHAVIOUR_ID.findall(c["message"]))
+        out += [(c["sha"][:7], i) for i in sorted((was & now) - named)]
+    return out
+
+
 def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     """Owner ruling 2026-12-17: the issues the person sees (label `from-user`, or the range changes a Swift file, or a spec file citing
     the number has a "What the person sees" part) close with the release that carries them; the rest close on landing. A gh that cannot
@@ -618,6 +647,8 @@ def main(a) -> int:
     def spec_clean():
         if a.no_issues:
             return "skipped (--no-issues)"
+        if bad := untrailed_spec_flips(repo, commits_of(repo, base, sha)):
+            raise Red("a commit flips a spec bullet to [OK]/[BUILT] without a `Behaviour: <id>` trailer: " + ", ".join(f"{c} {i}" for c, i in bad))
         would = sorted({ch["file"] for ch in mark_specs_ok(a.root, commits_of(repo, base, sha), write=False)})
         status = {f: _git(a.root, "status", "--porcelain", "--", f) for f in would}
         if unread := [f for f, r in status.items() if r.returncode]:
@@ -633,6 +664,8 @@ def main(a) -> int:
         commits = commits_of(repo, base, sha)
         view = queue_view(getattr(a, "lane", "") or "", getattr(a, "step", "") or getattr(a, "train_step", "") or "")
         closes, owed = closes_on_landing(cited, view, commits)
+        owed += [e for e in behaviour_issues(a.root, commits) if e["number"] not in {c["number"] for c in cited}]  # #8622
+        closes |= {e["number"] for e in owed if e["kind"] == "behaviour"}
         fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]]))
         cited.extend(owed)
         return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root)) or "no issue cited"
