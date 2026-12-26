@@ -2256,6 +2256,28 @@ class KnowledgeClaim(BaseModel):
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
+    @model_validator(mode="after")
+    def _refuse_an_empty_anchor(self) -> "KnowledgeClaim":
+        reason = empty_anchor_reason(self)
+        if reason:
+            raise ValueError(reason)
+        return self
+
+
+def empty_anchor_reason(claim: "KnowledgeClaim") -> str | None:
+    """Why a statement's anchor is empty (`start == end` names no characters), or None
+    (`etp.statement.anchor-offsets-are-half-open-code-points`). A segment's anchor is not checked: a line read
+    as blank keeps its empty span."""
+    spans = [("source_char_start/source_char_end", claim.source_char_start, claim.source_char_end)]
+    anchors = [("source_anchor", claim.source_anchor)] if claim.source_anchor is not None else []
+    anchors += [(f"evidence_anchors[{i}]", a) for i, a in enumerate(claim.evidence_anchors)]
+    anchors += [(f"component_anchors[{k}][{i}]", a) for k, v in claim.component_anchors.items() for i, a in enumerate(v)]
+    spans += [(name, a.char_start, a.char_end) for name, a in anchors]
+    for name, start, end in spans:
+        if start is not None and start == end:
+            return f"a statement's anchor may not be empty: {name} is {start}..{end}"
+    return None
+
 
 class KnowledgeClaimLink(BaseModel):
     model_config = ConfigDict(from_attributes=True, extra="allow")
