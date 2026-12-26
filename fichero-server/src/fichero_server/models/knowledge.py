@@ -5,6 +5,7 @@ from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.category_membership import CategoryMembership
+from fichero_server.models.statement_anchors import refuse_an_empty_anchor
 from fichero_server.models.statement_translation import StatementTranslations
 from enum import Enum
 from uuid import uuid4
@@ -1777,10 +1778,8 @@ class KnowledgeClaim(BaseModel):
     source_excerpt: str | None = None
     source_ref: str | None = None
     # --- sub-page anchor (#913) — character offset + optional bbox ---
-    # Lets the inspector navigate to the exact span instead of just
-    # the page. Populated by the catalogue extractor when source_text
-    # can be located in page_content; nullable for legacy claims and
-    # claims where the substring search fails.
+    # The exact span on the page, half-open code points; None when the words are not found. Never empty
+    # (`start == end`): `refuse_an_empty_anchor` below, as for every anchor of the claim.
     source_char_start: int | None = None
     source_char_end: int | None = None
     # --- Toulmin argument structure (#907) — populated only for ---
@@ -2255,6 +2254,7 @@ class KnowledgeClaim(BaseModel):
     provenance_kind: ProvenanceKind | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
+    refuse_an_empty_anchor = model_validator(mode="after")(refuse_an_empty_anchor)
 
 
 class KnowledgeClaimLink(BaseModel):

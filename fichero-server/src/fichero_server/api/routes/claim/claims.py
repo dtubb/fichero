@@ -32,7 +32,7 @@ from fichero_server.models.knowledge import (
     ProvenanceKind,
     SourceType,
 )
-from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
+from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch, refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
 from fichero_server.models.statement_translation import merge_translations, stamp_request
 from fichero_server.models import ClaimListResponse, Document
@@ -499,7 +499,7 @@ def patch_claim_impl(
     before = claim.model_dump(mode="json")
     prior_identity = claim_identity_snapshot(claim)
     data = request.model_dump(exclude_unset=True)
-    refuse_date_subject(data.get("subject_canonical"), data.get("svo_subject"))
+    refuse_claim_patch(claim, request, data)
     _validate_claim_references(db, data)
     # Built BEFORE the derivation below: a derived key is not on the request,
     # and must fall back to `data` rather than the request's unset None.
