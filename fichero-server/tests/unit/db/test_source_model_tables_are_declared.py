@@ -17,7 +17,7 @@ from fichero_server.models.editorial import EditorialFact
 from fichero_server.models.hands import Hand, HandAttribution
 from fichero_server.models.letterforms import Allograph, LetterformDescription
 from fichero_server.models.rights import RightsRecord
-from fichero_server.models.signs import DeclaredSign
+from fichero_server.models.signs import DeclaredSign, SignList
 
 from fichero_server.db.migrations.runner import MigrationRunRecord
 from fichero_server.models import Rendition
@@ -31,7 +31,7 @@ from fichero_server.models.knowledge import (
 )
 
 
-MODELS = [Hand, HandAttribution, RightsRecord, DeclaredSign, EditorialFact, Allograph, LetterformDescription,
+MODELS = [Hand, HandAttribution, RightsRecord, DeclaredSign, SignList, EditorialFact, Allograph, LetterformDescription,
           Campaign, CampaignMembership, ReadingCampaigns,
           # #5178: created on first save until declared.
           Rendition, NoteLink, AuthoritySnapshot, LibrarySetting, EntityMergeAudit,
