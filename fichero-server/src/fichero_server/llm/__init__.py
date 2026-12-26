@@ -60,6 +60,7 @@ from pydantic import BaseModel
 # ~0.8s and put httpx back on the boot path that #3985 spent five deferrals
 # clearing (caught by test_lazy_engine_imports). The eager import now lives
 # in tests/conftest.py, where the patching it defends against exists.
+from fichero_server.llm import provider_batch
 from fichero_server.llm.model_types import (  # noqa: F401 (re-exported)
     estimate_cost,
     get_model_cost,
@@ -253,38 +254,6 @@ def collect_usage() -> Iterator[list[dict[str, Any]]]:
         yield bucket
     finally:
         _usage_collector.reset(token)
-
-
-def _raise_line_fault(line: Any, config: "LLMConfig", kind: str) -> None:
-    """A recorded failure line fails as the provider does: `why` "timeout" or "429", or any other failed line."""
-    if line.why == "timeout":
-        raise asyncio.TimeoutError()
-    if line.why == "429":
-        raise ProviderQuotaError(config.provider, status_code=429, detail=line.why, model=config.model)
-    if not line.ok:
-        raise RuntimeError(f"the recorded {kind} call failed: {line.why}")
-
-
-def _replayed(kind: str, config: "LLMConfig", prompt: str, images: list[str] | None = None, schema: Any = None) -> Any:
-    """The recorded answer for a chat, structured or audio call (vision has its own hook below), before any egress check or client: from the
-    `provider_batch` seam's book or the strict replay book, keyed by the call kind plus `_vision_cache_key`. None when
-    no replay is on; a call with no recorded line raises `ReplayMiss`; a fault line (`why` "timeout" or "429", a
-    `content_filter` finish) fails as the provider does."""
-    from fichero_server.llm import provider_batch
-
-    line = provider_batch.replayed(f"{kind}|{_vision_cache_key(config, prompt, images or [])}")
-    if line is None:
-        return None
-    _raise_line_fault(line, config, kind)
-    if kind == "chat":
-        from fichero_server.llm.read_guard import ModelText
-
-        return ModelText(line.text or "", line.finish)
-    if line.finish == "content_filter":
-        raise RuntimeError("the provider stopped the answer: content_filter")
-    if kind == "structured":
-        return schema.model_validate_json(line.text or "")  # an empty or malformed line raises ValidationError
-    return line.text or ""
 
 
 def begin_usage_collection(
@@ -1993,9 +1962,7 @@ async def chat(
     """
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    if not stream and (replayed := _replayed("chat", config, prompt if isinstance(prompt, str) else str(prompt))) is not None:
-        return replayed
-
+    if not stream and (r := provider_batch.replayed_answer("chat", config, str(prompt))) is not None: return r
     _enforce_local_only_provider(config, kind="chat")
 
     # Apple Intelligence (Foundation Models) lives outside LangChain — Swift-
@@ -2948,16 +2915,11 @@ async def vision(
         if _cache_key in _LLM_RESULT_CACHE:
             return _LLM_RESULT_CACHE[_cache_key]
     # A step sent as a provider batch: its calls captured, then answered from the batch's lines (#5940).
-    from fichero_server.llm.provider_batch import through_the_seam
-
-    if (seamed := through_the_seam(_cache_key, prompt, images)) is not None:
-        if isinstance(seamed, str):  # a capture's stand-in
-            return seamed
+    if (seamed := provider_batch.through_the_seam(_cache_key, prompt, images)) is not None:
+        if isinstance(seamed, str): return seamed  # a capture's stand-in
         from fichero_server.llm.read_guard import ModelText
-
-        _raise_line_fault(seamed, config, "vision")
-        tokens = seamed.usage or {}
-        if tokens:  # on the run's usage; the batch row already booked it against the cap, at its batch price
+        provider_batch.raise_line_fault(seamed, config, "vision")
+        if tokens := seamed.usage:  # on the run's usage; the batch row already booked it against the cap, at its batch price
             _record_usage(config.provider, config.model, "vision", place=_place_of(config), method="batch",
                           input_tokens=tokens.get("input_tokens", 0), output_tokens=tokens.get("output_tokens", 0),
                           total_tokens=tokens.get("input_tokens", 0) + tokens.get("output_tokens", 0))
@@ -3001,8 +2963,7 @@ async def audio_transcription(
     language: str | None = None,
 ) -> str:
     """Transcribe audio through LangChain's OpenAI-compatible parser."""
-    if (replayed := _replayed("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None:
-        return replayed
+    if (r := provider_batch.replayed_answer("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None: return r
     from langchain_community.document_loaders.parsers.audio import OpenAIWhisperParser
     from langchain_core.document_loaders import Blob
 
@@ -3555,9 +3516,7 @@ async def chat_structured(
     extract_all + cleanup, where the model emitted free-form text we
     asked nicely to be JSON, then parsed and prayed.
     """
-    if (replayed := _replayed("structured", config, f"{prompt}\0{schema.__name__}", schema=schema)) is not None:
-        return replayed
-
+    if (r := provider_batch.replayed_answer("structured", config, f"{prompt}\0{schema.__name__}", schema=schema)) is not None: return r
     _enforce_local_only_provider(config, kind="structured chat")
 
     if config.provider == "apple":
