@@ -451,7 +451,7 @@ what the loss report named), one for each format that goes both ways:
   so no surface has an import or export path of its own.
   **Out**: `GET /api/documents/{id}/export/{format}`, `fichero export page`
   (`fichero-cli/tests/test_export_page_command.py`), `fichero_page_export`
-  (`fichero-mcp/tests/test_mcp_server.py::test_page_export_builds_the_route_and_returns_the_choices_and_losses`).
+  (`fichero-mcp/src/fichero_mcp/server.py`; no MCP test of it exists yet).
   **In**: `POST /api/documents/{doc_id}/import`
   (`test_import_into_library.py::TestTheImportRoute`), `fichero import-page DOC FILE`
   (`fichero-cli/tests/test_import_page_command.py`; not an `import` group, which shadowed
