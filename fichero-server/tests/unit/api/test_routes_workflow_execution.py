@@ -949,6 +949,9 @@ class TestExecuteWorkflow:
         self, client, db, selected_doc_id
     ):
         wf = _make_workflow(db, "Gate Workflow")
+        # #8615: the ids must be in the library, or the run is refused before it is queued.
+        db.save(Document(id=selected_doc_id, name=selected_doc_id, doc_type=DocType.folder if selected_doc_id == "folder-id" else DocType.file,
+                         file_type=FileType.image if selected_doc_id == "image-id" else None))
         payload = {
             "workflow_id": wf.id,
             "inputs": {"selected_doc_ids": [selected_doc_id]},
@@ -1008,6 +1011,15 @@ class TestExecuteWorkflow:
         assert any(
             t.name.startswith("workflow-") for t in created_threads
         ), "execute route did not start a workflow worker thread"
+
+    @pytest.mark.parametrize("selected_doc_id", ["folder-id", "image-id"])
+    def test_execute_refuses_ids_not_in_the_library_as_missing(self, client, db, selected_doc_id):
+        """#8615: an id that is not in the library is refused before queueing, with the typed reason `missing`."""
+        wf = _make_workflow(db, "Gate Workflow")
+        r = client.post("/api/workflow-execution/execute", json={
+            "workflow_id": wf.id, "inputs": {"selected_doc_ids": [selected_doc_id]}})
+        assert r.status_code == 400, r.text
+        assert r.json()["detail"]["reason"] == "missing"
 
     def test_execute_does_not_write_stdout_debug_logs(self, client, db):
         wf = _make_workflow(db, "Quiet Workflow")

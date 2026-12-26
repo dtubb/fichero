@@ -662,7 +662,13 @@ level it was made for.
   (`media/segment_pictures.py`) and its counting reading. Only the readers wired to a segment
   (`tool_outputs.SEGMENT_READERS`: Transcribe, Handwriting, Caption, Describe) run on one; any other
   step is refused before the run in words ("Classify runs on pages, not on a line"), never run on the
-  whole page. Pinned by `fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py`. Not built:
+  whole page. A `documents` selection in which no id is something a run can process is refused before it is
+  queued (#8615): `/execute` answers 400 with `{message, reason}`, the reason one of `not-a-document` ("this is
+  an entity, not a page"), `by-reference-no-file` ("this page links to a IIIF image Fichero hasn't fetched yet;
+  fetch it first") or `missing` ("this item no longer exists; the list was refreshed"); a selection with at least
+  one processable id still runs (`workflows/selection.py`, `refuse_unfit_selection`; the app shows `detail.message`;
+  the context-menu half is not built). Pinned by `fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py`
+  and `test_selection_refused_with_a_typed_reason_8615.py`. Not built:
   a logical unit as a selection; text steps (translate, clean) on a segment's reading; the segment's
   outline mask and straightening for a reader.* A run's selection can also be a set of segments
   at any level (regions, lines, words, signs), a group of documents (a case), or a logical unit; the
