@@ -14,7 +14,7 @@ MAIN_CONTENT_VIEW_MAX_LINES = 110
 
 
 def test_each_subview_is_a_view_type_with_a_preview():
-    src = (LAYOUT.parent / "ContentViewColumnInspector.swift").read_text()
+    src = (LAYOUT.parent / "Compact" / "ContentViewColumnInspector.swift").read_text()
     for name in SUBVIEWS:
         assert re.search(rf"^struct {name}: View\b", src, re.M), f"{name} is not its own View type"
         assert re.search(rf"^#Preview\(.*\) \{{\n\s*{name}\(", src, re.M), f"{name} has no #Preview"
