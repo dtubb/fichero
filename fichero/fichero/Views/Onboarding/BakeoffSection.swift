@@ -123,10 +123,14 @@ struct BakeoffSection: View {
     /// language and script; the engine refuses in words, before any paid call, without a cap or past it.
     @ViewBuilder
     private func materialTestRow(_ test: MaterialTestStore, pages: [String]) -> some View {
+        @Bindable var test = test
         HStack {
-            Button("Test on These Pages") { Task { await test.start(pages: pages, capUSD: MaterialTestStore.defaultCapUSD) } }
+            Button("Test on These Pages") { Task { await test.start(pages: pages) } }
                 .controlSize(.small)
                 .disabled(test.isStarting || pages.isEmpty)
+            Text("Spend at most $").font(.caption).foregroundStyle(.secondary)
+            TextField("Cap", value: $test.capUSD, format: .number.precision(.fractionLength(0...2)))
+                .frame(width: 56).controlSize(.small).accessibilityLabel("Spend cap in US dollars")
             if test.isStarting { ProgressView().controlSize(.small) }
         }
         if let started = test.started { Text(MaterialTestStore.summary(started)).font(.caption).foregroundStyle(.secondary) }

@@ -15,6 +15,9 @@ final class MaterialTestStore {
     /// The spend cap a run is offered with, in US$; the person changes it before pressing the button.
     static let defaultCapUSD = 1.0
 
+    /// The cap in the field beside the button, in US$; `start` sends it. Never below zero.
+    var capUSD = MaterialTestStore.defaultCapUSD
+
     private(set) var isStarting = false
     private(set) var started: Started?
     /// The run's state as the engine last said it (`GET …/material-tests/{id}`): "running", "done", ...; nil until read.
@@ -30,7 +33,8 @@ final class MaterialTestStore {
 
     /// Read the pages with the best candidates (`POST …/material-tests`). Returns whether a run started.
     @discardableResult
-    func start(pages: [String], capUSD: Double) async -> Bool {
+    func start(pages: [String], capUSD: Double? = nil) async -> Bool {
+        let capUSD = max(0, capUSD ?? self.capUSD)
         isStarting = true
         refusal = nil
         errorMessage = nil

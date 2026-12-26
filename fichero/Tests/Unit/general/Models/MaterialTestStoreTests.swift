@@ -25,5 +25,7 @@ struct MaterialTestStoreTests {
     @Test("a run is always offered with a cap")
     func capDefault() {
         #expect(MaterialTestStore.defaultCapUSD > 0)
+        let store = MaterialTestStore(client: FicheroClient(libraryPath: "/tmp/test-material-cap.fichero"))
+        #expect(store.capUSD == MaterialTestStore.defaultCapUSD)
     }
 }
