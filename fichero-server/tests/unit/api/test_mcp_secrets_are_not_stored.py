@@ -90,3 +90,33 @@ def test_take_migrated_returns_only_the_legacy_row_through_the_route(client, app
     response = client.post("/api/mcp-servers/secrets/take-migrated")
     assert response.status_code == 200, response.text
     assert response.json() == {"servers": {"old": {"env": {"API_KEY": TOKEN}, "headers": {"Authorization": TOKEN}}}}
+
+
+def test_take_migrated_reads_the_shared_connection_under_the_app_db_lock(client, app_db):
+    """#8569: the app database has one connection for every request thread; a read outside its lock can pick up another
+    request's result set ("too many values to unpack"). The route's read must run while the lock is held."""
+    import threading
+
+    _legacy_row(app_db)
+    unlocked = []
+
+    class Watching:
+        def __init__(self, conn):
+            self._conn = conn
+
+        def execute(self, *args, **kwargs):
+            if app_db._lock._owner != threading.get_ident():
+                unlocked.append(args[0])
+            return self._conn.execute(*args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self._conn, name)
+
+    real = app_db.conn
+    app_db.conn = Watching(real)
+    try:
+        response = client.post("/api/mcp-servers/secrets/take-migrated")
+    finally:
+        app_db.conn = real
+    assert response.status_code == 200, response.text
+    assert unlocked == []
