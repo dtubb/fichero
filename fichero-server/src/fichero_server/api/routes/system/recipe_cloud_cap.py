@@ -379,13 +379,20 @@ async def start_material_test(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.get("/project/material-tests/{job_id}")
-async def material_test_status(job_id: str, db: Database = Depends(get_library_database)) -> dict[str, Any]:
+class MaterialTestStatus(BaseModel):
+    job_id: str
+    state: str
+    reason: Optional[str] = None
+    result: Optional[dict[str, Any]] = Field(default=None, description="once it ends: each model's score, cost and seconds a page, and the models skipped with why")
+
+
+@router.get("/project/material-tests/{job_id}", response_model=MaterialTestStatus)
+async def material_test_status(job_id: str, db: Database = Depends(get_library_database)) -> MaterialTestStatus:
     """The run's state and, once it ends, each model's score, cost and seconds a page, and the models skipped with why."""
     from fichero_server.recipes import material_job
 
     try:
-        return material_job.status(db, job_id)
+        return MaterialTestStatus(**material_job.status(db, job_id))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 

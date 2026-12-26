@@ -408,6 +408,8 @@ extension LibraryManager {
         /// This project's bake-off (#4951, Check on your pages): started in setup or the project
         /// Inspector, it runs as a job in Activity and is read back from here by both.
         @ObservationIgnored lazy var bakeoffStore = BakeoffStore(client: ficheroClient)
+        /// Test on these pages (#2116): the best candidates read the project's corrected pages, each kept as its measurement.
+        @ObservationIgnored lazy var materialTestStore = MaterialTestStore(client: ficheroClient)
         /// The family this project's transcription text is drawn in (#5438), one per project.
         @ObservationIgnored lazy var transcriptionFontStore = TranscriptionFontStore(client: ficheroClient, undo: actionsService)
         /// The line finders' comparison for Find lines (#5660 item 7), kept apart from the readers'.

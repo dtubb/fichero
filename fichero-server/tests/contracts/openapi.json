@@ -24495,9 +24495,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Material Test Status Api Recipes Project Material Tests  Job Id  Get"
+                  "$ref": "#/components/schemas/MaterialTestStatus"
                 }
               }
             }
@@ -96135,6 +96133,36 @@
           "pages"
         ],
         "title": "MaterialTestStarted"
+      },
+      "MaterialTestStatus": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "title": "Reason"
+          },
+          "result": {
+            "additionalProperties": true,
+            "type": "object",
+            "nullable": true,
+            "title": "Result",
+            "description": "once it ends: each model's score, cost and seconds a page, and the models skipped with why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "state"
+        ],
+        "title": "MaterialTestStatus"
       },
       "MembershipBody": {
         "properties": {

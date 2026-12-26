@@ -10616,7 +10616,7 @@
         ],
         "query_params": [],
         "request_model": null,
-        "response_model": null
+        "response_model": "MaterialTestStatus"
       },
       {
         "method": "POST",
