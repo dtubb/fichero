@@ -15224,6 +15224,7 @@ def register_generated_openapi_commands(
     @target_app.command("start-material-test")
     def recipes_start_material_test_post(
         ctx: typer.Context,
+        accept_all_unpriced: Optional[bool] = typer.Option(None, '--accept-all-unpriced/--no-accept-all-unpriced', help='accept every unpriced paid model among the chosen candidates; the spend cap still holds them at the assumed price. Default: false.'),
         accept_unpriced: Optional[list[str]] = typer.Option(None, '--accept-unpriced', help='card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included) A list: repeat the flag, or give the values comma-separated, or as JSON.'),
         cap_usd: Optional[float] = typer.Option(None, '--cap-usd', help='the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call.'),
         pages: list[str] = typer.Option(..., '--pages', help='the pages to read: each needs a corrected reading, the right answer it is scored against. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
@@ -15234,11 +15235,13 @@ def register_generated_openapi_commands(
             endpoint_path = "/api/recipes/project/material-tests"
             params = None
             payload = _build_json_payload({
+                "accept_all_unpriced": accept_all_unpriced,
                 "accept_unpriced": accept_unpriced,
                 "cap_usd": cap_usd,
                 "pages": pages,
                 "top_n": top_n,
             }, {
+                "accept_all_unpriced": {'type': 'boolean', 'title': 'Accept All Unpriced', 'description': 'accept every unpriced paid model among the chosen candidates; the spend cap still holds them at the assumed price', 'default': False, 'x-cli-required': False},
                 "accept_unpriced": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Accept Unpriced', 'description': 'card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)', 'x-cli-required': False},
                 "cap_usd": {'type': 'number', 'minimum': 0.0, 'nullable': True, 'title': 'Cap Usd', 'description': 'the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call', 'x-cli-required': False},
                 "pages": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Pages', 'description': 'the pages to read: each needs a corrected reading, the right answer it is scored against', 'x-cli-required': True},

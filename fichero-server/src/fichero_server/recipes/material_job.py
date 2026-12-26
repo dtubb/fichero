@@ -37,6 +37,7 @@ class MaterialTestRequest(BaseModel):
     top_n: int = Field(3, ge=1, le=8, description="how many candidates to test, the best by measurement then coverage band")
     cap_usd: float | None = Field(None, ge=0, description="the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call")
     accept_unpriced: list[str] = Field(default_factory=list, description="card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)")
+    accept_all_unpriced: bool = Field(False, description="accept every unpriced paid model among the chosen candidates; the spend cap still holds them at the assumed price")
 
 
 @dataclass(frozen=True)
@@ -45,6 +46,7 @@ class Prepared:
     spares: tuple[Card, ...]
     answers: Answers
     material: str
+    accepted: tuple[str, ...]             # card ids tested without a listed price
     pages: dict[str, dict[str, Any]]      # page id -> its reference page (lines, photo, frame)
 
 
@@ -67,8 +69,9 @@ def prepare(db: Any, library: Path, a: Answers, cards: list[Card], request: Mate
         a, READ_JOB, request.top_n + SPARES, material)
     if not ranked:
         raise NotTestable("no model that reads pages with a cloud reader fits this project yet; allow the cloud or add a provider key")
-    plan = plan_run(ranked[:request.top_n], pages=len(pages), cap_usd=request.cap_usd, accept_unpriced=request.accept_unpriced)
-    return Prepared(plan, tuple(ranked[request.top_n:]), a, material, pages)
+    accepted = (*request.accept_unpriced, *(c.id for c in ranked if request.accept_all_unpriced and c.cost_per_page <= 0))
+    plan = plan_run(ranked[:request.top_n], pages=len(pages), cap_usd=request.cap_usd, accept_unpriced=accepted)
+    return Prepared(plan, tuple(ranked[request.top_n:]), a, material, accepted, pages)
 
 
 def _reader(db: Any, prepared: Prepared, language: str | None):
@@ -106,7 +109,7 @@ def run_prepared(db: Any, library: Path, prepared: Prepared, request: MaterialTe
     truth = {pid: [ln["text"] for ln in page["lines"]] for pid, page in prepared.pages.items()}
     outcome = material_test.run_test(
         prepared.plan, list(prepared.pages), read or _reader(db, prepared, language), truth=truth, scripts=sorted(a.scripts),
-        spare=prepared.spares, accept_unpriced=request.accept_unpriced)
+        spare=prepared.spares, accept_unpriced=prepared.accepted)
     material_measurements.record(library, outcome.results, a, prepared.material, date or utc_now_iso(timespec="seconds")[:10])
     return {"results": [{"card": r.card_id, "score": r.score, "cer": r.cer, "penalty": r.penalty, "penalty_reason": r.penalty_reason,
                          "cost_per_page": r.cost_per_page, "seconds_per_page": r.seconds_per_page, "reference": r.reference,
@@ -123,7 +126,7 @@ def start(db: Any, library: Path, a: Answers, cards: list[Card], request: Materi
     nothing; the spend cap then holds those models at the assumed price instead of refusing them."""
     prepared = prepare(db, library, a, cards, request)
     for card in (*prepared.plan.candidates, *prepared.spares):
-        if card.id in request.accept_unpriced and accept is not None and _has_cloud_reader(card):
+        if card.id in prepared.accepted and accept is not None and _has_cloud_reader(card):
             accept(str(card.pin["cloud"]), str(card.pin["model"]))
     register_job_kinds()
     detail = {"request": request.model_dump(), "candidates": [c.id for c in prepared.plan.candidates],

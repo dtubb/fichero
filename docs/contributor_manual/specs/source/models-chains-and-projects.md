@@ -4161,7 +4161,8 @@ Setup
   #8614) and kept as a bookmarked cloud card (`recipes/provider_address.py`, `test_add_openrouter_model_by_address_8572.py`); another
   `--accept-unpriced` (CLI `fichero recipes start-material-test`, MCP, the route's `accept_unpriced`) names card ids; once the plan
   passed, each is accepted through the one action `cloud.accept_unpriced`, a Hugging Face model too (`test_material_job.py`,
-  `fichero-cli/tests/test_cli_material_test_accept_unpriced_8572.py`).
+  `fichero-cli/tests/test_cli_material_test_accept_unpriced_8572.py`). The route's `accept_all_unpriced` accepts every unpriced
+  chosen candidate (the app's "Include models with no listed price" box; `test_material_job.py`), the cap holding them.
   provider is refused in words. Left: an HF Jobs reader for models the router does not serve.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's

@@ -7186,13 +7186,14 @@ def fichero_recipes_change_project_layers(
 
 def fichero_recipes_start_material_test(
     *,
+    accept_all_unpriced: Annotated[Optional[bool], Field(description='accept every unpriced paid model among the chosen candidates; the spend cap still holds them at the assumed price. Default: false.')] = None,
     accept_unpriced: Annotated[Optional[list[Any]], Field(description='card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)')] = None,
     cap_usd: Annotated[Optional[float], Field(description='the most this run may spend, in US$ (0 is a cap); required: a run without one is refused before any call.')] = None,
     pages: Annotated[list[Any], Field(description='the pages to read: each needs a corrected reading, the right answer it is scored against.')],
     top_n: Annotated[Optional[int], Field(description='how many candidates to test, the best by measurement then coverage band. Default: 3.')] = None,
 ) -> Any:
     'Start Material Test\n\nTest on these pages (`source.try.test-on-your-material`): the best candidates by measurement then coverage band read the\ngiven corrected pages, each scored by CER against the correction and kept as its measurement for this language and script.\nRefused (422) in words, before any paid call, for a page with no corrected reading, no cap, an estimate over the cap, or a\npaid model with no listed price that was not accepted.\n\nRoute: POST /api/recipes/project/material-tests (toolset `recipes`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/recipes/project/material-tests", json=_rt.body({"accept_unpriced": accept_unpriced, "cap_usd": cap_usd, "pages": pages, "top_n": top_n}))
+    return _rt.call("POST", "/api/recipes/project/material-tests", json=_rt.body({"accept_all_unpriced": accept_all_unpriced, "accept_unpriced": accept_unpriced, "cap_usd": cap_usd, "pages": pages, "top_n": top_n}))
 
 
 def fichero_recipes_material_test_status(

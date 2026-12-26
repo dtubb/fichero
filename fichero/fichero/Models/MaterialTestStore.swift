@@ -18,6 +18,9 @@ final class MaterialTestStore {
     /// The cap in the field beside the button, in US$; `start` sends it. Never below zero.
     var capUSD = MaterialTestStore.defaultCapUSD
 
+    /// Test models with no listed price too; the cap still holds them at the assumed price.
+    var acceptUnpriced = false
+
     private(set) var isStarting = false
     private(set) var started: Started?
     /// The run's state as the engine last said it (`GET …/material-tests/{id}`): "running", "done", ...; nil until read.
@@ -41,7 +44,7 @@ final class MaterialTestStore {
         defer { isStarting = false }
         do {
             let body = Operations.StartMaterialTestApiRecipesProjectMaterialTestsPost.Input.Body.json(
-                .init(pages: pages, capUsd: capUSD))
+                .init(pages: pages, capUsd: capUSD, acceptAllUnpriced: acceptUnpriced))
             switch try await client.api.startMaterialTestApiRecipesProjectMaterialTestsPost(body: body) {
             case .ok(let success):
                 started = try success.body.json

@@ -27,6 +27,7 @@ struct MaterialTestStoreTests {
         #expect(MaterialTestStore.defaultCapUSD > 0)
         let store = MaterialTestStore(client: FicheroClient(libraryPath: "/tmp/test-material-cap.fichero"))
         #expect(store.capUSD == MaterialTestStore.defaultCapUSD)
+        #expect(!store.acceptUnpriced, "an unpriced model is never tested unless the person says so")
     }
 
     @Test("a run is followed until it is done, failed, cancelled or cleared")

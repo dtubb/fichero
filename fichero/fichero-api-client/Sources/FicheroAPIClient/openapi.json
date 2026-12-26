@@ -96081,6 +96081,12 @@
             "type": "array",
             "title": "Accept Unpriced",
             "description": "card ids of paid models with no listed price that the person accepts testing (a Hugging Face model included)"
+          },
+          "accept_all_unpriced": {
+            "type": "boolean",
+            "title": "Accept All Unpriced",
+            "description": "accept every unpriced paid model among the chosen candidates; the spend cap still holds them at the assumed price",
+            "default": false
           }
         },
         "additionalProperties": false,

@@ -131,6 +131,7 @@ struct BakeoffSection: View {
             Text("Spend at most $").font(.caption).foregroundStyle(.secondary)
             TextField("Cap", value: $test.capUSD, format: .number.precision(.fractionLength(0...2)))
                 .frame(width: 56).controlSize(.small).accessibilityLabel("Spend cap in US dollars")
+            Toggle("Include models with no listed price", isOn: $test.acceptUnpriced).toggleStyle(.checkbox).controlSize(.small)
             if test.isStarting { ProgressView().controlSize(.small) }
         }
         if let started = test.started { Text(MaterialTestStore.summary(started)).font(.caption).foregroundStyle(.secondary) }

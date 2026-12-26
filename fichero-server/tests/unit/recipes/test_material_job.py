@@ -87,3 +87,15 @@ def test_an_accepted_unpriced_model_goes_through_the_one_accept_action_only_once
                            started_by="t", accept=lambda p, m: seen.append((p, m)))
     assert seen == [], "a refused run accepts nothing"
     assert material_test  # the refusal for an unaccepted one is test_material_test_plan's
+
+
+def test_accept_all_unpriced_accepts_only_the_unpriced_candidates_and_a_run_without_it_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(material_job.jobs, "enqueue", lambda *a, **k: "job1")
+    monkeypatch.setattr(material_job, "register_job_kinds", lambda: None)
+    unpriced, priced = _cloud("hf-org/model", cost=0.0), _cloud("vendor/cheap")
+    with pytest.raises(NotTestable, match="no listed price"):
+        material_job.start(None, tmp_path, A, [unpriced], MaterialTestRequest(pages=["p1"], top_n=1, cap_usd=1), started_by="t")
+    seen = []
+    req = MaterialTestRequest(pages=["p1"], top_n=2, cap_usd=1, accept_all_unpriced=True)
+    material_job.start(None, tmp_path, A, [unpriced, priced], req, started_by="t", accept=lambda p, m: seen.append(m))
+    assert seen == ["hf-org/model"]
