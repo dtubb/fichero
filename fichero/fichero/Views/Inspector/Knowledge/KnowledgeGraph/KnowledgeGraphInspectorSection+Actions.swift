@@ -244,23 +244,25 @@ extension KnowledgeGraphInspectorSection {
     }
 
     /// Shows the preview counts, then asks the person to confirm. Nothing is cleared here.
-    func requestClearGraph(folderId: String?) async {
+    func requestClearGraph(folderId: String?, includeEdits: Bool) async {
         claimActionMessage = nil
         do {
-            let counts = try await claimStore.clearPreview(folderId: folderId)
+            let counts = try await claimStore.clearPreview(folderId: folderId, includeEdits: includeEdits)
             let target = folderId == nil ? "the whole library" : "this folder and its subfolders"
+            let kept = includeEdits ? "Rows you confirmed go too." : "Rows you confirmed stay."
             pendingGraphClear = PendingGraphClear(
                 folderId: folderId,
+                includeEdits: includeEdits,
                 title: "Clear the knowledge graph of \(target)?",
                 message: "This removes \(counts.claims) claim\(counts.claims == 1 ? "" : "s") and \(counts.entities) "
-                    + "entit\(counts.entities == 1 ? "y" : "ies"). Rows you confirmed stay. Undo restores them."
+                    + "entit\(counts.entities == 1 ? "y" : "ies"). \(kept) Undo restores them."
             )
         } catch {
             claimActionMessage = "Couldn't count the graph to clear: \(error.localizedDescription)"
         }
     }
 
-    func applyClearGraph(folderId: String?) async {
+    func applyClearGraph(folderId: String?, includeEdits: Bool) async {
         isClearingGraph = true
         claimActionMessage = nil
         defer {
@@ -268,7 +270,7 @@ extension KnowledgeGraphInspectorSection {
             pendingGraphClear = nil
         }
         do {
-            try await claimStore.clearGraph(folderId: folderId)
+            try await claimStore.clearGraph(folderId: folderId, includeEdits: includeEdits)
             claimSelection = []
             claimSelectionAnchor = nil
             claimActionMessage = "Cleared the knowledge graph. Undo restores it."

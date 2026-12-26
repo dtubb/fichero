@@ -73,6 +73,7 @@ struct KnowledgeGraphInspectorSection: View {
     @State var pendingPruneConfirmation: PendingPruneConfirmation?
     @State var pendingGraphClear: PendingGraphClear?
     @State var isClearingGraph = false
+    @State var clearAlsoEdits = false
     // Read-only views of the store's grouped document read (#3186); the store
     // owns the fetch and every write.
     var graph: ClaimGraph {
@@ -229,7 +230,7 @@ struct KnowledgeGraphInspectorSection: View {
             presenting: pendingGraphClear
         ) { pending in
             Button("Clear", role: .destructive) {
-                Task { await applyClearGraph(folderId: pending.folderId) }
+                Task { await applyClearGraph(folderId: pending.folderId, includeEdits: pending.includeEdits) }
             }
             Button("Cancel", role: .cancel) {
                 pendingGraphClear = nil
