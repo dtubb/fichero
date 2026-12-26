@@ -5,6 +5,7 @@ from fichero_server.core.timeutil import utc_now
 # anchors.py imports nothing from the project, so this cannot cycle.
 from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.category_membership import CategoryMembership
+from fichero_server.models.statement_anchors import refuse_an_empty_anchor
 from fichero_server.models.statement_translation import StatementTranslations
 from enum import Enum
 from uuid import uuid4
@@ -1777,10 +1778,8 @@ class KnowledgeClaim(BaseModel):
     source_excerpt: str | None = None
     source_ref: str | None = None
     # --- sub-page anchor (#913) — character offset + optional bbox ---
-    # Lets the inspector navigate to the exact span instead of just
-    # the page. Populated by the catalogue extractor when source_text
-    # can be located in page_content; nullable for legacy claims and
-    # claims where the substring search fails.
+    # The exact span on the page, half-open code points; None when the words are not found. Never empty
+    # (`start == end`): `refuse_an_empty_anchor` below, as for every anchor of the claim.
     source_char_start: int | None = None
     source_char_end: int | None = None
     # --- Toulmin argument structure (#907) — populated only for ---
@@ -2255,28 +2254,7 @@ class KnowledgeClaim(BaseModel):
     provenance_kind: ProvenanceKind | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
-
-    @model_validator(mode="after")
-    def _refuse_an_empty_anchor(self) -> "KnowledgeClaim":
-        reason = empty_anchor_reason(self)
-        if reason:
-            raise ValueError(reason)
-        return self
-
-
-def empty_anchor_reason(claim: "KnowledgeClaim") -> str | None:
-    """Why a statement's anchor is empty (`start == end` names no characters), or None
-    (`etp.statement.anchor-offsets-are-half-open-code-points`). A segment's anchor is not checked: a line read
-    as blank keeps its empty span."""
-    spans = [("source_char_start/source_char_end", claim.source_char_start, claim.source_char_end)]
-    anchors = [("source_anchor", claim.source_anchor)] if claim.source_anchor is not None else []
-    anchors += [(f"evidence_anchors[{i}]", a) for i, a in enumerate(claim.evidence_anchors)]
-    anchors += [(f"component_anchors[{k}][{i}]", a) for k, v in claim.component_anchors.items() for i, a in enumerate(v)]
-    spans += [(name, a.char_start, a.char_end) for name, a in anchors]
-    for name, start, end in spans:
-        if start is not None and start == end:
-            return f"a statement's anchor may not be empty: {name} is {start}..{end}"
-    return None
+    refuse_an_empty_anchor = model_validator(mode="after")(refuse_an_empty_anchor)
 
 
 class KnowledgeClaimLink(BaseModel):

@@ -26,14 +26,13 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     EpistemicStatus,
-    empty_anchor_reason,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
     ProvenanceKind,
     SourceType,
 )
-from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
+from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch, refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
 from fichero_server.models.statement_translation import merge_translations
 from fichero_server.models import ClaimListResponse, Document
@@ -500,7 +499,7 @@ def patch_claim_impl(
     before = claim.model_dump(mode="json")
     prior_identity = claim_identity_snapshot(claim)
     data = request.model_dump(exclude_unset=True)
-    refuse_date_subject(data.get("subject_canonical"), data.get("svo_subject"))
+    refuse_claim_patch(claim, request, data)
     _validate_claim_references(db, data)
     # Built BEFORE the derivation below: a derived key is not on the request,
     # and must fall back to `data` rather than the request's unset None.
@@ -521,8 +520,6 @@ def patch_claim_impl(
     ):
         data["subject_canonical"] = db.get(KnowledgeEntity, new_subject_id).canonical_name
     _apply_claim_patch(claim, data, typed=typed)
-    if (reason := empty_anchor_reason(claim)) is not None:  # set field by field, so the model's check did not run
-        raise HTTPException(status_code=422, detail=reason)
 
     # A patch that only touches, say, curation_state has not corrected any
     # reading, so it leaves no superseded entry — the guard must fire on

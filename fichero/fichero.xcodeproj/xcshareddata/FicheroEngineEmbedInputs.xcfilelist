@@ -597,6 +597,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/models/segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/shipped_prototypes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/signs.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/source_declarations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/statement_anchors.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/statement_translation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/transfer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/typed_links.py
