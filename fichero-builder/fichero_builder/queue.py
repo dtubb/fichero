@@ -1710,7 +1710,13 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             end_session(lane, s, handles, procs)
             moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
+        rest = s.pop("rest", "")  # #6589: the rest of an over-bound hand-in, handed in again below from its original head
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
+        if rest:
+            why = done(lane["id"], rest)
+            journal.append("queue", lane=lane["id"], step=s["step"], state="rest-queued" if not why else "rest-refused", detail=why or rest[:9])
+            if why:
+                alert(lane["id"], s["step"], why, lane["id"], [])
         if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
@@ -2065,6 +2071,23 @@ APPROVALS = ("approve_red", "approve_weakened", "approve_pinned_new", "approve_g
 IN_LADDER = ("checking", "reviewing", "sent")
 
 
+def _cut_to_piece(lane: dict, sha: str) -> tuple[str, str, str]:
+    """#6589: a hand-in over the diff bound is cut to its first piece (pieces.first_piece). Measured from the newest lane head it
+    descends from, so stacked heads are not counted twice. (piece, rest, why): rest is the original head when cut, '' when it fits."""
+    from fichero_builder import check_tool
+    wt = lane["worktree"]
+    cfg = check_tool.load(wt)
+
+    def fits(prev: str, c: str) -> bool:
+        return check_tool.diff_bound(wt, prev, c, cfg)["ok"]
+    base = next((h for x in reversed(lane["steps"]) if (h := x.get("piece_head") or x.get("head")) and h != sha
+                 and subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "merge-base", "--is-ancestor", h, sha], capture_output=True).returncode == 0), BASE_REF)
+    if fits(base, sha):
+        return sha, "", ""
+    piece, why = pieces.first_piece(wt, base, sha, fits)
+    return piece, "" if why else sha, why
+
+
 def done(lane_id: str, sha: str = "") -> str:
     """`builder done <lane> [sha]`: an external lane's DONE (dev-workflows.run.loop-external-intake). The sha (default: the
     lane's HEAD now) is a snapshot: `land-<lane>` is made there and the chain takes it, so later commits go in the next batch.
@@ -2074,7 +2097,12 @@ def done(lane_id: str, sha: str = "") -> str:
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
         s = None
-        if lane is None or lane.get("kind") != "external":
+        cut_why, split = "", ""
+        if lane is not None and lane.get("kind") == "external" and Path(lane["worktree"]).is_dir() and (sha := sha or lane_head(lane["worktree"])):
+            sha, split, cut_why = _cut_to_piece(lane, sha)  # #6589: an over-bound hand-in is its first piece; the rest is recorded below
+        if cut_why:
+            why = cut_why
+        elif lane is None or lane.get("kind") != "external":
             why = f"no external lane {lane_id!r}"
         elif lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]].get("settling"):  # a chain's outcome is being written, whatever state the chain left the step in (it may return before its first stage)
             why = f"{lane_id} has a batch settling its outcome: one at a time; run done again once it is written"
@@ -2107,10 +2135,13 @@ def done(lane_id: str, sha: str = "") -> str:
                 pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
                 s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
                 save(lanes)
+        if split and not why:  # #6589: the rest of the hand-in is this step's; it is handed in again when this piece lands
+            s["rest"] = split
+            save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
-    elif NOT_WRITABLE in why:  # #8496: one alert naming the path and its owner, before any rebase runs
+    elif NOT_WRITABLE in why or cut_why:  # #8496: one alert naming the path and its owner, before any rebase runs; #6589: a refused over-bound commit too
         alert(lane_id, s["step"] if s else "-", why, lane_id, [])
     return why
 
