@@ -427,6 +427,14 @@ def _thumbnail_identity(doc: "Document", source_path: Path, chain_ns: int, pdf_p
     return max(_source_mtime_ns(source_path), chain_ns), False
 
 
+def _mtime_ns_or_none(path: Path) -> int | None:
+    """The file's modified time, or None when it is not there (a sweep can remove it between an exists() and a stat())."""
+    try:
+        return path.stat().st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
 def _resolve_thumbnail_cache_candidate(
     doc: "Document",
     package_path: Path | None = None,
@@ -465,7 +473,7 @@ def _resolve_thumbnail_cache_candidate(
 
     # The alias is adopted only against a modified-time identity: a rendition key is a number, not a time, and an alias made
     # for the earlier content would pass it.
-    if not from_display and alias_path.exists() and alias_path.stat().st_mtime_ns >= source_mtime_ns:
+    if not from_display and (alias_ns := _mtime_ns_or_none(alias_path)) is not None and alias_ns >= source_mtime_ns:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.replace(alias_path, cache_path)
