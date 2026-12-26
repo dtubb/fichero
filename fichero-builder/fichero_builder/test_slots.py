@@ -18,6 +18,7 @@ from pathlib import Path
 SWIFT_GATE = "swift-launch"  # flock file in the slots dir: held exclusively while a Swift test host launches here, no new test slot is given meanwhile
 WAIT_SAY_S = 30.0
 POLL_S = 1.0
+OWNER_WAIT_S = 600.0  # the owner's own check rung waits this long for a slot, then runs without one (a jailed holder cannot hang the ladder)
 _installed: set[tuple[str, int]] = set()  # wrappers already written by this process
 
 
@@ -72,13 +73,18 @@ def _open_dir(d: Path) -> int:
 
 @contextlib.contextmanager
 def slot(d: str | Path, n: int, what: str, say: Callable[[str], object] = lambda s: print(s, file=sys.stderr, flush=True),
-         clock: Callable[[], float] = time.time, sleep: Callable[[float], object] = time.sleep) -> Iterator[int]:
-    """One of `n` slots under `d`, held for the block; waits (and says so) while all are taken."""
+         clock: Callable[[], float] = time.time, sleep: Callable[[float], object] = time.sleep, wait_s: float | None = None) -> Iterator[int]:
+    """One of `n` slots under `d`, held for the block; waits (and says so) while all are taken or the Swift gate is held. After `wait_s` (None = no
+    limit, the jailed wrapper's) it says so and yields 0 unlocked: a jail user who holds a 644 slot or gate file must never hang the owner's rung."""
     dfd = _open_dir(Path(d))
     try:
         t0 = last = clock()
         first = True
         while True:
+            if wait_s is not None and clock() - t0 >= wait_s:
+                say(f"no test slot after {int(clock() - t0)} s (held by {_holders(dfd, n)}): running without a slot")
+                yield 0
+                return
             if _swift_launching(dfd, d):  # heavy Python admission pauses; a run already holding a slot goes on
                 if first or clock() - last >= WAIT_SAY_S:
                     say(f"waiting: a Swift test host is launching on this Mac; {int(clock() - t0)} s so far")
@@ -162,7 +168,7 @@ def swift_launch(j, wait_s: float = 5.0) -> Iterator[None]:
             os.close(x)
 
 
-def hold_jail(j, what: str) -> contextlib.AbstractContextManager:
+def hold_jail(j, what: str, wait_s: float | None = None) -> contextlib.AbstractContextManager:
     """A slot as the jail `j` configures it ([jail].workroot, [jail].test_slots); no jail or no workroot = no semaphore. A wait is a journal row too."""
     from fichero_builder import journal
     if j is None or not j.workroot:
@@ -172,7 +178,7 @@ def hold_jail(j, what: str) -> contextlib.AbstractContextManager:
         print(s, file=sys.stderr, flush=True)
         with contextlib.suppress(OSError):
             journal.append("lock", state="waiting", name="test-slot", what=what, detail=s)
-    return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say)
+    return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say, wait_s=wait_s)
 
 
 def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
@@ -183,7 +189,7 @@ def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
 
 def held_local(j, name: str, fn: Callable[[], object]) -> object:
     """`fn()` under a slot when `name` is the check's pytest rung run on this Mac; a rung sent to a runner never comes here."""
-    with hold_jail(j, "check tests") if name == "pytest" else contextlib.nullcontext():
+    with hold_jail(j, "check tests", OWNER_WAIT_S) if name == "pytest" else contextlib.nullcontext():
         return fn()
 
 

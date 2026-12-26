@@ -199,3 +199,26 @@ def test_slot_files_this_user_cannot_create_run_without_a_slot_and_say_so(tmp_pa
     with test_slots.slot(tmp_path / ".test-slots", 2, "x", say=said.append) as i:
         assert i == 0
     assert said and "running without a slot" in said[0]
+
+
+def test_the_owners_wait_is_bounded_for_a_held_slot_and_a_held_gate_then_runs_without_a_slot(tmp_path):
+    """#8262: a jail user holding every slot, or the swift-launch gate, must not hang the owner's check rung: after `wait_s` it says so and yields 0."""
+    import fcntl
+    d = tmp_path / "slots"
+    now = [0.0]
+    sleep = lambda s: now.__setitem__(0, now[0] + 10)  # noqa: E731  # an injected clock: no real waiting
+    with test_slots.slot(d, 1, "holder") as held:
+        assert held == 1
+        said = []
+        with test_slots.slot(d, 1, "owner", say=said.append, clock=lambda: now[0], sleep=sleep, wait_s=25) as got:
+            assert got == 0
+        assert any("running without a slot" in s for s in said) and now[0] == 30
+    g = os.open(d / test_slots.SWIFT_GATE, os.O_RDONLY)  # a read handle is enough to hold the gate
+    fcntl.flock(g, fcntl.LOCK_EX)
+    try:
+        now[0], said = 0.0, []
+        with test_slots.slot(d, 1, "owner", say=said.append, clock=lambda: now[0], sleep=sleep, wait_s=25) as got:
+            assert got == 0
+        assert any("running without a slot" in s for s in said)
+    finally:
+        os.close(g)
