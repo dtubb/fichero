@@ -54,3 +54,11 @@ def test_a_step_with_no_behaviour_trailer_merges_with_no_flip(tmp_path):
     cand, _ = train.git_merge(repo, base, [git(repo, "rev-parse", "c")], "refs/train/t-2")
     assert git(repo, "show", f"{cand}:{SPEC}") == (repo / SPEC).read_text().strip()
     assert git(repo, "log", "-n1", "--format=%B", cand).strip() == f"train: merge {git(repo, 'rev-parse', 'c')[:9]}"
+
+
+def test_a_hand_flip_is_refused_before_the_review(tmp_path, monkeypatch):
+    """plan.land.flip-is-the-only-flip (#8622): a script refusal before any reviewer call."""
+    from test_review_spec_first import _repo as rrepo, _review
+    r, ran = rrepo(tmp_path / "hand", monkeypatch, edit_spec=True, trailer=False)
+    ok, text = _review(r)
+    assert not ok and "a.b-c" in text and "Behaviour:" in text and ran == [], "a tag flipped to [OK] with no trailer naming it"

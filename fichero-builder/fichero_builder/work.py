@@ -698,12 +698,25 @@ def spec_untouched(repo: str, head: str) -> list[str]:
     return sorted(set(ids) - touched)
 
 
+def flip_refusals(repo: str, head: str) -> list[str]:
+    """plan.land.flip-is-the-only-flip (#8622): a commit of the range that turns a bullet [OK]/[BUILT] with no `Behaviour:` trailer
+    naming it (the landing refuses the same, `landed.untrailed_spec_flips`)."""
+    base = _git(repo, "merge-base", head, f"origin/{client.land_branch()}").stdout.strip()
+    if not base:
+        return []
+    commits = landed.commits_of(repo, base, head)
+    out = [f"commit {c} turns `{i}` to [OK] without a `Behaviour: {i}` trailer: only a landing's train flips a tag" for c, i in landed.untrailed_spec_flips(repo, commits)]
+    return out
+
+
 def do_review(a, repo: str, head: str, ladder: str, verdicts: str, model: str, holder: dict | None = None) -> tuple[bool, str]:
     """The review script; with `holder`, its process is kept there so a later red rung can kill it (speed 2). A `Behaviour:` trailer whose
     spec bullet is unchanged is refused first, with no reviewer call (#8481)."""
     if missing := spec_untouched(repo, head):
         return False, ("NOT READY: the spec bullet of " + ", ".join(f"`{i}`" for i in missing) + " is unchanged in this step. Edit it before DONE: set its tag "
                        "to [OK] (or [PARTIAL] if not all built) and add a Built note; or drop the `Behaviour:` trailer if the commit builds no behaviour.")
+    if bad := flip_refusals(repo, head):
+        return False, "NOT READY: " + "; ".join(bad) + "."
     key = f"review {head[:9]}"
     journal.append("activity", kind="review", key=key, state="start", lane=a.name, model=model)  # which reviewer (6a)
     argv = [sys.executable, "-B", str(client.script(a.pinned, "harness_review.py", SCRIPTS / "harness_review.py")), repo, head, "--pinned", a.pinned, "--verdicts", verdicts, "--ladder", ladder, "--model", model]
