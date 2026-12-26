@@ -23,11 +23,7 @@ from __future__ import annotations
 import uuid
 from typing import Literal, Optional
 
-import hashlib
-
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
@@ -1506,8 +1502,7 @@ async def list_document_orders(
 
 @router.get("/{order_id}/entries", response_model=ReadingOrderEntryListResponse)
 async def list_order_entries(
-    request: Request,
-    order_id: str,
+    request: Request, order_id: str,
     parent_entry_id: Optional[str] = Query(
         None, description="One level at a time; omit for the top level"
     ),
@@ -1523,19 +1518,14 @@ async def list_order_entries(
         raise HTTPException(
             status_code=422,
             detail=f"{order_id} is an order of items; list it with GET /api/organize/orders/{order_id}/entries")
-    body = ReadingOrderEntryListResponse(
-        order_id=order_id,
-        parent_entry_id=parent_entry_id,
-        entries=[
-            ReadingOrderEntryRead(**row.model_dump())
-            for row in entries_in_sequence(db, order_id, parent_entry_id=parent_entry_id)
-        ],
-    )
-    # An unchanged level revalidates with `If-None-Match` and costs no body (#8413).
-    etag = '"' + hashlib.sha256(body.model_dump_json().encode()).hexdigest()[:32] + '"'
-    if request.headers.get("if-none-match") == etag:
-        return Response(status_code=304, headers={"ETag": etag})
-    return JSONResponse(content=jsonable_encoder(body), headers={"ETag": etag})
+    from fichero_server.core import change_cache
+    tag = change_cache.etag(str(db.path.parent), ("entries", order_id, parent_entry_id))  # 304 before any read (#8413)
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers={"ETag": tag})
+    rows = entries_in_sequence(db, order_id, parent_entry_id=parent_entry_id)
+    body = ReadingOrderEntryListResponse(order_id=order_id, parent_entry_id=parent_entry_id,
+                                         entries=[ReadingOrderEntryRead(**r.model_dump()) for r in rows])
+    return Response(body.model_dump_json(), media_type="application/json", headers={"ETag": tag})
 
 
 @router.get("/{order_id}/neighbours", response_model=NeighboursResponse)
