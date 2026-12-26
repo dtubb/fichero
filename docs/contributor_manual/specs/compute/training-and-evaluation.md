@@ -529,7 +529,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 - `training.set.held-out-never-trained` — **[OK]** (#5398) a held-out page is never written to the set nor
   sent. Built: `fichero-server/src/fichero_server/training/kraken_set.py`; tested in
   `fichero-server/tests/unit/training/test_kraken_training_set.py`
-  (`test_held_out_pages_are_never_written`) and `fichero-server/tests/unit/training/test_evaluation_job.py`.
+  (`test_held_out_pages_are_never_written`) and `fichero-server/tests/unit/training/test_evaluation_job.py`. The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
 - `training.set.flagged-left-out-with-why` — **[PARTIAL]** (#5446) the sheet lists flagged lines left out,
   by flag, with why; the engine counts them (`compute.tune.set-excludes-flagged-lines`); the sheet is not
   built.

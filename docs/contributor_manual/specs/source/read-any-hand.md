@@ -520,7 +520,7 @@ Reading order is scored by `readers.page.order-is-scored`; time and memory besid
   probability beside the raw figure, and a refit never rewrites a reading: it is a new mapping with its date. This is
   the fit `distill.cascade.calibrated` routes on. *Test:* `fichero-server/tests/unit/training/test_calibration_fit.py`
   (an over-confident fake reader is brought within 0.03; the fit never reads the report half);
-  `fichero-server/tests/unit/training/test_evaluation_job.py` (the row on the card). **Built:**
+  `fichero-server/tests/unit/training/test_evaluation_job.py` (the row on the card). **Built:** The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
   `training/calibration.py` pools a Kraken reader's character confidences (word: mean log-probability of its
   characters; line: mean of its words), fits temperature scaling below 500 fit lines and isotonic from 500, and
   measures the error and ten-bin table on the report half; below 20 fit lines no fit is made and the row says how many

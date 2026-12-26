@@ -4383,7 +4383,7 @@ Trying another option
   recipe for the project or a folder through `project.save_setup` (audited, undoable). Routes
   `/api/recipes/project/bakeoffs` (start, list, result, `/use`), CLI and MCP generated. Pinned by
   `fichero-server/tests/unit/recipes/test_bakeoff_readers.py` and
-  `fichero-server/tests/unit/training/test_evaluation_job.py`. **Built 2026-10-05 (app, not yet seen):**
+  `fichero-server/tests/unit/training/test_evaluation_job.py`. **Built 2026-10-05 (app, not yet seen):** The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
   Check on your pages, under the reading step on setup's How it will be done screen and in the project
   Inspector's Recipe section (`BakeoffSection` in `RecipeStepsView`, `BakeoffStore` per project): one
   button; the engine's refusal sentence once, with no button, below the threshold; progress from the
