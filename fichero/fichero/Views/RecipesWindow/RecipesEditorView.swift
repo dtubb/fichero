@@ -25,7 +25,7 @@ struct RecipesEditorView: View {
                         workflow: item, editingWorkflow: $workflow, displayMode: .icon, selectedDocumentIds: [])
                         .accessibilityIdentifier("recipes-window.step.canvas")
                 case .teach:
-                    RecipesTeachTab(library: library, stepName: item?.displayName ?? "")
+                    RecipesTeachView(library: library, stepName: item?.displayName ?? "")
                         .accessibilityIdentifier("recipes-window.step.teach")
                 }
             }
