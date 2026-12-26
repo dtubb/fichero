@@ -1,10 +1,10 @@
 """
-PDF loader using pypdfium2 (pages, text) and pypdf (metadata).
+PDF loader using pypdfium2 (pages, text, metadata).
 
 Primary use: Convert PDF pages to images for VLM processing.
 Secondary use: Extract text from digital PDFs (selectable text).
 
-pypdfium2 and pypdf have no system dependencies (unlike pdf2image, which needs poppler).
+pypdfium2 has no system dependencies (unlike pdf2image, which needs poppler).
 """
 
 import logging
@@ -27,7 +27,7 @@ PDF_FORMATS = {".pdf"}
 
 class PDFLoader(MediaLoader):
     """
-    Loader for PDF files using pypdfium2 and pypdf.
+    Loader for PDF files using pypdfium2.
 
     Renders PDF pages to images at configurable DPI.
     Also extracts text if the PDF has selectable text.
@@ -61,15 +61,12 @@ class PDFLoader(MediaLoader):
         }
 
         try:
-            from fichero_server.media.pdf_render import PdfPages
             from fichero_server.media.pdf_text import PdfFile
 
-            with PdfFile(path) as doc:
-                metadata["page_count"] = doc.page_count
+            with PdfFile(path) as pdf:
+                metadata["page_count"] = pdf.page_count
                 # the info dictionary under the PDF's own keys (`Title`, `Author`, ...)
-                metadata["pdf_metadata"] = doc.metadata()
-
-            with PdfPages(path) as pdf:
+                metadata["pdf_metadata"] = pdf.metadata()
                 if self.extract_text:
                     for page_num in range(pdf.count):
                         page_text = pdf.text(page_num)

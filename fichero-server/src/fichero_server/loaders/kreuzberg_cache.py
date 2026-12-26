@@ -192,7 +192,7 @@ def prepare_pdfium(logger=None) -> None:
                     logger.warning(
                         "pdfium: no bundled libpdfium.dylib and no pypdfium2 "
                         "source to place — kreuzberg PDF extraction will fail "
-                        "closed to the pypdf fallback"
+                        "closed to the pypdfium2 fallback"
                     )
                 return
         tmpdir = Path(os.environ.get("TMPDIR", "/tmp"))
