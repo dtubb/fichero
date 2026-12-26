@@ -108,24 +108,24 @@ extension EmbeddedBackendService {
     /// address, no cached TLS material yet (the first launch of a version), or a live engine on the
     /// socket (somebody else's -- the conflict path handles it).
     func launchEngineAheadOfTheWindow() async throws -> Bool {
-        guard Self.launchesAheadOfTheWindow,
-              pendingPortConflictResolution == nil,
+        guard pendingPortConflictResolution == nil,
               case .uds(let socketPath) = EngineConfig.transportMode else { return false }
-        // The same material `prepareAccessMaterial` would pick, but only from its cache.
+        // The same material `prepareAccessMaterial` would pick, but only from its cache; none in local socket mode (#8258).
         let publicBaseURL: URL?
-        let tlsArguments: [String]
-        if RemoteAccessConfig.hostingEnabled {
-            guard let url = RemoteAccessConfig.publicBaseURL else { return false }
-            publicBaseURL = url
-            tlsArguments = Self.remoteAccessTLSArguments(publicBaseURL: url)
-        } else {
-            publicBaseURL = nil
-            tlsArguments = Self.localAccessTLSArguments
-        }
+        let accessMaterial: RemoteAccessTLSMaterial?
         let executablePath = try resolveEngineExecutablePath()
-        guard let cacheKey = Self.tlsCacheKey(executablePath: executablePath, arguments: tlsArguments),
-              let accessMaterial = Self.cachedTLSMaterial(forKey: cacheKey) else { return false }
-        LaunchProfile.milestone("engine TLS material reused (no subprocess)")
+        if Self.skipsTLSPreparation {
+            publicBaseURL = nil
+            accessMaterial = nil
+        } else {
+            guard let url = RemoteAccessConfig.publicBaseURL, RemoteAccessConfig.hostingEnabled else { return false }
+            publicBaseURL = url
+            let arguments = Self.remoteAccessTLSArguments(publicBaseURL: url)
+            guard let cacheKey = Self.tlsCacheKey(executablePath: executablePath, arguments: arguments),
+                  let cached = Self.cachedTLSMaterial(forKey: cacheKey) else { return false }
+            accessMaterial = cached
+            LaunchProfile.milestone("engine TLS material reused (no subprocess)")
+        }
         let process = try makeEngineProcess(
             executablePath: executablePath, accessMaterial: accessMaterial, publicBaseURL: publicBaseURL
         )
@@ -157,12 +157,13 @@ extension EmbeddedBackendService {
     /// handler. The one builder both launch paths use, so the engine they start is the same.
     private func makeEngineProcess(
         executablePath: String,
-        accessMaterial: RemoteAccessTLSMaterial,
+        accessMaterial: RemoteAccessTLSMaterial?,
         publicBaseURL: URL?
     ) throws -> Process {
         // Persist the SPKI pin for every host the engine binds to. The
         // remote-access cert is also served on loopback, so pins match (#2611).
-        try persistSPKIPins(accessMaterial, publicBaseURL: publicBaseURL)
+        // No material in local socket mode: the engine serves no TLS then (#8258).
+        if let accessMaterial { try persistSPKIPins(accessMaterial, publicBaseURL: publicBaseURL) }
 
         logger.info("Launching backend process: \(executablePath)")
 
@@ -170,10 +171,7 @@ extension EmbeddedBackendService {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executablePath)
         // Mirror start_fichero_server.sh HTTPS args (#2603/#2604/#2611).
-        process.arguments = [
-            "--ssl-certfile", accessMaterial.certificatePath,
-            "--ssl-keyfile", accessMaterial.keyPath
-        ]
+        process.arguments = accessMaterial.map { ["--ssl-certfile", $0.certificatePath, "--ssl-keyfile", $0.keyPath] } ?? []
         // Mint the bootstrap token and a launch nonce HERE, in the app, and
         // pass both to the spawn (#2862). The app is authoritative: it writes
         // the token file itself (below) instead of racing to read whatever the
@@ -268,7 +266,8 @@ extension EmbeddedBackendService {
     /// hosting is enabled.
     private func prepareAccessMaterial(
         executablePath: String
-    ) async throws -> (accessMaterial: RemoteAccessTLSMaterial, publicBaseURL: URL?) {
+    ) async throws -> (accessMaterial: RemoteAccessTLSMaterial?, publicBaseURL: URL?) {
+        if Self.skipsTLSPreparation { return (nil, nil) }
         if RemoteAccessConfig.hostingEnabled {
             guard let url = RemoteAccessConfig.publicBaseURL else {
                 throw BackendError.launchFailed(
@@ -328,7 +327,7 @@ extension EmbeddedBackendService {
     private func buildChildEnvironment(
         bootstrapToken: String,
         launchNonce: String,
-        accessMaterial: RemoteAccessTLSMaterial,
+        accessMaterial: RemoteAccessTLSMaterial?,
         publicBaseURL: URL?
     ) -> [String: String] {
         var environment = Self.childEnvironmentBase(inheriting: ProcessInfo.processInfo.environment)
@@ -338,10 +337,12 @@ extension EmbeddedBackendService {
         environment["FICHERO_PARENT_PID"] = String(ProcessInfo.processInfo.processIdentifier)
         environment["FICHERO_BOOTSTRAP_TOKEN"] = bootstrapToken
         environment["FICHERO_LAUNCH_NONCE"] = launchNonce
-        environment["FICHERO_TLS_CERTFILE"] = accessMaterial.certificatePath
-        environment["FICHERO_TLS_KEYFILE"] = accessMaterial.keyPath
-        environment["FICHERO_TLS_SPKI_HASH"] = accessMaterial.spkiPin
-        environment["FICHERO_BIND_HOST"] = accessMaterial.bindHost
+        if let accessMaterial {
+            environment["FICHERO_TLS_CERTFILE"] = accessMaterial.certificatePath
+            environment["FICHERO_TLS_KEYFILE"] = accessMaterial.keyPath
+            environment["FICHERO_TLS_SPKI_HASH"] = accessMaterial.spkiPin
+            environment["FICHERO_BIND_HOST"] = accessMaterial.bindHost
+        }
         // The engine binds the same private socket the app dials; only the
         // embedded spawn sets it. Sharing adds a TLS listener on the standard
         // port for the command-line tool, MCP clients, and paired devices; a
@@ -359,7 +360,7 @@ extension EmbeddedBackendService {
                 environment["FICHERO_LAN_HOST"] = host
             }
         }
-        if let publicBaseURL {
+        if let publicBaseURL, let accessMaterial {
             // Reuse the same env contract as RemoteAccessConfig so the
             // remote-access launch path cannot drift from the helper (#2611).
             environment.merge(

@@ -6,12 +6,15 @@ forward) are kept for `_TTL` seconds. Everything else is an environment or setti
 from __future__ import annotations
 
 import os
+import logging
 import ssl
+import threading
 import time
 from urllib.parse import urlparse
 
 _TTL = 30.0  # ponytail: a fixed 30 s; a changed tailnet shows within it. Event-driven if a pane needs it sooner.
 _cache: dict[str, tuple[float, object]] = {}
+logger = logging.getLogger(__name__)
 
 
 def _kept(key: str, ask):
@@ -169,3 +172,63 @@ def sharing_report(app_db):
         engine_openssl=engine_openssl,
         engine_hybrid_key_exchange_available=hybrid,
     )
+
+
+# --- the block `GET /api/health` serves (#8258) ------------------------------------------------------------------
+# Health answers on the event loop and the app polls it from the first second. Building the block opens the app
+# database and may run two `tailscale` processes (20 s each), so health serves the last reading and a background
+# thread takes the next one. The very first answer, before any reading, says what the environment says (sharing on or
+# off, the loopback listener) and nothing it would have to ask a database or Tailscale for.
+
+_BLOCK_TTL = 5.0  # ponytail: a fixed 5 s between readings; a settings change shows within it plus one poll.
+_block: tuple[float, object] | None = None
+_reading = threading.Lock()
+_scheduled = threading.Event()  # a reading is queued or running: one at a time, however fast health is polled
+
+
+def _starting_block():
+    from fichero_server.models import SharingHealth
+    from fichero_server.security import bind_host, tailscale_serve
+
+    lan_host = (os.environ.get("FICHERO_LAN_HOST") or "").strip()
+    port = bind_host.listen_port()
+    engine_openssl, hybrid = engine_key_exchange()
+    return SharingHealth(
+        on=tailscale_serve.sharing_on(),
+        listeners=[f"127.0.0.1:{port}"] + ([f"{lan_host}:{port}"] if lan_host else []),
+        addresses=[],
+        certificate_names=[],
+        tailnet_forward="unknown",  # not asked yet
+        multiuser=False,  # the setting lives in the app database, which health does not open; the first reading says
+        paired_devices=0,
+        engine_openssl=engine_openssl,
+        engine_hybrid_key_exchange_available=hybrid,
+    )
+
+
+def read_now() -> None:
+    """Take a reading and keep it: opens the app database and may run Tailscale, so never on the event loop."""
+    global _block
+    from fichero_server.db.app import get_app_db  # lazy: app-import budget (#3950)
+
+    with _reading:
+        _block = (time.monotonic(), sharing_report(get_app_db()))
+
+
+def _read_quietly() -> None:
+    try:
+        read_now()
+    except Exception:  # noqa: BLE001 -- a failed reading keeps the last one; the next poll tries again
+        logger.warning("sharing health reading failed", exc_info=True)
+    finally:
+        _scheduled.clear()
+
+
+def health_block():
+    """The `sharing` block health serves: the last reading, or the environment's own answer before the first.
+    A reading older than `_BLOCK_TTL` starts the next one in the background and is served meanwhile."""
+    held = _block
+    if (held is None or time.monotonic() - held[0] >= _BLOCK_TTL) and not _scheduled.is_set():
+        _scheduled.set()
+        threading.Thread(target=_read_quietly, name="sharing-health", daemon=True).start()
+    return held[1] if held else _starting_block()

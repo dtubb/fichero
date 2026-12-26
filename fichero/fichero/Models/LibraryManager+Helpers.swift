@@ -116,6 +116,16 @@ extension LibraryManager {
     /// `FicheroApp.connectBackend` and `FicheroApp_iOS.reconnectToConfiguredHost`.
     /// The heartbeat (AppState) and iOS capture-queue resume layer on in the
     /// callers, since those aren't library concerns.
+    /// The ready transition's restore: none when the launch already restored (#8258).
+    func restoreSavedLibrariesAtLaunch() {
+        restoreSavedLibraries()
+        savedLibrariesRestoredAtLaunch = true
+    }
+
+    func restoreSavedLibrariesUnlessDoneAtLaunch() {
+        if !savedLibrariesRestoredAtLaunch { restoreSavedLibraries() }
+    }
+
     func refreshAfterBackendBecameReady() async {
         // Flip readiness before any library work so restore's registry writes
         // cannot race the engine's socket bind.
@@ -124,7 +134,7 @@ extension LibraryManager {
         // The paired host's library BEFORE anything loads (#6555): adopting it after `backendDidBecomeReady` let the guest's own
         // local `global.fichero` load first, a path the remote host rejects (403) and the load retried.
         adoptPairedRemoteLibrary()
-        restoreSavedLibraries()
+        restoreSavedLibrariesUnlessDoneAtLaunch()
         LaunchProfile.milestone("saved libraries restored")
         // The libraries the app restored load NOW, beside the registry fetch, not after it (#5228):
         // a restored library is never dropped by the reconcile (3cf1e94cf), so its load needs
