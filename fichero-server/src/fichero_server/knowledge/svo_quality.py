@@ -28,9 +28,12 @@ verdict; this module only names it.
 
 from __future__ import annotations
 
+import functools
+import json
 import re
 import unicodedata
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Any
 
 # Pronouns and bare determiners that are never a legitimate KG subject, across
@@ -226,13 +229,18 @@ def entity_name_rejection(name: str, entity_type: Any = None) -> str | None:
         return f"{len(words)} words — a sentence, not a name"
     if len(words) == 1:
         letters = [c for c in text if c.isalpha()]
-        if letters and len(letters) <= 3 and (text.endswith(".") or fold(text) in _BARE_TITLES):
+        if letters and len(letters) <= 3 and (text.endswith(".") or fold(text) in bare_titles()):
             return f"{text!r} is a bare abbreviation with no expansion"
     return None
 
 
-#: Titles written short, which name nobody alone.
-_BARE_TITLES = frozenset("dn dr sr sra fr fra".split())
+@functools.cache
+def bare_titles() -> frozenset[str]:
+    """Titles written short that name nobody alone, folded: the `bare_titles` of every language table (data, one list per language)."""
+    found: set[str] = set()
+    for path in sorted((Path(__file__).resolve().parent.parent / "resources" / "language_tables").glob("*.json")):
+        found.update(fold(t) for t in json.loads(path.read_text(encoding="utf-8")).get("bare_titles", []))
+    return frozenset(found)
 
 
 _FUNCTION_WORDS = frozenset(
