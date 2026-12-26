@@ -155,8 +155,20 @@ class MergeParams(BaseModel):
     target_key: str = Field(max_length=500)
 
 
+class _EntitySnap(BaseModel):
+    entity_id: str = Field(max_length=200)
+    kinds: list[str] = Field(max_length=16)
+    memberships: list[dict] = Field(max_length=1000)
+
+
+class _MergeSnapshot(BaseModel):
+    source: dict
+    children: list[dict] = Field(max_length=5000)
+    entities: list[_EntitySnap] = Field(max_length=100000)
+
+
 class MergeRestoreParams(BaseModel):
-    snapshot: dict
+    snapshot: _MergeSnapshot
 
 
 def _value_snap(value: ClassificationValue) -> dict:
@@ -210,16 +222,16 @@ def _merge_restore(db: Database, params: MergeRestoreParams, ctx: ActionContext)
     if not ctx.is_undo:
         raise HTTPException(403, "classification.merge_restore only puts back what a merge changed; it is reached by undo alone")
     snap = params.snapshot
-    db.save(ClassificationValue(**snap["source"]))
-    for child in snap["children"]:
+    db.save(ClassificationValue(**snap.source))
+    for child in snap.children:
         db.save(ClassificationValue(**child))
-    for entity_snap in snap["entities"]:
-        entity = _entity(db, entity_snap["entity_id"])
-        entity.kinds = entity_snap["kinds"]
-        entity.memberships = [CategoryMembership.model_validate(m) for m in entity_snap["memberships"]]
+    for entity_snap in snap.entities:
+        entity = _entity(db, entity_snap.entity_id)
+        entity.kinds = tx.check_kinds(entity_snap.kinds)
+        entity.memberships = [CategoryMembership.model_validate(m) for m in entity_snap.memberships]
         db.save(entity)
-    restored = snap["source"]["id"]
+    restored = snap.source["id"]
     return {"restored": restored}, ChangeSpec(domains=["entity", "classification"], target_ids=[restored],
-                                              entity_ids=[e["entity_id"] for e in snap["entities"]],
+                                              entity_ids=[e.entity_id for e in snap.entities],
                                               before=None, after={"restored": restored},
                                               emit_type="classification.created")

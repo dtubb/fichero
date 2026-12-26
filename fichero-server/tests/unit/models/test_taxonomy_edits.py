@@ -2,10 +2,14 @@
 and read as "no longer asked"; a value whose field is still declared is not."""
 
 import pytest
+from fastapi import HTTPException
 
+import fichero_server.actions.taxonomy  # noqa: F401  (registers the actions)
+from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.db import Database
-from fichero_server.models import DocType, Document
-from fichero_server.models.knowledge import ClassificationDimension, ClassificationValue
+from fichero_server.models import ActionAudit, DocType, Document
+from fichero_server.models.category_membership import CategoryMembership
+from fichero_server.models.knowledge import ClassificationDimension, ClassificationValue, KnowledgeEntity
 from fichero_server.models.node_prototypes import effective_node_attributes
 
 
@@ -33,14 +37,6 @@ def test_a_value_whose_field_is_no_longer_declared_is_kept_and_shown_as_no_longe
 # proto.taxonomy.edits-keep-what-rests-on-them, the merge (#5365): one audited action repoints the members and the
 # children of a category into another and removes it; one undo puts every touched entity and child back exactly.
 # The old key is not answered here (a later slice).
-
-from fastapi import HTTPException  # noqa: E402
-
-import fichero_server.actions.taxonomy  # noqa: E402,F401  (registers the actions)
-from fichero_server.actions.registry import ActionContext, registry  # noqa: E402
-from fichero_server.models.category_membership import CategoryMembership  # noqa: E402
-from fichero_server.models import ActionAudit  # noqa: E402
-from fichero_server.models.knowledge import KnowledgeEntity  # noqa: E402
 
 LIB = "/lib/test.fichero"
 

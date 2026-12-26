@@ -523,8 +523,10 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   retiring hides a category and changes no entity. *Built:* rename, move and retire are edits of the classification value
   through `/api/classifications` (audited, undoable; a move to a descendant is refused). A value whose field is no
   longer declared is kept and reads `no_longer_asked` (`models/node_prototypes.py` `effective_node_attributes`).
-  *Not built:* a merge of two categories as one audited action with one undo, and the old key answering as the new
-  one. *Test:* fichero-server/tests/unit/models/test_taxonomy_edits.py.
+  A merge of two categories is the audited action `classification.merge` (`actions/taxonomy.py`): it repoints the
+  members and the children of the source into the target, removes the source, refuses a model and a target beneath
+  the source, and one undo (`classification.merge_restore`, by undo alone) puts back every touched entity and child.
+  *Not built:* the old key answering as the new one. *Test:* fichero-server/tests/unit/models/test_taxonomy_edits.py.
 - `proto.taxonomy.category-is-proposed-and-a-person-accepts` — **[PARTIAL]** (#5365, #1678 → #NEW-5) membership of an
   entity in a category the person made is proposed by a labelled method (a person's own mapping of a source word to
   a category, applied by rule; or a model, with the words it read, which answers "cannot tell" and proposes nothing
