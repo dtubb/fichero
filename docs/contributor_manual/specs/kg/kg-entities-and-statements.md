@@ -353,6 +353,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   `fichero-server/tests/unit/kg/test_kg_rerun_f.py`). *Not built:* the recipe version on each statement (nothing
   versions a recipe step yet, #6278); a step that finds nothing on a page on its re-run leaves the earlier
   statements live; statements written before runs were recorded are not superseded.
+- `kg.dates.page-numbers-are-not-dates` — **[PARTIAL]** (#8586) a year is taken only from a dating context: a number alone on its line, or right after a folio, page or catalogue marker ("fol.", "p.", "n.º", "Nr."; the markers are data), is a leaf or catalogue number at the page's edge and is no year; and a year lies within 50 years of the volume's own years when the volume has them. *Built:* `knowledge/date_context.py`, used by the dates pass (`ground_date_items`) and by a claim's date. *Not built:* a period read from the source model itself (only the volume's declared years are used). *Test:* `fichero-server/tests/unit/workflows/test_kg_date_not_page_number_8586.py`.
 - `kg.dates.volume-years-from-real-names` — **[OK]** (#8456, #5514) a folder or file name's
   timestamp, such as a download, export or scan stamp (`drive-download-20261222T132325Z-1-001`),
   is never a volume year; only a declared date or a name whose year stands alone or in a
