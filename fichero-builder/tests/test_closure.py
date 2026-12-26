@@ -73,3 +73,16 @@ def test_there_is_one_gh_issue_close_call_site():
     found = {str(p.relative_to(root)) for p in files if p.name != "closure.py" and lit.search(p.read_text())}
     assert found - set(KNOWN_CLOSE_SITES) == set(), "close through closure.close_argv"
     assert set(KNOWN_CLOSE_SITES) - found == set(), "a known site that no longer closes leaves the list"
+
+
+def test_a_duplicate_close_holds_while_an_open_bullet_owns_the_issue(monkeypatch):
+    """plan.close.not-done-needs-no-open-bullet (#8622): a duplicate or not-planned close of an issue an open bullet owns would
+    leave the bullet with no open owned issue; it holds until the bullet's `(#N)` is re-pointed (then no bullet owns it)."""
+    for why in ("duplicate", "not planned", "measured", "release", "work store"):
+        assert closure.decide(labels=[], why=why, behaviours=[("plan.x", "[GAP]")]).action == "hold", why
+        assert closure.decide(labels=[], why=why, behaviours=[("plan.x", "[OK]")]).action == "close", why
+        assert closure.decide(labels=[], why=why).action == "close", f"{why}: re-pointed, no bullet owns it"
+    from fichero_builder import bulk_triage
+    monkeypatch.setattr(bulk_triage, "_gh", lambda gh, root, *a: "")
+    d = bulk_triage.decision("gh", ".", {"issue": 7}, "duplicate", {7: [("plan.x", "[PARTIAL]")]})
+    assert d.action == "hold", "the bulk triage's duplicate close goes through the same rule"
