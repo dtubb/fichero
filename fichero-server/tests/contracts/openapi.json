@@ -80448,6 +80448,12 @@
             },
             "type": "array",
             "title": "Document Ids"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id",
+            "description": "The audited action: undoing it puts each document's language and script back."
           }
         },
         "type": "object",

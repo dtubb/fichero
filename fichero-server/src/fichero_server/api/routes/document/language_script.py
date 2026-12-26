@@ -26,4 +26,4 @@ async def set_language_script_documents(
     result = await asyncio.to_thread(
         registry.invoke, db, "document.set_language_script", request.model_dump(mode="json"), ctx
     )
-    return DocumentLanguageScriptResponse.model_validate(result.result)
+    return DocumentLanguageScriptResponse.model_validate({**result.result, "audit_id": result.audit_id})
