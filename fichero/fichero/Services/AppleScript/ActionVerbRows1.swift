@@ -133,6 +133,7 @@ enum ActionVerbRows1 {
         "document set column choice": "document.set_column_choice",
         "document set date": "document.set_date",
         "document set language": "document.set_language",
+        "document set language script": "document.set_language_script",
         "document transfer": "document.transfer",
         "document transfer in": "document.transfer_in",
         "document transfer out": "document.transfer_out",
@@ -151,8 +152,7 @@ enum ActionVerbRows1 {
         "editorial withdraw": "editorial.withdraw",
         "editorial withdraw many": "editorial.withdraw_many",
         "entity add geometry": "entity.add_geometry",
-        "entity add name": "entity.add_name",
-        "entity add relative place": "entity.add_relative_place"
+        "entity add name": "entity.add_name"
     ]
 }
 #endif
