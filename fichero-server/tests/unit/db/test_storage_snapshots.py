@@ -21,6 +21,15 @@ def _use_snapshot_state(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(storage_snapshots, "settings", test_settings)
 
 
+@pytest.fixture(autouse=True)
+def _close_the_registry_the_scheduler_opened():
+    """The scheduler reads the registry through the manager's shared instance: close it before the temp dir goes."""
+    yield
+    from fichero_server.db.manager import db_manager
+
+    db_manager.close_database(storage_snapshots.settings.global_library_path)
+
+
 def _create_library_with_document(library_path: Path, doc_id: str = "doc-1") -> None:
     library_path.mkdir(parents=True, exist_ok=True)
     db = Database(library_path / "fichero.duckdb")
@@ -836,3 +845,28 @@ def test_scheduler_skips_a_missing_library_without_opening_it(tmp_path: Path, mo
     monkeypatch.setattr(Database, "__init__", counting_init)
     assert storage_snapshots.run_due_scheduled_snapshots() == []
     assert not [p for p in opened if "Gone.fichero" in p]
+
+
+def test_scheduled_ticks_read_the_registry_through_the_managers_instance(tmp_path: Path, monkeypatch) -> None:
+    """Every poll used to open `global.fichero` afresh (schema, checkpoint, close); three ticks now open none (#8291)."""
+    _use_snapshot_state(monkeypatch, tmp_path)
+    library_path = tmp_path / "Ticks.fichero"
+    _create_library_with_document(library_path)
+    _register_known_library(library_path, snapshot_interval_seconds=86400.0)
+    opened: list[object] = []
+    real_init = Database.__init__
+
+    def counting_init(self, *args, **kwargs):
+        opened.append(str(args) + str(kwargs))
+        real_init(self, *args, **kwargs)
+
+    try:
+        storage_snapshots.run_due_scheduled_snapshots()  # the manager opens its one instance here
+        monkeypatch.setattr(Database, "__init__", counting_init)
+        for _ in range(3):
+            storage_snapshots.run_due_scheduled_snapshots()
+        registry = str(storage_snapshots.settings.global_library_path)
+        registry_opens = [a for a in opened if registry in a]
+        assert registry_opens == []
+    finally:
+        monkeypatch.setattr(Database, "__init__", real_init)

@@ -54,7 +54,7 @@ from fichero_server.llm.script_guard import WRONG_SCRIPT, check_script, expected
 from fichero_server.llm.read_guard import (
     READ_FLAG_KEY,
     check_read,
-    diagnostics_of, diagnostics_words, failed_pages, finish_reason_of,
+    diagnostics_of, diagnostics_words, empty_retry_cap, failed_pages, finish_reason_of,
     page_line_count,
 )
 from fichero_server.workflows.tools.transcription_output import TranscriptionCommentaryError
@@ -5358,7 +5358,7 @@ async def process_vision(
                 # handler cannot trip over an unbound name.
                 retry_config = dataclasses.replace(
                     effective_config,
-                    max_tokens=max(8192, effective_config.max_tokens * 2),
+                    max_tokens=empty_retry_cap(finish_reason_of(text), effective_config.max_tokens),
                     reasoning_effort="disabled",
                 )
                 try:
