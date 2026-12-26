@@ -117,7 +117,7 @@ it token-efficiently with fabel/opus?
   for this Mac, which runs only with `[check].local_fallback`, under the build lock and a disk floor, and only when the list names no
   other runner: owner 2026-12-03, the Swift build and its tests never run on this Mac while a runner is named; a `localhost:` entry is
   this Mac too and is dropped likewise); the first runner that answers builds and runs the tests.
-  *Test:* `fichero-builder/tests/test_runner_failover_swift.py`, `fichero-builder/tests/test_selftest.py`.
+  *Test:* `fichero-builder/tests/test_runner_failover_swift.py`, `fichero-builder/tests/test_selftest.py`. (#8607 added a `train-stalled` case to the selftest only.)
 - `runner-failover.down-host-is-skipped` — **[OK]** a host that fails to connect is marked down on disk and skipped for ten minutes.
   Built: (#8558) a name the calling account cannot resolve never reached a host, so it marks nothing (the marks sit in the state dir
   every account shares; a writer account with no gate alias marked the loop's gates down and its try scans said unreachable).

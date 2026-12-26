@@ -1612,7 +1612,7 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   A stacked step and the step under it count as one node, so a cycle through a stack is broken the same way (2026-12-08
   01:45-02:40: engine 1.3 stacked on 1.4, 1.4 after importer 1.3/1.4, which were after 1.3: no train boarded with 18 steps
   waiting). When steps wait and none can board, one `train-stuck` alert names them and what each rides after; the
-  `train-stalled` rule counts no landed or parked step's stale `train_id` as a running train.
+  `train-stalled` rule counts no landed or parked step's stale `train_id` as a running train. It counts no step with a `train_back` (sent back by its train, #8607) as waiting for a train: that step is its lane's.
   Tests: `fichero-builder/tests/test_train_queue.py::test_two_steps_that_conflict_both_ways_never_wait_on_each_other_and_the_older_rides_the_next_train`,
   `fichero-builder/tests/test_train_queue.py::test_a_cycle_through_a_stack_and_its_base_is_broken_and_a_train_boards`,
   `fichero-builder/tests/test_train_queue.py::test_waiting_steps_that_none_can_board_raise_one_alert_naming_the_cycle`,
