@@ -24,6 +24,20 @@ extension KnowledgeGraphInspectorSection {
             .fixedSize()
             .disabled(isMutatingClaims)
 
+            Menu("Clear graph") {
+                if documentScope == .folder {
+                    Button("This folder and its subfolders") {
+                        Task { await requestClearGraph(folderId: documentId) }
+                    }
+                }
+                Button("The whole library") {
+                    Task { await requestClearGraph(folderId: nil) }
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(isMutatingClaims || isClearingGraph)
+
             Button {
                 displayMode = .text
             } label: {

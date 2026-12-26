@@ -58,6 +58,14 @@ enum InspectorClaimDocumentScope {
     }
 }
 
+/// A `kg.clear` awaiting the person's confirm; `folderId` nil clears the whole library.
+struct PendingGraphClear: Identifiable {
+    let id = UUID()
+    let folderId: String?
+    let title: String
+    let message: String
+}
+
 struct PendingPruneConfirmation: Identifiable {
     let id = UUID()
     let scope: KGCurationService.PruneTrivialScope

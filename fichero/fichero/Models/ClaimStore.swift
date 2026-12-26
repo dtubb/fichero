@@ -288,6 +288,16 @@ final class ClaimStore: ObservableDomainStore {
         return response
     }
 
+    /// `kg.clear` preview (read-only) and the clear itself; a clear bumps `changeToken` like the prune does.
+    func clearPreview(folderId: String?) async throws -> (claims: Int, entities: Int) {
+        try await kgCurationService.clearPreview(folderId: folderId, includeEdits: false)
+    }
+
+    func clearGraph(folderId: String?) async throws {
+        try await kgCurationService.clearGraph(folderId: folderId, includeEdits: false)
+        changeToken &+= 1
+    }
+
     // MARK: - ChangeEventConsumer (called by LibraryChangeStream, NOT by views)
 
     nonisolated var changeDomain: String { "claim" }
