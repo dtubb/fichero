@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
+from fichero_server.api.routes.document.sign_sequences import router as sequences_router
 from fichero_server.api.main import get_library_database, get_library_database_for_write, readable_documents
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.core.timeutil import utc_now
@@ -27,6 +28,8 @@ from fichero_server.models.segments import assert_not_provisional
 from fichero_server.models.signs import DeclaredSign, SignListReference, code_point_char
 
 router = APIRouter(prefix="/signs")
+# First, so `/signs/sequences/counts` is not read as `/signs/{sign_id}/...`.
+router.include_router(sequences_router)
 
 
 class SignDeclareParams(BaseModel):

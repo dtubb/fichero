@@ -24,7 +24,7 @@ from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.main import get_library_database, readable_documents
 from fichero_server.db import Database
 
-router = APIRouter(prefix="/signs/sequences")
+router = APIRouter(prefix="/sequences")
 
 #: A shuffled corpus's count is "reproduced" within this many standard deviations of its mean.
 STANDS_CLEAR_SIGMAS = 3
@@ -61,10 +61,10 @@ def count_signs(lines: list[str], shuffles: int = 100, seed: int = 0) -> list[di
             for n in sizes:
                 cut.append(pool[at:at + n])
                 at += n
-            f, l = _edge_counts(cut)
+            f, e = _edge_counts(cut)
             for ch, (fr, lr) in runs.items():
                 fr.append(f[ch])
-                lr.append(l[ch])
+                lr.append(e[ch])
     rows = []
     for ch, n in sorted(freq.items(), key=lambda kv: (-kv[1], kv[0])):
         row = {"sign": ch, "code_point": f"U+{ord(ch):04X}", "frequency": n, "rank": rank_of[n],
