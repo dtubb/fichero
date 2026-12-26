@@ -12,12 +12,13 @@ import csv
 import io
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
+from fichero_server.api.routes.document.signs_answer import ActionAnswer
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.db import Database
 from fichero_server.models.signs import CODE_POINT, SignList
@@ -58,11 +59,12 @@ def _entries(text: str) -> list[dict[str, Any]]:
 @action("sign.list.import", SignListImportParams, domains=["sign"], undoable=False)
 def _action_sign_list_import(db: Database, params: SignListImportParams, ctx: ActionContext):
     """Import a published sign list from CSV, whole or not at all."""
-    key = (params.authority.casefold(), params.name.casefold())
-    if any((s.authority.casefold(), s.name.casefold()) == key for s in db.all(SignList)):
+    key = f"{params.authority.casefold()}\n{params.name.casefold()}"
+    if db.query_fields(SignList, ["id"], key=key):
         raise HTTPException(status_code=409, detail=f"{params.authority!r} {params.name!r} is already imported")
+    entries = _entries(params.csv)
     lst = SignList(
-        name=params.name, authority=params.authority, entries=_entries(params.csv),
+        name=params.name, authority=params.authority, key=key, entries=entries, entry_count=len(entries),
         provenance_kind=provenance_kind_from_ctx(ctx), created_by=ctx.actor or None,
     )
     db.save(lst)
@@ -71,12 +73,6 @@ def _action_sign_list_import(db: Database, params: SignListImportParams, ctx: Ac
         after={"list_id": lst.id, "entries": len(lst.entries)}, emit_type="sign.list.imported",
     )
     return {"list_id": lst.id, "entries": len(lst.entries)}, spec
-
-
-class ActionAnswer(BaseModel):
-    ok: bool
-    result: dict[str, Any]
-    audit_id: Optional[str] = None
 
 
 class SignListSummary(BaseModel):
@@ -89,10 +85,11 @@ class SignListSummary(BaseModel):
 
 class SignListsResponse(BaseModel):
     items: list[SignListSummary]
+    total: int
 
 
 @router.post("/import", response_model=ActionAnswer)
-async def import_sign_list(
+def import_sign_list(
     body: SignListImportParams,
     db: Database = Depends(get_library_database_for_write),
     ctx: ActionContext = Depends(action_context),
@@ -102,17 +99,22 @@ async def import_sign_list(
 
 
 @router.get("", response_model=SignListsResponse)
-async def list_sign_lists(db: Database = Depends(get_library_database)) -> SignListsResponse:
-    """The imported lists, without their entries, by authority."""
-    items = sorted(db.all(SignList), key=lambda s: (s.authority.casefold(), s.name.casefold()))
-    return SignListsResponse(items=[
-        SignListSummary(id=s.id, name=s.name, authority=s.authority, entry_count=len(s.entries),
-                        source_format=s.source_format) for s in items
+def list_sign_lists(
+    limit: int = Query(100, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    db: Database = Depends(get_library_database),
+) -> SignListsResponse:
+    """The imported lists, without their entries (never read), by authority; one page."""
+    rows = sorted(db.query_fields(SignList, ["id", "name", "authority", "entry_count", "source_format"]),
+                  key=lambda s: (s.authority.casefold(), s.name.casefold()))
+    return SignListsResponse(total=len(rows), items=[
+        SignListSummary(id=s.id, name=s.name, authority=s.authority, entry_count=s.entry_count,
+                        source_format=s.source_format) for s in rows[offset:offset + limit]
     ])
 
 
 @router.get("/{list_id}", response_model=SignList)
-async def get_sign_list(list_id: str, db: Database = Depends(get_library_database)) -> SignList:
+def get_sign_list(list_id: str, db: Database = Depends(get_library_database)) -> SignList:
     lst = db.get(SignList, list_id)
     if lst is None:
         raise HTTPException(status_code=404, detail=f"Sign list not found: {list_id}")

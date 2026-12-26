@@ -19,6 +19,7 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.routes.document.sign_lists import router as lists_router
+from fichero_server.api.routes.document.signs_answer import ActionAnswer
 from fichero_server.api.routes.document.sign_sequences import router as sequences_router
 from fichero_server.api.main import get_library_database, get_library_database_for_write, readable_documents
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
@@ -174,12 +175,6 @@ def _action_sign_restore(db: Database, params: SignIdParams, ctx: ActionContext)
 
 class SignWrite(SignDeclareParams):
     pass
-
-
-class ActionAnswer(BaseModel):
-    ok: bool
-    result: dict[str, Any]
-    audit_id: Optional[str] = None
 
 
 @router.post("", response_model=ActionAnswer)
