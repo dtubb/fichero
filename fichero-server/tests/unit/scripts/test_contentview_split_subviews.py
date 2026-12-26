@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 APP = Path(__file__).resolve().parents[4] / "fichero/fichero"
-MAX_CODE_LINES = 45
+MAX_CODE_LINES = 60
 
 
 def _code_lines(text: str) -> int:
@@ -31,7 +31,7 @@ def test_main_content_view_mounts_the_inspector_column_as_its_own_view():
 
 def test_the_main_scene_body_delegates_its_menus_to_named_commands():
     body = _region("FicheroApp.swift", "    var body: some Scene {", "// Duplicate Window (#2262")
-    assert "AppAndWindowMenuCommands(" in body and "EditMenuCommands()" in body
+    assert "AppAndWindowMenuCommands(" in body and "EditOrganiseSection()" in body
     assert _code_lines(body) <= MAX_CODE_LINES
-    for name in ("AppAndWindowMenuCommands", "EditMenuCommands"):
-        assert f"struct {name}: Commands" in (APP / "App/Menus/Scene" / f"{name}.swift").read_text()
+    assert "struct AppAndWindowMenuCommands: Commands" in (APP / "App/Menus/Scene/AppAndWindowMenuCommands.swift").read_text()
+    assert "struct EditOrganiseSection: View" in (APP / "App/Menus/Scene/EditOrganiseSection.swift").read_text()

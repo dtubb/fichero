@@ -462,8 +462,24 @@ struct FicheroApp: App {
                     .environment(libraryManager)
             }
 
-            // The Edit menu (#8515: one element, its own file).
-            EditMenuCommands()
+            CommandGroup(replacing: .undoRedo) {
+                UndoLastActionButton()
+                RedoLastActionButton()
+            }
+
+            // Edit menu: Select All, Rename and Delete here; the rest is `EditOrganiseSection` (#8515).
+            CommandGroup(replacing: .textEditing) {
+                SelectAllButton()
+
+                Divider()
+
+                FocusedRenameButton()
+
+                FocusedDeleteButton()
+                    .keyboardShortcut(.delete, modifiers: [.command])
+
+                EditOrganiseSection()
+            }
 
             // View menu items
             CommandGroup(after: .toolbar) {
