@@ -4157,8 +4157,9 @@ Setup
   the engine's refusal or its plan; `BakeoffSection` shows "Test on These Pages" under the comparison; `CandidateEvidence` says
   each candidate's band, measured score, cost per page and where it runs (`CandidateEvidenceTests.swift`,
   `MaterialTestStoreTests.swift`; written, not compiled or run here: the train runs Swift).
-  Left: adding an OpenRouter model by its address (a `provider:model` address is still refused with "add it on the
-  provider's page"), the readers themselves (HF Jobs, OpenRouter), and the route and job that run it.
+  An OpenRouter model is added by its address, `openrouter:vendor/model`, read by the one parser (`discovery.parse_model_address`,
+  #8614) and kept as a bookmarked cloud card (`recipes/provider_address.py`, `test_add_openrouter_model_by_address_8572.py`); another
+  provider is refused in words. Left: an HF Jobs reader for models the router does not serve.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a

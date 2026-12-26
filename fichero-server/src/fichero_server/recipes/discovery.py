@@ -1719,12 +1719,13 @@ def add_by_address(address: str, *, fetch_model: Callable[[str], dict[str, Any] 
                    fetch_card: Callable[[str], str | None]) -> str:
     """Add the model an address names as a BOOKMARKED card filled in from its source (`models.manage.add-by-id-or-url`): a Hub
     model from its listing (`fetch_model`) and its README (`fetch_card`: licence, languages, a CER the card states); a Zenodo
-    record from Kraken's kept repository listing. Returns the key the bookmark routes take. LookupError for a model its source
-    does not know; ValueError for an address no model is named by, and for a provider's model id (added on the provider's page)."""
+    record from Kraken's listing; `openrouter:vendor/model` as a cloud card. Returns the bookmark key. LookupError: its source does not know
+    it; ValueError: no model is named, or the provider has no address to add by."""
     kind, ident = parse_model_address(address)
     if kind == "provider":
-        raise ValueError(f"{ident} is a provider's model: add it on that provider's page under Keys, Defaults & Downloads")
-    if kind == "hugging-face":
+        from fichero_server.recipes.provider_address import provider_card  # one parser, then the card (#8572, #8614)
+        card = provider_card(ident)
+    elif kind == "hugging-face":
         model = fetch_model(ident)
         if model is None:
             raise LookupError(f"{ident} was not found on Hugging Face")
@@ -1733,7 +1734,6 @@ def add_by_address(address: str, *, fetch_model: Callable[[str], dict[str, Any] 
         text = fetch_card(ident)
         read = parse_card_text(text) if text else None
         from dataclasses import replace
-
         card = replace(card, offered_because="; ".join([card.offered_because, card_words(read)]),
                        cer_published=(read or {}).get("cer"), licence=card.licence or ((read or {}).get("licence") or ""),
                        languages=card.languages or _tags((read or {}).get("languages")))
@@ -1763,7 +1763,7 @@ def _hub_key(card: Card) -> str:
     the MLX conversion of a model and the model itself are both kept."""
     repo = _hub_repo(card)
     if "hf" not in card.pin:
-        return f"{'trocr' if 'trocr' in card.pin else 'kraken'}:{repo}"
+        return f"{'cloud' if 'cloud' in card.pin else 'trocr' if 'trocr' in card.pin else 'kraken'}:{repo}"
     if card.runs_on == REMOTE_RUNS_ON:
         return f"remote:{repo}"
     return repo if card.runs_here else f"not-runnable:{repo}"
@@ -1771,7 +1771,7 @@ def _hub_key(card: Card) -> str:
 
 def _hub_repo(card: Card) -> str:
     """The Hugging Face repository a card names, whichever runtime pin it carries (`hf`, `trocr`, `kraken_hf`)."""
-    return str(card.pin.get("hf") or card.pin.get("trocr") or card.pin.get("kraken_hf"))
+    return str(card.pin.get("hf") or card.pin.get("trocr") or card.pin.get("kraken_hf") or card.pin.get("model"))
 
 
 def hub_cards(languages: frozenset[str] | None, skip_repos: set[str] = frozenset(), *,
@@ -1801,7 +1801,7 @@ def hub_cards(languages: frozenset[str] | None, skip_repos: set[str] = frozenset
             languages=_tags(row.get("languages")), material=frozenset(row.get("material") or ()),
             open_licence=_is_open(str(row.get("licence") or "")), trainable=not remote,
             size_gb=float(row.get("size_gb") or 0), licence=str(row.get("licence") or ""),
-            note=str(row.get("note") or repo.rsplit("/", 1)[-1]), source="hugging-face",
+            note=str(row.get("note") or repo.rsplit("/", 1)[-1]), source="remote" if own and "cloud" in own else "hugging-face",
             offered_because=str(row.get("offered_because") or "found on Hugging Face"),
         ))
     return out
