@@ -3772,31 +3772,24 @@ def _working_rendition_of(library_path: str, doc_id: str | None) -> str | None:
         return None
 
 
-class MissingPageImage(ValueError):
-    """A page whose stored image is not on disk: that page fails with this message, and the run goes on (#8504)."""
-
-
 def _current_page_image_of(library_path: str, doc_id: str) -> Any:
     """The page's current image (`media/current_image.current_page_image`), or None for a node with no image file of its own
     (a PDF page, a page by reference) and for a region node, which is read on its own crop. A failure to find it is the
     original, never a failed page: the log says why. A page whose stored image is gone fails that page (#8504)."""
     try:
         from fichero_server.db import db_manager
-        from fichero_server.media.current_image import current_page_image
+        from fichero_server.media.current_image import MissingPageImage, current_page_image_or_fail
         from fichero_server.models import Document
-
         db = db_manager.get_database(library_path)
         doc = db.get(Document, doc_id)
         if doc is None or doc.region_in_parent is not None:
             return None
-        page_image = current_page_image(db, doc)
+        return current_page_image_or_fail(db, doc)
+    except MissingPageImage:
+        raise  # a page whose stored image is gone fails that page (#8504)
     except Exception as exc:  # noqa: BLE001 -- the page is read on its photograph, and the log says why
         logger.warning("page image: the current image of %s could not be worked out (%s): the original is read", doc_id, exc)
         return None
-    stored = str(doc.path or "")
-    if page_image is None and stored and Path(stored).suffix.lower() != ".pdf" and not Path(stored).exists():
-        raise MissingPageImage(f"missing image: {doc.name or doc.id} is not on disk at {stored}; this page is not read")
-    return page_image
 
 
 class _KrakenPageGate:
@@ -4423,10 +4416,7 @@ async def process_vision(
                     # a step that finds or cuts lines needs a frame it can follow (a whole-page read does not)
                     _page_image = _page_image.for_geometry()
                 if _page_image is not None:
-                    # the stored image every step reads (#8504): the `files` path a run hands in is not always on disk here
                     file_path = _page_image.path
-                    if not _page_image.is_original:
-                        logger.info("page image for %s: %s", doc_id_for_file, _page_image.why)
             # `return_boxes` is a VISIBLE toggle on the transcribe node (it has
             # no `x-hidden` in the config schema, so the editor renders it), but
             # only the Gemini LLM path can honour it. Ticking it with any other
