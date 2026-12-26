@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -6695,27 +6695,8 @@ def main(a) -> int:
             return 0
         print(f"queued {a.lane} {a.step}")
         return 0
-    if a.action == "tell":  # dev-workflows.run.loop-tell: a finding into the lane's live session, as its next message
-        text = Path(a.file).read_text() if getattr(a, "file", None) else (a.text or "")
-        with journal.Lock("queue"):
-            lanes = load()
-            lane = next((x for x in lanes if x["id"] == a.lane), None)
-            if lane is None or not lane.get("feed") or not text:
-                why = f"no lane {a.lane!r}" if lane is None else ("no text" if not text else "no live session: the finding goes in the next fix brief")
-                print(f"REFUSED: {why}")
-                journal.append("queue", lane=a.lane, step="-", state="tell-refused", detail=why)
-                return 1
-            lane["seq"] += 1
-            p = Path(lane["feed"]) / f"msg-{lane['seq']}.txt"
-            p.write_text(text.rstrip("\n") + "\n")
-            p.chmod(0o644)
-            cur = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-            for f in filter(None, (cur["brief"], cur.get("resume_brief"))) if cur else ():  # #7166: a restarted session reads only its brief; the brief first, so the retry brief stays the newer file
-                with Path(f).open("a", encoding="utf-8") as fh:
-                    fh.write(f"\n\nTold to the running session ({p.name}):\n{text.rstrip(chr(10))}\n")
-            save(lanes)
-        journal.append("queue", lane=a.lane, step="-", state="told", detail=text[:300])
-        return 0
+    if a.action == "tell":  # dev-workflows.run.loop-tell, local.queue.tell-names-its-step
+        return queue_tell.tell(a)
     if a.action == "train-size":  # the next train's size, taken by the running loop at its next tick
         if not isinstance(getattr(a, "size", None), int) or a.size < 1:
             print("REFUSED: train-size needs a whole number of 1 or more")

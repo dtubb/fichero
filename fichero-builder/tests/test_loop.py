@@ -119,6 +119,23 @@ def test_a_told_text_is_in_the_brief_and_the_retry_brief_a_restarted_session_rea
     assert "RULING" not in (state / "b1.2").read_text(), "only the step in hand"
 
 
+def test_a_note_for_a_later_step_stays_queued_and_the_current_steps_message_holds_only_its_own_text(state):  # #8484
+    lane(state)
+    feed = state / "feed"
+    feed.mkdir()
+    lanes = queue.load()
+    lanes[0].update(feed=str(feed), seq=0)
+    queue.save(lanes)
+    st = ["--state", str(state / "s")]
+    assert cli.main(["queue", "tell", "--lane", "m1", "--step", "1.2", "--text", "NOTE-FOR-1.2", *st]) == 0
+    assert not list(feed.glob("msg-*.txt")) and queue.load()[0]["seq"] == 0, "nothing reaches the session for another step"
+    assert "NOTE-FOR-1.2" in (state / "b1.2").read_text() and "NOTE-FOR-1.2" not in (state / "b1.1").read_text()
+    assert cli.main(["queue", "tell", "--lane", "m1", "--step", "1.1", "--text", "ANSWER-FOR-1.1", *st]) == 0
+    msg = (feed / "msg-1.txt").read_text()
+    assert "ANSWER-FOR-1.1" in msg and "NOTE-FOR-1.2" not in msg and "brief 1.2" not in msg
+    assert [r["state"] for r in journal.read() if r["event"] == "queue" and r.get("state") in ("told", "tell-queued")] == ["tell-queued", "told"]
+
+
 def _alerts():
     return [r for r in journal.read() if r["event"] == "alert"]
 
