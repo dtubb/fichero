@@ -797,7 +797,7 @@ These are the only deterministic code in the path, and each is the same for ever
   renamed and retired, and their guidance and examples edited, in the app's home for a project's lists (where
   statement kinds and certainty levels are, `etp.screen.statement-kinds-and-certainty`), and a document's genre
   is read and changed in its Inspector. *Test:* GenresListTests.swift.
-- `etp.extract.a-review-model-judges-each-statement-by-page` — **[GAP]** (#7824; R43) after extraction a second
+- `etp.extract.a-review-model-judges-each-statement-by-page` — **[PARTIAL]** (#7824; R43) after extraction a second
   model reads all the statements proposed for one page beside that page, in one call, and for each says **keep**,
   **fix** or **reject**, with its reason. A fix is a new set of quoted spans and readings and passes the same
   checks as a proposal: a fix that is not on the page is refused and the original stands as unreviewed. The
@@ -806,7 +806,7 @@ These are the only deterministic code in the path, and each is the same for ever
   adds a relation the words imply, each as a reading with its span. The review also checks that every statement
   about a thing or a place is joined to it: where a passage concerns an entity and no role holds it, the review
   adds the role as a fix or flags "object not linked". *Use:* what the extractor got wrong is caught before a
-  person spends time on it, and the person sees why. *Test:* test_review_stage_by_page.py.
+  person spends time on it, and the person sees why. *Built:* `workflows/tools/statement_review.py`, run by `extract_svo_only` when the step's `review` input is on: one call per page, keep / fix / reject with a reason code and text stored on the statement (`review_verdict`, `review_reason_code`, `review_reason`, `review_key`); a reject is recorded with its reason in the run's summary; a fix passes the relation and grounding checks, else the original stands `unreviewed`; the same page text, statement and version is never asked again. *Not built:* linking short mentions, reported speech and implied relations as readings with spans, and a reviewer shown in the app. *Test:* `fichero-server/tests/unit/workflows/test_review_stage_by_page.py`.
 - `etp.extract.the-parser-tier-is-an-optional-proposer` — **[PARTIAL]** (#7823; R43) the parser tier that ships
   (`knowledge/spacy_svo.py`) stays, as a proposer that costs nothing and needs no model: it is off by default
   where a model is chosen, it is the fallback where none is, and what it proposes is in the same shape,

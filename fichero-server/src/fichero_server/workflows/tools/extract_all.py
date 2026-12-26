@@ -1662,7 +1662,7 @@ def _build_entity_items_for_section(
             "alternative_spellings": getattr(entity, "aliases", []),
             "verb": c.get("verb", ""),
             "object": c.get("object", ""),
-            "verb_en": c.get("verb_en", ""), "object_en": c.get("object_en", ""), "relation": c.get("relation", ""),
+            "verb_en": c.get("verb_en", ""), "object_en": c.get("object_en", ""), "relation": c.get("relation", ""), **{k: v for k, v in c.items() if k.startswith("review_")},
             "source_text": c.get("source_text", ""),
             "date_normalized": c.get("date_normalized", ""), "claim_location": c.get("claim_location", ""),
         }

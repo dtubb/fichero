@@ -1065,6 +1065,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/sources.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/split_chapters.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/split_images.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/split_pages.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/statement_review.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/style.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/sub_workflow.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/summarize.py
