@@ -48,6 +48,18 @@ def _words(rows: list[dict], split: str) -> int:
     return sum(len(r["text"].split()) for r in rows if r["split"] == split)
 
 
+def refusal(rows: list[dict]) -> str | None:
+    """Why this names set cannot train a tagger, in words, or None when it can (`start`, and the Start plan's offer)."""
+    words = _words(rows, "train")
+    if words < MIN_TRAIN_WORDS:
+        return (f"the names set has {words} words to train on and a tagger needs at least "
+                f"{MIN_TRAIN_WORDS}: check more pages for names first")
+    if not any(r["split"] == "validation" and r["spans"] for r in rows):
+        return ("the names set has no validation page with a name on it, so training would have no "
+                "score to stop on: check pages in more folders")
+    return None
+
+
 def start(db: Any, request: TrainNamesHereRequest, *, started_by: str) -> dict[str, Any]:
     """Queue the training; a name that is not a folder name, a set with no validation pages, or one under
     `MIN_TRAIN_WORDS` is refused now, in words."""
@@ -57,10 +69,8 @@ def start(db: Any, request: TrainNamesHereRequest, *, started_by: str) -> dict[s
     if not _NAME.match(request.name):
         raise ValueError(f"{request.name!r} cannot name a pipeline: use letters, digits, '.', '_' and '-'")
     rows, _manifest = build_names_set(db)
-    words = _words(rows, "train")
-    if words < MIN_TRAIN_WORDS:
-        raise ValueError(f"the names set has {words} words to train on and a tagger needs at least "
-                         f"{MIN_TRAIN_WORDS}: check more pages for names first")
+    if (why := refusal(rows)):
+        raise ValueError(why)
     return queue_names_job(db, rows, KIND, "spacy-names-here", request, started_by=started_by)
 
 
