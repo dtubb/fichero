@@ -1,5 +1,5 @@
 import CoreGraphics
-@testable import Fichero
+import FicheroCore
 import Testing
 
 /// Preview.app's selection (#5215): eight handles that resize, the shapes carried with the frame. What
