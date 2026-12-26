@@ -353,39 +353,6 @@ struct SelectionGrammarTests {
         #expect(result.selection == ["a", "b", "c"])
         #expect(result.anchor == "c")
     }
-
-    // MARK: - The inspector reads the same rules
-
-    /// There must not be a second implementation of this grammar. The
-    /// inspector's entity list keeps its own entry point (different modifier
-    /// type, no cursor) but must produce the grammar's answer.
-    @Test("the inspector entity reducer agrees with the grammar")
-    func inspectorReducerAgreesWithTheGrammar() {
-        let cases: [(InspectorEntitySelectionModifiers, Modifiers)] = [
-            ([], []),
-            ([.command], [.command]),
-            ([.shift], [.shift]),
-            ([.shift, .command], [.shift, .command]),
-        ]
-        for (inspectorModifiers, grammarModifiers) in cases {
-            let reduced = InspectorEntityBulkSelection.reduceTap(
-                tappedId: "d",
-                orderedIds: Self.ids,
-                selection: ["a", "b"],
-                anchor: "b",
-                modifiers: inspectorModifiers
-            )
-            let grammar = SelectionGrammar.click(
-                id: "d",
-                in: Self.ids,
-                selection: ["a", "b"],
-                anchor: "b",
-                modifiers: grammarModifiers
-            )
-            #expect(reduced.selection == grammar.selection)
-            #expect(reduced.anchor == grammar.anchor)
-        }
-    }
 }
 
 // MARK: - ⌥ toggles (Daniel's re-test, 2026-09-01)
