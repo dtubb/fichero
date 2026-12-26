@@ -28,7 +28,7 @@ def person_regions(db: Any, document_id: str | None) -> list[dict[str, Any]]:
 
 
 def choose_regions(regions: list[dict[str, Any]], ids: list[str] | str | None) -> list[dict[str, Any]]:
-    """The regions named by `ids` (`segmentation.lines-in-region`, #8433), in the order they were given. `None` or
+    """The regions named by `ids` (`segmentation.lines-in-region`, #8433), in the page's own order. `None` or
     "all" (the choice "all regions") is every region. An id that is not one of `regions` is refused, by name."""
     if ids is None or ids == "all":
         return list(regions)
@@ -36,7 +36,7 @@ def choose_regions(regions: list[dict[str, Any]], ids: list[str] | str | None) -
     missing = [i for i in ids if i not in by_id]
     if missing:
         raise ValueError(f"no region {', '.join(missing)} on this page")
-    return [by_id[i] for i in ids]
+    return [r for r in regions if r["id"] in set(ids)]
 
 
 def ordered_regions(regions: list[dict[str, Any]], direction: str | None = None) -> list[dict[str, Any]]:
