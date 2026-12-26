@@ -43,9 +43,9 @@ from fichero_server.workflows.registry import register_tool
 from fichero_server.workflows.tools._entity_writer import (
     _apply_entity_resolution_rules,
     _claim_suppression_action,
-    _record_source_page,
     upsert_entity,
 )
+from fichero_server.workflows.tools._entity_run_index import record_source_page, save_indexed
 from fichero_server.workflows.tools.import_artifacts import _coerce_documents
 from fichero_server.workflows.tools.progress import emit_progress_event
 from fichero_server.workflows.tools.sources import files_tool
@@ -303,7 +303,7 @@ async def merge_dedup_only(
         if target_entity is None:
             continue
         for source_document_id in entity.source_document_ids or []:
-            _record_source_page(db, target_entity, source_document_id)
+            record_source_page(db, target_entity, source_document_id)
 
         # Imported here rather than at module scope: cycle via api.main (#3950).
         from fichero_server.api.routes.kg.entity_curation import EntityMergeRequest, merge_entities
@@ -441,7 +441,7 @@ async def merge_dedup_only(
 
             if conflict_changed or stamp_changed:
                 claim.updated_at = utc_now()
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
             summary["claims_curated_preserved"] += 1
 
@@ -466,7 +466,7 @@ async def merge_dedup_only(
                 claim.confidence = next_confidence
                 claim.updated_at = utc_now()
                 stamp(claim, source=CurationSource.tool, basis="merge_dedup_only")
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
                 summary["claims_suppressed"] += 1
 
@@ -475,7 +475,7 @@ async def merge_dedup_only(
                 claim.curation_state = ClaimCurationState.rejected
                 claim.updated_at = utc_now()
                 stamp(claim, source=CurationSource.tool, basis="merge_dedup_only")
-                db.save(claim)
+                save_indexed(db, claim)
                 touched_claim_ids.append(claim.id)
                 summary["claims_pruned_trivial"] += 1
 
@@ -511,7 +511,7 @@ async def merge_dedup_only(
                     reason="claim deduplication would absorb this claim",
                 ):
                     claim.updated_at = utc_now()
-                    db.save(claim)
+                    save_indexed(db, claim)
                     touched_claim_ids.append(claim.id)
                 summary["conflicts_recorded"] += 1
                 summary["claims_curated_preserved"] += 1

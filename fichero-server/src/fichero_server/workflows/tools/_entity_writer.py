@@ -21,6 +21,10 @@ from functools import lru_cache, wraps
 from typing import Optional
 
 from fichero_server.db import Database
+from fichero_server.workflows.tools._entity_run_index import (
+    claim_suppression_rules, claims_of_document, entities_of_type, id_by_lowered_name, index_claim_written, first_named, index_entity_removed, index_entity_written, is_rejected,
+    note_source_page, record_source_page, resolution_rules, row_of, run_index, save_indexed,
+)
 from fichero_server.knowledge._common import is_bare_is_a_copula
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
@@ -32,7 +36,6 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     ClaimRelationType,
-    EntityCurationState,
     EntityResolutionRule,
     EntityResolutionRuleType,
     EntityType,
@@ -77,7 +80,7 @@ def _matching_entity_resolution_rules(
     normalized_name = _norm_rule_text(canonical_name)
     rules = [
         rule
-        for rule in db.query(EntityResolutionRule)
+        for rule in resolution_rules(db)
         if _norm_rule_text(rule.match_canonical_name) == normalized_name
     ]
     matched = [
@@ -194,7 +197,7 @@ def _matching_claim_suppression_rules(
     predicate_norm = _norm_rule_text(predicate_verb)
     object_norm = _norm_rule_text(object_phrase)
     matches: list[ClaimSuppressionRule] = []
-    for rule in db.all(ClaimSuppressionRule):
+    for rule in claim_suppression_rules(db):
         if rule.match_source_document_id and rule.match_source_document_id != source_document_id:
             continue
         if rule.match_subject_name and _norm_rule_text(rule.match_subject_name) != subject_norm:
@@ -547,14 +550,22 @@ def _source_authority_weight(db: Database, doc_id: str) -> float:
     """Return the source-authority weight for one source document."""
     from fichero_server.models import AUTHORITY_WEIGHTS, Document
 
+    held = run_index()
+    if held is not None and doc_id in held.authority:  # one document read a run, not one a claim (#8220)
+        return held.authority[doc_id]
     doc = db.get(Document, doc_id)
     if doc is None:
         _warn_missing_source_document(doc_id, context="source authority")
+        if held is not None:
+            held.authority[doc_id] = 1.0
         return 1.0
     authority = getattr(doc.source_authority, "value", doc.source_authority)
     if not isinstance(authority, str):
         authority = "unknown"
-    return AUTHORITY_WEIGHTS.get(authority, 1.0)
+    weight = AUTHORITY_WEIGHTS.get(authority, 1.0)
+    if held is not None:
+        held.authority[doc_id] = weight
+    return weight
 
 
 def _warn_missing_source_document(doc_id: str, *, context: str) -> None:
@@ -1265,7 +1276,7 @@ def attach_geocoded_places(
                     created_by="geocoder",
                 )
             ]
-            db.save(claim)
+            save_indexed(db, claim)
             placed_claim_ids.append(claim.id)
             updated += 1
 
@@ -1480,7 +1491,7 @@ def _corrected_claim_for_incoming(
     )
 
     candidates: list[tuple[KnowledgeClaim, list[dict]]] = []
-    for prior in db.query(KnowledgeClaim, source_document_id=source_document_id):
+    for prior in claims_of_document(db, source_document_id):
         if (
             source_page_label
             and prior.source_page_label
@@ -1588,7 +1599,7 @@ def _repoint_claim_entity_references(
                 changed = True
 
         if changed:
-            db.save(claim)
+            save_indexed(db, claim)
             repointed_claim_ids.append(claim.id)
 
     return repointed_claim_ids
@@ -1686,26 +1697,6 @@ def _merge_corroborating_claim(
         )
 
 
-def _record_source_page(
-    db: Database,
-    entity: "KnowledgeEntity",
-    source_document_id: Optional[str],
-) -> None:
-    """Append ``source_document_id`` to the entity's per-page scope (#1562).
-
-    Idempotent: only persists when the id is truthy and not already present,
-    so an existing entity accumulates each page it appears on without dupes.
-    """
-    if not source_document_id:
-        return
-    existing_ids = list(entity.source_document_ids or [])
-    if source_document_id in existing_ids:
-        return
-    existing_ids.append(source_document_id)
-    entity.source_document_ids = existing_ids
-    db.save(entity)
-
-
 class MergeChainError(RuntimeError):
     """A `merged_into_id` chain that cannot be followed to a live entity (#5079).
 
@@ -1732,7 +1723,7 @@ def follow_merge_chain(db: Database, entity_id: str) -> str:
     seen: list[str] = []
     current = entity_id
     for _ in range(_MAX_MERGE_CHAIN):
-        entity = db.get(KnowledgeEntity, current)
+        entity = row_of(db, current)  # the run's index answers when it has the row, the database when it does not
         if entity is None:
             raise MergeChainError(
                 f"entity {current!r} does not exist (merge chain from {entity_id!r}: {seen + [current]})"
@@ -1787,11 +1778,14 @@ def upsert_entity(
     live_id = follow_merge_chain(db, entity_id)
     # #5072: rejecting an entity says "this is not a real one". A re-import that matched it attached
     # new claims to it anyway; the mention is dropped, as a suppress rule drops one.
-    live = db.get(KnowledgeEntity, live_id)
-    if live is not None and live.curation_state == EntityCurationState.rejected:
+    live = row_of(db, live_id)
+    if live is not None and is_rejected(live):
         return None
-    if live is not None and asserted_by and live.add_attribution(asserted_by):
-        db.save(live)
+    if live is not None and asserted_by:
+        entity = live if isinstance(live, KnowledgeEntity) else db.get(KnowledgeEntity, live_id)
+        if entity.add_attribution(asserted_by):
+            db.save(entity)
+            index_entity_written(entity)
     return live_id
 
 
@@ -1861,14 +1855,10 @@ def _upsert_entity_matched(
         return None
     canonical_name, entity_type = resolved
 
-    existing = db.query(
-        KnowledgeEntity,
-        canonical_name=canonical_name,
-        entity_type=entity_type,
-    )
-    if existing:
-        _record_source_page(db, existing[0], source_document_id)  # #1562
-        return existing[0].id
+    existing = first_named(db, canonical_name, entity_type)
+    if existing is not None:
+        note_source_page(db, existing, source_document_id)  # #1562
+        return existing.id
 
     # Stage 1.5 — Type-conflict detector (#1114 issue 1)
     # ----------------------------------------------------
@@ -1891,9 +1881,8 @@ def _upsert_entity_matched(
     # cross-type merge would silently collapse distinct entities and
     # users would have no audit trail. The warning + a review-queue
     # candidate row (see future work) is the safer path.
-    other_type = db.query(KnowledgeEntity, canonical_name=canonical_name)
-    if other_type:
-        prior = other_type[0]
+    prior = first_named(db, canonical_name)
+    if prior is not None:
         prior_type_val = (
             prior.entity_type.value
             if hasattr(prior.entity_type, "value")
@@ -1910,10 +1899,12 @@ def _upsert_entity_matched(
                 "upsert_entity: type-conflict promotion %r %s → %s (#1114)",
                 canonical_name, prior_type_val, new_type_val,
             )
-            prior.entity_type = entity_type
-            db.save(prior)
-            _record_source_page(db, prior, source_document_id)  # #1562
-            return prior.id
+            promoted = prior if isinstance(prior, KnowledgeEntity) else db.get(KnowledgeEntity, prior.id)
+            promoted.entity_type = entity_type
+            db.save(promoted)
+            index_entity_written(promoted)
+            note_source_page(db, promoted, source_document_id)  # #1562
+            return promoted.id
         # Symmetric: existing row is specific, new request is `concept`.
         # Keep the existing specific type; just return the same id.
         if prior_type_val != "concept" and (new_type_val == "concept" or source_document_id in (prior.source_document_ids or [])):  # a re-run keeps the stored type (#8183)
@@ -1922,7 +1913,7 @@ def _upsert_entity_matched(
                 "existing specific entity %r (%s) (#1114)",
                 canonical_name, prior_type_val,
             )
-            _record_source_page(db, prior, source_document_id)  # #1562
+            note_source_page(db, prior, source_document_id)  # #1562
             return prior.id
         # Both types are specific (location vs event, etc.) — log and
         # fall through to create a new row. Human review can later
@@ -1941,24 +1932,21 @@ def _upsert_entity_matched(
     # merely SIMILAR match below (admin qualifier, vector neighbour, SequenceMatcher) makes a new
     # entity and proposes the pair for a person; a model never decides two names are one.
     from fichero_server.knowledge.dedupe import normalize_name
-    from fichero_server.models.knowledge import derived_aliases
-
-    # Only the names of every same-type row: reading each whole (its mentions and all) cost a page most of its
-    # time (#6236). ponytail: still one scan per new name; a name-key column when a type passes ~100k entities.
-    same_type = db.query_fields(KnowledgeEntity, ["id", "canonical_name", "aliases", "names", "merged_into_id"],
-                                entity_type=entity_type)
-    for row in same_type:  # as the validator derives them: a romanized form an older row's column lacks still matches
-        row.aliases = derived_aliases(row.aliases, row.names, row.canonical_name)
+    # The type's names come from the run's index (one read a type a run, #8220); outside a run, one read now.
+    # Each row's aliases are as the validator derives them: a romanized form an older row's column lacks still matches.
+    same_type = entities_of_type(db, entity_type)
     key = normalize_name(canonical_name)
     if key:
-        for row in same_type:
-            if row.merged_into_id is None and key in {normalize_name(n) for n in [row.canonical_name, *row.aliases]}:
+        row = same_type.first_with(key)
+        if row is not None:
+            if canonical_name not in [row.canonical_name, *row.raw_aliases]:
                 ent = db.get(KnowledgeEntity, row.id)
-                if canonical_name not in [ent.canonical_name, *ent.aliases]:
-                    ent.aliases = sorted({*ent.aliases, canonical_name})
-                    db.save(ent)
-                _record_source_page(db, ent, source_document_id)  # #1562
-                return ent.id
+                ent.aliases = sorted({*ent.aliases, canonical_name})
+                db.save(ent)
+                index_entity_written(ent)
+                row = row_of(db, ent.id)
+            note_source_page(db, row, source_document_id)  # #1562
+            return row.id
 
     # _pending_review: (survivor_id, score, survivor_name, method) when a merely similar entity exists;
     # written after stage 4 creates the new entity, so the pair names a real candidate id.
@@ -2023,7 +2011,7 @@ def _upsert_entity_matched(
     # Stage 3: SequenceMatcher floor. Only run when embeddings didn't
     # decide a merge; mirrors the 0.0.2 behaviour as a safety net.
     if _pending_review is None:
-        similar = _fuzzy_match_existing([e for e in same_type if e.merged_into_id is None], canonical_name)
+        similar = _fuzzy_match_existing(list(same_type.rows.values()), canonical_name)
         if similar is not None:
             from difflib import SequenceMatcher
 
@@ -2039,6 +2027,7 @@ def _upsert_entity_matched(
         source_document_ids=[source_document_id] if source_document_id else [],  # #1562
     )
     db.save(entity)
+    index_entity_written(entity)
 
     # Stage 4.5 — Race recovery (#1121)
     # ---------------------------------
@@ -2064,11 +2053,8 @@ def _upsert_entity_matched(
     # almost always returns just our row. The cost is one extra
     # query per Stage 4 entity creation — negligible compared to the
     # LLM extraction cost upstream.
-    siblings = db.query(
-        KnowledgeEntity,
-        canonical_name=canonical_name,
-        entity_type=entity_type,
-    )
+    # An indexed run is the one writer of these rows (stage 1 reads the index), so no sibling can exist: no query.
+    siblings = [] if run_index() is not None else db.query(KnowledgeEntity, canonical_name=canonical_name, entity_type=entity_type)
     if len(siblings) > 1:
         siblings.sort(key=lambda e: e.created_at)
         survivor = siblings[0]
@@ -2093,8 +2079,10 @@ def _upsert_entity_matched(
                 if key != canonical_key and key not in seen_folded:
                     seen_folded[key] = surface.strip()
             db.delete(dup)
+            index_entity_removed(dup.id)
         survivor.aliases = sorted(seen_folded.values())
         db.save(survivor)
+        index_entity_written(survivor)
         logger.warning(
             "upsert_entity: race-recovery merged %d duplicate(s) of "
             "%r → %s and repointed %d claim(s) (#1121)",
@@ -2102,7 +2090,7 @@ def _upsert_entity_matched(
         )
         # The caller wants the surviving id, not the one we just
         # created (which we just deleted above if we lost the race).
-        _record_source_page(db, survivor, source_document_id)  # #1562
+        record_source_page(db, survivor, source_document_id)  # #1562
         return survivor.id
 
     # The new entity's vector: db.save above already embedded it (the post-save hook, off this thread when a loop runs).
@@ -2385,7 +2373,7 @@ def save_claim(
         if object_entity_id is not None or not resolve_object or not incoming_svo_object:
             return object_entity_id
         lowered = incoming_svo_object.strip().lower()
-        return db.entity_ids_by_lowered_name([lowered]).get(lowered)
+        return id_by_lowered_name(db, lowered)
 
     if source_document_id:
         # Page-scoped when the caller knows the page, document-scoped when it
@@ -2393,17 +2381,12 @@ def save_claim(
         # whole-document extraction — every non-paginated run — deduped against
         # nothing at all and re-wrote its rows on every pass.
         if source_page_label:
-            existing = db.query(
-                KnowledgeClaim,
-                source_document_id=source_document_id,
-                source_page_label=source_page_label,
-            )
+            existing = [prior for prior in claims_of_document(db, source_document_id)
+                        if prior.source_page_label == source_page_label]
         else:
             existing = [
                 prior
-                for prior in db.query(
-                    KnowledgeClaim, source_document_id=source_document_id
-                )
+                for prior in claims_of_document(db, source_document_id)
                 if not prior.source_page_label
             ]
         for prior in existing:
@@ -2632,17 +2615,11 @@ def save_claim(
         claim_recorded_at=claim_recorded_at,
     )
     if sc and sv and so:
-        existing = db.query(
-            KnowledgeClaim,
-            subject_canonical=sc,
-            predicate_verb=sv,
-            object_phrase=so,
-        )
         canonical = next(
             (
                 prior
-                for prior in existing
-                if prior.source_document_id == source_document_id
+                for prior in claims_of_document(db, source_document_id)
+                if (prior.subject_canonical, prior.predicate_verb, prior.object_phrase) == (sc, sv, so)
             ),
             None,
         )
@@ -2664,4 +2641,5 @@ def save_claim(
             return canonical.id
 
     db.save(claim)
+    index_claim_written(claim)
     return claim.id
