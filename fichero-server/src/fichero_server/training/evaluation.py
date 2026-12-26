@@ -556,19 +556,36 @@ def page_reading_order(lines: list[dict[str, Any]]) -> list[int]:
     return reading_order([_bbox(ln["polygon"]) for ln in lines])
 
 
-def match_reads(checked: list[dict[str, Any]], found: list[dict[str, Any]], reads: list[str]) -> list[str]:
-    """For each checked line, the read of the found line whose outline overlaps its outline most ("" when none
-    overlaps): the page's lines matched, whatever order the finder and the reading order put them in.
+def _matched_indexes(checked: list[dict[str, Any]], found: list[dict[str, Any]]) -> list[int | None]:
+    """For each checked line, the index of the found line whose outline overlaps its outline most (None when none
+    overlaps).
     ponytail: both outlines are taken in the one frame the finder reports (upright); a page whose checked lines
     are in the raw frame of a rotated photograph matches by the wrong pixels."""
     boxes = [_bbox(ln["polygon"]) for ln in found]
-    out = []
+    out: list[int | None] = []
     for ln in checked:
         x0, y0, x1, y1 = _bbox(ln["polygon"])
         overlaps = [max(0.0, min(x1, b[2]) - max(x0, b[0])) * max(0.0, min(y1, b[3]) - max(y0, b[1])) for b in boxes]
         best = max(range(len(boxes)), key=overlaps.__getitem__, default=None)
-        out.append(reads[best] if best is not None and overlaps[best] > 0 else "")
+        out.append(best if best is not None and overlaps[best] > 0 else None)
     return out
+
+
+def match_reads(checked: list[dict[str, Any]], found: list[dict[str, Any]], reads: list[str]) -> list[str]:
+    """For each checked line, the read of the found line whose outline overlaps its outline most ("" when none
+    overlaps): the page's lines matched, whatever order the finder and the reading order put them in."""
+    return [reads[i] if i is not None else "" for i in _matched_indexes(checked, found)]
+
+
+def order_kept(checked: list[dict[str, Any]], found: list[dict[str, Any]], order: list[int]) -> dict[str, Any]:
+    """The share of ground-truth neighbours a run keeps in order (`readers.page.order-is-scored`): of each two checked
+    lines that follow each other, whether the found line over the first comes before the one over the second in
+    `order` (the found lines' indexes in reading order). A pair with a line no found line overlaps is not counted."""
+    rank = {found_index: place for place, found_index in enumerate(order)}
+    matched = _matched_indexes(checked, found)
+    pairs = [(a, b) for a, b in zip(matched, matched[1:]) if a is not None and b is not None]
+    kept = sum(rank[a] < rank[b] for a, b in pairs)
+    return {"kept": kept, "pairs": len(pairs), "share": kept / len(pairs) if pairs else None}
 
 
 def read_whole_page(page: dict[str, Any], found: list[dict[str, Any]],
@@ -578,9 +595,11 @@ def read_whole_page(page: dict[str, Any], found: list[dict[str, Any]],
     it (so a bad order is told from bad reading)."""
     reference = [ln["text"] for ln in page["lines"]]
     reads = read(found, "upright")
-    ordered = [reads[i] for i in page_reading_order(found)]
+    order = page_reading_order(found)
+    ordered = [reads[i] for i in order]
     return {"page_text": score_page(reference, ordered),
-            "matched": score_page(reference, match_reads(page["lines"], found, reads))}
+            "matched": score_page(reference, match_reads(page["lines"], found, reads)),
+            "order_kept": order_kept(page["lines"], found, order)}
 
 
 def judge_page(page: dict[str, Any], why: str | None = None) -> dict[str, Any]:
