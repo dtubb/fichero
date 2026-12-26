@@ -1019,8 +1019,10 @@ See section 7.2 below for what exists. The design:
   half (`test_segment_convert_level.py`: each allowed change and its undo, the refusals). *Built (app, unbuilt and untested here):* `SegmentShapes.changedKinds/changeKinds/offersChangeKind`
   offer each kind every selected segment is or can become (region ↔ line ↔ word) in the three menus;
   `SegmentConvertLevelRequest.parentSegmentId`; a line made a word goes under `SegmentShapes.wordParent` (the other line holding
-  most of it; none: refused "No line holds this one, so it cannot become a word."). *Not built:* choosing the parent line, and "a
-  new parent line". Needs an on-screen check.
+  most of it; none: refused "No line holds this one, so it cannot become a word."). *Built (#8402, app, unbuilt and untested here):* a
+  selection of regions only offers the page's region types under Change Kind (`SegmentShapes.regionTypeChoices`), each one
+  `segment.update_many` with `kind_raw` (one ⌘Z); the region's kind stays "region", so Add Line still works. *Not built:* choosing
+  the parent line, and "a new parent line". Needs an on-screen check.
 
 - `segment-editor.selection-survives-edits` — **[OK]** (#7111 part 7; owner 2026-11-28) app. A selected shape stays selected through any edit to it: a resize, move, vertex drag or baseline edit, its undo and redo, and the engine's write and the refresh after it. `RegionSelection.resolvedIndices` finds a selected box by its segment id first; it used to match on the box's rect, text and level, so an edit that changed the rect made the key stop matching and the selection was dropped. *Tests:* `fichero/Tests/Unit/general/Models/BoxKeyIdentityTests.swift` (`selectionSurvivesAnEditOfTheShape`) (a drag, then an undo that reorders the boxes). Needs an on-screen check that the handles stay shown.
 

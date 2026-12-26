@@ -127,7 +127,7 @@ struct SegmentDrawLevelTests {
     func regionTypeOffers() {
         let types = [
             RegionTypeChoice(label: "text block", zone: nil, subtype: nil, onPage: true),
-            RegionTypeChoice(label: "marginalia", zone: nil, subtype: nil, onPage: false),
+            RegionTypeChoice(label: "marginalia", zone: nil, subtype: nil, onPage: false)
         ]
         let region = segment("r", kind: "region", rect: [0, 0, 1, 1])
         let other = segment("r2", kind: "region", rect: [0, 0, 1, 1])

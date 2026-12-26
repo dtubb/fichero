@@ -27,6 +27,14 @@ struct InspectorDrawVerbsView: View {
                 ForEach(SegmentShapes.changeKinds(for: selected), id: \.self) { kind in
                     Button(SegmentShapes.kindTitle(kind)) { change(to: kind) }
                 }
+                // A region's type: one `segment.update_many` setting its kind_raw, one ⌘Z (#8402).
+                let types = SegmentShapes.regionTypeChoices(for: selected, types: regionTypes)
+                if !types.isEmpty {
+                    Divider()
+                    ForEach(types) { type in
+                        Button(type.label) { changeType(to: type.label) }
+                    }
+                }
             }
             .menuStyle(.button)
             .buttonStyle(.borderless)
@@ -36,19 +44,37 @@ struct InspectorDrawVerbsView: View {
         }
     }
 
+    /// The page's region types, loaded by the store with the segments (`SegmentStore.regionTypesByDocument`).
+    private var regionTypes: [RegionTypeChoice] {
+        guard let segmentService else { return [] }
+        return SegmentStore.shared(for: segmentService).regionTypesByDocument[documentId] ?? []
+    }
+
     private func change(to kind: String) {
+        guard let segmentService else { return }
+        let store = SegmentStore.shared(for: segmentService)
+        let chosen = selected
+        let parent = kind == "word"
+            ? SegmentShapes.wordParent(forSelection: chosen, among: store.workingSegments(documentId: documentId)) : nil
+        run(SegmentEdit.convertLevel(chosen, to: kind, parent: parent), name: "Change Kind")
+    }
+
+    private func changeType(to label: String) {
+        run(SegmentEdit.set(.type(label), on: selected), name: "Change Type")
+    }
+
+    /// Runs one refused-or-built call through the one runner every Change Kind and Change Type choice shares.
+    private func run(_ built: Result<SegmentEdit.Call, SegmentEdit.Refusal>, name: String) {
         guard let segmentService, let actionsService = actionStore?.actionsService else { return }
         let store = SegmentStore.shared(for: segmentService)
-        let (documentId, steps, note, chosen) = (documentId, windowSteps, onNote, selected)
+        let (documentId, steps, note) = (documentId, windowSteps, onNote)
         Task {
-            let parent = kind == "word"
-                ? SegmentShapes.wordParent(forSelection: chosen, among: store.workingSegments(documentId: documentId)) : nil
-            switch SegmentEdit.convertLevel(chosen, to: kind, parent: parent) {
+            switch built {
             case .failure(let refusal): note(SegmentMover.problem(refusal))
             case .success(let call):
                 do {
                     _ = try await SegmentEditRunner(actionsService: actionsService, store: store).run(
-                        call, documentId: documentId, actionName: "Change Kind", steps: steps
+                        call, documentId: documentId, actionName: name, steps: steps
                     )
                     note(nil)
                 } catch { note("That did not happen: \(error.localizedDescription)") }

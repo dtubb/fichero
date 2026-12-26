@@ -86,6 +86,13 @@ extension SegmentShapes {
         !changeKinds(for: selected).isEmpty
     }
 
+    /// The region types Change Kind offers: the page's own types for a selection of regions only (a region's type is its
+    /// `kind_raw`, its kind stays "region"); none for a line, a word or a mixed selection.
+    static func regionTypeChoices(for selected: [Segment], types: [RegionTypeChoice]) -> [RegionTypeChoice] {
+        guard !selected.isEmpty, selected.allSatisfy({ $0.kind.lowercased() == "region" }) else { return [] }
+        return types
+    }
+
     /// The line a line made a word goes under: the other line holding most of it, nil when none does.
     static func wordParent(for segment: Segment, among segments: [Segment]) -> Segment? {
         guard let points = segment.anchor.polygon ?? segment.anchor.rect.map({ rect in
