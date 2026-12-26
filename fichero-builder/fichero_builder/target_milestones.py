@@ -33,6 +33,27 @@ def parked(root=None) -> list[str]:
     return [ln.strip()[len(PARKED):].strip() for ln in text.splitlines() if ln.strip().startswith(PARKED)]
 
 
+CURSOR = "# cursor:"
+
+
+def cursor(root=None) -> str:
+    """The build cursor (`plan.cursor.committed-line`): the `# cursor: NAME` line, else the first name in build order. A cursor
+    that names no listed milestone raises: the cursor is never a guess."""
+    text = (Path(root or REPO) / PATH).read_text(encoding="utf-8")
+    ns = parse(text)
+    marked = [ln.strip()[len(CURSOR):].strip() for ln in text.splitlines() if ln.strip().startswith(CURSOR)]
+    name = marked[0] if marked else (ns[0] if ns else "")
+    if name not in ns:
+        raise ValueError(f"the build cursor {name!r} is not a milestone in {PATH}")
+    return name
+
+
+def through_cursor(root=None) -> list[str]:
+    """The names at or before the cursor, in build order: the milestones the strict guards judge."""
+    ns = names(root)
+    return ns[: ns.index(cursor(root)) + 1]
+
+
 def position(name: str, root=None) -> tuple[int, int] | None:
     """(1-based place, count) of a milestone in the build order, for telling a worker its step's place; None when not listed."""
     ns = names(root)
