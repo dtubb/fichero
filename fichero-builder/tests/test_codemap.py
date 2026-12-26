@@ -253,3 +253,24 @@ def test_the_reading_row_counts_index_calls_before_the_first_commit(tmp_path, mo
     reading = [r for r in rows if r["event"] == "reading"]
     assert [(r["tokens_before_first_commit"], r["index_calls_before_first_commit"]) for r in reading] == [(90, 3)]
 
+
+
+def test_an_index_server_that_answers_after_70_s_is_waited_for(tmp_path, monkeypatch):  # #8491
+    import contextlib
+    seen = []
+
+    @contextlib.contextmanager
+    def slow(binary, timeout_s, env=None):
+        seen.append(timeout_s)
+        if timeout_s < 70:
+            raise OSError("killed before it answered")
+        yield lambda method, params: {"tools": [{"name": "search_symbols"}]}
+    monkeypatch.setattr(codemap, "wrapper", lambda root, server="jcodemunch": "w")
+    monkeypatch.setattr(codemap, "_mcp", slow)
+    assert codemap.answers(tmp_path) is True and seen == [codemap.INDEX_WAIT_S]
+
+
+def test_a_dead_index_server_raises_one_alert_and_the_session_still_starts(tmp_path, monkeypatch):  # #8491
+    sent, rows = _run(tmp_path, monkeypatch, False, [HEALTHY])
+    alerts = [r for r in rows if r["event"] == "watch" and r["what"].startswith("alert: the code index did not answer")]
+    assert len(alerts) == 1 and len(sent) == 1

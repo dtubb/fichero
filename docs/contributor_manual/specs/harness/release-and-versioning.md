@@ -218,7 +218,7 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
 - `release.nightly.lanes-paused` — **[OK]** every lane with unfinished work is paused with `builder queue pause`
   (a lane already paused stays paused when the run ends); the run resumes only the lanes it paused, in `restore` after `merge`: a run that stays red leaves its lanes paused until someone resumes them. `[queue].workers = 0`
   starts no session (it was `max(workers, lanes)`, so it did not). *Test:* `fichero-builder/tests/test_release_run.py`
-  (`lanes_to_pause`), `fichero-builder/tests/test_queue_verb.py` (`worker_slots`).
+  (`lanes_to_pause`), `fichero-builder/tests/test_queue_verb.py` (`worker_slots`; #8607 changed its withdraw test only to mark a boarded train live).
 - `release.nightly.disk-from-a-fixed-list` — **[OK]** (harness-only, builder tooling) the run measures free space and frees only: Time Machine local
   snapshots, `*/fichero-api-client/.build`, jcodemunch indexes of removed or paused worktrees, the worker pip cache,
   Sparkle's downloaded installers (`FICHERO_NIGHTLY_SPARKLE_CACHE`), and the release tree's Xcode Intermediates once the

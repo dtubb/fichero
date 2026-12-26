@@ -4384,7 +4384,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                 elif key in res.back and ci.park_if_same_red(lane, st, res.back[key], res.id, _park, alerts):
                     continue
                 elif key in res.back:
-                    st["train_back"] = {"ok": False, **res.back[key]}
+                    st["train_back"] = {"ok": False, **res.back[key]}; st.pop("train_id", None); st.pop("train_pos", None)  # noqa: E702  #8607: a sent-back step is no longer boarded
                     st["train_red_head"] = st["head"]  # named in a train red: the size floor leaves it out until its head changes
                     ci.keep_finding(st, res.back[key])
                 elif res.result == "unresolved" and not res.base_red and not res.tooling and len(spec) == 1 and st.get("train_unresolved_head") == st["head"]:
@@ -4393,7 +4393,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     why = f"the merge train {res.id} is red with this step alone in it, after a train that left it unjudged"
                     st["train_back"] = {"ok": False, "kind": "red", "why": why,
                                         "findings": f"{why}.\n" + "\n".join(res.bisect) + (f"\n{red['name']} on the train candidate:\n{red['tail']}" if red else "")}
-                    st["train_red_head"] = st["head"]
+                    st["train_red_head"] = st["head"]; st.pop("train_id", None); st.pop("train_pos", None)  # noqa: E702  #8607
                     journal.append("queue", lane=lane["id"], step=st["step"], state="train-sent-back", detail=f"{res.id}: {why}"[:260])
                     continue
                 else:
@@ -4513,7 +4513,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
-    _safe(requeue_stranded_trains)
+    _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")

@@ -6,7 +6,7 @@ import types
 
 import pytest
 
-from fichero_builder import journal, queue, train
+from fichero_builder import journal, queue, queue_withdraw, train
 from test_train_queue import Clock
 
 
@@ -240,3 +240,39 @@ def test_count_slots_sweeps_a_runner_under_the_disk_floor(world, monkeypatch):
     free = {"m4:/gate": 5.0, "imac:/gate": 50.0}
     queue.count_slots("/r", probe=lambda n: {"reachable": True, "free_gb": free[n], "slots": 1})
     assert swept == [("m4:/gate", 6)]
+
+
+def _ended(world, **step):
+    tmp, _clock = world
+    lane_with(tmp, "1", state="train", head="h1", train_id="t-red", train_pos=0, train_since=1.0, **step)
+    return train.Result(id="t-red", steps=["l1/1"], result="red", back={"l1/1": {"kind": "red", "why": "swift-tests red"}})
+
+
+def test_a_red_train_clears_the_train_id_of_the_step_it_sends_back(world):  # #8607
+    res = _ended(world)
+    queue.apply_train(res, [{"key": "l1/1", "head": "h1"}])
+    st = first_step("1")
+    assert st["train_back"]["why"] == "swift-tests red" and "train_id" not in st and "train_pos" not in st
+
+
+def test_a_step_left_boarded_on_an_ended_train_is_repaired_by_the_next_tick(world):  # #8607
+    _ended(world, train_back={"ok": False, "kind": "red", "why": "red"})
+    assert queue_withdraw.release_ended_boardings() == ["l1/1"]
+    st = first_step("1")
+    assert "train_id" not in st and "train_back" in st, "the lane still takes its fix brief"
+    assert rows("train-unboarded")
+
+
+def test_park_and_send_back_work_on_a_step_whose_train_ended(world):  # #8607
+    from fichero_builder import queue_withdraw
+
+    def withdraw(action):
+        lanes = queue.load()
+        return queue_withdraw.withdraw(lanes, lanes[0], lanes[0]["steps"][0], action, "its train ended")
+    for action in ("send-back", "park"):
+        _ended(world)
+        queue.RESUME["t-red"] = {}
+        assert "has boarded t-red" in withdraw(action), "a live train still decides"
+        queue.RESUME.clear()
+        assert withdraw(action) == ""
+        queue.save([])
