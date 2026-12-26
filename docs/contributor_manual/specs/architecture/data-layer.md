@@ -419,7 +419,7 @@ imported and its tests were not run.
 
 - `data.backup.project-daily` [OK] — is `safety.snapshot.daily`, `safety.snapshot.holds-the-database` and
   `safety.snapshot.taken-while-open`. Tests: `fichero-server/tests/unit/db/test_storage_snapshots.py`,
-  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`. The scheduler reads the known libraries through the registry's one open connection (`engine.idle-no-repeat-migrations`, #8468).
+  `fichero-server/tests/unit/db/test_snapshot_while_library_is_open.py`. The scheduler reads the known libraries through the registry's one open connection (`engine.idle-no-repeat-migrations`, #8468); a missing library is skipped without being opened (#8413).
 - `data.backup.proved-by-reading-back` [PARTIAL] — a snapshot is refused unless its copy reads back to the row
   counts at the moment of the copy (`db/manager.py:577-714`, #5562). Held in part: an empty copy is refused
   (`test_an_unflushed_copy_is_refused_rather_than_recorded`) and a copy is openable and complete
