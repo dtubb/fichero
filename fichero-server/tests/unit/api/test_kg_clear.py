@@ -14,6 +14,7 @@ import asyncio
 from starlette.requests import Request
 
 import fichero_server.api.routes.kg.clear  # noqa: F401  (registers kg.clear)
+from fichero_server.api.routes.kg.clear import preview_clear
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.routes.system.actions_registry import undo_action
 from fichero_server.models import ActionAudit, DocType, Document
@@ -128,3 +129,56 @@ def test_clear_keeps_human_edited_claims(db):
     db.save(claim)
     _clear(db)
     assert _ids(db, KnowledgeClaim) == {"c1", "c3"}
+
+
+def _folder_fixture(db) -> None:
+    """`_fixture` plus a subfolder of D: fold-d1 holds page p5 with claim c5 on entity e4.
+    Entity e5 is named by a claim on P1 and by one on Q, so it is in neither folder's sole scope."""
+    _fixture(db)
+    db.save(Document(id="fold-d1", name="D1", doc_type=DocType.folder, parent_id="fold-d"))
+    db.save(Document(id="p5", name="P5", doc_type=DocType.page, parent_id="fold-d1"))
+    db.save(KnowledgeEntity(id="e4", canonical_name="Di", source_document_ids=["p5"]))
+    db.save(KnowledgeClaim(id="c5", text="five", source_document_id="p5", entity_ids=["e4"]))
+    db.save(KnowledgeEntity(id="e5", canonical_name="Ed", source_document_ids=["p1", "q"]))
+    db.save(KnowledgeClaim(id="c6", text="six", source_document_id="p1", entity_ids=["e5"]))
+    db.save(KnowledgeClaim(id="c7", text="seven", source_document_id="q", entity_ids=["e5"]))
+
+
+def test_folder_clear_includes_subfolders(db):
+    _folder_fixture(db)
+    _clear(db, folder_id="fold-d")
+    # Claims on P1 and P5 (a subfolder of D) go; C3 is confirmed and stays; Q's claims are out of scope.
+    assert _ids(db, KnowledgeClaim) == {"c3", "c4", "c7"}
+
+
+def test_folder_clear_keeps_entities_not_wholly_inside_the_folder(db):
+    _folder_fixture(db)
+    _clear(db, folder_id="fold-d")
+    # E1 and E4 are wholly inside D; E3 is verified; E5 has a source on Q, so it is not in D's scope.
+    assert _ids(db, KnowledgeEntity) == {"e2", "e3", "e5"}
+
+
+def test_folder_clear_leaves_other_folders_alone(db):
+    _folder_fixture(db)
+    _clear(db, folder_id="fold-d")
+    assert {"c4", "c7"} <= _ids(db, KnowledgeClaim)
+    assert "e2" in _ids(db, KnowledgeEntity)
+
+
+def test_folder_clear_undo_restores_all_of_it(db):
+    _folder_fixture(db)
+    before_claims = _ids(db, KnowledgeClaim)
+    before_entities = _ids(db, KnowledgeEntity)
+    result = _clear(db, folder_id="fold-d")
+    _undo(db, result.audit_id)
+    assert _ids(db, KnowledgeClaim) == before_claims
+    assert _ids(db, KnowledgeEntity) == before_entities
+
+
+def test_folder_clear_preview_counts_without_clearing(db):
+    _folder_fixture(db)
+    before_claims = _ids(db, KnowledgeClaim)
+    preview = preview_clear(db, folder_id="fold-d")
+    assert preview == {"claims": 3, "entities": 2}
+    assert _ids(db, KnowledgeClaim) == before_claims
+    assert not [row for row in db.all(ActionAudit) if row.action_name == "kg.clear"]
