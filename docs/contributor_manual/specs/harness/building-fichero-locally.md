@@ -6549,8 +6549,8 @@ Running at once:
   of them, so a shared project file, resource or fixture reaches both). A conflict or a red guard on that merge boards the steps again. Journal row `train-restart`. Tests:
   `fichero-builder/tests/test_train_rebase.py` (reach, restart, conflict, red guard, unreadable files) and
   `fichero-builder/tests/test_train_queue.py::test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_new_tip`.
-  The queue's `train_run` calls the restart in place of its return; the harness calls it the same way, so the queue line itself is not run by a test.
-  A restart acts only on a run that ended cancelled. Not yet built, for the disjoint case: the kept train does not re-merge onto the new tip mid-run;
+  The queue's `train_run` calls the restart in place of its return; the harness calls it the same way, so the queue line itself is not run by a test, but `train_rebase.again` builds its rerun and `::test_a_restart_runs_the_train_again_with_its_own_deadline_unhosted` pins that it keeps the train's deadline and runs unhosted.
+  A restart acts only on a run that ended cancelled because the tip moved (`train_rebase.MOVED`): a cancel for a loop timeout or a failed base stands, and nothing restarts (`::test_a_train_the_loop_timed_out_or_whose_base_failed_is_never_restarted`). Not yet built, for the disjoint case: the kept train does not re-merge onto the new tip mid-run;
   it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
   Owner-approved 2026-12-18 as a builder priority ("Builder speed plan"): per-area trains in parallel (Swift, engine,

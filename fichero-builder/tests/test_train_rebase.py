@@ -126,3 +126,10 @@ def test_a_train_the_loop_timed_out_or_whose_base_failed_is_never_restarted(reas
     assert tr.restart_on_tip(res, "t1", ["h2"], {"unit": {"name": "unit"}}, runners, _run_again(out)) is res
     assert out == [] and calls == []
     tr.train.CANCEL.pop("t1", None)
+
+
+def test_a_restart_runs_the_train_again_with_its_own_deadline_unhosted():
+    """#8567: the restart keeps the train's deadline (the loop abandoned a restart that got a fresh one) and never goes to GitHub again."""
+    seen = []
+    tr.again(lambda *a: seen.append(a) or "res", ["s"], "t1", "base", "area", 123.0)({"candidate": "c"})
+    assert seen == [(["s"], "t1", "base", {"candidate": "c"}, "area", False, 123.0)]
