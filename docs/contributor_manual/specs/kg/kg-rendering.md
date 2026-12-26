@@ -153,22 +153,29 @@ For the graph find bar, the path chain and the graph List toggle.
   `fichero-server/tests/unit/knowledge/test_neighborhood_edge_carries_time_and_place.py`::test_a_place_that_is_not_a_known_name_has_no_entity_link.
   Not built: no surface draws the place with the statement, and the inline editor has no place
   field.
-- `kg.render.dates-are-not-a-kind-of-name` — **[BROKEN]** (→ #5008, #6774) no list of names
-  has a "Dates" group. Today the document inspector's knowledge section groups by kind with a
-  synthetic `date` kind made by the engine for statements whose subject is a date
-  (`api/routes/document/inspector.py`; `EntityKind.date`, `KnowledgeGraphSupport.swift`), so
-  dates sit as rows beside People and Places. The intended drawing: those statements are listed
-  under their real subject with the date as the qualifier; the document's dates are offered as
-  a small timeline strip at the head of the section, each mark opening its statement.
-- `kg.render.graph-shows-chosen-kinds` — **[GAP]** (#5032, #6774; the control is
+- `kg.render.dates-are-not-a-kind-of-name` — **[PARTIAL]** (→ #5008, #6774) a statement whose
+  subject is a real entity is listed under that subject, with its date as the qualifier. A date
+  claim with no entity keeps its own "Dates" group in the document inspector's knowledge
+  section; the engine's `date` group stays, and
+  `test_groups_all_kinds_including_dates` (#1068) is unchanged. The document's dates are also
+  offered as a small timeline strip at the head of the section, each mark opening its
+  statement; the strip is an addition (#5008), not a replacement for the group. Today the
+  inspector groups by kind with a synthetic `date` kind made by the engine for statements whose
+  subject is a date (`api/routes/document/inspector.py`; `EntityKind.date`,
+  `KnowledgeGraphSupport.swift`). Not built: listing a date-subject statement under its real
+  subject, and the timeline strip.
+- `kg.render.graph-shows-chosen-kinds` — **[OK]** (#5032, #6774; the control is
   `explore.network.kinds-of-node`) the graph has a kinds control (People, Places,
-  Organisations, Events, Keywords) and remembers it. Today the legend lists kinds and filters
-  nothing; the comment in `ForceDirectedGraphView.swift` says kinds are filtered "upstream",
-  and its one host passes every entity of the document. The default is people, organisations
-  and places; events and keywords are off until asked for.
-- `kg.render.first-focus-is-a-person` — **[GAP]** (#5032, #6774) with nothing chosen, the graph
-  opens on the document's most connected person, else its most connected name. Today it opens
-  on the first entity in the list whatever its kind (`load()`, `entities.first`).
+  Organisations, Events, Keywords) and remembers it. The default is people, organisations
+  and places; events and keywords are off until asked for. Built: `GraphKind` (`GraphKind.swift`),
+  a Kinds menu in `ForceDirectedGraphView`, stored in `ontology.graph.kinds`; `GraphSimulation.rebuild`
+  draws the focus and the neighbours of the chosen kinds. Tests:
+  `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::theGraphDrawsOnlyTheChosenKinds.
+- `kg.render.first-focus-is-a-person` — **[OK]** (#5032, #6774) with nothing chosen, the graph
+  opens on the document's most connected person, else its most connected name. Built:
+  `GraphKind.firstFocus` measures "most connected" by the entity's corroboration count and
+  considers names of the shown kinds.
+  Tests: `fichero/Tests/Unit/general/Views/Library/GraphKindsTests.swift`::firstFocusIsTheMostCorroboratedPersonNotTheFirstEntity.
 - `kg.render.an-object-that-is-not-a-name-stays-in-the-sentence` — **[PARTIAL]** (#5032, #6772, #6773) a
   statement whose object is a phrase ("sold a share of the mine") is still seen from the graph:
   the focus node's card lists its statements, and the count of them is a badge on the node. It
@@ -423,9 +430,9 @@ under `fichero/Tests/Unit/general/Views/`; engine tests under `fichero-server/te
 - Depends on: 1.1
 - Size: M
 
-#### Step 2.2 — A kinds control, a person-first focus, and no Dates group (#6774, #5008)
+#### Step 2.2 — A kinds control, a person-first focus, and dates listed under their entity (#6774, #5008)
 - Behaviours: `kg.render.graph-shows-chosen-kinds`, `kg.render.first-focus-is-a-person`, `kg.render.dates-are-not-a-kind-of-name`
-- Tests: `GraphKindsControlTests.swift` in Library/ (to write), `test_inspector_has_no_date_kind.py` in fichero-server/tests/unit/kg/ (to write)
+- Tests: `GraphKindsTests.swift` in Library/ (built for the first two), `test_groups_all_kinds_including_dates` (#1068, unchanged)
 - Depends on: 1.1
 - Size: M
 
