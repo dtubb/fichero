@@ -5,33 +5,38 @@ import Foundation
 //  SOURCE file's, and the path was checked free before writing — both lessons from
 //  earlier batches in this milestone.
 
-struct PaneList: Codable, Sendable, Hashable {
-    var nodes: [PaneNode]
+public struct PaneList: Codable, Sendable, Hashable {
+    public var nodes: [PaneNode]
     /// Leaves `settingVisible(_, false)` took out, kept so showing the kind again brings back the SAME
     /// pane (id, size, kind, style) at its old place (#5027). Not in `nodes`, so every reader of the
     /// list (counts, renderer, `secondaryLeafIDs`) ignores it; `nil` when empty and in older workspaces.
-    var hiddenPanes: [HiddenPane]?
+    public var hiddenPanes: [HiddenPane]?
 
     /// A hidden leaf and its top-level index when it had one (nil = it sat in a split: returns at the end).
-    struct HiddenPane: Codable, Sendable, Hashable {
-        var node: PaneNode
-        var index: Int?
+    public struct HiddenPane: Codable, Sendable, Hashable {
+        public init(node: PaneNode, index: Int?) {
+            self.node = node
+            self.index = index
+        }
+
+        public var node: PaneNode
+        public var index: Int?
     }
 
-    init(_ nodes: [PaneNode]) { self.nodes = nodes }
+    public init(_ nodes: [PaneNode]) { self.nodes = nodes }
 
     /// Every kind anywhere in the list.
-    var kinds: Set<PaneKind> {
+    public var kinds: Set<PaneKind> {
         nodes.reduce(into: []) { $0.formUnion($1.kinds) }
     }
 
     /// Total rendered panes (leaves), splits flattened — 1 means a single pane fills the window.
-    var leafCount: Int {
+    public var leafCount: Int {
         nodes.reduce(0) { $0 + $1.leafCount }
     }
 
     /// Whether any TOP-LEVEL leaf of `kind` exists (what a kind toggle acts on).
-    func containsTopLevelLeaf(of kind: PaneKind) -> Bool {
+    public func containsTopLevelLeaf(of kind: PaneKind) -> Bool {
         nodes.contains { if case let .leaf(_, leafKind, _, _) = $0 { return leafKind == kind }; return false }
     }
 
@@ -41,7 +46,7 @@ struct PaneList: Codable, Sendable, Hashable {
     /// every layout mode, because the list is the single source of truth (no
     /// per-mode Bool that a renderer might ignore). Splits are left untouched;
     /// toggling only adds/removes whole top-level panes.
-    func toggling(_ kind: PaneKind) -> PaneList {
+    public func toggling(_ kind: PaneKind) -> PaneList {
         if containsTopLevelLeaf(of: kind) {
             let kept = nodes.filter {
                 if case let .leaf(_, leafKind, _, _) = $0 { return leafKind != kind }
@@ -55,28 +60,28 @@ struct PaneList: Codable, Sendable, Hashable {
     /// Remove the single pane with `id`, leaving every other pane and the split structure intact
     /// (spec panes.close.this-pane-only). The per-instance close: closing one pane never drops its
     /// siblings or collapses the row — a split that loses a child collapses to the survivor.
-    func removingLeaf(_ id: UUID) -> PaneList {
+    public func removingLeaf(_ id: UUID) -> PaneList {
         PaneList(nodes.compactMap { $0.removingLeaf(id) })
     }
 
     /// Split the single pane with `id` along `axis` — replace it with a split of [the pane, a fresh
     /// duplicate] — leaving every OTHER pane untouched (spec panes.split.focused-only). The
     /// per-instance split: splitting one pane never splits the others. `adding` a kind: `PaneNode.splittingLeaf`.
-    func splittingLeaf(_ id: UUID, axis: SplitAxis, adding newKind: PaneKind? = nil) -> PaneList {
+    public func splittingLeaf(_ id: UUID, axis: SplitAxis, adding newKind: PaneKind? = nil) -> PaneList {
         PaneList(nodes.map { $0.splittingLeaf(id, axis: axis, adding: newKind) })
     }
 
     /// Change the KIND of the single pane with `id` (spec panes.head.kind-switch) — turn a reader
     /// into a preview, a preview into a library, etc. Preserves id/scope/config; every other pane is
     /// untouched.
-    func changingLeafKind(_ id: UUID, to kind: PaneKind) -> PaneList {
+    public func changingLeafKind(_ id: UUID, to kind: PaneKind) -> PaneList {
         PaneList(nodes.map { $0.changingKind(id, to: kind) })
     }
 
     /// Change the leaf `id`'s explicit CONTENT kind (#4884, spec panes.model.per-pane-scope-and-
     /// kind-unread) — Documents/Claims/Entities for a library pane. `nil` clears it (follow the
     /// window again). Every other pane is untouched.
-    func changingLeafContentKind(_ id: UUID, to contentKind: String?) -> PaneList {
+    public func changingLeafContentKind(_ id: UUID, to contentKind: String?) -> PaneList {
         PaneList(nodes.map { $0.changingContentKind(id, to: contentKind) })
     }
 
@@ -84,20 +89,20 @@ struct PaneList: Codable, Sendable, Hashable {
     /// List/Table/… commands write here when a Library leaf is focused. `nil` clears it (follow
     /// the window/workspace default again). Every other pane is untouched — same shape as
     /// `changingLeafContentKind` above.
-    func changingLeafLibraryLayout(_ id: UUID, to layout: String?) -> PaneList {
+    public func changingLeafLibraryLayout(_ id: UUID, to layout: String?) -> PaneList {
         PaneList(nodes.map { $0.changingLibraryLayout(id, to: layout) })
     }
 
     /// Change the leaf `id`'s Preview folder view (`library.preview.folder-view-persists-per-pane`).
     /// `nil` clears it. Every other pane is untouched.
-    func changingLeafPreviewFolderView(_ id: UUID, to view: String?) -> PaneList {
+    public func changingLeafPreviewFolderView(_ id: UUID, to view: String?) -> PaneList {
         PaneList(nodes.map { $0.changingPreviewFolderView(id, to: view) })
     }
 
     /// The `PaneConfig` of the leaf with `id`, nested splits included — `nil` if no leaf has that
     /// id. Slice E (#4965): the View menu reads a focused leaf's CURRENT `libraryLayout` through
     /// this, so its checkmark reflects the pane's own explicit choice, not the window default.
-    func config(for id: UUID) -> PaneConfig? {
+    public func config(for id: UUID) -> PaneConfig? {
         var found: PaneConfig?
         func walk(_ node: PaneNode) {
             guard found == nil else { return }
@@ -112,7 +117,7 @@ struct PaneList: Codable, Sendable, Hashable {
 
     /// The list as Focus shows it (`panes.focus.any-pane-fills-the-screen`): the leaf `id` alone, wherever it sits; the list
     /// itself when no leaf has that id. A view of the list, never stored: leaving Focus shows the stored list unchanged.
-    func focusing(_ id: UUID) -> PaneList {
+    public func focusing(_ id: UUID) -> PaneList {
         var found: PaneNode?
         func walk(_ node: PaneNode) {
             guard found == nil else { return }
@@ -126,7 +131,7 @@ struct PaneList: Codable, Sendable, Hashable {
     }
 
     /// Every leaf id of `kind`, nested splits included (leading→trailing order).
-    func leafIDs(of kind: PaneKind) -> [UUID] {
+    public func leafIDs(of kind: PaneKind) -> [UUID] {
         var out: [UUID] = []
         func walk(_ node: PaneNode) {
             switch node {
@@ -143,7 +148,7 @@ struct PaneList: Codable, Sendable, Hashable {
     /// something once the Bool path is gone). Hiding removes every leaf of that kind, nested splits
     /// included, and is REFUSED if it would empty the window (the #1696 ≥1-pane invariant, re-homed
     /// onto the list); showing appends a fresh top-level leaf only if none of that kind exists.
-    func settingVisible(_ kind: PaneKind, _ visible: Bool) -> PaneList {
+    public func settingVisible(_ kind: PaneKind, _ visible: Bool) -> PaneList {
         let ids = leafIDs(of: kind)
         if visible {
             guard ids.isEmpty else { return self }
@@ -180,7 +185,7 @@ struct PaneList: Codable, Sendable, Hashable {
     /// duplicate secondary routes it through the already-proven non-publishing branch
     /// (`\.isSecondarySplitPane`). Pure and total — this is the structural guard a unit test
     /// asserts, so a default that would loop fails at the MODEL level before it can beachball.
-    func secondaryLeafIDs() -> Set<UUID> {
+    public func secondaryLeafIDs() -> Set<UUID> {
         var seenKinds: Set<PaneKind> = []
         var secondary: Set<UUID> = []
         func walk(_ node: PaneNode) {
