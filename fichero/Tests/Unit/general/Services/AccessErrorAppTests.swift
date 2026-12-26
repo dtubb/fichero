@@ -77,7 +77,10 @@ struct AccessErrorAppTests {
     /// flat body with its code. ONLY that code offers Grant Access -- a membership denial (another
     /// person's library, `library_access_denied`) still says to ask the owner.
     @Test func aLibraryOutsideTheAllowedLocationsOffersGrantAccessAndAMembershipDenialDoesNot() {
-        let outside = Data(#"{"detail": "'/Volumes/X/Acceptance 2026-09-27b.fichero' is a .fichero package, but it is outside every location this engine may open (allowed roots and security-scoped grants). Open it from the app so access can be granted, or move it into an allowed location such as Documents.", "code": "library_outside_allowed_locations"}"#.utf8)
+        let outside = Data((#"{"detail": "'/Volumes/X/Acceptance 2026-09-27b.fichero' is a .fichero package, "#
+            + #"but it is outside every location this engine may open (allowed roots and security-scoped grants). "#
+            + #"Open it from the app so access can be granted, or move it into an allowed location such as Documents.", "#
+            + #""code": "library_outside_allowed_locations"}"#).utf8)
         let error = AccessError.classify(statusCode: 403, body: outside)
         #expect(error?.recovery == .grantAccess)
         #expect(LibraryAccessDeniedView.resolvePrimaryAction(
