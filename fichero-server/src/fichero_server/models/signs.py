@@ -86,3 +86,22 @@ class DeclaredSign(BaseModel):
         if not CODE_POINT.match(value):
             raise ValueError(f"a code point is written U+XXXX, not {value!r}")
         return value
+
+
+class SignList(BaseModel):
+    """A sign list imported from a published source, kept with its authority (`decipher.list.several`).
+
+    Separate from DeclaredSign: a declared sign needs a picture cut from a page; an entry
+    here is a number, a name and perhaps a code point, with no picture.
+    """
+
+    id: str = Field(default_factory=_new_id)
+    name: str
+    #: Who published the list ("Thompson 1962"); a list is never kept without it.
+    authority: str
+    #: One dict per row: `number`, `name`, `code_point` (None when the row has none).
+    entries: list[dict[str, Any]] = Field(default_factory=list)
+    source_format: str = "csv"
+    provenance_kind: ProvenanceKind = ProvenanceKind.unknown
+    created_by: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)

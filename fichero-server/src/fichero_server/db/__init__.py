@@ -1732,7 +1732,7 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models.checking import CheckVerdict
         from fichero_server.models.campaigns import Campaign, CampaignMembership, ReadingCampaigns
         from fichero_server.models.rights import RightsRecord
-        from fichero_server.models.signs import DeclaredSign
+        from fichero_server.models.signs import DeclaredSign, SignList
         from fichero_server.models.readings import LibraryReadingLevel
         from fichero_server.models.transfer import TransferRecord
         from fichero_server.models import (
@@ -1849,6 +1849,7 @@ class Database(DatabaseEmbeddingMixin):
             # created on first save and so missed the open-time schema (found sweeping after the
             # lead's review of PageLineMap). Declared, so a library gains them when it opens.
             DeclaredSign,
+            SignList,
             EditorialFact,
             KgComment,
             Hand,
