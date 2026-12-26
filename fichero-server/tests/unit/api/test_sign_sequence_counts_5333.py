@@ -10,7 +10,7 @@ from collections import Counter
 import pytest
 
 import fichero_server.api.routes.document.format_import  # noqa: F401
-import fichero_server.api.routes.document.sign_sequences  # noqa: F401
+import fichero_server.api.routes.document.signs  # noqa: F401
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.api.routes.document.sign_sequences import count_signs
 from fichero_server.models import ContentRepresentation, DocType, Document, FileType, Status
