@@ -161,6 +161,33 @@ if [ "${1:-}" = "--self-test" ]; then
   echo "self-test OK"; exit 0
 fi
 
+run_pinned_ready() {  # $1 the pinned copy's folder, $2 rev: the presubmit's verdict, the same function (check_tool.pinned_ready, #8484)
+  local py; py=$(pick_py) || { echo "FAIL: no python with tomllib (3.11+) to run the pinned ready check"; return 1; }
+  PYTHONPATH="$PKG" "$py" - "$1" "$2" <<'PYEOF'
+import subprocess, sys
+from pathlib import Path
+from fichero_builder import check_tool
+pinned, rev = sys.argv[1:3]
+want = subprocess.run(["git", "rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+if not want:
+    print(f"FAIL: {rev} is not a commit of this tree"); sys.exit(1)
+try:
+    ok, said = check_tool.pinned_ready(Path(".").resolve(), want, pinned, check_tool.load(pinned), timeout_s=1200)  # the presubmit's PRESUBMIT_TIMEOUT_S
+except subprocess.TimeoutExpired:
+    print("FAIL: the pinned ready check timed out after 1200 s"); sys.exit(1)
+except (RuntimeError, ValueError, OSError) as e:  # said, never a traceback: a red the lane can read
+    print(f"FAIL: the pinned ready check could not run: {type(e).__name__}: {e}"); sys.exit(1)
+if not ok:
+    print(said); sys.exit(1)
+PYEOF
+}
+
+if [ "${1:-}" = "--pinned" ]; then  # the presubmit's verdict over the pinned copy (#8484): the same guards, bounds and order `builder done` runs
+  pinned=${2:?"FAIL: --pinned needs the pinned copy's folder"}; rev=${3:-HEAD}
+  if out=$(run_pinned_ready "$pinned" "$rev"); then echo "READY: $(git rev-parse --short "$rev")"; exit 0; fi
+  echo "$out"; echo "NOT READY"; exit 1
+fi
+
 NO_GUARDS=""
 if [ "${1:-}" = "--no-guards" ]; then NO_GUARDS=1; shift; fi  # twice per check was minutes, and a timeout under load refused a green batch
 rev=${1:-HEAD}
