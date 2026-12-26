@@ -45,3 +45,8 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     journal.append("train", id=tid, state="train-restart", detail=f"{res.bisect[-1] if res.bisect else 'cancelled'}: restarts on the new tip, "
                    f"passed: {', '.join(sorted(keep)) or 'none'}")
     return run_again({"candidate": cand, "passed": {n: passed[n] for n in keep}, "conflicts": {}})
+
+
+def again(train_run: Callable, spec, tid: str, base: str, area: str, deadline: float) -> Callable:
+    """`run_again` for `restart_on_tip`: the train runs once more with its own deadline and unhosted (a restart is never sent to GitHub again)."""
+    return lambda resume: train_run(spec, tid, base, resume, area, False, deadline)
