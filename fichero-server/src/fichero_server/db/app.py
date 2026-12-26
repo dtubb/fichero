@@ -2268,14 +2268,6 @@ class AppDatabase:
             self.conn.commit()
         return server
 
-    def legacy_mcp_secrets(self) -> dict[str, dict[str, dict[str, str]]]:
-        """Rows saved before #8070 that still hold real values, read under the connection's lock (#8569): the one
-        shared connection hands another request's result set to a read made outside it."""
-        from fichero_server.security import mcp_secrets
-
-        with self._lock:
-            return mcp_secrets.legacy_values(self.conn)
-
     def get_mcp_server(self, server_id: str):
         """Get an MCP server by ID."""
 
