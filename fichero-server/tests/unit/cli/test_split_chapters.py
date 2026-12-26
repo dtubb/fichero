@@ -6,11 +6,6 @@ import sys
 from pathlib import Path
 
 import httpx
-import pytest
-
-# The outline is read with pypdf, which the app bundles (`[tool.fichero.mlx_bundle]`) but the dev environment
-# need not carry; where it is missing these say so as a skip rather than fail on an import.
-pytest.importorskip("pypdf")
 from typer.testing import CliRunner
 
 from fichero_cli import __main__ as cli
@@ -23,7 +18,6 @@ from fichero_server.workflows.tools.split_chapters import (
     ChapterRange,
     PdfPageText,
     _heading_starts_from_pages,
-    _outline_top_level,
     detect_chapter_ranges,
     split_chapters,
     split_pdf_into_chapter_documents,
@@ -52,7 +46,7 @@ def test_detect_chapter_ranges_uses_pdf_outline(tmp_path: Path):
 
 
 def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, monkeypatch):
-    """The top-level outline rows and the page count come through pypdfium2 (#4609): PyMuPDF is not
+    """The chapter ranges come from the outline and the page count, read through pypdfium2 (#4609): PyMuPDF is not
     importable once the file is written."""
     pdf_path = tmp_path / "book.pdf"
     _write_pdf(
@@ -63,7 +57,11 @@ def test_the_outline_and_page_count_are_read_without_pymupdf(tmp_path: Path, mon
     monkeypatch.setitem(sys.modules, "fitz", None)
     monkeypatch.setitem(sys.modules, "pymupdf", None)
 
-    assert _outline_top_level(pdf_path) == ([("Chapter 1", 1), ("Chapter 2", 3)], 4)
+    assert detect_chapter_ranges(pdf_path) == [
+        ChapterRange("Chapter 1", 1, 1, "outline"),
+        ChapterRange("A section", 2, 2, "outline"),
+        ChapterRange("Chapter 2", 3, 4, "outline"),
+    ]
 
 
 def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkeypatch):
@@ -81,6 +79,15 @@ def test_a_large_heading_starts_a_chapter_without_pymupdf(tmp_path: Path, monkey
         ChapterRange("The Beginning", 1, 2, "large_heading"),
         ChapterRange("The Next Part", 3, 3, "large_heading"),
     ]
+
+
+def test_the_chapter_split_reads_each_pages_text_as_the_import_does(tmp_path: Path):
+    """Without an outline, each page's text comes from `PdfPages.text`, the import's reader (#4609): the drawn double
+    space in "gamma  delta" reads as one."""
+    from fichero_server.workflows.tools.split_chapters import _page_texts_from_pdf
+
+    pdf_path = write_pdf(tmp_path / "spaced.pdf", [PdfPage(texts=[(72, 100, "gamma  delta")])])
+    assert [page.text for page in _page_texts_from_pdf(pdf_path)] == ["gamma delta"]
 
 
 def test_heading_heuristic_detects_chapter_and_roman_starts():
@@ -302,7 +309,7 @@ def test_split_chapters_resolves_a_library_relative_path(tmp_path: Path):
 
 def test_split_chapters_raises_when_the_source_pdf_cannot_be_resolved(tmp_path: Path):
     """An unresolvable path fails loudly instead of falling back to the raw
-    stored string and surfacing as an opaque PyMuPDF error."""
+    stored string and surfacing as an opaque PDF-library error."""
     import pytest
 
     package_path = tmp_path / "book.fichero"
