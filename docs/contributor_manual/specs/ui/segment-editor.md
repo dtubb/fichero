@@ -337,7 +337,8 @@ targets are at least 44 pt.
   a move, `SegmentEditingMode.pressStartsMove`); Edit › Segments ▸ Select Same Kind (⌘⇧A,
   `SegmentSelectionGestures.sameKind`). *Built note (#7033, needs an on-screen check):* ⌘-click toggles a box as ⇧-click does.
   Join keeps its one shortcut, ⌘⌥J (no new chord; `canJoin` is tested in `SegmentJoinTests.swift`). *Tests:* `fichero/Tests/Unit/general/Views/Segments/SelectPointerTests.swift`;
-  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift`; the ⇧-click cases, which name
+  `RegionSelection` and `SegmentEditingMode`, run hosted in `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionClickTests.swift` (#8548).
 - `segment-editor.simplify-always-answers` — **[OK]** (→ #7069; app + engine) Simplify always answers. When no point
   can be removed, `segment.simplify` answers success with `removed` 0 (not a 422; the usual audit row is written), and the
   page says "Simplify removed no points". An outline whose tolerance would leave fewer than three points (a baseline two)

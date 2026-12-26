@@ -470,7 +470,8 @@ entities/claims), not a small demo table. What's missing:
 
 ### First-class library view affordances
 - `kg.view.contiguous-selection` [OK] — Set-based selection gives shift-click range +
-  ⌘-click; keep it. Pinned: `SelectionGrammarTests`.
+  ⌘-click; keep it. Pinned: `SelectionGrammarTests`, and the hosted `SelectionGrammarInspectorTests` (the entity
+  list's reducer gives the grammar's answer, #8548).
 - `kg.view.full-row-click-target` — **[GAP]** (#4607) the entities list's click target should
   be the FULL row, not just the label text, so the existing selection grammar
   (`kg.view.contiguous-selection` above) is easy to invoke for bulk curation — today a
