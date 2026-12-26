@@ -610,11 +610,13 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/answers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/assemble.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/bakeoff.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/booked_cost.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/candidate_evidence.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/cards.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/catalogue_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/chain_risk.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/cloud_cap.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/condition.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/coverage_band.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/defaults.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/derived.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/diff.py
@@ -632,7 +634,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/language_guess.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/layers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/leave_out.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/live_stages.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/material_measurements.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/material_test.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/names.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/open_weight_catalog.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/page_crop.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/placement.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/places.py
@@ -652,6 +657,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/run_view.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/defaults-by-answers.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/feast-days.yaml
@@ -660,6 +667,10 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/glottolog.txt.gz
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/iso15924.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-autonyms.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-scripts.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/not-a-default-words.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/open-weight-orgs.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/openrouter-never.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/pua-sets.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/_frame.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/aramaic.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/de-kurrent.yaml

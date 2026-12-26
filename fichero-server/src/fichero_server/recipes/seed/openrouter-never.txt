@@ -1,0 +1,5 @@
+# Model-name words that are never sent through OpenRouter by "test on your material" (owner 2026-12-24): a model id holding
+# one of these as a word (split on / - _ .) is refused there. Data: add a line to widen the list.
+fable
+opus
+argon
