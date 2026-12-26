@@ -70,3 +70,20 @@ def test_the_routes_module_wires_the_job_hook_instead_of_the_engine_importing_th
     import fichero_server.api.routes.system.recipe_cloud_cap  # noqa: F401
 
     assert material_job.LOADER is not None
+
+def test_an_accepted_unpriced_model_goes_through_the_one_accept_action_only_once_the_plan_passed(tmp_path, monkeypatch):
+    from fichero_server.recipes import material_test
+
+    monkeypatch.setattr(material_job.jobs, "enqueue", lambda *a, **k: "job1")
+    monkeypatch.setattr(material_job, "register_job_kinds", lambda: None)
+    unpriced = _cloud("hf-org/model", cost=0.0)
+    seen = []
+    req = MaterialTestRequest(pages=["p1"], top_n=1, cap_usd=1, accept_unpriced=[unpriced.id])
+    material_job.start(None, tmp_path, A, [unpriced], req, started_by="t", accept=lambda p, m: seen.append((p, m)))
+    assert seen == [("openrouter", "hf-org/model")]
+    seen.clear()
+    with pytest.raises(NotTestable):
+        material_job.start(None, tmp_path, A, [unpriced], MaterialTestRequest(pages=["p9"], top_n=1, cap_usd=1, accept_unpriced=[unpriced.id]),
+                           started_by="t", accept=lambda p, m: seen.append((p, m)))
+    assert seen == [], "a refused run accepts nothing"
+    assert material_test  # the refusal for an unaccepted one is test_material_test_plan's

@@ -116,9 +116,15 @@ def run_prepared(db: Any, library: Path, prepared: Prepared, request: MaterialTe
             "estimated_cost_usd": prepared.plan.cost_usd, "cap_usd": prepared.plan.cap_usd, "pages": len(prepared.pages)}
 
 
-def start(db: Any, library: Path, a: Answers, cards: list[Card], request: MaterialTestRequest, *, started_by: str) -> dict[str, Any]:
-    """Refuse in words with nothing sent, else enqueue the job: its id and the plan."""
+def start(db: Any, library: Path, a: Answers, cards: list[Card], request: MaterialTestRequest, *, started_by: str,
+          accept: Any = None) -> dict[str, Any]:
+    """Refuse in words with nothing sent, else enqueue the job: its id and the plan. `accept(provider, model)` is the one accept
+    action (`cloud.accept_unpriced`), called for each accepted card of the run only after the plan passed, so a refused run accepts
+    nothing; the spend cap then holds those models at the assumed price instead of refusing them."""
     prepared = prepare(db, library, a, cards, request)
+    for card in (*prepared.plan.candidates, *prepared.spares):
+        if card.id in request.accept_unpriced and accept is not None and _has_cloud_reader(card):
+            accept(str(card.pin["cloud"]), str(card.pin["model"]))
     register_job_kinds()
     detail = {"request": request.model_dump(), "candidates": [c.id for c in prepared.plan.candidates],
               "spares": [c.id for c in prepared.spares]}

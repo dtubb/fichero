@@ -373,8 +373,9 @@ async def start_material_test(
         raise HTTPException(status_code=422, detail="this project has not been set up: run setup first")
     a = _answers(setup["answers"])
     try:
-        return MaterialTestStarted(**material_job.start(db, library, a, known_cards(a, include_not_built=True), request,
-                                                        started_by=started_by_for(ctx)))
+        return MaterialTestStarted(**material_job.start(
+            db, library, a, known_cards(a, include_not_built=True), request, started_by=started_by_for(ctx),
+            accept=lambda provider, model: registry.invoke(db, "cloud.accept_unpriced", {"provider": provider, "model": model}, ctx)))
     except (NotTestable, ValueError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
