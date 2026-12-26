@@ -699,13 +699,16 @@ def spec_untouched(repo: str, head: str) -> list[str]:
 
 
 def flip_refusals(repo: str, head: str) -> list[str]:
-    """plan.land.flip-is-the-only-flip (#8622): a commit of the range that turns a bullet [OK]/[BUILT] with no `Behaviour:` trailer
-    naming it (the landing refuses the same, `landed.untrailed_spec_flips`)."""
+    """plan.land.flip-is-the-only-flip and plan.land.unknown-id-refused (#8622): a commit of the range that turns a bullet [OK]/[BUILT]
+    with no `Behaviour:` trailer naming it (the landing refuses the same, `landed.untrailed_spec_flips`), and a trailer id no spec defines."""
     base = _git(repo, "merge-base", head, f"origin/{client.land_branch()}").stdout.strip()
     if not base:
         return []
     commits = landed.commits_of(repo, base, head)
     out = [f"commit {c} turns `{i}` to [OK] without a `Behaviour: {i}` trailer: only a landing's train flips a tag" for c, i in landed.untrailed_spec_flips(repo, commits)]
+    for i in sorted({i for c in commits for i in landed.BEHAVIOUR_ID.findall(c["message"])}):
+        if _git(repo, "grep", "-q", "-F", "-e", f"- `{i}` ", head, "--", str(landed.SPECS)).returncode:
+            out.append(f"the trailer `Behaviour: {i}` names an id no spec defines")
     return out
 
 

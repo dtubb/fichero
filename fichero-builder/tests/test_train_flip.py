@@ -62,3 +62,13 @@ def test_a_hand_flip_is_refused_before_the_review(tmp_path, monkeypatch):
     r, ran = rrepo(tmp_path / "hand", monkeypatch, edit_spec=True, trailer=False)
     ok, text = _review(r)
     assert not ok and "a.b-c" in text and "Behaviour:" in text and ran == [], "a tag flipped to [OK] with no trailer naming it"
+
+
+def test_a_behaviour_trailer_naming_no_spec_id_is_refused_before_the_review(tmp_path, monkeypatch):
+    """plan.land.unknown-id-refused (#8622): a script refusal before any reviewer call, naming the id."""
+    from test_review_spec_first import _git as rgit, _repo as rrepo, _review
+    r, ran = rrepo(tmp_path, monkeypatch, edit_spec=True, trailer=True)
+    (r / "more.py").write_text("y = 2\n")
+    rgit(r, "add", "-A"), rgit(r, "commit", "-qm", "feat: more (#1)\n\nBehaviour: no.such-id")
+    ok, text = _review(r)
+    assert not ok and "no.such-id" in text and ran == []
