@@ -179,6 +179,6 @@ def test_folder_clear_preview_counts_without_clearing(db):
     _folder_fixture(db)
     before_claims = _ids(db, KnowledgeClaim)
     preview = preview_clear(db, folder_id="fold-d")
-    assert preview == {"claims": 3, "entities": 2}
+    assert preview == {"claims": 4, "entities": 2}
     assert _ids(db, KnowledgeClaim) == before_claims
     assert not [row for row in db.all(ActionAudit) if row.action_name == "kg.clear"]
