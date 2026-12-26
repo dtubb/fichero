@@ -15611,6 +15611,168 @@
         }
       }
     },
+    "/api/signs/sequences/counts": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Sign Counts",
+        "operationId": "sign_counts_api_signs_sequences_counts_get",
+        "parameters": [
+          {
+            "name": "document_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 500,
+              "description": "The pages whose lines are the corpus.",
+              "title": "Document Ids"
+            },
+            "description": "The pages whose lines are the corpus."
+          },
+          {
+            "name": "shuffles",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 0,
+              "description": "Shuffled corpora to compare with; 0 for none.",
+              "default": 100,
+              "title": "Shuffles"
+            },
+            "description": "Shuffled corpora to compare with; 0 for none."
+          },
+          {
+            "name": "seed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "The shuffle's seed: the same seed gives the same baseline.",
+              "default": 0,
+              "title": "Seed"
+            },
+            "description": "The shuffle's seed: the same seed gives the same baseline."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignCountsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signs/sequences/distribution": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Sign Distribution",
+        "description": "Two forms that differ by a component, compared by position and neighbours (`decipher.parts.distribution-test`).",
+        "operationId": "sign_distribution_api_signs_sequences_distribution_get",
+        "parameters": [
+          {
+            "name": "document_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 500,
+              "description": "The pages whose lines are the corpus.",
+              "title": "Document Ids"
+            },
+            "description": "The pages whose lines are the corpus."
+          },
+          {
+            "name": "form_a",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1,
+              "description": "One form: a sign.",
+              "title": "Form A"
+            },
+            "description": "One form: a sign."
+          },
+          {
+            "name": "form_b",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1,
+              "description": "The form it is compared with.",
+              "title": "Form B"
+            },
+            "description": "The form it is compared with."
+          },
+          {
+            "name": "min_occurrences",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Fewer occurrences of either form give no verdict.",
+              "default": 5,
+              "title": "Min Occurrences"
+            },
+            "description": "Fewer occurrences of either form give no verdict."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DistributionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signs": {
       "post": {
         "tags": [
@@ -79345,6 +79507,45 @@
         "title": "DiskUsageResponse",
         "description": "Disk usage broken down by model type."
       },
+      "DistributionResponse": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "nullable": true,
+            "title": "Verdict"
+          },
+          "min_occurrences": {
+            "type": "integer",
+            "title": "Min Occurrences"
+          },
+          "shared_contexts": {
+            "items": {
+              "$ref": "#/components/schemas/SharedContext"
+            },
+            "type": "array",
+            "title": "Shared Contexts"
+          },
+          "a": {
+            "$ref": "#/components/schemas/FormDistribution"
+          },
+          "b": {
+            "$ref": "#/components/schemas/FormDistribution"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "min_occurrences",
+          "shared_contexts",
+          "a",
+          "b"
+        ],
+        "title": "DistributionResponse"
+      },
       "DocGeoPoint": {
         "properties": {
           "lat": {
@@ -86115,6 +86316,39 @@
           "ranked"
         ],
         "title": "ForegroundResponse"
+      },
+      "FormDistribution": {
+        "properties": {
+          "occurrences": {
+            "type": "integer",
+            "title": "Occurrences"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "before": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Before"
+          },
+          "after": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "occurrences",
+          "position",
+          "before",
+          "after"
+        ],
+        "title": "FormDistribution"
       },
       "FormatInfo": {
         "properties": {
@@ -101827,6 +102061,34 @@
         "title": "PortResponse",
         "description": "Port definition for node editor."
       },
+      "Position": {
+        "properties": {
+          "first": {
+            "type": "integer",
+            "title": "First"
+          },
+          "last": {
+            "type": "integer",
+            "title": "Last"
+          },
+          "middle": {
+            "type": "integer",
+            "title": "Middle"
+          },
+          "only": {
+            "type": "integer",
+            "title": "Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "middle",
+          "only"
+        ],
+        "title": "Position"
+      },
       "PredictionEntity": {
         "properties": {
           "text": {
@@ -115123,6 +115385,34 @@
         "title": "ShareResponse",
         "description": "Result of a share: the granted access + a link the recipient can open."
       },
+      "SharedContext": {
+        "properties": {
+          "before": {
+            "type": "string",
+            "title": "Before"
+          },
+          "after": {
+            "type": "string",
+            "title": "After"
+          },
+          "a": {
+            "type": "integer",
+            "title": "A"
+          },
+          "b": {
+            "type": "integer",
+            "title": "B"
+          }
+        },
+        "type": "object",
+        "required": [
+          "before",
+          "after",
+          "a",
+          "b"
+        ],
+        "title": "SharedContext"
+      },
       "SharingAddress": {
         "properties": {
           "kind": {
@@ -115307,6 +115597,113 @@
           "paired_device_count"
         ],
         "title": "SharingStateResponse"
+      },
+      "SignBaseline": {
+        "properties": {
+          "first_mean": {
+            "type": "number",
+            "title": "First Mean"
+          },
+          "last_mean": {
+            "type": "number",
+            "title": "Last Mean"
+          },
+          "stands_clear": {
+            "type": "boolean",
+            "title": "Stands Clear"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first_mean",
+          "last_mean",
+          "stands_clear"
+        ],
+        "title": "SignBaseline",
+        "description": "A sign's line-edge counts averaged over the shuffled corpora, and whether the real counts stand clear."
+      },
+      "SignCount": {
+        "properties": {
+          "sign": {
+            "type": "string",
+            "title": "Sign"
+          },
+          "code_point": {
+            "type": "string",
+            "title": "Code Point"
+          },
+          "frequency": {
+            "type": "integer",
+            "title": "Frequency"
+          },
+          "rank": {
+            "type": "integer",
+            "title": "Rank"
+          },
+          "hapax": {
+            "type": "boolean",
+            "title": "Hapax"
+          },
+          "first": {
+            "type": "integer",
+            "title": "First"
+          },
+          "last": {
+            "type": "integer",
+            "title": "Last"
+          },
+          "baseline": {
+            "$ref": "#/components/schemas/SignBaseline",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "sign",
+          "code_point",
+          "frequency",
+          "rank",
+          "hapax",
+          "first",
+          "last"
+        ],
+        "title": "SignCount"
+      },
+      "SignCountsResponse": {
+        "properties": {
+          "signs": {
+            "items": {
+              "$ref": "#/components/schemas/SignCount"
+            },
+            "type": "array",
+            "title": "Signs"
+          },
+          "lines": {
+            "type": "integer",
+            "title": "Lines"
+          },
+          "shuffles": {
+            "type": "integer",
+            "title": "Shuffles"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "withheld": {
+            "type": "integer",
+            "title": "Withheld",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "signs",
+          "lines",
+          "shuffles",
+          "seed"
+        ],
+        "title": "SignCountsResponse"
       },
       "SignInClient": {
         "properties": {
