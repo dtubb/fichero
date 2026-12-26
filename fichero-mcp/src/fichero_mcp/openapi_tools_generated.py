@@ -6759,19 +6759,21 @@ def fichero_reading_at_scale_start(
     expected_pages_per_second: Annotated[Optional[float], Field(description="A pilot's measured rate: the estimate of GPU-hours the Inspector sets beside what it took.")] = None,
     flavor: Annotated[Optional[str], Field(description='Hugging Face hardware for each shard (ignored on a cluster). Default: "t4-small".')] = None,
     language: Annotated[Optional[str], Field(description='Language.')] = None,
+    lines_pass: Annotated[Optional[str], Field(description="The pass whose line segments are read where the job runs (default: each page's current segments); the text lands on those lines (#8290).")] = None,
     longest: Annotated[Optional[int], Field(description='Pixels on the longer side each image is read at. Default: 2000.')] = None,
     max_in_flight: Annotated[Optional[int], Field(description='Shards running at once. Default: 10.')] = None,
     pages_may_leave: Annotated[Optional[bool], Field(description="The person's yes for these pages (or their IIIF addresses) to go to Hugging Face. Default: false.")] = None,
     parent_job_id: Annotated[Optional[str], Field(description='The recipe step that sends this run: the run shows under it in Activity (`activity.remote-under-its-step`).')] = None,
     pass_name: Annotated[Optional[str], Field(description='Pass Name.')] = None,
     reader: Annotated[Optional[str], Field(description='`kraken` (a Kraken reader on this Mac) or `vlm` (a vision model). Default: "kraken".')] = None,
+    refind_lines: Annotated[Optional[bool], Field(description="Find the lines again where the job runs instead of reading the page's own; a page with no lines is always segmented (#8290). Default: false.")] = None,
     scope_ids: Annotated[list[Any], Field(description='Folders or pages to read: images here, or pages imported by reference over IIIF.')],
     shard_size: Annotated[Optional[int], Field(description='Shard Size. Default: 50.')] = None,
     target: Annotated[Optional[str], Field(description='Where the shards run: `huggingface-jobs`, or the id of a Slurm cluster set up in Settings (Compute). Default: "huggingface-jobs".')] = None,
     timeout: Annotated[Optional[str], Field(description='Each shard\'s time limit; always sent. Default: "2h".')] = None,
 ) -> Any:
     "Read pages on Hugging Face Jobs, many shards as one job\n\nQueue a `read-at-scale` job: the pages in scope (images here, or IIIF canvases by reference) are\npacked with the reader and Fichero's runner, sent to a private bucket of the person's Hugging Face\naccount, read in shards (at most `max_in_flight` at once), and each shard's PAGE files land as new\npasses as it finishes. Refused, with nothing queued, without `pages_may_leave` (403), without a\nHugging Face token (412), or with a reader that cannot run off this Mac (422).\n\nRoute: POST /api/reading-at-scale (toolset `reading-at-scale`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", "/api/reading-at-scale", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))
+    return _rt.call("POST", "/api/reading-at-scale", json=_rt.body({"base_model": base_model, "card": card, "expected_pages_per_second": expected_pages_per_second, "flavor": flavor, "language": language, "lines_pass": lines_pass, "longest": longest, "max_in_flight": max_in_flight, "pages_may_leave": pages_may_leave, "parent_job_id": parent_job_id, "pass_name": pass_name, "reader": reader, "refind_lines": refind_lines, "scope_ids": scope_ids, "shard_size": shard_size, "target": target, "timeout": timeout}))
 
 
 def fichero_reading_at_scale_job_status(

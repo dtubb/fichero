@@ -129,6 +129,10 @@ class ReadAtScaleRequest(BaseModel):
                                       "in Activity (`activity.remote-under-its-step`).")
     expected_pages_per_second: float | None = Field(None, gt=0, description="A pilot's measured rate: the estimate "
                                                     "of GPU-hours the Inspector sets beside what it took.")
+    lines_pass: str | None = Field(None, description="The pass whose line segments are read where the job runs (default: "
+                                   "each page's current segments); the text lands on those lines (#8290).")
+    refind_lines: bool = Field(False, description="Find the lines again where the job runs instead of reading the page's "
+                               "own; a page with no lines is always segmented (#8290).")
 
 
 class EvaluationCandidate(BaseModel):
