@@ -3,10 +3,11 @@
   python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE.json --history FILE.jsonl
 
 Prints one PERF-RESULT line last ({ok, reds, void, rows, ...}) and appends one record to the history file. Counted figures and quality
-are judged on any machine; timed figures (pages_per_min, p95_s, peak_rss_mb) only on an idle, nominal Mac, else the run is VOID."""
+are judged on any machine; timed figures (seconds_per_page, p95_s, peak_rss_mb) only on an idle, nominal Mac, else the run is VOID."""
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import subprocess
@@ -18,17 +19,10 @@ from typing import Any, Callable
 from fichero_server.workflows.transcription_accuracy import character_error_rate
 
 REPO = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(REPO / "scripts"))  # soak_run and perf_engine_run are scripts of this repository
 HISTORY_KEEP = 1000  # the history file keeps its newest records
 
-# workload -> the recipe steps it starts, the place, extra env, and the quality figure its readings can be scored by
-WORKLOADS: dict[str, dict[str, Any]] = {
-    "kraken": {"steps": ["find-lines", "read-a-line"], "place": "local", "env": {}, "quality": "cer"},
-    "mlx": {"steps": ["read-a-line"], "place": "mlx", "env": {}, "quality": "cer"},
-    "cloud-replay": {"steps": ["read-a-page"], "place": "cloud", "env": {"FICHERO_BENCH_REPLAY_BOOK": ""}, "quality": "cer"},
-    "entities": {"steps": ["find-names-tag-words"], "place": "local", "env": {}, "quality": "f1"},
-    "embed": {"steps": ["make-a-vector"], "place": "local", "env": {"HF_HUB_OFFLINE": "1"}, "quality": "recall_at_5"},
-}
+# workload -> the quality figure its readings are scored by
+WORKLOADS = {"kraken": "cer", "mlx": "cer", "cloud-replay": "cer", "entities": "f1", "embed": "recall_at_5"}
 
 
 def entity_f1(truth: list[dict], found: list[dict]) -> float:
@@ -66,24 +60,29 @@ def row_for(workload: str, pages: int, run: dict, truths: dict[int, dict]) -> di
     if usage:
         row["tokens_per_page"] = usage.get("total_tokens", 0) / pages
         row["usd_per_page"] = None if usage.get("cost_usd") is None else usage["cost_usd"] / pages
-    kind = WORKLOADS[workload]["quality"]
+    kind = WORKLOADS[workload]
     row[kind] = quality(kind, truths, run["readings"])
     return row
 
 
 class SoakEngine:
-    """scripts/soak_run.Engine behind the driver's `run`; the CLI has no source for the readings yet."""
-
-    def __init__(self, root: Path):
-        import soak_run
-
-        self.engine = soak_run.Engine(root)
+    """The real engine: the CLI has no source for the text, entities and ranked pages per page yet, so a run is refused."""
 
     def run(self, workload: str, pages: list[int]) -> dict:
-        return {"seconds": 0, "status": {}, "readings": self.readings(workload, pages)}
-
-    def readings(self, workload: str, pages: list[int]) -> dict:
         raise NotImplementedError("the engine CLI has no command that returns the text, entities and ranked pages per page yet")
+
+
+def _script(name: str):
+    """A script of this repository (`scripts/<name>.py`) loaded by path; nothing is put on sys.path here."""
+    path = REPO / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    if not path.exists() or not spec or not spec.loader:
+        raise RuntimeError(f"{path} is not here: the bench judges with the repository's scripts")
+    mod = sys.modules.get(name) or importlib.util.module_from_spec(spec)
+    if name not in sys.modules:
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+    return mod
 
 
 def _sh(*cmd: str) -> str:
@@ -95,41 +94,52 @@ def _sh(*cmd: str) -> str:
 
 
 def _thermal() -> str | None:
-    from perf_engine_run import thermal
-
     try:
-        return thermal()
+        return _script("perf_engine_run").thermal()
     except FileNotFoundError:  # no pmset off a Mac: the history records null
         return None
 
 
-# metric -> (worse direction, band); a band is a fraction of the baseline's median, an absolute step for the quality figures
-COUNTED = {"sql_per_page": ("up", 0.0), "tokens_per_page": ("up", 0.0), "usd_per_page": ("up", 0.0), "model_loads": ("up", 0.0),
-           "cer": ("up", 0.005, "abs"), "f1": ("down", 0.005, "abs"), "recall_at_5": ("down", 0.02, "abs")}
-TIMED = {"pages_per_min": ("down", 0.08), "p95_s": ("up", 0.12), "peak_rss_mb": ("up", 0.05)}
+TIMED = ("seconds_per_page", "p95_s", "peak_rss_mb")  # judged only on an idle, nominal Mac
+COUNTED = ("sql_per_page", "tokens_per_page", "usd_per_page", "model_loads", "cer", "f1_miss", "recall_at_5_miss")
+
+
+def figures(row: dict) -> dict[str, float]:
+    """The row's figures, every one lower-is-better (perf_trial.compare's direction): pages a minute as seconds a page, F1 and recall as their miss."""
+    out = {k: row[k] for k in (*TIMED[1:], *COUNTED[:4], "cer") if row.get(k) is not None}
+    out["seconds_per_page"] = 60 / row["pages_per_min"]
+    for k in ("f1", "recall_at_5"):
+        if k in row:
+            out[f"{k}_miss"] = 1 - row[k]
+    return out
 
 
 def judge(rows: list[dict], baseline: dict, model: str, thermal: str | None, idle: bool) -> dict:
-    """{ok, reds, void, recorded}: a figure with no baseline entry is recorded, never red; no machine model or an unreadable thermal state is
-    REFUSED; timed figures are judged only when idle and nominal, and a run whose timed figures were skipped with no counted red is VOID."""
+    """{ok, reds, void, recorded} by `perf_trial`'s thermal sets and `compare`, with the tolerances and `{"median": x}` entries of the baseline
+    file (keyed `workload|metric|model`). A first figure is recorded, never red; no machine model, an unreadable thermal state or a metric
+    with no tolerance is REFUSED; timed figures are judged only when idle and not throttled, and a run that skipped them with no red is VOID."""
+    t = _script("perf_trial")
     out: dict = {"ok": True, "reds": [], "void": "", "recorded": {}}
-    if not model or thermal is None:
+    if not model or thermal not in t.READABLE_THERMAL:
         return {**out, "ok": False, "reds": ["REFUSED: " + ("no machine model" if not model else "the thermal state could not be read") + ": a gate that cannot read its input fails"]}
-    timed_ok = idle and thermal == "nominal"
+    timed_ok = idle and thermal not in t.MEASURE_VOID_THERMAL
+    tol = baseline.get("tolerances") or {}
     for row in rows:
-        for metric, rule in {**COUNTED, **(TIMED if timed_ok else {})}.items():
-            value = row.get(metric)
-            if value is None:
+        for metric, value in figures(row).items():
+            if metric in TIMED and not timed_ok:
+                continue
+            if metric not in tol:
+                out["ok"] = False
+                out["reds"].append(f"REFUSED: no tolerance for {metric} in the baseline file")
                 continue
             key = f"{row['workload']}|{metric}|{model}"
-            want = (baseline.get("figures") or {}).get(key)
-            if want is None:
-                out["recorded"][key] = float(value)
-                continue
-            slack = rule[1] if len(rule) == 3 else rule[1] * abs(want)
-            if (value > want + slack) if rule[0] == "up" else (value < want - slack):
+            entry = (baseline.get("figures") or {}).get(key)
+            if entry is None:
+                out["recorded"][key] = {"median": float(value)}
+            status, reason = t.compare(float(value), entry, float(tol[metric]), key)
+            if status == "FAIL":
                 out["ok"] = False
-                out["reds"].append(f"{key}: {value:g} against {want:g} ({rule[0]} is worse, band {rule[1]:g}) on {model}")
+                out["reds"].append(f"{reason} on {model}")
     if out["ok"] and not timed_ok:
         out["void"] = f"VOID: {'the machine was not idle' if not idle else 'thermal state ' + repr(thermal)}: timed figures not judged"
     return out
@@ -147,12 +157,11 @@ def main(argv: list[str] | None = None, engine: Any = None, out: Callable[[str],
     ap.add_argument("--baseline", type=Path, required=True)
     ap.add_argument("--workloads", default=",".join(WORKLOADS))
     ap.add_argument("--history", type=Path, default=Path("bench-history.jsonl"))
-    ap.add_argument("--scratch", type=Path, default=Path("bench-scratch"))
     args = ap.parse_args(argv)
     manifest = json.loads((args.corpus / "manifest.json").read_text())
     numbers = list(range(1, manifest["pages"] + 1))
     truths = {n: json.loads((args.corpus / "pages" / f"{n:03d}.json").read_text()) for n in numbers}
-    engine = engine or SoakEngine(args.scratch)
+    engine = engine or SoakEngine()
     rows = []
     for name in args.workloads.split(","):
         if name not in WORKLOADS:
