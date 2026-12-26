@@ -94,19 +94,19 @@ def _sh(*cmd: str) -> str:
 
 
 def _thermal() -> str | None:
-    try:
-        return _script("perf_engine_run").thermal()
-    except FileNotFoundError:  # no pmset off a Mac: the history records null
-        return None
+    """The engine's own reading (`throttle.thermal_state_level`, 0 nominal .. 3 critical) as perf_trial's names; None when unreadable."""
+    from fichero_server.execution.throttle import thermal_state_level
+
+    level = thermal_state_level()
+    return None if level is None else ("nominal", "fair", "serious", "critical")[level]
 
 
 TIMED = ("seconds_per_page", "p95_s", "peak_rss_mb")  # judged only on an idle, nominal Mac
-COUNTED = ("sql_per_page", "tokens_per_page", "usd_per_page", "model_loads", "cer", "f1_miss", "recall_at_5_miss")
 
 
 def figures(row: dict) -> dict[str, float]:
     """The row's figures, every one lower-is-better (perf_trial.compare's direction): pages a minute as seconds a page, F1 and recall as their miss."""
-    out = {k: row[k] for k in (*TIMED[1:], *COUNTED[:4], "cer") if row.get(k) is not None}
+    out = {k: row[k] for k in ("p95_s", "peak_rss_mb", "sql_per_page", "tokens_per_page", "usd_per_page", "model_loads", "cer") if row.get(k) is not None}
     out["seconds_per_page"] = 60 / row["pages_per_min"]
     for k in ("f1", "recall_at_5"):
         if k in row:
@@ -115,31 +115,15 @@ def figures(row: dict) -> dict[str, float]:
 
 
 def judge(rows: list[dict], baseline: dict, model: str, thermal: str | None, idle: bool) -> dict:
-    """{ok, reds, void, recorded} by `perf_trial`'s thermal sets and `compare`, with the tolerances and `{"median": x}` entries of the baseline
-    file (keyed `workload|metric|model`). A first figure is recorded, never red; no machine model, an unreadable thermal state or a metric
-    with no tolerance is REFUSED; timed figures are judged only when idle and not throttled, and a run that skipped them with no red is VOID."""
+    """{ok, reds, void, recorded} by `perf_trial`'s thermal sets and `judge_figures` (the tolerances and `{"median": x}` figures of the baseline
+    file, keyed `metric|workload|model`). No machine model or an unreadable thermal state is REFUSED; timed figures are judged only when idle
+    and not throttled, and a run that skipped them with no red is VOID."""
     t = _script("perf_trial")
-    out: dict = {"ok": True, "reds": [], "void": "", "recorded": {}}
+    out: dict = {"ok": True, "reds": [], "falls": [], "void": "", "recorded": {}}
     if not model or thermal not in t.READABLE_THERMAL:
         return {**out, "ok": False, "reds": ["REFUSED: " + ("no machine model" if not model else "the thermal state could not be read") + ": a gate that cannot read its input fails"]}
     timed_ok = idle and thermal not in t.MEASURE_VOID_THERMAL
-    tol = baseline.get("tolerances") or {}
-    for row in rows:
-        for metric, value in figures(row).items():
-            if metric in TIMED and not timed_ok:
-                continue
-            if metric not in tol:
-                out["ok"] = False
-                out["reds"].append(f"REFUSED: no tolerance for {metric} in the baseline file")
-                continue
-            key = f"{row['workload']}|{metric}|{model}"
-            entry = (baseline.get("figures") or {}).get(key)
-            if entry is None:
-                out["recorded"][key] = {"median": float(value)}
-            status, reason = t.compare(float(value), entry, float(tol[metric]), key)
-            if status == "FAIL":
-                out["ok"] = False
-                out["reds"].append(f"{reason} on {model}")
+    t.judge_figures([(metric, row["workload"], v) for row in rows for metric, v in figures(row).items() if timed_ok or metric not in TIMED], baseline, model, out)
     if out["ok"] and not timed_ok:
         out["void"] = f"VOID: {'the machine was not idle' if not idle else 'thermal state ' + repr(thermal)}: timed figures not judged"
     return out
