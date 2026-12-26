@@ -62,8 +62,9 @@
   storage snapshot is taken. A folder scope (owner ruling 2026-12-26) takes the folder and every subfolder under it: a claim
   goes when its source page is in that tree, an entity only when all its source documents are. A preview counts the same
   plan read-only, with no audit row. A clear removes the deleted entities' vectors and refreshes the RDF triple file; undo
-  re-embeds the restored entities. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`. *Not built:* the API
-  route, the CLI and MCP commands, the app menu item with its confirm. *Test:*
+  re-embeds the restored entities. Built: `fichero-server/src/fichero_server/api/routes/kg/clear.py`, mounted at `POST /api/kg/clear`
+  and `GET /api/kg/clear/preview`; the CLI and MCP commands are generated from them. *Not built:* the app menu item with
+  its confirm. *Test:*
   `fichero-server/tests/unit/api/test_kg_clear.py`.
 
 ### Standards coverage (is it all in the design?)
