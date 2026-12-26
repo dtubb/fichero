@@ -15,8 +15,6 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from fichero_server.recipes.recipe import _walk_forbidden
-
 logger = logging.getLogger(__name__)
 
 FOLDER = "recipe"
@@ -74,6 +72,8 @@ def setup_stamp(library: Path) -> tuple[int | None, ...]:
 def write_project_setup(library: Path, answers: dict | None, recipe: dict | None) -> None:
     """Save (or, with None, remove) the answers and the recipe. Refuses code or credentials in
     either: a recipe is data and names providers, never keys."""
+    from fichero_server.recipes.recipe import _walk_forbidden  # lazy: recipe pulls jobs and topics (#8119)
+
     problems: list[str] = []
     # Setup's answers name writing systems at their top level (`scripts`), as a recipe's `suits` does.
     _walk_forbidden(answers, "answers.", "suits", problems)

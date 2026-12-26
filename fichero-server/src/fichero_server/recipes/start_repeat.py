@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fichero_server.recipes.project import read_start, write_start
-
 WINDOW_SECONDS = 120
 
 
@@ -27,6 +25,8 @@ def _is_repeat(taken: dict | None, key: str | None, fingerprint: str) -> bool:
 def start_once(library: Path, headers: Any, request: Any, start: Callable[[], None]) -> None:
     """Run `start` unless this request repeats the Start already taken; a Start it runs keeps its key and the
     hash of its arguments in the project's start record."""
+    from fichero_server.recipes.project import read_start, write_start  # lazy: project pulls recipes.recipe, jobs and topics (#8119)
+
     key = (headers.get("Idempotency-Key") or "").strip() or None
     fingerprint = hashlib.sha256((request.model_dump_json() if request else "{}").encode()).hexdigest()
     if _is_repeat(read_start(library), key, fingerprint):
