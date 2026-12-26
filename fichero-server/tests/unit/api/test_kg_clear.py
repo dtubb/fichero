@@ -225,3 +225,25 @@ def test_preview_touches_no_derived_store(db, monkeypatch):
     removed, embedded, rebuilt = _derived_stores(monkeypatch, db)
     preview_clear(db, folder_id="fold-d")
     assert (removed, embedded, rebuilt) == ([], [], [])
+
+
+# --- the HTTP route: the same action, reached through the app (#8582) ---
+
+
+def test_the_clear_route_previews_a_folder_without_clearing(db, client):
+    _folder_fixture(db)
+    before_claims = _ids(db, KnowledgeClaim)
+    response = client.get("/api/kg/clear/preview", params={"folder_id": "fold-d"})
+    assert response.status_code == 200
+    assert response.json() == {"claims": 4, "entities": 2}
+    assert _ids(db, KnowledgeClaim) == before_claims
+
+
+def test_the_clear_route_clears_a_folder_and_undo_restores_it(db, client):
+    _folder_fixture(db)
+    before_claims = _ids(db, KnowledgeClaim)
+    response = client.post("/api/kg/clear", json={"folder_id": "fold-d"})
+    assert response.status_code == 200
+    assert _ids(db, KnowledgeClaim) == {"c3", "c4", "c7"}
+    assert client.post(f"/api/actions/audit/{response.json()['audit_id']}/undo").status_code == 200
+    assert _ids(db, KnowledgeClaim) == before_claims
