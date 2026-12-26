@@ -153,8 +153,16 @@ def _words(n: int, key: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
-def _pdf_pages(db: Any, doc_id: str) -> int:
-    """The pages of a PDF the project holds as one file; 0 when it cannot be opened (it then counts as one file)."""
+def _pdf_pages(db: Any, doc_id: str, memo: dict | None = None) -> int:
+    """The pages of a PDF the project holds as one file; 0 when it cannot be opened (it then counts as one file).
+    `memo`: one plan's, so each PDF is opened once however many times the plan is counted."""
+    counts = memo.setdefault("pdf_pages", {}) if memo is not None else {}
+    if doc_id not in counts:
+        counts[doc_id] = _open_pdf_pages(db, doc_id)
+    return counts[doc_id]
+
+
+def _open_pdf_pages(db: Any, doc_id: str) -> int:
     from fichero_server.media.pdf_render import PdfPages, PdfRenderError
     from fichero_server.models import Document
 
@@ -192,7 +200,7 @@ def material(db: Any, within: set[str] | None = None, memo: dict | None = None) 
             counted["pdf-page" if parent is not None and _file_type(parent) == "pdf" else "page"] += 1
         elif kind == "chunk":
             counted["cut"] += 1
-        elif _file_type(doc) == "pdf" and (n := _pdf_pages(db, doc.id)):
+        elif _file_type(doc) == "pdf" and (n := _pdf_pages(db, doc.id, memo)):
             counted["pdf-page"] += n  # a PDF added and not yet cut into pages: counted by its pages (#8270)
         else:
             counted["photograph" if _file_type(doc) == "image" else "file"] += 1
