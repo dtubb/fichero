@@ -213,7 +213,7 @@ and a new file for the rollback. Serves: reliable.
 - `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
   `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
-- `local.builder.test-semaphore` [PARTIAL] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test The owner's own check rung waits at most `test_slots.OWNER_WAIT_S` (600 s) for a slot or the `swift-launch` gate, then says so (journal row) and runs without a slot, so a jailed process holding `LOCK_EX` on a 644 slot or gate file cannot hang the ladder; the jailed wrapper's wait has no limit. Test: `fichero-builder/tests/test_test_slots.py::test_the_owners_wait_is_bounded_for_a_held_slot_and_a_held_gate_then_runs_without_a_slot`.
+- `local.builder.test-semaphore` [PARTIAL] (#8262) — at most `[jail].test_slots` (default 2; not in harness.toml, the code's default stands) test
   runs go at once on the Mac. A slot is a flock file in the workroot's test-slots dir (a crash frees it). A jailed worker's `pytest`
   is a wrapper first on the worker session's PATH (`work.run_cmd`, and `Jail.argv` for other jailed commands); the try's local fallback (`builder try`, kind tests) and the
   check's pytest rung hold a slot while they run on this Mac (a rung placed on a runner holds none). A run that finds every slot taken waits and says so on stderr, naming the holders

@@ -1001,7 +1001,7 @@ def _try(a) -> int:
     kind, args = (res.get("kind") or kind), (res.get("args") or args)
     if res.get("fell_back") == "local":
         print(f"FELL BACK: not run on GitHub ({res.get('why')}); running locally in {root}", flush=True)
-        with test_slots.hold(root, "try tests") if kind == "tests" else contextlib.nullcontext():  # #8262
+        with test_slots.hold(root, "try tests", test_slots.OWNER_WAIT_S) if kind == "tests" else contextlib.nullcontext():  # #8262
             return 0 if try_run.run_local(root, kind, args, sys.executable) == 0 else 1
     print(try_run.report(res, str(try_run.paths(state, lane)[1])))  # the reds themselves: a worker has no gh to open the run
     return 0 if res.get("ok") is True else 1 if res.get("ok") is False else 2

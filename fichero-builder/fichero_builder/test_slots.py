@@ -179,10 +179,10 @@ def hold_jail(j, what: str, wait_s: float | None = None) -> contextlib.AbstractC
     return slot(Path(j.workroot) / ".test-slots", j.test_slots, what, say, wait_s=wait_s)
 
 
-def hold(root: str | Path, what: str) -> contextlib.AbstractContextManager:
+def hold(root: str | Path, what: str, wait_s: float | None = None) -> contextlib.AbstractContextManager:
     """`hold_jail` for the harness at `root`."""
     from fichero_builder import jail
-    return hold_jail(jail.load(root), what)
+    return hold_jail(jail.load(root), what, wait_s)
 
 
 def held_local(j, name: str, fn: Callable[[], object]) -> object:
