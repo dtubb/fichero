@@ -117,6 +117,11 @@ extension LibraryManager {
     /// The heartbeat (AppState) and iOS capture-queue resume layer on in the
     /// callers, since those aren't library concerns.
     /// The ready transition's restore: none when the launch already restored (#8258).
+    func restoreSavedLibrariesAtLaunch() {
+        restoreSavedLibraries()
+        savedLibrariesRestoredAtLaunch = true
+    }
+
     func restoreSavedLibrariesUnlessDoneAtLaunch() {
         if !savedLibrariesRestoredAtLaunch { restoreSavedLibraries() }
     }

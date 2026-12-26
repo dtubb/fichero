@@ -3055,7 +3055,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (entity_inspector.router, "/api", ["entities"]),
     (kg_search.router, "/api", ["knowledge-graph"]),
     # kg.interact.comment (#4643): a human comment on a claim, entity, source or segment.
-    (_lazy("fichero_server.api.routes.kg.comments", "router", "/api/kg"), "/api", ["knowledge-graph"]),
+    (kg_comments.router, "/api", ["knowledge-graph"]),
     (entities.router, "/api", ["entities"]), (entity_taxonomy_routes.router, "/api", ["taxonomy"]),
     (export.router, "/api", ["export"]),
     (folders.router, "/api/folders", ["folders"]),
