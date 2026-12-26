@@ -203,7 +203,7 @@ def test_an_antigravity_review_runs_in_a_read_only_copy_without_git_not_in_the_r
     assert not Path((tmp_path / "agy-cwd").read_text().strip()).exists()  # the copy is gone after the run
 
 
-def test_the_read_only_copy_keeps_symlinks_as_links_and_is_removed_by_drop_copy(tmp_path, monkeypatch):
+def test_the_read_only_copy_is_made_fresh_each_call_keeps_symlinks_as_links_and_is_removed_by_drop_copy(tmp_path, monkeypatch):
     tree = tmp_path / "t"
     tree.mkdir()
     (tree / "a.py").write_text("x\n")
@@ -214,7 +214,10 @@ def test_the_read_only_copy_keeps_symlinks_as_links_and_is_removed_by_drop_copy(
     monkeypatch.setenv("TMPDIR", str(tmp_path))
     try:
         c1 = codex.read_only_copy(str(tree))
-        assert len(n) == 1 and n[0]["symlinks"] is True
+        c2 = codex.read_only_copy(str(tree))
+        assert c2 != c1 and len(n) == 2 and all(k["symlinks"] is True for k in n)  # no module cache: the caller owns each copy
+        codex.drop_copy(c2)
+        assert not os.path.exists(c2)
         assert os.path.islink(os.path.join(c1, "l")) and not os.access(os.path.join(c1, "a.py"), os.W_OK)
     finally:
         codex.drop_copy(c1)
@@ -334,3 +337,19 @@ def test_agy_review_reuses_the_callers_copy_and_leaves_it_in_place(tmp_path, mon
         assert made[2] != copy and not os.path.exists(made[2])  # with no caller copy, one is made and removed
     finally:
         codex.drop_copy(copy)
+
+
+def test_a_review_in_several_groups_makes_one_copy_for_all_of_them_and_removes_it(tmp_path):
+    review = rotation_world(tmp_path, agy_body=f"pwd -P >> {tmp_path}/agy-cwds\necho READY", rotation='["reviewer-agy"]')
+    t = tmp_path / "p" / "harness.toml"
+    t.write_text(t.read_text().replace("context = 200000", "context = 2500"))
+    r = tmp_path / "r"
+    for i in range(3):
+        (r / f"big{i}.txt").write_text(f"{i}" * 2000 + "\n")
+        subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "add", "."], check=True)
+        subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", f"big {i}"], check=True)
+    out = review()
+    assert out.returncode == 0, out.stdout + out.stderr
+    cwds = (tmp_path / "agy-cwds").read_text().split()
+    assert len(cwds) >= 2 and len(set(cwds)) == 1  # every group ran in the same copy
+    assert not Path(cwds[0]).exists()  # and drop_tree removed it
