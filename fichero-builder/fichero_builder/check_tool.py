@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing
+from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -1296,7 +1296,7 @@ def _remote_down(cfg: Config, why: str, remote: str = "") -> None:
     return None
 
 
-@machines_.pytest_row
+@machines_.dispatched
 def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cwd=None, remote: bool = False, log=None) -> dict:
     """run_command with a fresh scratch env, its HOME and base dirs removed afterwards (no litter per rung). `remote`: an
     engine pytest run, sent to the first reachable of [check].remote when one is set; a red whose tail names no test and no source
@@ -1307,12 +1307,12 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if cfg.machines:
         return _run_placed(name, argv, root, timeout_s, cfg, extra, cwd, log)
     # local.flow.one-router: a head rung asks the router first; base runs take the runners after the head run's (_runners_for_base)
-    pick = "" if BASE_RUN[0] else route(argv, cfg, name, busy=_owned(cfg), heavy_=True, otherwise="slot order")
+    pick = "" if BASE_RUN[0] else machines_.reserve(lambda busy: route(argv, cfg, name, busy=busy, heavy_=True, otherwise="slot order"), _owned(cfg))  # #8288: atomic with the pick
     if not BASE_RUN[0] and (head := HEAD_PICK.get(_KEY[0])) is not None and not head[0].is_set():
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
-    runners, res, used, tried, rows_, fit = order(), None, "", set(), runner_rows(), ("", "")  # rows read once per dispatch, never once per candidate runner
+    rows_ = runner_rows(); runners, res, used, tried, fit, refused = order(), None, "", set(), ("", ""), {x: w for x in _runners(cfg) if (w := refusal(cfg, x, rows_, time.time(), need_row=False))}  # noqa: E702  # refused: before any dispatch, over every candidate (#8288)  # rows read once per dispatch, never once per candidate runner
     while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None) or (runner_wait.revived([x for x in runners if x not in tried and _dead(x)], lambda x: _ssh(x.partition(":")[0], "true", 15, probe=True).returncode == 0, _DEAD, getattr(TRAIN_LIMIT, "at", None)) if getattr(TRAIN_LIMIT, "no_local", False) else None)) is not None:  # #8552: every runner dead in a train: probed again, waited for
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
@@ -1320,8 +1320,8 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
             break
     if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or all(_dead(x) for x in runners or [""]) or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused, not dead: #8552 probed those) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
-                "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(_runners(cfg), _DOWN, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False))), "stderr_tail": "", "runner": ",".join(tried) or used}
-    res = res or _local(name, argv, root, timeout_s, cfg, extra, cwd)
+                "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(_runners(cfg), _DOWN, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False))), "stderr_tail": "", "runner": ",".join(tried) or used, "placement": {"proposed": pick, "tried": sorted(tried), "refused": refused}}  # #8288
+    res = {**(res or _local(name, argv, root, timeout_s, cfg, extra, cwd)), "placement": {"proposed": pick, "tried": sorted(tried), "refused": refused}}  # pytest_row journals it (#8288)
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and runner_trouble(res) and _KEY[0] not in RED_STOOD:
@@ -1334,7 +1334,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
                 journal.append("runner-retry", rung=name, first=used or "here", retried=rem, ok=bool(again.get("ok")))
                 if not again.get("ok"):  # red on a second gate dir too: the runner was not the cause; this ladder retries no more
                     RED_STOOD.add(_KEY[0])  # 2026-11-27 18:34-18:38: six retries in four minutes, every one red again
-                return again if again.get("ok") else res
+                return {**again, "placement": res["placement"]} if again.get("ok") else res
     return res
 
 
@@ -1394,10 +1394,9 @@ def runner_trouble(res: dict) -> bool:
 
 
 def _local(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, log=None) -> dict:
-    prep = _materialize(root)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
-    env = _env(root, cfg, extra)
+    prep, env = _materialize(root), _env(root, cfg, extra)  # a rung's row says where its tree was made and what that cost (prep_s, prep_where)
     try:
-        return {**run_command(name, argv, cwd or root, timeout_s, env, log=log), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
+        return {**pytest_slots.held_local(_JAIL, name, lambda: run_command(name, argv, cwd or root, timeout_s, env, log=log)), **({"prep_s": prep, "prep_where": "pro"} if prep else {})}
     finally:
         for d in (env["HOME"], env.get(cfg.base_path_env or "")):
             if d:
@@ -1434,7 +1433,8 @@ XDIST_CODE = (  # runner-cores (owner 2026-12-03: the runners sat at 10% while w
     f"w = os.environ.pop({WORKERS_ENV!r}, '') or '0'; m = os.cpu_count() or 1\n"
     "n = m - int(w[7:]) if w.startswith('runner-') else min(int(w), m)\n"
     "import importlib.util\n"
-    "if n > 1 and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+    "if n > 1 and not globals().get('SMALL') and importlib.util.find_spec('xdist'): a[:0] = (['-p', 'xdist.plugin'] if os.environ.get('PYTEST_DISABLE_PLUGIN_AUTOLOAD') else []) + ['-n', str(n), '--dist', 'loadfile']\n")
+XDIST_MIN_FILES = 4  # #8262 xdist-small: a run naming fewer test files than this is one process (each xdist child is a full interpreter plus fixtures; a few files run no faster)
 # ponytail: `-p xdist.plugin` only with autoload off (a rung's env): with it on, xdist's entry point registers it a second time and pytest refuses
 
 
@@ -1475,7 +1475,7 @@ def pytest_argv(root, files: list[str], cfg: Config, package: str = "", per_file
             # (2026-12-01: 149 left on the M4 filled its internal disk; 230 on the M1 Air held 24 GB)
             "import glob, time; [shutil.rmtree(d, ignore_errors=True) for d in glob.glob(os.path.join(tempfile.gettempdir(), 'check-pyc-*')) if time.time() - os.path.getmtime(d) > 7200]\n"
             "sys.pycache_prefix = tempfile.mkdtemp(prefix='check-pyc-')\n"
-            f"a = {args!r}; c = {conf_at!r}\n"
+            f"a = {args!r}; c = {conf_at!r}; SMALL = {bool(files) and not pkg and len(files) < XDIST_MIN_FILES!r}\n"
             "if c > 0: a[c] = R(a[c])\n"
             + XDIST_CODE
             + (f"F = {{R(f): f for f in {list(files)!r}}}; O = {{}}\n"
@@ -4173,7 +4173,7 @@ def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict 
         journal.append("check", state="build-local-down", rung="swift-tests", detail=f"under {cfg.local_min_free_gb:g} GiB free on this Mac")
         return None
     argv = [str(tree.parent / "derived-local") if a == "derived" else a for a in cmd]
-    with build_lock(cfg):
+    with build_lock(cfg), pytest_slots.swift_launch(_JAIL):  # #8262, the loop's own jail never the head's harness.toml: heavy Python admission pauses while the test host launches and the run goes
         src = _stable_build_tree(root, cfg)
         r = _run("test", tuple(argv), src, timeout_s or cfg.build_timeout_s, cfg, log=journal.STATE / "build-logs" / f"test-{time.strftime('%Y%m%d-%H%M%S')}-local.log")
     return {"ok": r["ok"], "skipped": False, "results": [r]}

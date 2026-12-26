@@ -292,6 +292,45 @@ def eligible(cfg, names: tuple, rows: dict) -> tuple:
     return tuple(x for x in names if not ((r := rows.get(x)) is not None and check_tool.runner_unfit(r, cfg)))
 
 
+_RESERVED: dict = {}  # runner -> heavy dispatches in flight that picked it (#8288: no atomic reservation between the pick and the run)
+_RESERVE_LOCK = threading.Lock()
+_picks = threading.local()
+
+
+def reserve(choose: Callable, busy=()) -> str:
+    """local.flow.atomic-reserve (#8288): `choose(busy)` (the router) is called under one lock with `busy` plus every runner another
+    in-flight run already picked, and its pick is recorded before the lock is released, so simultaneous requests get distinct runners
+    while distinct ones are eligible. The reservation is dropped when the `reserved` run ends."""
+    with _RESERVE_LOCK:
+        pick = choose(set(busy) | set(_RESERVED))
+        if pick and (mine := getattr(_picks, "mine", None)) is not None:
+            _RESERVED[pick] = _RESERVED.get(pick, 0) + 1
+            mine.append(pick)
+    return pick
+
+
+def reserved(run: Callable) -> Callable:
+    """Decorates check_tool._run: the runners `reserve` picked during the call are released when it returns or raises."""
+    @functools.wraps(run)
+    def wrapped(*a, **k):
+        prev, _picks.mine = getattr(_picks, "mine", None), (mine := [])
+        try:
+            return run(*a, **k)
+        finally:
+            with _RESERVE_LOCK:
+                for r in mine:
+                    _RESERVED[r] -= 1
+                    if not _RESERVED[r]:
+                        del _RESERVED[r]
+            _picks.mine = prev
+    return wrapped
+
+
+def dispatched(run: Callable) -> Callable:
+    """check_tool._run's decorators: the reservation spans the run, and the run's `pytest-run` row is written inside it."""
+    return reserved(pytest_row(run))
+
+
 def pytest_row(run: Callable) -> Callable:
     """Decorates check_tool._run: an engine pytest run (`remote`) writes one `check` row `pytest-run` with host, gate dir, backend
     (`ssh`, `local`, or `none` when nothing ran it) and outcome (#8091: a remote run left no row naming where it ran)."""
@@ -307,7 +346,8 @@ def pytest_row(run: Callable) -> Callable:
             runner = res.get("runner") or "" if ssh else ""
             journal.append("check", state="pytest-run", rung=bound.arguments["name"], host=runner.partition(":")[0] if ssh else ("" if none else "here"),
                            gate=runner.partition(":")[2], backend="ssh" if ssh else ("none" if none else "local"), ok=bool(res.get("ok")),
-                           exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")))
+                           exit_code=res.get("exit_code"), not_run=bool(res.get("not_run")), lock_wait_s=res.get("lock_wait_s") or 0,
+                           **{k: (res.get("placement") or {}).get(k) for k in ("proposed", "tried", "refused")})  # #8288: where the router proposed it, the runners tried and the ones refused
         return res
     return wrapped
 
