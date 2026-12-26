@@ -2837,6 +2837,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     documents,
     folders,
     format_import as document_format_import,
+    language_script as document_language_script,
     georeference as document_georeference,
     inspector as document_inspector,
     renditions,
@@ -3041,6 +3042,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (document_transfer.router, "/api/documents", ["documents"]),
     # #5657: the paired machines a copy to another machine goes to (its routes are in `document_transfer.router`).
     (document_transfer.machines_router, "/api", ["machines"]),
+    (document_language_script.router, "/api/documents", ["documents"]),
     (documents.router, "/api/documents", ["documents"]),
     # Mandate 1 (2026-08-24): the ONE outline endpoint — ancestors + node +
     # level-aware children + attachment summary in one response.

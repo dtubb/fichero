@@ -25,6 +25,7 @@ from fichero_cli import run_failure, FicheroClient, FicheroError, client as clie
 from fichero_cli.client import CloudRefusedError
 from fichero_cli.commands.evaluation import evaluation_app
 from fichero_cli.commands.import_project import import_project_command
+from fichero_cli.commands.language_script import docs_set_language_script
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
 from fichero_cli.recipe_start import wrap_recipe_commands
@@ -3452,31 +3453,7 @@ def docs_update(
     _invoke(ctx, op)
 
 
-@docs_app.command("set-language-script")
-def docs_set_language_script(
-    ctx: typer.Context,
-    language: Optional[str] = typer.Option(None, "--language", help="BCP 47 tag (e.g. it) or language name."),
-    script: Optional[str] = typer.Option(None, "--script", help="ISO 15924 code (e.g. Latn) or script name."),
-    ids: Optional[str] = typer.Option(None, "--ids", help="Comma-separated document ids."),
-    folder: Optional[str] = typer.Option(None, "--folder", help="Every document inside this folder, at any depth."),
-    name_prefix: Optional[str] = typer.Option(None, "--name-prefix", help="Every document whose name starts with this."),
-) -> None:
-    """Set a document's language and/or script, one document, a list, a folder or a name prefix (#8460)."""
-    if language is None and script is None:
-        typer.secho("Nothing to set: pass --language, --script or both.", err=True)
-        raise typer.Exit(code=1)
-    body: dict[str, Any] = {}
-    if ids:
-        body["document_ids"] = [part.strip() for part in ids.split(",") if part.strip()]
-    if folder:
-        body["folder_id"] = folder
-    if name_prefix:
-        body["name_prefix"] = name_prefix
-    if language is not None:
-        body["language"] = language
-    if script is not None:
-        body["script"] = script
-    _invoke(ctx, lambda c: c.request("PATCH", "/api/documents/language-script", json=body))
+docs_app.command("set-language-script")(docs_set_language_script)
 
 
 @docs_app.command("import")

@@ -3,6 +3,7 @@
 #if os(macOS)
 enum ActionVerbRows2 {
     static let rows: [String: String] = [
+        "entity batch curation": "entity.batch_curation",
         "entity bulk upsert": "entity.bulk_upsert",
         "entity create": "entity.create",
         "entity delete": "entity.delete",
@@ -151,8 +152,7 @@ enum ActionVerbRows2 {
         "pass choose working": "pass.choose_working",
         "pass clear working": "pass.clear_working",
         "pattern add claim": "pattern.add_claim",
-        "pattern create": "pattern.create",
-        "pattern update": "pattern.update"
+        "pattern create": "pattern.create"
     ]
 }
 #endif

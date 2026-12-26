@@ -24,6 +24,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/actions/action_classes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/answered_rows.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/audit_chain.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/chat_tools.py
+$(SRCROOT)/../fichero-server/src/fichero_server/actions/document_language_script.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/highlight_reanchor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/mcp_chat.py
 $(SRCROOT)/../fichero-server/src/fichero_server/actions/names_training.py
@@ -87,6 +88,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/format_impor
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/georeference.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/hands.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/inspector.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/language_script.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/letterforms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/notes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/organize.py
