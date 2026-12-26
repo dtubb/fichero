@@ -32,6 +32,13 @@ public struct TeachViewFacts: Equatable {
         public let from: String
         public let replacement: String
         public let madeBy: String
+
+        public init(date: String, from: String, replacement: String, madeBy: String) {
+            self.date = date
+            self.from = from
+            self.replacement = replacement
+            self.madeBy = madeBy
+        }
     }
 
     public let stepName: String
