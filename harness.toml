@@ -753,7 +753,7 @@ needs-design = "needs-spec"
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
   "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py"] }
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
-  "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py",
+  "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py fichero-server/tests/perf/test_readers_corpus_measure_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }
 # w3's budget covers the 501,000-row vector index test (#6793): its own ceiling is 600 s for the background build alone
 w3 = { side = "engine", corpus = "perf-trial-samples", budget_s = 1200, outputs = ["library", "log"], driver = [
