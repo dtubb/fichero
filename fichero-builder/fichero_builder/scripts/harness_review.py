@@ -216,10 +216,20 @@ def prompt_for(i: int, gbase: str, gtip: str) -> str:
             "Every commit message ends with exactly one trailer, `Written-By: <MODEL> using <HARNESS> using Fichero Builder` (checklist item 10); a Co-Authored-By or Directed-By line is NOT READY. Apply every checklist item. Finish with exactly one last line: READY, or NOT READY: <reason>. If the diff adds or changes a conftest.py or adds a top-level module named like a stdlib or installed module, read it and name it: READY: allow-shadow <path>, <path>.")
 
 
+agy_copies: list[str] = []  # the one read-only copy of the tree the Antigravity reviewer reads, made on its first group
+
+
+def agy_copy() -> str:
+    if not agy_copies:
+        agy_copies.append(codex.read_only_copy(tree))
+    return agy_copies[0]
+
+
 def drop_tree():
     subprocess.run([land_tool.GIT, "-C", a.repo, "worktree", "remove", "--force", tree], capture_output=True)
     shutil.rmtree(tree, ignore_errors=True)
-    codex.drop_copies()
+    while agy_copies:
+        codex.drop_copy(agy_copies.pop())
 
 
 if a.dry:
@@ -230,7 +240,7 @@ if a.dry:
 def run_one(who: tuple[str, str], prompt: str, cwd: str) -> subprocess.CompletedProcess:
     """One reviewer's pass over one group: Codex read-only in the checkout, or the restricted Claude in the empty cwd."""
     if who[0] == "antigravity":
-        return codex.agy_review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned))
+        return codex.agy_review(who[1], tree, prompt, f"review-{a.head[:9]}", cfg=cli_worker.config(a.pinned), copy_of=agy_copy)
     if who[0] == codex.PROVIDER:
         try:
             codex.require_login()
