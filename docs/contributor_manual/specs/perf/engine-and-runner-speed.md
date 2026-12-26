@@ -431,9 +431,8 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   and ranked pages per page to the driver (the engine CLI has no command for it: every real run is REFUSED, never red), and the
   bench is started by `POST /api/evaluation/bench`, the generated CLI command and the MCP tool.
 - `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
-  perf on the check runner: it makes the corpus in a clean clone, runs the driver 4 times (1 cold, 3 warm; a failed trial fails
-  the run), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
-  (busy: no alert), `bench-refused` (not four trials, or no readings source) or `bench-red`; only a trial that is red against
+  perf on the check runner: it makes the corpus in a clean clone, runs the driver once (it discards a cold run, runs 3 warm ones and judges and records each figure's median), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
+  (busy: no alert), `bench-refused` (not exactly one result line, or no readings source) or `bench-red`; only a result that is red against
   the baseline sends one alert. Not built: the `[nightly]` table is off in harness.toml (a pinned file), and the one-line
   `builder measure --machine m4` profile for the Air. Test: `fichero-builder/tests/test_nightly_bench.py`.
 - `testbench.app.results-are-visible` — **[GAP]** (#8272, #8293) every bench row is written to the step-outcome ledger; the

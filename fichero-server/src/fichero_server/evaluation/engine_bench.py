@@ -3,13 +3,14 @@
   python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE.json --history FILE.jsonl
 
 Prints one PERF-RESULT line last ({ok, reds, void, rows, ...}) and appends one record to the history file. Counted figures and quality
-are judged on any machine; timed figures (seconds_per_page, p95_s, peak_rss_mb) only on an idle, nominal Mac, else the run is VOID."""
+are judged on any machine; timed figures (seconds_per_page, p95_s, peak_rss_mb) only on an idle Mac that is not fair or worse thermally, else the run is VOID."""
 from __future__ import annotations
 
 import argparse
 import importlib.util
 import json
 import os
+import statistics
 import subprocess
 import sys
 from collections import Counter
@@ -18,6 +19,7 @@ from typing import Any, Callable
 
 from fichero_server.workflows.transcription_accuracy import character_error_rate
 
+# needs REPO/scripts/perf_trial.py at run time: it runs from a checkout, never from the app bundle
 REPO = Path(__file__).resolve().parents[4]
 HISTORY_KEEP = 1000  # the history file keeps its newest records
 
@@ -101,7 +103,7 @@ def _thermal() -> str | None:
     return None if level is None else ("nominal", "fair", "serious", "critical")[level]
 
 
-TIMED = ("seconds_per_page", "p95_s", "peak_rss_mb")  # judged only on an idle, nominal Mac
+TIMED = ("seconds_per_page", "p95_s", "peak_rss_mb")  # judged only on an idle Mac that is not fair or worse thermally
 
 
 def figures(row: dict) -> dict[str, float]:
@@ -129,6 +131,16 @@ def judge(rows: list[dict], baseline: dict, model: str, thermal: str | None, idl
     return out
 
 
+def median_row(runs: list[dict]) -> dict:
+    """One row whose every number is the median of the warm runs' (a figure that is None in any run stays None)."""
+    row = {}
+    for k, v in runs[0].items():
+        values = [r[k] for r in runs]
+        numeric = isinstance(v, (int, float)) and k != "workload"
+        row[k] = (None if None in values else statistics.median(values)) if numeric or v is None else v
+    return row
+
+
 def _trim(path: Path) -> None:
     lines = path.read_text(encoding="utf-8").splitlines()
     if len(lines) > HISTORY_KEEP:
@@ -141,6 +153,7 @@ def main(argv: list[str] | None = None, engine: Any = None, out: Callable[[str],
     ap.add_argument("--baseline", type=Path, required=True)
     ap.add_argument("--workloads", default=",".join(WORKLOADS))
     ap.add_argument("--history", type=Path, default=Path("bench-history.jsonl"))
+    ap.add_argument("--warm", type=int, default=3, help="warm runs after the cold one, which is discarded; each figure is their median")
     args = ap.parse_args(argv)
     manifest = json.loads((args.corpus / "manifest.json").read_text())
     numbers = list(range(1, manifest["pages"] + 1))
@@ -151,7 +164,8 @@ def main(argv: list[str] | None = None, engine: Any = None, out: Callable[[str],
         if name not in WORKLOADS:
             raise SystemExit(f"unknown workload {name}")
         try:
-            rows.append(row_for(name, len(numbers), engine.run(name, numbers), truths))
+            engine.run(name, numbers)  # the cold run: discarded, never judged and never recorded (perf_trial's method)
+            rows.append(median_row([row_for(name, len(numbers), engine.run(name, numbers), truths) for _ in range(args.warm)]))
         except NotImplementedError as e:  # nothing measured: a refused result, never a pass and never a regression
             out("PERF-RESULT " + json.dumps({"ok": False, "reds": [f"REFUSED: {e}"], "void": "", "rows": rows}, sort_keys=True))
             return 0
