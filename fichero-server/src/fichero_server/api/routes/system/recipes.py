@@ -32,7 +32,7 @@ from fichero_server.api.routes.document.format_import import ErrorDetail as _Err
 from fichero_server.db import Database
 from fichero_server.db.embeddings import search_embedder
 
-from fichero_server.recipes import places, start_repeat
+from fichero_server.recipes import candidate_evidence, places, start_repeat
 from fichero_server.recipes.cloud_cap import (
     cap_refusals,
     catalogue_runs,
@@ -1412,7 +1412,7 @@ def _mlx_model_of(card: Any) -> Any:
                            download_size_bytes=int(card.size_gb * GIB), kv_bytes_per_token=None)
 
 
-class ModelCandidate(BaseModel):
+class ModelCandidate(candidate_evidence.EvidenceFields):
     """One reader candidate as a card: where it came from, why it is offered, what it states, and what
     the rules make of it for the project's scripts, languages and material."""
 
@@ -1790,9 +1790,9 @@ async def model_candidates(
     cards = step_candidates(cards, job, frozenset({chosen_id} if chosen_id else ()))
     if chosen_id and chosen_id not in {c.id for c in cards}:
         from fichero_server.recipes.discovery import known_cards
-
         # Only a model that does the step's job: a cloud model added by hand is not a line finder (#5838).
         cards += [c for c in known_cards(None, include_not_built=True) if c.id == chosen_id and job in c.jobs][:1]
+    cards = candidate_evidence.apply(cards, a, library_path, material)  # each card's band, then a measurement outranking it (#4948, #2116)
     # Filtered to the project (owner 2026-10-23): a model refused for the script or the language is not listed at all, so
     # a Chinese reader shows only for Chinese. One for another material stays, ranked last: the finder asks with one
     # material where a project may have several. The step's own model stays, said as refused.
@@ -1870,7 +1870,7 @@ async def model_candidates(
         languages=sorted(c.languages) if c.languages is not None else None, licence=c.licence,
         open_licence=c.open_licence, size_gb=c.size_gb or None,
         memory_gb=None if not c.memory_gb and c.source == "hugging-face" else c.memory_gb,
-        size=size_words(c.size_gb), cer_published=c.cer_published,
+        size=size_words(c.size_gb), cer_published=c.cer_published, **candidate_evidence.fields(c, library_path, a, material),
         cer_measured_here=c.cer_measured_here, measured=measured(c), in_recipe_rules=not c.offered_only and not offered_to_compare(c, material),
         rule_rank=rank.get(c.id), refused=refused(c), needs_permission=needs_permission(c, a),
         installed=candidate_installed(c), download=downloads[c.id],

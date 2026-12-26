@@ -1,0 +1,3 @@
+# Named private-use sets a project may allow: id;first code point;last code point;what it is (hex, inclusive).
+# The set is data: add a line for another font initiative or script project; nothing in the code names one.
+mufi;E000;F8FF;Medieval Unicode Font Initiative (MUFI), medieval Latin

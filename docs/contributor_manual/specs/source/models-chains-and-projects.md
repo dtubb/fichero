@@ -4105,6 +4105,45 @@ Setup
 - `source.recipe.loove-tokenizer-only` — **[GAP]** (#4948) LOOVE tokenizer coverage filters and
   ranks only language and vision-language models; Kraken and Tesseract are judged on their
   character-set coverage; a measurement on the project's pages outranks both.
+  *Built 2026-12-24 (audit): produce, cache and serve run end to end through `GET /api/model-comparison/language-fit`
+  (published coverage fetched once, written as JSON in the coverage directory, served from the file
+  after; a miss is `unknown`, never a guess), pinned by
+  `fichero-server/tests/unit/api/test_language_fit_route_end_to_end.py`. The route was `async def` around a
+  blocking 30 s fetch and stalled the event loop; it is now a plain `def` with an 8 s fetch timeout. The app's
+  `LooveCoverageService` calls that route once per language. Gaps: `GET /api/recipes/languages` serves names and
+  codes only, no coverage; model cards carry no coverage band and the candidate list does not filter or rank
+  by it; Kraken and Tesseract are not judged on their character set; no measurement outranks the band
+  (steps 2 and 3).*
+- `source.try.test-on-your-material` — **[GAP]** (#2116, #8572) a person tests the best candidates on their own pages:
+  a job takes a few pages (from a folder or a corpus) and the top N candidates by coverage band, reads the pages with
+  each (open-weight models on Hugging Face Jobs, frontier models on OpenRouter, never Fable, Opus or Argon there), scores
+  with two readers per page and a third reviewing only the lines where they disagree, against a corrected reading when
+  one exists (by CER), records cost per page and seconds, and keeps the result as a measurement on each model's card for
+  the project's language and script, which outranks the band (`source.recipe.loove-tokenizer-only`). The script-sanity
+  flags (`designer.check.script-sanity`) count against a model as a penalty with its reason. A hard spend cap per run:
+  a run whose estimated cost passes its cap, a run without a cap, and a paid model with no listed price (unless the
+  person accepted it: `cloud.accept_unpriced`, which also covers a Hugging Face model) are refused before any paid call.
+  A rate limit backs off, then falls back to the next candidate, the reason recorded (#8572). Open-weight vision models
+  are in the OpenRouter candidate list and one can be added by its address, with cheap defaults, not Pro (#8572).
+  *Built 2026-12-24: the choice of candidates and the refusal before any call, `recipes/material_test.py`
+  (`pick_candidates`, `plan_run`), pinned by `fichero-server/tests/unit/recipes/test_material_test_plan.py`; the scoring
+  (`run_test`, `make_reference`): CER against a corrected reading, else against two readers with a third reviewing only
+  their disagreements, cost and seconds per page, the script-sanity penalty added with its reason, the reading kept as
+  read, pinned by `test_material_test_scoring.py`; the stored measurement (`recipes/material_measurements.py`: one row per
+  model, languages, scripts and material in `recipe/measurements.yaml`, a newer run replacing the older, overlaid on the card
+  as `cer_measured_here` so it ranks before the coverage band, and served by `GET /api/recipes/candidates` as `measurement`
+  with score, CER, penalty and its reason, cost and seconds per page), pinned by `test_material_measurements.py`. A rate limit (`RateLimited`) backs off
+  (doubling pauses, a set number of retries) and then falls back: the model is skipped with its reason in `Outcome.skipped`
+  and the next spare that may be sent (never Fable, Opus or Argon; priced or accepted) reads in its place, marked
+  `fallback_for` with a note; a model whose reads would pass the run's cap is stopped the same way
+  (`test_material_test_scoring.py`). Open-weight vision models are in
+  the OpenRouter candidate list (`recipes/open_weight_catalog.py`: from the price list, one cheapest-per-page default per
+  open-weight prefix in `recipes/seed/open-weight-orgs.txt`, never one whose id holds a word of
+  `seed/not-a-default-words.txt` such as Pro, offered by `discovery.remote_reader_cards`), and a card the finder only
+  offers is still a candidate to test (`test_open_weight_catalog_8572.py`, `test_material_test_plan.py`). A Hugging Face
+  hosted model is refused unpriced and accepted by its card id in `plan_run(accept_unpriced=)`, the same as any paid model.
+  Left: adding an OpenRouter model by its address (a `provider:model` address is still refused with "add it on the
+  provider's page"), the readers themselves (HF Jobs, OpenRouter), and the route and job that run it.
 - `source.recipe.no-llm-correction-in-unknown-language` — **[OK]** (#4950) a correction or
   normalising step by a language model is included only when the model's card lists the project's
   language; otherwise it is left out and the recipe says why. *Built: `assemble._refusal` refuses a

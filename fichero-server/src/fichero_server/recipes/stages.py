@@ -84,7 +84,7 @@ STAGES: tuple[Stage, ...] = (
           "A speck, a dark edge of the scanner bed and a stain are left out, each with its reason; the lines of writing are kept.",
           # The step's on/off (`assemble.LEAVE_OUT_QUESTION`): in a plan that finds and reads lines unless answered no.
           (Question("leave_out", "Leave out what is not writing before reading?", "yes-no", default=True, plan_job="leave-out"),)),
-    Stage("read", "Read", ("read-a-line", "read-a-page", "correct", "tie-text-to-lines", "find-where-readers-disagree"),
+    Stage("read", "Read", ("read-a-line", "read-a-page", "correct", "tie-text-to-lines", "find-where-readers-disagree", "check-the-script"),
           "Reads the writing line by line, and can correct it with a second model.",
           "“enel tþo q́ el escriuio, yental caso” read from its first line, ready to correct.",
           # Lines are read one by one; "or the page at once?" was dropped (ruled 2026-10-18, #5788).
