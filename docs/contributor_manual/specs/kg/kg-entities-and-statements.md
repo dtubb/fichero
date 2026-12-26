@@ -137,6 +137,7 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   events; a date is returned as a value with the stretch it came from, never as a name; money
   and offices as typed values are the later work #5546 names. Built: the five sections, the
   date gate; not built: institution as a stated subtype, money.
+- `kg.names.are-names-not-sentences-or-bare-abbreviations` — **[PARTIAL]** (#8585) a name the names step returns is a name: a sentence (more than eight words, or a clause that ends like one) and a bare abbreviation with no expansion ("Sr.", "D.", "Dn") are not stored as entities; each is kept in the run's summary (`flagged_names`) with its reason. The names prompt reads a list or a ledger entry by entry (one entry per line, a name then an amount) as well as prose. *Built:* `svo_quality.entity_name_rejection`, called by `extract_entities_only` before a name is written; the ledger note in the names prompt (`LEDGER_NAMES_NOTE`). *Not built:* proposing an expansion for an abbreviation from the page, and showing flagged names in the review queue. *Test:* `fichero-server/tests/unit/workflows/test_kg_entity_quality_8585.py`.
 - `kg.names.tagger-is-a-seed` — **[GAP]** (#5536, #5545; owner ruling 2026-10-29) the bundled
   Spanish tagger is assessed on the project's check set before it is offered as a names source;
   on the test box it is not good enough (the review, section 4.1: offices as people, given names as
