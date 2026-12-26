@@ -43,6 +43,9 @@ PROFILE_STEP = 4
 GUTTER_MAX_BRIGHTNESS = 180
 GUTTER_NEIGHBOUR_GAP = 15
 NEIGHBOUR_NEAR, NEIGHBOUR_FAR = 60, 140
+#: The neighbour window above is for an image this wide (px); a narrower scan scales it down, and the window always starts past
+#: the dip's own edge, so a small or a wide gutter is not compared with itself.
+NEIGHBOUR_REFERENCE_WIDTH = 3000
 
 
 @dataclass(frozen=True)
@@ -93,7 +96,11 @@ def find_gutter(profile: np.ndarray, step: int = PROFILE_STEP,
     i = int(np.argmin(window))
     median = float(np.median(window))
     depth = (median - float(window[i])) / median if median > 0 else 0.0
-    here, lo_n, hi_n = lo + i, NEIGHBOUR_NEAR // step, NEIGHBOUR_FAR // step
+    here = lo + i
+    scale = min(1.0, n * step / NEIGHBOUR_REFERENCE_WIDTH)
+    half = int(np.count_nonzero(smooth[max(0, here - n // 4):here + n // 4] < (median + float(window[i])) / 2)) // 2
+    lo_n = max(int(NEIGHBOUR_NEAR * scale) // step, half + 1)
+    hi_n = lo_n + max(int((NEIGHBOUR_FAR - NEIGHBOUR_NEAR) * scale) // step, 3)
     beside = np.concatenate([smooth[max(0, here - hi_n):max(0, here - lo_n)], smooth[here + lo_n:here + hi_n]])
     if float(window[i]) >= GUTTER_MAX_BRIGHTNESS or (beside.size and float(beside.mean()) - float(window[i]) < GUTTER_NEIGHBOUR_GAP):
         depth = 0.0  # too pale, or no darker than the paper beside it: a shadow or a page edge, not a gutter
@@ -138,10 +145,21 @@ def split_plan_for_image(gray: np.ndarray, outline: Outline, *, direction: str =
                       min_confidence=min_confidence)
 
 
+def exif_orientation(path: str) -> int:
+    """The EXIF orientation of an image file (1 upright .. 8), 1 where it has none."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as opened:
+            return int(opened.getexif().get(0x0112, 1) or 1)
+    except OSError:
+        return 1
+
+
 def detect_document_outline(path: str) -> Outline | None:
     """Apple Vision's document outline for an image file, or None where Vision is unavailable or
-    finds nothing it is sure of. Coordinates are in the file's own pixel frame (EXIF not applied),
-    the frame `region_in_parent` is measured against."""
+    finds nothing it is sure of. Coordinates are in the picture as it is held upright (the EXIF orientation applied: a spread
+    shot turned on its side is still wider than tall), the frame `split_pages` cuts in."""
     try:
         quartz_warm.warm()
         import Vision  # type: ignore[import-not-found]
@@ -159,8 +177,11 @@ def detect_document_outline(path: str) -> Outline | None:
     if image is None:
         return None
     width, height = CGImageGetWidth(image), CGImageGetHeight(image)
+    turn = exif_orientation(path)  # the EXIF values are Vision's CGImagePropertyOrientation values
+    if turn in (5, 6, 7, 8):
+        width, height = height, width
     request = Vision.VNDetectDocumentSegmentationRequest.alloc().init()
-    handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, None)
+    handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_orientation_options_(image, turn, None)
     ok, _error = handler.performRequests_error_([request], None)
     results = list(request.results() or []) if ok else []
     if not results:

@@ -1222,8 +1222,12 @@ def assemble(a: Answers, cards: list[Card], offered: list[Card] | tuple[Card, ..
         jobs -= READING_THE_PICTURE
     if a.loose_pages and jobs & READING_JOBS:
         jobs.add(FIND_DOCUMENTS)
+    from fichero_server.recipes import prepare_operations
+
     if a.photographs and jobs & (READING_JOBS | {"find-lines"}):
         jobs |= {"split-pages", PREPARE}
+    elif prepare_operations.on(a.job_answers)[prepare_operations.SPLIT] and jobs & (READING_JOBS | {"find-lines"}):
+        jobs.add("split-pages")  # the Set Up answer (two pages in one picture) schedules the split, not only "photographs"
     if a.faded_pages and jobs & (READING_JOBS | {"find-lines"}):
         jobs.add(PREPARE)
     if "find-lines" in jobs and jobs & READING_JOBS:

@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 
 from fichero_server.db import db_manager
-from fichero_server.models import Document, ImageEditChain, Rendition
+from fichero_server.models import Document, FileType, ImageEditChain, Rendition
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
 from fichero_server.split_carry import carry_readings_over
 from fichero_server.workflows.types import State
@@ -451,7 +451,8 @@ def persist_workflow_child_regions(
             child = Document(
                 parent_id=parent.id,
                 doc_type=DocType.chunk,
-                file_type=parent.file_type,
+                # A page rendered from a PDF is cut as a picture: its pages are images, not PDFs.
+                file_type=FileType.image if parent.doc_type == DocType.page else parent.file_type,
                 name=f"{parent.name} {name} {index}",
                 path=stored_path_in_package(stored, package_path),
                 sequence=index,

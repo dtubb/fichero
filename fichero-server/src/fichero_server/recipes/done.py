@@ -101,9 +101,11 @@ def pages_for(db: Any, card: dict[str, Any], documents: list[str] | None, within
 
     if card.get("job") == "split-pages":
         if documents is None:
-            docs = [d for d in _documents(db, within, memo) if not d.deleted_at
-                    and getattr(d.doc_type, "value", d.doc_type) == "file"
-                    and getattr(d.file_type, "value", d.file_type) == "image"]
+            every = _documents(db, within, memo)
+            pdfs = {d.id for d in every if getattr(d.file_type, "value", d.file_type) == "pdf"}
+            docs = [d for d in every if not d.deleted_at and (
+                (getattr(d.doc_type, "value", d.doc_type) == "file" and getattr(d.file_type, "value", d.file_type) == "image")
+                or (getattr(d.doc_type, "value", d.doc_type) == "page" and d.parent_id in pdfs))]  # a PDF page is cut as its picture
             return sorted(d.id for d in docs)
         return list(documents)
     if documents is None:
