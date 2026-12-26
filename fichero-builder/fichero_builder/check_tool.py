@@ -1312,7 +1312,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
         head[1] = pick  # red-on-base's base runs put this runner last (_runners_for_base)
         head[0].set()
     order = lambda fit=machines_.eligible(cfg, _runners(cfg), _runner_rows()): tuple(x for x in (_runners_for_base(cfg) if BASE_RUN[0] else (*((pick,) if pick else ()), *(x for x in _runners_for_slot(cfg) if x != pick))) if x in fit)  # noqa: E731  # #8091: rows read once; never a runner the router refused
-    runners, res, used, tried, rows_, fit = order(), None, "", set(), runner_rows(), ("", "")  # rows read once per dispatch, never once per candidate runner
+    runners, res, used, tried, rows_, fit, refused = order(), None, "", set(), (rows_ := runner_rows()), ("", ""), {x: w for x in _runners(cfg) if (w := refusal(cfg, x, rows_, time.time(), need_row=False))}  # refused: before any dispatch, over every candidate (#8288)  # rows read once per dispatch, never once per candidate runner
     while (rem := next((x for x in order() if x not in tried and not refusal(cfg, x, rows_, time.time(), need_row=False)), None) or (runner_wait.revived([x for x in runners if x not in tried and _dead(x)], lambda x: _ssh(x.partition(":")[0], "true", 15, probe=True).returncode == 0, _DEAD, getattr(TRAIN_LIMIT, "at", None)) if getattr(TRAIN_LIMIT, "no_local", False) else None)) is not None:  # #8552: every runner dead in a train: probed again, waited for
         tried.add(rem)  # moves its slot to the next free gate dir
         if (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, rem)) is not None:
@@ -1321,7 +1321,7 @@ def _run(name, argv, root, timeout_s, cfg: Config, extra: dict | None = None, cw
     if res is None and getattr(TRAIN_LIMIT, "no_local", False) and (tried or BASE_RUN[0] or all(_dead(x) for x in runners or [""]) or not (fit := machines_.wait_fit(cfg, _runners(cfg)))[0] or (res := _remote_run(name, argv, root, timeout_s, cfg, extra, cwd, (used := fit[0]))) is None):  # [train].infra_is_not_red: no runner answered, and this Mac never takes the run; #8487: a head run none was tried for (every one refused, not dead: #8552 probed those) waits for a fit one first
         return {"name": name, "argv": list(argv), "exit_code": None, "ok": False, "timed_out": False, "seconds": 0, "not_run": True, "infra": True,
                 "stdout_tail": "NOT RUN: no check runner answered: " + (fit[1] or runner_wait.why(_runners(cfg), _DOWN, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False))), "stderr_tail": "", "runner": ",".join(tried) or used}
-    res = placement.record(name, pick, used, tried, runners, lambda x: refusal(cfg, x, rows_, time.time(), need_row=False), res or _local(name, argv, root, timeout_s, cfg, extra, cwd))  # #8288
+    res = placement.record(name, pick, used, tried, refused, res or _local(name, argv, root, timeout_s, cfg, extra, cwd))  # #8288
     # its red names no test and no source error (#6589: runner trouble; #8354: not merely a fallback runner); a base run's red is the
     # expected result (the new test must fail on the old code) and is never re-run elsewhere (#6872)
     if runners and not BASE_RUN[0] and not res.get("ok") and runner_trouble(res) and _KEY[0] not in RED_STOOD:
