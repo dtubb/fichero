@@ -25,13 +25,15 @@ extension KnowledgeGraphInspectorSection {
             .disabled(isMutatingClaims)
 
             Menu("Clear graph") {
+                Toggle("Also my edits", isOn: $clearAlsoEdits)
+                Divider()
                 if documentScope == .folder {
                     Button("This folder and its subfolders") {
-                        Task { await requestClearGraph(folderId: documentId) }
+                        Task { await requestClearGraph(folderId: documentId, includeEdits: clearAlsoEdits) }
                     }
                 }
                 Button("The whole library") {
-                    Task { await requestClearGraph(folderId: nil) }
+                    Task { await requestClearGraph(folderId: nil, includeEdits: clearAlsoEdits) }
                 }
             }
             .menuStyle(.borderlessButton)

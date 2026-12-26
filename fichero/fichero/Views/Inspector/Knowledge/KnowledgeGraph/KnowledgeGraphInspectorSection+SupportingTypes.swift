@@ -62,6 +62,7 @@ enum InspectorClaimDocumentScope {
 struct PendingGraphClear: Identifiable {
     let id = UUID()
     let folderId: String?
+    let includeEdits: Bool
     let title: String
     let message: String
 }
