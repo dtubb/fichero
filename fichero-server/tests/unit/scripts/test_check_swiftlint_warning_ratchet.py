@@ -331,6 +331,23 @@ class TestSince:
         git("commit", "-m", "excluded only")
         assert module.main(["--since", "main"]) == 0
 
+    def test_a_warning_the_item_adds_in_the_core_package_fails_it(self, tmp_path, monkeypatch, capsys):
+        """#8260: the package's Sources are in the one config's `included`, so a warning added there counts."""
+        module = self._module_or_skip()
+        repo, git = _since_repo(tmp_path, module, monkeypatch)
+        root = repo / ".swiftlint.yml"
+        root.write_text(root.read_text(encoding="utf-8").replace(
+            "  - fichero/fichero\n", "  - fichero/fichero\n  - fichero/fichero-core/Sources\n", 1), encoding="utf-8")
+        git("commit", "-am", "the config includes the package")
+        git("checkout", "-b", "core-item")
+        core = repo / "fichero" / "fichero-core" / "Sources" / "FicheroCore"
+        core.mkdir(parents=True)
+        (core / "C.swift").write_text(f"let longNameCore = {'3' * 40}\n", encoding="utf-8")
+        git("add", ".")
+        git("commit", "-m", "adds one in the package")
+        assert module.main(["--since", "item"]) == 1
+        assert "line_length" in capsys.readouterr().out
+
     def test_a_timeout_is_blind_not_a_fired_ratchet(self, tmp_path, monkeypatch):
         module = self._module_or_skip()
         repo, git = _since_repo(tmp_path, module, monkeypatch)
