@@ -572,8 +572,8 @@ Spec-change: owner 2026-11-20.
 - `local.network-outage-is-infra` [PARTIAL] (#6589) — a network outage during a fetch, a rebase, a check or a GitHub call
   is infra: the step waits and the call is tried again until the network is back, with one row. It is never a conflict,
   a red or an alert for a person. Built: the rebase tries once more after 20 seconds on a network error, then says "the network is down"
-  (`fichero-builder/fichero_builder/work.py`); the next tries return at once, the pause doubling from 60 s to 600 s, so no tick
-  sleeps; the queue puts the step back to queued, with one alert per outage (`fichero-builder/fichero_builder/net_outage.py`), never a conflict or a block (#8634; tests
+  (`fichero-builder/fichero_builder/work.py`); the queue tick's next tries (`raises=True`) return at once, the pause doubling from 60 s to 600 s, so no tick
+  sleeps; a check chain's own rebase is never answered from the pause and really tries the network (`test_work_verb.py`, the chain case of the same test); the queue puts the step back to queued, with one alert per outage (`fichero-builder/fichero_builder/net_outage.py`), never a conflict or a block (#8634; tests
   `fichero-builder/tests/test_work_verb.py::test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_without_sleeping`,
   `fichero-builder/tests/test_auto_rules.py::test_ten_steps_hit_by_one_network_outage_raise_one_alert`,
   `fichero-builder/tests/test_auto_rules.py::test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked`). A base run that cannot start is infra, not a verdict
