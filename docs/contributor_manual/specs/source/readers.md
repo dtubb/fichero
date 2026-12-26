@@ -409,8 +409,9 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   (line by line, or half a column at a time), so the page text was 40 to 72% wrong while every line was read at 2 to
   10%. Not built: the nine pages re-measured under the new rule; a learned order (the 2026 segmentation base carries
   one) where the cut finds no gutter.
-- `readers.page.order-is-scored` — **[GAP]** (#6080 → #6823, #6865) the test corpus scores reading order as a figure (the share
+- `readers.page.order-is-scored` — **[OK]** (#6080 → #6823, #6865) the test corpus scores reading order as a figure (the share
   of ground-truth neighbours kept in order) per set, in the perf baseline, so a change to the order rule is measured.
+  Built: `evaluation.read_whole_page` returns `order_kept` (kept, pairs, share: of each two checked lines that follow each other, whether the found line over the first comes first in the engine's reading order; `fichero-server/tests/unit/training/test_reading_order_is_scored_6865.py`). `fichero-server/tests/perf/test_readers_corpus_measure_perf.py` writes, per script and reader of the corpus named by `READERS_CORPUS`, CER on lines, page CER, order kept, seconds a page and peak engine bytes to `READERS_BASELINE_OUT` (run on purpose; the row builder is tested with a fake reader, the corpus run fails without a corpus).
 
 ### Memory and batching
 
