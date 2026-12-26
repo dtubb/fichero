@@ -6,12 +6,20 @@ from collections.abc import Iterable
 from typing import Any
 
 from fichero_server.db import Database
-from fichero_server.models import Document, Segment
+from fichero_server.models import Segment
 
 
-def segment_records(db: Database, doc: Document, columns: dict[str, Any]) -> Iterable[dict[str, Any]]:
-    """Yield a `segment` record for each live segment of `doc`; `columns` is its scope and provenance."""
-    for segment in sorted(db.query(Segment, document_id=doc.id), key=lambda s: (s.pass_id, s.id)):
+def segments_by_document(db: Database, document_ids: Iterable[str]) -> dict[str, list[Segment]]:
+    """Every segment of the given documents, fetched in one query and grouped by document."""
+    grouped: dict[str, list[Segment]] = {}
+    for segment in db.query_in(Segment, "document_id", list(document_ids)):
+        grouped.setdefault(segment.document_id, []).append(segment)
+    return grouped
+
+
+def segment_records(segments: Iterable[Segment], columns: dict[str, Any]) -> Iterable[dict[str, Any]]:
+    """Yield a `segment` record for each live segment given; `columns` is its document's scope and provenance."""
+    for segment in sorted(segments, key=lambda s: (s.pass_id, s.id)):
         if segment.deleted_at is not None:
             continue
         yield {

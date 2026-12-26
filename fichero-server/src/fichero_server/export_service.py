@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Literal
 
 from fichero_server.db import Database
-from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD, segment_records
+from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD, segment_records, segments_by_document
 from fichero_server.models import (
     Artifact,
     DocType,
@@ -295,7 +295,7 @@ def iter_export_records(
     by_id = {d.id: d for d in db.all(Document)}
     root_id = root.id if root else None
     doc_ids = {doc.id for doc in documents}
-
+    segments = segments_by_document(db, doc_ids)
     for doc in documents:
         provenance = _document_export_provenance(doc, by_id, root_id)
         scope = _scope_for_document(doc, by_id, root_id, granularity)
@@ -318,7 +318,7 @@ def iter_export_records(
             "workflow_runs": doc.workflow_runs,
             **document_record_columns(db, doc),
         }
-        yield from segment_records(db, doc, {"granularity": granularity, **scope, **provenance})
+        yield from segment_records(segments.get(doc.id, ()), {"granularity": granularity, **scope, **provenance})
 
     entities, claims = _knowledge_graph_rows(
         db, documents, include_unsourced=target_id is None
