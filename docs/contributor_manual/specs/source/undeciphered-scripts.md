@@ -449,9 +449,9 @@ Sign lists:
 Parts of signs:
 - `decipher.parts.recorded` — **[PARTIAL]** (#4935) a sign's components are recorded as sub-segments or
   features. **Built:** features from open lists, engine side (`source.letterform.features`).
-- `decipher.parts.distribution-test` — **[GAP]** (#5331) two forms that differ by a component are
+- `decipher.parts.distribution-test` — **[PARTIAL]** (#5331) two forms that differ by a component are
   compared by position and neighbours, and the tool reports complementary, overlapping or
-  contrastive distribution, with the evidence and the amount of data.
+  contrastive distribution, with the evidence and the amount of data. **Built:** `GET /api/signs/sequences/distribution` compares two signs by position in the line and the signs beside them, reports contrastive, overlapping or complementary with the shared contexts and each form's occurrence count, and gives no verdict below a minimum of data (`fichero-server/tests/unit/api/test_sign_sequence_counts_5333.py`). **Not built:** a form that differs by a component recorded as a sub-segment or feature (a form is one sign here).
 - `decipher.parts.covariates` — **[GAP]** (#5331) the same comparison runs against site, period,
   object type, hand and scribe.
 

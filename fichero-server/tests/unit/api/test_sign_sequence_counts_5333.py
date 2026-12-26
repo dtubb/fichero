@@ -12,7 +12,7 @@ import pytest
 import fichero_server.api.routes.document.format_import  # noqa: F401
 import fichero_server.api.routes.document.signs  # noqa: F401
 from fichero_server.actions.registry import ActionContext, registry
-from fichero_server.api.routes.document.sign_sequences import count_signs
+from fichero_server.api.routes.document.sign_sequences import compare_distribution, count_signs
 from fichero_server.models import ContentRepresentation, DocType, Document, FileType, Status
 from tests.unit.api.test_declared_signs import MUFI_PAGE
 
@@ -65,3 +65,34 @@ class TestTheRoute:
         assert {s["sign"]: s["frequency"] for s in body["signs"]} == dict(expected)
         assert body["lines"] == len(lines) and body["withheld"] == 0
         assert body["shuffles"] == 20 and body["signs"][0]["rank"] == 1
+
+
+class TestDistributionOfTwoForms:
+    """`decipher.parts.distribution-test` (#5331): two forms compared by position and neighbours."""
+
+    def test_forms_in_the_same_context_are_contrastive(self):
+        out = compare_distribution(["xay", "xby", "xay", "xby"], "a", "b", min_occurrences=2)
+        assert out["verdict"] == "contrastive"
+        assert out["shared_contexts"] == [{"before": "x", "after": "y", "a": 2, "b": 2}]
+
+    def test_forms_with_no_neighbour_in_common_are_complementary(self):
+        out = compare_distribution(["xa", "xa", "yb", "yb"], "a", "b", min_occurrences=2)
+        assert out["verdict"] == "complementary" and out["shared_contexts"] == []
+        assert out["a"]["position"] == {"first": 0, "last": 2, "middle": 0, "only": 0}
+
+    def test_forms_that_share_one_side_only_overlap(self):
+        out = compare_distribution(["xay", "xbz", "xay", "xbz"], "a", "b", min_occurrences=2)
+        assert out["verdict"] == "overlapping"
+        assert out["a"]["before"] == {"x": 2} and out["b"]["after"] == {"z": 2}
+
+    def test_too_little_data_gives_no_verdict_and_says_how_much_there_is(self):
+        out = compare_distribution(["xay", "xby"], "a", "b", min_occurrences=5)
+        assert out["verdict"] is None and (out["a"]["occurrences"], out["b"]["occurrences"]) == (1, 1)
+
+    def test_the_route_compares_two_signs_of_a_real_page(self, db, client, page):
+        lines = [r.content for r in db.all(ContentRepresentation)
+                 if r.document_id == page.id and r.segment_id and r.producer_tool != "line-from-its-words"]
+        a, b = [s["sign"] for s in client.get("/api/signs/sequences/counts", params={"document_ids": page.id, "shuffles": 0}).json()["signs"][:2]]
+        body = client.get("/api/signs/sequences/distribution", params={"document_ids": page.id, "form_a": a, "form_b": b}).json()
+        assert body == {**body, **compare_distribution(lines, a, b)}
+        assert body["withheld"] == 0
