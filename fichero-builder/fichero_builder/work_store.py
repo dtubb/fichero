@@ -78,6 +78,49 @@ class GithubStore:
         return int(m.group(1))
 
 
+class LastCopyStore:
+    """builder-console.work-store.host-agnostic: an unreachable store answers reads from its last copy and raises one alert
+    per outage; a read with no copy yet raises. Writes are never answered from a copy: they raise, for the caller to surface."""
+
+    def __init__(self, inner: WorkStore, alert: Callable[[str], None]):
+        self.inner, self.alert, self.copies, self.down = inner, alert, {}, False
+
+    def _read(self, key: tuple, fetch: Callable[[], object]):
+        try:
+            value = fetch()
+        except StoreError as e:
+            if not self.down:
+                self.down = True
+                self.alert(f"work store unreachable: {e}")
+            if key not in self.copies:
+                raise
+            return self.copies[key]
+        self.down = False
+        self.copies[key] = value
+        return value
+
+    def milestones(self) -> list[dict]:
+        return self._read(("milestones",), self.inner.milestones)
+
+    def issues(self, milestone: str) -> list[dict]:
+        return self._read(("issues", milestone), lambda: self.inner.issues(milestone))
+
+    def milestone_of(self, issue: int) -> str:
+        return self._read(("milestone_of", issue), lambda: self.inner.milestone_of(issue))
+
+    def comment(self, issue: int, text: str) -> None:
+        self.inner.comment(issue, text)
+
+    def label(self, issue: int, add: list[str] = (), remove: list[str] = ()) -> None:
+        self.inner.label(issue, add, remove)
+
+    def close(self, issue: int, residue: str) -> None:
+        self.inner.close(issue, residue)
+
+    def create(self, milestone: str, title: str, body: str, labels: list[str]) -> int:
+        return self.inner.create(milestone, title, body, labels)
+
+
 def open_store(name: str, **kw) -> WorkStore:
     """`[project].work_store`: `github` is built; the private-GitHub and in-Fichero stores are not."""
     if name == "github":

@@ -68,3 +68,74 @@ def test_the_store_reads_the_labels_and_never_closes_a_needs_your_test_issue():
     with pytest.raises(ValueError, match="hold"):
         work_store.GithubStore(run=gh).close(7, "landed in abc")
     assert gh.calls == [["issue", "view", "7", "--json", "labels", "--jq", ".labels[].name"]]
+
+
+class FlakyStore:
+    """A store that answers from `rows` until `down` is set, then raises like an unreachable host."""
+
+    def __init__(self):
+        self.down, self.rows = False, [{"number": 7, "title": "t", "body": "b", "labels": []}]
+
+    def _answer(self):
+        if self.down:
+            raise work_store.StoreError("gh issue list: no route to host")
+        return self.rows
+
+    def milestones(self):
+        return self._answer()
+
+    def issues(self, milestone):
+        return self._answer()
+
+    def milestone_of(self, issue):
+        return self._answer() and "Builder"
+
+    def comment(self, issue, text):
+        if self.down:
+            raise work_store.StoreError("gh issue comment: no route to host")
+
+    def label(self, issue, add=(), remove=()):
+        if self.down:
+            raise work_store.StoreError("gh issue edit: no route to host")
+
+    def close(self, issue, residue):
+        if self.down:
+            raise work_store.StoreError("gh issue close: no route to host")
+
+    def create(self, milestone, title, body, labels):
+        if self.down:
+            raise work_store.StoreError("gh issue create: no route to host")
+        return 1
+
+
+def test_an_unreachable_store_serves_its_last_copy_and_raises_one_alert_per_outage():
+    inner, alerts = FlakyStore(), []
+    s = work_store.LastCopyStore(inner, alert=alerts.append)
+    first = s.issues("Builder")
+    inner.down = True
+    assert s.issues("Builder") == first  # the lane goes on from the last copy
+    assert s.issues("Builder") == first
+    assert len(alerts) == 1 and "no route to host" in alerts[0]
+    inner.down = False
+    assert s.issues("Builder") == first
+    inner.down = True
+    s.issues("Builder")
+    assert len(alerts) == 2  # a new outage raises a new alert
+
+
+def test_an_unreachable_store_with_no_copy_yet_is_an_error():
+    inner = FlakyStore()
+    inner.down = True
+    with pytest.raises(work_store.StoreError, match="no route"):
+        work_store.LastCopyStore(inner, alert=lambda m: None).milestones()
+
+
+def test_a_write_to_an_unreachable_store_is_an_error_never_a_silent_drop():
+    inner, alerts = FlakyStore(), []
+    inner.down = True
+    s = work_store.LastCopyStore(inner, alert=alerts.append)
+    with pytest.raises(work_store.StoreError):
+        s.comment(7, "hello")
+    with pytest.raises(work_store.StoreError):
+        s.close(7, "landed")
+    assert alerts == []  # writes are the caller's to surface; only reads fall back to the copy
