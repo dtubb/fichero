@@ -3703,7 +3703,7 @@ after its one retry on another runner, as held: none is sent back. A train whose
   <name>, landed <ago>". Acceptance (fixture tree): a milestone with one checking step and one blocked step shows both
   with ages and the blocked one's question; a milestone whose only lane is finished shows no running lane. Test:
   fichero-builder/tests/test_work_tree.py, case test_counts_come_from_the_tree. Built: `work_tree.counts` over the lanes' steps. `closed-out` is the `parked` group. Not built: the on-origin check no caller passes yet (without it `done-not-landed` is never produced), the console page reading it, the GitHub open/closed pair beside it, the lane's `milestone` key being written.
-- `builder-console.store.one-database` [GAP] (#6644) (today: `queue.json`, `journal.jsonl`, `ladder-<lane>.json`, `review-<lane>.txt`,
+- `builder-console.store.one-database` [PARTIAL] (#6644) (today: `queue.json`, `journal.jsonl`, `ladder-<lane>.json`, `review-<lane>.txt`,
   `question-*.txt`, `fix-*.txt`, read and joined by `console.py`) — the state of milestones › steps › lanes › runs › alerts
   › edits is one store, `<state>/harness.duckdb` (DuckDB, the database Fichero already uses, one file; owner 2026-11-16),
   with typed records (Pydantic models, one module, no engine import); `journal.jsonl` stays the append-only event log every change also writes, so a store rebuilt
@@ -3714,6 +3714,7 @@ after its one retry on another runner, as held: none is sent back. A train whose
   `/api/status` from the store equals today's for the fixed-rows test; a crash between a journal write and a store write
   is repaired on the next open. Test (to write): fichero-builder/tests/test_store (new).
   Phase 0 amendment (owner 2026-11-17/18, from the cut `builder-console.store.one-database`): the one database is SQLite (owner 2026-11-17), rebuilt from journal.jsonl by one command; nothing edits the journal.
+  Built: `fichero_builder/store.py` (SQLite, stdlib only: `Store`, `sync`, `open_store` for the crash repair, `rebuild` and `python -m fichero_builder.store rebuild <journal> <db>`); tests `fichero-builder/tests/test_store.py`. Not built: the ladder and review rows, the `queue.json` migration, the pages and verbs reading through it, and the DuckDB form the body above still names (replaced by the amendment).
 - `builder-console.work-store.host-agnostic` [PARTIAL] (#6644) (today `gh api`, `gh issue` in `console.py`, `milestone.py`, `landed.py`)
   — milestones, issues (steps' items), comments and labels are read and written through one interface, `WorkStore`:
   `milestones()`, `issues(milestone)`, `comment(issue, text)`, `label(issue, …)`, `close(issue, residue)`, `create(…)`, with
