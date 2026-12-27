@@ -3396,7 +3396,7 @@ and node, not by job); a retry action for failed pages.
   another page's claims name); every surviving claim is marked `text_changed_at`. Still a gap: the
   old and new excerpt, and showing the flag in the Inspector. Ruling (2026-10-03): machine rows
   are deleted through the audited purge for now; a reversible `withdrawn` claim state is an option
-  to add later.
+  to add later. **Built:** (#8610) a corrected page's re-read gives a purged entity its old id back when the new text still holds its name and type (claims repointed, aliases kept), so ids a person's links point to survive; test `fichero-server/tests/unit/workflows/test_entity_ids_stable_across_rerun_8610.py`.
 - `activity.derived.recompute-is-one-step` — **[GAP]** (→ #5245) a recompute's swap is one recorded
   step with its run id and can be taken back.
 - `activity.redo.one-way-per-step` — **[PARTIAL]** (#6231; folder menu built under #6170; run-system review 2026-10-27, approved 2026-10-27) one control redoes a recipe
