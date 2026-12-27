@@ -21,6 +21,7 @@ enum ActionVerbRows4 {
         "set rename": "set.rename",
         "sharing set multiuser": "sharing.set_multiuser",
         "sign declare": "sign.declare",
+        "sign list import": "sign.list.import",
         "sign restore": "sign.restore",
         "sign withdraw": "sign.withdraw",
         "source delete": "source.delete",
