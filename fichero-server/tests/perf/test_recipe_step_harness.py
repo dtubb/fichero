@@ -29,7 +29,8 @@ def _one_run(client, db, tmp_path, monkeypatch) -> list[dict]:
     rows = harness.record_steps(monkeypatch, db)
     _save(client, _recipe(tmp_path, *STEPS))
     run = _finished(client, _start(client))
-    assert run["state"] == "done", run
+    why = [(s["steps"], s["state"], str(s.get("why"))[:160]) for s in run["steps"]]
+    assert run["state"] == "done", why
     return rows
 
 
