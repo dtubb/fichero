@@ -528,14 +528,14 @@ class StepMetrics:
 
 
 @contextlib.contextmanager
-def step_metrics(db):
-    """Measure the block's work on `db`; the numbers are read from the yielded `StepMetrics` after it exits."""
-    from fichero_server.core.duckdb_session import count_statements
+def step_metrics():
+    """Measure the block's work on every connection and thread (`FICHERO_STEP_COUNTING=1`, set by tests/perf/conftest.py); the numbers are read from the yielded `StepMetrics` after it exits."""
+    from fichero_server.core.duckdb_session import count_statements_everywhere
     from fichero_server.llm import collect_usage
 
     out = StepMetrics()
     started, cpu = time.perf_counter(), cpu_seconds()
-    with count_statements(db) as sql, collect_usage() as usage:
+    with count_statements_everywhere() as sql, collect_usage() as usage:
         try:
             yield out
         finally:

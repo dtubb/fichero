@@ -149,19 +149,27 @@ class _QueryCountingConnection:
     `.fetchall()` runs on it directly and needs no wrapping of its own.
     """
 
-    __slots__ = ("_conn", "_box")
+    __slots__ = ("_conn", "_box", "_request", "_wide")
 
-    def __init__(self, conn: duckdb.DuckDBPyConnection, box: list[int] | None = None) -> None:
+    def __init__(self, conn: duckdb.DuckDBPyConnection, box: list[int] | None = None, *, request: bool = True,
+                 wide: bool = False) -> None:
+        # `request`: count into the request's context var (the query-count ratchet); `wide`: also into every box a
+        # `count_statements_everywhere` block holds, whichever thread runs the statement.
+        object.__setattr__(self, "_request", request)
+        object.__setattr__(self, "_wide", wide)
         object.__setattr__(self, "_conn", conn)
         # With a box of its own (`count_statements`) the wrap counts into it, whichever thread or context runs the
         # statement, and wraps the cursors it hands out; without one it counts into the request's context var.
         object.__setattr__(self, "_box", box)
 
     def _bump(self) -> None:
-        if self._box is None:
-            _bump_query_count()
-        else:
+        if self._box is not None:
             self._box[0] += 1
+        elif self._request:
+            _bump_query_count()
+        if self._wide:
+            for box in tuple(_everywhere_boxes):
+                box[0] += 1
 
     def execute(self, *args: Any, **kwargs: Any) -> Any:
         self._bump()
@@ -173,10 +181,22 @@ class _QueryCountingConnection:
 
     def cursor(self) -> Any:
         cur = self._conn.cursor()
-        return cur if self._box is None else _QueryCountingConnection(cur, self._box)
+        if self._box is not None:
+            return _QueryCountingConnection(cur, self._box)
+        return _QueryCountingConnection(cur, request=False, wide=True) if self._wide else cur
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._conn, name)
+
+
+#: The boxes of the `count_statements_everywhere` blocks open now; read without a lock (a tuple copy), added and removed
+#: under the GIL.
+_everywhere_boxes: list[list[int]] = []
+STEP_COUNTING_ENV = "FICHERO_STEP_COUNTING"
+
+
+def _step_counting_enabled() -> bool:
+    return os.environ.get(STEP_COUNTING_ENV) == "1"
 
 
 class StatementCount:
@@ -207,6 +227,23 @@ def count_statements(db: Any) -> Iterator[StatementCount]:
     finally:
         db.conn = db.duck = real
         db._read_conn = real_read
+
+
+@contextlib.contextmanager
+def count_statements_everywhere() -> Iterator[StatementCount]:
+    """Count every SQL statement run inside the block on any connection or cursor, on any thread, without touching
+    `db.conn`: a step that opens its own cursors or runs workers (make-a-vector, find-regions) is counted whole.
+
+    Only connections opened while `FICHERO_STEP_COUNTING=1` are wrapped to be counted; with it unset this raises rather
+    than report 0 as a count."""
+    if not _step_counting_enabled():
+        raise RuntimeError(f"{STEP_COUNTING_ENV}=1 must be set before the library's connections open")
+    box = [0]
+    _everywhere_boxes.append(box)
+    try:
+        yield StatementCount(box)
+    finally:
+        _everywhere_boxes.remove(box)
 
 
 def self_test_counting() -> int:
@@ -574,8 +611,8 @@ def connect_utc(database: Any = ":memory:", **kwargs: Any) -> duckdb.DuckDBPyCon
                     "rebuilt %d secondary indexes on %s: the last session ended without a clean close (#5644)",
                     rebuilt, key,
                 )
-    if _counting_enabled():
-        return _QueryCountingConnection(conn)  # type: ignore[return-value]
+    if _counting_enabled() or _step_counting_enabled():
+        return _QueryCountingConnection(conn, request=_counting_enabled(), wide=_step_counting_enabled())  # type: ignore[return-value]
     return conn
 
 

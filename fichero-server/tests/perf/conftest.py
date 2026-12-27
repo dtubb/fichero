@@ -1,11 +1,16 @@
 """Performance-test fixtures for the shared authenticated FastAPI app."""
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 from fichero_server.api.auth import initialize_token
+
+# The per-step recorder counts statements on every connection and thread (`count_statements_everywhere`); it can only
+# count connections opened after this is set, so it is set when the perf tests are collected, before any fixture.
+os.environ["FICHERO_STEP_COUNTING"] = "1"
 
 
 def _root_conftest_helper(name: str):
