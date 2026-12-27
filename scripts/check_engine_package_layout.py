@@ -9,6 +9,7 @@ Over `fichero-server/src/fichero_server/**/*.py`, by the AST (a top-level or in-
   actions-in-routers   audited actions (`@action(...)`) defined in a module under `api/routes/`.
   outside-importers    import statements, in a module outside `api/`, that import from `fichero_server.api`.
   private-names        import statements in which one module under `api/routes/` imports a leading-underscore name from another.
+  root-modules         modules at the package root other than `__init__.py` and `__main__.py` (`code-org.folders.python-packages`).
 
 Each count has a baseline in BASELINE; a count above it exits 1, a count below it exits 1 too until the baseline is
 lowered (the number only falls and is written down). Exit 2 is BLIND (fewer than FLOOR modules scanned).
@@ -39,6 +40,7 @@ BASELINE: dict[str, int] = {
     "actions-in-routers": 481,
     "outside-importers": 119,
     "private-names": 84,
+    "root-modules": 12,
 }
 
 
@@ -77,6 +79,8 @@ def scan(root: Path | None = None) -> tuple[dict[str, list[str]], int]:
         except SyntaxError as exc:
             raise SystemExit(f"cannot parse {rel} with this Python ({exc.msg}); run with the project's Python")
         count += 1
+        if len(rel.parts) == 2 and path.name not in ("__init__.py", "__main__.py"):
+            found["root-modules"].append(mod)
         in_api = mod == f"{PKG}.api" or mod.startswith(f"{PKG}.api.")
         in_routes = mod.startswith(f"{PKG}.api.routes.")
         for node in ast.walk(tree):
@@ -120,7 +124,7 @@ def _self_test() -> int:
             p.write_text(src)
         found, n = scan(root)
         got = {k: len(v) for k, v in found.items()}
-        want = {"actions-in-routers": 1, "outside-importers": 1, "private-names": 1}
+        want = {"actions-in-routers": 1, "outside-importers": 1, "private-names": 1, "root-modules": 1}
         assert n == 3 and got == want, (n, got)
         assert check(found, {k: 0 for k in want}) != []
         assert check(found, want) == []

@@ -18,7 +18,7 @@ from fichero_server.api.routes.system.actions_registry import undo_action
 from fichero_server.security import accounts
 from fichero_server.security import authz
 from fichero_server.actions.registry import ActionContext, registry
-from fichero_server.spatial_arrange import (
+from fichero_server.media.spatial_arrange import (
     DEFAULT_SPACING,
     ArrangeStrategy,
     compute_arrangement,

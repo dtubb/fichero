@@ -14,11 +14,11 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
-from fichero_server.canvas_picture import MAX_SIZE, MIN_SIZE, render_canvas_picture
+from fichero_server.media.canvas_picture import MAX_SIZE, MIN_SIZE, render_canvas_picture
 from fichero_server.db import Database
 from fichero_server.models import CanvasDeletedResponse, CanvasListResponse, Document
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
-from fichero_server.spatial_arrange import DEFAULT_SPACING, ArrangeStrategy, compute_arrangement
+from fichero_server.media.spatial_arrange import DEFAULT_SPACING, ArrangeStrategy, compute_arrangement
 from fichero_server.models.canvas import CanvasItem, CanvasItemKind, CanvasLayout
 
 router = APIRouter()
