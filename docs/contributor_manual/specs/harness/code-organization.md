@@ -101,7 +101,7 @@ counted again, by the guards where a guard exists and by a text scan where none 
 
 What the second column says: the file guards held (nothing new was misplaced), and the size rules with no guard did
 not (five more modules passed 3,000 lines in three weeks, the two largest Builder modules among them). The size
-ratchet of Step 1.3 is the oldest unbuilt guard that would have stopped a measured rise.
+ratchet of Step 1.8 is the oldest unbuilt guard that would have stopped a measured rise.
 
 ### Measured a third time (2026-12-11, at `a3b09b7f20`): the Fichero Server package
 
@@ -145,8 +145,9 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   Test: fichero-server/tests/unit/scripts/test_check_folder_organization.py (the scan floor names the tree).
 - `code-org.folders.swift-feature-folders` [PARTIAL] — Under `Views/` a feature's files live in `Views/<Feature>/`, with
   subfolders when a feature passes 18 loose files (`Views/Library/ViewModes/Canvas/2D/` is the shape). A folder holds one
-  feature; a folder named for a layer (`Views/Models/`) or for a single file is wrong. Built: the 18-file limit and two
-  named mixed-concern folders (#1944). Not built: a single-file folder check and the layer-name check. Test:
+  feature; a folder named for a layer (`Views/Models/`) or for a single file is wrong. Built: the 18-file limit, two
+  named mixed-concern folders (#1944), the single-file-folder check and the layer-name check
+  (`test_check_folder_organization.py`). Test:
   `scripts/check_folder_organization.py`.
 - `code-org.folders.swift-models-services-by-feature` [GAP] — `Models/` and `Services/` carry one subfolder per feature
   (`Models/Segments/`, `Services/Pairing/`), named as the matching `Views/<Feature>/`; the flat root of each holds only
@@ -195,7 +196,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `check_file_placement` refuses a new test outside the mirror folder of its package and baselines the 230 files in the folders named
   above (`[tests]` entries of `KNOWN_VIOLATIONS`, 2026-12-27); Step 2.3 renames them.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
-- `code-org.folders.scripts-vs-package` [OK] — `scripts/` holds repo-wide gates and tooling (`check_*.py`, `verify_*.sh`,
+- `code-org.folders.scripts-vs-package` [PARTIAL] — `scripts/` holds repo-wide gates and tooling (`check_*.py`, `verify_*.sh`,
   release and site scripts); code the engine runs lives in the package, code the builder runs in
   `fichero-builder/fichero_builder/`; a guard imports only the stdlib and its two helpers (`_scan_files.py`,
   `_check_floor.py`). Test: `fichero-builder/tests/test_no_engine_import.py`.
@@ -237,17 +238,15 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 - `code-org.naming.python-modules` [OK] — A Python module is `snake_case` and named for what it does
   (`segment_readings.py`, `kraken_runtime.py`), never for its layer alone (`utils.py`, `helpers.py`) and never a stdlib
   name at the package root (`core/logging.py` is inside a package and allowed). Every module in the four products passes.
-  Test: fichero-server/tests/unit/scripts/test_check_python_comment_hygiene.py (the scan floor walks every module); the
-  name rule rides with `check_engine_package_layout` when it lands.
-- `code-org.naming.python-tests` [OK] — A test file is `test_<what_it_proves>.py`, in the folder mirroring the code
+  Test: `BANNED_NAMES` in `scripts/check_file_placement.py`, held by its `--self-test`.
+- `code-org.naming.python-tests` [PARTIAL] — A test file is `test_<what_it_proves>.py`, in the folder mirroring the code
   it tests; when it pins an issue the number is a suffix, `test_<what>_<issue>.py` (553 of 2,434 files, the convention in
   use). A prefix form (`test_6085_one_listing.py`, one file) is wrong. A behaviour id from a spec goes in the docstring,
-  not the name. Built: `test_globs` in `harness.toml`. Not built: the suffix rule (#1915). Test (to write): one rule in
-  `check_engine_package_layout`.
+  not the name. Built: `test_globs` in `harness.toml`. Not built: the suffix rule (#1915); `test_6085_one_listing.py` still exists. Test (to write): `check_file_placement` refuses `test_<digits>_*.py` (Step 2.3).
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.naming.swift-tests` [OK] — A Swift test file ends in `Tests.swift` and names the type or surface it covers
   (`PageImageGridTests.swift`); the 11 non-test helpers (`TestFixtures`, `AppSource`, `EngineHarness`…) carry no suffix.
-  Test: `scripts/check_swift_test_self_references.py`.
+  Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (the Swift test-file name case).
 
 ### C. Dead code
 
@@ -362,7 +361,7 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   file uses `Date` 412 times; the warning is per file). The fix that applies is the **package version**: the repo pins
   1.10.3 (`Package.resolved`), which is warning-free, but `Package.swift` says `from: "1.6.0"`, so the owner's Xcode
   resolved 1.13.1 and built the warnings the builder never sees. Cap the range at `"1.6.0"..<"1.13.0"` until #947 ships,
-  so every machine resolves the same generator (#4446; issue to file). Test (to write): `check_swift_compiler_warning_ratchet`
+  so every machine resolves the same generator (#4446; issue to file). Test (to write): `check_xcode_warning_ratchet`
   refuses a generated-bucket baseline entry with no upstream reference; a `Package.swift` range test in
   `fichero/fichero-api-client/Tests/`.
 - `code-org.ratchet.python-type-warnings` [GAP] — `pyright` in basic mode over the four packages, errors and warnings
@@ -388,8 +387,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
 | Swift sizes | SwiftLint, `check_shell_chrome.py`, `lint.py` | [OK] |
 | Python sizes | `check_python_file_size_ratchet.py` | [OK] (built, #7541) |
 | SwiftLint warnings | `check_swiftlint_warning_ratchet.py` | [OK] per batch `--since`, nightly whole tree |
-| Swift compiler warnings, two buckets | — | [GAP] `check_swift_compiler_warning_ratchet` |
-| generated warnings fixed at source | — | [GAP] same guard + the generator range cap |
+| Swift compiler warnings, two buckets | — | [GAP] `check_xcode_warning_ratchet` (generated bucket) |
+| generated warnings fixed at source | — | [GAP] `check_xcode_warning_ratchet` + the generator range cap |
 | Python type warnings | — | [GAP] `check_pyright_ratchet` |
 
 ### G. Duplicate and dead code (review of 2026-11-30)
@@ -400,8 +399,8 @@ has the evidence, the ranked table, the owner's questions and the removal batche
 reference and 280 named only in tests; 7 dead engine modules and 7 built but never wired in; 97 Python symbols with no
 reference and 191 named only in tests; 260 operations that no hand-written code calls; 30 parallel systems. Two lines
 above are measured again: `code-org.dead.no-unused-python` says one module has no reference anywhere, and the count
-is 7; `code-org.folders.python-no-shim-modules` is tagged [OK], and seven modules have that shape today (six under
-`workflows/` since 2026-11-01, and `citations/renderer.py`), because `check_file_placement` judges only the files a
+is 7; `code-org.folders.python-no-shim-modules` is tagged [OK], and six modules have that shape today (all under
+`workflows/`, since 2026-11-01), because `check_file_placement` judges only the files a
 batch adds. Neither line's text or tag is changed here; the lines below carry what is owed.
 
 - `code-org.dead.swift-declarations-counted` [GAP] — Dead Swift code is counted by declaration (function, property,
@@ -499,7 +498,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   macOS and iOS. Nothing is declared twice: a file is in the package or in the target (#1944; issue to file under this
   milestone). Test (to write): the suite `PackageShapeTests` in the package's test target (the package builds
   and its one product is `FicheroCore`); guard `check_swift_core_boundary` rule 1 (the pins the three files share are equal: both packages' `Package.resolved` and the workspace's
-  `fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; Step 0.1 first brings the client's file to the workspace's; no file name is in both trees), with a `--self-test`.
+  `fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`; Step 0.7 first brings the client's file to the workspace's; no file name is in both trees), with a `--self-test`.
   Built: the package, its project wiring and `PackageShapeTests` exist (Tests: fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift); `check_swift_core_boundary` rule 1 counts the pins that differ across the three `Package.resolved` files against `PIN_BASELINE` 21, which never rises (Step 0.1 of the pins brings it to 0), with a `--self-test` planting a differing pin (#7513).
 - `code-org.core.pins-agree` [GAP] (#8681) — The three `Package.resolved` files (the core package's, the client package's, the workspace's) hold the same version of every pin, so no machine resolves two versions of swift-nio, the generator or the runtime. Today 21 pins differ and `check_swift_core_boundary` rule 1 holds `PIN_BASELINE` 21. Test: the pins case of the boundary guard's pytest, with `PIN_BASELINE` 0.
 - `code-org.core.package-tests-build` [GAP] (#8548) — `swift build --build-tests --package-path fichero/fichero-core` succeeds on integration, and a test file of the package that names a type declared only under `fichero/fichero` is refused by the boundary guard (rule 8) before it reaches CI. Today `EngineRestartPolicyTests.swift` fails to build (`EngineProcessControl`, `EmbeddedBackendService`, `EngineLifecycleController`). Test: the boundary guard's pytest, `test_a_package_test_naming_an_app_only_type_is_refused`.
@@ -522,7 +521,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `SwiftUI` (#1944; issue to file). Test (built): `check_swift_core_boundary` rule 3, per batch, with a
   `--self-test` planting `import SwiftUI` and an import outside the list.
   Built: rule 3 of `check_swift_core_boundary`, with its `--self-test`. Test: fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py.
-- `code-org.core.tests-run-hostless` [OK] — The package's tests run with `swift test --package-path fichero/fichero-core`:
+- `code-org.core.tests-run-hostless` [PARTIAL] — The package's tests run with `swift test --package-path fichero/fichero-core`:
   no app host, no screen session, no signing, over plain ssh. A test moves with the code it tests, in the same batch,
   and exists once: it leaves `fichero/Tests/Unit` when it enters `Tests/FicheroCoreTests`, with `@testable import
   FicheroCore` as its only change. A test stays hosted when it names a type still in the target, reads the app's source
@@ -621,7 +620,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   file (Stage 5) frees more. The builder's status shows the number beside the Swift rung's wait (#1944; issue to
   file). Test (built): guard `check_swift_hostless_share` with a `--self-test` (a temp tree with three hosted tests
   and one package test prints 25 in 100; a baseline of 30 fails).
-- `code-org.core.cluster-first-leaves` [OK] — The first cluster proves the path end to end and is chosen to be
+- `code-org.core.cluster-first-leaves` [PARTIAL] — The first cluster proves the path end to end and is chosen to be
   boring: thirteen files that name no other app file, each with a same-name test file, eleven of which need no app
   helper (`CanvasArrangementBounds` needs the app's `CanvasZoomRange` and `ReadySections` needs `RecipeSetupStore`), about
   166 tests: `SelectionGrammar`, `PaneList`, `SidebarColumnState`, `SegmentSelection`, `SegmentSelectionGestures`,
@@ -900,14 +899,21 @@ package of the models area is named `ai/` in code, because `models/` is the pack
   `models/__init__.py` re-export and hold no logic, as `code-org.size.python-file` already says of a package
   `__init__`. Acceptance: each of the three is under 200 lines and every importer's line is unchanged. Test:
   `check_python_file_size_ratchet` lowered for the three modules (#2566).
+- `code-org.layers.database-search-classes` [GAP] — The search result classes at the top of `db/__init__.py` live in `search/`. Part of `code-org.layers.database-by-area`; the importers' lines are unchanged and the `Database` method names are the same set before and after. Test (to write): `test_database_method_names_are_unchanged` and the size ratchet (Step 6.5).
+- `code-org.layers.database-segments-mixin` [GAP] — The `Database` methods of the segments area are one mixin module under `db/`. Part of `code-org.layers.database-by-area`; the importers' lines are unchanged and the `Database` method names are the same set before and after. Test (to write): `test_database_method_names_are_unchanged` and the size ratchet (Step 6.15).
+- `code-org.layers.database-documents-mixin` [GAP] — The `Database` methods of the documents area are one mixin module under `db/`. Part of `code-org.layers.database-by-area`; the importers' lines are unchanged and the `Database` method names are the same set before and after. Test (to write): `test_database_method_names_are_unchanged` and the size ratchet (Step 6.16).
+- `code-org.layers.database-knowledge-mixin` [GAP] — The `Database` methods of the knowledge area are one mixin module under `db/`. Part of `code-org.layers.database-by-area`; the importers' lines are unchanged and the `Database` method names are the same set before and after. Test (to write): `test_database_method_names_are_unchanged` and the size ratchet (Step 6.17).
+- `code-org.layers.llm-init-reexports` [GAP] — `llm/__init__.py` re-exports and holds no logic: under 200 lines, every importer's line unchanged. Test: the size ratchet with its baseline entry deleted (Step 6.19).
+- `code-org.layers.models-init-reexports` [GAP] — `models/__init__.py` re-exports and holds no logic: under 200 lines, every importer's line unchanged. Test: the size ratchet with its baseline entry deleted (Step 6.20).
 - `code-org.layers.one-package-per-area` [GAP] — Each area's logic is one package, `fichero_server/<area>/`: its
   actions, its services, and the records that are only its own. `execution/jobs.py` (the scheduler, the kind
   registry, the lanes and the job record, four concerns) and the activity modules of `workflows/` become `activity/`;
   library sync becomes part of `sharing/`. `db/`, `core/`, `security/`, `actions/`, `models/` and `observability/`
   stay as packages every area uses. A package of two modules (`books/`, `citations/`, `editorial/`, `retrieval/`)
-  joins its area when that area's package is made, not before. Acceptance: `check_engine_package_layout` lists the
+  joins its area when that area's package is made, not before. Step 6.6 makes `activity/` and `sharing/`; the guard baselines today's packages, and the others (`sources/`, `readings/`, `explore/`, `export/`, `research/`, `integrations/`, `ai/`) arrive with Steps 6.9 to 6.14 as each area's code moves in. Acceptance: `check_engine_package_layout` lists the
   fifteen area packages and the shared ones and refuses any other new package. Test (to write): that rule of
   `check_engine_package_layout` (#2566).
+- `code-org.layers.package-import-table` [GAP] — A table says which `fichero_server/` package may import which; `check_engine_package_layout` counts imports off the table and the count only falls. The leaves (`mcp`, `resources`, `search`, `citations`, `editorial`, `integrations`, `observability`, `books`) are pinned at zero; `core`, `models`, `db` and `security` import nothing above them, which breaks the cycles. Decision of 2026-12-19. Acceptance: the guard and its baseline. Test (to write): `test_check_engine_package_layout.py` (Step 6.21).
 - `code-org.layers.router-folders-are-the-areas` [GAP] — The folders under `api/routes/` are the fifteen areas and no
   module sits loose beside them: `document/` dissolves into sources, segments, readings and explore, `system/`
   dissolves, export leaves `ingest/`. A router folder and its path prefix change name in the same step, so this
@@ -931,7 +937,7 @@ package of the models area is named `ai/` in code, because `models/` is the pack
   `ai/` in code; one code name that differs from the product's word is cheaper than moving 13,000 lines of records.
 - Bringing every module under 1,500 lines. The ratchet holds the line and the moves take the top of the list.
 - Moving code the removal batches delete (about 8,100 lines of route modules and what only they reach). The moves
-  come after the removals, and `check_vulture_ratchet` (Step 1.3) finds the rest.
+  come after the removals, and `check_vulture_ratchet` (Step 1.8) finds the rest.
 
 ## Build order
 
@@ -941,7 +947,9 @@ How the steps are worked (rewritten 2026-12-27 for the wave model of #8649; the 
 - Before a move the lane reads the open lane branches on origin. A file an open lane has changed since its base is left out of the batch and named in the step's issue; it moves in the next batch after that lane lands. A cluster is never held for one file.
 - A batch moves at most about 50 files and is rebased on integration the hour it is sent to the check.
 - A guard step lands its guard with today's count as its baseline in one batch; lowering a count is never part of the batch that adds the guard. A step that moves files lowers the integers of the baselines it falls under in the same batch (`harness.toml` `auto` rule `baseline-ints-only-lowered`); that is not an edit of "the file" for the purpose of `After:`, a new guard's line in `harness.toml` `[check.guard_inputs]` is.
-- A Swift file bound for the core module (named by a cluster of Stage 4) is left out of the tree steps 2.4, 2.5 and 2.6: it moves once, in its cluster.
+- A Swift file bound for the core module (named by a cluster of Stage 4) is left out of the tree steps 5.5, 5.6 and 5.7, which run after Stage 5 so that a file the second scan names is not first filed under `Models/<Feature>/`: it moves once, in its cluster.
+- Order against `architecture/data-layer.md` (milestone 04, #8679), whose steps edit the same engine files: Stage 6 steps 6.5, 6.8, 6.10, 6.13 and 6.15 to 6.20, and Step 2.7 for the `db` modules `app` and `embeddings` and the `llm` module `kraken_runtime`, start only when data-layer waves 1 to 3 have landed; Step 4.1 moves `TerminationDeadlinePolicy` after data-layer Step 1.10; Step 0.6 lands before data-layer Step 1.3; Step 2.2 moves `startup_warnings.py` and `sync_folder.py` after data-layer Steps 1.14 and 4.13. A data-layer AST guard that named a split file by path is re-pointed in the same batch.
+- A step whose Done-when is a lowered count states its target integer, read from the guard's `--list` on the day the issue is groomed (for example 6.3: `outside-importers` from 119 to N); a step over many files (2.3, 2.4, 2.7, 6.9, 6.14) is groomed into one issue per folder, module, feature or router folder, each with its file list.
 - Stage 6 (section J) comes after Stage 0 and after the removal batches of `architecture/server-api.md`. Its wave starts when the independent review of section J is on #8680 (see Decisions).
 
 ### Stage 0 — the Swift core module: the ground (first; owner 2026-12-06)
@@ -971,7 +979,7 @@ Tests: <fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift>, <f
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>
 
 #### Step 0.4 — the measure and the two direction ratchets (#7321, closed)
-- Behaviours: `code-org.core.hostless-share`, `code-org.core.no-upward-names`, `code-org.core.models-services-import-no-ui`
+- Behaviours: `code-org.core.hostless-share`, `code-org.core.no-upward-names`
 - Files: scripts/check_swift_hostless_share.py, scripts/check_swift_layer_direction.py
 - Done when: `check_swift_hostless_share --self-test`, `check_swift_layer_direction --self-test`
 - Tests: `check_swift_hostless_share --self-test`, `check_swift_layer_direction --self-test`
@@ -980,7 +988,7 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>, <
 
 #### Step 0.5 — a package-only train skips the hosted run (#7516)
 - Behaviours: `code-org.core.train-skips-hosted`
-- Files: fichero-builder/fichero_builder/train.py, fichero-builder/fichero_builder/check_tool.py, <fichero-builder/tests/test_train_package_only_skips_hosted.py>
+- Files: `package_only.py` in fichero-builder/fichero_builder/ (new: the package-only decision; `check_tool.py` and `train.py` are held exactly by the size ratchet and only call it), fichero-builder/fichero_builder/train.py, fichero-builder/fichero_builder/check_tool.py, <fichero-builder/tests/test_train_package_only_skips_hosted.py>
 - Done when: `test_package_only_train_runs_swift_test_with_no_build_and_no_hosted_run`, `test_public_interface_change_adds_the_compile_only_build_for_testing`, `test_a_migration_commit_adds_the_compile_only_build_for_testing`, `test_a_mixed_train_keeps_the_hosted_run`, `test_a_package_only_train_with_no_swift_core_result_is_red`
 - Tests: `test_package_only_train_runs_swift_test_with_no_build_and_no_hosted_run`, `test_public_interface_change_adds_the_compile_only_build_for_testing`, `test_a_migration_commit_adds_the_compile_only_build_for_testing`, `test_a_mixed_train_keeps_the_hosted_run`, `test_a_package_only_train_with_no_swift_core_result_is_red`
 - State: only the spec sentence landed (`692fad1`); no code decides a package-only train (`git grep package-only fichero-builder` is empty).
@@ -988,13 +996,13 @@ Tests: <fichero-builder/tests/test_swift_core_rung.py>
 
 #### Step 0.6 — the package's tests build, and a guard keeps them building (#8548)
 - Behaviours: `code-org.core.package-tests-build`
-- Files: fichero/fichero-core/Tests/FicheroCoreTests/EngineRestartPolicyTests.swift, <fichero/Tests/Unit/general/Models/EngineLifecycleControllerRestartTests.swift>, scripts/check_swift_core_boundary.py, fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py
-- Done when: `swift test --package-path fichero/fichero-core` green (the `swift-core` row), `test_a_package_test_naming_an_app_only_type_is_refused` (new rule 8 of `check_swift_core_boundary`: a test file under the package names no type declared only under `fichero/fichero`)
-- Tests: `swift test --package-path fichero/fichero-core` green (the `swift-core` row), `test_a_package_test_naming_an_app_only_type_is_refused` (new rule 8 of `check_swift_core_boundary`: a test file under the package names no type declared only under `fichero/fichero`)
+- Files: fichero/fichero-core/Tests/FicheroCoreTests/EngineRestartPolicyTests.swift, <fichero/Tests/Unit/general/Services/EngineLifecycleControllerRestartTests.swift> (the type is in `Services/`, so the mirror rule puts its test there), scripts/add-swift-file.rb (registers the new hosted test), scripts/check_swift_hostless_share.py (the baseline raised from 15 to the measured 32 per mille), scripts/check_swift_core_boundary.py, fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py
+- Done when: `swift test --package-path fichero/fichero-core` green (the `swift-core` row), `test_a_package_test_naming_an_app_only_type_is_refused` (new rule 8 of `check_swift_core_boundary`: a test file under the package names no type declared only under `fichero/fichero`), `check_swift_hostless_share` baseline 32
+- Tests: `swift test --package-path fichero/fichero-core` green (the `swift-core` row), `test_a_package_test_naming_an_app_only_type_is_refused` (new rule 8 of `check_swift_core_boundary`: a test file under the package names no type declared only under `fichero/fichero`), `check_swift_hostless_share` baseline 32
 - State: confirmed red on 2026-12-27: `swift build --build-tests --package-path fichero/fichero-core` fails in `EngineRestartPolicyTests.swift:100-113` (`EngineProcessControl`, `EmbeddedBackendService`, `EngineLifecycleController` are app types). Two earlier cases of the same cause were moved out (`16e38a8b67`, `83df18371a`) and CI now builds the package tests; nothing stops the next one before CI.
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>
 
-#### Step 0.7 — the three Package.resolved files agree (pin baseline to 0)
+#### Step 0.7 — the three Package.resolved files agree (pin baseline to 0) (#8681)
 - Behaviours: `code-org.core.pins-agree`
 - Files: fichero/fichero-core/Package.resolved, fichero/fichero-api-client/Package.resolved, fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved, scripts/check_swift_core_boundary.py
 - After: Step 0.6
@@ -1091,6 +1099,13 @@ Tests: <fichero-server/tests/unit/scripts/test_check_vulture_ratchet.py>
 - State: nightly, whole project; the 16 `check_dead_files.py` candidates (5 of them extension-only false positives) stay in `check_dead_files.py` until this guard has run green a week.
 Tests: <fichero-server/tests/unit/scripts/test_check_periphery_ratchet.py>
 
+#### Step 1.10 — a guard imports only the stdlib and its two helpers (#8767)
+- Behaviours: `code-org.folders.scripts-vs-package`
+- Files: scripts/check_file_placement.py (the rule), <fichero-server/tests/unit/scripts/test_check_file_placement.py>
+- Done when: `test_a_guard_importing_the_engine_or_a_third_party_package_is_refused` (a planted `scripts/check_*.py` importing `fichero_server` is red; `_scan_files.py` and its second helper are allowed), `check_file_placement --self-test`
+- Tests: `test_a_guard_importing_the_engine_or_a_third_party_package_is_refused`, `check_file_placement --self-test`
+Tests: <fichero-server/tests/unit/scripts/test_check_file_placement.py>
+
 ### Stage 2 — the tree (one review batch per step; the review names the files)
 
 #### Step 2.1 — shims out of `api/routes` (#6605, #7523, closed)
@@ -1114,36 +1129,10 @@ Tests: <fichero-server/tests/unit/scripts/test_check_file_placement.py>
 - Files: fichero-server/tests/unit/jobs/, fichero-server/tests/unit/kg/, fichero-server/tests/unit/transport/, fichero-server/tests/unit/export/, fichero-server/tests/unit/check/, fichero-server/tests/unit/harness/, fichero-server/tests/unit/seams/, fichero-server/tests/unit/activity/, fichero-server/tests/unit/packaging/, the loose `fichero-server/tests/unit/test_*.py`, scripts/check_file_placement.py (`KNOWN_VIOLATIONS`)
 - After: Step 2.2
 - Depends on: 2.2
-- Done when: `check_file_placement` whole-tree with the `[tests]` entries deleted (today 22, 2, 2, 11, 11, 1, 128, 24, 1, 28 files)
-- Tests: `check_file_placement` whole-tree with the `[tests]` entries deleted (today 22, 2, 2, 11, 11, 1, 128, 24, 1, 28 files)
+- Done when: `check_file_placement` whole-tree with the `[tests]` entries deleted (today 22, 2, 2, 11, 11, 1, 128, 24, 1, 28 files), `check_file_placement` refuses `test_<digits>_*.py` and `test_6085_one_listing.py` is renamed
+- Tests: `check_file_placement` whole-tree with the `[tests]` entries deleted (today 22, 2, 2, 11, 11, 1, 128, 24, 1, 28 files), `check_file_placement` refuses `test_<digits>_*.py` and `test_6085_one_listing.py` is renamed
 - State: the mirror rule is built in `check_file_placement` (not `check_engine_package_layout`, which holds only the three layer counts); the debt is the `[tests]` entries.
 Tests: <fichero-server/tests/unit/scripts/test_check_file_placement.py>
-
-#### Step 2.4 — `Models/` and `Services/` by feature (#7526)
-- Behaviours: `code-org.folders.swift-models-services-by-feature`
-- Files: the loose files of fichero/fichero/Models/ (346) and fichero/fichero/Services/ (217) not named by a Stage 4 cluster, scripts/check_folder_organization.py (`KNOWN_VIOLATIONS`)
-- Done when: `check_folder_organization` with the `Models` and `Services` entries deleted, `test_check_folder_organization.py`
-- Tests: `check_folder_organization` with the `Models` and `Services` entries deleted, `test_check_folder_organization.py`
-- State: one feature cluster per batch (review lanes S1 to S4), at most about 50 files a batch.
-Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
-
-#### Step 2.5 — `Views/Components` and `Views/Library` emptied of feature files (#7527)
-- Behaviours: `code-org.folders.swift-feature-folders`
-- Files: fichero/fichero/Views/Components/ (27 loose files and subfolders), fichero/fichero/Views/Library/ (48 loose files), scripts/check_folder_organization.py (`KNOWN_VIOLATIONS`)
-- After: Step 2.4
-- Depends on: 2.4
-- Done when: `check_folder_organization` with `Views/Components` and `Views/Library` deleted from `KNOWN_VIOLATIONS`
-- Tests: `check_folder_organization` with `Views/Components` and `Views/Library` deleted from `KNOWN_VIOLATIONS`
-Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
-
-#### Step 2.6 — names (#7528)
-- Behaviours: `code-org.naming.swift-views-end-view`, `code-org.naming.swift-platform-suffix`
-- Files: the Swift files `check_swift_one_type_per_file --list` names under rules 3 and 4 and not in a Stage 4 cluster, scripts/check_swift_one_type_per_file.py (`KNOWN_VIOLATIONS`)
-- After: Step 2.5
-- Depends on: 2.5
-- Done when: `test_check_swift_one_type_per_file.py`, the baseline lowered to the files not renamed
-- Tests: `test_check_swift_one_type_per_file.py`, the baseline lowered to the files not renamed
-Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py
 
 #### Step 2.7 — the oversized engine modules split (#7529)
 - Behaviours: `code-org.size.python-split`
@@ -1203,7 +1192,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_dead_files.py
 
 ### Stage 4 — clusters into the core module (leaves first; one batch of pure moves per step)
 
-Each step is the script `move_to_core` over the files its behaviour names, less any file an open lane has changed. The order is by what names what: the client glue is named by every later cluster. Counts are the scan's of 2026-12-06. A step lowers the `Models` and `Services` loose-file integers of `check_folder_organization.py` by the files it moved and edits no other baseline; the measured share of `check_swift_hostless_share` is raised once, in Step 4.7.
+Each step is the script `move_to_core` over the files its behaviour names, less any file an open lane has changed. The order is by what names what: the client glue is named by every later cluster. Counts are the scan's of 2026-12-06. A step lowers the `Models` and `Services` loose-file integers of `check_folder_organization.py` by the files it moved and edits no other baseline; the measured share of `check_swift_hostless_share` (15 per mille in the baseline, 32 measured) is raised in Step 0.6 to what it measures, and each step of Stages 4 and 5 raises it again to its own measure; the `auto` rule covers lowered integers only, so a raised share is allowed for this one constant. Parallel Stage 4 steps lower the same two integers of `check_folder_organization.py` each by its own count, never by an absolute number read before a sibling landed.
 
 #### Step 4.1 — the engine client and shared rules (#7533)
 - Behaviours: `code-org.core.cluster-engine-client`
@@ -1268,17 +1257,26 @@ Tests: <fichero/fichero-core/Tests/FicheroCoreTests/Knowledge/StatementCorrectio
 - Depends on: 4.5, 4.6
 - Done when: `swift test` green in the rung with `BackupStoreTests`, `ModelFinderTiersTests` moved; `check_swift_hostless_share` baseline raised to the measured share
 - Tests: `swift test` green in the rung with `BackupStoreTests`, `ModelFinderTiersTests` moved; `check_swift_hostless_share` baseline raised to the measured share
-Tests: <fichero/fichero-core/Tests/FicheroCoreTests/IdentityStoreTests.swift>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
+Tests: <fichero/fichero-core/Tests/FicheroCoreTests/BackupStoreTests.swift>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
 
 ### Stage 5 — shared types out of view files, then the second wave
 
 One feature a batch, one step each, in this order; each step lowers the `check_swift_layer_direction` baseline and raises the `check_swift_hostless_share` one, so they are a chain.
 
+#### Step 5.0 — UI parts out of `Models/` and `Services/` (#8766)
+- Behaviours: `code-org.core.models-services-import-no-ui`
+- Files: the files `check_swift_layer_direction --list` names under `ui-import files` (53 on 2026-12-27), split into the logic half and a `Type+SwiftUI.swift` half, one feature a batch, scripts/check_swift_layer_direction.py (the baseline)
+- After: Step 4.7
+- Depends on: 4.7
+- Done when: `check_swift_layer_direction` `ui-import files` lowered from 53 to the stated number per batch and to the number the groomed issue names for the last, `swift test` green in the rung
+- Tests: `check_swift_layer_direction` `ui-import files` lowered from 53 to the stated number per batch, `swift test` green in the rung
+Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
+
 #### Step 5.1 — shared types leave view files: Activity (#7540)
 - Behaviours: `code-org.core.second-wave.activity`
 - Files: the view files `check_swift_layer_direction --list` names under `Views/Activity/`, their types' new files, `ActivityStore` into fichero/fichero-core/Sources/FicheroCore/Activity/, scripts/check_swift_layer_direction.py (the baseline), scripts/check_swift_hostless_share.py (the baseline)
-- After: Step 4.7
-- Depends on: 4.7
+- After: Step 5.0
+- Depends on: 5.0
 - Done when: `check_swift_layer_direction` baseline lowered by the types moved, `check_swift_hostless_share` baseline raised, `swift test` green in the rung
 - Tests: `check_swift_layer_direction` baseline lowered by the types moved, `check_swift_hostless_share` baseline raised, `swift test` green in the rung
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>, <fichero-server/tests/unit/scripts/test_check_swift_hostless_share.py>
@@ -1306,9 +1304,37 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
 - Files: the remaining view files `check_swift_layer_direction --list` names (`WindowState`, `SearchResult` …), the two guard baselines
 - After: Step 5.3
 - Depends on: 5.3
-- Done when: `check_swift_layer_direction --list` prints no file the scan calls free, `check_swift_hostless_share` baseline raised again
-- Tests: `check_swift_layer_direction --list` prints no file the scan calls free, `check_swift_hostless_share` baseline raised again
+- Done when: `check_swift_layer_direction --list` prints no file the scan calls free and `ui-import files` is 0, `check_swift_hostless_share` baseline raised again
+- Tests: `check_swift_layer_direction --list` prints no file the scan calls free and `ui-import files` is 0, `check_swift_hostless_share` baseline raised again
 Tests: <fichero-server/tests/unit/scripts/test_check_swift_layer_direction.py>
+
+#### Step 5.5 — `Models/` and `Services/` by feature (#7526)
+- Behaviours: `code-org.folders.swift-models-services-by-feature`
+- Files: the loose files of fichero/fichero/Models/ (346) and fichero/fichero/Services/ (217) not named by a Stage 4 cluster, scripts/check_folder_organization.py (`KNOWN_VIOLATIONS`)
+- After: Step 5.4
+- Depends on: 5.4
+- Done when: `check_folder_organization` with the `Models` and `Services` entries deleted, `test_check_folder_organization.py`
+- Tests: `check_folder_organization` with the `Models` and `Services` entries deleted, `test_check_folder_organization.py`
+- State: one feature cluster per batch (review lanes S1 to S4), at most about 50 files a batch, groomed into one issue per feature folder with its file list from `check_folder_organization --list`. It files only what the second scan leaves in the target.
+Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
+
+#### Step 5.6 — `Views/Components` and `Views/Library` emptied of feature files (#7527)
+- Behaviours: `code-org.folders.swift-feature-folders`
+- Files: fichero/fichero/Views/Components/ (27 loose files and subfolders), fichero/fichero/Views/Library/ (48 loose files), scripts/check_folder_organization.py (`KNOWN_VIOLATIONS`)
+- After: Step 5.5
+- Depends on: 5.5
+- Done when: `check_folder_organization` with `Views/Components` and `Views/Library` deleted from `KNOWN_VIOLATIONS`
+- Tests: `check_folder_organization` with `Views/Components` and `Views/Library` deleted from `KNOWN_VIOLATIONS`
+Tests: fichero-server/tests/unit/scripts/test_check_folder_organization.py
+
+#### Step 5.7 — names (#7528)
+- Behaviours: `code-org.naming.swift-views-end-view`, `code-org.naming.swift-platform-suffix`
+- Files: the Swift files `check_swift_one_type_per_file --list` names under rules 3 and 4 and not in a Stage 4 cluster, scripts/check_swift_one_type_per_file.py (`KNOWN_VIOLATIONS`)
+- After: Step 5.6
+- Depends on: 5.6
+- Done when: `test_check_swift_one_type_per_file.py`, the baseline lowered to the files not renamed
+- Tests: `test_check_swift_one_type_per_file.py`, the baseline lowered to the files not renamed
+Tests: fichero-server/tests/unit/scripts/test_check_swift_one_type_per_file.py
 
 ### Stage 6 — the Fichero Server package (section J; surface review 2026-12-10)
 
@@ -1406,11 +1432,13 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - Tests: `actions-in-routers` at 0 and its baseline 0, `scripts/check_openapi_route_set_current.py`
 Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 
-#### Step 6.5 — `db/__init__.py` into one mixin module per area; `llm/__init__.py` and `models/__init__.py` re-export only (#7545)
-- Behaviours: `code-org.layers.database-by-area`
-- Files: fichero-server/src/fichero_server/db/__init__.py, fichero-server/src/fichero_server/llm/__init__.py, fichero-server/src/fichero_server/models/__init__.py and the new mixin modules beside them, scripts/check_python_file_size_ratchet_baseline.json (the three integers)
-- Done when: `check_python_file_size_ratchet` with the three modules under 200 lines and their baseline entries deleted, every importer's line unchanged (`test_check_python_file_size_ratchet.py`)
-- Tests: `check_python_file_size_ratchet` with the three modules under 200 lines and their baseline entries deleted, every importer's line unchanged (`test_check_python_file_size_ratchet.py`)
+#### Step 6.5 — the search result classes of `db/__init__.py` go to `search/` (#7545)
+- Behaviours: `code-org.layers.database-search-classes`
+- Files: fichero-server/src/fichero_server/db/__init__.py, fichero-server/src/fichero_server/search/, scripts/check_python_file_size_ratchet_baseline.json (the `db/__init__.py` integer)
+- After: Step 6.14, Step 6.2
+- Depends on: 6.14, 6.2
+- Done when: `check_python_file_size_ratchet` with the `db/__init__.py` integer lowered by the lines moved, every importer's line unchanged, every data-layer AST guard that named `db/__init__.py` by path re-pointed and shown red on a violation planted in a new module, `test_database_method_names_are_unchanged` (a pytest over `dir(Database)`: the same set before and after)
+- Tests: `check_python_file_size_ratchet` with the `db/__init__.py` integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
 Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
 
 #### Step 6.6 — jobs and the activity parts of `workflows/` into `activity/`; library sync into `sharing/` (#7546)
@@ -1438,9 +1466,72 @@ Tests: <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>
 - Files: fichero-server/src/fichero_server/api/main.py, fichero-server/src/fichero_server/api/ (the three new modules), the size baseline integer
 - After: Step 6.7
 - Depends on: 6.7
-- Done when: `check_python_file_size_ratchet` with `api/main.py` under the line, `scripts/check_openapi_route_set_current.py`
-- Tests: `check_python_file_size_ratchet` with `api/main.py` under the line, `scripts/check_openapi_route_set_current.py`
+- Done when: `check_python_file_size_ratchet` with `api/main.py` under the line, `scripts/check_openapi_route_set_current.py`, every data-layer AST guard that named `api/main.py` by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with `api/main.py` under the line, `scripts/check_openapi_route_set_current.py`, every data-layer AST guard that named `api/main.py` by path re-pointed and shown red on a violation planted in a new module
 Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
+
+#### Step 6.15 — `Database`: the segments mixin (#8768)
+- Behaviours: `code-org.layers.database-segments-mixin`
+- Files: fichero-server/src/fichero_server/db/__init__.py, the new `segments_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.5
+- Depends on: 6.5
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.16 — `Database`: the documents mixin (#8769)
+- Behaviours: `code-org.layers.database-documents-mixin`
+- Files: fichero-server/src/fichero_server/db/__init__.py, the new `documents_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.15
+- Depends on: 6.15
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.17 — `Database`: the knowledge mixin (#8770)
+- Behaviours: `code-org.layers.database-knowledge-mixin`
+- Files: fichero-server/src/fichero_server/db/__init__.py, the new `knowledge_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.16
+- Depends on: 6.16
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.18 — `Database`: the jobs mixin; `db/__init__.py` re-exports only (#8771)
+- Behaviours: `code-org.layers.database-by-area`
+- Files: fichero-server/src/fichero_server/db/__init__.py, the new `jobs_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.17
+- Depends on: 6.17
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `db/__init__.py` baseline entry deleted and the module under 200 lines, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `db/__init__.py` baseline entry deleted and the module under 200 lines, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.19 — `llm/__init__.py` re-exports only (#8772)
+- Behaviours: `code-org.layers.llm-init-reexports`
+- Files: fichero-server/src/fichero_server/llm/__init__.py, the new modules beside it, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.14, Step 6.2
+- Depends on: 6.14, 6.2
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `llm/__init__.py` entry deleted and the module under 200 lines, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `llm/__init__.py` entry deleted and the module under 200 lines, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.20 — `models/__init__.py` re-exports only (#8773)
+- Behaviours: `code-org.layers.models-init-reexports`
+- Files: fichero-server/src/fichero_server/models/__init__.py, the new modules beside it, scripts/check_python_file_size_ratchet_baseline.json (the integer)
+- After: Step 6.19
+- Depends on: 6.19
+- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `models/__init__.py` entry deleted and the module under 200 lines, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, the `models/__init__.py` entry deleted and the module under 200 lines, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
+
+#### Step 6.21 — the package-import table, and the leaves pinned at zero (#8774)
+- Behaviours: `code-org.layers.package-import-table`
+- Files: scripts/check_engine_package_layout.py (the table of which package may import which, and a count of imports off the table), scripts/check_engine_package_layout_baseline.json, <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>
+- After: Step 6.1
+- Depends on: 6.1
+- Done when: `test_check_engine_package_layout.py` (the leaves `mcp`, `resources`, `search`, `citations`, `editorial`, `integrations`, `observability` and `books` pinned at baseline zero; `core`, `models`, `db` and `security` importing nothing above them; a planted import off the table is red), the count of imports off the table lowered, never raised
+- Tests: `test_check_engine_package_layout.py` (the leaves pinned at zero; `core`, `models`, `db`, `security` import nothing above them; a planted import off the table is red)
+Tests: <fichero-server/tests/unit/scripts/test_check_engine_package_layout.py>
 
 ## Decisions
 
@@ -1452,7 +1543,7 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - 2026-12-27 manager (`code-org.core.one-import-line`, section H, open points): `@_exported import FicheroCore` is accepted (built in `App/CoreModule.swift`); the package's tests do not join the Xcode test plan: the rung is the one place they run.
 - 2026-12-27 manager (section I, the five questions): (1) keep Apple's generator as a build plugin with its output not committed, and close the search for another client; (2) the timing of the client module's compile is already kept: the rung writes a `swift-core-time` row per package run, the client package included (`fichero_builder/swift_core_timing.py`), so no step; (3) filtering the generated client to the operations the app calls opens as a step only if the kept timing shows a fall of a third or more is available, and then reads both trees (`code-org.core.guards-scan-the-package`); (4) lifting the generator cap is a step when upstream issue 947 ships, with a timing before and after; (5) the `422` answer is not changed now. Nothing in section I is a step today.
 - 2026-12-27 manager (section J and Stage 6): an engineering layout with an empty contract diff (`check_openapi_route_set_current` proves it) and no user-visible effect, so it needs an independent review, not the owner's sign-off; the wave of Stage 6 starts when that review is recorded on #8680. Step 6.7 renames folders and modules and changes no URL path.
-- 2026-12-27 manager (Stage 2 and Stage 6): Step 2.7 leaves to Stage 6 the modules it owns (the three package `__init__.py` files, `execution/jobs.py`, `api/main.py`, every module under `api/routes/`), so no file has two owners; a file bound for the core module moves once, in its cluster, not in 2.4, 2.5 or 2.6.
+- 2026-12-27 manager (Stage 2 and Stage 6): Step 2.7 leaves to Stage 6 the modules it owns (the three package `__init__.py` files, `execution/jobs.py`, `api/main.py`, every module under `api/routes/`), so no file has two owners; a file bound for the core module moves once, in its cluster, not in 5.5, 5.6 or 5.7.
 - 2026-12-19 manager: Item 1, package boundaries inside fichero-server: extend scripts/check_engine_package_layout.py with a table of package to siblings it may import and a count of imports off the table (only falls). Stage 1 pins the leaves (mcp, resources, search, citations, editorial, integrations, observability, books) at baseline zero; stage 2 makes core, models, db, security import nothing above them (breaks the cycle); stage 3 takes imports of api from 119 to zero. The order inside the base is for code-organization.md. (moved from the master plan of 2026-11-28, §8.2, #8514)
 - 2026-12-10 manager: The server code layout moves come after the Swift core module and after the removal batches (so dead code is not moved): one logic package per area, routers thin, nothing outside api importing from it; three counts that only fall and nine pure moves, the two unwritten guards first. Written 2026-12-11 as section J and Stage 6 of the spec, a draft the owner approves; each baseline is what its guard counts the day it lands. (moved from the old build order, §In order, #8514)
 - 2026-12-06 owner: code-organization is in phase-1 as tier 1 (the Swift core module first); its lane id is the manager's to add. (moved from the old roadmap data, §header, #8514)
