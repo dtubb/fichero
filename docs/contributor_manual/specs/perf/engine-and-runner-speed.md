@@ -369,7 +369,9 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   book through `provider_batch.replayed_answer` (called from `llm/__init__.py`, before any egress check or client), under the key
   `<kind>|<_vision_cache_key>` (vision keeps its bare key); the book is the seam's ContextVar book or the strict book named by
   `FICHERO_BENCH_REPLAY_BOOK`. Not built: the `FICHERO_LLM_REPLAY` name and the books directory. Test:
-  `fichero-server/tests/unit/llm/test_replay_every_call_kind.py`.
+  `fichero-server/tests/unit/llm/test_replay_every_call_kind.py`. A vision call under the strict book is answered
+  (or refused with `ReplayMiss`) before the in-memory result cache (#8278), pinned by
+  `fichero-server/tests/unit/llm/test_bench_cloud_replay.py::test_a_warm_result_cache_never_answers_a_call_the_book_lacks`.
 - `testbench.cloud.miss-fails-loudly` — **[GAP]** (#8272) in a bench run, a call whose key has no recorded line raises a
   replay miss naming the step, the page and the key, and no request leaves the engine.
 - `testbench.cloud.faults-are-cases` — **[PARTIAL]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
