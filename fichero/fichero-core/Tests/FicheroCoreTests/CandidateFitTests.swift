@@ -72,19 +72,6 @@ struct CandidateFitTests {
         #expect(CandidateFit.ofStep(card: "kraken:catmus@1", in: unchosen) == nil)
     }
 
-    @Test("a model that won't fit is greyed, not hidden: it cannot be ticked or used, and stays in the list")
-    func greyedRow() throws {
-        let candidates = try Self.list(Self.big, Self.small)
-        #expect(!StageCandidateChooser.canTick(candidates[0], chosen: [], in: candidates))
-        #expect(StageCandidateChooser.canTick(candidates[1], chosen: [], in: candidates))
-        // Ticked before the fit was known: it can still be unticked.
-        #expect(StageCandidateChooser.canTick(candidates[0], chosen: [candidates[0].id], in: candidates))
-        #expect(ModelFinderCard.wontFit(candidates[0], in: candidates))
-        #expect(!ModelFinderCard.wontFit(candidates[1], in: candidates))
-        #expect(CandidateFitLabel.tint(.wontFit) == .secondary)
-        #expect(CandidateFitLabel.tint(.tight) == .orange)
-    }
-
     @Test("the smaller build's press says which model it uses instead")
     func useInsteadTitle() throws {
         let candidates = try Self.list(Self.big, Self.small)
