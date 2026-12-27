@@ -838,7 +838,8 @@ def page_compare(db: Database, page_id: str, *, only: set[str] | None = None,
         built = [line for line in built if line.differs]
     for line in built:
         line.frame_bbox = carry(line.bbox)
-    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built)
+    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built,
+                                  page_score=page_level_score(db, page_id, answer.pass_id, raw))
 
 
 def _overlap(a: list[float], b: list[float]) -> float:
@@ -899,8 +900,7 @@ def try_compare(db: Database, page_id: str, stage: str, *, only: set[str] | None
         built = [line for line in built if line.differs]
     for line in built:
         line.frame_bbox = carry(line.bbox)
-    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built,
-                                  page_score=page_level_score(db, page_id, answer.pass_id, raw))
+    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built)
 
 
 @router.get("/{page_id}/compare-readers", response_model=CompareReadersResponse)
