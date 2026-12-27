@@ -762,7 +762,7 @@ Nothing in the project changes.
   calling `follow_bookmark` (from a route or the app; it writes directly, not through `document.relink_originals`),
   the app resolving bookmarks the engine cannot, Retry offering the other missing originals (#6733); carrying trained models with a moved project. *Test:* engine matching
   `fichero-server/tests/unit/importers/test_locate_originals_5672.py` and `test_original_is_there_6733.py`; the ask-once, the summary and the
-  no-second-prompt launch `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`. *Built (#8609):* unrelated to this bullet: `OriginalsStoreTests.swift` mock replies carry `linked_not_a_file`.
+  no-second-prompt launch `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`. *Built (#8609):* unrelated to this bullet: `OriginalsStoreTests.swift` mock replies carry `linked_not_a_file`. *Built (#8609):* unrelated to this bullet: `OriginalsStoreTests.swift` mock replies carry `linked_not_a_file`.
 - `transfer.machine.incoming-bounded` — **[PARTIAL]** (#5657, security review 2026-10-11) a far peer cannot
   fill this disk: a copy is refused (413) before anything is written when one object is over 512 MB, the whole
   over 20 GB or 100,000 objects, or this disk would keep less than 5 GB free once it and every other copy still
