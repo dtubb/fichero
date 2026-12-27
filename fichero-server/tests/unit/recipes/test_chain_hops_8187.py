@@ -7,7 +7,7 @@ import asyncio
 import pytest
 
 from fichero_server.models import Artifact, DocType, Document
-from fichero_server.recipes import answers, chain, done, runner, start
+from fichero_server.recipes import chain, done, runner, start
 from tests.fixture_paths import sample_file
 
 
