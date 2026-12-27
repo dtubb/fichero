@@ -1708,7 +1708,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
-        if rest := s.pop("rest", ""):  # #6589: an over-bound hand-in's rest, handed in again from its original head (done journals the hand-in)
+        if (rest := s.pop("rest", "")) and not pieces.held(lane, rest):  # #6589: an over-bound hand-in's rest, handed in again from its original head unless a later step holds it already
             if why := done(lane["id"], rest):
                 alert(lane["id"], s["step"], why, lane["id"], [])
         if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
