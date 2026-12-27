@@ -76,3 +76,16 @@ def test_a_missing_book_fails_loudly(book, monkeypatch, tmp_path):
     monkeypatch.setenv(pb.REPLAY_BOOK_ENV, str(tmp_path / "absent.jsonl"))
     with pytest.raises(FileNotFoundError):
         _read(*PAGES[0][:2])
+
+
+def test_a_warm_result_cache_never_answers_a_call_the_book_lacks(book):
+    prompt, images = PAGES[0][0] + " (changed)", PAGES[0][1]
+    llm._LLM_RESULT_CACHE[llm._vision_cache_key(CONFIG, prompt, images)] = "a stale cached text"
+    with pytest.raises(pb.ReplayMiss, match="no recorded answer"):
+        _read(prompt, images)
+
+
+def test_the_book_answers_before_the_result_cache(book):
+    prompt, images = PAGES[1][0], PAGES[1][1]
+    llm._LLM_RESULT_CACHE[llm._vision_cache_key(CONFIG, prompt, images)] = "a stale cached text"
+    assert _read(prompt, images) == "text of page 1"
