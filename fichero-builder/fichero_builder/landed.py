@@ -350,6 +350,63 @@ def untrailed_spec_flips_message(repo, commits: list[dict]) -> str:
     return ("a commit flips a spec bullet to [OK]/[BUILT] without a `Behaviour: <id>` trailer: " + ", ".join(f"{c} {i}" for c, i in bad)) if bad else ""
 
 
+STEP_HEAD = re.compile(r"^#### Step (\d+\.\d+)")
+TEST_NAME = re.compile(r"[\w.:/-]+")
+
+
+def _flipped(repo, c: dict) -> set[str]:
+    """The behaviour ids a commit turns from an open tag to [OK]/[BUILT] in a spec."""
+    diff = _git(repo, "show", "--format=", "-U0", c["sha"], "--", str(SPECS)).stdout.splitlines()
+    return {m.group(1) for ln in diff if ln.startswith("-") and (m := OPEN_TAG.match(ln))} & {m.group(1) for ln in diff if (m := DONE_TAG.match(ln))}
+
+
+def _step_blocks(text: str):
+    """[(step number, behaviour ids, [done-when names])] of a spec's `#### Step N.M` blocks (the template's `- Behaviours:` / `- Done when:` lines)."""
+    out, cur = [], None
+    for ln in text.split("\n"):
+        if m := STEP_HEAD.match(ln):
+            cur = (m.group(1), set(), [])
+            out.append(cur)
+        elif ln.startswith("#"):
+            cur = None
+        elif cur and (b := re.match(r"^(?:- )?Behaviours?:\s*(.*)", ln.strip())):
+            cur[1].update(re.findall(r"`([a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+)`", b.group(1)))
+        elif cur and (d := re.match(r"^(?:- )?Done when:\s*(.*)", ln.strip())):
+            cur[2].extend(m2.group(0) for t in d.group(1).split(",") if (m2 := TEST_NAME.search(t.replace("`", ""))))
+    return out
+
+
+def done_when_missing(repo, commits: list[dict], rev: str = "HEAD") -> list[tuple[str, str, str]]:
+    """#8649: [(spec file, step number, test name)] a flipped behaviour's step names in `Done when:` that the tree at `rev` lacks: a test
+    file (by name) or a test function (`Class.test_x` is looked up as `test_x`), found by grep."""
+    flipped = set().union(*(_flipped(repo, c) for c in commits)) if commits else set()
+    if not flipped:
+        return []
+    out, files = [], _git(repo, "ls-tree", "-r", "--name-only", rev).stdout.split()
+    for spec in (f for f in files if f.startswith(f"{SPECS}/") and f.endswith(".md")):
+        text = _git(repo, "show", f"{rev}:{spec}").stdout
+        if "Done when" not in text:
+            continue
+        for num, ids, names in _step_blocks(text):
+            if not ids & flipped:
+                continue
+            for name in names:
+                leaf = name.rsplit("::", 1)[-1].rsplit(".", 1)[-1] if not name.endswith((".py", ".swift")) else name
+                if name.endswith((".py", ".swift")):
+                    found = any(f == name or f.endswith("/" + Path(name).name) for f in files)
+                else:
+                    found = _git(repo, "grep", "-q", "-F", "-e", leaf, rev, "--", ":!" + str(SPECS), ":!docs").returncode == 0
+                if not found:
+                    out.append((spec, num, name))
+    return out
+
+
+def done_when_missing_message(repo, commits: list[dict], rev: str = "HEAD") -> str:
+    """#8649: the refusal text of the Done-when check ('' when clean), in the spec-clean rule's style: the landing and the lane's ready check say the same words."""
+    bad = done_when_missing(repo, commits, rev)
+    return ("a commit flips a spec behaviour to [OK]/[BUILT] but a test its step's `Done when:` names is not on the branch: " + ", ".join(f"Step {n} ({Path(f).name}) {t}" for f, n, t in bad)) if bad else ""
+
+
 def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     """Owner ruling 2026-12-17: the issues the person sees (label `from-user`, or the range changes a Swift file, or a spec file citing
     the number has a "What the person sees" part) close with the release that carries them; the rest close on landing. A gh that cannot
@@ -653,7 +710,7 @@ def main(a) -> int:
     def spec_clean():
         if a.no_issues:
             return "skipped (--no-issues)"
-        if why := untrailed_spec_flips_message(repo, commits_of(repo, base, sha)):
+        if why := untrailed_spec_flips_message(repo, commits_of(repo, base, sha)) or done_when_missing_message(repo, commits_of(repo, base, sha), sha):
             raise Red(why)
         would = sorted({ch["file"] for ch in mark_specs_ok(a.root, commits_of(repo, base, sha), write=False)})
         status = {f: _git(a.root, "status", "--porcelain", "--", f) for f in would}

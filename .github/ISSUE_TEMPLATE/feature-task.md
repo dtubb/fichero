@@ -9,6 +9,13 @@ assignees: []
 <!-- Milestone = the spec's name. One issue per reviewable slice. Blocked on the maintainer
      (a ruling, a token, credit, an account)? Label `needs-your-decision` and say exactly what is needed. -->
 
+## Plan step
+<!-- #8649: filled by the builder's spec sync; by hand, copy the spec's step -->
+- Spec: docs/contributor_manual/specs/<area>/<spec>.md
+- Step: N.M
+- After: <steps or #issues that must land first, or none>
+- Files: <paths this step will touch>
+
 ## Spec behaviours
 <!-- `behaviour.id` lines this delivers, in docs/contributor_manual/specs/<area>/<spec>.md -->
 

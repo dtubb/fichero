@@ -40,6 +40,9 @@ bad = [] if os.environ.get("FICHERO_LADDER_RUNGS") else [r for r in (spec_tool.s
 if why := landed.untrailed_spec_flips_message(".", landed.commits_of(".", base, rev)):  # #8649: the landing's own spec-clean rule, at the check
     print(f"FAIL: spec-clean: {why}")
     bad.append({"ok": False, "name": "spec-clean", "_printed": True})
+if why := landed.done_when_missing_message(".", landed.commits_of(".", base, rev), rev):  # #8649: every test a flipped behaviour's step names exists
+    print(f"FAIL: done-when: {why}")
+    bad.append({"ok": False, "name": "done-when", "_printed": True})
 for r in bad:
     if r.get("_printed"):
         continue
