@@ -133,7 +133,8 @@ def step_model(step: dict, lane_model: str) -> str:
     start = step.get("sized")
     if not start or start not in LADDER or "sonnet" not in lane_model or step.get("model_up"):
         return lane_model
-    up = bool(step.get("fix_rounds") or step.get("restarts") or (step.get("rounds", 0) >= 2 and not step.get("head")))
+    ran = step.get("ran_on")  # a step that already ran above its start stays there: a reset of restarts or rounds never sends it back down
+    up = bool(step.get("fix_rounds") or step.get("restarts") or (ran in LADDER and LADDER.index(ran) > LADDER.index(start)) or (step.get("rounds", 0) >= 2 and not step.get("head")))
     return LADDER[min(LADDER.index(start) + up, len(LADDER) - 1)]
 
 
