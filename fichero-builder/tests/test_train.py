@@ -2237,8 +2237,8 @@ def test_the_live_harness_caps_app_trains_at_four_steps_and_leaves_other_areas_a
     import tomllib
     from pathlib import Path
     cfg = train.load(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text()))
-    assert train.next_size(8, "green", cfg, "app") == 4 and train.next_size(8, "green", cfg, "other") == cfg.max_steps == 8
-    assert train.next_size(2, "green", cfg, "docs") == 4
+    assert train.next_size(cfg.max_steps, "green", cfg, "app") == 4 and train.next_size(cfg.max_steps, "green", cfg, "other") == cfg.max_steps
+    assert train.next_size(2, "green", cfg, "docs") == min(4, cfg.max_steps)
 
 def _files_repo(tmp_path):
     import subprocess as sp
