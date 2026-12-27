@@ -203,7 +203,7 @@ Earlier documents, now folded in or kept as the manual:
   in `kg/kg-predictions.md` (#7366), which also removes the apply route (#7365). The guard finds 0
   violations and 7 by-design routes among 41 (2026-12-15)
   (`test_the_real_allowlist_holds_no_violation`).
-- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) no handler anywhere under
+- `actions.no-residual-direct-mutations` — **[PARTIAL]** (#4084) (checked 2026-12-27: `test_the_ratchet_holds_on_the_real_tree` is red on two new bare handlers in `api/routes/mcp/servers.py`, see `actions.ratchet-is-green-on-the-real-tree`) no handler anywhere under
   `api/routes/` writes outside a registered action without a recorded class and reason.
   `fichero-server/scripts/audit_routes_outside_action_layer.py` lists 341 of 567 mutating
   handlers with no `registry.invoke` in their body, 328 of them unreviewed (document 61, system
@@ -229,6 +229,9 @@ Earlier documents, now folded in or kept as the manual:
   (`fichero-server/tests/unit/api/test_routes_search.py`, `TestSavedSearchRoutesRunTheirActions`).
   The surface diff of step 2.1 counts a classed handler as reviewed. Not built: a class or an action
   for each of the 312.
+- `actions.ratchet-is-green-on-the-real-tree` — **[BROKEN]** (#4084) the whole-tree ratchet and the single-connection guard pass on the tree as it stands. Checked 2026-12-27: `supply_mcp_server_secrets` and `take_migrated_mcp_secrets` in `fichero-server/src/fichero_server/api/routes/mcp/servers.py` are bare handlers in neither the baseline nor the classes file, and the first runs `app_db.conn.execute("CHECKPOINT")` outside the locked seam, which fails `test_the_ratchet_holds_on_the_real_tree` and `test_single_connection_guardrail.py`. Step 1.5 classes the two in `scripts` data (a setting, a read) and replaces the raw checkpoint with a typed `Database` method. Tests to write: none new; the two existing tests pass.
+- `actions.document-and-system-handlers-are-classed` — **[GAP]** (#4084) each baseline handler under `api/routes/document/` and `api/routes/system/` is classed (action, read-only, setting, job or owner question, with a reason) or runs `registry.invoke`, and leaves the baseline. Test (to write): `fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py` asserts the baseline holds none of those two packages.
+- `actions.workflow-and-ai-handlers-are-classed` — **[GAP]** (#4084) the same for `api/routes/workflow/` and `api/routes/ai/`. Test (to write): the same file asserts the baseline holds none of them.
 - `audit.research-source-actions` — **[OK]** (#4435) creating a research source is the
   undoable action `research.source.create`
   (`fichero-server/tests/unit/models/test_research_notes_actions.py`, `test_create_source_is_undoable`).
@@ -244,7 +247,7 @@ Earlier documents, now folded in or kept as the manual:
 
 ### E. One log, one undo: the duplicates that still run
 
-- `audit.one-log-not-two` — **[BROKEN]** (#7228) `MutationLog` is not written and
+- `audit.one-log-not-two` — **[OK]** (#7228) (checked 2026-12-27: `test_mutation_log_names_its_actor.py`, `kg/test_mutations.py` and the NLP-draft purge cases in `api/test_routes_documents.py` pass) `MutationLog` is not written and
   `POST /api/kg/mutations/{id}/undo` does not exist. The writes in `entities.py`, `documents.py`,
   `claim/curation.py`, `claims.py` and `db/migrations/runner.py` and the mutations route module
   are deleted, and the Mac client has no call to the route. Still open: the merge, split and
@@ -257,7 +260,7 @@ Earlier documents, now folded in or kept as the manual:
   `ActionAudit` row and no other trail.
   Built: the merge, split and authority-link writes no longer write `EntityMergeAudit` rows
   (#7229, `audit.merge-history-reads-the-action-record`) and the tests that read them are converted.
-- `audit.merge-history-reads-the-action-record` — **[BROKEN]** (#7229) an entity merge, split
+- `audit.merge-history-reads-the-action-record` — **[OK]** (#7229) an entity merge, split
   or authority link writes one trail. Today each also writes an `EntityMergeAudit` row
   (`api/routes/kg/entity_curation.py`), `GET /api/kg/entity-curation/audit` lists that table,
   and `POST /api/kg/entity-curation/audit/{audit_id}/undo` is a second undo door that the Mac
@@ -284,6 +287,10 @@ Earlier documents, now folded in or kept as the manual:
   consulting them: a second gate that gates nothing. Tests to write: a rule that holds an
   action for a model actor stops that action in `registry.invoke`; the decision is read from
   the audit row; the submit, approve and audit routes are gone.
+- `audit.undo-guard-refuses-the-generic-reason` — **[GAP]** (#7231) `scripts/check_undo_coverage.py` refuses a new baseline entry whose reason is the generic "no undo registration". Test (to write): `fichero-server/tests/unit/scripts/test_check_undo_coverage.py` adds a case that the guard fails on such an entry.
+- `audit.undo-reasons-decided-for-kg-research-documents` — **[GAP]** (#7231) each gap under `/api/kg`, `/api/research`, `/api/documents`, `/api/hermeneutics` and `/api/claims` carries a decided reason or an undo. Test (to write): `test_check_undo_coverage.py` holds the count of generic reasons in those paths to zero.
+- `audit.undo-reasons-decided-for-workflows-providers` — **[GAP]** (#7231) the same for `/api/workflows`, `/api/workflow-execution`, `/api/providers`, `/api/model-comparison`, `/api/local-inference`, `/api/images`, `/api/batches` and `/api/chains`. Test (to write): the same file holds those paths to zero.
+- `audit.agent-write-policy-routes-and-table-are-gone` — **[GAP]** (#7230) `/api/agents/write*`, `/api/policies/orchestration*` and the `agent_write_audit` table are removed once the engine gate is built, with no Mac client call left. Test (to write): `fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py` is replaced by a case that the routes answer 404 and the generated contract has no such path.
 - `audit.every-mutating-op-has-an-undo-surface-or-says-why-not` — **[PARTIAL]** (#7231, #4907)
   every mutating operation is undoable or records a decided reason why not.
   `scripts/check_undo_coverage.py` is green against a baseline of 546 gaps
@@ -301,7 +308,7 @@ Earlier documents, now folded in or kept as the manual:
 
 ### F. Every door opens onto the one registry
 
-- `audit.only-the-action-surface-reaches-capabilities` — **[OK]** (#4847, #4866) agents,
+- `audit.only-the-action-surface-reaches-capabilities` — **[PARTIAL]** (#4847, #4866) (red on 2026-12-27: the surface-diff test names `PUT /api/mcp-servers/{server_id}/secrets` and `POST /api/mcp-servers/secrets/take-migrated`, two handlers added after the remainder was last set; step 1.5 classes them and step 2.1 shows the diff green) agents,
   the CLI and MCP reach a mutating capability only through a registered action. Built: every
   write in `mcp/tools.py` goes through `registry.invoke` and a source scan with an empty bypass
   list holds it (`fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py`); the
@@ -309,7 +316,9 @@ Earlier documents, now folded in or kept as the manual:
   operations the generated CLI and MCP tools expose against the registry, so a tool onto a
   handler that writes outside an action is named. Test to write: that diff, with the list of
   step 1.5 as its allowed remainder. Built: a guard diffs the mutating operations the generated CLI surface and the generated MCP tools expose against the contract and the route scan; an exposed operation must be a mutating operation of the contract, have a route function, and either call `registry.invoke` or be in the remainder, else it is named (`test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder`, `test_the_surface_diff_names_a_handler_that_writes_outside_the_registry`).
-- `audit.every-action-has-one-class` — **[OK]** (#8500) every registered action has exactly one class,
+- `audit.chat-may-run-any-action-its-role-may-after-confirm` — **[GAP]** (#1847) once the person confirms, the chat runs any action the person's role may run (owner-only and destructive ones included), not four allowlisted writes. Test (to write): `fichero-server/tests/unit/actions/test_chat_tools_loop.py` adds a case that a confirmed owner-only action runs for an owner and is refused for a viewer.
+- `audit.chat-confirm-card-is-shown-in-the-app` — **[GAP]** (#1847) the Mac chat shows a held call as a card with what it will change and two buttons, and sends the person's answer. Test (to write): a new case in `fichero/Tests/Unit/general/Services/ChatServiceDTOMappingTests.swift` that a held-call event builds a card whose confirm sends the confirm request.
+- `audit.every-action-has-one-class` — **[PARTIAL]** (#8500) (red on 2026-12-27: `classification.merge_restore` and `training.start_names_here` reach no class in `test_every_registered_action_has_exactly_one_class`; step 1.15) every registered action has exactly one class,
   decided by one table (`fichero-server/src/fichero_server/actions/action_classes.py`), in this order: owner-only is **protected**;
   read-only is **read**; a named protected action (accepting, merging, marking ground truth, rights, keys, caps,
   deleting for good, moving between machines) is **protected**; a named proposal (an agent's own record, outside
@@ -374,83 +383,212 @@ an AppleScript verb; the chat transcript shows each tool call.
 
 ## Build order
 
-Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (the retired build order).
+Stage 1 is tier 1 work. Stage 2 is tier 7 work in this milestone (the retired build order). Steps are small and one-area. Step N.x is
+wave N: a step never depends on a later wave, and steps that touch the same file run in order through `After:`. Steps marked done are
+built and tested (checked 2026-12-27) and are kept so the numbering holds.
 
 ### Stage 1 — One write path, one log, one undo
 
 #### Step 1.1 — a request-bound action with no user is refused; "system" is for jobs only (#3129, #2980)
+- Status: done
 - Behaviours: `audit.request-without-user-is-refused`
-- Tests: fichero-server/tests/unit/security/test_invoke_actor_cannot_be_forged.py, fichero-server/tests/unit/actions/test_actor_attribution.py (new cases in those files): a request with no user is refused and writes no row; a job records "system"; the bootstrap and session contract cases (#2980)
+- Tests: fichero-server/tests/unit/security/test_invoke_actor_cannot_be_forged.py, fichero-server/tests/unit/actions/test_actor_attribution.py
+- Files: fichero-server/src/fichero_server/api/auth.py
+- Done when: done (tests pass)
 - Size: S
 
 #### Step 1.2 — MutationLog and its undo route retire; ActionAudit is the one log (#7228)
+- Status: done
 - Behaviours: `audit.one-log-not-two`
-- Tests: fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py (no source constructs a MutationLog), fichero-server/tests/unit/kg/test_mutations.py (an entity, claim or document delete writes one ActionAudit row and no MutationLog row), fichero-server/tests/unit/api/test_routes_documents.py (the NLP-draft purge writes no MutationLog row)
+- Tests: fichero-server/tests/unit/api/test_mutation_log_names_its_actor.py, fichero-server/tests/unit/kg/test_mutations.py, fichero-server/tests/unit/api/test_routes_documents.py
+- Files: fichero-server/src/fichero_server/api/routes/kg/
+- Done when: done (tests pass)
 - Size: M
 
 #### Step 1.3 — merge, split and authority link write one trail; the entity-curation audit routes go (#7229)
+- Status: done
 - Behaviours: `audit.merge-history-reads-the-action-record`
-- Tests: fichero-server/tests/unit/api/test_routes_entity_curation.py (new cases in that file): one row in one table per merge, the history reads ActionAudit, undo through the registry route, no entity-curation undo call in the generated client
+- Tests: fichero-server/tests/unit/api/test_routes_entity_curation.py, fichero-server/tests/unit/api/test_merge_history_reads_the_action_record.py
+- Files: fichero-server/src/fichero_server/knowledge/merge_history.py
+- After: 1.2
 - Depends on: 1.2
+- Done when: done (tests pass)
 - Size: M
 
 #### Step 1.4 — the last kg and entity routes: job-shaped actions for the long ones, a recorded class for the rest (#4831)
+- Status: done
 - Behaviours: `audit.every-mutating-route-uses-the-registry`
 - Tests: fichero-server/tests/unit/scripts/test_check_routes_use_action_layer.py
+- Files: fichero-server/src/fichero_server/api/routes/kg/
+- After: 1.2
 - Depends on: 1.2
+- Done when: done (tests pass)
 - Size: M
 
-#### Step 1.5 — the whole-tree list of direct writers becomes a ratchet with a class per handler (#4084)
-- Behaviours: `actions.no-residual-direct-mutations`
-- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py (new cases in that file): the list fails on an unclassed handler and on a count that rises
-- Depends on: 1.4
-- Size: M
-
-#### Step 1.6 — a research browser save is an audited action with an inverse (#4435)
-- Behaviours: `audit.research-source-actions`
-- Tests: fichero-server/tests/unit/models/test_research_notes_actions.py (new case in that file): a browser save writes one audit row and is undone through its inverse
+#### Step 1.5 — the whole-tree ratchet and the single-connection guard are green again (#4084)
+- Behaviours: `actions.ratchet-is-green-on-the-real-tree`
+- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py, fichero-server/tests/unit/scripts/test_single_connection_guardrail.py
+- Files: fichero-server/src/fichero_server/api/routes/mcp/servers.py, fichero-server/scripts/routes_outside_action_layer_classes.json, fichero-server/src/fichero_server/db/app.py
+- Done when: `take_migrated_mcp_secrets` is classed read-only and `supply_mcp_server_secrets` a setting, each with a reason, and the raw CHECKPOINT call becomes a typed `Database` method; `test_the_ratchet_holds_on_the_real_tree` and `test_single_connection_guardrail.py` pass with the baseline no larger
 - Size: S
 
-#### Step 1.7 — every undo-coverage gap records a decided reason (#7231)
-- Behaviours: `audit.every-mutating-op-has-an-undo-surface-or-says-why-not`
-- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py (new case in that file): the guard refuses the generic reason
+#### Step 1.6 — a research browser save is an audited action with an inverse (#4435)
+- Status: done
+- Behaviours: `audit.research-source-actions`
+- Tests: fichero-server/tests/unit/models/test_research_notes_actions.py
+- Files: fichero-server/src/fichero_server/api/routes/research/tools.py
+- Done when: done (tests pass)
+- Size: S
+
+#### Step 1.7 — the undo-coverage guard refuses the generic reason (#7231)
+- Behaviours: `audit.undo-guard-refuses-the-generic-reason`
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Files: scripts/check_undo_coverage.py, fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- After: 1.5
 - Depends on: 1.5
+- Done when: a new baseline entry carrying the generic reason fails the guard, an existing one still passes, and the new test asserts both
+- Size: S
+
+#### Step 1.8 — the agent-write policy is evaluated inside registry.invoke (#7230)
+- Behaviours: `audit.agent-write-policy-is-one-gate`
+- Tests: fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py
+- Files: fichero-server/src/fichero_server/actions/registry.py, fichero-server/src/fichero_server/llm/orchestration_policy.py
+- After: 1.1
+- Depends on: 1.1
+- Done when: a holding rule stops a model actor's action in `registry.invoke` and the decision is on the `ActionAudit` row; a person's action is not touched
 - Size: M
 
-#### Step 1.8 — the agent-write policy is evaluated inside registry.invoke; its own routes and audit table go (#7230)
-- Behaviours: `audit.agent-write-policy-is-one-gate`
-- Tests: fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py (new cases in that file): a holding rule stops a model actor's action in registry.invoke and the decision is on the audit row
-- Depends on: 1.1
+#### Step 1.9 — undo reasons decided for the kg, research, documents, hermeneutics and claims gaps (#7231)
+- Behaviours: `audit.undo-reasons-decided-for-kg-research-documents`
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Files: scripts/check_undo_coverage_known_gaps.json, fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- After: 1.7
+- Depends on: 1.7
+- Done when: no entry under those five paths carries the generic reason (each is undoable or says why not, read from its handler) and the ceiling test is lowered to match
+- Size: M
+
+#### Step 1.10 — undo reasons decided for the workflow, provider, model, image, batch and chain gaps (#7231)
+- Behaviours: `audit.undo-reasons-decided-for-workflows-providers`
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Files: scripts/check_undo_coverage_known_gaps.json, fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- After: 1.9
+- Depends on: 1.9
+- Done when: no entry under those eight paths carries the generic reason and the ceiling test is lowered to match
+- Size: M
+
+#### Step 1.11 — undo reasons decided for every remaining gap (#7231)
+- Behaviours: `audit.every-mutating-op-has-an-undo-surface-or-says-why-not`
+- Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Files: scripts/check_undo_coverage_known_gaps.json
+- After: 1.10
+- Depends on: 1.10
+- Done when: no baseline entry carries the generic reason; the ceiling is zero
+- Size: M
+
+#### Step 1.12 — classify the document and system handlers in the baseline (#4084)
+- Behaviours: `actions.document-and-system-handlers-are-classed`
+- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py
+- Files: fichero-server/scripts/routes_outside_action_layer_baseline.json, fichero-server/scripts/routes_outside_action_layer_classes.json
+- After: 1.5
+- Depends on: 1.5
+- Done when: no baseline handler under `api/routes/document/` or `api/routes/system/` remains: each is classed with a reason or runs `registry.invoke`; the baseline only shrinks
+- Size: M
+
+#### Step 1.13 — classify the workflow and ai handlers in the baseline (#4084)
+- Behaviours: `actions.workflow-and-ai-handlers-are-classed`
+- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py
+- Files: fichero-server/scripts/routes_outside_action_layer_baseline.json, fichero-server/scripts/routes_outside_action_layer_classes.json
+- After: 1.12
+- Depends on: 1.12
+- Done when: no baseline handler under `api/routes/workflow/` or `api/routes/ai/` remains; the baseline only shrinks
+- Size: M
+
+#### Step 1.14 — classify the remaining baseline handlers (#4084)
+- Behaviours: `actions.no-residual-direct-mutations`
+- Tests: fichero-server/tests/unit/scripts/test_audit_routes_outside_action_layer.py
+- Files: fichero-server/scripts/routes_outside_action_layer_baseline.json, fichero-server/scripts/routes_outside_action_layer_classes.json
+- After: 1.13
+- Depends on: 1.13
+- Done when: the baseline is empty and every bare handler carries a class and a reason
+- Size: M
+
+#### Step 1.15 — the two unclassed actions get a class (#8500)
+- Behaviours: `audit.every-action-has-one-class`
+- Tests: fichero-server/tests/unit/actions/test_action_classes_8500.py
+- Files: fichero-server/src/fichero_server/actions/action_classes.py
+- Done when: `classification.merge_restore` and `training.start_names_here` each reach one class and `test_every_registered_action_has_exactly_one_class` passes
+- Size: S
+
+#### Step 1.16 — the agent-write routes and audit table are removed (#7230)
+- Behaviours: `audit.agent-write-policy-routes-and-table-are-gone`
+- Tests: fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py
+- Files: fichero-server/src/fichero_server/api/routes/workflow/orchestration.py, fichero-server/src/fichero_server/db/app.py
+- After: 1.8
+- Depends on: 1.8
+- Done when: `/api/agents/write*` and `/api/policies/orchestration*` answer 404, the generated contract and the Mac client have no call to them, and old rows stay readable
 - Size: M
 
 ### Stage 2 — Every door opens onto the one registry
 
-#### Step 2.1 — a guard diffs the CLI's and MCP's mutating operations against the registry (#4847)
+#### Step 2.1 — the surface diff of the CLI's and MCP's mutating operations is green (#4847)
 - Behaviours: `audit.only-the-action-surface-reaches-capabilities`
-- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py (new case in the first file): the diff
+- Tests: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py, fichero-cli/tests/test_cli_reaches_capabilities_only_over_http.py
+- Files: fichero-server/tests/unit/api/test_mcp_tools_write_through_registry.py
+- After: 1.5
 - Depends on: 1.5
-- Size: M
+- Done when: `test_every_mutating_operation_the_mcp_and_cli_expose_is_in_the_contract_and_in_the_registry_or_the_remainder` passes with the remainder no larger
+- Size: S
 
 #### Step 2.2 — the chat holds a mutating call until the person confirms it in the transcript (#1847)
 - Behaviours: `audit.chat-tools-share-the-registry`
 - Tests: fichero-server/tests/unit/actions/test_chat_tools_loop.py, fichero-server/tests/unit/api/test_action_chat_tools.py
+- Files: fichero-server/src/fichero_server/actions/chat_tools.py
+- After: 1.1, 1.8
 - Depends on: 1.1, 1.8
+- Done when: a mutating call the chat makes is held with what it will change, runs only after a confirm request from the signed-in person, and is refused after a decline; the four allowlisted writes are held too
 - Size: M
 
 #### Step 2.3 — move actions for an artifact, an annotation and a page, so a drop has one to call (#3707)
+- Status: done
 - Behaviours: `actions.drop-resolves-to-typed-action`
-- Tests: fichero-server/tests/unit/api/test_action_layer_batch3.py (new cases in that file): each of the three moved by its action and undone
+- Tests: fichero-server/tests/unit/api/test_action_layer_batch3.py
+- Files: fichero-server/src/fichero_server/api/routes/
+- Done when: done (tests pass)
 - Size: M
 
 #### Step 2.4 — App Intents take typed entities and the delete intent asks first (#3304)
+- Status: done
 - Behaviours: `audit.app-intents-use-typed-entities-not-raw-ids`
-- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift (a new suite in that file, the Mac automation-door tests): each FicheroActionIntents record parameter is an AppEntity with a query; the delete intent requests confirmation
+- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift
+- Files: fichero/fichero/Intents/FicheroActionIntents.swift
+- Done when: done (`ActionIntentsTypedEntitiesTests` green on the macOS runner, issue #8201)
 - Size: S
 
 #### Step 2.5 — AppleScript engine verbs come from the registry and run through /api/actions/invoke (#5262)
 - Behaviours: `audit.applescript-is-a-door-onto-the-action-layer`
-- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift (new case in that file): an engine verb writes one audit row through the invoke route
+- Tests: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift
+- Files: fichero/Tests/Unit/mac/AppleScriptSurfaceTests.swift
+- After: 2.1
 - Depends on: 2.1
+- Done when: an engine verb run in the test writes one audit row that names the AppleScript client, and the suite is green on the macOS runner
+- Size: M
+
+#### Step 2.6 — after a confirm the chat may run any action the person's role may run (#1847)
+- Behaviours: `audit.chat-may-run-any-action-its-role-may-after-confirm`
+- Tests: fichero-server/tests/unit/actions/test_chat_tools_loop.py
+- Files: fichero-server/src/fichero_server/actions/chat_tools.py
+- After: 2.2
+- Depends on: 2.2
+- Done when: the allowlist is replaced by the role check; a confirmed owner-only action runs for an owner and is refused for a viewer
+- Size: S
+
+#### Step 2.7 — the Mac chat shows a held call as a card with Confirm and Decline (#1847)
+- Behaviours: `audit.chat-confirm-card-is-shown-in-the-app`
+- Tests: fichero/Tests/Unit/general/Services/ChatServiceDTOMappingTests.swift
+- Files: fichero/fichero/Services/ChatService.swift, fichero/fichero/Views/Chat/ChatView.swift, fichero/Tests/Unit/general/Services/ChatServiceDTOMappingTests.swift
+- After: 2.2
+- Depends on: 2.2
+- Done when: a held-call event shows a card naming what will change; Confirm and Decline send the engine's confirm request; the new case is green on the macOS runner
 - Size: M
 
 ## Test matrix
@@ -472,6 +610,10 @@ Hard gate: `scripts/check_routes_use_action_layer.py` and `scripts/check_undo_co
 the `check_*.py` sweep; the whole-tree ratchet of step 1.5 joins them when it lands.
 
 ## Decisions
+
+- 2026-12-27 manager (engineering): steps 1.1 to 1.4, 1.6, 2.3 and 2.4 are built and pinned; steps 1.5, 2.1 and 2.5 and every later step are open. The 284 generic undo reasons and the 312 baseline handlers are worked in three batches each, in order, because each batch edits the same data file.
+- 2026-12-27 manager (engineering): a chat call is held by the engine, which answers with the held call and takes a separate confirm request, so every client (app, test) uses one rule; the confirm card in the app is its own step (2.7) so the engine half has an app half.
+- 2026-12-27 manager (engineering): the agent-write policy ruling of 2026-12-06 stands (fold it into `registry.invoke`); #7230 no longer waits on the owner.
 
 - 2026-12-01 owner: q.37 #1847: may the chat change data? Answer: Yes, with a confirm. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.38 #3129: a request with no user? Answer: Refused. (moved from the questions list, #8514)
