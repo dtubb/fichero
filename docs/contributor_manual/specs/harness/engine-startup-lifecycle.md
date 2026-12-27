@@ -427,6 +427,12 @@ end-to-end acceptance passes.
 - Depends on: 4.12
 - Size: S
 
+#### Step 4.14 — no async route calls `registry.invoke` on the loop (#6355)
+- Behaviours: `engine.async-routes-invoke-off-the-loop`
+- Tests: fichero-server/tests/unit/api/test_note_writes_off_the_loop_6355.py, fichero-server/tests/unit/scripts/test_check_async_route_invoke_6355.py
+- Depends on: 4.13
+- Size: S
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
