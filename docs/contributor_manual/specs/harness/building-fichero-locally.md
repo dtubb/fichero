@@ -552,7 +552,9 @@ Spec-change: owner 2026-11-20.
   commit boundary that never splits a test commit from the fix citing its issue) and records the original head as the
   rest; the landing of that piece hands the rest in again, so it becomes the lane's next batch at the original head
   unless a step at or after the cursor already holds it (the rest is an ancestor of its head or piece head: `pieces.held`),
-  then nothing is queued again (`fichero-builder/fichero_builder/queue.py` `done`, `tick_lane`; the cut in `fichero-builder/fichero_builder/pieces.py`
+  then nothing is queued again. A `done` at a head past that cut piece while it still waits is the next piece, a new batch
+  behind it, never a re-take that would hand in the piece and the head together (`pieces.past_cut`;
+  `fichero-builder/fichero_builder/queue.py` `done`, `tick_lane`; the cut in `fichero-builder/fichero_builder/pieces.py`
   `cut_to_piece`, `first_piece`; the rest is handed in again by `tick_lane`). A maintainer lane is never cut (the bound skips its batches), nor a lane
   whose base does not resolve. One commit alone over the bound is refused with an alert.
   Test: `fichero-builder/tests/test_diff_bound_split.py`. Left: the part-2 step named above is not made; the rest is
