@@ -197,6 +197,9 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   **Built 2026-12-15 (#7238):** all eight. `GET /api/actions/audit` takes repeated `ids`; `AuditStore.undo` reads the step and the row the undo wrote (the
   answer's `audit_id`) in one request, replaces the step where it is and puts the new row first. *Tests:*
   `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`,
+  `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_more_than_fifty_ids_are_refused`
+  (50 ids answer, 51 are refused with 422; it overrides the database dependency the router holds, so it passes after
+  an earlier test reloads `api.main`, #8436),
   `fichero/Tests/Unit/general/Models/AuditStoreTests.swift` (written; the Swift tests were not built or run).
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): all eight are built; six are tested (`StoreMutatorSpliceTests`, `AuditStoreTests`, `BatchStoreTests`, `test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`). No test asserts `importAction` or `WorkspaceStore.save` splices one row. Step 6.8 (#8808); Test (to write) in `fichero/Tests/Unit/general/Models/StoreMutatorSpliceTests`: `testImportActionSplicesOneRowWithNoListRequest`.
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,
