@@ -32,7 +32,6 @@ from fichero_server.models.knowledge import (
     ProvenanceKind,
     SourceType,
 )
-from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch, refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
 from fichero_server.models.statement_translation import merge_translations, stamp_request
 from fichero_server.models import ClaimListResponse, Document
@@ -375,6 +374,7 @@ def _delete_claim_links_for_claim(db: Database, claim_id: str) -> list[dict[str,
 
 def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeClaim:
     """Create + persist a knowledge claim (validation + heuristic attribution)."""
+    from fichero_server.api.routes.claim.subject_refusal import refuse_date_subject
     refuse_date_subject(request.subject_canonical)
     # Validate source document exists (manual claims have no source doc)
     if request.source_document_id is not None:
@@ -474,12 +474,7 @@ def create_claim_impl(db: Database, request: ClaimCreateRequest) -> KnowledgeCla
     return claim
 
 
-def patch_claim_impl(
-    db: Database,
-    claim_id: str,
-    request: ClaimPatchRequest,
-    actor: str | None = None,
-) -> tuple[KnowledgeClaim, dict[str, Any]]:
+def patch_claim_impl(db: Database, claim_id: str, request: ClaimPatchRequest, actor: str | None = None) -> tuple[KnowledgeClaim, dict[str, Any]]:
     """Apply a patch to an existing claim. Returns (claim, before_snapshot).
 
     An edit that changes what the claim *says* also records who said so and
@@ -489,6 +484,7 @@ def patch_claim_impl(
     and the thing it corrected. Provenance is stamped through #4415's guard —
     the same mechanism dates (#3322 5b) and catalogue re-runs already use.
     """
+    from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch
     from fichero_server.workflows.curation_guard import record_superseded, stamp
     from fichero_server.workflows.tools._entity_writer import claim_identity_snapshot
 

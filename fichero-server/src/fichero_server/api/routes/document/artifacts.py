@@ -55,10 +55,6 @@ from fichero_server.media.transcript_alignment import (
     STATUS_KEY,
     TRANSCRIPT_LINE_COUNT_KEY,
 )
-from fichero_server.media.transcript_alignment_service import (
-    align_and_build_artifact,
-    resolve_transcript,
-)
 from fichero_server.models import Artifact, ArtifactTypeListResponse, Document
 from fichero_server.core.off_loop import off_loop
 
@@ -750,6 +746,8 @@ async def align_transcript_to_regions(
     regions_artifact = db.get(Artifact, artifact_id)
     if not regions_artifact:
         raise HTTPException(status_code=404, detail=f"Artifact not found: {artifact_id}")
+
+    from fichero_server.media.transcript_alignment_service import align_and_build_artifact, resolve_transcript  # lazy: off the app import (#8119)
 
     transcript = resolve_transcript(db, regions_artifact.document_id)
     if not transcript:
