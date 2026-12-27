@@ -10,6 +10,7 @@ from typing import Any
 
 from fichero_server.db import Database, db_manager
 from fichero_server.llm import LLMConfig
+from fichero_server.media.pdf_render import PdfRenderError
 from fichero_server.models import DocType, Document, Status
 from fichero_server.workflows.registry import register_tool
 from fichero_server.workflows.types import DataType, PortDef, State
@@ -56,11 +57,11 @@ def _chapter_title_from_line(line: str) -> str | None:
 
 
 def _outline_rows(doc: Any) -> list[tuple[str, int]]:
-    """Outline rows ``(normalised title, 1-based page)`` from an open ``PdfFile``, every level flattened."""
+    """Outline rows ``(normalised title, 1-based page)`` from an open ``PdfPages``, every level flattened."""
     try:
         raw = doc.outline()
-    except Exception as exc:
-        logger.debug("PDF outline read failed for %s: %s", doc.path, exc)
+    except (PdfRenderError, ValueError) as exc:
+        logger.debug("PDF outline read failed: %s", exc)
         return []
     rows: list[tuple[str, int]] = []
     for _level, title, page in raw:
@@ -170,10 +171,10 @@ def _ranges_from_starts(
 def detect_chapter_ranges(pdf_path: str | Path) -> list[ChapterRange]:
     """Detect chapter ranges from outline, heading heuristics, or fallback."""
     path = Path(pdf_path)
-    from fichero_server.media.pdf_text import PdfFile
+    from fichero_server.media.pdf_render import PdfPages
 
-    with PdfFile(path) as doc:
-        page_count = doc.page_count
+    with PdfPages(path) as doc:
+        page_count = doc.count
         outline_rows = _outline_rows(doc)
         if outline_rows:
             ranges = _ranges_from_starts(

@@ -185,15 +185,15 @@ the other deleted; Stage 1 does that before anything else is built on the import
   `test_a_real_pdf_split_without_kreuzberg_has_the_page_count_and_each_pages_own_text` and
   `test_no_engine_module_imports_pymupdf` in
   `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`;
-  `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_text.py`).
-  *Built:* a PDF's info dictionary is read through pypdfium2 (`PdfFile.metadata`;
+  `fichero-server/tests/unit/media/test_pdf_text.py` for the reader (`media/pdf_render.py`).
+  *Built:* a PDF's info dictionary is read through pypdfium2 (`PdfPages.metadata`;
   `fichero-server/tests/unit/bibliography/test_bibliography_extractor.py`); a page's text layer is read through
   pypdfium2 (`PdfPages.text`, the reader the import uses) by the page-text repair and by `PDFLoader`, which takes
-  its page count and info dictionary through pypdfium2 (`PdfFile.page_count`, `PdfFile.metadata`;
+  its page count and info dictionary through pypdfium2 (`PdfPages.count`, `PdfPages.metadata`;
   `fichero-server/tests/unit/workflows/test_metadata_tools_never_write_page_text.py`,
   `fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py`); the chapter split and the book structure
-  read the outline through pypdfium2 (`PdfFile.outline`), and the chapter split takes heading sizes from
-  `PdfPages.lines`, with pypdf not importable (`fichero-server/tests/unit/media/test_pdf_text.py`); each page's
+  read the outline through pypdfium2 (`PdfPages.outline`), and the chapter split takes heading sizes from
+  `PdfPages.lines`, with PyMuPDF not importable (`fichero-server/tests/unit/media/test_pdf_text.py`); each page's
   text (`PdfPages.text`) and the page labels (`PdfPages.label`) come through pypdfium2
   (`fichero-server/tests/unit/cli/test_split_chapters.py`,
   `fichero-server/tests/unit/workflows/test_book_structure.py`); a page's words with their boxes are read through

@@ -45,10 +45,10 @@ def extract_from_pdf_metadata(path: str | Path) -> dict[str, Any]:
         return {}
 
     from fichero_server.media.pdf_render import PdfRenderError
-    from fichero_server.media.pdf_text import PdfFile
+    from fichero_server.media.pdf_render import PdfPages
 
     try:
-        with PdfFile(path) as doc:
+        with PdfPages(path) as doc:
             info = doc.metadata() or {}
     except (PdfRenderError, OSError, ValueError) as exc:
         logger.warning("PDF open failed for %s: %s", path, exc)
