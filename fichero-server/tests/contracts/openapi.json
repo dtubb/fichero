@@ -16011,7 +16011,7 @@
           "signs"
         ],
         "summary": "Mark Identifications",
-        "description": "Every identification of the mark, oldest first, side by side.",
+        "description": "Every identification of the mark, oldest first, side by side (less what a blind campaign withholds).",
         "operationId": "mark_identifications_api_signs_marks__mark_id__identifications_get",
         "parameters": [
           {
@@ -16117,6 +16117,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LineTextResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signs/marks/campaigns/{campaign_id}/agreement": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Campaign Agreement",
+        "description": "How far the annotators agree, per page, annotator and sign (`decipher.campaign.agreement`). The lead's to read.\n\nA mark is compared when two or more annotators judged it; each annotator's newest identification counts.\nIt agrees when they all name the same thing.",
+        "operationId": "campaign_agreement_api_signs_marks_campaigns__campaign_id__agreement_get",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementResponse"
                 }
               }
             }
@@ -66266,6 +66309,54 @@
         "title": "AgentWriteResponse",
         "description": "Response for agent write submission."
       },
+      "AgreementCount": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "default": 0
+          },
+          "agreed": {
+            "type": "integer",
+            "title": "Agreed",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "AgreementCount"
+      },
+      "AgreementResponse": {
+        "properties": {
+          "pages": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgreementCount"
+            },
+            "type": "object",
+            "title": "Pages"
+          },
+          "annotators": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/AgreementCount"
+            },
+            "type": "object",
+            "title": "Annotators"
+          },
+          "most_disputed": {
+            "items": {
+              "$ref": "#/components/schemas/DisputedSign"
+            },
+            "type": "array",
+            "title": "Most Disputed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "annotators",
+          "most_disputed"
+        ],
+        "title": "AgreementResponse"
+      },
       "AlignTranscriptResponse": {
         "properties": {
           "status": {
@@ -79898,6 +79989,24 @@
         "title": "DiskUsageResponse",
         "description": "Disk usage broken down by model type."
       },
+      "DisputedSign": {
+        "properties": {
+          "sign": {
+            "type": "string",
+            "title": "Sign"
+          },
+          "disputed": {
+            "type": "integer",
+            "title": "Disputed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sign",
+          "disputed"
+        ],
+        "title": "DisputedSign"
+      },
       "DistributionResponse": {
         "properties": {
           "verdict": {
@@ -88773,6 +88882,11 @@
             "type": "string",
             "nullable": true,
             "title": "Accepted By"
+          },
+          "campaign_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Campaign Id"
           },
           "created_at": {
             "type": "string",

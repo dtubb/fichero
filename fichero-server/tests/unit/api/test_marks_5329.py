@@ -206,3 +206,115 @@ class TestALinesTextIsDerived:
         line_id, marks = line
         _model_identify(db, marks[1], value="unclear")
         assert self._text(client, line_id) == ""
+
+
+class TestAnnotationCampaigns:
+    """`decipher.campaign.blind`, `.agreement`, `.adjudication`. The lead is the campaign's creator (CTX)."""
+
+    @pytest.fixture(autouse=True)
+    def _actor_override_is_undone(self, client):
+        from fichero_server.api.auth import request_actor
+
+        yield
+        client.app.dependency_overrides.pop(request_actor, None)
+
+    @pytest.fixture
+    def marks(self, db, mufi_page):
+        from fichero_server.models import ContentRepresentation
+
+        doc, _ = mufi_page
+        segments = sorted({r.segment_id for r in db.all(ContentRepresentation) if r.document_id == doc.id})[:2]
+        return doc, [_record(db, s).result["mark_id"] for s in segments]
+
+    def _campaign(self, db, doc, blind=True):
+        return registry.invoke(db, "campaign.annotation.create", {
+            "name": "first pass", "guideline": "v1", "blind": blind,
+            "assignments": {"ann1": [doc.id], "ann2": [doc.id]}}, CTX).result["campaign_id"]
+
+    def _as(self, client, actor):
+        from fichero_server.api.auth import request_actor
+
+        client.app.dependency_overrides[request_actor] = lambda: actor
+        return client
+
+    def _seen(self, client, actor, mark_id):
+        got = self._as(client, actor).get(f"/api/signs/marks/{mark_id}/identifications").json()["items"]
+        return sorted(i["maker"] for i in got)
+
+    def _both_identify(self, db, mark_id, second="damaged"):
+        _identify(db, mark_id, actor="ann1", value="unclear")
+        _identify(db, mark_id, actor="ann2", value=second)
+
+    def test_a_blind_campaign_withholds_others_identifications(self, client, db, marks):
+        doc, (m1, _) = marks
+        self._campaign(db, doc)
+        self._both_identify(db, m1)
+        assert self._seen(client, "ann1", m1) == ["ann1"]
+        assert self._seen(client, "epigrapher", m1) == ["ann1", "ann2"], "the lead sees both"
+
+    def test_the_counting_read_is_blind_too(self, client, db, marks):
+        doc, (m1, _) = marks
+        self._campaign(db, doc)
+        self._both_identify(db, m1)
+        got = self._as(client, "ann1").get(f"/api/signs/marks/{m1}/counting").json()["identification"]
+        assert got["maker"] == "ann1"
+
+    def test_finishing_ones_pages_lifts_the_veil_and_closing_lifts_it_for_all(self, client, db, marks):
+        doc, (m1, _) = marks
+        cid = self._campaign(db, doc)
+        self._both_identify(db, m1)
+        registry.invoke(db, "campaign.annotation.finish", {"campaign_id": cid},
+                        ActionContext(actor="ann1", library_path=None, is_bootstrap=True))
+        assert self._seen(client, "ann1", m1) == ["ann1", "ann2"]
+        assert self._seen(client, "ann2", m1) == ["ann2"]
+        registry.invoke(db, "campaign.annotation.close", {"campaign_id": cid}, CTX)
+        assert self._seen(client, "ann2", m1) == ["ann1", "ann2"]
+
+    def test_a_campaign_that_is_not_blind_withholds_nothing(self, client, db, marks):
+        doc, (m1, _) = marks
+        self._campaign(db, doc, blind=False)
+        self._both_identify(db, m1)
+        assert self._seen(client, "ann1", m1) == ["ann1", "ann2"]
+
+    def test_only_an_assigned_annotator_finishes(self, db, marks):
+        doc, _ = marks
+        cid = self._campaign(db, doc)
+        with pytest.raises(HTTPException) as err:
+            registry.invoke(db, "campaign.annotation.finish", {"campaign_id": cid}, CTX)
+        assert err.value.status_code == 403
+
+    def test_agreement_is_per_sign_annotator_and_page_and_lists_the_most_disputed(self, client, db, marks):
+        doc, (m1, m2) = marks
+        cid = self._campaign(db, doc)
+        _identify(db, m1, actor="ann1", value="unclear")
+        _identify(db, m1, actor="ann2", value="unclear")
+        self._both_identify(db, m2)
+        got = self._as(client, "epigrapher").get(f"/api/signs/campaigns/{cid}/agreement").json()
+        assert got["pages"][doc.id] == {"compared": 2, "agreed": 1}
+        assert got["annotators"]["ann1"] == {"compared": 2, "agreed": 1}
+        assert {s["sign"] for s in got["most_disputed"]} == {"unclear", "damaged"}
+        assert got["most_disputed"][0]["disputed"] == 1
+
+    def test_agreement_is_the_leads_to_read(self, client, db, marks):
+        doc, _ = marks
+        cid = self._campaign(db, doc)
+        assert self._as(client, "ann1").get(f"/api/signs/campaigns/{cid}/agreement").status_code == 403
+
+    def test_the_lead_adjudicates_and_the_decision_is_an_identification_with_its_maker(self, client, db, marks):
+        doc, (_, m2) = marks
+        cid = self._campaign(db, doc)
+        self._both_identify(db, m2)
+        decided = registry.invoke(db, "campaign.annotation.adjudicate",
+                                  {"campaign_id": cid, "mark_id": m2, "value": "damaged"}, CTX)
+        got = self._as(client, "epigrapher").get(f"/api/signs/marks/{m2}/identifications").json()["items"]
+        assert [(i["maker"], i["campaign_id"]) for i in got][-1] == ("epigrapher", cid)
+        assert got[-1]["id"] == decided.result["identification_id"]
+        assert self._as(client, "epigrapher").get(f"/api/signs/marks/{m2}/counting").json()["identification"]["maker"] == "epigrapher"
+
+    def test_an_annotator_cannot_adjudicate(self, db, marks):
+        doc, (_, m2) = marks
+        cid = self._campaign(db, doc)
+        with pytest.raises(HTTPException) as err:
+            registry.invoke(db, "campaign.annotation.adjudicate", {"campaign_id": cid, "mark_id": m2, "value": "unclear"},
+                            ActionContext(actor="ann1", library_path=None, is_bootstrap=True))
+        assert err.value.status_code == 403

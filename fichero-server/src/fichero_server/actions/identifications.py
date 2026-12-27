@@ -5,11 +5,18 @@ from __future__ import annotations
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
+from fichero_server.core.timeutil import utc_now
 from fichero_server.actions.provenance_kind import provenance_kind_from_ctx
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import Segment
-from fichero_server.models.identifications import IDENTIFICATION_VALUES, CountingRule, Identification, Mark
+from fichero_server.models.identifications import (
+    IDENTIFICATION_VALUES,
+    AnnotationCampaign,
+    CountingRule,
+    Identification,
+    Mark,
+)
 from fichero_server.models.knowledge import ProvenanceKind
 from fichero_server.models.signs import DeclaredSign, SignList
 from fichero_server.models.segments import assert_not_provisional
@@ -54,9 +61,8 @@ def _refuse(detail: str):
     raise HTTPException(status_code=422, detail=detail)
 
 
-@action("mark.identify", MarkIdentifyParams, domains=["sign"], undoable=False)
-def _action_mark_identify(db: Database, params: MarkIdentifyParams, ctx: ActionContext):
-    """Add an identification to a mark; it never replaces another (`decipher.ident.is-a-judgement`)."""
+def _identification_from(db: Database, params: MarkIdentifyParams, ctx: ActionContext, campaign_id: str | None = None):
+    """Check and save one identification; it never replaces another."""
     if db.get(Mark, params.mark_id) is None:
         raise HTTPException(status_code=404, detail=f"Mark not found: {params.mark_id}")
     if params.value not in IDENTIFICATION_VALUES:
@@ -81,12 +87,19 @@ def _action_mark_identify(db: Database, params: MarkIdentifyParams, ctx: ActionC
         mark_id=params.mark_id, value=params.value, sign_id=params.sign_id, list_id=params.list_id,
         list_number=params.list_number, certainty=params.certainty, note=params.note,
         maker=ctx.actor or None, maker_kind="person" if kind == ProvenanceKind.human else "model",
+        campaign_id=campaign_id,
     )
     db.save(ident)
     spec = ChangeSpec(domains=["sign"], target_ids=[ident.id], before=None,
                       after={"identification_id": ident.id, "mark_id": ident.mark_id, "value": ident.value},
                       emit_type="mark.identified")
     return {"identification_id": ident.id}, spec
+
+
+@action("mark.identify", MarkIdentifyParams, domains=["sign"], undoable=False)
+def _action_mark_identify(db: Database, params: MarkIdentifyParams, ctx: ActionContext):
+    """Add an identification to a mark; it never replaces another (`decipher.ident.is-a-judgement`)."""
+    return _identification_from(db, params, ctx)
 
 
 class IdentificationIdParams(BaseModel):
@@ -132,3 +145,89 @@ def _action_mark_rule_set(db: Database, params: MarkRuleParams, ctx: ActionConte
                       before=before.model_dump() if before else None,
                       after=rule.model_dump(), emit_type="mark.rule.set")
     return {"mode": rule.mode, "maker": rule.maker}, spec
+
+
+class CampaignCreateParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=200)
+    guideline: str = Field(min_length=1, max_length=200)
+    blind: bool = False
+    assignments: dict[str, list[str]]
+
+
+def _campaign(db: Database, campaign_id: str) -> AnnotationCampaign:
+    campaign = db.get(AnnotationCampaign, campaign_id)
+    if campaign is None:
+        raise HTTPException(status_code=404, detail=f"Campaign not found: {campaign_id}")
+    return campaign
+
+
+def _lead_only(campaign: AnnotationCampaign, ctx: ActionContext) -> None:
+    if provenance_kind_from_ctx(ctx) != ProvenanceKind.human or ctx.actor != campaign.created_by:
+        raise HTTPException(status_code=403, detail="only the campaign's lead does this")
+
+
+@action("campaign.annotation.create", CampaignCreateParams, domains=["sign"], undoable=False)
+def _action_campaign_create(db: Database, params: CampaignCreateParams, ctx: ActionContext):
+    """Assign pages to annotators under a guideline version (`decipher.campaign.blind`)."""
+    if provenance_kind_from_ctx(ctx) != ProvenanceKind.human:
+        raise HTTPException(status_code=403, detail="a person leads a campaign")
+    if not params.assignments:
+        _refuse("a campaign assigns pages to at least one annotator")
+    from fichero_server.models import Document
+
+    for pages in params.assignments.values():
+        for page in pages:
+            if db.get(Document, page) is None:
+                raise HTTPException(status_code=404, detail=f"Page not found: {page}")
+    campaign = AnnotationCampaign(name=params.name, guideline=params.guideline, blind=params.blind,
+                                  assignments=params.assignments, created_by=ctx.actor or None)
+    db.save(campaign)
+    spec = ChangeSpec(domains=["sign"], target_ids=[campaign.id], before=None,
+                      after=campaign.model_dump(mode="json"), emit_type="campaign.annotation.created")
+    return {"campaign_id": campaign.id}, spec
+
+
+class CampaignIdParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    campaign_id: str
+
+
+@action("campaign.annotation.finish", CampaignIdParams, domains=["sign"], undoable=False)
+def _action_campaign_finish(db: Database, params: CampaignIdParams, ctx: ActionContext):
+    """An annotator says their pages are done."""
+    campaign = _campaign(db, params.campaign_id)
+    if ctx.actor not in campaign.assignments:
+        raise HTTPException(status_code=403, detail="only an assigned annotator finishes their pages")
+    if ctx.actor not in campaign.finished:
+        campaign.finished = [*campaign.finished, ctx.actor]
+        db.save(campaign)
+    spec = ChangeSpec(domains=["sign"], target_ids=[campaign.id], before=None,
+                      after={"finished": campaign.finished}, emit_type="campaign.annotation.finished")
+    return {"finished": campaign.finished}, spec
+
+
+@action("campaign.annotation.close", CampaignIdParams, domains=["sign"], undoable=False)
+def _action_campaign_close(db: Database, params: CampaignIdParams, ctx: ActionContext):
+    """The lead closes the campaign; a blind one then shows every identification."""
+    campaign = _campaign(db, params.campaign_id)
+    _lead_only(campaign, ctx)
+    if campaign.closed_at is None:
+        campaign.closed_at = utc_now()
+        db.save(campaign)
+    spec = ChangeSpec(domains=["sign"], target_ids=[campaign.id], before=None,
+                      after={"closed": True}, emit_type="campaign.annotation.closed")
+    return {"closed": True}, spec
+
+
+class AdjudicateParams(MarkIdentifyParams):
+    campaign_id: str
+
+
+@action("campaign.annotation.adjudicate", AdjudicateParams, domains=["sign"], undoable=False)
+def _action_campaign_adjudicate(db: Database, params: AdjudicateParams, ctx: ActionContext):
+    """The lead settles rival identifications: the decision is one more identification, made by the lead."""
+    _lead_only(_campaign(db, params.campaign_id), ctx)
+    return _identification_from(db, params, ctx, campaign_id=params.campaign_id)

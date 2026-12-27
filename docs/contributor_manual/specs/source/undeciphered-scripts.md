@@ -464,14 +464,17 @@ Parts of signs:
   object type, hand and scribe.
 
 Ground truth:
-- `decipher.campaign.blind` — **[GAP]** (#5329) a campaign assigns pages to annotators under a
+- `decipher.campaign.blind` — **[OK]** (#5329) a campaign assigns pages to annotators under a
   versioned guideline. In a blind campaign the engine withholds other annotators' identifications
   of the campaign's marks from each annotator (reads and the gathered instances alike) until the
   campaign is closed or the annotator has finished their pages.
-- `decipher.campaign.agreement` — **[GAP]** (#5329) agreement is measured per sign, annotator and
+  **Built:** `campaign.annotation.create` (pages per annotator, a guideline version, blind or not), `.finish` (an assigned annotator) and `.close` (the lead); in an open blind campaign `GET /api/signs/marks/{id}/identifications`, `/counting`, `/lines/{id}/text` and the marks counts show an annotator only their own identifications until they finish or the lead closes it; the lead sees all (`fichero-server/tests/unit/api/test_marks_5329.py`). Gathered instances do not read identifications yet (`decipher.instances.without-code-point`), so nothing there is withheld.
+- `decipher.campaign.agreement` — **[OK]** (#5329) agreement is measured per sign, annotator and
   page, and the most-disputed signs are listed.
-- `decipher.campaign.adjudication` — **[GAP]** (#5329) the lead adjudicates rival
+  **Built:** `GET /api/signs/campaigns/{id}/agreement`, the lead's to read: marks judged by two or more annotators, each one's newest identification, agreed when all name the same thing; counts per page and annotator, and the signs named in a disagreement, most-disputed first (`fichero-server/tests/unit/api/test_marks_5329.py`). Per sign it lists disputes, not an agreement rate.
+- `decipher.campaign.adjudication` — **[OK]** (#5329) the lead adjudicates rival
   identifications side by side, and the decision is an identification with its maker.
+  **Built:** `campaign.annotation.adjudicate` (only the lead, a person) saves one more identification made by the lead and tagged with the campaign; the rivals stay beside it in `GET /api/signs/marks/{id}/identifications`, and under the default rule the decision, being newest, counts (`fichero-server/tests/unit/api/test_marks_5329.py`).
 
 Models:
 - `decipher.model.detect` — **[PARTIAL]** (#5332) a detector trained from the project's boxes

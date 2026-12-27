@@ -8911,6 +8911,14 @@ def fichero_signs_list_marks(
     return _rt.call("GET", "/api/signs/marks", params={"limit": limit, "offset": offset})
 
 
+def fichero_signs_campaign_agreement(
+    *,
+    campaign_id: Annotated[str, Field(description='Campaign Id')],
+) -> Any:
+    "Campaign Agreement\n\nHow far the annotators agree, per page, annotator and sign (`decipher.campaign.agreement`). The lead's to read.\n\nA mark is compared when two or more annotators judged it; each annotator's newest identification counts.\nIt agrees when they all name the same thing.\n\nRoute: GET /api/signs/marks/campaigns/{campaign_id}/agreement (toolset `signs`; reads)."
+    return _rt.call("GET", f"/api/signs/marks/campaigns/{campaign_id}/agreement")
+
+
 def fichero_signs_line_text(
     *,
     segment_id: Annotated[str, Field(description='Segment Id')],
@@ -8931,7 +8939,7 @@ def fichero_signs_mark_identifications(
     *,
     mark_id: Annotated[str, Field(description='Mark Id')],
 ) -> Any:
-    'Mark Identifications\n\nEvery identification of the mark, oldest first, side by side.\n\nRoute: GET /api/signs/marks/{mark_id}/identifications (toolset `signs`; reads).'
+    'Mark Identifications\n\nEvery identification of the mark, oldest first, side by side (less what a blind campaign withholds).\n\nRoute: GET /api/signs/marks/{mark_id}/identifications (toolset `signs`; reads).'
     return _rt.call("GET", f"/api/signs/marks/{mark_id}/identifications")
 
 
@@ -11180,6 +11188,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
     GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
     GeneratedTool("fichero_signs_list_marks", "signs", "GET", "/api/signs/marks", fichero_signs_list_marks),
+    GeneratedTool("fichero_signs_campaign_agreement", "signs", "GET", "/api/signs/marks/campaigns/{campaign_id}/agreement", fichero_signs_campaign_agreement),
     GeneratedTool("fichero_signs_line_text", "signs", "GET", "/api/signs/marks/lines/{segment_id}/text", fichero_signs_line_text),
     GeneratedTool("fichero_signs_mark_counting", "signs", "GET", "/api/signs/marks/{mark_id}/counting", fichero_signs_mark_counting),
     GeneratedTool("fichero_signs_mark_identifications", "signs", "GET", "/api/signs/marks/{mark_id}/identifications", fichero_signs_mark_identifications),

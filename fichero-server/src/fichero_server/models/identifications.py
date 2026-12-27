@@ -50,6 +50,8 @@ class Identification(BaseModel):
     maker_kind: str = "person"
     #: The person who accepted a model's proposal; a person's own identification needs none.
     accepted_by: str | None = None
+    #: Set on a lead's adjudication: the campaign whose rival identifications it settles.
+    campaign_id: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -73,3 +75,21 @@ def counting_identification(idents: list[Identification], rule: CountingRule) ->
     if rule.mode == "maker":
         live = [i for i in live if i.maker == rule.maker]
     return live[-1] if live else None
+
+
+class AnnotationCampaign(BaseModel):
+    """Pages assigned to annotators under a versioned guideline (`decipher.campaign.*`).
+
+    The lead is the creator. Not `models.campaigns.Campaign`, which is a campaign of writing.
+    """
+
+    id: str = Field(default_factory=_new_id)
+    name: str
+    guideline: str
+    blind: bool = False
+    #: annotator -> the documents (pages) they identify.
+    assignments: dict[str, list[str]] = Field(default_factory=dict)
+    finished: list[str] = Field(default_factory=list)
+    closed_at: datetime | None = None
+    created_by: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
