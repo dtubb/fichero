@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -6413,7 +6413,6 @@ def tip_whole(root, ncfg, branch: str) -> dict:
     return {"whole": lambda sha: runners.check(sha, "tip-check"), "probe": runners.probe, "check_runner": ncfg.check_runner}
 
 
-PRESUBMIT_TIMEOUT_S = 1200
 PRESUBMIT_ROOT: list = [None]  # the pinned checkout presubmit judges with; None = the builder's own (tests set it)
 
 
@@ -6444,33 +6443,9 @@ def presubmit(lane_id: str, sha: str, pinned=None) -> tuple[bool, str]:
     except (ValueError, OSError) as e:  # the live loop's rules are newer than this code (a new key) or unreadable: said, never a traceback
         journal.append("presubmit", lane=lane_id, head=want, state="skipped", detail=f"the live rules could not be read by this code: {e}"[-300:])
         return True, f"presubmit skipped: the live rules could not be read by this code (update it): {e}"
-    base_ref = cfg.base_ref or "origin/integration"
-    stricter = check_tool.stricter_files(wt, base_ref, want, cfg, pinned)  # allowlist entries only removed: head's copy judges, as in the ladder
-
-    def run(data: tuple = ()) -> tuple[bool, str]:
-        tree = None
-        try:
-            tree = check_tool._scratch_tree(wt, want, pinned, cfg, data_from_head=data, stricter_from_head=stricter)
-            r = subprocess.run(["bash", *ready], cwd=tree, capture_output=True, text=True,
-                               timeout=PRESUBMIT_TIMEOUT_S, env={**os.environ, "FICHERO_PYTHON_BIN": sys.executable})
-            return r.returncode == 0, (r.stdout + r.stderr).strip()
-        except subprocess.TimeoutExpired:
-            return False, f"presubmit timed out after {PRESUBMIT_TIMEOUT_S} s"
-        except RuntimeError as e:  # the scratch tree refused the lane's tree (a symlink out, ...): the ladder would too (review -89)
-            return False, f"presubmit refused: {e}"
-        finally:
-            check_tool.drop_tree(wt, tree)  # a worktree of the lane's repo, or the shared clone made when its git dir was not writable
     step = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-    ok, said = run(guard_data_for({**step, "head": want} if step else None, str(wt)))  # a guard-data approval bound to the files' content holds here too
-    if not ok and not said.startswith(("presubmit refused", "presubmit timed out")):
-        # a batch that changes guard DATA (a known-gaps entry for a new route) is red under the pinned copy by design: run again with
-        # head's copy of exactly those files, as the ladder's guard-data approve does. Green then = the data was the only cause: the done
-        # goes through and the ladder raises the approve (manager 2026-11-04); any other red stays a refusal.
-        base = subprocess.run(g + ["merge-base", want, "origin/integration"], capture_output=True, text=True).stdout.strip()
-        files = subprocess.run(g + ["diff", "--no-ext-diff", "--name-only", base, want], capture_output=True, text=True).stdout.split() if base else []
-        data = tuple(f for f in files if f.endswith(".json") and f.startswith(tuple(cfg.check_paths)) and f not in stricter)
-        if data and run(data)[0]:
-            ok, said = True, f"presubmit green but would need the guard-data approve for {', '.join(data)} (red under the pinned copy):\n{said}"
+    # the one verdict `lane_ready_check.sh --pinned` gives too (pinned_check.pinned_ready, #8484); a guard-data approval bound to the files' content holds here
+    ok, said = pinned_check.pinned_ready(wt, want, pinned, guard_data_for({**step, "head": want} if step else None, str(wt)))
     if not ok:  # the exact command for a mechanical red (2026-11-14): a stale allowlist entry, a missing Spec-change trailer, stale contracts
         from fichero_builder import autofix
         read = lambda f: subprocess.run(g + ["show", f"{want}:{f}"], capture_output=True, text=True).stdout  # noqa: E731

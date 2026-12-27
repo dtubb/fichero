@@ -5,6 +5,7 @@
 # usage: scripts/lane_ready_check.sh [<rev>]       # default HEAD; compares against origin/integration
 #        scripts/lane_ready_check.sh --no-guards [<rev>]  # the Builder: its own guards rung runs them from the pinned copy
 #        scripts/lane_ready_check.sh --self-test   # proves each check can fail
+#        scripts/lane_ready_check.sh --pinned <dir> [rev]  # the presubmit's verdict over the pinned copy in <dir> (#8484)
 # exit 0 = READY, 1 = not ready (each failing check is printed)
 set -uo pipefail
 PKG=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)  # the fichero-builder dir this script ships in: its rungs are imported from there
@@ -159,6 +160,31 @@ if [ "${1:-}" = "--self-test" ]; then
   out=$(cd "$wt" && check HEAD) && { echo "self-test FAIL: a broken check_folder_organization passed"; exit 1; }
   echo "$out" | grep -q "check_folder_organization" || { echo "self-test FAIL: check_folder_organization not run"; exit 1; }
   echo "self-test OK"; exit 0
+fi
+
+run_pinned_ready() {  # $1 the pinned copy's folder, $2 rev: the presubmit's verdict, the same function (check_tool.pinned_ready, #8484)
+  local py; py=$(pick_py) || { echo "FAIL: no python with tomllib (3.11+) to run the pinned ready check"; return 1; }
+  PYTHONPATH="$PKG" "$py" - "$1" "$2" <<'PYEOF'
+import subprocess, sys
+from pathlib import Path
+from fichero_builder import pinned_check
+pinned, rev = sys.argv[1:3]
+want = subprocess.run(["git", "rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], capture_output=True, text=True).stdout.strip()
+if not want:
+    print(f"FAIL: {rev} is not a commit of this tree"); sys.exit(1)
+try:
+    ok, said = pinned_check.pinned_ready(Path(".").resolve(), want, pinned)
+except (ValueError, OSError) as e:  # said, never a traceback: a red the lane can read
+    print(f"FAIL: the pinned rules could not be read: {type(e).__name__}: {e}"); sys.exit(1)
+if not ok:
+    print(said); sys.exit(1)
+PYEOF
+}
+
+if [ "${1:-}" = "--pinned" ]; then  # the presubmit's verdict over the pinned copy (#8484): the same guards, bounds and order `builder done` runs
+  pinned=${2:?"FAIL: --pinned needs the pinned copy's folder"}; rev=${3:-HEAD}
+  if out=$(run_pinned_ready "$pinned" "$rev"); then echo "READY: $(git rev-parse --short "$rev")"; exit 0; fi
+  echo "$out"; echo "NOT READY"; exit 1
 fi
 
 NO_GUARDS=""
