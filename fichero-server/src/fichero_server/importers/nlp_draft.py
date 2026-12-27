@@ -396,3 +396,53 @@ __all__ = [
     "NlpDraftResult",
     "run_nlp_draft",
 ]
+
+
+def set_aside_draft_read_from_old_text(db: "Database", doc_id: str, library: str) -> tuple[str | None, list]:
+    """Before re-reading a corrected page: purge its untouched draft rows (audited, the same
+    action a person can run), and mark every claim that survives -- checked, linked, or from
+    another extractor -- as read from text that has since changed (#5361). Returns why the old
+    draft could not be taken back (or None), and the purged entities, which
+    `return_held_entity_ids` gives their old ids back to when the re-read names them again (#8610)."""
+    from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.core.timeutil import utc_now
+    from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
+
+    ctx = ActionContext(actor="fichero", library_path=library)
+    try:
+        preview = registry.invoke(db, "entity.purge_nlp_draft", {"document_id": doc_id, "dry_run": True}, ctx)
+        held = [e for e in (db.get(KnowledgeEntity, i) for i in preview.result["entity_ids"]) if e is not None]
+        registry.invoke(db, "entity.purge_nlp_draft", {"document_id": doc_id, "dry_run": False}, ctx)
+    except Exception as exc:  # noqa: BLE001 -- returned: the caller records it on the page
+        return f"Could not take back the names read from the old text: {exc}", []
+    now = utc_now().isoformat()
+    for claim in db.query(KnowledgeClaim, source_document_id=doc_id):
+        metadata = dict(claim.metadata or {})
+        metadata["text_changed_at"] = now
+        claim.metadata = metadata
+        db.save(claim)
+    return None, held
+
+
+def return_held_entity_ids(db: "Database", held: list) -> None:
+    """A name the re-read found again is the entity it was before: the purged entity comes back under its id and
+    the claims of the entity the re-read just made move to it. A name the corrected text no longer holds stays gone."""
+    from fichero_server.models.knowledge import KnowledgeEntity
+    from fichero_server.workflows.tools._entity_writer import (
+        _repoint_claim_entity_references,
+        index_entity_removed,
+        index_entity_written,
+    )
+
+    for old in held:
+        made = [e for e in db.query(KnowledgeEntity, canonical_name=old.canonical_name, entity_type=old.entity_type)
+                if e.id != old.id and e.merged_into_id is None]
+        if not made:
+            continue
+        new = made[0]
+        _repoint_claim_entity_references(db, duplicate_ids={new.id}, survivor_id=old.id)
+        old.aliases = sorted({*(old.aliases or []), *(new.aliases or [])})
+        db.delete(new)
+        index_entity_removed(new.id)
+        db.save(old)
+        index_entity_written(old)

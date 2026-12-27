@@ -93,7 +93,7 @@ struct DocumentInspector: View {
     /// Cross-view KG focus. Entity selection now routes into the Entities tab's
     /// lower detail pane instead of replacing the whole inspector. (#3400)
     @Environment(KGFocusState.self) var kgFocusState
-    @Environment(EntityStore.self) var entityStore
+    @Environment(EntityStore.self) var entityStore: EntityStore?
 
     var body: some View {
         Group {
@@ -183,7 +183,7 @@ struct DocumentInspector: View {
     @ViewBuilder
     private func entityArm(_ entityId: String) -> some View {
         let arm = EntityInspectorArm(entityId: entityId, entityService: entityService) {
-            await entityStore.entityGone(entityId, focus: kgFocusState)
+            await entityStore?.entityGone(entityId, focus: kgFocusState)
         }
         if let claimStore {
             arm.environment(claimStore)
