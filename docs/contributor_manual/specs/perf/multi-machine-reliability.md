@@ -388,7 +388,7 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   step is a red even beside a timed-out one, and Swift tries skip `ci.runner_fault` (their own rule is `actions.failed_before_build`): the try is `fell-back` with `fault` set and
   `ok` unset, so it is not retried as a red. The builder's status has `github`: per workflow file this month's billed minutes and the
   tries' `green`, `red`, `runner_fault` and `not_run` counts (`ci.by_workflow`). Acceptance (`fichero-builder/tests/test_gh_capacity_8324.py`,
-  `test_try_run.py`): 1 run in progress and 149 completed count as 1 job in use; a run failing in set-up is a runner fault and a failing test is a red; the status
+  `fichero-builder/tests/test_try_run.py`): 1 run in progress and 149 completed count as 1 job in use; a run failing in set-up is a runner fault and a failing test is a red; the status
   sums minutes and outcomes per workflow.
 
 | Rung | Where it runs |
