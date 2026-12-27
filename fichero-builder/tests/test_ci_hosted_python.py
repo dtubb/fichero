@@ -121,7 +121,13 @@ def ladder(state, monkeypatch):
         monkeypatch.setattr(check_tool, "load", lambda p: check_tool.Config(actions_timeout_s=1500))
         monkeypatch.setattr(check_tool, "_marks_macos_only", lambda *a: False)  # the fake head is no commit; the macos_only tests put the real scan back
         real_lines = check_tool._lines
-        monkeypatch.setattr(check_tool, "_lines", lambda root, *a: [PINNED] if a[:1] == ("rev-parse",) and a[1:] == ("HEAD",) else real_lines(root, *a))
+        fake = (HEAD, BASE, PINNED)  # none is an object: asking git would lazy-fetch it from origin in a partial clone (#8126), so a fake sha is a missing object, as in a full clone
+
+        def lines(root, *a):
+            if a[:1] == ("rev-parse",) and a[1:] == ("HEAD",):
+                return [PINNED]
+            return None if any(x.startswith(fake) for x in a) else real_lines(root, *a)
+        monkeypatch.setattr(check_tool, "_lines", lines)
 
         def local():
             calls["local"] += 1
