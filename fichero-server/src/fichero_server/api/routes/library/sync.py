@@ -27,11 +27,6 @@ from pydantic import BaseModel
 
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
-from fichero_server.workflows.library_sync_db import (
-    DB_IMAGE_REL,
-    build_db_image,
-    image_cache_path,
-)
 from fichero_server.workflows.library_sync_io import build_package_manifest
 
 router = APIRouter()
@@ -91,6 +86,8 @@ def get_sync_manifest(
     """
     root = _library_root(db)
     library_id = _resolved_library_id(db)
+    from fichero_server.workflows.library_sync_db import build_db_image
+
     db_object = build_db_image(root)
     manifest = build_package_manifest(
         package_root=root,
@@ -126,6 +123,8 @@ def get_sync_object(
     the hash the manifest advertised.
     """
     root = _library_root(db).resolve()
+    from fichero_server.workflows.library_sync_db import DB_IMAGE_REL, build_db_image, image_cache_path
+
     if rel == DB_IMAGE_REL:
         db_object = build_db_image(root)
         if db_object is None:

@@ -20,7 +20,6 @@ from fichero_server.formats import (
 )
 from fichero_server.api.routes.document.format_import import ErrorDetail
 from fichero_server.models.reading_orders import OrderIsOfAnotherPass
-from fichero_server.page_export import ExportRefused, export_page
 
 router = APIRouter()
 
@@ -127,6 +126,8 @@ async def export_document_page(
     reading_kind: str = Query("transcription", description="Which kind of reading to write"),
     db: Database = Depends(get_library_database),
 ) -> PageExportResponse:
+    from fichero_server.page_export import ExportRefused, export_page  # lazy: off the app import (#8119)
+
     try:
         result = export_page(
             db, doc_id, format_name, pass_id=pass_id, order_id=order_id, reading_kind=reading_kind

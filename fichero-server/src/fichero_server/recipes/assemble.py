@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fichero_server.finddocs import AUTO_ACCEPT_ABOVE
-from fichero_server.recipes.coverage_band import BAND_ORDER
 
 _TRANSCRIBE = ("find-lines", "read-a-line", "correct")
 
@@ -705,6 +704,8 @@ def _rank_key(card: Card, material: str, a: Answers | None = None) -> tuple:
     carbon, trainable, smaller, and the card id so ties are deterministic. Without answers (the bake-off's own
     rows) every card is one tier."""
     band = a.noise_band if a is not None and a.noise_band > 0 else 0.01
+    from fichero_server.recipes.coverage_band import BAND_ORDER  # lazy: off the app import (#8119)
+
     measured = int(card.cer_measured_here / band + 1e-9) if card.cer_measured_here is not None else 1_000_000
     # A measurement on this script and material comes before the card's published average.
     m = measured_on(card, a, material)

@@ -25,7 +25,6 @@ from __future__ import annotations
 import dataclasses
 import logging
 import os
-import pwd
 import tempfile
 import threading
 from pathlib import Path
@@ -289,6 +288,8 @@ def is_sandbox_container_library_staging(path: Path, home: Path) -> bool:
 def _real_home() -> Path:
     """The person's own home from the password database. In the sandboxed engine ``Path.home()`` (``$HOME``) is the
     app's container, ``~/Library/Containers/<app>/Data``, not where their Documents are (#6255)."""
+    import pwd
+
     return Path(pwd.getpwuid(os.getuid()).pw_dir)
 
 

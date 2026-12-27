@@ -13,7 +13,6 @@ Every probe degrades to "no reason" when it cannot read its signal (not macOS, a
 missing, a sandbox refusal): an unreadable signal must never park the queue for good.
 """
 from __future__ import annotations
-from fichero_server.media import quartz_warm  # (#5745: warm() resolves Quartz names under a lock at first use)
 
 import logging
 from dataclasses import dataclass
@@ -350,6 +349,8 @@ def thermal_state_level() -> int | None:
 def seconds_since_input() -> float | None:
     """Seconds since the person last touched keyboard or mouse, or None when unreadable."""
     try:
+        from fichero_server.media import quartz_warm  # (#5745: warm() resolves Quartz names under a lock at first use)
+
         quartz_warm.warm()
         import Quartz
 

@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 from fichero_server.core.timeutil import utc_now
-from fichero_server.recipes import script_sanity as ss
 
 
 #: Each line's counting reading, `(db, rows) -> {segment id: text}`: set by the routes module that owns it (`api/routes/system/recipe_cloud_cap.py`),
@@ -41,6 +40,8 @@ def check_pages(db: Any, documents: list[str], *, pua: list[str] | None = None,
                 stop: Callable[[], bool] | None = None) -> dict[str, Any]:
     """The account: `scripts` checked against and where they came from, `pages`, `flagged_lines`, `counts` by kind,
     `share` and `reason` (the penalty `ss.penalty` gives the model test) and `lines` (segment id -> its flags)."""
+    from fichero_server.recipes import script_sanity as ss  # lazy: off the app import (#8119)
+
     pages = {d: _page_lines(db, d) for d in documents}
     declared = _project_scripts(db)
     source = "project"

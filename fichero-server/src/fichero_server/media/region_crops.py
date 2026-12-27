@@ -32,7 +32,6 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from fichero_server.media.region_math import require_normalized
 from fichero_server.models import Document, Rendition
 
 logger = logging.getLogger(__name__)
@@ -114,6 +113,8 @@ def materialize_region_crop(
             "WRONG part of the page. Resolving it needs that rendition's "
             "transform, which is not recorded yet."
         )
+    from fichero_server.media.region_math import require_normalized  # lazy: off the app import (#8119)
+
     require_normalized(region, f"{document.id}'s region")
 
     if parent is None or not parent.path:

@@ -26,7 +26,6 @@ from fichero_server.execution.cancellation import (
     clear_pause,
     pause_requested,
 )
-from fichero_server.execution.run_log import BoundedLog, bounded_final_state
 from fichero_server.models import Workflow
 from fichero_server.workflows.activity import get_activity_tracker
 from fichero_server.workflows.run_account import done_row_words
@@ -1216,6 +1215,7 @@ async def _run_workflow_body(
     activity_tracker = get_activity_tracker(str(db.path))
     start_time = datetime.now(timezone.utc)
     node_start_times: dict[str, datetime] = {}
+    from fichero_server.execution.run_log import BoundedLog, bounded_final_state
     from fichero_server.workflows.tools._entity_run_index import begin_run_index, end_run_index
 
     run_index_token = None

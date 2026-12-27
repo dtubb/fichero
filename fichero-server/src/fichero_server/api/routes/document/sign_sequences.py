@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import random
 from collections import Counter
-from statistics import fmean, pstdev
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -41,6 +40,8 @@ def _edge_counts(lines: list[list[str]]) -> tuple[Counter, Counter]:
 
 
 def _clear(observed: int, runs: list[int]) -> bool:
+    from statistics import fmean, pstdev  # lazy: off the app import (#8119)
+
     mean, spread = fmean(runs), pstdev(runs)
     return abs(observed - mean) > STANDS_CLEAR_SIGMAS * spread if spread else observed != mean
 
@@ -65,6 +66,8 @@ def count_signs(lines: list[str], shuffles: int = 100, seed: int = 0) -> list[di
             for ch, (fr, lr) in runs.items():
                 fr.append(f[ch])
                 lr.append(e[ch])
+    from statistics import fmean  # lazy: off the app import (#8119)
+
     rows = []
     for ch, n in sorted(freq.items(), key=lambda kv: (-kv[1], kv[0])):
         row = {"sign": ch, "code_point": f"U+{ord(ch):04X}", "frequency": n, "rank": rank_of[n],

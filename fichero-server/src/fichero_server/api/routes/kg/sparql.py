@@ -31,7 +31,6 @@ from pydantic import BaseModel, Field
 
 from fichero_server.api.main import whole_library_reader_only, get_library_database
 from fichero_server.db import Database
-from fichero_server.knowledge.jsonld_context import JSONLD_CONTEXTS
 
 logger = logging.getLogger(__name__)
 router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg")
@@ -279,6 +278,8 @@ async def export_rdf(
 ) -> Response:
     graph = _cached_rdf_graph(db)
     if format == "json-ld":
+        from fichero_server.knowledge.jsonld_context import JSONLD_CONTEXTS  # lazy: off the app import (#8119)
+
         payload = graph.serialize(
             format="json-ld", context=JSONLD_CONTEXTS[context], encoding="utf-8"
         )

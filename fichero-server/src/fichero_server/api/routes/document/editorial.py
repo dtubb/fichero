@@ -21,7 +21,6 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 from fichero_server.core.timeutil import utc_now
 from fichero_server.db import Database
-from fichero_server.editorial.leiden import draw
 from fichero_server.models import Segment
 from fichero_server.models.editorial import EditorialFact, EditorialFactKind
 from fichero_server.models.segments import assert_not_provisional
@@ -300,4 +299,6 @@ def facts_of_segment(
     if reading is None:
         return EditorialListResponse(items=facts)
     about = [f for f in facts if f.representation_id in (None, reading.id)]
+    from fichero_server.editorial.leiden import draw  # lazy: off the app import (#8119)
+
     return EditorialListResponse(items=facts, drawn=draw(reading.content, about), drawn_from=reading.id)

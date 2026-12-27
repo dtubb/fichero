@@ -8,8 +8,6 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from fichero_server.recipes.assemble import Answers, Card
-from fichero_server.recipes.coverage_band import with_coverage
-from fichero_server.recipes.material_measurements import measurement_for, overlay
 
 
 class CandidateMeasurement(BaseModel):
@@ -28,11 +26,16 @@ class CandidateMeasurement(BaseModel):
 
 def apply(cards: list[Card], a: Answers, library_path: str | None, material: str | None) -> list[Card]:
     """Each card's band for the project, then a measurement on the project's pages, which outranks the band: before the filters and the rank read them."""
+    from fichero_server.recipes.coverage_band import with_coverage  # lazy: off the app import (#8119)
+    from fichero_server.recipes.material_measurements import overlay  # lazy: off the app import (#8119)
+
     return overlay(with_coverage(cards, a), Path(library_path) if library_path else None, a, material)
 
 
 def fields(card: Card, library_path: str | None, a: Answers, material: str | None) -> dict[str, Any]:
     """The candidate's coverage and measurement fields as the route serves them."""
+    from fichero_server.recipes.material_measurements import measurement_for  # lazy: off the app import (#8119)
+
     return {"measurement": measurement_of(measurement_for(Path(library_path) if library_path else None, card.id, a, material)), "coverage": card.coverage,
             "coverage_source": card.coverage_source, "coverage_words": card.coverage_words}
 

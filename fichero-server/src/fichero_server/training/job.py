@@ -29,7 +29,6 @@ from typing import Any, Callable
 
 
 from fichero_server.execution import jobs
-from fichero_server.training.model_nodes import project_of
 from fichero_server.models.compute_requests import (  # noqa: F401  (re-exported)
     TrainKrakenHereRequest,
     TrainKrakenRequest,
@@ -391,6 +390,8 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
 
     _save(db, job_id, detail, phase="fetching", reason="Bringing the trained model home")
     out = target.fetch(job_id, work / "out")
+    from fichero_server.training.model_nodes import project_of  # lazy: off the app import (#8119)
+
     ts = detail["training_set"]
     card = {
         "display_name": request.display_name or f"{request.name} (taught by {taught_by(request.teacher)})",

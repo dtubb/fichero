@@ -27,9 +27,7 @@ from pathlib import Path
 import duckdb
 from fichero_server.core.duckdb_session import alter_table, checkpoint_tolerating_writers
 from pydantic import BaseModel
-from fichero_server.db import app_backup
 from fichero_server.db.storage import settings
-from fichero_server.security import mcp_secrets
 from fichero_server.models import (
     ML_DSA_65_ALGORITHM, P256_ALGORITHM,
     ActionAudit,
@@ -188,6 +186,7 @@ class AppDatabase:
         Args:
             path: Path to app database file. Defaults to ~/Library/Application Support/com.fichero.fichero/app.duckdb
         """
+        from fichero_server.db import app_backup  # lazy: off the app import (#8119)
         if path is None:
             path = settings.app_db_path
         else:
@@ -2227,6 +2226,7 @@ class AppDatabase:
 
     def save_mcp_server(self, server):
         """Save or update an MCP server."""
+        from fichero_server.security import mcp_secrets
         with self._lock:
             self.conn.execute(
                 """
@@ -2270,13 +2270,11 @@ class AppDatabase:
 
     def get_mcp_server(self, server_id: str):
         """Get an MCP server by ID."""
-
+        from fichero_server.security import mcp_secrets
         from fichero_server.models import MCPServer
 
         with self._lock:
-            result = fetch_one(self.conn.execute(
-                "SELECT * FROM mcp_servers WHERE id = ?", [server_id]
-            ))
+            result = fetch_one(self.conn.execute("SELECT * FROM mcp_servers WHERE id = ?", [server_id]))
 
         if not result:
             return None
@@ -2300,7 +2298,7 @@ class AppDatabase:
 
     def query_mcp_servers(self, **filters):
         """Query MCP servers with optional filters."""
-
+        from fichero_server.security import mcp_secrets
         from fichero_server.models import MCPServer
 
         # Build WHERE clause from filters
@@ -2342,6 +2340,7 @@ class AppDatabase:
 
     def delete_mcp_server(self, server_id: str):
         """Delete an MCP server."""
+        from fichero_server.security import mcp_secrets
         server = self.get_mcp_server(server_id)
         if server:
             self._delete_typed(server)
