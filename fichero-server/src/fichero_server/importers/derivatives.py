@@ -1255,7 +1255,7 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
     if (doc.metadata or {}).get("nlp_processed_at"):
         if not after_correction or (doc.metadata or {}).get("nlp_text_sha") == text_sha:
             return
-        error = _set_aside_draft_read_from_old_text(db, doc_id, library)
+        error, held_entities = _set_aside_draft_read_from_old_text(db, doc_id, library)
         doc = db.get(Document, doc_id)
         if doc is None or getattr(doc, "deleted_at", None) is not None:
             return
@@ -1264,6 +1264,8 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
             doc.metadata = {**(doc.metadata or {}), "nlp_error": error}
             db.save(doc)
             return
+    else:
+        held_entities = []
 
     try:
         result = run_nlp_draft(db, doc)
@@ -1272,6 +1274,7 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
         # belt-and-suspenders floor so a bug here never fails the import.
         logger.warning("nlp_draft stage crashed for %s: %s", doc_id, exc)
         result = None
+    _return_held_entity_ids(db, held_entities)
 
     # RE-READ before writing — same guard every other stage in this module
     # uses: a document deleted while this stage ran must not be resurrected
@@ -1304,15 +1307,18 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
             logger.error("Could not persist NLP draft outcome for %s: %s", doc_id, exc)
 
 
-def _set_aside_draft_read_from_old_text(db: "Database", doc_id: str, library: str) -> str | None:
+def _set_aside_draft_read_from_old_text(db: "Database", doc_id: str, library: str) -> tuple[str | None, list]:
     """Before re-reading a corrected page: purge its untouched draft rows (audited, the same
     action a person can run), and mark every claim that survives -- checked, linked, or from
     another extractor -- as read from text that has since changed (#5361). Returns why the old
-    draft could not be taken back, or None."""
+    draft could not be taken back (or None), and the purged entities, which
+    `_return_held_entity_ids` gives their old ids back to when the re-read names them again (#8610)."""
     from fichero_server.actions.registry import ActionContext, registry
+    from fichero_server.api.routes.kg.nlp_draft_purge import find_draft_only_rows
     from fichero_server.core.timeutil import utc_now
     from fichero_server.models.knowledge import KnowledgeClaim
 
+    held = find_draft_only_rows(db, document_id=doc_id)[0]
     try:
         registry.invoke(
             db,
@@ -1321,14 +1327,38 @@ def _set_aside_draft_read_from_old_text(db: "Database", doc_id: str, library: st
             ActionContext(actor="fichero", library_path=library),
         )
     except Exception as exc:  # noqa: BLE001 -- returned: the caller records it on the page
-        return f"Could not take back the names read from the old text: {exc}"
+        return f"Could not take back the names read from the old text: {exc}", []
     now = utc_now().isoformat()
     for claim in db.query(KnowledgeClaim, source_document_id=doc_id):
         metadata = dict(claim.metadata or {})
         metadata["text_changed_at"] = now
         claim.metadata = metadata
         db.save(claim)
-    return None
+    return None, held
+
+
+def _return_held_entity_ids(db: "Database", held: list) -> None:
+    """A name the re-read found again is the entity it was before: the purged entity comes back under its id and
+    the claims of the entity the re-read just made move to it. A name the corrected text no longer holds stays gone."""
+    from fichero_server.models.knowledge import KnowledgeEntity
+    from fichero_server.workflows.tools._entity_writer import (
+        _repoint_claim_entity_references,
+        index_entity_removed,
+        index_entity_written,
+    )
+
+    for old in held:
+        made = [e for e in db.query(KnowledgeEntity, canonical_name=old.canonical_name, entity_type=old.entity_type)
+                if e.id != old.id and e.merged_into_id is None]
+        if not made:
+            continue
+        new = made[0]
+        _repoint_claim_entity_references(db, duplicate_ids={new.id}, survivor_id=old.id)
+        old.aliases = sorted({*(old.aliases or []), *(new.aliases or [])})
+        db.delete(new)
+        index_entity_removed(new.id)
+        db.save(old)
+        index_entity_written(old)
 
 
 def generate_derivative(doc_id: str, library_path: str | Path) -> Path | None:
