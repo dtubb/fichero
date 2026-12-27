@@ -254,7 +254,7 @@ class TestSaveClaimAutoAttribution:
             loaded = db.get(KnowledgeClaim, claim_id)
             assert loaded.quotation_kind == QuotationKind.free_indirect
 
-    def test_rule_confidence_origin(self):
+    def test_heuristic_confidence_origin(self):
         # When the extractor flagged SVO synthesis, confidence_origin
         # should be "rule" — surfaces in the inspector so users
         # can audit which claims came from the LLM directly vs which
