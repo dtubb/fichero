@@ -27,6 +27,12 @@ def bounced(lane: dict, sha: str) -> dict | None:
                  and _git(lane["worktree"], "merge-base", "--is-ancestor", x.get("piece_head") or x["head"], sha).returncode == 0), None)
 
 
+def held(lane: dict, sha: str) -> bool:
+    """True when `sha` is already inside a step at or after the cursor (an ancestor of its head or piece_head): handing it in again would queue a duplicate."""
+    return any(_git(lane["worktree"], "merge-base", "--is-ancestor", sha, h).returncode == 0
+               for x in lane["steps"][lane["cursor"]:] for h in (x.get("head"), x.get("piece_head")) if h)
+
+
 def tree_n(lane: dict, s: dict) -> str:
     """The `<n>` of the step's own land tree (`land-<lane>-<n>`; '' for `land-<lane>`), so a new head of that step resets its own tree."""
     return os.path.basename(s.get("land_tree", "")).removeprefix(f"land-{lane['id']}").removeprefix("-")

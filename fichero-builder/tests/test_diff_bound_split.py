@@ -209,3 +209,22 @@ def test_a_retake_of_a_cut_piece_at_a_head_that_fits_drops_the_old_rest(state, t
     assert s["head"] == new and "rest" not in s, s
     queue.run(Fake().procs, workers_n=1, push=True, out=lambda s: None, once=True)
     assert [x["step"] for x in steps_of("lane-x")] == ["batch-1"], steps_of("lane-x")
+
+
+def test_a_rest_already_inside_a_later_hand_in_is_not_handed_in_again(state, tmp_path):
+    """A cut hand-in, then one more commit and done again at that head (a descendant of the rest that fits from the piece): batch-2 holds
+    that head, and landing the piece queues no extra batch for the old rest."""
+    wt = lane_repo(tmp_path)
+    for i in range(1, 7):
+        commit(wt, [f"tests/test_p{i}_{j}.py" for j in range(5)], f"test(x): case {i} (#{100 + i})")
+        commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("lane-x") == ""
+    h2 = commit(wt, ["src/more.py"], "fix(x): more (#107)")
+    assert queue.done("lane-x") == ""
+    before = [(x["step"], x["why"]) for x in steps_of("lane-x")]
+    queue.run(Fake().procs, workers_n=1, push=True, out=lambda s: None, once=True)
+    after = steps_of("lane-x")
+    assert [x["step"] for x in after] == [b[0] for b in before], (before, after)
+    assert [x["step"] for x in after].count("batch-2") == 1, after
+    assert next(x for x in after if x["step"] == "batch-2")["why"] == f"DONE {h2} (external)", after
