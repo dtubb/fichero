@@ -316,9 +316,10 @@ the other deleted; Stage 1 does that before anything else is built on the import
   (`fichero-server/tests/unit/api/test_nlp_draft_import.py`).
 - `importer.nlp-audited-purge` — **[OK]** one audited action removes every draft row and nothing else
   (`fichero-server/tests/unit/api/test_nlp_draft_purge_action.py`).
-- `importer.bilingual-content-does-not-duplicate-kg-rows` — **[GAP]** (#1798) a page that holds a text and its
-  translation gives one set of entities and claims, each tagged with its language, not two. No library to hand
-  shows the fault, so the step builds a two-language fixture first. Kept and tagged by the owner's answer
+- `importer.bilingual-content-does-not-duplicate-kg-rows` — **[OK]** (#1798) a page that holds a text and its
+  translation gives one set of entities and claims, each tagged with its language, not two. *Built:* each entity is
+  written once; its claim's `source_languages` lists the language of each block that mentions it
+  (`fichero-server/tests/unit/llm/test_multilingual.py`). Kept and tagged by the owner's answer
   (the retired questions list, question 47).
 - `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
