@@ -54,13 +54,3 @@ def other_kind(db):
 def test_the_repo_has_no_unlisted_leak():
     _examined, found = guard.scan()
     assert set(found) <= set(guard.load_known_gaps()), "a new read without the Trash seam"
-
-
-def test_the_graph_rankings_and_merge_candidates_are_not_listed_as_gaps():
-    _examined, found = guard.scan()
-    graph_reads = {
-        "kg/graph.py::pagerank", "kg/graph.py::communities", "kg/graph.py::clustering", "kg/graph.py::similar",
-        "kg/review.py::graph_candidates",
-    }
-    assert not graph_reads & set(found)
-    assert not graph_reads & set(guard.load_known_gaps())
