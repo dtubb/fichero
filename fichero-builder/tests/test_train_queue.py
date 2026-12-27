@@ -2923,3 +2923,11 @@ def test_a_cleared_cursor_step_landed_by_an_extra_pass_still_writes_verify_all_a
     assert all(x["steps"][0]["state"] == "landed" for x in queue.load())
     assert sorted(ended) == sorted(moved) == ["l1", "l2", "l3"]
     assert (journal.STATE / queue.VERIFY_PENDING).exists()
+
+
+def test_the_committed_harness_sets_the_train_size_floor():
+    """local.train.size-has-a-floor (#8091): the committed harness.toml sets [train].size_min to 3."""
+    import tomllib
+    from pathlib import Path
+    cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
+    assert cfg["train"]["size_min"] == 3
