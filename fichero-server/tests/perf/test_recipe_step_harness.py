@@ -26,19 +26,20 @@ STEPS = [SPLIT, PREP, REGIONS, LINES, LEAVE]
 COUNTED = ("sql", "cloud_calls", "input_tokens", "output_tokens")
 
 
-def _one_run(client, db, pages, tmp_path, monkeypatch) -> list[dict]:
+def _one_run(client, db, pages, tmp_path, monkeypatch, caplog) -> list[dict]:
     rows = harness.record_steps(monkeypatch)
     _faded_and_clear(db, pages, tmp_path)  # written pages: the 32 px fixture pages are hidden as blank
     _save(client, _recipe(tmp_path, *STEPS))
     run = _finished(client, _start(client))
     why = [(s["steps"], s["state"], str(s.get("why"))[:160]) for s in run["steps"]]
-    assert run["state"] == "done", why
+    failed = [r.getMessage()[:200] for r in caplog.records if " failed for " in r.getMessage()]  # the tools' own reasons
+    assert run["state"] == "done", (failed, why)
     return rows
 
 
 def test_harness_records_deterministic_metrics_for_prepare_split_regions_lines_leave_out(
-        client, db, pages, tmp_path, engine, monkeypatch, with_material):
-    first = _one_run(client, db, pages, tmp_path, monkeypatch)
+        client, db, pages, tmp_path, engine, monkeypatch, with_material, caplog):
+    first = _one_run(client, db, pages, tmp_path, monkeypatch, caplog)
     by_step = {row["step"]: row for row in first}
     assert {s["id"] for s in STEPS} <= set(by_step), sorted(by_step)
     for step in STEPS:
