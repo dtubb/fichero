@@ -158,7 +158,6 @@ def judge(figures: dict, baseline: dict, model: str, thermal: str | None, idle: 
     Returns {"ok", "reds", "findings", "falls", "void"}; a thermal state under `fair`, an unreadable one or no machine is VOID or
     REFUSED (a red the caller must show), never a pass."""
     t = trial(root)
-    tol = baseline.get("tolerances") or {}
     out = {"ok": True, "reds": [], "findings": [], "falls": [], "void": "", "recorded": {}, "changes": []}
     if not model or thermal not in t.READABLE_THERMAL:
         out["ok"] = False
@@ -174,25 +173,7 @@ def judge(figures: dict, baseline: dict, model: str, thermal: str | None, idle: 
     if figures.get("peak_rss_mb") is not None:
         rows.append(("peak_rss_mb", "engine perf run", figures["peak_rss_mb"]))
     rows += [("disk_kib", d, v) for d, v in sorted(figures.get("disk_kib", {}).items())]
-    for measure, scenario, value in rows:
-        if measure not in tol:
-            out["ok"] = False
-            out["reds"].append(f"REFUSED: no tolerance for {measure} in {BASELINE}")
-            continue
-        key = f"{measure}|{scenario}|{model}"
-        entry = (baseline.get("figures") or {}).get(key)
-        if entry is None and measure != "disk_kib":
-            out["recorded"][key] = {"median": float(value)}  # no figure yet: written by the run (report-only), never a red
-        if measure == "disk_kib" and entry is None:
-            entry = {"median": 0}  # nothing may be left behind unless the baseline says so
-        status, reason = t.compare(float(value), entry, float(tol[measure]), key)
-        if status == "FAIL":
-            out["ok"] = False
-            out["reds"].append(f"{reason} on {model}" if measure != "disk_kib" else
-                               f"{scenario}: {value:g} KiB left behind with no declared output (baseline "
-                               f"{(baseline.get('figures') or {}).get(key, {}).get('median', 0):g}) on {model}")
-        elif "lower the file" in reason:
-            out["falls"].append(reason)
+    t.judge_figures(rows, baseline, model, out)
     # the change against the base, said in %: time and RSS (judged above) and the disk the workload added (said, not judged: no tolerance)
     seen = [("wall_ms", n, v) for n, v in sorted(figures.get("benchmarks", {}).items())]
     if figures.get("peak_rss_mb") is not None:

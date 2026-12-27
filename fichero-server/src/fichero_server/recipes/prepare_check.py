@@ -11,12 +11,13 @@ import json
 from typing import Any
 
 SAMPLE_EVERY = 20
-KINDS = ("page_box", "turn", "blank")
+KINDS = ("page_box", "turn", "blank", "gutter")
 #: A page that is only the one before seen through, left out of reading until a person includes it (`image.enhance.show-through-only-verso`).
 SHOW_THROUGH = "show_through"
 _DEFAULT_WORDS = {
     "page_box": "the page edge was not found with confidence: the box is a proposal",
     "turn": "the lines do not agree which way the page runs",
+    "gutter": "a spread whose gutter is unclear: kept whole, the cut is a proposal",
     "blank": "very little ink beyond its ruling: kept, not hidden",
 }
 

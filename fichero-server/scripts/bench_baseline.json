@@ -1,0 +1,15 @@
+{
+  "tolerances": {
+    "seconds_per_page": 0.087,
+    "p95_s": 0.12,
+    "peak_rss_mb": 0.05,
+    "sql_per_page": 0,
+    "tokens_per_page": 0,
+    "usd_per_page": 0,
+    "model_loads": 0,
+    "cer": 0.05,
+    "f1_miss": 0.05,
+    "recall_at_5_miss": 0.1
+  },
+  "figures": {}
+}
