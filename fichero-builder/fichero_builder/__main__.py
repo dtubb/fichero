@@ -352,6 +352,9 @@ def main(argv=None) -> int:
     fl.add_argument("--milestone", required=True), fl.add_argument("--title", required=True), fl.add_argument("--body-file", required=True)
     fl.add_argument("--label", action="append", default=[]), fl.add_argument("--gh", default="gh"), fl.add_argument("--dry-run", action="store_true")
     fl.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
+    wv = sub.add_parser("waves", help="`plan --milestone T [--workers N] [--simulate] [--json]`: what the builder would hand out now per spec track, wave by wave; read-only, changes nothing (#8653)")
+    wv.add_argument("what", choices=["plan"]), wv.add_argument("--milestone", required=True), wv.add_argument("--workers", type=int, default=11)
+    wv.add_argument("--simulate", action="store_true"), wv.add_argument("--minutes-per-step", type=int, default=30), wv.add_argument("--json", action="store_true"), wv.add_argument("--gh", default="gh")
     sp = sub.add_parser("spec", help="write the spec-writer's brief for an issue to FILE; starts no worker")
     sp.add_argument("--issue", type=int, required=True), sp.add_argument("--out", required=True), sp.add_argument("--gh", default="gh")
     sp.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml and the spec template")
@@ -363,6 +366,24 @@ def main(argv=None) -> int:
             return 2
         return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
     a = ap.parse_args(args)
+    if a.cmd == "waves":
+        from fichero_builder import waves
+
+        try:
+            issues = waves.read_milestone(a.milestone, waves.GhClient(a.gh))
+        except (RuntimeError, ValueError, OSError) as e:
+            print(f"REFUSED: {e}", file=sys.stderr)
+            return 1
+        p = waves.plan(issues, a.workers)
+        s = waves.simulate(issues, a.workers, a.minutes_per_step) if a.simulate else None
+        if a.json:
+            print(json.dumps({"plan": p, "simulation": s}, indent=1))
+        else:
+            print(waves.format_plan(p, {i["number"]: i["title"] for i in issues}))
+            if s:
+                print("\nsimulation (%d workers, %d min/step):" % (a.workers, a.minutes_per_step))
+                print(waves.format_simulation(s))
+        return 0
     if a.cmd == "burn":
         from fichero_builder import burn
 
