@@ -461,7 +461,7 @@ combination, with nothing hardcoded per language or per calendar. Links: `../exp
   Built: `fichero-server/src/fichero_server/api/routes/document/artifacts.py`,
   `fichero/fichero/Views/Inspector/Artifacts/ArtifactsInspectorPane+Translate.swift`. Tests:
   `fichero-server/tests/unit/workflows/test_translation_embedding.py::TestArtifactTranslateAction::test_translate_action_is_registered`,
-  `fichero/Tests/Unit/general/Views/Inspector/DocumentInspectorTests.swift::testArtifactsTranslateActionLivesInInspectorMiniToolbar`.
+  `fichero/Tests/Unit/general/Views/Inspector/DocumentInspectorTests.swift::testArtifactsTranslateActionLivesInInspectorMiniToolbar` (its status-label asserts read `Views/Inspector/Artifacts/ArtifactRow.swift` since the #5995 split).
 - `histnorm.translate.entity-labels` — **[PARTIAL]** (#3325, #3316) no entity-label translation/alias
   mechanism exists; `KnowledgeEntity.aliases` could carry a language-tagged translated name (no
   schema change needed) but nothing writes one.

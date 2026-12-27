@@ -189,7 +189,7 @@ often the wrong subject; not multilingual.
   `KnowledgeGraphInspectorSectionTests`
   (`fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift`),
   `EntityClickthroughTests`
-  (`fichero/Tests/Unit/general/Views/Inspector/EntityClickthroughTests.swift`).
+  (`fichero/Tests/Unit/general/Views/Inspector/EntityClickthroughTests.swift`; its digest-header assert reads `Views/Inspector/Knowledge/EntityDigestContent.swift` since the #5995 split).
 - `kg.read.editor-saves-through-the-audited-action` — **[PARTIAL]** (#4833, BUILT in
   f58345950; stays open until the maintainer has used it) the per-sentence editor's save path
   (`InlineClaimEditor`) goes through `ClaimStore.patch` — the SAME audited `claim.patch`
