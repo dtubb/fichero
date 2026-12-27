@@ -9,7 +9,7 @@ reuse_train_greens = true  # manager 2026-12-19 (#8217, owner: fewer tokens, les
 bound_exclude = ["fichero-server/tests/contracts/openapi.json", "fichero-server/tests/contracts/endpoints.json", "docs/contributor_manual/api-reference/openapi.json", "fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json"]  # manager 2026-12-09: regenerated contract snapshots are not the step's own work (diff bound)
 lock_venv = "fichero-server/uv.lock"  # #7766: a runner syncs a venv from the commit's own lock (cached by its hash) before the Python rungs
 # The jail user's own tools, copied into the workroot by the owner-side set-up (nothing is read from the owner's home).
-python ="/Users/Shared/fichero-worker/venv/bin/python"
+python = "/Users/Shared/fichero-worker/venv/bin/python"
 path = "/Users/Shared/fichero-worker/bin:/Users/Shared/fichero-worker/venv/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 python_path = ["fichero-server/src", "fichero-cli/src", "fichero-mcp/src", "fichero-builder"]
 base_path_env = "FICHERO_BASE_PATH"
