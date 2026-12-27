@@ -35,19 +35,19 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
 
 ## Behaviors
 
-- `frame.reframing-ops-gated` **[OK 2026-09-17]** — every engine op that moves pixels (`crop`,
-  `auto_crop_border`, `rotate`, `straighten`, `flip_horizontal`, `flip_vertical`, `auto_deskew`,
-  `square`) is outside `DocumentRendition.frameKeepingOps`. An edited page built from any of them computes `hasOwnFrame: true`,
+- `frame.reframing-ops-gated` **[OK 2026-09-17]** — `DocumentRendition.frameChangingOps` lists EVERY
+  engine op that moves pixels: `crop`, `auto_crop_border`, `rotate`, `straighten`, `flip_horizontal`,
+  `flip_vertical`, `auto_deskew`. An edited page built from any of them computes `hasOwnFrame: true`,
   so node-frame overlays SKIP it rather than draw over re-framed pixels. (Flips + auto-crop were
   missing → the reported bug; a flip mirrors `x→1−x−w`, so edge words were maximally wrong while
   centred ones looked fine. `auto_deskew` was ALSO missing until 2026-09-17 — same class of bug, one
   op over: it rotates by a detected angle through the same dispatch branch as `rotate`/`straighten`,
   `media/image_ops.py:253-254`, produced by `workflows/tools/deskew_images.py`.) Pinned by
-  `RenditionEditStatesTests.frameHonesty` + `.frameKeepingOpsExcludesEveryReframingOp`.
+  `RenditionEditStatesTests.frameHonesty` + `.frameChangingOpsCoversEngineReframingSet`. Built: (#4714) the list is now inverted to `DocumentRendition.frameKeepingOps` (every op NOT in it re-frames), and `square` skips too; the coverage test is `.frameKeepingOpsExcludesEveryReframingOp`.
 - `frame.same-frame-ops-draw` **[OK]** — enhance-family ops (`enhance`, `grayscale`, `denoise`,
   `remove_background`, `adaptive_binarize`, `sharpen`) keep the frame, so overlays keep drawing.
   Pinned: `RenditionEditStatesTests.frameHonesty`.
-- `frame.engine-authoritative` **[GAP]** (#4681) — the client's `frameKeepingOps` list is a hand-maintained MIRROR of the
+- `frame.engine-authoritative` **[GAP]** (#4681) — the client list is a hand-maintained MIRROR of the
   engine's op vocabulary (`api/routes/ingest/image_editing.py` for the op registry/validation,
   `media/image_ops.py` for the actual pixel dispatch — not `ingest/image_editing.py`, which doesn't
   exist at that path). It can fall behind again (that is exactly how `auto_deskew` went missing: it
@@ -55,17 +55,14 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
   only in `image_ops.py`'s dispatch and the workflow that appends it to a saved chain). Target: the
   engine stamps `frame_status` (`same`/`reframed`/`unknown`) on each rendition it produces (the
   interactive editor path does not today — only the importer manifest does), and the client reads
-  that one field, deleting `frameKeepingOps`.
-- `frame.fail-closed` **[BUILT]** (#4714) — an op the client does not recognize counts as
+  that one field, deleting `frameChangingOps`.
+- `frame.fail-closed` **[GAP]** (#4714) — an op the client does not recognize should count as
   `hasOwnFrame: true` (skip = blank) rather than `false` (draw), so a future engine op can never
-  silently misplace overlays. The client lists the ops KNOWN to keep the frame
-  (`DocumentRendition.frameKeepingOps`); everything else re-frames. `square` was missing from the old
-  reframing list and now skips. Pinned by `RenditionEditStatesTests.unknownOpFailsClosed`.
-- `frame.pdf-marks-gated` **[BUILT]** (#4715) — saved annotation MARKS on the PDF surface
-  (`PDFPageWithToolbar.marksForDisplayedPage`) run the same `overlayFrameMatches` gate as the image
-  surface: PDFKit shows the document's own pixels, so a mark measured on a rendition's frame
-  (`renditionId` set) is skipped, never drawn. PDF OCR boxes themselves are handled (rotation +
-  cropBox offset). Pinned by `AnnotationFrameIdentityTests.testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition`.
+  silently misplace overlays. Today the default is draw (false). Built: (#4714) the client lists the ops known to keep the frame (`DocumentRendition.frameKeepingOps`) and every other op counts as re-framing (tests `fichero/Tests/Unit/general/Services/RenditionEditStatesTests.swift::unknownOpFailsClosed`).
+- `frame.pdf-marks-gated` **[GAP]** (#4715) — saved annotation MARKS on the PDF surface
+  (`PDFPageWithToolbar.swift`) are not frame-gated (a numbered follow-up in the 2026-09-03
+  review's own findings list, not a GitHub issue number). PDF OCR boxes themselves are
+  handled (rotation + cropBox offset). Built: (#4715) `PDFPageWithToolbar.marksForDisplayedPage` runs the same `overlayFrameMatches` gate, so a mark measured on a rendition frame is skipped (tests `fichero/Tests/Unit/general/Views/Preview/AnnotationFrameIdentityTests.swift::testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition`).
 
 ## Test matrix
 

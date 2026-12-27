@@ -119,7 +119,6 @@ extension DocumentRendition {
         "segment", "mark_blank"
     ]
 }
-}
 
 extension RenditionService {
     /// `items` plus this document's edit states, if it has a saved chain.
