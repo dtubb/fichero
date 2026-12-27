@@ -1692,7 +1692,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
             brief.write_text(PART2_BRIEF.format(step=s["step"], part2=s["part2"], commits=part2_commits or "(none listed)"))
-            lane["steps"].insert(lane["cursor"], {"step": f"{s['step']}-part2", "brief": str(brief), "issues": [], "waits": [], "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+            lane["steps"].insert(lane["cursor"], pieces.queued(f"{s['step']}-part2", str(brief), [], _now()))
             journal.append("queue", lane=lane["id"], step=f"{s['step']}-part2", state="queued", detail=f"the rest of {s['step']}, on the pushed branch {s['part2']}")
         if left_parts:
             name = f"{s['step']}-left"
@@ -1701,8 +1701,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             brief = Path(s["brief"]).with_name(f"{slug(lane['id'])}-{slug(name)}.txt")
             have = parts_of(Path(s["brief"]).read_text())
             brief.write_text("\n\n".join(have[p][1] for p in sorted(left_parts)) + "\n")  # the owner's own part text only: the worker's reasons are never in a brief the inliner reads
-            lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": sorted({n for p in left_parts for n in have[p][0]}), "waits": [], "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
-            journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
+            lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()))
+            journal.append("queue", lane=lane["id"], step=name, state="queued",
+                           detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
         if not off_cursor:
             end_session(lane, s, handles, procs)
             moved_on(lane, s["step"])
@@ -2089,9 +2090,7 @@ def done(lane_id: str, sha: str = "") -> str:
             why = f"every commit of {sha[:9]} is already on origin/integration (git cherry): nothing to land"
         else:
             if lane["cursor"] >= len(lane["steps"]):  # finished: the next batch
-                n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
-                lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
-                                      "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+                lane["steps"].append(pieces.queued(f"batch-{pieces.batch_n(lane['steps'])}", lane["steps"][-1]["brief"] if lane["steps"] else "", [], _now()))
             s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
             path, why = land_tree(lane, sha, pieces.tree_n(lane, s)) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
             old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
@@ -2106,7 +2105,9 @@ def done(lane_id: str, sha: str = "") -> str:
                 pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
                 s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
                 save(lanes)
-        pieces.keep_rest(s, split, why, lambda: save(lanes))  # #6589: the rest of the hand-in is this step's; it is handed in again when this piece lands
+        if split and not why:  # #6589: the rest of a cut hand-in is this step's; it is handed in again when this piece lands
+            s["rest"] = split
+            save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
@@ -4032,8 +4033,7 @@ def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
             return name
         brief = journal.STATE / f"brief-{lane['id']}-{name}.txt"
         brief.write_text(text)
-        lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": [], "waits": [], "state": "queued",
-                                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+        lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), [], _now()))
         save(lanes)
     journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"the tip watch: {kind} for {culprit.get('step', '')}" if not kind.startswith("reds") else f"the known-reds list: a fix step for {culprit.get('step', '')}")
     return name
