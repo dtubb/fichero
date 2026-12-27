@@ -595,6 +595,22 @@ class CompareLine(BaseModel):
     picked_by_person: bool = Field(description="a person typed or chose the reading that counts")
 
 
+class PageReaderScore(BaseModel):
+    reader_id: str
+    cer: float = Field(description="character error rate of the reader's page text against the imported page text")
+    wer: Optional[float] = Field(default=None, description="word error rate, same texts")
+
+
+class PageScore(BaseModel):
+    """Readers scored against ground truth that is page text, not checked lines (#8594): the reading's lines joined in
+    reading order against the imported transcription's text, both normalised (Unicode NFC, whitespace)."""
+
+    level: Literal["page-level"] = "page-level"
+    ground_truth_pass_id: str
+    policy: str
+    readers: list[PageReaderScore]
+
+
 class CompareReadersResponse(BaseModel):
     """What several readers made of the same lines, for choosing between them. Agreement, never accuracy."""
 
@@ -604,6 +620,52 @@ class CompareReadersResponse(BaseModel):
     image_height: Optional[int] = None
     frame: Optional[CompareFrame] = Field(default=None, description="the image the boxes are drawn on (null: the page has no image here)")
     lines: list[CompareLine]
+    page_score: Optional[PageScore] = Field(default=None, description=(
+        "each reader scored against the page's imported page text, labelled page-level; null with no imported text"))
+
+
+def page_level_score(db: Database, page_id: str, working_pass_id: str, raw: list[dict[str, Any]]) -> Optional[PageScore]:
+    """Each reader's page text against the page text of the newest imported transcription pass (#8594), or None."""
+    from fichero_server.api.routes.document.segment_readings import ordered_lines
+    from fichero_server.models import ContentRepresentation
+    from fichero_server.models.segments import SegmentPass, made_by_a_person
+    from fichero_server.recipes.bakeoff import TRANSCRIPTION_FORMATS
+    from fichero_server.workflows.transcription_accuracy import (
+        DEFAULT_POLICY_NAME, character_error_rate, levenshtein_distance, normalize, resolve_policy)
+
+    imported = [p for p in db.query(SegmentPass, document_id=page_id)
+                if p.id != working_pass_id and p.import_format in TRANSCRIPTION_FORMATS and not made_by_a_person(p)
+                and getattr(p, "deleted_at", None) is None]
+    if not imported:
+        return None
+    chosen = max(imported, key=lambda p: p.created_at)
+    lines = ordered_lines(db, chosen.id)
+    ids = {line.id for line in lines}
+    newest: dict[str, str] = {}
+    for row in sorted(db.query(ContentRepresentation, document_id=page_id), key=lambda r: (r.created_at, r.id)):
+        if (row.kind == "transcription" and row.segment_id in ids and row.retracted_at is None
+                and row.level in _AS_WRITTEN_LEVELS):
+            newest[row.segment_id] = row.content or ""
+    truth = "\n".join(newest[line.id] for line in lines if line.id in newest)
+    policy = resolve_policy(DEFAULT_POLICY_NAME)
+    if not normalize(truth, policy):
+        return None
+    texts: dict[str, list[str]] = {}
+    for line in raw:
+        for reader, text, _rep in line["readings"]:
+            texts.setdefault(reader, []).append(text)
+    words = lambda t: normalize(t, policy).split()  # noqa: E731
+    vocabulary: dict[str, str] = {}
+    code = lambda ws: "".join(vocabulary.setdefault(w, chr(0x4E00 + len(vocabulary))) for w in ws)  # noqa: E731
+    reference_words = words(truth)
+    scored = []
+    for reader, parts in texts.items():
+        hypothesis = "\n".join(parts)
+        wer = (levenshtein_distance(code(reference_words), code(words(hypothesis))) / len(reference_words)
+               if reference_words else None)
+        scored.append(PageReaderScore(reader_id=reader, cer=character_error_rate(truth, hypothesis, policy=policy).cer,
+                                      wer=wer))
+    return PageScore(ground_truth_pass_id=chosen.id, policy=policy.name, readers=scored) if scored else None
 
 
 def frame_of(db: Database, document: Document, width: Optional[int], height: Optional[int]) -> tuple[Optional[CompareFrame], Any]:
@@ -837,7 +899,8 @@ def try_compare(db: Database, page_id: str, stage: str, *, only: set[str] | None
         built = [line for line in built if line.differs]
     for line in built:
         line.frame_bbox = carry(line.bbox)
-    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built)
+    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built,
+                                  page_score=page_level_score(db, page_id, answer.pass_id, raw))
 
 
 @router.get("/{page_id}/compare-readers", response_model=CompareReadersResponse)
