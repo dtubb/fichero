@@ -734,7 +734,7 @@ def build_notes(commits: list[dict], issues: dict[int, dict] | None, specs: list
         spec_lines.append(f"- {path}" + (f": now working: {', '.join(done)}" if done else ""))
     if spec_lines or changes:
         out += ["### Specs", ""] + spec_lines + [f"- Spec change: {t}" for t in dict.fromkeys(changes)] + [""]
-    test = sorted(n for m in names for n in shipped[m] if "needs-your-test" in issues[n]["labels"])  # type: ignore[index]
+    test = sorted(n for m in names for n in shipped[m] if {"manager-check", "owner-test", "needs-your-test"} & set(issues[n]["labels"]))  # type: ignore[index]
     if test:
         out += ["### Test this", ""] + [f"- {issues[n]['title']} (#{n})" for n in test] + [""]  # type: ignore[index]
     # one line per milestone that still has open issues in the range: its progress, never its issues

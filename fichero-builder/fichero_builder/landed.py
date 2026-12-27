@@ -430,12 +430,12 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
                   root=None) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
     close or label as below, `Part of` comments (or closes, when it is in `closes`), `Already built`
-    comments the proving test and labels the issue needs-your-test. A commit whose short sha an earlier comment on the issue already
+    comments the proving test and labels the issue manager-check. A commit whose short sha an earlier comment on the issue already
     names is not cited again (#7186: a landing's range once re-included old commits); an issue with nothing new is left alone.
 
-    #8414: every issue goes through `closure.decide`: needs-your-test is never commented, labelled or closed; one in `closes` closes
+    #8414: every issue goes through `closure.decide`: a held label (manager-check, owner-test, old needs-your-test) is never commented, labelled or closed; one in `closes` closes
     (the commits, the evidence, the train) only when every spec bullet under `root` naming it as primary is [OK]/[BUILT] (a
-    `Behaviour:` trailer of this landing counts as [OK]), else one comment says what remains; one in `visible` gets needs-your-test
+    `Behaviour:` trailer of this landing counts as [OK]), else one comment says what remains; one in `visible` gets manager-check
     when complete and no comment. `closes` None: every `Fixes`/`Closes` issue."""
     done = []
     note = f"landed on {branch} at {sha[:7]}" + (f" (train {train})" if train else "")
@@ -449,7 +449,7 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
     def label(n: int, name: str) -> None:
         if not labels:
             try:
-                steps.ensure_labels(gh, ["landed", "needs-your-test"])
+                steps.ensure_labels(gh, ["landed", closure.HOLD_LABEL])
             except steps.Refused as e:
                 raise Red(str(e)) from None
             labels.append(name)
@@ -473,18 +473,18 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if d.action == "hold":
-            done.append(f"#{n} held: " + ("needs-your-test closes only with the owner's tick" if closure.HOLD_LABEL in have else "the person sees it, or what remains is already commented"))
+            done.append(f"#{n} held: " + (f"{next(l for l in closure.HOLD_LABELS if l in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
         elif d.action == "close":
             _gh(gh, *closure.close_argv(n, d, comment=body))
             done.append(f"#{n} closed: {note}")
         elif d.action == "label-test":
             label(n, closure.HOLD_LABEL)
-            done.append(f"#{n} labelled needs-your-test (the person sees it: only the owner closes it): {note}")
+            done.append(f"#{n} labelled {closure.HOLD_LABEL} (the person sees it: only the owner closes it): {note}")
         elif kinds == {"already built"}:
             tests = ", ".join(c["rest"] for c in cs if c["rest"]) or "(none named)"
             _gh(gh, "issue", "comment", str(n), "--body", f"already built; the test that proves it: {tests} ({note})")
-            label(n, "needs-your-test")
-            done.append(f"#{n} already built, labelled needs-your-test")
+            label(n, closure.HOLD_LABEL)
+            done.append(f"#{n} already built, labelled {closure.HOLD_LABEL}")
         else:
             _gh(gh, "issue", "comment", str(n), "--body", f"{body} | {d.comment}" if d.comment else body)
             done.append(f"#{n} " + (f"left open: {d.comment}" if d.comment else f"comment: {note}"))

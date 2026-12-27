@@ -21,8 +21,8 @@ from pathlib import Path
 
 from fichero_builder import closure, journal, target_milestones
 
-KEPT = re.compile(r"^(step:\d+\.\d+|type:(bug|feature|task)|priority:P[0-3]|phase:R[0-6]|needs-spec|needs-your-decision|needs-your-test|status:blocked)$")
-OWNER_LABELS = ("needs-your-decision", "needs-your-test")
+KEPT = re.compile(r"^(step:\d+\.\d+|type:(bug|feature|task)|priority:P[0-3]|phase:R[0-6]|needs-spec|needs-your-decision|needs-your-test|manager-check|owner-test|status:blocked)$")
+OWNER_LABELS = ("needs-your-decision", "needs-your-test", "manager-check", "owner-test")
 SPECS = Path("docs/contributor_manual/specs")
 ORDER = Path(target_milestones.PATH)                        # the milestones in build order, and the parked ones
 OPS_BUCKETS = ("Bugs - ", "Lint - ", "Performance - ")       # worked by bug and priority, never as a lane: no spec is owed

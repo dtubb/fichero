@@ -9,7 +9,7 @@ Deterministic: everything comes from GitHub labels and dates, nothing from an ag
 Sections, in order:
   DECIDE  open, labelled `needs-your-decision` (or titled "BLOCKED on the maintainer"): a ruling,
           a token, credit, an account
-  TEST    open, labelled `needs-your-test`: merged and tested, needs his eyes on screen
+  TEST    open, labelled `manager-check`, `owner-test` or the retired `needs-your-test`: merged and tested, needs his eyes on screen
   OWED    open, labelled `residue`: partly done, the rest still owed
   CLOSED  closed since --since
 """
@@ -29,13 +29,16 @@ def _gh(*args: str) -> list[dict]:
     return json.loads(out)
 
 
+TEST_LABELS = ("manager-check", "owner-test", "needs-your-test")  # #8649: needs-your-test is retired, still read
+
+
 def sections(open_issues: list[dict], closed_issues: list[dict]) -> dict[str, list[dict]]:
     """Sort issues into the maintainer's queue. Pure, so the rule is testable."""
     def has(issue: dict, label: str) -> bool:
         return any(entry["name"] == label for entry in issue["labels"])
 
     decide = [i for i in open_issues if has(i, "needs-your-decision") or BLOCKED_TITLE in i["title"]]
-    test = [i for i in open_issues if has(i, "needs-your-test")]
+    test = [i for i in open_issues if any(has(i, l) for l in TEST_LABELS)]
     owed = [i for i in open_issues if has(i, "residue") and i not in test]
     return {"DECIDE": decide, "TEST": test, "OWED": owed, "CLOSED": closed_issues}
 

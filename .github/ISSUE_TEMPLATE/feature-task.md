@@ -33,4 +33,4 @@ assignees: []
 - [ ] Spec lines retagged (PARTIAL/OK) citing the tests; docs updated where the manual describes it
 - [ ] Guards green (scripts, security, seams, contracts)
 - [ ] Commit says `Fixes #<this>` (or `Part of`, with a `residue` follow-up issue)
-- [ ] `needs-your-test` with what to try and which build, if it can only be checked on screen
+- [ ] `manager-check` with what to try and which build, if it can only be checked on screen

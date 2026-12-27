@@ -10,7 +10,7 @@ Each TSV line: number <TAB> decision <TAB> target <TAB> reason-or-behaviour-line
              the issue stays open, now tracked (scheduled by that spec's milestone)
   IDEA       the reason is added to the target spec's "## Future (ideas, not scheduled)"; issue closed
   DONE       closed as completed, citing the evidence; if the reason says it awaits the maintainer,
-             labelled needs-your-test instead
+             labelled manager-check instead
   OBSOLETE / DUPLICATE   closed as not planned, citing what replaced it
 """
 from __future__ import annotations
@@ -119,7 +119,7 @@ def main() -> int:
                       "backlog triage 2026-10-04; it becomes work again when a spec behaviour picks it up.")
         elif decision == "DONE":
             if AWAITS.search(note) or AWAITS.search(target):
-                action = "label needs-your-test"
+                action = f"label {closure.HOLD_LABEL}"
                 if args.apply:
                     close(number, "done", "completed", own=own, comment="", visible=True)
             else:
