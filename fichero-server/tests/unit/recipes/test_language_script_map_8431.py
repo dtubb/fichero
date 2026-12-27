@@ -60,7 +60,7 @@ def test_the_route_returns_the_map(client):
     body = r.json()
     assert {s["code"] for s in body["scripts"]} >= {"Bali", "Java"}
     bali = next(s for s in body["scripts"] if s["code"] == "Bali")
-    assert [0x1B00, 0x1B4C] in bali["ranges"] and bali["font"] == "Noto Sans Balinese" and bali["name"] == "Balinese"
+    assert [0x1B00, 0x1B4C] in bali["ranges"] and bali["font"] is None and "fallback_font" not in bali and bali["name"] == "Balinese"
     assert client.get("/api/recipes/languages/zzzzz/scripts").json()["scripts"] == []
     assert client.get("/api/recipes/languages/" + "a" * 36 + "/scripts").status_code == 422
     assert client.get("/api/recipes/languages/ban_x/scripts").status_code == 422
