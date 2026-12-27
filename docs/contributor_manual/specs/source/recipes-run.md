@@ -158,7 +158,7 @@ Run side for every step at once: one Start runs all ten over three pages in thre
 asserted from the rows, the models stubbed at the functions the steps really call (#6222).
 
 - `recipes-run.steps.find-lines` — **[OK]** (#6212; in one run with every other step, #6222: `fichero-server/tests/unit/recipes/test_a_run_through_every_step.py`) runs to done and resumes after a Stop (`fichero-server/tests/unit/recipes/test_every_stage_resumes_after_a_stop_1134.py`); with no model
-  it is skipped saying so, and Leave Out and Read wait for it.
+  it is skipped saying so, and Leave Out and Read wait for it. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
 - `recipes-run.steps.leave-out` — **[OK]** (#6212; in one run with every other step, #6222: `fichero-server/tests/unit/recipes/test_a_run_through_every_step.py`) runs to done, each page noted with the pass it judged (`fichero-server/tests/unit/recipes/test_every_stage_resumes_after_a_stop_1134.py`);
   with Find Lines model-less it waits for Find Lines and does not run.
 - `recipes-run.steps.read-a-line` — **[OK]** (#6212; in one run with every other step, #6222: `fichero-server/tests/unit/recipes/test_a_run_through_every_step.py`) runs to done line by line (`fichero-server/tests/unit/recipes/test_every_stage_resumes_after_a_stop_1134.py`); with no model it is skipped
@@ -180,7 +180,7 @@ asserted from the rows, the models stubbed at the functions the steps really cal
   no model it is skipped saying so; with the reader model-less it waits.
 - `recipes-run.steps.make-a-vector` — **[OK]** (#6212; in one run with every other step, #6222: `fichero-server/tests/unit/recipes/test_a_run_through_every_step.py`) runs once at the end and clears each page's pending embed
   (`fichero-server/tests/unit/recipes/test_embed_once_after_reading_6186.py`); with no model it is skipped saying so; with the reader
-  model-less it waits.
+  model-less it waits. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
 - `recipes-run.steps.describe-for-the-catalogue` — **[OK]** (#6212; in one run with every other step, #6222: `fichero-server/tests/unit/recipes/test_a_run_through_every_step.py`) runs to done, each folder described deepest
   first (`fichero-server/tests/unit/recipes/test_every_stage_resumes_after_a_stop_1134.py`, `fichero-server/tests/unit/recipes/test_catalogue_stage_6087.py`); with no model it is skipped saying so; with the reader
   model-less it waits.
@@ -782,7 +782,7 @@ The behaviours this adds:
   no reading", with no `missed` offer. Code: `execution/jobs.py` `stopped_at_quit`, `continue_after_quit`;
   `api/routes/system/activity.py` `list_stopped_at_quit`, `continue_after_quit` (adds the paused workflow runs);
   `recipes/runner.py` records the run a recipe waits on (`awaiting`) only in `_park`, a person's pause; a quit leaves none.
-  *Built:* `fichero-server/tests/unit/recipes/test_continue_adopts_the_paused_step_6807.py`.
+  *Built:* `fichero-server/tests/unit/recipes/test_continue_adopts_the_paused_step_6807.py`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
 - `recipes-run.restart.run-row-counts-pages-after-restart` — **[PARTIAL]** (#6584, → #6807) after a restart the
   run's row and its live row keep the page count they had: measured, the run's row read "4 of 5" before the
   kill and "5 of 11" after Continue (every step run's total added up), the live row "0 of 0", and the run's step
