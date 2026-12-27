@@ -20,7 +20,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from fichero_server.core.timeutil import utc_now
 from fichero_server.security.revocation import end_on_revoke
-from fichero_server.core.single_flight import single_flight
+from fichero_server.core.single_flight import single_flight, stage
 from pathlib import Path
 from typing import Any, Literal, Optional
 from uuid import uuid4
@@ -1048,22 +1048,21 @@ async def list_background_jobs(
         from fichero_server.execution.jobs import read_again_runs
 
         read_again = await asyncio.to_thread(read_again_runs, db)
-        where = await asyncio.to_thread(_runs_on_of_runs, db, [r.thread_id for r in runs])  # one query for every run
-        for run in runs:
+        with stage("where"):
+            where = await asyncio.to_thread(_runs_on_of_runs, db, [r.thread_id for r in runs])  # one query for every run
+        # A paused run is listed too (#5357): it waits for its Resume, after a relaunch as before.
+        listed_runs = [r for r in runs if (r.status or "").lower() in ("running", "paused", "failed")
+                       and not ((r.status or "").lower() == "failed" and r.thread_id in read_again)]
+        with stage("accounts"):
+            accounts = dict(zip([r.thread_id for r in listed_runs], await asyncio.gather(
+                *(run_account(db, r.thread_id, run=r) for r in listed_runs), return_exceptions=True)))
+        for run in listed_runs:
             status = (run.status or "").lower()
-            if status == "failed" and run.thread_id in read_again:
-                continue
-            # A paused run is listed too (#5357): it waits for its Resume, after a relaunch as before.
-            if status not in ("running", "paused", "failed"):
-                continue
-            # The run's account, the one its status shows (#5555): its pages done and in all, not the
-            # saved timeline's last event (which read "total 0" for a fanned-out run).
-            # A run whose account cannot be read still shows, with its own state and reason: a failed
-            # run must never vanish from the list (FIX 3).
-            try:
-                account = await run_account(db, run.thread_id, run=run)
-            except Exception as exc:  # noqa: BLE001 -- the row stands without its account; said in the log
-                logger.warning("list_background_jobs: no account for run %s: %s", run.thread_id, exc)
+            # The run's account, the one its status shows (#5555), not the timeline's last event ("total 0" for a
+            # fanned-out run). One that cannot be read still shows, with its state and reason (FIX 3).
+            account = accounts[run.thread_id]
+            if isinstance(account, Exception):  # the row stands without its account; said in the log
+                logger.warning("list_background_jobs: no account for run %s: %s", run.thread_id, account)
                 account = None
             current = account.pages_done if account else 0
             total = account.pages_total if account else 0
@@ -1104,7 +1103,8 @@ async def list_background_jobs(
     from fichero_server.recipes import runner as recipe_runner
 
     # Once per poll: the summary reads this one too. Off the loop (#5843): the reads wait on the transaction gate.
-    listed = await asyncio.to_thread(job_queue.snapshot, db, archived=archived)
+    with stage("queue"):
+        listed = await asyncio.to_thread(job_queue.snapshot, db, archived=archived)
     recipe_statuses: dict[str, dict[str, Any]] = {}  # each live recipe run's status, read once for the list and the summary
     for row in listed:
         state, reason = row["state"], row["reason"]

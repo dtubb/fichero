@@ -163,3 +163,21 @@ def test_wildcard_characters_in_a_run_id_match_only_that_run(db):
                    [f"w{i}", parent])
     read = run_page_jobs.page_jobs_of_runs(db, ["a_b", "a%", "a", "a:b"])
     assert [len(read[t]) for t in ("a_b", "a%", "a", "a:b")] == [2, 1, 1, 1]  # "a" holds "a:b"'s row under its step prefix
+
+
+def test_the_slow_poll_warning_names_each_timed_stage(monkeypatch, caplog):
+    monkeypatch.setattr(single_flight_module, "WARN_MS", 20)
+
+    @single_flight
+    async def poll(key: str = "a") -> dict:
+        with single_flight_module.stage("where"):
+            await asyncio.sleep(0.05)
+        with single_flight_module.stage("queue"):
+            await asyncio.sleep(0.01)
+        return {}
+
+    with caplog.at_level("WARNING"):
+        asyncio.run(poll(key="a"))
+    line = next(r.getMessage() for r in caplog.records if "slow poll" in r.getMessage())
+    assert "'where': " in line and "'queue': " in line
+

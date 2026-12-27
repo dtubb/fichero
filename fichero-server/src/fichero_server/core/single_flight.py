@@ -10,6 +10,8 @@ Goes directly above the route body (below `@router.get`). The body may be `async
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 import functools
 import inspect
 import logging
@@ -56,6 +58,21 @@ def _stale(result: Any) -> Any:
     return None
 
 
+_STAGES: contextvars.ContextVar[dict[str, int] | None] = contextvars.ContextVar("poll_stages", default=None)
+
+
+@contextlib.contextmanager
+def stage(name: str):
+    """Times one stage of the poll running under `single_flight`; the slow-poll warning names each stage's ms."""
+    started = time.monotonic()
+    try:
+        yield
+    finally:
+        stages = _STAGES.get()
+        if stages is not None:
+            stages[name] = stages.get(name, 0) + int((time.monotonic() - started) * 1000)
+
+
 def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
     route = f"{fn.__module__.rsplit('.', 1)[-1]}.{fn.__name__}"
     flights: dict[tuple[Any, ...], asyncio.Future] = {}
@@ -64,6 +81,8 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
 
     async def run(args: tuple[Any, ...], kwargs: dict[str, Any], key: tuple[Any, ...]) -> Any:
         started = time.monotonic()
+        stages: dict[str, int] = {}
+        _STAGES.set(stages)
         try:
             if inspect.iscoroutinefunction(fn):
                 result = await fn(*args, **kwargs)
@@ -79,7 +98,8 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
         ms = (time.monotonic() - started) * 1000
         if ms > WARN_MS:
             db = kwargs.get("db")
-            logger.warning("slow poll %s took %d ms on library %s", route, ms, getattr(db, "path", None))
+            logger.warning("slow poll %s took %d ms on library %s; stages (ms): %s", route, ms, getattr(db, "path", None),
+                           stages or "none timed")
         elif ms > SLOW_MS:
             logger.info("poll %s took %d ms (%s rows); %d callers were served from a running query so far",
                         route, ms, _rows(result), stats["served"])
