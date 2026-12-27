@@ -76337,6 +76337,11 @@
             },
             "type": "array",
             "title": "Lines"
+          },
+          "page_score": {
+            "$ref": "#/components/schemas/PageScore",
+            "nullable": true,
+            "description": "each reader scored against the page's imported page text, labelled page-level; null with no imported text"
           }
         },
         "type": "object",
@@ -100672,6 +100677,64 @@
           "items"
         ],
         "title": "PageRangeUpsertRequest"
+      },
+      "PageReaderScore": {
+        "properties": {
+          "reader_id": {
+            "type": "string",
+            "title": "Reader Id"
+          },
+          "cer": {
+            "type": "number",
+            "title": "Cer",
+            "description": "character error rate of the reader's page text against the imported page text"
+          },
+          "wer": {
+            "type": "number",
+            "nullable": true,
+            "title": "Wer",
+            "description": "word error rate, same texts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reader_id",
+          "cer"
+        ],
+        "title": "PageReaderScore"
+      },
+      "PageScore": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "const": "page-level",
+            "title": "Level",
+            "default": "page-level"
+          },
+          "ground_truth_pass_id": {
+            "type": "string",
+            "title": "Ground Truth Pass Id"
+          },
+          "policy": {
+            "type": "string",
+            "title": "Policy"
+          },
+          "readers": {
+            "items": {
+              "$ref": "#/components/schemas/PageReaderScore"
+            },
+            "type": "array",
+            "title": "Readers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ground_truth_pass_id",
+          "policy",
+          "readers"
+        ],
+        "title": "PageScore",
+        "description": "Readers scored against ground truth that is page text, not checked lines (#8594): the reading's lines joined in\nreading order against the imported transcription's text, both normalised (Unicode NFC, whitespace)."
       },
       "PageToCheck": {
         "properties": {
