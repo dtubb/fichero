@@ -32,7 +32,7 @@
   "testing/test-corpus.md"
  ],
  "off_list": {
-  "architecture/foundations.md": "foundations",
+  "architecture/foundations.md": "engine-foundations",
   "architecture/one-path.md": "one-path",
   "compute/model-quality-loop.md": "model-quality-loop",
   "export/public-site.md": "public-site",
