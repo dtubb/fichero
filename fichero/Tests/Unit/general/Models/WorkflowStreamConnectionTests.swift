@@ -159,6 +159,7 @@ final class WorkflowStreamConnectionTests: XCTestCase {
 
     func testLibraryChangeStreamRoutesThroughClientTransport() throws {
         let source = try Self.appSource("Services/LibraryChangeStream.swift")
+            + Self.appSource("Services/ChangeStream/LibraryChangeStream+Internals.swift")
 
         // The change stream still builds the request via the shared path builder,
         // but the pinned-URLSession default transport is gone — it now dials

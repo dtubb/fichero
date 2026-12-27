@@ -127,7 +127,8 @@ struct EntityClickthroughTests {
 
     @Test("the digest header's name leads to every source, like #882's")
     func digestNameFiresScopedSearch() throws {
-        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestView.swift")
+        // The header moved to EntityDigestContent.swift in the #4896 split.
+        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent.swift")
         let header = try #require(
             digest.components(separatedBy: "private var headerSection").dropFirst().first
         )

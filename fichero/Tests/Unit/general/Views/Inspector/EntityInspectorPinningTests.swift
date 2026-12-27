@@ -120,7 +120,8 @@ struct EntityInspectorPinningTests {
     /// the spec named as having no test.
     @Test("the digest resyncs its statements when the store's change token moves")
     func digestObservesChangeToken() throws {
-        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestView.swift")
+        // The change-token observer lives in EntityDigestContent.swift after the #4896 split.
+        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent.swift")
 
         let observer = try #require(
             digest.components(separatedBy: ".onChange(of: claimStore?.changeToken)").dropFirst().first
@@ -204,7 +205,8 @@ struct EntityInspectorPinningTests {
         // #4896: `.task(id:)` stays on `body` (main file); `loadClaims` moved to
         // +Provenance.swift and dropped `private` (an extension file calls it) —
         // both checked here so the split can't quietly break either half.
-        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestView.swift")
+        // `.task(id:)` moved with the header into EntityDigestContent.swift (#4896 split).
+        let digest = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent.swift")
         #expect(digest.contains(".task(id: entity.id)"))
 
         let provenance = try AppSource.code("Views/Inspector/Knowledge/EntityDigestContent+Provenance.swift")
