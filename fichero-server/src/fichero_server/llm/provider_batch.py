@@ -359,11 +359,9 @@ def _strict_line(path: str, key: str) -> BatchLine:
     return line
 
 
-def strict_replay_line(key: str) -> BatchLine | None:
-    """The strict replay book's line for this vision call, ahead of every cache; None when no strict book is set and no
-    seam is active. A key the book lacks raises `ReplayMiss`."""
-    path = os.environ.get(REPLAY_BOOK_ENV)
-    return _strict_line(path, key) if path and _SEAM.get() is None else None
+def strict_replay_on() -> bool:
+    """A strict replay book is set and no seam is active: the book answers a vision call before the result cache."""
+    return bool(os.environ.get(REPLAY_BOOK_ENV)) and _SEAM.get() is None
 
 
 def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLine | None:
