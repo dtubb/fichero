@@ -338,6 +338,6 @@ class TestABilingualPageIsOneSetOfRows:
         for name in ("Juan Perez", "Madrid"):
             entities = db.query(KnowledgeEntity, canonical_name=name)
             assert len(entities) == 1, f"{name!r} written {len(entities)} times, not once"
-            claims = db.query(KnowledgeClaim, entity_id=entities[0].id)
-            assert len(claims) == 1, f"{name!r} has {len(claims)} claims for one page, not one"
-            assert claims[0].source_languages == ["es"]
+        claims = db.query(KnowledgeClaim, source_document_id=doc.id)
+        assert len(claims) == 2, f"{len(claims)} claims for one page holding two entities, not two"
+        assert all(claim.source_languages == ["es"] for claim in claims)
