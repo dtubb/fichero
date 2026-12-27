@@ -447,7 +447,7 @@ Sign lists:
 - `decipher.list.import` — **[PARTIAL]** (#5330) a published list imports from CSV, TEI `<charDecl>`,
   or another project's export (closes the "importing someone else's list" half of
   `source.sign.project-list`).
-  **Built:** CSV only (`sign.list.import`, `POST /api/signs/lists/import`); a row with a repeated number or a bad code point is refused naming its row. TEI and another project's export are not built.
+  **Built:** CSV only (`sign.list.import`, `POST /api/signs/lists/import`); a row with a repeated number or a bad code point is refused naming its row. The import is undoable: Undo runs `sign.list.unimport` and frees the authority and name; redo imports it again (`fichero-server/tests/unit/api/test_sign_lists_5330.py::TestTakingAnImportBack`). TEI and another project's export are not built.
 - `decipher.concordance.claims` — **[GAP]** (#5330) relations between signs in different lists
   (same, splits, merges, disputed) are claims with authors.
 - `decipher.list.read-through` — **[GAP]** (#5330) the corpus can be read through any list;
