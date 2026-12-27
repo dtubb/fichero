@@ -106,7 +106,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`,
   `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
   `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
-  Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the two names and `SegmentChangeObserver` are gone (`OneRefreshRouteScanTests` scans for those three names). Two forced reloads remain beside the stream: `CorrectThisLine.save` calls `SegmentStore.load(documentId:force: true)` after `correctLine`, and `ReadingOrderList+Unordered` reloads after an audited edit. Step 7.12 (#8823); Test (to write): `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`, a scan that no view calls `load(force: true)` after an audited edit.
+  Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the two names and `SegmentChangeObserver` are gone (`OneRefreshRouteScanTests` scans for those three names). Two forced reloads remain beside the stream: `CorrectThisLine.save` calls `SegmentStore.load(documentId:force: true)` after `correctLine`, and `ReadingOrderList+Unordered` reloads after an audited edit. Step 7.12 (#8823); Test (a case to add to the existing `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`): a scan that no view calls `load(force: true)` after an audited edit.
 - `observable.inspector-kg-section-reads-claim-store` — **[OK]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its
@@ -127,7 +127,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `requestData(path:)` remains in `fichero/fichero`.
   *Tests:*
   `fichero-server/tests/unit/api/test_bundled_fonts.py::test_the_font_file_route_declares_a_binary_reply_so_the_generated_client_can_decode_it`.
-  Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): `BundledFonts` calls both generated operations and no `requestData(path` is left, but no test asserts that: `test_bundled_fonts.py` pins the binary schema and `BundledFontsTests` the list parse, and a failed face fetch is skipped silently (`try?`). Steps 6.2 (#8802), 6.10; Test (to write): `fichero/Tests/Unit/general/Models/BundledFontsTests.swift`, a source check that `BundledFonts` names no `requestData(path:`.
+  Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): `BundledFonts` calls both generated operations and no `requestData(path` is left, but no test asserts that: `test_bundled_fonts.py` pins the binary schema and `BundledFontsTests` the list parse, and a failed face fetch is skipped silently (`try?`). Steps 6.2 (#8802), 6.10; Test (a case to add to the existing `fichero/Tests/Unit/general/Models/BundledFontsTests.swift`): a source check that `BundledFonts` names no `requestData(path:`.
 - `observable.one-rule-document` — **[OK]** (#7233) the rule is written in one place, this spec. Today
   `scripts/check_view_endpoint_access.py` and `scripts/check_observer_pattern.py` name
   the removed architecture document as the rule. Kept: this spec. Deleted:
