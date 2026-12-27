@@ -496,15 +496,7 @@ extension RecipeSetupStore {
     /// tag carrying its glottocode, so nothing a person picks is lost.
     func searchLanguages(_ query: String) async -> [CodeChoice] {
         do {
-            guard case .ok(let okResponse) = try await client.api.searchLanguagesApiRecipesLanguagesGet(
-                query: .init(q: query, limit: 8)) else { return [] }
-            return try okResponse.body.json.items.map { match in
-                let code = match.code ?? match.glottocode.map { "und-x-\($0)" } ?? match.name
-                let detail = [match.language.map { "dialect of \($0)" }, match.glottocode.map { "Glottolog \($0)" }]
-                    .compactMap { $0 }.joined(separator: " · ")
-                return CodeChoice(code: code, name: match.name, detail: detail.isEmpty ? nil : detail,
-                                  usualScript: match.script, usualScriptName: match.scriptName)
-            }
+            return try await CodeSearch(client: client).languages(query)
         } catch {
             if !error.isCancellationError { errorMessage = "Could not search languages: \(error.localizedDescription)" }
             return []
@@ -514,9 +506,7 @@ extension RecipeSetupStore {
     /// Search every ISO 15924 script.
     func searchScripts(_ query: String) async -> [CodeChoice] {
         do {
-            guard case .ok(let okResponse) = try await client.api.searchScriptsApiRecipesScriptsGet(
-                query: .init(q: query, limit: 8)) else { return [] }
-            return try okResponse.body.json.items.map { CodeChoice(code: $0.code, name: $0.name, detail: nil) }
+            return try await CodeSearch(client: client).scripts(query)
         } catch {
             if !error.isCancellationError { errorMessage = "Could not search scripts: \(error.localizedDescription)" }
             return []
