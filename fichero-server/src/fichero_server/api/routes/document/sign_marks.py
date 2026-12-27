@@ -12,6 +12,8 @@ import fichero_server.actions.identifications  # noqa: F401  (registers the acti
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
 from fichero_server.models.identifications import CountingRule, Identification, Mark, counting_identification
+from fichero_server.models.segments import Segment
+from fichero_server.models.signs import DeclaredSign, SignList
 
 router = APIRouter(prefix="/marks")
 
@@ -75,3 +77,50 @@ def mark_counting(mark_id: str, db: Database = Depends(get_library_database)) ->
         raise HTTPException(status_code=404, detail=f"Mark not found: {mark_id}")
     rule = db.get(CountingRule, "project") or CountingRule()
     return CountingResponse(identification=counting_identification(db.query(Identification, mark_id=mark_id), rule))
+
+
+class LineTextResponse(BaseModel):
+    text: str
+    #: The marks that counted, left to right.
+    mark_ids: list[str]
+
+
+#: What a non-sign value stands for in a derived text; `not-a-sign` adds nothing.
+_VALUE_TEXT = {"unclear": "?", "damaged": "[\u2026]", "not-a-sign": ""}
+
+
+def _sign_text(db: Database, ident: Identification) -> str:
+    if ident.sign_id is not None:
+        sign = db.get(DeclaredSign, ident.sign_id)
+        if sign is not None:
+            return chr(int(sign.code_point[2:], 16)) if sign.code_point else f"\u27e8{sign.name}\u27e9"
+    elif ident.list_id is not None:
+        lst = db.get(SignList, ident.list_id)
+        entry = next((e for e in (lst.entries if lst else []) if e["number"] == ident.list_number), None)
+        if entry is not None:
+            cp = entry.get("code_point")
+            return chr(int(cp[2:], 16)) if cp else f"\u27e8{entry['name']}\u27e9"
+    return "?"
+
+
+@router.get("/lines/{segment_id}/text", response_model=LineTextResponse)
+def line_text(segment_id: str, db: Database = Depends(get_library_database)) -> LineTextResponse:
+    """A line's text, worked out now from its marks' counting identifications (`decipher.text.derived-from-identifications`).
+
+    Nothing is stored, so a changed identification reaches every reader of the text.
+    """
+    if db.get(Segment, segment_id) is None:
+        raise HTTPException(status_code=404, detail=f"Segment not found: {segment_id}")
+    rule = db.get(CountingRule, "project") or CountingRule()
+    # ponytail: left to right by box; a line's own direction is not consulted yet.
+    children = sorted(db.query(Segment, parent_segment_id=segment_id), key=lambda s: (s.bbox_x, s.id))
+    parts: list[str] = []
+    used: list[str] = []
+    for child in children:
+        for mark in db.query(Mark, segment_id=child.id):
+            counted = counting_identification(db.query(Identification, mark_id=mark.id), rule)
+            if counted is None:
+                continue
+            parts.append(_sign_text(db, counted) if counted.value == "sign" else _VALUE_TEXT[counted.value])
+            used.append(mark.id)
+    return LineTextResponse(text="".join(parts), mark_ids=used)

@@ -8911,6 +8911,14 @@ def fichero_signs_list_marks(
     return _rt.call("GET", "/api/signs/marks", params={"limit": limit, "offset": offset})
 
 
+def fichero_signs_line_text(
+    *,
+    segment_id: Annotated[str, Field(description='Segment Id')],
+) -> Any:
+    "Line Text\n\nA line's text, worked out now from its marks' counting identifications (`decipher.text.derived-from-identifications`).\n\nNothing is stored, so a changed identification reaches every reader of the text.\n\nRoute: GET /api/signs/marks/lines/{segment_id}/text (toolset `signs`; reads)."
+    return _rt.call("GET", f"/api/signs/marks/lines/{segment_id}/text")
+
+
 def fichero_signs_mark_counting(
     *,
     mark_id: Annotated[str, Field(description='Mark Id')],
@@ -11172,6 +11180,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
     GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
     GeneratedTool("fichero_signs_list_marks", "signs", "GET", "/api/signs/marks", fichero_signs_list_marks),
+    GeneratedTool("fichero_signs_line_text", "signs", "GET", "/api/signs/marks/lines/{segment_id}/text", fichero_signs_line_text),
     GeneratedTool("fichero_signs_mark_counting", "signs", "GET", "/api/signs/marks/{mark_id}/counting", fichero_signs_mark_counting),
     GeneratedTool("fichero_signs_mark_identifications", "signs", "GET", "/api/signs/marks/{mark_id}/identifications", fichero_signs_mark_identifications),
     GeneratedTool("fichero_signs_counts", "signs", "GET", "/api/signs/sequences/counts", fichero_signs_counts),

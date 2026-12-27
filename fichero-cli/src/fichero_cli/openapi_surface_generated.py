@@ -18883,6 +18883,18 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("line-text")
+    def signs_line_text_get(
+        ctx: typer.Context,
+        segment_id: str = typer.Argument(..., help='Segment Id'),
+    ) -> None:
+        """Line Text (GET /api/signs/marks/lines/{segment_id}/text)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/signs/marks/lines/{segment_id}/text"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("mark-counting")
     def signs_mark_counting_get(
         ctx: typer.Context,

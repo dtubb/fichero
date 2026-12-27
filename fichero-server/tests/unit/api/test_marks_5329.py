@@ -162,3 +162,47 @@ class TestTheCountingRule:
         with pytest.raises(HTTPException) as err:
             registry.invoke(db, "mark.rule.set", {"mode": "maker"}, CTX)
         assert err.value.status_code == 422
+
+
+class TestALinesTextIsDerived:
+    """`decipher.text.derived-from-identifications`: the text is worked out on every read."""
+
+    @pytest.fixture
+    def line(self, db, mufi_page):
+        from fichero_server.models.segments import Segment
+
+        _, segment_id = mufi_page
+        base = db.get(Segment, segment_id)
+        parent = base.model_copy(update={"id": "line-1", "parent_segment_id": None, "kind": "line"})
+        db.save(parent)
+        marks = []
+        for n, x in enumerate([0.5, 0.1, 0.3]):  # saved out of order: the text follows the page
+            seg = base.model_copy(update={"id": f"m{n}", "parent_segment_id": "line-1", "bbox_x": x})
+            db.save(seg)
+            marks.append(_record(db, seg.id).result["mark_id"])
+        return "line-1", marks  # marks[1] is leftmost, then marks[2], then marks[0]
+
+    def _text(self, client, line_id):
+        return client.get(f"/api/signs/marks/lines/{line_id}/text").json()["text"]
+
+    def test_the_text_is_its_counting_identifications_left_to_right(self, client, db, line, mufi_page):
+        _, segment_id = mufi_page
+        line_id, marks = line
+        sign = registry.invoke(db, "sign.declare", {
+            "name": "abbr", "picture_segment_id": segment_id, "code_point": "U+F1AC"}, CTX).result["sign_id"]
+        _identify(db, marks[1], value="sign", sign_id=sign)
+        _identify(db, marks[2], value="unclear")
+        _identify(db, marks[0], value="not-a-sign")
+        assert self._text(client, line_id) == "?"
+
+    def test_a_changed_identification_changes_the_text(self, client, db, line):
+        line_id, marks = line
+        _identify(db, marks[1], value="unclear")
+        assert self._text(client, line_id) == "?"
+        _identify(db, marks[1], actor="b", value="damaged")
+        assert self._text(client, line_id) != "?"
+
+    def test_an_unaccepted_proposal_adds_nothing(self, client, db, line):
+        line_id, marks = line
+        _model_identify(db, marks[1], value="unclear")
+        assert self._text(client, line_id) == ""

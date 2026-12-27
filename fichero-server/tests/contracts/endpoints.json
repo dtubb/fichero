@@ -12919,6 +12919,18 @@
       },
       {
         "method": "GET",
+        "path": "/signs/marks/lines/{segment_id}/text",
+        "operation_id": "line_text_api_signs_marks_lines__segment_id__text_get",
+        "summary": "Line Text",
+        "path_params": [
+          "segment_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "LineTextResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/marks/{mark_id}/counting",
         "operation_id": "mark_counting_api_signs_marks__mark_id__counting_get",
         "summary": "Mark Counting",

@@ -431,8 +431,9 @@ Marks and identifications:
 - `decipher.ident.unclear-is-a-value` — **[OK]** (#5329) unclear, damaged and not-a-sign are
   values, counted as such.
   **Built:** the values need no sign; `GET /api/signs/marks` counts them (`fichero-server/tests/unit/api/test_marks_5329.py`).
-- `decipher.text.derived-from-identifications` — **[GAP]** (#5329) a line's text is worked out
+- `decipher.text.derived-from-identifications` — **[OK]** (#5329) a line's text is worked out
   from its counting identifications, so a change reaches every count, search and export.
+  **Built:** `GET /api/signs/marks/lines/{segment_id}/text` joins the counting identification of each mark under the line, left to right by box, computed on every read and stored nowhere (`fichero-server/tests/unit/api/test_marks_5329.py`). A line's own direction is not consulted yet.
 - `decipher.instances.without-code-point` — **[GAP]** (#4939) every instance of a sign is gathered with
   its picture, including a sign with no code point, found through the identifications that name it
   (extends `source.sign.gather-instances`, which finds instances by code point only).

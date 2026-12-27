@@ -16091,6 +16091,49 @@
         }
       }
     },
+    "/api/signs/marks/lines/{segment_id}/text": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Line Text",
+        "description": "A line's text, worked out now from its marks' counting identifications (`decipher.text.derived-from-identifications`).\n\nNothing is stored, so a changed identification reaches every reader of the text.",
+        "operationId": "line_text_api_signs_marks_lines__segment_id__text_get",
+        "parameters": [
+          {
+            "name": "segment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Segment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineTextResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signs": {
       "post": {
         "tags": [
@@ -70668,12 +70711,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70691,6 +70736,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
@@ -94551,6 +94597,27 @@
         ],
         "title": "LineLeftOutResult",
         "description": "A line left out by a Reader edit: its version before and after, which undo restores."
+      },
+      "LineTextResponse": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "mark_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Mark Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "mark_ids"
+        ],
+        "title": "LineTextResponse"
       },
       "LinkEvidence": {
         "properties": {
