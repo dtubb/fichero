@@ -66,12 +66,6 @@ class PolicyRulesListResponse(BaseModel):
     total: int
 
 
-
-
-
-
-
-
 class PolicyEvaluationRequest(BaseModel):
     """Request to evaluate a hypothetical write against policies."""
 

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
 #: The app setting that says the factory rules were stored once; with it set they are never stored again,
 #: so a rule the owner deleted stays deleted.
 RULES_SEEDED_SETTING = "orchestration_rules_seeded"
+DELETION_RULE_NAME = "Entity Deletion Protection"
 
 
 class PolicyAction(str, Enum):
@@ -134,6 +135,11 @@ class PolicyEngine:
             store.set_setting(RULES_SEEDED_SETTING, "1")
         else:
             self._rules = [PolicyRule.model_validate_json(d) for d in store.list_orchestration_rule_definitions()]
+            # A factory deletion rule stored before `operation` existed holds every write to an entity: narrow it to deletions.
+            for i, rule in enumerate(self._rules):
+                if rule.name == DELETION_RULE_NAME and rule.operation is None:
+                    self._rules[i] = rule.model_copy(update={"operation": "delete"})
+                    self._save_rule(self._rules[i])
         self._rules.sort(key=lambda r: r.priority)
 
     def _save_rule(self, rule: PolicyRule) -> None:
@@ -179,7 +185,7 @@ class PolicyEngine:
         # Always require approval for entity deletions
         self._rules.append(
             PolicyRule(
-                name="Entity Deletion Protection",
+                name=DELETION_RULE_NAME,
                 description="Always require approval for entity deletions",
                 entity_type=EntityTypeScope.entities,
                 operation="delete",

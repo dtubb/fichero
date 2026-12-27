@@ -371,7 +371,7 @@ class ActionRegistry:
                     ),
                 )
                 raise PolicyHeld(
-                    f"{name} was {policy_decision} by the rule {rule.name!r}: a person approves a model's write first."
+                    f"{name} was {policy_decision} by the rule {rule.name!r}: it was held and not run."
                     if policy_decision == "held"
                     else f"{name} was refused by the rule {rule.name!r}."
                 )

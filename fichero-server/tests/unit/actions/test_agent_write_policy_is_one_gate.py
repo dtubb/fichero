@@ -81,3 +81,22 @@ def test_the_submit_approve_and_audit_routes_are_gone():
     from fichero_server.api.main import app
 
     assert not [r.path for r in app.routes if getattr(r, "path", "").startswith("/api/agents/write")]
+
+
+def test_a_deletion_rule_saved_before_operation_existed_holds_deletions_only(tmp_path):
+    import json
+
+    from fichero_server.db.app import AppDatabase
+    from fichero_server.llm.orchestration_policy import DELETION_RULE_NAME, RULES_SEEDED_SETTING
+
+    store = AppDatabase(path=tmp_path / "app.duckdb")
+    old = PolicyRule(name=DELETION_RULE_NAME, entity_type="entities", action=PolicyAction.require_approval, priority=10)
+    definition = json.loads(old.model_dump_json())
+    definition.pop("operation")
+    store.save_orchestration_rule(old.id, name=old.name, definition=json.dumps(definition), enabled=True, created_at=old.created_at)
+    store.set_setting(RULES_SEEDED_SETTING, "1")
+
+    engine = PolicyEngine(store)
+    assert engine.decide_action("entity.update", ["entity"])[0] is PolicyAction.auto_approve
+    assert engine.decide_action("entity.delete", ["entity"])[0] is PolicyAction.require_approval
+    assert PolicyEngine(store).get_rule(old.id).operation == "delete"  # stored, so it holds after a restart
