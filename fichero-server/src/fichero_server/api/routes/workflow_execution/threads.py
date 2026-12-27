@@ -484,7 +484,6 @@ async def get_thread_history(
         # Get checkpointer
 
         from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
-
         checkpointer = shared_reader(db.path)
 
         # Check if thread exists
@@ -698,7 +697,6 @@ async def list_threads(
     try:
 
         from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
-
         checkpointer = shared_reader(db.path)
 
         thread_ids = await checkpointer.alist_threads(limit=limit)
@@ -1063,7 +1061,6 @@ async def delete_thread(
     try:
 
         from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
-
         checkpointer = shared_reader(db.path)
 
         # Check if thread exists in either canonical store. Accepted runs are
@@ -1183,7 +1180,6 @@ async def _cancel_settled_run(
         )
 
         from fichero_server.workflows.run_account import shared_reader  # noqa: PLC0415
-
         checkpointer = shared_reader(db.path)
         tup = await checkpointer.aget_tuple(
             {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
