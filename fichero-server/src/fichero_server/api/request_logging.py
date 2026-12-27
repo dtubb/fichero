@@ -21,10 +21,7 @@ def install_request_duration(app: FastAPI) -> None:
             return await call_next(request)
         with perf_span("http.request", logger=_request_duration_logger, method=request.method) as details:
             response = await call_next(request)
-            template = request.scope["path"]
-            for name, value in request.scope.get("path_params", {}).items():  # the path with each id put back as its name
-                template = template.replace(f"/{value}", f"/{{{name}}}", 1)
-            details["route"] = template if request.scope.get("route") else "unmatched"
+            details["route"] = getattr(request.scope.get("route"), "path", None) or "unmatched"
             details["status"] = response.status_code
             details["bytes"] = response.headers.get("content-length")
         return response

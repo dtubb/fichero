@@ -7233,7 +7233,7 @@ class Database(DatabaseEmbeddingMixin):
             superseded = {
                 parent_id
                 for page_id, parent_id in self._execute(
-                    f"SELECT id, parent_id FROM documents WHERE parent_id IN ({placeholders}) AND doc_type = 'page'",
+                    f"SELECT id, parent_id FROM documents WHERE parent_id IN ({placeholders}) AND doc_type = 'page' AND deleted_at IS NULL",
                     params,
                     fetch="all",
                 )

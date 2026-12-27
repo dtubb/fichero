@@ -33,3 +33,11 @@ def test_health_polling_writes_no_line(client, caplog):
     with caplog.at_level(logging.INFO, logger=LOGGER):
         client.get("/api/health")
     assert not [m for m in _lines(caplog) if "route=/api/health" in m]
+
+
+def test_a_short_id_that_matches_an_earlier_segment_still_logs_the_template(client, caplog):
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        client.get("/api/documents/a")
+    mine = [m for m in _lines(caplog) if "route=/api/documents/{doc_id} " in m]
+    assert len(mine) == 1, _lines(caplog)
+    assert "route=/api/documents/a " not in mine[0]
