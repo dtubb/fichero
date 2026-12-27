@@ -588,6 +588,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/models/hands.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/hermeneutics.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/kg_comments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/knowledge.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/knowledge_prototypes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/letterforms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/node_aliases.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/node_prototypes.py
