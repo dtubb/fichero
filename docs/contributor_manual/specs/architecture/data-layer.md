@@ -4,7 +4,8 @@
 > Manual: TBD — the user manual must say where a project's data lives, what a snapshot holds, what "set aside" means
 > after a crash, and that a project must not live in a synced folder.
 
-> **Status: DRAFT for the maintainer's approval.** Owner request 2026-12-17, after release 2026.12.17: a bug review of
+> **Status: PROPOSED.** The manager ruled P1 to P7 and the engineering questions on 2026-12-27 (Decisions below); four product
+> questions wait for the owner (Open questions). Owner request 2026-12-17, after release 2026.12.17: a bug review of
 > the database layer, and whether the library has a spec. It had none. This file reconciles three reviews (the
 > database layer, the LanceDB side, model storage and native libraries), all read at integration commit `f4232a82ab`;
 > line numbers are from that commit. Tags: [OK] built and a test holds it · [PARTIAL] built in part, or built with no
@@ -30,7 +31,7 @@ and write them:
   that holds those stores. A crash or a freeze in one is a kill of every open database, so their locks and their
   seams are part of this spec.
 
-## Ruled and proposed
+## Ruled
 
 Ruled (recorded here, each with its source):
 - One engine process owns a project; nothing else opens its files (#2508, `source.store.one-managed-database`).
@@ -40,15 +41,7 @@ Ruled (recorded here, each with its source):
 - A snapshot is the database and its vectors, proved by reading it back (`safety.snapshot.holds-the-database`).
 - No model is unpickled unless this Mac made it or its hash is pinned (#5981, #5983, #6697).
 
-PROPOSED (for the owner to rule):
-- P1. A WAL that cannot be replayed is set aside, never deleted, and the person is told.
-- P2. Every database carries a format number and the version that last wrote it; a newer format is refused in words.
-- P3. A migration that fails refuses the open when it is marked required.
-- P4. `app.duckdb` is backed up at each good start.
-- P5. DuckDB is truth and LanceDB is derived: a save commits to DuckDB first and writes its vector after; a delete
-  removes the vectors first and the rows after; a sweep reconciles what a kill left between the two.
-- P6. A release does not ship unless the kill matrix is green on the bundled DuckDB.
-- P7. DuckDB 2.x is adopted when P6 is green on it; the app database's engine is chosen after.
+P1 to P7 (the proposals of the first draft) are ruled in Decisions below, with the reason for each.
 
 ## Words
 
@@ -128,35 +121,33 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
 
 ### Durability
 
-- `data.durability.committed-survives-a-kill` [PARTIAL] — a row whose statement returned is present after `kill -9`
-  and reopen, in every table, and an indexed lookup finds it. (Narrows `foundations.db.wal-replay`; agrees with
-  `source.store.saved-is-found-after-a-crash`.) Held for plain indexes by
-  `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py`. [BROKEN] for unique indexes:
-  `idx_references_doi` and `idx_references_isbn` (`db/migrations/schema.py:841`, `:847`) are skipped by the rebuild
-  (`core/duckdb_session.py:540`), measured. Guard: the same test with a unique index, an update and a delete.
-  Step 1.4, #8046.
-- `data.durability.every-schema-change-replays` [BROKEN] — no statement Fichero issues can leave a WAL that the
-  bundled DuckDB cannot replay. Today `db/app.py:448` can (an ALTER on a table with `DEFAULT CURRENT_TIMESTAMP`,
-  no checkpoint). Measured on DuckDB 1.5.6: any `ALTER` on a table that has a column with a non-constant default
-  fails to replay. The condition is the table's defaults, not the new column's. The test's fixture is the real
-  `clients` table without `key_algorithm`; the test first shows the reopen failing with no checkpoint. Guard: the
-  kill matrix below. Step 1.5, #8048.
+- `data.durability.committed-survives-a-kill` [OK] — a row whose statement returned is present after `kill -9`
+  and reopen, in every table, and an indexed lookup, an update and a delete through it work, for plain and unique
+  indexes. (Narrows `foundations.db.wal-replay`; agrees with `source.store.saved-is-found-after-a-crash`.) Tests:
+  `fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py` (plain indexes),
+  `fichero-server/tests/unit/db/test_unique_index_after_a_crash_8046.py` (update and delete through a unique index
+  after a kill, a duplicate refused). #8046 (closed).
+- `data.durability.every-schema-change-replays` [OK] — no statement Fichero issues can leave a WAL that the bundled
+  DuckDB cannot replay. The condition (measured on DuckDB 1.5.6): an `ALTER` on a table that has a column with a
+  non-constant default fails to replay; the table's defaults decide, not the new column's. Held by
+  `alter_table` (below), by the checkpoint after the `clients` ALTER, and by the kill matrix:
+  `fichero-server/tests/unit/db/test_kill_matrix.py` (the real `clients` table without `key_algorithm`),
+  `fichero-server/tests/unit/db/test_wal_poison_recovery.py`. #8041, #8048, #8050 (closed).
 - `data.durability.kill-matrix` [PARTIAL] — for each database kind and each migration: build the database at the
   schema before it, run the migration in a child process, kill the child with `-9` at once, reopen; it opens and
-  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Test: `test_kill_matrix.py`.
-  Step 1.5, #8048.
-  Built: `fichero-server/tests/unit/db/test_kill_matrix.py`; the shapes and one app migration run in the normal gate,
-  the rest carry the `slow` and `nightly` markers. Not built: the cases for `sessions`, `mcp_servers` and `invites` are
-  `xfail(strict)` because the setup's DROP COLUMN fails with DuckDB's DependencyException (a new finding, no issue
-  number yet).
-- `data.durability.release-gate-runs-the-built-engine` [GAP] — before Publish and nightly, the built engine is
+  the rows are there. Run on the bundled DuckDB in the gate and before a release (P6). Built (#8048, closed):
+  `fichero-server/tests/unit/db/test_kill_matrix.py` (the shapes and one app migration in the normal gate, the rest
+  `slow` and `nightly`) and the load leg `fichero-server/tests/perf/test_kill_matrix_load_perf.py`; re-run
+  2026-12-27: passes, 6 xfail. Not built: the cases for `sessions`, `mcp_servers` and `invites` are `xfail(strict)`
+  because the setup's DROP COLUMN fails with DuckDB's DependencyException. Step 1.12, #8675.
+- `data.durability.release-gate-runs-the-built-engine` [PARTIAL] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
-  first because `/api/health` answered 74 s before the segfault. Step 1.5, #8049 (and #8044). Built: (#8041, #8049)
+  first because `/api/health` answered 74 s before the segfault. Built (#8041, #8049, closed; #8044, the UX gate, is closed and kills nothing):
   `fichero-server/scripts/upgrade_launch_gate.py`, run by `scripts/release-all.sh` before Publish and by the
-  daily checks, starts the staged engine on a fixture app-support folder with an older `app.duckdb`, answers
+  daily checks (`daily_tests` in `harness.toml` names `test_upgrade_launch_gate_8041.py` and `_8049.py`), starts the staged engine on a fixture app-support folder with an older `app.duckdb`, answers
   `/api/health` within the budget, is killed with `-9` at three points of the migration and must reopen with the
   seeded row; the output names the database, the migration and the log's last error. A WAL that will not replay
   is set aside and the engine starts (the log and `/api/health` name it); a corrupt `app.duckdb` fails the gate.
@@ -164,7 +155,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   cannot run standalone. Tests: `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8041.py`,
   `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`,
   `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. Not built: the PDF
-  backlog, concurrent thumbnail and display requests, and the same-pid check.
+  backlog, concurrent thumbnail and display requests, and the same-pid check. Step 1.13, #8676.
 - `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green. The gate
   runs under the release interpreter with no PYTHONPATH, so it puts the engine's own `src` on its path and imports
   the engine from its own checkout.
@@ -183,36 +174,41 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
   Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
-  `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8050.
+  `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8673 (#8050, closed).
   Built: `alter_table` in `core/duckdb_session.py`, every site moved to it, the first guard
   (`fichero-server/tests/unit/db/test_alter_through_one_door.py`). Open-time migrations in `db/migrations/schema.py`
   run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Not built: the
-  second guard.
-- `data.durability.checkpoint-after-migrations` [PARTIAL] — an open that changed the schema ends with one
-  checkpoint before the connection is handed out. App database: seven of eight ALTERs (`db/app.py:464-501`).
-  Project: only the jobs columns (`db/__init__.py:1453-1459`). Guard: a test that opens an old-schema file and
-  finds no `.wal` holding DDL after the open returns; the jobs columns have a partial one today,
-  `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. Step 1.1, #8041.
-- `data.durability.app-database-wal-is-short` [PARTIAL] — an account, device, role or setting change is in the main
-  file after each such write, not at quit. Today the WAL lives all session (default 16 MiB threshold, never reached).
-  Guard: a test that pairs a device, kills the engine, removes the `.wal`, and still finds the device.
-  Step 1.11, #8052. Built: `checkpoint_threshold` is 256 KB on the app connection. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
+  second guard (Step 1.6, #8673).
+- `data.durability.checkpoint-after-migrations` [OK] — an open that changed the schema ends with one checkpoint
+  before the connection is handed out, for the app database and for a project. Tests:
+  `fichero-server/tests/unit/db/test_wal_poison_recovery.py` (every app-database ADD COLUMN is followed by a
+  checkpoint; schema initialisation ends in a checkpoint; a library killed right after open leaves no migration in
+  the WAL; every module that adds a column checkpoints),
+  `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. #8041 (closed).
+- `data.durability.app-database-wal-is-short` [OK] — an account, device, role or setting change is in the main
+  file soon after each such write, not at quit: `checkpoint_threshold` is 256 KB on the app connection. Test:
+  `test_a_write_survives_a_kill_even_when_the_wal_is_lost` in `fichero-server/tests/unit/db/test_app_db_backup.py`.
+  Engine only; no Swift test is owed (ruled 2026-12-27). #8052 (closed).
 - `data.durability.quit-checkpoints-first` [PARTIAL] — at quit the first thing the engine does to its databases is
   checkpoint them, before it stops runs or closes streams. Today four steps come first (`api/main.py:1308-1322`).
   Guard: a test that holds a run paused for longer than the app's wait and finds no `.wal` after the kill.
-  Step 1.10, #8053. Built: `_teardown` signals the SSE streams, then checkpoints the libraries and the app database, then pauses runs, bounded at 3 s; `Database.close` waits at most 5 s for the gate. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py` (the order and the bound; it fakes the run and does not kill the process). Not built: no test kills the engine and looks for a `.wal`.
-- `data.durability.quit-budget` [PARTIAL] — the app gives the engine the same wait at quit and at a restart the
-  person asked for, long enough for a checkpoint. Today quit and the menu restart give 2 s
-  (`TerminationDeadlinePolicy.swift:41`, `EngineProcessControl.swift:10`); the automatic restart gives 30 s.
-  The length of the wait is an open question below. Step 1.10, #8054.
+  Step 1.10, #8054 (#8053, closed). Built: `_teardown` signals the SSE streams, then checkpoints the libraries and the app database, then pauses runs, bounded at 3 s; `Database.close` waits at most 5 s for the gate. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py` (the order and the bound; it fakes the run and does not kill the process). Not built: no test kills the engine and looks for a `.wal`
+  (Step 1.10, #8054).
+- `data.durability.quit-budget` [PARTIAL] — the app waits long enough for the engine's checkpoint: a quit gives the
+  engine 5 s before SIGKILL (the engine's own bound is 3 s, `quit-checkpoints-first`), and any restart, by the menu
+  or automatic, gives it the 30 s `TerminationDeadlinePolicy.restart` (`engine.restart-waits-for-the-work`,
+  #6176); a gone process ends the wait at once. Today quit gives 2 s (`TerminationDeadlinePolicy.swift:41`) and the
+  menu restart goes through `stopForRestart` (`EngineProcessControl.swift:10`) and not the 30 s policy. Ruled in
+  Decisions. Step 1.10, #8054.
 - `data.durability.close-waits-then-closes-everything` [OK] — (is `source.store.close-waits-then-closes-everything`)
   `db/__init__.py:9255-9268`. Test: `fichero-server/tests/unit/db/test_close_closes_the_embed_worker_6238.py`.
-- `data.durability.local-volume` [GAP] — a project on a synced folder (iCloud, Dropbox, a File Provider) or a
-  network volume is warned about when it is created and when it is opened; the engine names the volume kind in its
-  log; the vector folder is never synced by a cloud provider, or two-Mac use of one package is refused. Alias:
-  `data.lance.not-cloud-synced`. Today: warned at creation only (`NewLibraryPanel.swift:23-61`), and
-  `api/main.py:1711-1738` treats Desktop, Documents, iCloud Drive and Dropbox as normal locations. Whether such a
-  package is supported for more than one Mac is an open question below. Step 4.6, #8082.
+- `data.durability.local-volume` [OK] — a project on a synced folder (iCloud, Dropbox, a File Provider) or a
+  network volume is warned about when it is created and when it is opened, once per library; the engine names the
+  volume kind in its log and in `volume_kind` and `volume_warning` on `GET /api/registry/open`. Nothing refuses:
+  one Mac per package is the supported use, two Macs on one package are not (an owner question below confirms it).
+  Alias: `data.lance.not-cloud-synced`. Tests: `fichero-server/tests/unit/db/test_volume_kind.py`,
+  `NewLibraryPanelTests.testOpenWarningIsShownOncePerLibrary` (`fichero/Tests/Unit/general/App/NewLibraryPanelTests.swift`);
+  code `db/volume_kind.py`, `fichero/fichero/App/OpenLocationWarning.swift`. #8082 (closed).
 
 ### Migrations
 
@@ -223,7 +219,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
 - `data.migrations.new-files-open-in-the-last-release` [GAP] — a database created by this release opens in the
   previous one (the storage version is pinned at create). Measured possible on DuckDB 2.0.1 with
   `storage_compatibility_version='v1.5.0'`. Guard: a release-gate test with the previous release's DuckDB.
-  Step 4.2, #8077 and #8078.
+  Step 4.11, #8078 (measured in Step 4.2, #8077).
 - `data.migrations.atomic` [PARTIAL] — each migration is one transaction; a failure leaves the schema as it was.
   Held by `_run_atomic_migration` (`db/migrations/schema.py:53-117`). Not held by `migrate_workflow_table`
   (`:175-215`) or by the app database's setup (`db/app.py:231-597`, autocommit). Step 4.1, #8075 and #8076.
@@ -233,9 +229,10 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   of the app database's eight ALTERs by `fichero-server/tests/unit/db/test_app_db_devices_expires_at_migration.py`;
   for none of the project's about 40 open steps. Guard: a test that opens every database kind twice and compares
   the schema and the statement log. Step 4.1, #8075 and #8076.
-- `data.migrations.only-at-open` [BROKEN] — no schema statement runs after a database is handed out. Today
-  `_materialize_schema` reruns after a reconnect (`db/__init__.py:1609-1619`), and `sync_folder._ensure` and
-  `jobs._ensure` ALTER at first use. Whether this line stays is an open question below. Step 1.6, #8050.
+The first draft's `data.migrations.only-at-open` is retired (Decisions, 2026-12-27): `_materialize_schema` after a
+reconnect and the `ALTER`s at first use are idempotent and go through `alter_table`, so the rule is
+`data.durability.alter-through-one-door` with `data.migrations.idempotent`.
+
 - `data.migrations.open-is-bounded` [PARTIAL] — an open's steps do not grow with the project (#5228); a slow one
   is named (`db/__init__.py:1234-1249`). Step 4.5, #8081 and #8056.
 - `data.migrations.never-converted-by-a-migration` [OK] — (is `source.store.never-converted-by-a-migration`)
@@ -259,18 +256,18 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   (`db/__init__.py:3654-3727`, #4523, #6178). Tests:
   `fichero-server/tests/unit/api/test_health_answers_while_a_writer_holds_the_gate_6178.py`,
   `fichero-server/tests/unit/db/test_get_committed_read_path.py`.
-- `data.concurrency.checkpoint-is-outside-every-transaction` [PARTIAL] — a checkpoint takes the gate, then the
+- `data.concurrency.checkpoint-is-outside-every-transaction` [OK] — a checkpoint takes the gate, then the
   lock. Held by `copy_database_file` (`db/manager.py:654-714`); not by `quiesce_database` (`:562-570`),
-  `checkpoint_all` (`:764-768`) or `Database.checkpoint` (`db/__init__.py:6330-6331`). Step 1.10, #8053. Built: `quiesce_database`, `checkpoint_all` and `Database.checkpoint` take the gate then the lock, bounded, through `gate_then_lock` (`core/duckdb_session.py`), and the manager lock is released before the checkpoint. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py`.
-- `data.concurrency.app-database-steps-are-atomic` [PARTIAL] — an account change that touches several rows is one
-  transaction. Today none is (`db/app.py` has no `BEGIN`), and `_update_user_fk_safe` (`:1342-1385`) deletes a
-  person's sessions, devices and roles and puts them back from memory. Guard: a test that kills between the two
-  and finds the rows. Step 1.9, #8051.
-  Built: `idx_users_owner` is dropped at open, so `set_password`, `set_active`, `set_display_name` and `set_is_owner`
-  are one plain UPDATE and `_update_user_fk_safe` is gone; `delete_user` also deletes the user's `clients` rows
-  (`fichero-server/tests/unit/db/test_app_db_account_change_survives_a_kill.py`). Not built: `delete_user` is
-  still separate commits, children first and the user last (DuckDB's foreign-key check does not see deletes made
-  earlier in the same transaction), and `save_chained_account_audit` still writes its row and the anchor file apart.
+  `checkpoint_all` (`:764-768`) or `Database.checkpoint` (`db/__init__.py:6330-6331`). (#8053, closed). Built: `quiesce_database`, `checkpoint_all` and `Database.checkpoint` take the gate then the lock, bounded, through `gate_then_lock` (`core/duckdb_session.py`), and the manager lock is released before the checkpoint. Test: `fichero-server/tests/unit/api/test_quit_checkpoints_first.py`.
+- `data.concurrency.app-database-steps-are-atomic` [PARTIAL] — an account change that touches several rows never
+  loses a row to a kill. Built (#8051, closed): `idx_users_owner` is dropped at open, so `set_password`,
+  `set_active`, `set_display_name` and `set_is_owner` are one plain UPDATE and `_update_user_fk_safe` is gone;
+  `delete_user` also deletes the user's `clients` rows; test
+  `fichero-server/tests/unit/db/test_app_db_account_change_survives_a_kill.py`. `delete_user` stays several commits,
+  children first and the user last (DuckDB's foreign-key check does not see deletes made earlier in one
+  transaction): a kill leaves a person with fewer credentials, never rows lost under a surviving account, and the
+  delete is repeated (ruled 2026-12-27). Not built: `save_chained_account_audit` writes its row and then the
+  anchor file apart. Step 1.9, #8674.
 
 The two vector-lock lines of the database review are kept under their LanceDB ids below:
 `data.concurrency.lance-one-writer` is `data.lance.one-writer-lock-per-package`, and
@@ -373,26 +370,27 @@ imported and its tests were not run.
 
 ### Recovery
 
-- `data.recovery.always-starts` [BROKEN] — no state of any database stops the engine from saying what is wrong.
-  A WAL that cannot replay is set aside and the engine starts (next line); an app database that still cannot open
-  has the one behaviour of `data.recovery.failure-is-not-swallowed`. Today a WAL that cannot replay fails every
-  open of `app.duckdb`. Step 1.1, #8041.
-- `data.recovery.unreplayable-wal-is-set-aside` [GAP] — on the bundled DuckDB's replay error, once per file per
+- `data.recovery.always-starts` [OK] — no state of any database stops the engine from saying what is wrong. A WAL
+  that cannot replay is set aside and the engine starts; an app database that still cannot open has the one
+  behaviour of `data.recovery.failure-is-not-swallowed`. Tests: `test_wal_poison_recovery.py`,
+  `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`. #8041, #8045 (closed).
+- `data.recovery.unreplayable-wal-is-set-aside` [OK] — on the bundled DuckDB's replay error, once per file per
   process, the `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the
-  person is told what was set aside and where (P1). It is never deleted. The matcher is the bundled DuckDB's
-  message (1.5.x: "GetDefaultDatabase with no default database set"), held as one constant and proved by the
-  kill-matrix fixture, so a DuckDB bump that rewords it fails a test. The notice says that everything written
-  since the last checkpoint (sign-ins, pairings, settings) is in the set-aside file and not in the database.
-  Acceptance: after a set-aside, a second `kill -9` and a third start still open; recovery without the checkpoint
-  of `data.durability.checkpoint-after-migrations` re-arms the trap, so one test holds both together.
-  Step 1.1, #8041.
-- `data.recovery.failure-is-not-swallowed` [BROKEN] — when `app.duckdb` cannot open, one thing happens: the
-  engine says it on health and ends non-zero. `/api/health`, which answers without the database
-  (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers `unhealthy`
-  naming `app-db` and the reason; every other route refuses with that reason; no request retries the open; the
-  process then exits non-zero. Chosen by the manager 2026-12-17 over keeping the process up: the exit is what the
-  crash-loop guard counts. Today `_seed_builtin_providers` swallows it (`api/main.py:345-350`, `:1063-1076`)
-  and each request retries the open. Step 1.2, #8045.
+  engine says what was set aside and where (P1); it is never deleted. The matcher is the bundled DuckDB's message
+  (1.5.x: "GetDefaultDatabase with no default database set"), one constant (`_WAL_REPLAY_FAILURE`,
+  `core/duckdb_session.py`), proved by the kill-matrix fixture, so a DuckDB bump that rewords it fails a test. The
+  note says everything written since the last checkpoint (sign-ins, pairings, settings) is in the set-aside file and
+  not in the database, and names the newest `app.duckdb` backup. Tests:
+  `fichero-server/tests/unit/db/test_wal_poison_recovery.py`
+  (`test_connect_utc_sets_an_unreplayable_wal_aside_and_opens`, `test_a_second_failure_on_the_same_file_is_not_set_aside_again`,
+  `test_another_internal_error_is_not_swallowed`), `test_app_db_backup.py`. What the person sees (an alert or an
+  Activity note) is an owner question below. #8041 (closed).
+- `data.recovery.failure-is-not-swallowed` [OK] — when `app.duckdb` cannot open, one thing happens: the engine
+  says it on health and ends non-zero. `/api/health`, which answers without the database
+  (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers not ready
+  naming `app-db` and the reason; no request retries the open; the process then exits non-zero. Chosen by the
+  manager 2026-12-17 over keeping the process up: the exit is what the crash-loop guard counts. Tests:
+  `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`. #8045 (closed).
 - `data.recovery.project-says-what-to-do` [GAP] — a project that cannot open says why and offers its newest
   snapshot. Today: "Failed to initialize library database" (`db/manager.py:390-395`). Step 4.4, #8079 and #8080.
 - `data.recovery.restore-works-on-a-broken-project` [GAP] — a restore does not need the present database to be
@@ -404,16 +402,17 @@ imported and its tests were not run.
 - `data.recovery.fatal-is-counted` [GAP] — after a DuckDB FATAL the project reconnects once; a second in a session
   stops writes and tells the person to reopen it (`db/__init__.py:1576-1619` reconnects without limit).
   Step 4.4, #8079 and #8080.
-- `data.recovery.indexes-rebuilt-after-replay` [PARTIAL] — after a replay every index but the primary key is
-  rebuilt before anything checkpoints (#5644). Unique indexes are skipped today. Retire this line when
-  `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. Step 1.4, #8046.
+- `data.recovery.indexes-rebuilt-after-replay` [OK] — after a replay every index but the primary key is rebuilt
+  before anything checkpoints (#5644), the unique ones too; one that cannot come back is left off and the open
+  goes on. Test: `fichero-server/tests/unit/db/test_unique_index_after_a_crash_8046.py`. Retire this line when
+  `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. #8046 (closed).
 - `data.recovery.crash-loop-is-seen` [PARTIAL] — an engine that dies again and again is stopped and its reason
   shown: a crash every 74 s trips the guard, one crash an hour does not, and a clean restart resets the count. The
-  window and the limit are named constants; their values are an open question below. Today
+  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Today
   `EmbeddedBackendService.swift:146-158` stops only above 5 crashes in 60 s (`crashLoopMaxRestarts`,
   `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
   (`EngineLifecycleController.swift:115-185`). This contradicts `engine.auto-respawn-bounded-backoff` [OK], named
-  in the table of lines elsewhere. Step 1.3, #8043; the gate that sees it is #8044.
+  in the table of lines elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
 
 ### Backup
 
@@ -428,27 +427,30 @@ imported and its tests were not run.
   count for the conversion's snapshot (`test_a_copy_that_lost_rows_is_still_refused` in
   `fichero-server/tests/unit/maintenance/test_conversion_snapshot_reads_back.py`). Not held: no test found gives
   a scheduled or asked-for snapshot a copy that lost some of its rows.
-  Step 4.3, #8080.
-- `data.backup.app-database` [PARTIAL] — `app.duckdb` is copied at each start that opened it cleanly, a few are kept,
-  and recovery offers the newest (P4). Step 1.11, #8052. Built: the copy is written under a temporary name, mode
-  0600, renamed; the newest 3 are kept; the health note for a set-aside WAL names the newest. Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
-- `data.backup.before-a-migration` [PARTIAL] — the first open by a new release copies the database before it
-  migrates, so a bad migration can be undone. Step 1.11, #8052. Built: the copy is `app.duckdb.before-<release>`.
-  Test: `fichero-server/tests/unit/db/test_app_db_backup.py`. Not built: no Swift test cites it.
+  Step 4.3, #8678.
+- `data.backup.app-database` [OK] — `app.duckdb` is copied at each start that opened it cleanly, the newest 3 are
+  kept, and recovery names the newest (P4). The copy is written under a temporary name, mode 0600, and renamed.
+  Tests: `fichero-server/tests/unit/db/test_app_db_backup.py` (`test_a_backup_exists_after_start_and_is_owner_only`,
+  `test_backups_are_capped_to_the_newest`, `test_a_failed_copy_leaves_no_partial_backup`,
+  `test_the_health_note_for_a_set_aside_wal_names_the_newest_backup`). Engine only; no Swift test is owed. #8052 (closed).
+- `data.backup.before-a-migration` [OK] — the first open by a new release copies the database before it migrates
+  (`app.duckdb.before-<release>`), once, so a bad migration can be undone. Test:
+  `test_the_first_open_by_a_release_copies_before_migrating_once` in
+  `fichero-server/tests/unit/db/test_app_db_backup.py`. #8052 (closed).
 - `data.backup.failure-is-said` [PARTIAL] — a scheduled snapshot that fails raises an Activity note. Today it is
-  logged (`db/storage_snapshots.py:992`, `logger.exception`). Step 4.3, #8080.
+  logged (`db/storage_snapshots.py:992`, `logger.exception`). Step 4.3, #8678.
 
 ### Security
 
 - `data.security.values-are-parameters` [PARTIAL] — no value reaches SQL by string building; an interpolated name
   is a model's table, a checked identifier or a constant. True of the 265 sites the review scanned. Guard: an AST
   test with an allow-list built from that scan. Step 3.5, #8072.
-- `data.security.no-secret-in-a-database` [BROKEN] — no token, key or password is stored readable. Provider keys:
+- `data.security.no-secret-in-a-database` [OK] — no token, key or password is stored readable. Provider keys:
   held (`api/routes/ai/provider_keys.py:143-160`). MCP servers' `env` and `headers`: stored as given
-  (`db/app.py:268-283`). Step 3.6, #8070 and #8071.
+  (`db/app.py:268-283`). #8070 and #8071 (closed).
   Built: engine half (#8070), the table keeps a reference per name and the values are held in memory, supplied by
   `PUT /api/mcp-servers/{server_id}/secrets`; `POST /api/mcp-servers/secrets/take-migrated` lists the values of older
-  rows, which move out only when the app supplies them. App half (Keychain): #8071. Built (#8569): the list is read under the app database's lock (`mcp_secrets.legacy_values_locked`), so a
+  rows, which move out only when the app supplies them. App half (Keychain): #8071, test `fichero/Tests/Unit/general/Services/MCPSecretStoreTests.swift`. Built (#8569): the list is read under the app database's lock (`mcp_secrets.legacy_values_locked`), so a
   concurrent request cannot hand it another query's rows; test `fichero-server/tests/unit/api/test_mcp_secrets_are_not_stored.py`.
 - `data.security.owner-only-files` [GAP] — `app.duckdb`, its WAL and its backups are `0600`, the state folder
   `0700`. Today DuckDB's default, `0644`. Step 3.5, #8072.
@@ -496,22 +498,21 @@ packages were not inspected.
   #8067).
 - `data.models.installed-means-whole` [PARTIAL] — a model reads as installed only when a record written last says
   so. Held for Kraken and TrOCR; MLX checks weight files only; [BROKEN] for Whisper, where a download that stopped
-  part-way counts as installed (`llm/whisper_runtime.py:179-180`, `:241-243`). Step 4.7, #8083, #8084 and #8085.
+  part-way counts as installed (`llm/whisper_runtime.py:179-180`, `:241-243`). Step 4.7, #8084.
 - `data.models.delete-frees-what-it-says` [BROKEN] — delete removes the weights and reports the bytes actually
   freed; a project's model is never deleted from the global list. Today MLX and Whisper remove the snapshot folder
   of links and leave `blobs/` (`llm/mlx_model_store.py:534-545`, `llm/whisper_runtime.py:297-312`), Kraken removes
-  the marker only (`llm/kraken_runtime.py:466-470`), and a TrOCR delete does nothing. Step 4.7, #8083, #8084 and
-  #8085.
+  the marker only (`llm/kraken_runtime.py:466-470`), and a TrOCR delete does nothing. Step 4.9, #8085.
 - `data.models.landing-is-whole-or-absent` [PARTIAL] — a trained model is built beside its final place and renamed
   in; a second model of the same name never replaces the first silently. Markers are written last and atomically;
   the weights are copied in place (`training/landing.py:75`, `:83`), and `training/mlx_landing.py:45-46` removes
-  the first model's folder before a conversion that takes minutes. Step 4.7, #8083, #8084 and #8085.
+  the first model's folder before a conversion that takes minutes. Step 4.10, #8083.
 - `data.models.every-download-in-the-store` [PARTIAL] — restates `runtime.models-in-the-store`, whose [OK] misses
   rembg: its first use downloads `u2net.onnx` (about 176 MB) into a `.u2net` folder in the person's home, outside
   the model store, as no download job, unknown to the store guard (`media/image_ops.py:248-252`). Step 2.11, #8067.
 - `data.models.integrity-by-hash` [GAP] — a downloaded file's hash is recorded and checked where the source
   publishes one. Today Kraken readers are checked by size only, and by nothing when the record gives no size.
-  Step 4.7, #8083, #8084 and #8085.
+  Step 4.7, #8084.
 - `data.models.saved-models-load-back` [BROKEN] — a model the engine saves loads again in the same build, tested
   end to end. Today a PyKEEN model is saved whole and loaded with `weights_only=True`
   (`knowledge/pykeen_predictor.py:187`), which refuses it; link prediction returns nothing. Reproduced. The repair
@@ -520,7 +521,7 @@ packages were not inspected.
 - `data.models.cards-survive-power-loss` [PARTIAL] — markers and cards are fsynced; an unreadable one reads as
   absent and is repaired by the next write. Today `core/atomic_json.py:25-32` renames with no `fsync`, and a
   truncated `trusted-trained.json` raises on every trained-model load (`llm/yolo_runtime.py:125-131`).
-  Step 4.7, #8083, #8084 and #8085.
+  Step 4.10, #8083.
 
 ### Native-library concurrency
 
@@ -533,7 +534,7 @@ measurement was made the row says so.
 
 | Library | Thread-safe? | Lock today | Risk | Owning seam |
 |---|---|---|---|---|
-| PDFium (pypdfium2) | No (its README); the GIL is released during calls | None at `f4232a82ab` | Crash, reproduced: 25 of 25 fresh processes unlocked, 0 of 25 locked; two threads are enough. #8042 | `media/pdf_render.py` (`PdfPages`); `loaders/kreuzberg_cache.py` for `pypdfium2_raw` (a file path only) |
+| PDFium (pypdfium2) | No (its README); the GIL is released during calls | `PDFIUM_LOCK` (`core/pdfium_lock.py`), built #8042 | Was a crash, reproduced: 25 of 25 fresh processes unlocked, 0 of 25 locked; two threads are enough | `media/pdf_render.py` (`PdfPages`); `loaders/kreuzberg_cache.py` for `pypdfium2_raw` (a file path only) |
 | PyMuPDF | Documented as not supporting threads (from memory, not re-read) | None; the GIL is held for each call, measured (two threads took 1.90 times one) | Serialised by accident; stalls the event loop for the length of a call; each site that moves to PDFium loses the accident | Its remaining call sites, frozen: nine at `f4232a82ab`, six where this file was written (#4609 moved the chapter split and book structure) |
 | Kreuzberg | Holds the GIL in sync FFI (the code's own note) | Process isolation for PDFs only | The PDF worker is forked from the running engine; other formats run in-process and can stall every thread | `loaders/kreuzberg_cache.py` (child), `loaders/document_loader.py` (in-process) |
 | Quartz / PyObjC | Yes as used: each call opens its own `CGPDFDocument` and context | `_PDF_RENDER_LOCK` at 3 render sites; it dedupes work | Low. No autorelease pool on long-lived lane threads: memory, not a crash; not measured | `workflows/tools/vision_base.py`, `loaders/image_loader.py`, `media/page_split.py` |
@@ -551,10 +552,12 @@ measurement was made the row says so.
 
 Tesseract and libvips are not used.
 
-- `native.concurrency.pdfium-one-call-at-a-time` [BROKEN] — every PDFium call holds one process-wide lock inside
+- `native.concurrency.pdfium-one-call-at-a-time` [OK] — every PDFium call holds one process-wide lock inside
   `media/pdf_render.py`: the constructor and every method of `PdfPages`, `render` through to the RGB image, and
-  `close`. The lock is an `RLock`, because `__exit__` calls `close`. No other module imports pypdfium2.
-  Step 1.7, #8042.
+  `close`, under `PDFIUM_LOCK` (`core/pdfium_lock.py`, a plain `threading.Lock`; the async path holds the same lock
+  through `hold`). No other module imports pypdfium2. Tests:
+  `fichero-server/tests/unit/media/test_pdfium_is_serialised.py` (the stress test in a child process, shown red
+  with the lock removed, the import guard, the async guard; 5 passed 2026-12-27). #8042 (closed).
 - `native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time` [GAP] — one Kreuzberg PDF extraction at a time per
   child process. Kreuzberg loads its own `libpdfium.dylib` (`loaders/kreuzberg_cache.py:109` and the placement
   step), outside the lock above; two extractions at once in one child would be the same race in that copy. Not
@@ -562,10 +565,10 @@ Tesseract and libvips are not used.
   Step 2.9, #8064.
 - `native.concurrency.pdf-sites-go-through-pdfpages` [GAP] — a PDF site, and each site that leaves PyMuPDF, goes
   through `PdfPages` as the context expression of a `with`, never a new `import pypdfium2`: a `PdfPages` left to the
-  garbage collector closes its document on whatever thread drops it, outside the lock. Step 2.10, #8066.
+  garbage collector closes its document on whatever thread drops it, outside the lock. Step 2.10, #8677.
 - `native.concurrency.render-does-not-starve-the-pool` [GAP] — PDF renders asked by routes hold a permit or run on
   their own small pool, so serialised renders do not park the shared `asyncio.to_thread` pool. Today the display
-  GET renders with no permit (`api/routes/system/storage.py:340-342`). Step 2.10, #8066.
+  GET renders with no permit (`api/routes/system/storage.py:340-342`). Step 2.10, #8677.
 - `native.concurrency.no-fork-of-the-running-engine` [PARTIAL] — a child that does not exec is forked by the seed,
   never by the running engine. Held for the embedder with a seed (`db/embed_process.py:325-338`, #6237). [BROKEN]
   for the Kreuzberg worker (`loaders/kreuzberg_cache.py:458-483`) and the embedder's fallback with no seed
@@ -597,10 +600,9 @@ a. **Import allow-list.** A table maps each native module to the files that may 
    `fastembed`: the child-process modules only, once those calls move there. `mlx`, `mlx_vlm`, `mlx_lm`,
    `mlx_whisper`, `ultralytics`, `kraken`, `spacy`, `pykeen`, `transformers`: their runtime modules. A native module
    with no row fails the test, which keeps the table above current.
-b. **Locked wrapper.** In `media/pdf_render.py`, every `FunctionDef` of `PdfPages` (properties included) has a
-   body whose first statement after the docstring is `with _PDFIUM_LOCK:`; `_PDFIUM_LOCK` is an `RLock`
-   (`__exit__` calls `close`). Every `PdfPages(` call elsewhere is the context expression
-   of a `with`.
+b. **Locked wrapper.** In `media/pdf_render.py`, every `FunctionDef` of `PdfPages` (properties included) is
+   decorated `@_locked` or has a body that takes `PDFIUM_LOCK` (`core/pdfium_lock.py`, a plain `Lock`; `__exit__`
+   calls `close` outside it). Every `PdfPages(` call elsewhere is the context expression of a `with`.
 c. **Loader calls.** Fail on: `torch.load` without `weights_only=True`; any `from_pretrained` or
    `transformers.pipeline` without `revision=`; `YOLO(` outside a function that also calls `_verify_pinned`;
    `from_path_binary`; `pickle.load`, `joblib.load`, `np.load(..., allow_pickle=True)`; `snapshot_download` without
@@ -635,9 +637,9 @@ section gathers those places and adds no rule.
   (`data.recovery.project-says-what-to-do`), a newer format (`data.migrations.format-number`), a synced or network
   folder (`data.durability.local-volume`), an engine stopped after repeated deaths
   (`data.recovery.crash-loop-is-seen`). A notice that asks the person to act is an alert on the window, per the
-  spec template; whether a set-aside WAL is an alert or an Activity note is an open question below.
+  spec template; whether a set-aside WAL is an alert or an Activity note is an owner question below.
 - **Acceptance.** No launch ends in a window that neither shows the person's projects nor says what is wrong and
-  what was kept. The Click-around leg of the test matrix holds it once the Stage 1 and Step 4.4 screens exist.
+  what was kept. The Click-around leg of the test matrix holds it once the Step 4.4 screens exist.
 
 ## Lines elsewhere this spec supersedes or must agree with
 
@@ -660,184 +662,6 @@ Each row is a note. The original line stays where it is, with its tag, until its
 | `runtime.models-in-the-store` [OK] | `ai/local-runtimes.md:255` | Its [OK] misses rembg's download outside the store; see `data.models.every-download-in-the-store` |
 | `sharing.launch.opens-few-at-a-time` [OK] | `source/sharing-two-macs.md:848` | Must agree with `data.memory.*` |
 | (whole files) | `source/libraries-and-registry.md`, `transport/library-sharing.md` | To be read against `data.store.package-layout` and the open question on roles keyed by path |
-
-## Build order
-
-The stages follow the issues filed from the three reviews (#8041 to #8085). A step's heading carries its issues;
-a step added before its issue is filed is marked "issue owed" until then, and no step here is. A test named without
-a folder is unwritten; its folder is `fichero-server/tests/unit/db/` unless the step says otherwise.
-
-### Stage 1 — the app always starts and nothing is lost
-#### Step 1.1 — set an unreplayable WAL aside, checkpoint after schema changes (#8041)
-- Behaviours: `data.recovery.unreplayable-wal-is-set-aside`, `data.durability.checkpoint-after-migrations`, `data.recovery.always-starts`
-- Tests: test_unreplayable_wal.py
-- Size: M
-#### Step 1.2 — a database that cannot open is said, not swallowed (#8045)
-- Behaviours: `data.recovery.failure-is-not-swallowed`
-- Tests: test_app_db_open_failure_is_said.py (in `fichero-server/tests/unit/api/`)
-- Size: S
-#### Step 1.3 — an engine that dies again and again is stopped and its reason shown (#8043)
-- Behaviours: `data.recovery.crash-loop-is-seen`
-- Tests: the app's crash-loop guard tests of #8043; the UX gate of #8044 runs them on the built engine
-- Depends on: 1.2
-- Size: M
-#### Step 1.4 — unique indexes are rebuilt after a replay (#8046)
-- Behaviours: `data.durability.committed-survives-a-kill`, `data.recovery.indexes-rebuilt-after-replay`
-- Tests: fichero-server/tests/unit/db/test_saved_is_found_after_a_crash.py
-- Size: S
-#### Step 1.5 — the kill matrix, in the gate and before a release (#8048, #8049)
-- Behaviours: `data.durability.kill-matrix`, `data.durability.every-schema-change-replays`, `data.durability.release-gate-runs-the-built-engine`
-- Tests: test_kill_matrix.py; the built-engine release gate of #8049
-- Depends on: 1.1
-- Size: M
-#### Step 1.6 — every ALTER through one door (#8050)
-- Behaviours: `data.durability.alter-through-one-door`, `data.migrations.only-at-open`
-- Tests: test_alter_through_one_door.py
-- Depends on: 1.5
-- Size: M
-#### Step 1.7 — every PDFium call under one lock (#8042)
-- Behaviours: `native.concurrency.pdfium-one-call-at-a-time`
-- Tests: the `PdfPages` stress test of #8042 (in `fichero-server/tests/unit/media/`)
-- Size: M
-#### Step 1.8 — transactions end whole (#8055)
-- Behaviours: `data.concurrency.transaction-is-all-or-nothing`, `data.concurrency.transaction-always-ends`
-- Tests: test_transaction_ends_whole.py
-- Size: M
-#### Step 1.9 — account changes are atomic (#8051)
-- Behaviours: `data.concurrency.app-database-steps-are-atomic`
-- Tests: test_app_db_account_change_survives_a_kill.py
-- Built: the UPDATE runs in place and `delete_user` removes `clients`; not built: one transaction for `delete_user` and the chained audit write
-- Size: M
-#### Step 1.10 — quit checkpoints first (#8053, #8054)
-- Behaviours: `data.durability.quit-checkpoints-first`, `data.durability.quit-budget`, `data.concurrency.checkpoint-is-outside-every-transaction`
-- Tests: test_quit_checkpoints_first.py (in `fichero-server/tests/unit/api/`), TerminationDeadlinePolicyTests.swift
-- Size: M
-#### Step 1.11 — the app database is backed up, also before a migration, and its WAL is short (#8052)
-- Behaviours: `data.backup.app-database`, `data.backup.before-a-migration`, `data.durability.app-database-wal-is-short`
-- Tests: test_app_db_backup.py, test_backup_before_a_migration.py
-- Depends on: 1.1
-- Size: M
-
-### Stage 2 — races and the two stores
-#### Step 2.1 — one vector lock per package, a retry on conflict (#8058)
-- Behaviours: `data.lance.one-writer-lock-per-package`, `data.lance.retry-on-conflict`, `data.lance.swap-excludes-writers`, `data.lance.index-builds-do-not-fail-writes`
-- Tests: test_one_vector_lock_per_package.py, fichero-server/tests/unit/db/test_vector_swap_is_crash_safe_6122.py
-- Size: M
-#### Step 2.2 — a replace is one Lance commit, and no prune without a grace (#8057)
-- Behaviours: `data.lance.replace-is-one-commit`, `data.lance.no-zero-grace-cleanup`
-- Tests: test_vector_replace_is_one_commit.py
-- Depends on: 2.1
-- Size: M
-#### Step 2.3 — the two stores are reconciled: orphans swept, missing vectors queued (#8059)
-- Behaviours: `data.cross-store.orphan-vectors-are-swept`, `data.cross-store.missing-vectors-heal`, `data.cross-store.write-order`, `data.cross-store.undo-restores-search`, `data.cross-store.search-never-shows-a-ghost`
-- Tests: test_cross_store.py
-- Depends on: 2.1
-- Size: M
-#### Step 2.4 — a snapshot is one moment and holds `embedding.json` (#8060)
-- Behaviours: `data.cross-store.snapshot-is-one-moment`
-- Tests: fichero-server/tests/unit/db/test_storage_snapshots.py
-- Depends on: 2.1
-- Size: M
-#### Step 2.5 — a restore cut short is finished or undone at the next open (#8061)
-- Behaviours: `data.cross-store.restore-is-atomic`
-- Tests: test_restore_is_atomic.py
-- Depends on: 2.4
-- Size: M
-#### Step 2.6 — rebuilds keep search; compaction by fragments; no whole-column read per search (#8062, #8063)
-- Behaviours: `data.lance.rebuild-keeps-search`, `data.lance.compaction-by-fragments`, `data.lance.no-full-scan-per-search`, `data.lance.schema-evolves-in-place`
-- Tests: test_vector_maintenance.py
-- Depends on: 2.1
-- Size: M
-#### Step 2.7 — tests for what is built and held by none (#8093)
-- Behaviours: `data.store.duckdb-is-truth`, `data.store.lance-is-derived`, `data.lance.one-engine-process`, `data.lance.survives-kill`, `data.lance.filters-are-escaped`
-- Tests: test_vectors_are_derived.py, test_lance_filters_are_escaped.py
-- Size: M
-#### Step 2.8 — one lock for a shared model object (#8065)
-- Behaviours: `native.concurrency.one-lock-per-shared-model-object`, `native.concurrency.two-pages-share-no-mutable-model`
-- Tests: test_spacy_has_one_lock.py (in `fichero-server/tests/unit/knowledge/`)
-- Size: M
-#### Step 2.9 — the running engine does not fork itself (#8064)
-- Behaviours: `native.concurrency.no-fork-of-the-running-engine`, `native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time`
-- Tests: test_kreuzberg_worker_is_forked_by_the_seed.py (in `fichero-server/tests/unit/loaders/`)
-- Size: M
-#### Step 2.10 — PDF sites go through `PdfPages`, and renders do not starve the pool (#8066)
-- Behaviours: `native.concurrency.pdf-sites-go-through-pdfpages`, `native.concurrency.render-does-not-starve-the-pool`
-- Tests: test_native_calls_go_through_their_seam.py (in `fichero-server/tests/unit/arch/`, part b)
-- Depends on: 1.7
-- Size: M
-#### Step 2.11 — GIL-holding model work leaves the engine; rembg's model lives in the store (#8067)
-- Behaviours: `native.concurrency.gil-holding-work-leaves-the-engine`, `data.models.every-download-in-the-store`
-- Tests: test_rembg_model_is_in_the_store.py (in `fichero-server/tests/unit/media/`)
-- Depends on: 2.9
-- Size: M
-#### Step 2.12 — the native-seam guard and the environment (#8066)
-- Behaviours: `native.concurrency.every-native-library-has-a-row`, `native.concurrency.environment-set-before-threads`
-- Tests: test_native_calls_go_through_their_seam.py (in `fichero-server/tests/unit/arch/`, parts a, d and e)
-- Depends on: 2.9, 2.10, 2.11
-- Size: M
-
-### Stage 3 — security
-#### Step 3.1 — nothing in a model folder is executed (#8068)
-- Behaviours: `data.models.no-code-from-a-model-folder`, `data.models.project-models-need-this-macs-record`
-- Tests: test_model_file_folder_is_refused.py (in `fichero-server/tests/unit/llm/`)
-- Size: M
-#### Step 3.2 — YOLO training checks its base and its resume file (#8069)
-- Behaviours: `data.models.pickle-only-when-hash-matches`
-- Tests: test_yolo_training_base_is_verified.py (in `fichero-server/tests/unit/training/`)
-- Size: S
-#### Step 3.3 — every Hub load is pinned and safetensors (#8073)
-- Behaviours: `data.models.hub-loads-are-pinned-and-safetensors`
-- Tests: test_native_calls_go_through_their_seam.py (in `fichero-server/tests/unit/arch/`, part c)
-- Size: M
-#### Step 3.4 — a PyKEEN model loads back without a pickle (#8074)
-- Behaviours: `data.models.saved-models-load-back`
-- Tests: test_pykeen_round_trip.py (in `fichero-server/tests/unit/knowledge/`)
-- Size: M
-#### Step 3.5 — the files and the SQL (#8072)
-- Behaviours: `data.security.owner-only-files`, `data.security.no-network-from-sql`, `data.security.values-are-parameters`, `data.security.paths-are-the-engines`, `data.security.a-received-project-is-rebuilt`
-- Tests: test_data_layer_security.py
-- Size: M
-#### Step 3.6 — MCP secrets leave the database (#8070, #8071)
-- Behaviours: `data.security.no-secret-in-a-database`
-- Tests: test_mcp_secrets_are_not_stored.py (in `fichero-server/tests/unit/api/`), MCPSecretStoreTests.swift
-- Size: M
-
-### Stage 4 — DuckDB 2.x, the format number, backups and restore, hygiene
-#### Step 4.1 — the format number (#8075, #8076)
-- Behaviours: `data.migrations.format-number`, `data.migrations.failure-is-said`, `data.migrations.atomic`, `data.migrations.idempotent`
-- Tests: test_format_number.py, test_open_twice_changes_nothing.py
-- Size: M
-#### Step 4.2 — qualify DuckDB 2.x (#8077, #8078)
-- Behaviours: `data.migrations.new-files-open-in-the-last-release`
-- Tests: test_kill_matrix.py, test_previous_release_opens_a_new_file.py
-- Depends on: 1.5, 4.1
-- Size: L (split: measure; pin the storage version; ship)
-#### Step 4.3 — backups: proved, and a failure is said (#8080)
-- Behaviours: `data.backup.failure-is-said`, `data.backup.proved-by-reading-back`
-- Tests: test_scheduled_snapshot_failure_is_said.py, fichero-server/tests/unit/db/test_storage_snapshots.py
-- Depends on: 4.1
-- Size: M
-#### Step 4.4 — a broken project says what to do, and restore works on it (#8079, #8080)
-- Behaviours: `data.recovery.project-says-what-to-do`, `data.recovery.restore-works-on-a-broken-project`, `data.recovery.restore-closes-every-connection`, `data.recovery.fatal-is-counted`
-- Tests: test_restore_a_broken_project.py
-- Size: M
-#### Step 4.5 — one connect path, one managed database, one layout (#8081, #8056)
-- Behaviours: `data.store.one-connect-path`, `data.store.one-managed-database`, `data.store.package-layout`, `data.store.one-process`, `data.migrations.open-is-bounded`
-- Tests: test_one_connect_path.py
-- Size: M
-#### Step 4.6 — synced and network folders (#8082)
-- Behaviours: `data.durability.local-volume`
-- Tests: NewLibraryPanelTests.swift, test_volume_kind.py
-- Size: S
-#### Step 4.7 — model storage: whole, deletable, hashed (#8083, #8084, #8085)
-- Related: the store's location, move and verify are `ai/ai-settings.md` §N, Settings › Storage (#8204); a move reuses the hash check of `data.models.integrity-by-hash`.
-- Behaviours: `data.models.installed-means-whole`, `data.models.delete-frees-what-it-says`, `data.models.landing-is-whole-or-absent`, `data.models.integrity-by-hash`, `data.models.cards-survive-power-loss`
-- Tests: test_model_storage.py (in `fichero-server/tests/unit/llm/`)
-- Size: L (split: installed and delete; landing; hashes and cards)
-#### Step 4.8 — the memory budget says what it leaves out (#8094)
-- Behaviours: `data.memory.budget-names-what-it-leaves-out`
-- Tests: fichero-server/tests/unit/core/test_duckdb_memory_budget.py
-- Size: S
 
 ## Test matrix
 
@@ -884,21 +708,279 @@ The reviews changed nothing and ran no Fichero test. A claim above is measured o
   three measured LanceDB lines are [PARTIAL] here because no test holding them was found;
   `data.store.one-process` and `data.backup.proved-by-reading-back` are [PARTIAL] because the tests named on
   their lines hold only part of them.
+- Pre-build check, 2026-12-27 (integration `371103e10b`): the manager read the code for the closed and the open steps and
+  ran `test_kill_matrix.py`, `test_upgrade_launch_gate_8049.py`, `test_volume_kind.py`,
+  `test_mcp_secrets_are_not_stored.py` (43 passed, 6 xfailed) and `test_pdfium_is_serialised.py` (5 passed). The Swift tests
+  were found, not run. The open steps' defects were read from the code as the review had them, not re-measured.
 
-## Open questions for the creative director
+## Decisions
 
-- P1 to P7 above.
-- Does the app database move to SQLite? Proposed: choose after DuckDB 2.x is measured.
-- Is a format number that makes an old app refuse a project acceptable, given two Macs on different versions?
-- What does the person see when a WAL was set aside: an alert at launch, or a note in Activity?
-- May the quit wait grow from 2 s to 5 s?
-- Is `data.migrations.only-at-open` made true, or dropped in favour of `data.durability.alter-through-one-door`?
-- What are the crash-loop guard's window and limit (`data.recovery.crash-loop-is-seen`)? They must stop an engine
-  that dies every 74 s and leave alone one that dies once an hour.
-- Is a package in a cloud-synced folder (iCloud Drive, Dropbox) supported for more than one Mac? Lance commits by
-  rename and compaction deletes files; two Macs on one package would write the same table, with no lock between
-  them. Until it is ruled, the engine only names the volume (`volume_kind`, `volume_warning` on
-  `GET /api/registry/open`: network volume or synced folder) and the app warns once per library at open; nothing
-  refuses (#8082).
-- Are roles keyed by the library's path or by its UUID? The database review suspects the path and did not verify
-  it; a moved or renamed package would then lose its roles.
+Rulings on this spec, each beside the behaviour it rules on. The manager ruled the engineering ones on 2026-12-27 after
+reading the code (`Decided (manager 2026-12-27)`); the owner's four product questions are under Open questions, each with
+the recommended answer that the steps build until the owner says otherwise.
+
+- Decided (manager 2026-12-27), P1 (`data.recovery.unreplayable-wal-is-set-aside`): a WAL that cannot be replayed is set
+  aside, never deleted. Built and tested (`test_wal_poison_recovery.py`); deleting it would destroy the only copy of the
+  writes since the last checkpoint. The loss that remains (those writes are not in the database) is the loss the engine
+  already said it would take rather than not start.
+- Decided (manager 2026-12-27), P2 (`data.migrations.format-number`): every database carries a format number and the
+  writer's version, and an engine that meets a newer number refuses to open it and says which version is needed. Reason:
+  an old engine writing into a newer layout is the one way to corrupt a file silently. Whether that refusal is acceptable
+  to people with two Macs on different versions is the owner's question 1.
+- Decided (manager 2026-12-27), P3 (`data.migrations.failure-is-said`): a failed migration marked required refuses the
+  open, naming the migration; any other raises an Activity note and the open goes on. Reason: the engine cannot serve
+  queries against a schema it needs and lacks, and a refused open touches no data.
+- Decided (manager 2026-12-27), P4 (`data.backup.app-database`): `app.duckdb` is backed up at each clean start, the
+  newest 3 kept. Built and tested (`test_app_db_backup.py`).
+- Decided (manager 2026-12-27), P5 (`data.cross-store.write-order`): a save commits to DuckDB first and writes its vector
+  after; a delete removes the vectors first and the rows after; a sweep reconciles what a kill leaves between. Reason: the
+  code and the LanceDB review agree, and a row with no vector heals while a vector with no row is only an orphan.
+- Decided (manager 2026-12-27), P6 (`data.durability.kill-matrix`): a release does not ship unless the kill matrix and
+  the upgrade-launch gate are green on the bundled DuckDB. `release-all.sh` already runs the gate before Publish
+  (`release.upgrade-launch`); the matrix joins the daily checks. Reason: it is the gate that would have caught both
+  crashes of 2026-12-17.
+- Decided (manager 2026-12-27), P7 (`data.migrations.new-files-open-in-the-last-release`): DuckDB 2.x is adopted only
+  when Step 4.2 shows the matrix, the full suite, the perf ratchet and an old-app-opens-new-file test green on it, and it
+  ships with the storage version pinned to the previous release's (Step 4.11). Reason: the pin lets last release open
+  this release's files, which makes a rollback safe.
+- Decided (manager 2026-12-27), the app database stays on DuckDB. The open question "does it move to SQLite" is closed:
+  no failure left on the list needs it that the fixes above do not cover, and the move is a rewrite of `db/app.py` plus a
+  data migration of every person's accounts and devices. Revisit after Step 4.2 only if 2.x shows a new failure the matrix
+  cannot hold.
+- Decided (manager 2026-12-27), `data.migrations.only-at-open` is retired. A migration that reruns after a reconnect or
+  at first use is harmless when it is idempotent (`data.migrations.idempotent`) and goes through `alter_table`
+  (`data.durability.alter-through-one-door`, with its second guard, Step 1.6). Forcing every ALTER into the open would
+  mean moving `sync_folder` and `jobs` columns into a schema pass that runs for every project at every open.
+- Decided (manager 2026-12-27), `data.durability.quit-budget`: a quit gives the engine 5 s and any restart gives it the
+  30 s `TerminationDeadlinePolicy.restart`. The engine's own quit bound is 3 s, so 2 s could not hold it; a quit returns the
+  moment the engine exits, so the person sees 5 s only when a checkpoint is slow. #8054's wish (the menu restart on the
+  30 s policy) is the restart half.
+- Decided (manager 2026-12-27), `data.recovery.crash-loop-is-seen`: the guard stops the engine after more than 3
+  restarts within 600 s (`crashLoopMaxRestarts` 3, `crashLoopWindow` 600), and a clean restart resets the count. An
+  engine that dies every 74 s makes a fourth crash in 5 minutes and is stopped; one crash an hour never reaches 4 in
+  10 minutes.
+- Decided (manager 2026-12-27), `data.concurrency.app-database-steps-are-atomic`: `delete_user` stays children first and
+  the user last, in separate commits, because DuckDB's foreign-key check refuses one transaction; a kill leaves fewer
+  credentials, never lost rows, and the delete is repeated. Reason: stated in its docstring, tested for the rows that
+  matter.
+- Decided (manager 2026-12-27), Swift tests for `data.durability.app-database-wal-is-short`, `data.backup.app-database`
+  and `data.backup.before-a-migration` are not owed: the behaviours are engine-only and held by pytest.
+- Decided (manager 2026-12-27), Step 2.10 and Step 2.12 are two issues: #8066 keeps the guard (2.12), the new #8677 is
+  2.10. Step 4.3 is split from #8080 as #8678.
+
+## Open questions
+
+Four are the owner's (what a person sees, or which of their data is at risk). Each carries the recommended answer; the
+steps build it until the owner rules otherwise.
+
+1. A newer format refuses an older app (`data.migrations.format-number`, Step 4.1). With two Macs on different app
+   versions, the older one will say "this project needs version X" and not open it. Recommended: yes, refuse in words
+   and never write; the alternative, an old engine writing into a newer layout, corrupts the file without a word.
+2. A set-aside WAL (`data.recovery.unreplayable-wal-is-set-aside`). What the person sees: an alert at launch, or a note
+   in Activity. The set-aside file holds sign-ins, pairings and settings made since the last checkpoint, so the person
+   may have to pair a device again. Recommended: one alert on the window at launch, naming the file and the backup (the
+   spec template asks for an alert when the person has to act), and the Activity note too.
+3. A project in a cloud-synced folder (`data.durability.local-volume`). Lance commits by rename and compaction deletes
+   files; two Macs on one package would write one table with no lock between them. Recommended: one Mac per package;
+   keep warning at creation and at open, never refuse; say in the manual that two Macs on one package are not
+   supported until the sharing spec (`source/sharing-two-macs.md`) says how.
+4. Roles by path or by UUID. `library_roles` is keyed by `library_path` (`db/app.py`, `idx_library_roles_user_library`),
+   so a moved or renamed package loses its people's roles (verified in the code 2026-12-27). Recommended: key them by the
+   library's UUID, copy path rows across in a migration, keep the path as a hint; until then say so when a package moves.
+   No step is filed until the owner rules (it changes access to a project).
+
+## Plan steps
+
+Steps 1.1, 1.2, 1.4, 1.5, 1.7, 1.11, 3.6 and 4.6 are built and their issues are closed; their tests are on their
+behaviours above. The steps below are the open work. Wave N is the Step N.x entries; wave N+1 starts when wave N has
+landed. Where two steps in a wave name the same file, the later one says `After:`. All paths are under
+`fichero-server/src/fichero_server/` for `src:`, `fichero-server/tests/unit/` for `tests:`.
+
+#### Step 1.3 — an engine that dies again and again is stopped and its reason shown (#8043)
+- Behaviours: `data.recovery.crash-loop-is-seen`
+- Files: `fichero/fichero/Services/EmbeddedBackendService.swift`, `fichero/fichero/Services/EngineLifecycleController.swift`, `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`
+- Done when: BackendDropAutoRestartTests: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s)
+
+#### Step 1.6 — the second ALTER guard (#8673)
+- Behaviours: `data.durability.alter-through-one-door`
+- Files: `test_alter_through_one_door.py` (in `fichero-server/tests/unit/db/`), `src: core/duckdb_session.py`
+- Done when: test_every_project_table_with_a_non_constant_default_is_altered_only_through_the_helper (red on an ALTER outside the door), test_no_alter_table_string_sits_in_src_outside_the_helper
+
+#### Step 1.8 — transactions end whole (#8055)
+- Behaviours: `data.concurrency.transaction-is-all-or-nothing`, `data.concurrency.transaction-always-ends`
+- Files: `src: db/__init__.py`, `test_transaction_ends_whole.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_a_reconnect_after_the_second_of_four_writes_commits_none_of_them, test_a_keyboard_interrupt_in_the_body_rolls_back_and_releases_the_gate
+
+#### Step 1.9 — the account audit row and its anchor survive a kill (#8674)
+- Behaviours: `data.concurrency.app-database-steps-are-atomic`
+- Files: `src: db/app.py`, `src: actions/audit_chain.py`, `test_app_db_account_audit_survives_a_kill.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_a_kill_between_the_audit_row_and_its_anchor_leaves_a_chain_that_verifies
+
+#### Step 1.10 — quit checkpoints first, and the waits are long enough (#8054)
+- Behaviours: `data.durability.quit-checkpoints-first`, `data.durability.quit-budget`
+- Files: `src: api/main.py`, `src: db/manager.py`, `fichero/fichero/Services/TerminationDeadlinePolicy.swift`, `fichero/fichero/Services/Engine/EngineProcessControl.swift`, `fichero/fichero/Services/EmbeddedBackendService.swift`, `fichero/Tests/Unit/general/Services/TerminationDeadlineTests.swift`, `test_quit_checkpoints_first.py` (in `fichero-server/tests/unit/api/`)
+- After: Step 1.3, Step 1.8, #8043, #8055
+- Done when: TerminationDeadlineTests: testQuitWaitsFiveSeconds, testMenuRestartUsesTheThirtySecondPolicy; test_quit_checkpoints_first.py::test_a_killed_engine_leaves_no_wal_after_a_slow_quit
+
+#### Step 1.12 — the kill matrix runs its six xfail cases (#8675)
+- Behaviours: `data.durability.kill-matrix`
+- Files: `test_kill_matrix.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_kill_matrix.py passes for sessions, mcp_servers and invites with no xfail left
+
+#### Step 1.13 — the built-engine gate adds a PDF backlog, concurrent requests and the same-pid check (#8676)
+- Behaviours: `data.durability.release-gate-runs-the-built-engine`
+- Files: `fichero-server/scripts/upgrade_launch_gate.py`, `test_upgrade_launch_gate_8049.py` (in `fichero-server/tests/unit/scripts/`), `fichero-server/tests/fixtures/upgrade_launch/`
+- Done when: test_a_kill_under_a_pdf_backlog_with_concurrent_requests_keeps_the_same_pid_alive, test_a_new_crash_report_fails_the_gate
+
+#### Step 2.1 — one vector lock per package, a retry on conflict (#8058)
+- Behaviours: `data.lance.one-writer-lock-per-package`, `data.lance.retry-on-conflict`, `data.lance.swap-excludes-writers`, `data.lance.index-builds-do-not-fail-writes`
+- Files: `src: db/__init__.py`, `src: db/embeddings.py`, `src: db/vector_swap.py`, `src: knowledge/entity_vectors.py`, `test_one_vector_lock_per_package.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_one_vector_lock_per_package.py (two Database objects, 835 writes, none fails), test_vector_swap_is_crash_safe_6122.py
+
+#### Step 2.2 — a replace is one Lance commit, and no prune without a grace (#8057)
+- Behaviours: `data.lance.replace-is-one-commit`, `data.lance.no-zero-grace-cleanup`
+- Files: `src: db/__init__.py`, `src: db/embeddings.py`, `src: knowledge/entity_vectors.py`, `test_vector_replace_is_one_commit.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.1, #8058
+- Done when: test_a_kill_during_a_replace_never_leaves_a_document_without_vectors, test_a_reader_holding_a_handle_survives_a_replace
+
+#### Step 2.6 — rebuilds keep search; compaction by fragments; no whole-column read per search (#8062, #8063)
+- Behaviours: `data.lance.rebuild-keeps-search`, `data.lance.compaction-by-fragments`, `data.lance.no-full-scan-per-search`, `data.lance.schema-evolves-in-place`
+- Files: `src: db/embeddings.py`, `src: db/__init__.py`, `src: db/vector_swap.py`, `test_vector_maintenance.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.2, #8057
+- Done when: test_a_same_model_rebuild_swaps_and_a_kill_during_it_keeps_search, test_compaction_follows_the_fragment_count, test_a_search_reads_no_whole_column
+
+#### Step 2.3 — the two stores are reconciled: orphans swept, missing vectors queued (#8059)
+- Behaviours: `data.cross-store.orphan-vectors-are-swept`, `data.cross-store.missing-vectors-heal`, `data.cross-store.write-order`, `data.cross-store.undo-restores-search`, `data.cross-store.search-never-shows-a-ghost`
+- Files: `src: db/__init__.py`, `src: db/embeddings.py`, `src: workflows/task_workers.py`, `src: api/routes/document/documents.py`, `src: api/routes/entity/entities.py`, `src: workflows/tools/_entity_writer.py`, `test_cross_store.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.6, #8062, #8063
+- Done when: test_cross_store.py (orphans removed, missing queued after a kill, undo of a delete is searchable, a rolled-back transaction leaves no vector, no ghost hit)
+
+#### Step 2.4 — a snapshot is one moment and holds `embedding.json` (#8060)
+- Behaviours: `data.cross-store.snapshot-is-one-moment`
+- Files: `src: db/storage_snapshots.py`, `src: db/manager.py`, `test_storage_snapshots.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.1, #8058
+- Done when: test_storage_snapshots.py::test_a_snapshot_under_write_load_copies_vectors_under_the_package_lock, test_a_snapshot_holds_embedding_json
+
+#### Step 2.5 — a restore cut short is finished or undone at the next open (#8061)
+- Behaviours: `data.cross-store.restore-is-atomic`
+- Files: `src: db/storage_snapshots.py`, `src: db/vector_swap.py`, `src: db/manager.py`, `test_restore_is_atomic.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.4, Step 2.6, #8060, #8062
+- Done when: test_a_restore_killed_between_each_rename_is_finished_or_undone_at_the_next_open
+
+#### Step 2.7 — tests for what is built and held by none (#8093)
+- Behaviours: `data.store.duckdb-is-truth`, `data.store.lance-is-derived`, `data.lance.one-engine-process`, `data.lance.survives-kill`, `data.lance.filters-are-escaped`
+- Files: `test_vectors_are_derived.py` (in `fichero-server/tests/unit/db/`), `test_lance_filters_are_escaped.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 2.3, Step 2.5, #8059, #8061
+- Done when: test_deleting_vectors_leaves_every_document_reading_and_statement_intact, test_a_kill_at_any_point_leaves_every_table_readable, test_six_hostile_values_match_and_delete_nothing
+
+#### Step 2.8 — one lock for a shared model object (#8065)
+- Behaviours: `native.concurrency.one-lock-per-shared-model-object`, `native.concurrency.two-pages-share-no-mutable-model`
+- Files: `src: llm/local_models.py`, `src: knowledge/spacy_ner.py`, `src: knowledge/spacy_svo.py`, `src: llm/kraken_runtime.py`, `test_spacy_has_one_lock.py` (in `fichero-server/tests/unit/knowledge/`)
+- Done when: test_spacy_has_one_lock.py (NER and SVO take the same lock), test_the_line_finder_is_a_copy_per_page
+
+#### Step 2.9 — the running engine does not fork itself (#8064)
+- Behaviours: `native.concurrency.no-fork-of-the-running-engine`, `native.concurrency.kreuzberg-pdfium-one-extraction-at-a-time`
+- Files: `src: loaders/kreuzberg_cache.py`, `src: db/embed_process.py`, `test_kreuzberg_worker_is_forked_by_the_seed.py` (in `fichero-server/tests/unit/loaders/`)
+- Done when: test_kreuzberg_worker_is_forked_by_the_seed.py, test_the_embedder_without_a_seed_does_not_fork_the_engine
+
+#### Step 2.10 — PDF sites go through `PdfPages`, and renders do not starve the pool (#8677)
+- Behaviours: `native.concurrency.pdf-sites-go-through-pdfpages`, `native.concurrency.render-does-not-starve-the-pool`
+- Files: `src: media/pdf_render.py`, `src: api/routes/system/storage.py`, `test_native_calls_go_through_their_seam.py` (in `fichero-server/tests/unit/arch/`) (part b)
+- Done when: test_every_pdfpages_call_is_the_context_expression_of_a_with, test_a_display_get_holds_a_render_permit
+
+#### Step 2.11 — GIL-holding model work leaves the engine; rembg's model lives in the store (#8067)
+- Behaviours: `native.concurrency.gil-holding-work-leaves-the-engine`, `data.models.every-download-in-the-store`
+- Files: `src: media/image_ops.py`, `src: llm/local_models.py`, `src: db/embed_process.py`, `test_rembg_model_is_in_the_store.py` (in `fichero-server/tests/unit/media/`)
+- After: Step 2.8, Step 2.9, #8065, #8064
+- Done when: test_rembg_model_is_in_the_store.py, test_the_download_time_embedder_load_runs_in_the_child
+
+#### Step 2.12 — the native-seam guard and the environment (#8066)
+- Behaviours: `native.concurrency.every-native-library-has-a-row`, `native.concurrency.environment-set-before-threads`
+- Files: `test_native_calls_go_through_their_seam.py` (in `fichero-server/tests/unit/arch/`) (parts a, d and e), `src: formats/validation.py`, `src: llm/mlx_in_process.py`, `src: llm/mlx_model_store.py`
+- After: Step 2.9, Step 2.10, Step 2.11, #8064, #8677, #8067
+- Done when: test_native_calls_go_through_their_seam.py (red on a synthetic violation for each rule; allow-lists only shrink)
+
+#### Step 3.1 — nothing in a model folder is executed (#8068)
+- Behaviours: `data.models.no-code-from-a-model-folder`, `data.models.project-models-need-this-macs-record`
+- Files: `src: llm/mlx_in_process.py`, `src: llm/mlx_model_store.py`, `src: training/project_models.py`, `src: training/mlx_landing.py`, `src: recipes/discovery.py`, `test_model_file_folder_is_refused.py` (in `fichero-server/tests/unit/llm/`)
+- After: Step 2.12, #8066
+- Done when: test_model_file_folder_is_refused.py (the marker its code would write is never written), test_mlx_downloads_never_fetch_py_files
+
+#### Step 3.2 — YOLO training checks its base and its resume file (#8069)
+- Behaviours: `data.models.pickle-only-when-hash-matches`
+- Files: `src: training/yolo_local.py`, `src: llm/yolo_runtime.py`, `test_yolo_training_base_is_verified.py` (in `fichero-server/tests/unit/training/`)
+- Done when: test_yolo_training_base_is_verified.py (an unpinned base and a resume checkpoint are refused)
+
+#### Step 3.3 — every Hub load is pinned and safetensors (#8073)
+- Behaviours: `data.models.hub-loads-are-pinned-and-safetensors`
+- Files: `src: workflows/ner/providers.py`, `src: llm/local_models.py`, `src: llm/mlx_model_store.py`, `src: recipes/discovery.py`, `test_native_calls_go_through_their_seam.py` (in `fichero-server/tests/unit/arch/`) (part c)
+- After: Step 3.1, Step 2.12, #8068, #8066
+- Done when: test_native_calls_go_through_their_seam.py part c (red on a `from_pretrained` without `revision=`)
+
+#### Step 3.4 — a PyKEEN model loads back without a pickle (#8074)
+- Behaviours: `data.models.saved-models-load-back`
+- Files: `src: knowledge/pykeen_predictor.py`, `test_pykeen_round_trip.py` (in `fichero-server/tests/unit/knowledge/`), `test_native_calls_go_through_their_seam.py` (in `fichero-server/tests/unit/arch/`) (allow-list entry removed)
+- After: Step 3.3, #8073
+- Done when: test_pykeen_round_trip.py (a saved model predicts after loading, no `from_path_binary`)
+
+#### Step 3.5 — the files and the SQL (#8072)
+- Behaviours: `data.security.owner-only-files`, `data.security.no-network-from-sql`, `data.security.values-are-parameters`, `data.security.paths-are-the-engines`, `data.security.a-received-project-is-rebuilt`
+- Files: `src: db/__init__.py`, `src: db/app.py`, `src: core/duckdb_session.py`, `src: transfer/remote.py`, `test_data_layer_security.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_data_layer_security.py (0600 files, 0700 folder, extensions never autoload, an AST allow-list of interpolated SQL)
+
+#### Step 4.1 — the format number (#8075, #8076)
+- Behaviours: `data.migrations.format-number`, `data.migrations.failure-is-said`, `data.migrations.atomic`, `data.migrations.idempotent`
+- Files: `src: db/app.py`, `src: db/migrations/schema.py`, `src: db/__init__.py`, `src: api/main.py`, `test_format_number.py` (in `fichero-server/tests/unit/db/`), `test_open_twice_changes_nothing.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_format_number.py (a raised number is refused in words and never written), test_open_twice_changes_nothing.py (every database kind), test_a_failed_required_migration_refuses_the_open
+
+#### Step 4.2 — qualify DuckDB 2.x (#8077)
+- Behaviours: `data.migrations.new-files-open-in-the-last-release`
+- Files: `fichero-server/pyproject.toml`, `fichero-server/uv.lock`, `test_kill_matrix.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 4.1, #8075
+- Done when: test_kill_matrix.py parameterised on DuckDB 2.x passes, with the full suite, the perf ratchet and a soak run recorded on #8077
+
+#### Step 4.5 — one connect path, one managed database, one layout (#8081, #8056)
+- Behaviours: `data.store.one-connect-path`, `data.store.one-managed-database`, `data.store.package-layout`, `data.store.one-process`, `data.migrations.open-is-bounded`
+- Files: `src: db/manager.py`, `src: db/embeddings.py`, `src: db/__init__.py`, `src: db/storage_snapshots.py`, `src: api/routes/library/registry.py`, `src: api/routes/library/core.py`, `src: importers/project_merge.py`, `src: transfer/remote.py`, `src: recipes/samples.py`, `src: workflows/cache.py`, `src: workflows/workflow_store.py`, `test_one_connect_path.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 4.1, #8075
+- Done when: test_one_connect_path.py (no `Database(` outside `db/manager.py` beyond the frozen list, no `from duckdb import connect`, no `lance/` folder created, a project's top level equals the layout line), test_two_real_processes_refuse_the_second
+
+#### Step 4.4 — a broken project says what to do, and restore works on it (#8079, #8080)
+- Behaviours: `data.recovery.project-says-what-to-do`, `data.recovery.restore-works-on-a-broken-project`, `data.recovery.restore-closes-every-connection`, `data.recovery.fatal-is-counted`
+- Files: `src: db/storage_snapshots.py`, `src: db/manager.py`, `src: db/__init__.py`, `test_restore_a_broken_project.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 4.5, #8081, #8056
+- Done when: test_restore_a_broken_project.py (an unreadable project restores and the broken file is kept as the "before"; a second DuckDB FATAL stops writes; a restore refuses while a connection is open and removes the old `.wal`)
+
+#### Step 4.3 — backups: proved, and a failure is said (#8678)
+- Behaviours: `data.backup.failure-is-said`, `data.backup.proved-by-reading-back`
+- Files: `src: db/storage_snapshots.py`, `test_scheduled_snapshot_failure_is_said.py` (in `fichero-server/tests/unit/db/`), `test_storage_snapshots.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 4.4, Step 4.1, #8079, #8075
+- Done when: test_scheduled_snapshot_failure_is_said.py, test_storage_snapshots.py::test_a_scheduled_snapshot_that_lost_rows_is_refused
+
+#### Step 4.8 — the memory budget says what it leaves out (#8094)
+- Behaviours: `data.memory.budget-names-what-it-leaves-out`
+- Files: `src: core/duckdb_session.py`, `src: db/manager.py`, `test_duckdb_memory_budget.py` (in `fichero-server/tests/unit/core/`)
+- After: Step 4.4, #8079
+- Done when: test_duckdb_memory_budget.py::test_the_budget_log_says_lancedb_and_models_are_not_in_it, test_an_open_project_count_beyond_the_floors_is_warned
+
+#### Step 4.11 — ship DuckDB 2.x with the storage version pinned (#8078)
+- Behaviours: `data.migrations.new-files-open-in-the-last-release`
+- Files: `fichero-server/pyproject.toml`, `fichero-server/uv.lock`, `src: core/duckdb_session.py`, `test_previous_release_opens_a_new_file.py` (in `fichero-server/tests/unit/db/`)
+- After: Step 4.2, Step 4.8, #8077, #8094
+- Done when: test_previous_release_opens_a_new_file.py (a file created now opens with the previous release's DuckDB)
+
+#### Step 4.7 — a model reads as installed only when whole, and is verified by hash (#8084)
+- Behaviours: `data.models.installed-means-whole`, `data.models.integrity-by-hash`
+- Files: `src: llm/whisper_runtime.py`, `src: llm/mlx_model_store.py`, `src: llm/kraken_runtime.py`, `test_model_installed_means_whole.py` (in `fichero-server/tests/unit/llm/`)
+- Done when: test_model_installed_means_whole.py (a Whisper download that stopped part-way is not installed; a published hash is checked)
+
+#### Step 4.9 — deleting a model frees what it says (#8085)
+- Behaviours: `data.models.delete-frees-what-it-says`
+- Files: `src: llm/whisper_runtime.py`, `src: llm/mlx_model_store.py`, `src: llm/kraken_runtime.py`, `src: llm/trocr_runtime.py`, `test_model_delete_frees.py` (in `fichero-server/tests/unit/llm/`)
+- After: Step 4.7, #8084
+- Done when: test_model_delete_frees.py (blobs removed, bytes reported, a project's model never deleted from the global list)
+
+#### Step 4.10 — a trained model lands whole and its cards survive power loss (#8083)
+- Behaviours: `data.models.landing-is-whole-or-absent`, `data.models.cards-survive-power-loss`
+- Files: `src: training/landing.py`, `src: training/mlx_landing.py`, `src: core/atomic_json.py`, `src: llm/yolo_runtime.py`, `test_model_landing_and_cards.py` (in `fichero-server/tests/unit/llm/`)
+- Done when: test_model_landing_and_cards.py (built beside and renamed in, a second model of the same name never replaces the first, a truncated `trusted-trained.json` reads as absent and is repaired)
