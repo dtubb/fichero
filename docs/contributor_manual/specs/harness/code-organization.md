@@ -1298,30 +1298,40 @@ images and wait for the owner's ruling on the question of section K. Each step i
 - Tests: (to write) the suite `RenderHostlessTests` in `FicheroUISnapshotTests`, green under `swift test --package-path fichero/fichero-ui` in the rung of Step 0.1 and on a GitHub-hosted macOS runner with no GUI session
 - Depends on: 0.2
 - Size: S
+- Files: the UI test target `FicheroUISnapshotTests` in `fichero/fichero-ui`
+- Done when: `RenderHostlessTests` green under `swift test` and on a GitHub-hosted macOS runner
 
 #### Step 7.2 — the reference images, the tolerance and the variants (#7513)
 - Behaviours: `code-org.snapshot.regression`
 - Tests: (to write) the suite `SnapshotRegressionTests`, with the planted changes under and over the tolerance
 - Depends on: 7.1
 - Size: M
+- Files: `SnapshotRegressionTests` and the reference images in `fichero/fichero-ui`
+- Done when: `SnapshotRegressionTests` fails on the planted change over the tolerance and passes under it
 
 #### Step 7.3 — the accessibility labels, checked in the same pass (#7513)
 - Behaviours: `code-org.snapshot.labels-alongside`
 - Tests: (to write) the suite `SnapshotLabelsTests`, with the planted control that has no label
 - Depends on: 7.2
 - Size: S
+- Files: `SnapshotLabelsTests` in `fichero/fichero-ui`
+- Done when: `SnapshotLabelsTests` fails on the planted control with no label
 
 #### Step 7.4 — fixture provenance (#7513)
 - Behaviours: `code-org.snapshot.fixtures-public`
 - Tests: (to write) `check_snapshot_fixture_provenance --self-test`
 - Depends on: 7.1
 - Size: S
+- Files: `scripts/check_snapshot_fixture_provenance.py`
+- Done when: `check_snapshot_fixture_provenance --self-test` passes
 
 #### Step 7.5 — the doc screenshots copied from the references, at each release (#7513)
 - Behaviours: `code-org.snapshot.doc-shots-from-fixtures`
 - Tests: (to write) `check_doc_screenshots_current --self-test`
 - Depends on: 7.2, 7.4
 - Size: M
+- Files: `scripts/check_doc_screenshots_current.py`
+- Done when: `check_doc_screenshots_current --self-test` passes
 
 ## Decisions
 
