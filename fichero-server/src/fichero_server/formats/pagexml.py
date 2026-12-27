@@ -593,6 +593,10 @@ def read(data: bytes) -> SourcePage:
             else:
                 segment.orientation = kept
             custom = _ORIENTATION_CUSTOM.sub("", custom).strip()
+        stated = _ATTRIBUTES_CUSTOM.search(custom)
+        if stated:
+            segment.attributes = _attributes_read(stated["pairs"])
+            custom = _ATTRIBUTES_CUSTOM.sub("", custom).strip()
         made = _MAKER_CUSTOM.search(custom)
         if made:
             segment.reading_maker = maker_from(made["by"], unquote(made["name"]))
@@ -701,6 +705,19 @@ _UNCLEAR_CUSTOM = re.compile(r"unclear\s*\{[^}]*\}")
 #: `fichero-orientation {degrees:90;}`, degrees clockwise as the model holds them.
 _ORIENTATION_CUSTOM = re.compile(r"fichero-orientation\s*\{degrees:(?P<degrees>[^;}]*);\}")
 #: Who made a line's first reading, in PAGE's own `custom` grammar: `fichero-maker {by:person; name:Ana%20Ruiz;}`.
+_ATTRIBUTES_CUSTOM = re.compile(r"fichero-attributes\s*\{(?P<pairs>(?:[^;}]*;)*)\}")
+
+
+def _attributes_custom(attributes: dict[str, str]) -> str:
+    """`fichero-attributes {hand:Hand%20A; date:1584;}`: a region's free key/value fields in PAGE's `custom` grammar."""
+    return "fichero-attributes {" + "".join(
+        f"{quote(key, safe='')}:{quote(value, safe='')};" for key, value in attributes.items()) + "}"
+
+
+def _attributes_read(pairs: str) -> dict[str, str]:
+    return {unquote(key): unquote(value) for key, _, value in (pair.partition(":") for pair in pairs.split(";") if pair)}
+
+
 _MAKER_CUSTOM = re.compile(r"fichero-maker\s*\{by:(?P<by>person|machine);\s*name:(?P<name>[^;}]*);\}")
 
 
@@ -910,6 +927,8 @@ def write(page: SourcePage, report: LossReport) -> bytes:
         if segment.kind_raw and "structure" not in custom:
             # The type the file itself stated keeps its own form (kept in `custom` from import).
             custom = " ".join(filter(None, [custom, f"structure {{type:{segment.kind_raw};}}"]))
+        if segment.attributes:
+            custom = " ".join(filter(None, [custom, _attributes_custom(segment.attributes)]))
         if segment.reading_maker and segment.readings:
             custom = " ".join(filter(None, [
                 custom, f"fichero-maker {{by:{maker_by(segment.reading_maker)}; "

@@ -865,6 +865,8 @@ def write_page_into_library(
             row.direction_meta = dict(meta)
         if segment.foreign:
             row.metadata = {**row.metadata, "foreign": dict(segment.foreign)}
+        if segment.attributes:
+            row.metadata = {**row.metadata, "attributes": dict(segment.attributes)}
         row.metadata = {**row.metadata, FILE_POSITION: positions[ref]}
         if segment.rect is None and segment.polygon is None:
             row.metadata = {**row.metadata, SHAPE: SHAPE_UNSTATED}
