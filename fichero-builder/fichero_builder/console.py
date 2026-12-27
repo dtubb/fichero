@@ -1441,8 +1441,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return None
 
     def _events(self):
-        """Each new journal line as one SSE `data:` event; a comment line every 15 s keeps the stream open."""
-        # the start offset is read before the headers go out: a row written once the client has its 200 is in the stream
+        """Each new journal line as one SSE `data:` event, tailed from before the 200 goes out; a comment every 15 s keeps it open."""
         p, pos, idle = journal.path(), journal.path().stat().st_size if journal.path().exists() else 0, 0
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
