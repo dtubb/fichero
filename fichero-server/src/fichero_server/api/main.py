@@ -1410,10 +1410,7 @@ _reset_first_registry_200_signal(app)
 
 
 @app.exception_handler(LibraryAccessDeniedError)
-async def _handle_library_access_denied(
-    _request: Request,
-    exc: LibraryAccessDeniedError,
-):
+async def _handle_library_access_denied(_request: Request, exc: LibraryAccessDeniedError):
     return JSONResponse(exc.payload, status_code=403)
 
 
@@ -1460,10 +1457,7 @@ async def _handle_multiuser_off(_request: Request, exc: MultiuserOff):
     return JSONResponse({"detail": exc.detail, "code": "multiuser_off"}, status_code=409)
 
 
-@app.exception_handler(PolicyHeld)
-async def _handle_policy_held(_request: Request, exc: PolicyHeld):
-    """A model's write the rules held or refused: 409 with the sentence (`audit.agent-write-policy-is-one-gate`)."""
-    return JSONResponse({"detail": str(exc)}, status_code=409)
+app.add_exception_handler(PolicyHeld, lambda _r, e: JSONResponse({"detail": str(e)}, status_code=409))  # audit.agent-write-policy-is-one-gate
 
 
 @app.exception_handler(UndoRefused)
@@ -1473,10 +1467,7 @@ async def _handle_undo_refused(_request: Request, exc: UndoRefused):
 
 
 @app.exception_handler(LibraryNotFoundError)
-async def _handle_library_not_found(
-    _request: Request,
-    exc: LibraryNotFoundError,
-):
+async def _handle_library_not_found(_request: Request, exc: LibraryNotFoundError):
     """A request named a library that does not exist: 404, nothing created
     (#5136). Only ``POST /api/library`` creates a library."""
     return JSONResponse(exc.body, status_code=404)

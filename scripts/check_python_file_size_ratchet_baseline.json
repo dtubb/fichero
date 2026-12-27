@@ -6,7 +6,7 @@
     "fichero-builder/fichero_builder/train.py": 1697,
     "fichero-cli/src/fichero_cli/__main__.py": 4772,
     "fichero-cli/src/fichero_cli/client.py": 2502,
-    "fichero-server/src/fichero_server/api/main.py": 3314,
+    "fichero-server/src/fichero_server/api/main.py": 3312,
     "fichero-server/src/fichero_server/api/routes/auth/accounts.py": 1598,
     "fichero-server/src/fichero_server/api/routes/claim/claims.py": 1547,
     "fichero-server/src/fichero_server/api/routes/claim/curation.py": 1564,
@@ -28,7 +28,7 @@
     "fichero-server/src/fichero_server/api/routes/workflow/workflows.py": 2144,
     "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py": 1590,
     "fichero-server/src/fichero_server/db/__init__.py": 9253,
-    "fichero-server/src/fichero_server/db/app.py": 2588,
+    "fichero-server/src/fichero_server/db/app.py": 2544,
     "fichero-server/src/fichero_server/db/embeddings.py": 2086,
     "fichero-server/src/fichero_server/db/migrations/runner.py": 1684,
     "fichero-server/src/fichero_server/db/storage.py": 1757,
@@ -38,7 +38,7 @@
     "fichero-server/src/fichero_server/importers/ingest.py": 2572,
     "fichero-server/src/fichero_server/llm/__init__.py": 5042,
     "fichero-server/src/fichero_server/llm/kraken_runtime.py": 2355,
-    "fichero-server/src/fichero_server/models/__init__.py": 3182,
+    "fichero-server/src/fichero_server/models/__init__.py": 3178,
     "fichero-server/src/fichero_server/models/knowledge.py": 2381,
     "fichero-server/src/fichero_server/models/segments.py": 1943,
     "fichero-server/src/fichero_server/recipes/discovery.py": 2459,
@@ -57,7 +57,7 @@
     "fichero-server/src/fichero_server/db/__init__.py": 9253,
     "fichero-server/src/fichero_server/formats/__init__.py": 284,
     "fichero-server/src/fichero_server/llm/__init__.py": 5042,
-    "fichero-server/src/fichero_server/models/__init__.py": 3182,
+    "fichero-server/src/fichero_server/models/__init__.py": 3178,
     "fichero-server/src/fichero_server/workflows/tools/__init__.py": 242
   }
 }
