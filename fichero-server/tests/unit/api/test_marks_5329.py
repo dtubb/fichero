@@ -120,3 +120,45 @@ class TestUnclearIsAValue:
         with pytest.raises(HTTPException) as err:
             _identify(db, mark, value="unclear", list_id=ahaw, list_number="561")
         assert err.value.status_code == 422
+
+
+def _model_identify(db, mark_id, **extra):
+    ctx = ActionContext(actor="classifier-v1", library_path=None, is_bootstrap=True, via_mcp=True)
+    return registry.invoke(db, "mark.identify", {"mark_id": mark_id, **extra}, ctx)
+
+
+def _counting(client, mark_id):
+    return client.get(f"/api/signs/marks/{mark_id}/counting").json()["identification"]
+
+
+class TestTheCountingRule:
+    def test_a_machine_proposal_never_counts_until_a_person_accepts_it(self, client, db, mark):
+        proposal = _model_identify(db, mark, value="damaged").result["identification_id"]
+        assert _counting(client, mark) is None
+        assert client.get("/api/signs/marks").json()["unidentified"] == 1
+        registry.invoke(db, "mark.identification.accept", {"identification_id": proposal}, CTX)
+        assert _counting(client, mark)["id"] == proposal
+        assert client.get("/api/signs/marks").json()["value_counts"] == {"damaged": 1}
+
+    def test_a_model_cannot_accept_a_proposal(self, db, mark):
+        proposal = _model_identify(db, mark, value="damaged").result["identification_id"]
+        model = ActionContext(actor="classifier-v1", library_path=None, is_bootstrap=True, via_mcp=True)
+        with pytest.raises(HTTPException) as err:
+            registry.invoke(db, "mark.identification.accept", {"identification_id": proposal}, model)
+        assert err.value.status_code == 403
+
+    def test_the_default_rule_counts_the_latest_person(self, client, db, mark):
+        _identify(db, mark, value="unclear")
+        second = _identify(db, mark, actor="b", value="damaged").result["identification_id"]
+        assert _counting(client, mark)["id"] == second
+
+    def test_the_project_can_count_one_makers_identification(self, client, db, mark):
+        first = _identify(db, mark, value="unclear").result["identification_id"]
+        _identify(db, mark, actor="b", value="damaged")
+        registry.invoke(db, "mark.rule.set", {"mode": "maker", "maker": "epigrapher"}, CTX)
+        assert _counting(client, mark)["id"] == first
+
+    def test_a_maker_rule_names_its_maker(self, db):
+        with pytest.raises(HTTPException) as err:
+            registry.invoke(db, "mark.rule.set", {"mode": "maker"}, CTX)
+        assert err.value.status_code == 422

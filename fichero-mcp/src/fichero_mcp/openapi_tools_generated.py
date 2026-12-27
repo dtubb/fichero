@@ -8911,6 +8911,14 @@ def fichero_signs_list_marks(
     return _rt.call("GET", "/api/signs/marks", params={"limit": limit, "offset": offset})
 
 
+def fichero_signs_mark_counting(
+    *,
+    mark_id: Annotated[str, Field(description='Mark Id')],
+) -> Any:
+    "Mark Counting\n\nThe identification the project's rule counts for the mark, or none.\n\nRoute: GET /api/signs/marks/{mark_id}/counting (toolset `signs`; reads)."
+    return _rt.call("GET", f"/api/signs/marks/{mark_id}/counting")
+
+
 def fichero_signs_mark_identifications(
     *,
     mark_id: Annotated[str, Field(description='Mark Id')],
@@ -11164,6 +11172,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
     GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
     GeneratedTool("fichero_signs_list_marks", "signs", "GET", "/api/signs/marks", fichero_signs_list_marks),
+    GeneratedTool("fichero_signs_mark_counting", "signs", "GET", "/api/signs/marks/{mark_id}/counting", fichero_signs_mark_counting),
     GeneratedTool("fichero_signs_mark_identifications", "signs", "GET", "/api/signs/marks/{mark_id}/identifications", fichero_signs_mark_identifications),
     GeneratedTool("fichero_signs_counts", "signs", "GET", "/api/signs/sequences/counts", fichero_signs_counts),
     GeneratedTool("fichero_signs_distribution", "signs", "GET", "/api/signs/sequences/distribution", fichero_signs_distribution),

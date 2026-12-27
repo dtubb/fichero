@@ -16048,6 +16048,49 @@
         }
       }
     },
+    "/api/signs/marks/{mark_id}/counting": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Mark Counting",
+        "description": "The identification the project's rule counts for the mark, or none.",
+        "operationId": "mark_counting_api_signs_marks__mark_id__counting_get",
+        "parameters": [
+          {
+            "name": "mark_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CountingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signs": {
       "post": {
         "tags": [
@@ -78043,6 +78086,19 @@
         "title": "CountingBasis",
         "description": "WHY a reading was returned -- the part a caller must show.\n\nA caller that only reads ``representation_id`` and drops the basis turns\n\"a machine guessed this, nobody has checked it\" into \"this is the text\",\nwhich is the single worst thing this programme could ship."
       },
+      "CountingResponse": {
+        "properties": {
+          "identification": {
+            "$ref": "#/components/schemas/Identification",
+            "nullable": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "identification"
+        ],
+        "title": "CountingResponse"
+      },
       "CreateActionRequest": {
         "properties": {
           "name": {
@@ -88666,6 +88722,11 @@
             "type": "string",
             "title": "Maker Kind",
             "default": "person"
+          },
+          "accepted_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Accepted By"
           },
           "created_at": {
             "type": "string",

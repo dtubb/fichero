@@ -9,7 +9,7 @@ from fichero_server.actions.provenance_kind import provenance_kind_from_ctx
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import Segment
-from fichero_server.models.identifications import IDENTIFICATION_VALUES, Identification, Mark
+from fichero_server.models.identifications import IDENTIFICATION_VALUES, CountingRule, Identification, Mark
 from fichero_server.models.knowledge import ProvenanceKind
 from fichero_server.models.signs import DeclaredSign, SignList
 from fichero_server.models.segments import assert_not_provisional
@@ -87,3 +87,48 @@ def _action_mark_identify(db: Database, params: MarkIdentifyParams, ctx: ActionC
                       after={"identification_id": ident.id, "mark_id": ident.mark_id, "value": ident.value},
                       emit_type="mark.identified")
     return {"identification_id": ident.id}, spec
+
+
+class IdentificationIdParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    identification_id: str
+
+
+@action("mark.identification.accept", IdentificationIdParams, domains=["sign"], undoable=False)
+def _action_identification_accept(db: Database, params: IdentificationIdParams, ctx: ActionContext):
+    """A person accepts a model's proposal, so it counts (`decipher.ident.counting-rule`)."""
+    if provenance_kind_from_ctx(ctx) != ProvenanceKind.human:
+        raise HTTPException(status_code=403, detail="only a person accepts a machine proposal")
+    ident = db.get(Identification, params.identification_id)
+    if ident is None:
+        raise HTTPException(status_code=404, detail=f"Identification not found: {params.identification_id}")
+    ident.accepted_by = ctx.actor
+    db.save(ident)
+    spec = ChangeSpec(domains=["sign"], target_ids=[ident.id], before=None,
+                      after={"identification_id": ident.id, "accepted_by": ctx.actor},
+                      emit_type="mark.identification.accepted")
+    return {"identification_id": ident.id}, spec
+
+
+class MarkRuleParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: str
+    maker: str | None = None
+
+
+@action("mark.rule.set", MarkRuleParams, domains=["sign"], undoable=False)
+def _action_mark_rule_set(db: Database, params: MarkRuleParams, ctx: ActionContext):
+    """Set which identification counts for a mark (`decipher.ident.counting-rule`)."""
+    if params.mode not in ("latest", "maker"):
+        _refuse(f"mode is latest or maker, not {params.mode!r}")
+    if params.mode == "maker" and not params.maker:
+        _refuse("the maker rule names its maker")
+    before = db.get(CountingRule, "project")
+    rule = CountingRule(mode=params.mode, maker=params.maker if params.mode == "maker" else None)
+    db.save(rule)
+    spec = ChangeSpec(domains=["sign"], target_ids=[rule.id],
+                      before=before.model_dump() if before else None,
+                      after=rule.model_dump(), emit_type="mark.rule.set")
+    return {"mode": rule.mode, "maker": rule.maker}, spec

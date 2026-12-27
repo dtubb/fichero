@@ -48,4 +48,28 @@ class Identification(BaseModel):
     #: Set by the engine from how the write arrived: a person, or a model (a workflow or an agent).
     maker: str | None = None
     maker_kind: str = "person"
+    #: The person who accepted a model's proposal; a person's own identification needs none.
+    accepted_by: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+
+
+class CountingRule(BaseModel):
+    """The project's rule for which identification of a mark counts (one record, id `project`)."""
+
+    id: str = "project"
+    #: `latest`: the newest counting identification; `maker`: the newest one by `maker`.
+    mode: str = "latest"
+    maker: str | None = None
+
+
+def counts(ident: Identification) -> bool:
+    """A person's identification counts; a model's only once a person has accepted it."""
+    return ident.maker_kind == "person" or ident.accepted_by is not None
+
+
+def counting_identification(idents: list[Identification], rule: CountingRule) -> Identification | None:
+    """The one identification of a mark that the rule counts, or None."""
+    live = sorted((i for i in idents if counts(i)), key=lambda i: i.created_at)
+    if rule.mode == "maker":
+        live = [i for i in live if i.maker == rule.maker]
+    return live[-1] if live else None

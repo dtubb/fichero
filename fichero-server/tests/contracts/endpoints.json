@@ -12919,6 +12919,18 @@
       },
       {
         "method": "GET",
+        "path": "/signs/marks/{mark_id}/counting",
+        "operation_id": "mark_counting_api_signs_marks__mark_id__counting_get",
+        "summary": "Mark Counting",
+        "path_params": [
+          "mark_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "CountingResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/marks/{mark_id}/identifications",
         "operation_id": "mark_identifications_api_signs_marks__mark_id__identifications_get",
         "summary": "Mark Identifications",

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 import fichero_server.actions.identifications  # noqa: F401  (registers the actions)
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
-from fichero_server.models.identifications import Identification, Mark
+from fichero_server.models.identifications import CountingRule, Identification, Mark, counting_identification
 
 router = APIRouter(prefix="/marks")
 
@@ -37,9 +37,11 @@ def list_marks(
     db: Database = Depends(get_library_database),
 ) -> MarksResponse:
     rows = sorted(db.query_fields(Mark, ["id", "segment_id"]), key=lambda m: m.id)
-    judged: dict[str, Identification] = {}
-    for ident in sorted(db.all(Identification), key=lambda i: i.created_at):
-        judged[ident.mark_id] = ident  # ponytail: the latest stands in until the counting rule (#5329)
+    rule = db.get(CountingRule, "project") or CountingRule()
+    by_mark: dict[str, list[Identification]] = {}
+    for ident in db.all(Identification):
+        by_mark.setdefault(ident.mark_id, []).append(ident)
+    judged = {m: c for m, ids in by_mark.items() if (c := counting_identification(ids, rule)) is not None}
     counts: dict[str, int] = {}
     for ident in judged.values():
         if ident.value != "sign":
@@ -60,3 +62,16 @@ def mark_identifications(mark_id: str, db: Database = Depends(get_library_databa
     if db.get(Mark, mark_id) is None:
         raise HTTPException(status_code=404, detail=f"Mark not found: {mark_id}")
     return IdentificationsResponse(items=sorted(db.query(Identification, mark_id=mark_id), key=lambda i: i.created_at))
+
+
+class CountingResponse(BaseModel):
+    identification: Identification | None
+
+
+@router.get("/{mark_id}/counting", response_model=CountingResponse)
+def mark_counting(mark_id: str, db: Database = Depends(get_library_database)) -> CountingResponse:
+    """The identification the project's rule counts for the mark, or none."""
+    if db.get(Mark, mark_id) is None:
+        raise HTTPException(status_code=404, detail=f"Mark not found: {mark_id}")
+    rule = db.get(CountingRule, "project") or CountingRule()
+    return CountingResponse(identification=counting_identification(db.query(Identification, mark_id=mark_id), rule))

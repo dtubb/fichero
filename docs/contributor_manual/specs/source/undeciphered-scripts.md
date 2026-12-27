@@ -425,8 +425,9 @@ Marks and identifications:
 - `decipher.ident.rivals-coexist` — **[OK]** (#5329) a mark can carry several identifications
   at once, from people and models, shown side by side.
   **Built:** `GET /api/signs/marks/{mark_id}/identifications` lists them with their maker and maker kind (`fichero-server/tests/unit/api/test_marks_5329.py`).
-- `decipher.ident.counting-rule` — **[GAP]** (#5329) which identification counts follows the
+- `decipher.ident.counting-rule` — **[OK]** (#5329) which identification counts follows the
   project's rule; a machine proposal never counts until a person accepts it.
+  **Built:** `mark.rule.set` (latest, or one maker's newest) and `mark.identification.accept`; a model's identification counts only once a person accepts it; `GET /api/signs/marks/{mark_id}/counting` and the marks count follow the rule (`fichero-server/tests/unit/api/test_marks_5329.py`).
 - `decipher.ident.unclear-is-a-value` — **[OK]** (#5329) unclear, damaged and not-a-sign are
   values, counted as such.
   **Built:** the values need no sign; `GET /api/signs/marks` counts them (`fichero-server/tests/unit/api/test_marks_5329.py`).
