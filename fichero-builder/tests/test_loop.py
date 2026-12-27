@@ -573,6 +573,9 @@ def test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane
     assert steps_of("lane-x")[0]["head"] == g(wt, "rev-parse", "HEAD")
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
     assert steps_of("lane-x")[0]["state"] == "landed" and any("LANDED" in t for _p, t in told) and swept == [str(land.resolve())]
+    assert "already on origin/integration" in queue.done("lane-x"), "the landed head is refused: nothing new to land (9ce7e5d0319)"
+    (wt / "next").write_text("next")
+    g(wt, "add", "."), g(wt, "commit", "-qm", "feat: the next piece (Step 1.3)")
     assert queue.done("lane-x") == "" and [x["step"] for x in steps_of("lane-x")] == ["batch-1", "batch-2"], "a finished lane gets its next batch"
 
 
