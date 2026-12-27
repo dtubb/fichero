@@ -104461,6 +104461,18 @@
             "title": "Expected Pages Per Second",
             "description": "A pilot's measured rate: the estimate of GPU-hours the Inspector sets beside what it took.",
             "minimum": 0.0
+          },
+          "lines_pass": {
+            "type": "string",
+            "nullable": true,
+            "title": "Lines Pass",
+            "description": "The pass whose line segments are read where the job runs (default: each page's current segments); the text lands on those lines (#8290)."
+          },
+          "refind_lines": {
+            "type": "boolean",
+            "title": "Refind Lines",
+            "description": "Find the lines again where the job runs instead of reading the page's own; a page with no lines is always segmented (#8290).",
+            "default": false
           }
         },
         "type": "object",
