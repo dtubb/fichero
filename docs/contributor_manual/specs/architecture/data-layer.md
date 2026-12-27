@@ -179,13 +179,13 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   (`fichero-server/tests/unit/db/test_alter_through_one_door.py`). Open-time migrations in `db/migrations/schema.py`
   run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Not built: the
   second guard (Step 1.6, #8673).
-- `data.durability.checkpoint-after-migrations` [OK] — an open that changed the schema ends with one checkpoint
+- `data.durability.checkpoint-after-migrations` [PARTIAL] App half not built: the app shows nothing about the checkpoint after an upgrade; Test (to write): <fichero/Tests/Unit/DatabaseDurabilityTests.swift>. — an open that changed the schema ends with one checkpoint
   before the connection is handed out, for the app database and for a project. Tests:
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py` (every app-database ADD COLUMN is followed by a
   checkpoint; schema initialisation ends in a checkpoint; a library killed right after open leaves no migration in
   the WAL; every module that adds a column checkpoints),
   `fichero-server/tests/unit/jobs/test_added_columns_survive_a_reconnect_5814.py`. #8041 (closed).
-- `data.durability.app-database-wal-is-short` [OK] — an account, device, role or setting change is in the main
+- `data.durability.app-database-wal-is-short` [PARTIAL] App half not built: the app shows no sign that an account or setting change reached the main file; Test (to write): <fichero/Tests/Unit/DatabaseDurabilityTests.swift>. — an account, device, role or setting change is in the main
   file soon after each such write, not at quit: `checkpoint_threshold` is 256 KB on the app connection. Test:
   `test_a_write_survives_a_kill_even_when_the_wal_is_lost` in `fichero-server/tests/unit/db/test_app_db_backup.py`.
   Engine only; no Swift test is owed (ruled 2026-12-27). #8052 (closed).
@@ -227,12 +227,12 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   previous one (the storage version is pinned at create). Measured possible on DuckDB 2.0.1 with
   `storage_compatibility_version='v1.5.0'`. Guard: a release-gate test with the previous release's DuckDB.
   Step 4.11, #8078 (measured in Step 4.2, #8077: a manager qualification in a scratch environment, no landed change).
-- `data.migrations.atomic` [PARTIAL] — each migration is one transaction; a failure leaves the schema as it was.
+- `data.migrations.atomic` [PARTIAL] (#8785) — each migration is one transaction; a failure leaves the schema as it was.
   Held by `_run_atomic_migration` (`_run_atomic_migration`, `db/migrations/schema.py`). Not held by `migrate_workflow_table`
   or by the app database's setup (`db/app.py`, autocommit). Step 4.22.
 - `data.migrations.failure-is-said` [PARTIAL] — a failed migration is named on `/api/health` and in Activity;
   a failed required one refuses the open (P3). Today: health only, and the open goes on. Step 4.21, #8076.
-- `data.migrations.idempotent` [PARTIAL] — running the open twice changes nothing the second time. Held for one
+- `data.migrations.idempotent` [PARTIAL] (#8785) — running the open twice changes nothing the second time. Held for one
   of the app database's eight ALTERs by `fichero-server/tests/unit/db/test_app_db_devices_expires_at_migration.py`;
   for none of the project's about 40 open steps. Guard: a test that opens every database kind twice and compares
   the schema and the statement log. Step 4.22.
@@ -376,7 +376,7 @@ imported and its tests were not run.
 
 ### Recovery
 
-- `data.recovery.always-starts` [OK] — no state of any database stops the engine from saying what is wrong. A WAL
+- `data.recovery.always-starts` [PARTIAL] App half not built: the app does not yet show the engine's named problem in a window when a database is damaged; Test (to write): <fichero/Tests/Unit/DatabaseRecoveryTests.swift>. — no state of any database stops the engine from saying what is wrong. A WAL
   that cannot replay is set aside and the engine starts; an app database that still cannot open has the one
   behaviour of `data.recovery.failure-is-not-swallowed`. Tests: `test_wal_poison_recovery.py`,
   `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`. #8041, #8045 (closed).
@@ -392,7 +392,7 @@ imported and its tests were not run.
   `test_another_internal_error_is_not_swallowed`), `test_app_db_backup.py`. Owner 2026-12-27: the person sees one alert on the window at launch, naming the file and the backup, and one Activity
   note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`). Not built: no Swift file
   reads it and no Activity note is written (Step 1.14). Test (to write): `SetAsideWalAlertTests.testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`. #8041 (closed).
-- `data.recovery.failure-is-not-swallowed` [OK] — when `app.duckdb` cannot open, one thing happens: the engine
+- `data.recovery.failure-is-not-swallowed` [PARTIAL] App half not built: the app does not yet show the open failure and the recovery offer; Test (to write): <fichero/Tests/Unit/DatabaseRecoveryTests.swift>. — when `app.duckdb` cannot open, one thing happens: the engine
   says it on health and ends non-zero. `/api/health`, which answers without the database
   (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers not ready
   naming `app-db` and the reason; no request retries the open; the process then exits non-zero. Chosen by the
@@ -435,12 +435,12 @@ imported and its tests were not run.
   `fichero-server/tests/unit/maintenance/test_conversion_snapshot_reads_back.py`). Not held: no test found gives
   a scheduled or asked-for snapshot a copy that lost some of its rows.
   Step 4.3, #8678.
-- `data.backup.app-database` [OK] — `app.duckdb` is copied at each start that opened it cleanly, the newest 3 are
+- `data.backup.app-database` [PARTIAL] App half not built: the person sees no sign the app database was backed up, and no way to restore from it; Test (to write): <fichero/Tests/Unit/DatabaseBackupTests.swift>. — `app.duckdb` is copied at each start that opened it cleanly, the newest 3 are
   kept, and recovery names the newest (P4). The copy is written under a temporary name, mode 0600, and renamed.
   Tests: `fichero-server/tests/unit/db/test_app_db_backup.py` (`test_a_backup_exists_after_start_and_is_owner_only`,
   `test_backups_are_capped_to_the_newest`, `test_a_failed_copy_leaves_no_partial_backup`,
   `test_the_health_note_for_a_set_aside_wal_names_the_newest_backup`). Engine only; no Swift test is owed. #8052 (closed).
-- `data.backup.before-a-migration` [OK] — the first open by a new release copies the database before it migrates
+- `data.backup.before-a-migration` [PARTIAL] App half not built: the person sees no notice that a copy was made before a migration; Test (to write): <fichero/Tests/Unit/DatabaseBackupTests.swift>. — the first open by a new release copies the database before it migrates
   (`app.duckdb.before-<release>`), once, so a bad migration can be undone. Test:
   `test_the_first_open_by_a_release_copies_before_migrating_once` in
   `fichero-server/tests/unit/db/test_app_db_backup.py`. #8052 (closed).

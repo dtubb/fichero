@@ -75,7 +75,7 @@ current install (`FICHERO_PYTHON_BIN=...`) rather than editing its output (#5043
 
 ### Both ends verify they agree
 
-- `contract.runtime-compatibility` [OK] (#5047) — app and engine compare the contract identity on connect and after
+- `contract.runtime-compatibility` [PARTIAL] App half not built: the person sees no mismatch notice in the app naming both sides; Test (to write): <fichero/Tests/Unit/ContractMismatchTests.swift>. (#5047) — app and engine compare the contract identity on connect and after
   pairing; a mismatch or a missing identity refuses, naming both sides. Built: `ContractCompatibility` in
   `fichero/fichero-api-client`, read by `AppState+HealthCheck.swift`, `LivePairingHost.swift`,
   `RemoteClientPairingFlow+Exchange.swift` and `EngineSocketConflict.swift`. Tests:
