@@ -302,8 +302,9 @@ imported and its tests were not run.
   form (`merge_insert`) was verified on the pinned versions. Step 2.2, #8057.
 - `data.lance.survives-kill` [PARTIAL] — a kill at any point leaves every table readable. Measured: 0 of 25 kills
   during delete, add and optimize left an unreadable table. Built: `fichero-server/tests/unit/db/test_lance_survives_kill.py::test_a_kill_during_writes_leaves_the_table_readable_and_searchable`
-  kills a writer at five moments during adds, deletes and optimize. Not yet: the test covers five kill moments, not
-  every point, and the 25-kill measurement is the review's, not a test. Step 2.7, #8093.
+  kills a writer at five moments during adds, deletes and optimize. Was: No test in the repository holds it.
+  Not built: the test covers five kill moments, not every point, and the 25-kill measurement is the review's,
+  not a test. Step 2.7, #8093.
 - `data.lance.no-zero-grace-cleanup` [BROKEN] — old table versions are pruned only after a grace period, so a
   search or a write in flight is never broken by a compaction. Alias:
   `data.concurrency.lance-readers-keep-their-version`. Today a replace compacts with `grace=timedelta(0)`
@@ -330,8 +331,8 @@ imported and its tests were not run.
 - `data.lance.filters-are-escaped` [PARTIAL] — no caller value reaches a Lance filter unescaped. Built: every
   `.where` and `.delete` string is made in `db/__init__.py`, `db/embeddings.py` or `knowledge/entity_vectors.py`
   with `'` doubled; six hostile values matched and deleted nothing, measured. Built: `fichero-server/tests/unit/db/test_lance_filters_are_escaped.py`
-  holds the six hostile values through `delete_embedding`. Not yet: the other `.where` and `.delete` sites are not
-  tested.
+  holds the six hostile values through `delete_embedding`. Was: No test in the repository holds it.
+  Not built: the other `.where` and `.delete` sites are not tested.
   Step 2.7, #8093.
 - `data.lance.no-full-scan-per-search` [PARTIAL] — a search reads no whole column beyond the search itself. Today
   `assert_vector_table_model_compatible` (`db/embeddings.py:1508-1512`) reads every row's model id on every search
