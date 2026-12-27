@@ -288,9 +288,3 @@ def test_with_the_train_on_perf_runs_once_on_the_candidate_and_sends_no_step_bac
     assert "perf" not in calls and not res.back
     assert "perf" not in train.RUNG_ORDER and "perf" not in check_tool.RUNGS, "no train and no ladder lists perf (#8256)"
     assert res.landed == ["l/a", "l/b"]
-
-
-def test_neither_the_train_nor_the_check_ladder_lists_perf():
-    """#8256: perf is the nightly's; the train's rung order and the check ladder's rungs never name it."""
-    from fichero_builder import check_tool, train
-    assert "perf" not in train.RUNG_ORDER and "perf" not in check_tool.RUNGS
