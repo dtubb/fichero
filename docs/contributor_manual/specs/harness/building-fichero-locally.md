@@ -1092,13 +1092,18 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   `claude -p`; `omlx` and `openrouter` go over OpenAI-compatible HTTP, endpoint and key from `[models].pi_agent_dir`/models.json.
   Each `answer` journal row records the provider and model. Test:
   `fichero-builder/tests/test_auto_answer.py::test_answer_session_routes_manager_role_by_provider_and_records_model`.
-- `local.models.writer-ladder` [PARTIAL] (#8216) — with `[loop].writer_ladder = ["haiku", "sonnet"]`, a step's first session on a Sonnet
-  lane writes with `ladder[0]` (`models.sized_start`); after a red check, a send-back, a restart or two empty rounds that step's next
-  session runs on Sonnet and stays there (`models.step_model`, never back down). A brief with a `Model:` line, or a step on its own role, keeps
-  its model. The `landed` row of the `queue` journal carries `model` (the step's `ran_on`), so `models.report` counts first-time-green and
-  tokens per landing per model. Built (#8216): test
+- `local.models.writer-ladder` [PARTIAL] (#8216) — with `[loop].writer_ladder` set (`["haiku", "sonnet"]` in `harness.toml`, read
+  when the loop starts), a step queued on a Sonnet builder lane records that ladder and its first session writes with the ladder's
+  first model (`models.sized_start`). After a red check, a send-back, a restart or two empty rounds its next session runs one
+  model up the configured ladder and stays there for that step, never back down (`models.step_model`; a `ran_on` above the start
+  counts as up). A brief with a `Model:` line is never sized, small kinds included: it runs on its lane's role model. A step on its
+  own role keeps it. With the ladder unset, `local.pace.smallest-model-starts-the-step` holds unchanged. The `landed` row of the
+  `queue` journal carries `model` (the step's `ran_on`), so `models.report` counts first-time-green and tokens per landing per
+  model. Built (#8216): test
   `fichero-builder/tests/test_model_ladder.py::test_writer_ladder_first_session_uses_haiku_a_named_model_wins`,
   `::test_writer_ladder_next_session_after_a_send_back_or_restart_uses_sonnet_and_stays`,
+  `::test_writer_ladder_climbs_the_configured_list`,
+  `::test_without_the_ladder_a_restart_or_a_higher_ran_on_keeps_the_old_step_model`,
   `::test_the_landed_journal_row_carries_the_model_that_wrote_the_step`.
 - `local.models.small-start-role-and-pi-prompt` [GAP] (#8417, #8216) — `models.sized_start` and `queue.real_procs.start` resolve
   `[models].small_builder` (when declared; openrouter/omlx via Pi with the `profiles.assemble` system prompt and the worktree's git
@@ -7664,10 +7669,8 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   most 3 files. A small kind on the default Sonnet builder starts on Haiku; every other kind, and every role that asks for
   its model (opus-builder, opus-long, spec review), runs on its role's model. A kind whose last 10 sized, landed steps were
   first-time-green under 60% of the time starts one model up. After a red check, or two rounds with no commit, the step
-  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step. A restart of the step, or a `ran_on` already above
-  its start, also counts as up, so a reset of its rounds never sends it back down. With `[loop].writer_ladder` set
-  (`local.models.writer-ladder`) every kind on a Sonnet lane starts on the ladder's first model unless its brief has a
-  `Model:` line; this overrides the kind rule above.
+  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step. With `[loop].writer_ladder` set,
+  `local.models.writer-ladder` sizes and climbs the step instead.
   Tests: `fichero-builder/tests/test_model_ladder.py`. Serves: fast.
 - `local.pace.model-report-per-kind` [OK] (#8216, #8188) — `builder model-report` prints, for each step kind and model, the
   landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's
