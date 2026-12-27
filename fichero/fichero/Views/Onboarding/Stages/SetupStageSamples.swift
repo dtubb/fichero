@@ -63,7 +63,7 @@ struct SetupStageSamples: View {
                     Text(words).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 // Set Up is modal: the try can be stopped where it was started (`try-progress-in-place`).
-                if store.result?.isUnderWay == true, store.result?.jobId != nil {
+                if store.result?.canStop == true {
                     Button("Stop") { Task { await store.stop() } }
                 }
             }
