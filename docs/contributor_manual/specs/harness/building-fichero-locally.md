@@ -387,20 +387,19 @@ With no stronger model on call, quality is whatever the gates enforce. These are
   `::test_a_cursor_off_the_list_raises`, `::test_a_rewrite_of_the_order_keeps_the_cursor_line`.
 - `plan.guard.one-spec-per-topic` — **[PARTIAL]** (#8622; owner 2026-12-26: "a guard to make sure we don't have multiple specs and
   they're properly combined"; review rulings f, i, j and G2) `scripts/check_spec_families.py` reads each spec's `> Milestone:`
-  line (the reader `check_spec_milestones.py` uses) and, for the family of every milestone at or before the cursor
-  (`plan.cursor.committed-line`), lists: a family of two or more specs with no index spec (its stem is the milestone's slug, or it
-  has a `## Family` section, which stands offline for the milestone's `Spec:` line: `plan.family.one-index-spec`) or with two; a member not listed in the index's `## Family` section, or a listed path that does
-  not exist; one behaviour id defined in two spec files; two specs on one topic (the same first heading, or stems or headings
-  that differ only by a `-v2`, `-new`, `-draft`, `-notes` or `-plan` suffix or by a date); and a build-order or steps heading
-  outside the index spec. A family after the cursor gets one report line and never fails. The family rules live only here
-  (ruling i: one guard per rule; `check_spec_milestones.py` keeps the milestone-line and plan-file rules); merges keep every id,
-  with no aliases (ruling j). Report-only for its first 48 hours (G2): while `STRICT` is false it prints what it would fail and
-  exits 0; a later commit sets it, and from then a violation at or before the cursor fails, with no baseline. Not yet: strict,
-  and the consolidate step that clears a family when the cursor reaches it (G6). Tests:
+  line and, for the family of every milestone at or before the cursor (`plan.cursor.committed-line`), fails: a family with no
+  index spec (its stem is the milestone's slug, with a `## Family` section: `plan.family.one-index-spec`) or with two; a member
+  not listed in the index's `## Family` section, or a listed path that does not exist; one bullet id defined in two spec files;
+  two specs on one topic (the same title, or stems that differ only by a `-v2`, `-new`, `-draft`, `-notes` or `-plan` suffix or
+  by a date); and a `## Build order` outside the index spec. A family after the cursor, and a spec naming no open milestone, is
+  reported and never fails. The family rules live only here (ruling i); merges keep every id, with no aliases (ruling j).
+  Report-only until `STRICT_FROM` (2026-12-28, 48 hours after landing: G2), then strict with no baseline. Not yet: the
+  consolidate step that clears a family when the cursor reaches it (G6). Tests:
   `fichero-server/tests/unit/scripts/test_check_spec_families.py::test_a_clean_family_passes`,
-  `::test_a_family_of_several_specs_needs_exactly_one_index`, `::test_the_index_lists_every_member_and_only_files_that_exist`,
-  `::test_one_id_defined_in_two_files_fails`, `::test_two_specs_on_one_topic_fail`, `::test_a_build_order_outside_the_index_fails`,
-  `::test_a_violation_after_the_cursor_is_a_report_line_and_at_or_before_it_fails`, `::test_report_only_exits_zero_until_strict`.
+  `::test_an_open_milestone_with_members_and_no_index_spec_fails`, `::test_a_member_not_listed_in_the_family_section_fails`,
+  `::test_a_listed_path_that_does_not_exist_fails`, `::test_a_bullet_id_defined_in_two_spec_files_fails`,
+  `::test_two_specs_on_one_topic_by_title_or_suffixed_stem_fail`, `::test_a_build_order_section_in_a_member_spec_fails`,
+  `::test_a_violation_after_the_cursor_is_reported_and_never_failed`, `::test_report_only_before_the_strict_day_and_strict_from_it`.
 - `local.review-screen-lens` — **[OK]** (#7067) the reviewer prompt's third lens (`review_lenses.APP_SCREEN`) makes a step whose
   behaviours contain the word `app` NOT READY when the diff adds no Window/openWindow id, menu command or pane kind reaching the feature.
   Test: `fichero-builder/tests/test_perf_sweep.py::test_the_reviewer_refuses_an_app_step_whose_diff_adds_no_screen_reaching_the_feature`.
