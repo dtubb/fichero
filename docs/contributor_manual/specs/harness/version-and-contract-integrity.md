@@ -209,7 +209,7 @@ document is deliberate. `SourceAnchor.document_id` stays required.
   and names no route (a caller's stale default, such as an old container path, is not repeated back). Nothing
   is created on disk (#5136 holds). WHY (2026-10-11, the MCP onboarding walk): with no project chosen, health
   said `unhealthy`, named a stale container path and told an agent to POST /api/library. Tested in
-  `fichero-server/tests/unit/api/test_health_with_no_project_5679.py`. Built (#7524): the start-up warnings module is `fichero_server/core/startup_warnings.py`.
+  `fichero-server/tests/unit/api/test_health_with_no_project_5679.py`. Built: (#7524) the start-up warnings module is `fichero_server/core/startup_warnings.py`.
 - `contract.dev-engine-version-is-its-source` — **[OK]** (#5679) an engine run from a source checkout reports
   the version in the `pyproject.toml` it runs from, not an older install's metadata in its venv (seen
   2026-10-11: `backend_version` 2026.9.20 beside contract 2026.10.11); a built engine, with no

@@ -483,7 +483,7 @@ homeless until a map-view UI spec exists (#5128).
     "not placed": nothing had ever saved a place for them.
   - Tested through the real `import.folder` action and canvas-layout route
     (`fichero-server/tests/unit/importers/test_a_new_folder_is_arranged_as_filed.py`), not yet seen in the app.
-    Not covered: a corpus (`manifest.jsonl`) or 1.0-archive folder, which take the manifest importer. Built (#7524): the picture module is `fichero_server/media/canvas_picture.py`.
+    Not covered: a corpus (`manifest.jsonl`) or 1.0-archive folder, which take the manifest importer. Built: (#7524) the picture module is `fichero_server/media/canvas_picture.py`.
 - `library.canvas.arrange-is-an-action` — **[MISSING]** (#5302) choosing *Arrange by* (As Filed, Name,
   Type, Date) lays EVERY card of the board out in that order and saves those places, as Finder's
   *Clean Up By* does; after that each card can be dragged anywhere and stays there. Today an
