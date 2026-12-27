@@ -1,4 +1,4 @@
-"""The agent-write policy engine keeps its rules and its audit trail across an engine restart (#4161).
+"""The agent-write policy engine keeps its rules across an engine restart (#4161).
 
 Spec: `audit.write-policy-durable` in docs/contributor_manual/specs/harness/audited-action-layer.md.
 Every case goes through the real routes; a restart is the app database closed and opened again at the
@@ -10,16 +10,6 @@ import fichero_server.llm.orchestration_policy as policy_module
 from fichero_server.db.app import AppDatabase
 
 FACTORY_RULES = {"High Confidence Auto-Approve", "Medium Confidence Review", "Entity Deletion Protection"}
-
-WRITE = {
-    "agent_id": "agent-7",
-    "agent_name": "Reader",
-    "operation": "delete",
-    "entity_type": "entities",
-    "entity_id": "e-1",
-    "justification": "a duplicate",
-}
-
 
 def _restart(app_db) -> AppDatabase:
     """Close the app database and open it again at the same path, as an engine restart does."""
@@ -85,30 +75,7 @@ def test_an_updated_rule_keeps_its_change_after_a_restart(client, app_db):
         reopened.close()
 
 
-def test_a_write_request_and_its_decision_are_in_the_audit_after_a_restart(client, app_db):
-    r = client.post("/api/agents/write", json=WRITE)
-    assert r.status_code == 200, r.text
-    record_id = r.json()["record_id"]
-    assert r.json()["state"] == "pending"
-    r = client.post("/api/agents/write/approve", params={"record_id": record_id}, json={"approved": False, "reason": "not a duplicate", "approved_by": "owner"})
-    assert r.status_code == 200, r.text
-
-    reopened = _restart(app_db)
-    try:
-        r = client.get(f"/api/agents/write/audit/{record_id}")
-        assert r.status_code == 200, r.text
-        record = r.json()
-        assert record["agent_id"] == "agent-7"
-        assert record["operation"] == "delete"
-        assert record["state"] == "rejected"
-        assert record["approved_by"] == "owner"
-        assert record["approval_reason"] == "not a duplicate"
-        listing = client.get("/api/agents/write/audit").json()
-        assert listing["total"] == 1
-        assert listing["rejected_count"] == 1
-        # The row itself, not only the engine's copy of it.
-        row = reopened.conn.execute("SELECT actor, action, decision, rule_id FROM agent_write_audit WHERE id = ?", [record_id]).fetchone()
-        assert row[:3] == ("agent-7", "delete", "rejected")
-        assert row[3] == record["policy_rule_id"]
-    finally:
-        reopened.close()
+def test_the_second_trail_table_is_not_kept(app_db):
+    """The decision lives on `ActionAudit`; the app database keeps no `agent_write_audit` table."""
+    tables = {row[0] for row in app_db.conn.execute("SHOW TABLES").fetchall()}
+    assert "agent_write_audit" not in tables

@@ -692,13 +692,6 @@ def test_item4_an_owner_only_route_is_not_open_through_its_action(project, four)
     assert owner.post("/api/actions/invoke", json={"name": "document.relink_originals", "params": {"new_root": "/nowhere"}}).status_code != 403
 
 
-def test_item5_only_the_owner_approves_an_agent_write(project, four):
-    for who, client, decoy in four:
-        got = client.post("/api/agents/write/approve?record_id=x", json={"approved_by": "owner", "approved": True})
-        assert got.status_code == 403 and "owner access required" in got.text, who
-    assert _as(project.harness, "owner").post("/api/agents/write/approve?record_id=x", json={"approved_by": "owner", "approved": True}).status_code == 404
-
-
 def test_single_user_a_paired_device_acts_as_the_owner_so_the_owner_only_actions_still_answer(harness):
     """Multi-user off: a paired device is bound to the owner account, so its actor passes `require_app_owner` (the actions made
     owner-only for review 6 item 4 do not lock the one person out)."""

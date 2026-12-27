@@ -310,8 +310,8 @@ class AppDatabase:
             )
         """)
 
-        # The agent-write policy engine's rules and audit trail (#4161): `llm/orchestration_policy.py`
-        # reads both at start and writes each change through, so a restart keeps them.
+        # The agent-write policy engine's rules (#4161): `llm/orchestration_policy.py`
+        # reads them at start and writes each change through, so a restart keeps them.
         self.conn.execute("""
             CREATE TABLE IF NOT EXISTS orchestration_rules (
                 id VARCHAR PRIMARY KEY,
@@ -322,17 +322,7 @@ class AppDatabase:
                 updated_at TIMESTAMP NOT NULL
             )
         """)
-        self.conn.execute("""
-            CREATE TABLE IF NOT EXISTS agent_write_audit (
-                id VARCHAR PRIMARY KEY,
-                actor VARCHAR NOT NULL,
-                action VARCHAR NOT NULL,
-                payload JSON NOT NULL,
-                decision VARCHAR NOT NULL,
-                rule_id VARCHAR,
-                created_at TIMESTAMP NOT NULL
-            )
-        """)
+        self.conn.execute("DROP TABLE IF EXISTS agent_write_audit")  # the second gate's trail: the decision is on ActionAudit now
 
         # Named AI model/provider profiles (app-wide)
         self.conn.execute("""
@@ -2487,40 +2477,6 @@ class AppDatabase:
         with self._lock:
             self.conn.execute("DELETE FROM orchestration_rules WHERE id = ?", [rule_id])
             self.conn.commit()
-
-    def save_agent_write_audit(
-        self,
-        record_id: str,
-        *,
-        actor: str,
-        action: str,
-        payload: str,
-        decision: str,
-        rule_id: str | None,
-        created_at: datetime,
-    ) -> None:
-        """Insert one agent write record, or store its new decision; `payload` is the whole record as JSON."""
-        with self._lock:
-            self.conn.execute(
-                """
-                INSERT INTO agent_write_audit (id, actor, action, payload, decision, rule_id, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (id) DO UPDATE SET
-                    payload = excluded.payload,
-                    decision = excluded.decision,
-                    rule_id = excluded.rule_id
-                """,
-                [record_id, actor, action, payload, decision, rule_id, created_at],
-            )
-            self.conn.commit()
-
-    def list_agent_write_audit_payloads(self) -> list[str]:
-        """Every stored agent write record, as the JSON it was saved with."""
-        with self._lock:
-            rows = self.conn.execute(
-                "SELECT payload FROM agent_write_audit ORDER BY created_at, id"
-            ).fetchall()
-        return [row[0] for row in rows]
 
     def _delete_typed(
         self,

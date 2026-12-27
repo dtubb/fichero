@@ -2973,6 +2973,14 @@ class ActionAudit(BaseModel):
         default=None,
         description="AI run id if this action ran as part of an agent batch (#1832).",
     )
+    policy_decision: str | None = Field(
+        default=None,
+        description=(
+            "For a model's write: what the orchestration rules decided inside registry.invoke: "
+            "allowed, held or refused. None for a person's action."
+        ),
+    )
+    policy_rule_id: str | None = Field(default=None, description="The orchestration rule that decided it; None when no rule matched.")
     created_at: datetime = Field(default_factory=utc_now)
     chain_seq: int | None = Field(
         default=None,

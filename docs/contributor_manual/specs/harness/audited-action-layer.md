@@ -152,7 +152,7 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/scripts/test_db_access_guardrail.py`.
 - `audit.no-fetch-after-the-lock` — **[OK]** (#6601) a read off the shared connection fetches
   inside `Database._lock`. Pinned: `fichero-server/tests/unit/db/test_shared_connection_lock.py`.
-- `audit.write-policy-durable` — **[OK]** (#4161) the agent-write policy's rules and records
+- `audit.write-policy-durable` — **[OK]** (#4161) the agent-write policy's rules
   are stored in the engine's own database and are the same after a restart. Pinned:
   `fichero-server/tests/unit/api/test_agent_write_policy_is_durable.py`.
 
@@ -275,15 +275,16 @@ Earlier documents, now folded in or kept as the manual:
   `test_undo_through_the_actions_route_restores_both_entities`,
   `test_the_generated_contract_has_no_entity_curation_undo_path` in
   `fichero-server/tests/unit/api/test_merge_history_reads_the_action_record.py`).
-- `audit.agent-write-policy-is-one-gate` — **[BROKEN]** (#7230) (ruled 2026-12-06: fold it in) a
+- `audit.agent-write-policy-is-one-gate` — **[OK]** (#7230) (ruled 2026-12-06: fold it in) a
   model's write is allowed, held or refused in one place, inside `registry.invoke`, and the
-  decision is on its `ActionAudit` row. Today `/api/agents/write*` and
-  `/api/policies/orchestration*` (`api/routes/workflow/orchestration.py`,
-  `llm/orchestration_policy.py`) keep their own rules and their own `agent_write_audit`, no
-  library write passes through them, and the chat and MCP write through the registry without
-  consulting them: a second gate that gates nothing. Tests to write: a rule that holds an
-  action for a model actor stops that action in `registry.invoke`; the decision is read from
-  the audit row; the submit, approve and audit routes are gone.
+  decision is on its `ActionAudit` row (`policy_decision`: allowed, held or refused; `policy_rule_id`).
+  A model actor is a write from the MCP tool routes (`ActionContext.via_mcp`); a person's action is
+  never gated. `PolicyEngine.decide_action` reads the rules by the action's domain and verb; a write
+  carries no confidence or sources, so no matching rule leaves it allowed. A held or refused write
+  runs nothing, leaves its row and answers 409 (`PolicyHeld`). `POST /api/agents/write`,
+  `/api/agents/write/approve`, `/api/agents/write/audit*` and the `agent_write_audit` table are gone;
+  `/api/policies/orchestration*` keeps the rules. Built: `fichero-server/tests/unit/actions/test_agent_write_policy_is_one_gate.py`.
+  Not built: the held write's approval by a person, and the chat as a model actor (step 2.2, #1847).
 - `audit.every-mutating-op-has-an-undo-surface-or-says-why-not` — **[PARTIAL]** (#7231, #4907)
   every mutating operation is undoable or records a decided reason why not.
   `scripts/check_undo_coverage.py` is green against a baseline of 546 gaps

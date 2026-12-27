@@ -87,8 +87,6 @@
  "GET /api/activity/stats",
  "GET /api/activity/workflow/{workflow_id}",
  "GET /api/agent-memory/{note_id}",
- "GET /api/agents/write/audit",
- "GET /api/agents/write/audit/{record_id}",
  "GET /api/annotations/{annotation_id}",
  "GET /api/annotations/{annotation_id}/crop",
  "GET /api/artifacts/",

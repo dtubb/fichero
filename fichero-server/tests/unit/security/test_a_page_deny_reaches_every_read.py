@@ -114,7 +114,7 @@ APP_LEVEL = {
         "/api/models/huggingface/{model_id:path}", "/api/model-comparison/comparison/{comparison_id}",
         "/api/mcp-servers/{server_id}")},
     **{path: "an engine-wide store, not one library's (not page-gated: reported with #5180)" for path in (
-        "/api/agents/write/audit", "/api/agents/write/audit/{record_id}", "/api/kg/pykeen/training-jobs/{model_id}",
+        "/api/kg/pykeen/training-jobs/{model_id}",
         "/api/kg/pykeen/stored", "/api/kg/pykeen/stored/{prediction_id}", "/api/batches/{batch_id}",
         "/api/batches/{batch_id}/progress", "/api/workflow-execution/stream/{thread_id}",
         "/api/chains/{chain_id}", "/api/chains/executions/{execution_id}")},

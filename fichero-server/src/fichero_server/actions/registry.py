@@ -243,6 +243,11 @@ class ActionRefused(Exception):
     among them, answer 409."""
 
 
+class PolicyHeld(ActionRefused):
+    """A model's write the orchestration rules held for a person's approval or refused: nothing ran, and the
+    `ActionAudit` row it left says which (`policy_decision`). The API answers 409."""
+
+
 # =============================================================================
 # The registry
 # =============================================================================
@@ -349,6 +354,29 @@ class ActionRegistry:
             for target_id in target_ids:
                 authz.assert_can_write(ctx.actor, ctx.library_path, target_id)
 
+        policy_decision, policy_rule_id = None, None
+        if ctx.via_mcp:  # a model's write: the one place the orchestration rules are read
+            from fichero_server.llm.orchestration_policy import PolicyAction, get_policy_engine
+
+            decided, rule = get_policy_engine().decide_action(name, reg.domains)
+            policy_rule_id = rule.id if rule else None
+            if decided is not PolicyAction.auto_approve:
+                policy_decision = "refused" if decided is PolicyAction.deny else "held"
+                save_chained_audit(
+                    db,
+                    ActionAudit(
+                        action_name=name, actor=ctx.actor, client=ctx.client, device=ctx.device,
+                        target_ids=list(target_ids), params=_audit_params(params), run_id=ctx.run_id,
+                        policy_decision=policy_decision, policy_rule_id=policy_rule_id,
+                    ),
+                )
+                raise PolicyHeld(
+                    f"{name} was {policy_decision} by the rule {rule.name!r}: a person approves a model's write first."
+                    if policy_decision == "held"
+                    else f"{name} was refused by the rule {rule.name!r}."
+                )
+            policy_decision = "allowed"
+
         from fichero_server import sync_folder
         from fichero_server.actions import page_text_cache
 
@@ -380,6 +408,8 @@ class ActionRegistry:
                     after=spec.after,
                     run_id=ctx.run_id,
                     inverse_of=inverse_of,
+                    policy_decision=policy_decision,
+                    policy_rule_id=policy_rule_id,
                 )
                 save_chained_audit(db, audit)
         else:
@@ -401,6 +431,8 @@ class ActionRegistry:
                 after=spec.after,
                 run_id=ctx.run_id,
                 inverse_of=inverse_of,
+                policy_decision=policy_decision,
+                policy_rule_id=policy_rule_id,
             )
             save_chained_audit(db, audit)
 

@@ -53,6 +53,7 @@ from fichero_server.db import Database, db_manager
 from fichero_server.db.app import device_token_migration_error
 from fichero_server.db.manager import LibraryNotFoundError, RealLibraryRefused
 from fichero_server.db.volume_dropped import LibraryVolumeNotReachable
+from fichero_server.actions.registry import PolicyHeld
 from fichero_server.actions.undo import UndoRefused
 from fichero_server.api.routes.document.segment_conversion import ConversionRefusal
 from fichero_server.security import authz
@@ -1457,6 +1458,12 @@ async def _handle_library_volume_not_reachable(_request: Request, exc: LibraryVo
 async def _handle_multiuser_off(_request: Request, exc: MultiuserOff):
     """Accounts are off: a 409 with a name to branch on (`sharing.multiuser-404-is-a-409-in-the-engine`)."""
     return JSONResponse({"detail": exc.detail, "code": "multiuser_off"}, status_code=409)
+
+
+@app.exception_handler(PolicyHeld)
+async def _handle_policy_held(_request: Request, exc: PolicyHeld):
+    """A model's write the rules held or refused: 409 with the sentence (`audit.agent-write-policy-is-one-gate`)."""
+    return JSONResponse({"detail": str(exc)}, status_code=409)
 
 
 @app.exception_handler(UndoRefused)

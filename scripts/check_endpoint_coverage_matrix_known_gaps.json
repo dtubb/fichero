@@ -276,22 +276,6 @@
     "replaced_by": "nothing; notes are /api/notes",
     "issue": "to-file"
   },
-  "GET /api/agents/write/audit": {
-    "class": "remove",
-    "area": "system",
-    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
-    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
-    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
-    "issue": "to-file"
-  },
-  "GET /api/agents/write/audit/{record_id}": {
-    "class": "remove",
-    "area": "system",
-    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
-    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
-    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
-    "issue": "to-file"
-  },
   "GET /api/artifacts/{artifact_id}/region": {
     "class": "merge",
     "area": "segments",
@@ -1043,22 +1027,6 @@
     "why": "no hand-written caller in app, CLI, MCP or web (one-path.contract.route-modules-folders-and-memory)",
     "spec": "docs/contributor_manual/specs/architecture/one-path.md",
     "replaced_by": "nothing; notes are /api/notes",
-    "issue": "to-file"
-  },
-  "POST /api/agents/write": {
-    "class": "remove",
-    "area": "system",
-    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
-    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
-    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
-    "issue": "to-file"
-  },
-  "POST /api/agents/write/approve": {
-    "class": "remove",
-    "area": "system",
-    "why": "agent write approvals never called (one-path.contract.route-modules-orchestration); the audited action layer and local-client approval replace it",
-    "spec": "docs/contributor_manual/specs/architecture/one-path.md",
-    "replaced_by": "POST /api/actions/invoke + /api/auth/local-clients",
     "issue": "to-file"
   },
   "POST /api/artifacts/bulk": {

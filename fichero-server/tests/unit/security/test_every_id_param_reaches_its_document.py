@@ -172,7 +172,6 @@ NOT_DOC, VIA, OPEN, PUBLIC = "NOT_DOC", "VIA", "OPEN", "PUBLIC"
 #: fails too (take it off). Every route that checks needs a denial test through the real stack: see `DENIAL_TEST_FILES`.
 BODY_IDS_CLEARED: dict[str, tuple] = {
     "/api/actions/audit/undo": (VIA, "undo re-runs the recorded inverse through the action layer, which checks every id; an AuthorizationError is refused in words", "registry.invoke"),
-    "/api/agents/write": (NOT_DOC, "no library: adds a PolicyEngine record to the app database's agent_write_audit, which nothing else reads (reviewed 2026-12-02)"),
     "/api/auth/challenge": (NOT_DOC, "`client_id` is a device, not a document"),
     "/api/auth/local-clients/register": (NOT_DOC, "`request_id` is a pairing request, not a document"),
     "/api/auth/sign-in": (NOT_DOC, "`client_id` is a device, not a document"),
@@ -324,7 +323,6 @@ NO_CALLER_CLEARED: dict[str, tuple[str, str]] = {
     "PUT /api/integrations/tinderbox/notes/{external_id}/attributes": (OPEN, "no dependency on the caller and no check in its code (found by the sweep, not fired): #6325"),
     "DELETE /api/libraries/{lib:path}/entity-types/{entity_type_key}": (OPEN, "no dependency on the caller and no check in its code (found by the sweep, not fired): #6325"),
     "DELETE /api/pair/invites/{invite_id}": (OPEN, "no dependency on the caller and no check in its code (found by the sweep, not fired): #6325"),
-    "POST /api/agents/write": (PUBLIC, "no caller to check yet (it signs in, pairs or answers a question) or it reads and writes nothing of the library; read 2026-11-01"),
     "POST /api/auth/challenge": (PUBLIC, "no caller to check yet (it signs in, pairs or answers a question) or it reads and writes nothing of the library; read 2026-11-01"),
     "POST /api/auth/first-run": (PUBLIC, "no caller to check yet (it signs in, pairs or answers a question) or it reads and writes nothing of the library; read 2026-11-01"),
     "POST /api/auth/invites/redeem": (PUBLIC, "no caller to check yet (it signs in, pairs or answers a question) or it reads and writes nothing of the library; read 2026-11-01"),

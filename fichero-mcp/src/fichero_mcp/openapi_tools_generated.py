@@ -607,58 +607,6 @@ def fichero_agent_memory_patch_note(
     return _rt.call("PATCH", f"/api/agent-memory/{note_id}", json=_rt.body({"actor": actor, "body": body, "kind": kind, "source_anchor": source_anchor, "tags": tags}))
 
 
-def fichero_orchestration_submit_agent_write(
-    *,
-    agent_id: Annotated[str, Field(description='Agent Id.')],
-    agent_name: Annotated[str, Field(description='Agent Name.')],
-    artifact_id: Annotated[Optional[str], Field(description='Artifact Id.')] = None,
-    confidence: Annotated[Optional[float], Field(description='Confidence.')] = None,
-    document_id: Annotated[Optional[str], Field(description='Document Id.')] = None,
-    entity_id: Annotated[Optional[str], Field(description='Entity Id.')] = None,
-    entity_type: Annotated[str, Field(description='Entity Type.')],
-    evidence: Annotated[Optional[list[Any]], Field(description='Evidence.')] = None,
-    justification: Annotated[Optional[str], Field(description='Justification. Default: "".')] = None,
-    operation: Annotated[str, Field(description='Operation.')],
-    payload: Annotated[Optional[dict[str, Any]], Field(description='Payload.')] = None,
-    sources: Annotated[Optional[list[Any]], Field(description='Sources.')] = None,
-) -> Any:
-    'Submit an agent write request\n\nSubmit an AI agent write request for policy evaluation.\n\nRoute: POST /api/agents/write (toolset `orchestration`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/agents/write", json=_rt.body({"agent_id": agent_id, "agent_name": agent_name, "artifact_id": artifact_id, "confidence": confidence, "document_id": document_id, "entity_id": entity_id, "entity_type": entity_type, "evidence": evidence, "justification": justification, "operation": operation, "payload": payload, "sources": sources}))
-
-
-def fichero_orchestration_approve_agent_write(
-    *,
-    record_id: Annotated[str, Field(description='Record Id')],
-    approved: Annotated[bool, Field(description='Approved.')],
-    approved_by: Annotated[str, Field(description='Approved By.')],
-    reason: Annotated[Optional[str], Field(description='Reason. Default: "".')] = None,
-) -> Any:
-    'Approve or reject a pending write request\n\nApprove or reject a pending agent write request.\n\nRoute: POST /api/agents/write/approve (toolset `orchestration`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/agents/write/approve", params={"record_id": record_id}, json=_rt.body({"approved": approved, "approved_by": approved_by, "reason": reason}))
-
-
-def fichero_orchestration_get_agent_write_audit(
-    *,
-    agent_id: Annotated[Optional[str], Field(description='Filter by agent ID')] = None,
-    artifact_id: Annotated[Optional[str], Field(description='Filter by artifact ID')] = None,
-    document_id: Annotated[Optional[str], Field(description='Filter by document ID')] = None,
-    entity_type: Annotated[Optional[str], Field(description='Filter by entity type')] = None,
-    limit: Annotated[Optional[int], Field(description='Limit')] = None,
-    offset: Annotated[Optional[int], Field(description='Offset')] = None,
-    state: Annotated[Optional[str], Field(description='Filter by approval state. One of: pending, approved, rejected, auto_approved, auto_rejected.')] = None,
-) -> Any:
-    'Get agent write audit history\n\nGet audit history of agent write requests with filtering.\n\nRoute: GET /api/agents/write/audit (toolset `orchestration`; reads).'
-    return _rt.call("GET", "/api/agents/write/audit", params={"agent_id": agent_id, "artifact_id": artifact_id, "document_id": document_id, "entity_type": entity_type, "limit": limit, "offset": offset, "state": state})
-
-
-def fichero_orchestration_get_agent_write_record(
-    *,
-    record_id: Annotated[str, Field(description='Record Id')],
-) -> Any:
-    'Get a specific write record\n\nGet details of a specific agent write record.\n\nRoute: GET /api/agents/write/audit/{record_id} (toolset `orchestration`; reads).'
-    return _rt.call("GET", f"/api/agents/write/audit/{record_id}")
-
-
 def fichero_ai_get_cloud_caps(
 ) -> Any:
     'Get Cloud Caps\n\nThe app-wide monthly and daily cloud caps a project with no cap of its own is held to.\n\nRoute: GET /api/ai/cloud-caps (toolset `ai`; reads).'
@@ -10273,10 +10221,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_agent_memory_delete_note", "agent-memory", "DELETE", "/api/agent-memory/{note_id}", fichero_agent_memory_delete_note),
     GeneratedTool("fichero_agent_memory_get_note", "agent-memory", "GET", "/api/agent-memory/{note_id}", fichero_agent_memory_get_note),
     GeneratedTool("fichero_agent_memory_patch_note", "agent-memory", "PATCH", "/api/agent-memory/{note_id}", fichero_agent_memory_patch_note),
-    GeneratedTool("fichero_orchestration_submit_agent_write", "orchestration", "POST", "/api/agents/write", fichero_orchestration_submit_agent_write),
-    GeneratedTool("fichero_orchestration_approve_agent_write", "orchestration", "POST", "/api/agents/write/approve", fichero_orchestration_approve_agent_write),
-    GeneratedTool("fichero_orchestration_get_agent_write_audit", "orchestration", "GET", "/api/agents/write/audit", fichero_orchestration_get_agent_write_audit),
-    GeneratedTool("fichero_orchestration_get_agent_write_record", "orchestration", "GET", "/api/agents/write/audit/{record_id}", fichero_orchestration_get_agent_write_record),
     GeneratedTool("fichero_ai_get_cloud_caps", "ai", "GET", "/api/ai/cloud-caps", fichero_ai_get_cloud_caps),
     GeneratedTool("fichero_ai_put_cloud_cap", "ai", "PUT", "/api/ai/cloud-caps", fichero_ai_put_cloud_cap),
     GeneratedTool("fichero_annotations_list", "annotations", "GET", "/api/annotations", fichero_annotations_list),

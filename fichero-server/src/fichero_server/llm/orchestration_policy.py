@@ -1,11 +1,11 @@
 """Orchestration Policy Engine for Agent Writes.
 
-Defines policy rules for AI agent write operations with human-in-the-loop
-approval workflows and audit logging.
+Defines the rules a model's write is judged by. `registry.invoke` is the one gate: it asks `decide_action`
+for a model actor and puts the decision on the `ActionAudit` row (`audit.agent-write-policy-is-one-gate`).
 
-The process-wide engine (`get_policy_engine`) keeps its rules and its write records in the app
-database (`orchestration_rules`, `agent_write_audit`): it reads both when it is built and writes
-each change through (#4161). `PolicyEngine()` with no store holds them in memory only.
+The process-wide engine (`get_policy_engine`) keeps its rules in the app database (`orchestration_rules`):
+it reads them when it is built and writes each change through (#4161). `PolicyEngine()` with no store
+holds them in memory only.
 """
 
 from __future__ import annotations
@@ -52,6 +52,7 @@ class PolicyRule(BaseModel):
     description: str = ""
     entity_type: EntityTypeScope = EntityTypeScope.all
     # Conditions
+    operation: str | None = None  # "create" | "update" | "delete"; None matches every operation
     confidence_threshold: float | None = Field(default=None, ge=0.0, le=1.0)
     requires_source: bool = False
     min_evidence_count: int = Field(default=0, ge=0)
@@ -69,9 +70,12 @@ class PolicyRule(BaseModel):
         confidence: float | None,
         has_source: bool,
         evidence_count: int,
+        operation: str | None = None,
     ) -> bool:
         """Check if this rule applies to the given operation."""
         if not self.is_active:
+            return False
+        if self.operation is not None and operation is not None and operation != self.operation:
             return False
 
         # Entity type matching
@@ -114,102 +118,12 @@ class AgentWriteRequest(BaseModel):
     requested_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
-class ApprovalState(str, Enum):
-    """State of an approval request."""
-
-    pending = "pending"
-    approved = "approved"
-    rejected = "rejected"
-    auto_approved = "auto_approved"  # Policy allowed without review
-    auto_rejected = "auto_rejected"  # Policy blocked
-
-
-class ApprovalDecision(BaseModel):
-    """Decision on an agent write request."""
-
-    approved: bool
-    approved_by: str | None = None
-    reason: str = ""
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-
-class AgentWriteRecord(BaseModel):
-    """Record of an agent write operation (pending or completed)."""
-
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    request: AgentWriteRequest
-    state: ApprovalState = ApprovalState.pending
-    # Policy evaluation
-    policy_rule_id: str | None = None
-    policy_action: PolicyAction | None = None
-    # Approval
-    approval: ApprovalDecision | None = None
-    # Execution
-    executed_at: datetime | None = None
-    execution_result: dict[str, Any] | None = None
-    error_message: str | None = None
-    # Audit
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-    def approve(self, approved_by: str, reason: str = "") -> None:
-        """Approve this write request."""
-        self.state = ApprovalState.approved
-        self.approval = ApprovalDecision(
-            approved=True,
-            approved_by=approved_by,
-            reason=reason,
-        )
-        self.updated_at = datetime.now(timezone.utc)
-
-    def reject(self, rejected_by: str, reason: str = "") -> None:
-        """Reject this write request."""
-        self.state = ApprovalState.rejected
-        self.approval = ApprovalDecision(
-            approved=False,
-            approved_by=rejected_by,
-            reason=reason,
-        )
-        self.updated_at = datetime.now(timezone.utc)
-
-    def auto_approve(self, policy_rule_id: str) -> None:
-        """Auto-approve based on policy."""
-        self.state = ApprovalState.auto_approved
-        self.policy_rule_id = policy_rule_id
-        self.policy_action = PolicyAction.auto_approve
-        self.updated_at = datetime.now(timezone.utc)
-
-    def auto_reject(self, policy_rule_id: str, reason: str = "") -> None:
-        """Auto-reject based on policy."""
-        self.state = ApprovalState.auto_rejected
-        self.policy_rule_id = policy_rule_id
-        self.policy_action = PolicyAction.deny
-        self.approval = ApprovalDecision(
-            approved=False,
-            approved_by="system",
-            reason=reason,
-        )
-        self.updated_at = datetime.now(timezone.utc)
-
-    def mark_executed(self, result: dict[str, Any] | None = None) -> None:
-        """Mark as executed."""
-        self.executed_at = datetime.now(timezone.utc)
-        self.execution_result = result
-        self.updated_at = datetime.now(timezone.utc)
-
-    def mark_error(self, error: str) -> None:
-        """Mark as failed with error."""
-        self.error_message = error
-        self.updated_at = datetime.now(timezone.utc)
-
-
 class PolicyEngine:
     """Engine for evaluating agent write requests against policies."""
 
     def __init__(self, store: AppDatabase | None = None) -> None:
         self.store = store
         self._rules: list[PolicyRule] = []
-        self._records: dict[str, AgentWriteRecord] = {}
         if store is None:
             self._init_default_rules()
             return
@@ -221,10 +135,6 @@ class PolicyEngine:
         else:
             self._rules = [PolicyRule.model_validate_json(d) for d in store.list_orchestration_rule_definitions()]
         self._rules.sort(key=lambda r: r.priority)
-        # ponytail: every record is held in memory and filtered there; page in SQL when the audit grows large.
-        for payload in store.list_agent_write_audit_payloads():
-            record = AgentWriteRecord.model_validate_json(payload)
-            self._records[record.id] = record
 
     def _save_rule(self, rule: PolicyRule) -> None:
         if self.store is not None:
@@ -234,18 +144,6 @@ class PolicyEngine:
                 definition=rule.model_dump_json(),
                 enabled=rule.is_active,
                 created_at=rule.created_at,
-            )
-
-    def _save_record(self, record: AgentWriteRecord) -> None:
-        if self.store is not None:
-            self.store.save_agent_write_audit(
-                record.id,
-                actor=record.request.agent_id,
-                action=record.request.operation,
-                payload=record.model_dump_json(),
-                decision=record.state.value,
-                rule_id=record.policy_rule_id,
-                created_at=record.created_at,
             )
 
     def _init_default_rules(self) -> None:
@@ -284,6 +182,7 @@ class PolicyEngine:
                 name="Entity Deletion Protection",
                 description="Always require approval for entity deletions",
                 entity_type=EntityTypeScope.entities,
+                operation="delete",
                 action=PolicyAction.require_approval,
                 priority=10,
             )
@@ -354,99 +253,24 @@ class PolicyEngine:
                 confidence=request.confidence,
                 has_source=has_source,
                 evidence_count=evidence_count,
+                operation=request.operation,
             ):
                 return rule.action, rule
 
         # Default: require approval
         return PolicyAction.require_approval, None
 
-    def submit_request(self, request: AgentWriteRequest) -> AgentWriteRecord:
-        """Submit a write request for evaluation."""
-        action, rule = self.evaluate(request)
-
-        record = AgentWriteRecord(request=request)
-
-        if rule:
-            record.policy_rule_id = rule.id
-            record.policy_action = action
-
-        if action == PolicyAction.auto_approve:
-            if rule:
-                record.auto_approve(rule.id)
-        elif action == PolicyAction.deny:
-            if rule:
-                record.auto_reject(rule.id, "Policy denied this operation")
-
-        self._save_record(record)
-        self._records[record.id] = record
-        return record
-
-    def get_record(self, record_id: str) -> AgentWriteRecord | None:
-        """Get a specific write record."""
-        return self._records.get(record_id)
-
-    def get_records(
-        self,
-        agent_id: str | None = None,
-        state: ApprovalState | None = None,
-        entity_type: str | None = None,
-        document_id: str | None = None,
-        artifact_id: str | None = None,
-        limit: int = 100,
-        offset: int = 0,
-    ) -> list[AgentWriteRecord]:
-        """Get write records with filtering."""
-        records = list(self._records.values())
-
-        if agent_id:
-            records = [r for r in records if r.request.agent_id == agent_id]
-        if state:
-            records = [r for r in records if r.state == state]
-        if entity_type:
-            records = [r for r in records if r.request.entity_type == entity_type]
-        if document_id:
-            records = [r for r in records if r.request.document_id == document_id]
-        if artifact_id:
-            records = [r for r in records if r.request.artifact_id == artifact_id]
-
-        # Sort by created_at descending
-        records.sort(key=lambda r: r.created_at, reverse=True)
-
-        return records[offset : offset + limit]
-
-    def approve_request(
-        self,
-        record_id: str,
-        approved_by: str,
-        reason: str = "",
-    ) -> AgentWriteRecord | None:
-        """Approve a pending write request."""
-        record = self._records.get(record_id)
-        if record is None:
-            return None
-        if record.state != ApprovalState.pending:
-            return None
-
-        record.approve(approved_by, reason)
-        self._save_record(record)
-        return record
-
-    def reject_request(
-        self,
-        record_id: str,
-        rejected_by: str,
-        reason: str = "",
-    ) -> AgentWriteRecord | None:
-        """Reject a pending write request."""
-        record = self._records.get(record_id)
-        if record is None:
-            return None
-        if record.state != ApprovalState.pending:
-            return None
-
-        record.reject(rejected_by, reason)
-        self._save_record(record)
-        return record
+    def decide_action(self, action_name: str, domains: list[str]) -> tuple[PolicyAction, PolicyRule | None]:
+        """What the rules say about a registry action a model asked for. A write carries no confidence or sources, so
+        only a rule that names none can match; with no matching rule the write is allowed."""
+        verb = action_name.rsplit(".", 1)[-1]
+        operation = "delete" if verb in ("delete", "remove", "purge") else "create" if verb in ("create", "add") else "update"
+        scopes = {"claim": "claims", "entity": "entities", "interpretation": "interpretations"}
+        entity_type = next((scopes[d] for d in domains if d in scopes), "other")
+        action, rule = self.evaluate(
+            AgentWriteRequest(agent_id="model", agent_name="model", operation=operation, entity_type=entity_type)
+        )
+        return (PolicyAction.auto_approve, None) if rule is None else (action, rule)
 
 
 # Global policy engine instance

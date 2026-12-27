@@ -131,8 +131,6 @@
   "POST /api/actions/import": "no undo registration in current tree",
   "POST /api/actions/{action_id}/use": "no undo registration in current tree",
   "POST /api/agent-memory": "#2152 agent memory - undo wiring deferred with UI",
-  "POST /api/agents/write": "no undo registration in current tree",
-  "POST /api/agents/write/approve": "no undo registration in current tree",
   "POST /api/annotations": "no undo registration in current tree",
   "POST /api/annotations/crop": "no user action to undo; this POST returns an ephemeral crop preview without persisting data",
   "POST /api/annotations/{annotation_id}/promote-to-claim": "no undo registration in current tree",

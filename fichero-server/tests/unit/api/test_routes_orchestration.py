@@ -12,7 +12,6 @@ from fichero_server.llm.orchestration_policy import (
     PolicyRule,
     EntityTypeScope,
     PolicyAction,
-    ApprovalState,
 )
 
 
@@ -85,53 +84,3 @@ class TestCreatePolicyRule:
                 "action": "require_approval",
             })
         assert r.status_code == 201
-
-
-# ---------------------------------------------------------------------------
-# GET /api/agents/write/audit
-# ---------------------------------------------------------------------------
-
-
-class TestAgentWriteAudit:
-    def test_returns_empty_audit(self, client):
-        engine = _make_engine()
-        with patch("fichero_server.api.routes.workflow.orchestration.get_policy_engine", return_value=engine):
-            r = client.get("/api/agents/write/audit")
-        assert r.status_code == 200
-        data = r.json()
-        assert "records" in data
-        assert "total" in data
-        assert data["pending_count"] == 0
-
-    def test_filters_by_document_id(self, client):
-        record = MagicMock()
-        record.id = "rec-1"
-        record.request.id = "req-1"
-        record.request.agent_id = "agent-1"
-        record.request.agent_name = "Agent One"
-        record.request.operation = "create"
-        record.request.entity_type = "document"
-        record.request.entity_id = "ent-1"
-        record.request.document_id = "doc-1"
-        record.request.artifact_id = None
-        record.request.confidence = None
-        record.request.justification = ""
-        record.request.sources = []
-        record.request.evidence = []
-        record.state = ApprovalState.pending
-        record.policy_action = None
-        record.policy_rule_id = None
-        record.approval = None
-        record.created_at.isoformat.return_value = "2026-05-25T16:00:00+00:00"
-        record.updated_at.isoformat.return_value = "2026-05-25T16:00:00+00:00"
-        record.executed_at = None
-        record.error_message = None
-
-        engine = _make_engine([record])
-        engine._records = {"rec-1": record}
-        engine.get_records.return_value = [record]
-        with patch("fichero_server.api.routes.workflow.orchestration.get_policy_engine", return_value=engine):
-            r = client.get("/api/agents/write/audit", params={"document_id": "doc-1"})
-        assert r.status_code == 200
-        assert engine.get_records.call_args.kwargs["document_id"] == "doc-1"
-        assert r.json()["total"] == 1
