@@ -7133,12 +7133,13 @@ def fichero_recipes_list_bakeoffs(
 
 def fichero_recipes_start_bakeoff(
     *,
+    exact: Annotated[Optional[bool], Field(description='an A/B: only the two readers in `named` run, no reader is added and none is asked at other granularities (#8278) Default: false.')] = None,
     named: Annotated[Optional[list[Any]], Field(description='card ids of readers the person named: each is asked a line, a region and a page at a time (#5722), whatever its score; the two best also are.')] = None,
     page_ids: Annotated[Optional[list[Any]], Field(description='the sample pages; none: every page with a pass a person made.')] = None,
     step: Annotated[Optional[str], Field(description='which step\'s models to compare: the readers (each scored by CER and WER against the checked text), or the line finders (each scored by how many checked lines it finds) (#5660 item 7) One of: read-a-line, find-lines. Default: "read-a-line".')] = None,
 ) -> Any:
     "Start Bakeoff\n\nCompare the readers on the project's corrected sample pages: at most two of each kind from what the finder\nfound (Kraken, Apple Vision, an MLX vision model from this Mac or Hugging Face, a cloud reader at the person's\nremote endpoints where pages may leave; ruled 2026-10-11, no fixed ranking: the measured best wins; a kind that\ncannot read here is listed with why; `GET` says who and the cost first), and Tesseract for print when it has the\nlanguage,\neach scored by CER and WER by the evaluation job (`evaluation.run`, audited) on the same pages. With\n`step: find-lines`, the line finders instead, each scored by how many checked lines it finds (a\n`compare-line-finders` job). Refused (422) in words, with nothing run, below 100 corrected lines on two pages\n(saying how many more), for a project not set up, or when no candidate can be scored on this Mac.\n\nRoute: POST /api/recipes/project/bakeoffs (toolset `recipes`; changes data, as the agent account when one exists)."
-    return _rt.call("POST", "/api/recipes/project/bakeoffs", json=_rt.body({"named": named, "page_ids": page_ids, "step": step}))
+    return _rt.call("POST", "/api/recipes/project/bakeoffs", json=_rt.body({"exact": exact, "named": named, "page_ids": page_ids, "step": step}))
 
 
 def fichero_recipes_bakeoff_result(

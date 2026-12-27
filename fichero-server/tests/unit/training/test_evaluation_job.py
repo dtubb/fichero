@@ -56,15 +56,22 @@ class Readers:
         return [ln["text"][:-1] for ln in lines]
 
 
-def _checked(db, tmp_path, doc: Document, *, by_a_person: bool) -> SegmentPass:
+def _checked(db, tmp_path, doc: Document, *, by_a_person: bool, fold: bool = False) -> SegmentPass:
     """A second pass on the page, checked: Fable's (a model) or a person's. (The same lines in a file of its
     own: one file is imported onto a page once.)"""
     from fichero_server.actions.registry import registry
 
     checked_file = tmp_path / "checked.page.xml"
-    checked_file.write_bytes(PAGE.read_bytes() + b"\n<!-- checked -->\n")
+    body = PAGE.read_bytes()
+    if fold:  # a convention that writes no capitals and no punctuation
+        import re
+
+        body = re.sub(rb"<Unicode>([^<]*)", lambda m: b"<Unicode>" + re.sub(rb"[^a-z \n]", b"", m[1].lower()), body)
+    checked_file.write_bytes(body + b"\n<!-- checked -->\n")
     before = {p.id for p in db.query(SegmentPass, document_id=doc.id)}
-    registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(checked_file)}, BOOT)
+    # A model's page is imported as a machine's reading: since #8394 an import takes the file's word for it otherwise.
+    params = {"document_id": doc.id, "path": str(checked_file), **({} if by_a_person else {"ground_truth": False})}
+    registry.invoke(db, "format.import", params, BOOT)
     (made,) = [p for p in db.query(SegmentPass, document_id=doc.id) if p.id not in before]
     made.model = CHECKED
     if by_a_person:
@@ -258,3 +265,53 @@ def test_a_readers_confidences_are_fitted_on_the_fit_half_and_kept_on_its_evalua
     assert row["fit_pages"] == halves.count("fit") and row["report_pages"] == halves.count("report")
     assert row["fitted_at"] == entry["measured_at"] and row["fit_lines"] + row["report_lines"] > 0
     assert all("calibration_pairs" not in p for p in entry["per_page"])
+
+
+def test_ranking_follows_how_the_checked_text_is_written(client, db, tmp_path, project, readers):
+    """readers.bakeoff.policy-follows-the-convention: checked text with capitals and punctuation ranks under the
+    default policy; every policy's figure stays on the row either way."""
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in project["held"]])
+    readers.trained_path = kraken_runtime.recognition_model_path(trained)
+
+    _, status = _run(client, db, candidates=[{"model": trained}])
+
+    assert status["result"]["ranked_by"] == transcription_accuracy.DEFAULT_POLICY_NAME
+    assert set(status["result"]["models"][0]["scores"]) == set(transcription_accuracy.POLICIES)
+
+
+def test_checked_text_without_case_or_punctuation_ranks_without_them(client, db, tmp_path, readers):
+    """readers.bakeoff.policy-follows-the-convention: a project whose checked lines are all lower case and
+    unpointed is ranked by `lenient`, and the winner is named under that policy."""
+    folder = Document(name="SM_NPQ_C02", doc_type=DocType.folder)
+    db.save(folder)
+    held = [_page(db, tmp_path, f"SM_NPQ_C02_00{i}", folder) for i in (2, 3)]
+    for d in held:
+        _checked(db, tmp_path, d, by_a_person=True, fold=True)
+    project = {"folder": folder, "held": held}
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in held])
+    readers.trained_path = kraken_runtime.recognition_model_path(trained)
+
+    _, status = _run(client, db, candidates=[{"model": trained}])
+
+    result = status["result"]
+    assert result["ranked_by"] == "lenient"
+    assert result["best"] == trained
+    assert "lenient" in status["reason"]
+
+
+def test_the_row_names_the_batch_and_where_the_line_shapes_came_from(client, db, tmp_path, project, readers,
+                                                                     monkeypatch):
+    """readers.bakeoff.batch-does-not-change-the-answer, readers.bakeoff.imported-line-shapes-are-said: a Kraken
+    row says the batch the reader was run at and that the checked lines' shapes were imported."""
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in project["held"]])
+    readers.trained_path = kraken_runtime.recognition_model_path(trained)
+    monkeypatch.setattr(kraken_runtime, "reader_batch_size", lambda: 8)
+
+    _, status = _run(client, db, candidates=[{"model": trained}])
+
+    for row in status["result"]["models"]:
+        assert row["batch_size"] == 8
+        assert row["line_shapes"] == {"imported": 2}

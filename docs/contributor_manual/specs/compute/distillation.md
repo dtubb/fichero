@@ -519,7 +519,7 @@ Fichero is this one job: the bake-off at setup, a model scored when it lands
   remote provider is refused in words), the vision reading tested against a faked model, and the
   model node's Test action (#5439).* an evaluation job reads a project's held-out pages with each
   candidate model and scores them. It is one job, with a row per model and per page, on the lanes
-  (`activity.jobs-are-a-tree`).
+  (`activity.jobs-are-a-tree`). Built: The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
 - `distill.eval.candidates-out-of-the-box` — **[PARTIAL]** (#5441, #5442) *Built: the candidates named,
   plus the registry's out-of-the-box readers of the same kind that are on this Mac: a trained Kraken
   reader's base, the Kraken catalogue, the vision bases' MLX builds (`training/vision_bases.py`); one

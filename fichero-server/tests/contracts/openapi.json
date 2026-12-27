@@ -69676,6 +69676,12 @@
             "type": "array",
             "title": "Named",
             "description": "card ids of readers the person named: each is asked a line, a region and a page at a time (#5722), whatever its score; the two best also are"
+          },
+          "exact": {
+            "type": "boolean",
+            "title": "Exact",
+            "description": "an A/B: only the two readers in `named` run, no reader is added and none is asked at other granularities (#8278)",
+            "default": false
           }
         },
         "additionalProperties": false,

@@ -210,7 +210,7 @@ PER_KIND = 2
 
 
 def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int = 0,
-               named: list[str] | None = None) -> list[dict[str, Any]]:
+               named: list[str] | None = None, exact: bool = False) -> list[dict[str, Any]]:
     """The readers that take part (ruled 2026-10-11: no fixed ranking decides; the bake-off does): from everything the
     finder found (the shipped cards, the models here, Kraken's repository, Hugging Face, and the remote endpoints the
     person has set up), every Kraken reader that runs here and at most `PER_KIND` of each other kind (`FAMILIES`:
@@ -231,6 +231,8 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
     pool = list({c.id: c for c in [*cards, *cloud_readers()]}.values())
     out, placed = [], set()
     wanted = set(named or [])
+    if exact:  # an A/B: the named readers and no others
+        pool = [c for c in pool if c.id in wanted]
     for family in FAMILIES:
         # Those that can be scored here first (downloaded, allowed to leave), so the places go to readers that will
         # be measured; then an open licence; then the rules' order, which only chooses who takes part.
@@ -249,7 +251,7 @@ def candidates(a: Answers, cards: list[Card], *, volume: int, sample_pages: int 
                                   sample_pages=sample_pages, a=a))
             placed.add(card.id)
     print_like = [m for m in a.materials if m in TESSERACT_MATERIALS]
-    if print_like:
+    if print_like and not exact:
         for card in cards:
             if ("tesseract" in card.pin and STEP in card.jobs and card.id not in placed
                     and _tesseract_has_the_language(card, a)
@@ -438,19 +440,26 @@ def readiness(pages: list[dict[str, Any]], unmarked_pages: int = 0, *, min_lines
 
 
 def start(db: Any, library: Path, a: Answers, cards: list[Card], *, page_ids: list[str] | None, volume: int,
-          run_evaluation: Callable[[dict[str, Any]], str], now: str, named: list[str] | None = None) -> dict[str, Any]:
+          run_evaluation: Callable[[dict[str, Any]], str], now: str, named: list[str] | None = None,
+          exact: bool = False) -> dict[str, Any]:
     """Check the ground truth, pick the candidates, start the one evaluation job and keep the record.
 
     `run_evaluation` takes an `EvaluationRunRequest` as a dict and returns the job id (the audited
     `evaluation.run` action). Refused in words, with nothing run, below the threshold or when no
     candidate can be scored here. `named`: card ids the person named, asked at every granularity whatever
-    their score."""
+    their score. `exact`: an A/B of exactly the two named readers, with no other reader added and no
+    granularity trial (#8278)."""
+    if exact and len(set(named or [])) != 2:
+        raise BakeoffRefused("An exact comparison needs exactly two readers named.")
     pages, left_out = ground_truth(db, page_ids)
     ready = readiness(pages, unmarked_import_pages(db))
     if not ready["ready"]:
         raise BakeoffRefused(ready["sentence"])
-    chosen = candidates(a, cards, volume=volume, sample_pages=len(pages), named=named)
+    chosen = candidates(a, cards, volume=volume, sample_pages=len(pages), named=named, exact=exact)
     scored = [c for c in chosen if c["not_scored"] is None]
+    if exact and len(scored) != 2:
+        why = " ".join(f"{c['name'] or 'A reader'}: {c['not_scored']}." for c in chosen if c["not_scored"])
+        raise BakeoffRefused(f"An exact comparison needs both readers to be scored here, and two to be named. {why}")
     if not scored:
         # Each reader by its card's name, never its id (section 7b).
         why = " ".join(f"{c['name'] or 'A reader'}: {c['not_scored']}." for c in chosen)
@@ -460,7 +469,8 @@ def start(db: Any, library: Path, a: Answers, cards: list[Card], *, page_ids: li
         "language": sorted(a.languages)[0] if a.languages else None, "remote_allowed": bool(a.cloud_allowed),
         "candidates": [{"model": c["model"], "reader": c["reader"], "provider": c["provider"],
                         "lines_per_request": c.get("lines_per_request")} for c in scored],
-        "granularities_for_best": TRIAL_BEST, "named": [c["model"] for c in scored if c["card"] in (named or [])],
+        "granularities_for_best": 0 if exact else TRIAL_BEST,
+        "named": [] if exact else [c["model"] for c in scored if c["card"] in (named or [])],
     })
     record = {"id": job_id, "job_id": job_id, "step": STEP, "started_at": now, "material": a.material,
               "volume": volume, "pages": pages, "left_out": left_out,

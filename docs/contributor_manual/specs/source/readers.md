@@ -368,7 +368,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   two, and the reader that would have won (LECTAUREP at 2.0% on the register) may not be one of them.
   Built: every Kraken reader that runs here and fits the project's script and material takes part; the cap of two
   stays for Apple Vision, MLX and cloud readers (`tests/unit/recipes/test_bakeoff_contenders_5660.py`).
-- `readers.bakeoff.the-whole-page-is-measured` — **[GAP]** (#5441, #6080 → #6822) beside the error on given lines, the
+- `readers.bakeoff.the-whole-page-is-measured` — **[OK]** (#5441, #6080 → #6822) beside the error on given lines, the
   bake-off measures the page as a run would make it (the project's line finder, the reader, the reading order)
   against the page's checked text, and shows three figures: on given lines, the page text, and the page with its
   lines matched (so a bad order is told from bad reading). `training.eval.lines-found` scores the finder alone; this
@@ -376,19 +376,28 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   Built: each read page also gets `page_cer` (the lines Kraken's finder finds, read, in `layout_order.reading_order`
   order) and `matched_cer` (each checked line matched to the found line over it); a page whose lines could not be found
   keeps `whole_page_why` instead (`tests/unit/recipes/test_bakeoff_readers.py`).
-- `readers.bakeoff.policy-follows-the-convention` — **[GAP]** (#5441 → #6825) the ranking uses the policy that matches
+- `readers.bakeoff.policy-follows-the-convention` — **[OK]** (#5441 → #6825) the ranking uses the policy that matches
   how the project's checked text is written, and the row shows every policy. A reader trained to a convention is not
   ranked down for it: the same reading scores 25% under the default policy and 7% without case and punctuation
   (PP-OCRv6 on the hand-filled register). Today the rank is always `layout-insensitive` (`evaluation.evaluate`,
   `ranked_by`); the per-policy figures are kept (`training.eval.policies-named`).
-- `readers.bakeoff.batch-does-not-change-the-answer` — **[GAP]** (#6752 → #6825) a reader's text for a line is the same
+  Built: `evaluation.ranking_policy` ranks by `lenient` when the checked text holds letters and no capital and no
+  punctuation mark, else by `layout-insensitive`; `ranked_by` and the trained-reader gate use it
+  (`fichero-server/tests/unit/training/test_evaluation_job.py::test_checked_text_without_case_or_punctuation_ranks_without_them`).
+- `readers.bakeoff.batch-does-not-change-the-answer` — **[OK]** (#6752 → #6825) a reader's text for a line is the same
   at any batch size, or the bake-off and the run use the same one and say which. Measured through the engine: PP-OCRv6
   on one page, 63.7% at batch 1 and 67.2% at batch 8 (padding to the widest line changes the reading). The engine's
   default is one in both places; a person's batch setting changes a run and not the stored measurement.
-- `readers.bakeoff.imported-line-shapes-are-said` — **[GAP]** (#5441 → #6825) when the checked lines' shapes were
+  Built: a Kraken row names the batch it was read at (`batch_size`, from `kraken_runtime.reader_batch_size`); the
+  bake-off reads at the run's setting, so the row says which
+  (`fichero-server/tests/unit/training/test_evaluation_job.py::test_the_row_names_the_batch_and_where_the_line_shapes_came_from`).
+- `readers.bakeoff.imported-line-shapes-are-said` — **[OK]** (#5441 → #6825) when the checked lines' shapes were
   imported (drawn by another tool) the row says so, because the reading and the memory follow the shape: on the
   notarial page the imported shapes read at 64% and peaked at 2.1 to 10.7 GB; Kraken's own lines on the same page read
   at 41% in 2.2 GB.
+  Built: a row carries `line_shapes`, the count of its pages by `imported` (the checked pass came from a file) or
+  `drawn here`
+  (`fichero-server/tests/unit/training/test_evaluation_job.py::test_the_row_names_the_batch_and_where_the_line_shapes_came_from`).
 
 ### The whole page
 
