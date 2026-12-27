@@ -8,9 +8,11 @@ from fastapi import HTTPException
 import fichero_server.api.routes.document.sign_marks  # noqa: F401
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.models.identifications import Mark
-from tests.unit.api.test_declared_signs import mufi_page  # noqa: F401  (a fixture)
+from tests.unit.api import test_declared_signs
 
 pytestmark = pytest.mark.source_model
+
+mufi_page = test_declared_signs.mufi_page  # the page fixture, shared
 
 CTX = ActionContext(actor="epigrapher", library_path=None, is_bootstrap=True)
 
