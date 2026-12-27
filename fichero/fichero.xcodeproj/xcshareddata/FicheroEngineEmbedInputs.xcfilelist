@@ -230,7 +230,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/bibliography/importers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/bookmarks.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/page_offset.py
-$(SRCROOT)/../fichero-server/src/fichero_server/canvas_picture.py
 $(SRCROOT)/../fichero-server/src/fichero_server/catalogue_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/cards.py
@@ -517,6 +516,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/mcp/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/mcp/manager.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/blank_page.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/canvas_picture.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/current_image.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/binarise.py
@@ -562,6 +562,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/media/rendition_order.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/segment_checks.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/segment_pictures.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/show_through_only.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/spatial_arrange.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/square_page.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/transcript_alignment.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/transcript_alignment_service.py
@@ -881,7 +882,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/security/tailscale_serve.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/url_security.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/xml_security.py
 $(SRCROOT)/../fichero-server/src/fichero_server/sharing_host_file.py
-$(SRCROOT)/../fichero-server/src/fichero_server/spatial_arrange.py
 $(SRCROOT)/../fichero-server/src/fichero_server/split_carry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/startup_warnings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/sync_folder.py
