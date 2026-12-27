@@ -210,13 +210,15 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   accessor, and an operation no view reaches says so. *Built:* `scripts/check_endpoint_coverage_matrix.py` holds the
   operations no Swift code names to a ledger (`scripts/check_endpoint_coverage_matrix_known_gaps.json`) in which every
   entry has a class (`app-todo`, `not-for-app`, `merge`, `remove`) and the fields that class needs
-  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 110 `app-todo` entries have no
-  store accessor yet, so no view reaches them, and the 56 `merge` and 73 `remove` routes are still served; all are
-  open under #8141. Entries per ledger area, as `app-todo`/`merge`/`remove` (2026-12-19): activity 2/18/0, explore
+  (`TestEveryLedgerEntryHasAClassAndItsFields`); the guard exits 0. *Not built:* the 109 `app-todo` entries have no
+  store accessor yet, so no view reaches them, and the 57 `merge` and 73 `remove` routes are still served; all are
+  open under #8141. Entries per ledger area, as `app-todo`/`merge`/`remove` (2026-12-27): activity 1/19/0, explore
   18/0/0, export 6/5/0, integrations 0/0/4, interpretation 16/0/0, knowledge 5/7/0, library 4/0/16, models 10/12/6,
   readings 14/1/1, recipes 6/2/8, search 0/2/4, segments 3/3/0, sharing 13/0/1, sources 11/6/8, system 2/0/25
   (`scripts/check_endpoint_coverage_matrix.py --todo --area <area>` lists one area). Every `app-todo` entry names a
-  surface that is only drafted in its own spec.
+  surface that is only drafted in its own spec. *Built (#8141, first slice):* `PUT /api/activity/jobs/paused` is a second
+  route to the pause `ActivityStore.setBackgroundMode` already gives, so the ledger classes it `merge` into
+  `PUT /api/activity/jobs/mode`; no second accessor.
 
 ### Knowledge-graph panes (tier 6 work in this milestone)
 

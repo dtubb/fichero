@@ -59,13 +59,12 @@
     "surface_home": "drafted"
   },
   "PUT /api/activity/jobs/paused": {
-    "class": "app-todo",
+    "class": "merge",
     "area": "activity",
-    "why": "Pause Background Work has no Mac control; action background.pause exists",
+    "why": "a second route to the pause that PUT /api/activity/jobs/mode already gives through ActivityStore.setBackgroundMode",
     "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
-    "surface": "Activity window toolbar; Fichero menu",
-    "action": "background.pause",
-    "surface_home": "drafted"
+    "target": "PUT /api/activity/jobs/mode",
+    "issue": 8141
   },
   "POST /api/documents/{document_id}/readings/compare": {
     "class": "merge",
