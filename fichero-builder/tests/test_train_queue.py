@@ -292,6 +292,25 @@ def test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait(world):
     assert set(states().values()) == {"landed"}
 
 
+def test_a_train_with_room_for_one_takes_the_earlier_milestone_though_the_later_one_queued_first(world):
+    """#8701 (owner 2026-12-27): ready steps from milestones 1 and 9 with room for one: GitHub Order (milestone first, then the
+    step's N.M) decides, so milestone 1's step boards even though milestone 9's step was queued first."""
+    tmp, _clock = world
+    specs = tmp / "docs" / "contributor_manual" / "specs"
+    specs.mkdir(parents=True)
+    (specs / "milestones.txt").write_text("m1\nm9\n")
+    (tmp / "harness.toml").write_text((tmp / "harness.toml").read_text() + "[train]\nmax_steps = 1\n")
+    t = Trained(*world, ["9", "1"], cfg=train.Cfg(max_steps=1))
+    lanes = queue.load()
+    for x in lanes:
+        x["milestone"] = "m9" if x["id"] == "l9" else "m1"
+    queue.save(lanes)
+    t.fake.procs.root = str(tmp)
+    t.go(2)
+    assert t.trains[0] == ["l1/1"], f"milestone 1 boards first: {t.trains}"
+    assert t.trains[1] == ["l9/9"]
+
+
 def test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_steps():
     cfg = train.Cfg(max_steps=6)
     assert [train.next_size(6, r, cfg) for r in ("red", "unresolved", "timeout", "error")] == [3, 3, 3, 3]
