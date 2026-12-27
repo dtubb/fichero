@@ -23,7 +23,7 @@ A person drops a folder of scans on a project and gets, at once, a folder in the
 file becomes a page exactly once. The original is copied, moved or linked, as the person chose. Text that the
 file already carries is taken; a thumbnail follows in the background without slowing the machine. Any other job
 the engine starts by itself is a step of the chosen recipe or is listed, with its verdict, in the audit table below
-(the embedding waits for the owner's ruling on search embedding). Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
+(the search embedding stays automatic at import: Decisions, 2026-12-27). Nothing fails silently: a file that cannot be read says why, on the page and in Activity. A quit in
 the middle loses nothing and is offered again at the next open. A linked original that has moved is found
 again, or the page says in words that it is missing.
 
@@ -159,7 +159,7 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   recording's text and transcript artifact (`fichero-server/tests/unit/loaders/test_transcript_loader.py`); a
   folder import makes no document of the file a recording took, and a `.json` of the recording's name that holds
   timecoded segments with their speakers attaches the same way (same test file).
-  *Not built:* the Inspector's click-to-seek. Test (to write): a click on a transcript segment seeks the player to its start (Step 8.16).
+  *Not built:* the Inspector's click-to-seek (no player seek exists in the app). Test (to write): a click on a transcript segment seeks the player to its start (Step 8.16).
 - `importer.spreadsheet-import-reachable-from-app` — **[PARTIAL]** (#4210) a spreadsheet of records imports from
   Data ▸ Import…. *Built:* the engine's reader and its action `import.xlsx`
   (`fichero-server/tests/unit/loaders/test_xlsx_reader.py`); File ▸ Import… on a spreadsheet reads it first and
@@ -217,11 +217,9 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   provider as `pdfium`, and saved rows that say `pymupdf` still read. Why: the name PyMuPDF must not outlive the
   library. Test (to write): a new text layer records `pdfium`, and a saved `pymupdf` row opens unchanged
   (`fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`, Step 9.2).
-- `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[GAP]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
-  the pdfium the bundle ships and never looks for one on the machine. Still wanted: in the shipped app a
-  missing library is a PDF with no text and no reason. Test (to write): Kreuzberg's PDF call resolves
-  its library inside the bundle path it is given and fails in words when it is absent
-  (`fichero-server/tests/unit/importers/test_kreuzberg_cache.py`, Step 8.3).
+- `importer.pdf.text-layer-provider-label-in-app` — **[GAP]** (#4609) the app labels a text layer whose provider is `pdfium` "PDF text layer", as it does `pymupdf`, never as a raw key. Why: the provider rename (`importer.pdf.text-layer-provider-is-named-pdfium`) would otherwise show a raw key in the scope menu. Test (to write): both keys give the same label (`WorkflowBarProviderLabelTests.swift` (new, in `fichero/Tests/Unit/general/Views/Shell/`), Step 9.8).
+- `importer.kreuzberg-pdf-uses-bundled-pdfium` — **[PARTIAL]** (#5650) Kreuzberg's PDF work in the sandboxed app loads
+  the pdfium the bundle ships and never looks for one on the machine. *Built:* the engine hardlinks the pdfium the bundle ships (`prepare_pdfium` in `fichero-server/src/fichero_server/loaders/kreuzberg_cache.py`), and in the sandboxed app deliberately skips Kreuzberg for PDFs (a copy is quarantined and a symlink got the engine killed; so #5650's "bundle and symlink" is a rejected shape), reading them with pypdfium2 (held by the two quarantine test files in `tests/unit/loaders`). *Not built:* a PDF whose text could not be read in that app says why: today it can be a PDF with no text and no reason. Test (to write): such a PDF carries a `no_text_reason` in words (`test_pdf_no_text_reason_in_sandbox.py` (new, in `fichero-server/tests/unit/loaders/`), Step 8.3).
 - `importer.pdf-import-from-link-and-drop` — **[PARTIAL]** (#2386) a PDF imports by link and by drop, each page a
   page. *Built:* PDFs import through the same file and folder paths as every other file; a dropped PDF is a `pdf`
   document holding the text of every page, as a copy and as a link
@@ -243,9 +241,8 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   probe). *Not built:* the reveal of the row is untested (Test (to write): an accepted import scrolls its row into view,
   Step 9.4), and a corpus import answers no folder id (`importer.corpus-import-answers-its-folder`).
 - `importer.corpus-import-answers-its-folder` — **[GAP]** (#4182) a folder import that holds a manifest answers
-  the id of the folder the person dropped, so the client can mark and reveal its row. Decided: the dropped folder's
-  own id, whatever top folders the manifest makes (Decisions). Test (to write): a manifest drop's start answer names
-  the drop's folder (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`, Step 8.9).
+  the id of the folder the person dropped, so the client can mark and reveal its row. Decided: the corpus root folder, made before the start answer and reused on a re-drop (Decisions). Test (to write): a manifest drop's start answer names
+  the corpus root folder, and a re-drop answers the same one (`fichero-server/tests/unit/importers/test_manifest_folder_drop.py`, Step 8.9).
 - `import.dock-drop-folder-reliable` — **[PARTIAL]** (#4182) a folder dropped on the Dock icon imports like one
   dropped on the window and the sidebar updates live. *Built:* the app takes the URL and imports it through the same batches as a window drop
   (`DroppedURLs.appOpenImportBatches`; `ExternalFileDropLoaderBehaviorTests`). *Not built:* the row's live
@@ -303,11 +300,11 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   |---|---|---|---|
   | `thumbnail` | at import | `importers/derivatives.py` `queue_derivatives` | import-itself |
   | `segment-lines` | at import: removed (#4822) | `importers/derivatives.py` | recipe-step (find-regions) |
-  | `embed` | at import | `importers/derivatives.py` `queue_derivatives` | owner to decide (search embedding) |
-  | `nlp-draft` (names) | at import, only when the ingestion setting is on (default off) | `importers/derivatives.py`, `importers/nlp_draft.py` | recipe-step (`find-names-tag-words`): `recipes.auto-names-draft-is-a-step` |
-  | `embed` after a correction | a person's edit, after a quiet period | `actions/page_text_cache.py` `queue_reembed` | owner to decide (search embedding) |
+  | `embed` | at import | `importers/derivatives.py` `queue_derivatives` | import-itself (search embedding stays automatic; Decisions 2026-12-27) |
+  | `nlp-draft` (names) | at import, only when the ingestion setting is on (default off); removed by Step 8.4 | `importers/derivatives.py`, `importers/nlp_draft.py` | recipe-step (`find-names-tag-words`): `recipes.auto-names-draft-is-a-step` |
+  | `embed` after a correction | a person's edit, after a quiet period | `actions/page_text_cache.py` `queue_reembed` | import-itself (search embedding stays automatic; Decisions 2026-12-27) |
   | `read-names-again` | a person's correction, same setting as `nlp-draft` | `actions/page_text_cache.py` | recipe-step, with `nlp-draft` |
-  | `embed-knowledge` backfill | a claims or entity search finds vectors missing | `api/routes/kg/claim_search.py`, `db/embeddings.py` | owner to decide (search embedding) |
+  | `embed-knowledge` backfill | a claims or entity search finds vectors missing | `api/routes/kg/claim_search.py`, `db/embeddings.py` | import-itself (search embedding stays automatic; Decisions 2026-12-27) |
   | tie of a reading to lines | a page reading is saved, or lines arrive | `checking/tie_text.py` | recipe-step: `recipes.auto-tie-text-is-a-step` |
   | knowledge-graph retrain | every tenth review label | `api/routes/kg/review.py` | recipe-step: `recipes.auto-retrain-is-a-step` |
   | reader search | Set Up's save | `recipes/discovery.py` | owner to decide: `recipes.auto-set-up-search-is-a-step` |
@@ -316,15 +313,15 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   | synced-folder reads, kept export, downloads, training, schedules, file watchers | a person set them up or pressed the button | `sync_folder.py`, `kept_export.py`, `llm/local_models.py`, `training/`, `workflows/scheduler.py` | person-asked |
 
   *Not changed in code:* the names draft is off by default and its queueing is entangled with the run's "stages the run takes"
-  (`recipes/runner.py`), so removing it needs the owner's ruling on `importer.nlp-auto-at-import`; embeddings wait for the
-  owner's ruling on search embedding. Test (to write): a guard fails when the engine queues a job kind that this table does not list (Step 8.15).
+  (`recipes/runner.py`), so removing it is Steps 8.4 and 9.7; the embeddings are decided (Decisions, 2026-12-27). Test (to write): a guard fails when the engine queues a job kind that this table does not list (Step 8.15).
 - `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) import makes no draft entities: names are drafted only by the
   recipe's names step (`find-names-tag-words`; owner ruling 2026-12-26, #4830 closed: the automatic path is a bad idea
   and is removed, not turned on). *Built:* the draft pass and its rules, below; the pass is off by default
   (`_DEFAULT_ENABLED` is false in `fichero-server/src/fichero_server/importers/nlp_draft.py`). *Not built:* the
   switch and the automatic queueing at import are still in the code. Test (to write): an imported page queues no
-  `nlp-draft` job whatever the setting, and the recipe's names step still runs the pass (Step 8.4). The purge in the
+  `nlp-draft` job and a correction no `read-names-again`, whatever the setting, and the recipe's names step still runs the pass (Step 8.4); then the setting and its key are deleted (`importer.nlp-auto-setting-removed`, Step 9.7). One owner for this change: `recipes.auto-names-draft-is-a-step` in `source/recipe-designer.md` points here. The purge in the
   app is not built and is no longer a precondition (Decisions, 2026-12-27).
+- `importer.nlp-auto-setting-removed` — **[GAP]** (#4830) the ingestion setting for the automatic names pass, and the code that reads it, do not exist. Why: owner ruling 2026-12-26: the automatic path is removed, not turned on. Test (to write): no module imports `auto_nlp_enabled` and the run's "what runs by itself" lists no setting for it (`test_auto_nlp_setting_removed.py` (new, in `fichero-server/tests/unit/api/`), Step 9.7).
 - `importer.nlp-rows-marked-unreviewed` — **[OK]** every draft row is marked as a draft and unreviewed
   (`fichero-server/tests/unit/api/test_nlp_draft_import.py`).
 - `importer.nlp-never-overwrites-curated-rows` — **[OK]** the draft pass never changes a row a person made or
@@ -341,7 +338,7 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   (`fichero-server/tests/unit/api/test_nlp_draft_purge_action.py`).
 - `importer.bilingual-content-does-not-duplicate-kg-rows` — **[GAP]** (#1798) a page that holds a text and its
   translation gives one set of entities and claims, each tagged with its language, not two. No library to hand
-  shows the fault, so the step builds a two-language fixture first. Test (to write): a two-language fixture page yields each entity once, tagged with its language (`fichero-server/tests/unit/llm/test_multilingual.py`, Step 8.5). Kept and tagged by the owner's answer
+  shows the fault, so the step builds a two-language fixture first. Test (to write): a two-language fixture page yields each entity once, tagged with its language (`test_bilingual_entities_once.py` (new, in `fichero-server/tests/unit/llm/`), Step 8.5). Kept and tagged by the owner's answer
   (the retired questions list, question 47).
 - `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
@@ -424,11 +421,12 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
 - `importer.originals.bookmark-followed` — **[PARTIAL]** (#6733) before a page says its original is missing, its
   bookmark is tried; a file found after a rename or a move is relinked silently and a fresh bookmark saved, so
   the next move is followed too. *Built:* `follow_bookmark` in
-  `fichero-server/src/fichero_server/importers/relink.py`, tested. *Not built:* nothing calls it (checked 2026-12-27: no caller in the engine or the app). Test (to write): a moved and renamed original is found by its bookmark, twice in a row (Step 9.1).
+  `fichero-server/src/fichero_server/importers/relink.py`, tested. *Not built:* nothing calls it (checked 2026-12-27: no caller in the engine or the app); it also writes directly, not through the audited action, so wiring it means making it a plan entry of `document.relink_originals`. Test (to write): the missing check reports a bookmark hit as a plan entry of `document.relink_originals` and saves nothing itself; a moved and renamed original is found by its bookmark, twice in a row (Step 9.1).
 - `importer.originals.retry-finds-and-relinks` — **[GAP]** (#6733) a thumbnail that says "Original unavailable"
   offers Retry; Retry tries the bookmark, then the last folder used and the project's known roots, relinks what
   it finds and offers to relink the other missing originals of that folder. Still wanted: it is the fix at the
-  place the person meets the fault. Test (to write): Retry finds one original and offers the rest of its folder (Step 10.1).
+  place the person meets the fault. Test (to write): the engine finds one original by a retry and lists the rest of its folder (Step 10.1); the app offers them (Step 11.1).
+- `importer.originals.retry-offers-folder-in-app` — **[GAP]** (#6733) Retry on "Original unavailable" in the app calls the engine's retry, relinks the one it finds and offers to relink the other missing originals of that folder. Why: the person meets the fault there. Test (to write): Retry relinks one original and offers the rest (`OriginalsRetryOffersFolderTests.swift` (new, in `fichero/Tests/Unit/general/Models/`), Step 11.1).
 - `importer.originals.locate-folder-relinks-all` — **[OK]** (#6733) File ▸ Locate Originals takes a folder and
   relinks every missing original under it, by name and size and then by checksum, and reports how many it
   relinked and how many are still missing. *Built:* the plan and the relink
@@ -514,9 +512,8 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
 
 ## Build order
 
-Waves: Step N.x is wave N; no step depends on a later wave. Waves are numbered from 8 because Steps 1.1 to 7.3 of the
-earlier stage plan are built and closed (below). Wave 8 holds sixteen steps in different files, so they run in parallel; a step
-that shares a file with another in its wave says After. Each step lands its own edit to this spec file, so the builder lands them
+Waves: Step N.x is wave N (waves 8 to 11); no step depends on a later wave. Waves are numbered from 8 because Steps 1.1 to 7.3 of the
+earlier stage plan are built and closed (below). Steps of wave 8 that share a file or the API contract are chained with After (8.8, 8.9, 8.10); the rest run in parallel. Each step lands its own edit to this spec file, so the builder lands them
 one after another. Swift steps were written without a Swift test run; the Python tests cited were run on 2026-12-27.
 
 Built and closed under the earlier stage plan (the behaviours are [OK] above; the closed issues keep their old titles):
@@ -531,36 +528,36 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 #### Step 8.1 — the Locate Originals check stays inside its call budget
 - Behaviours: `importer.originals.missing-check-is-bounded`
 - Files: `fichero-server/src/fichero_server/importers/relink.py`, `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`
-- Done when: `test_500_linked_pages_in_5_folders_cost_at_most_one_call_a_page` passes (500 pages in 5 folders: at most 505 filesystem calls; it counts 633 today); the 10-second give-up test still passes
+- Done when: `test_500_linked_pages_in_5_folders_cost_at_most_one_call_a_page` passes (500 pages in 5 folders: at most 505 filesystem calls; it counts 633 today); the 10-second give-up test still passes. Look first at commit 83ee296a9e ("how many were found", #8172), where the extra calls most likely arrived
 - Tests: `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`
 - Size: S
 
 #### Step 8.2 — PyMuPDF leaves the dependency lists
 - Behaviours: `importer.no-agpl-pdf-dependency`
-- Files: `fichero-server/pyproject.toml`, `fichero-server/uv.lock`, `fichero-server/dependency-exceptions.toml`
-- Done when: neither `pyproject.toml` list, the lock nor `dependency-exceptions.toml` names PyMuPDF (new test `test_the_dependency_lists_and_the_lock_name_no_pymupdf`); `test_no_engine_module_imports_pymupdf` and the PDF text and render tests still pass
+- Files: `fichero-server/pyproject.toml`, `fichero-server/uv.lock`, `fichero-server/requirements.txt`, `fichero-server/dependency-exceptions.toml`, `fichero-server/src/fichero_server/api/main.py`, `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`
+- Done when: neither `pyproject.toml` list, the lock, `requirements.txt` (line 105 today) nor `dependency-exceptions.toml` names PyMuPDF, and the About box's notable-distributions list in `api/main.py` no longer lists it (new test `test_the_dependency_lists_and_the_lock_name_no_pymupdf`, which reads all four files); `test_no_engine_module_imports_pymupdf` and the PDF text and render tests still pass; `test_no_test_file_imports_pymupdf` passes in a run of the whole `tests/unit/importers` and `tests/unit/media` directories, not only alone (it failed once in a 66-file run)
 - Tests: `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`
 - Size: M
 
-#### Step 8.3 — Kreuzberg uses the bundled pdfium (#5650)
+#### Step 8.3 — a PDF whose text could not be read in the sandboxed app says why (#5650)
 - Behaviours: `importer.kreuzberg-pdf-uses-bundled-pdfium`
-- Files: `fichero-server/src/fichero_server/importers/ingest.py`, `fichero-server/tests/unit/importers/test_kreuzberg_cache.py`
-- Done when: Kreuzberg's PDF call resolves its library inside the bundle path it is given, and fails in words when it is absent (new test in `test_kreuzberg_cache.py`); `test_clean_embedded_engine_pdfium.py` still passes
-- Tests: `fichero-server/tests/unit/importers/test_kreuzberg_cache.py`, `fichero-server/tests/unit/scripts/test_clean_embedded_engine_pdfium.py`
+- Files: `fichero-server/src/fichero_server/loaders/kreuzberg_cache.py`, `test_pdf_no_text_reason_in_sandbox.py` (new, in `fichero-server/tests/unit/loaders/`)
+- Done when: in the sandboxed app, where Kreuzberg is skipped for PDFs on purpose, a PDF whose text could not be read carries a `no_text_reason` in words (new test); the comments in `kreuzberg_cache.py` that say "falls back to fitz" name pypdfium2; `test_pdfium_quarantined_skips_the_probe.py` and `test_clean_embedded_engine_pdfium.py` still pass
+- Tests: `test_pdf_no_text_reason_in_sandbox.py` (new, in `fichero-server/tests/unit/loaders/`), `fichero-server/tests/unit/loaders/test_pdfium_quarantined_skips_the_probe.py`, `fichero-server/tests/unit/scripts/test_clean_embedded_engine_pdfium.py`
 - Size: S
 
-#### Step 8.4 — import queues no names pass; the setting is gone (#4830)
+#### Step 8.4 — import queues no names pass (#4830)
 - Behaviours: `importer.nlp-auto-at-import`
-- Files: `fichero-server/src/fichero_server/importers/nlp_draft.py`, `fichero-server/src/fichero_server/importers/derivatives.py`, `fichero-server/tests/unit/api/test_nlp_draft_import.py`
-- Done when: an imported page queues no `nlp-draft` job whatever the setting, `_DEFAULT_ENABLED` is gone, and the recipe's names step still runs the pass (`test_nlp_draft_import.py`; the rules tests keep passing)
+- Files: `fichero-server/src/fichero_server/importers/derivatives.py`, `fichero-server/src/fichero_server/actions/page_text_cache.py`, `fichero-server/tests/unit/api/test_nlp_draft_import.py`
+- Done when: an imported page queues no `nlp-draft` job and a correction queues no `read-names-again`, whatever the setting (`auto_nlp_enabled` stays and returns False so nothing else breaks); the recipe's names step still runs the pass (`test_nlp_draft_import.py`; the rules tests keep passing). A saved `ingestion.auto_nlp = on` is ignored and existing draft rows are left alone
 - Tests: `fichero-server/tests/unit/api/test_nlp_draft_import.py`
 - Size: M
 
-#### Step 8.5 — a text and its translation make one set of rows (#1798)
+#### Step 8.5 — a text and its translation make one set of rows: the fixture first (#1798)
 - Behaviours: `importer.bilingual-content-does-not-duplicate-kg-rows`
-- Files: `fichero-server/src/fichero_server/llm/multilingual.py`, `fichero-server/tests/unit/llm/test_multilingual.py`
-- Done when: a two-language fixture page yields each entity once, tagged with its language (new test in `test_multilingual.py`)
-- Tests: `fichero-server/tests/unit/llm/test_multilingual.py`
+- Files: `test_bilingual_entities_once.py` (new, in `fichero-server/tests/unit/llm/`)
+- Done when: a two-language fixture page is built and a test asserts each entity once, tagged with its language; if it passes the behaviour is [OK]; if it fails, the step names the file that makes the duplicate in the spec's Decisions and files the repair as the next step (the repair is not part of this step)
+- Tests: `test_bilingual_entities_once.py` (new, in `fichero-server/tests/unit/llm/`)
 - Size: S
 
 #### Step 8.6 — the Reader pane shows a page's no-text sentence (#8148)
@@ -584,18 +581,20 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 - Tests: `fichero-server/tests/unit/loaders/test_xlsx_reader.py`
 - Size: S
 
-#### Step 8.9 — a corpus import answers the dropped folder's id (#4182)
+#### Step 8.9 — a corpus import answers its root folder's id (#4182)
 - Behaviours: `importer.corpus-import-answers-its-folder`
 - Files: `fichero-server/src/fichero_server/api/routes/ingest/core.py`, `fichero-server/tests/unit/importers/test_manifest_folder_drop.py`
-- Done when: the start answer of a manifest folder drop names the dropped folder's id (new test in `test_manifest_folder_drop.py`)
+- Done when: the corpus root folder is made before the start answer, as the plain folder path does, and the answer names its id; dropping the same folder again reuses that root and answers the same id (new tests in `test_manifest_folder_drop.py`)
 - Tests: `fichero-server/tests/unit/importers/test_manifest_folder_drop.py`
-- Size: S
+- After: 8.8
+- Size: M
 
 #### Step 8.10 — a folder upload from another machine answers a task id and is followed (#4579)
 - Behaviours: `importer.remote-folder-upload`
-- Files: `fichero-server/src/fichero_server/api/routes/document/documents.py`, `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`
-- Done when: `POST /api/documents/import-batch` with a folder's parts answers a task id at once and the status route reports its progress to the end (new test in `test_same_named_uploads_import.py`); same-named files in different folders still import
-- Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`, `fichero-server/tests/unit/importers/test_ingest_folder_name_collision.py`
+- Files: `fichero-server/src/fichero_server/api/routes/document/documents.py`, `fichero-cli/src/fichero_cli/client.py`, `fichero-server/tests/unit/cli/test_cli_client.py`, `fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json`, `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`
+- Done when: `POST /api/documents/import-batch` with a folder's parts answers a task id at once and the status route reports its progress to the end (new test in `test_same_named_uploads_import.py`); the staged folder is removed by the task when it ends, done or failed, and not before (a copy import reads every file; new test); loose-file uploads stay synchronous; `fichero import-folder` follows the task and still prints the documents made (new test in `test_cli_client.py`); the contract is regenerated here, once; same-named files in different folders still import
+- Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`, `fichero-server/tests/unit/importers/test_ingest_folder_name_collision.py`, `fichero-server/tests/unit/cli/test_cli_client.py`
+- After: 8.9
 - Size: M
 
 #### Step 8.11 — an IIIF folder merged twice adds nothing and is stamped (#1651)
@@ -630,34 +629,43 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 #### Step 8.15 — a guard lists every job the engine queues by itself
 - Behaviours: `importer.nothing-automatic-audit`
 - Files: `test_nothing_automatic_audit.py` (new, in `fichero-server/tests/unit/importers/`)
-- Done when: a test fails when the engine queues a job kind that the audit table in this spec does not list; today's table passes
+- Done when: a test fails when the engine queues a job kind that the audit table in this spec does not list; today's table (after Step 8.4 removes the `nlp-draft` and `read-names-again` rows) passes
 - Tests: `test_nothing_automatic_audit.py` (new)
+- After: 8.4
 - Size: M
 
 #### Step 8.16 — a transcript segment seeks the player (#975)
 - Behaviours: `importer.timecoded-transcript-ingest`
-- Files: `TranscriptSeekTests.swift` (new, in `fichero/Tests/Unit/general/Views/`)
-- Done when: a click on a transcript segment in the Inspector seeks the player to the segment's start (new Swift test)
+- Files: `fichero/fichero/Views/Preview/MediaStreamPreview.swift`, `fichero/fichero/Models/SegmentsPane.swift`, `TranscriptSeekTests.swift` (new, in `fichero/Tests/Unit/general/Views/`)
+- Done when: a click on a transcript segment in the Inspector seeks the player to the segment's start (built here; the seek is not in the app today; new Swift test)
 - Tests: `TranscriptSeekTests.swift` (new)
 - Size: M
 
 ### Wave 9 — Steps that follow a wave-8 step
 
-#### Step 9.1 — the bookmark is followed before a page says missing (#6733)
+#### Step 9.1 — a moved original is found by its bookmark and relinked through the audited action (#6733)
 - Behaviours: `importer.originals.bookmark-followed`
-- Files: `fichero-server/src/fichero_server/importers/relink.py`, `fichero-server/tests/unit/importers/test_locate_originals_5672.py`
-- Done when: `missing_originals` calls `follow_bookmark`; a moved and renamed original is found by its bookmark, twice in a row (new test in `test_locate_originals_5672.py`)
-- Tests: `fichero-server/tests/unit/importers/test_locate_originals_5672.py`
+- Files: `fichero-server/src/fichero_server/importers/relink.py`, `fichero-server/src/fichero_server/api/routes/document/documents.py`, `fichero-server/tests/unit/importers/test_locate_originals_5672.py`
+- Done when: the missing check reports a page whose bookmark finds the file as "found by bookmark" and makes it a plan entry of `document.relink_originals`; the audited action applies it, undoable (`follow_bookmark` no longer saves by itself); the read saves nothing (new test); a moved and renamed original is found by its bookmark, twice in a row (new test in `test_locate_originals_5672.py`); the call-budget test of Step 8.1 still passes with 50 missing bookmarked pages; a volume that does not answer is given up on once
+- Tests: `fichero-server/tests/unit/importers/test_locate_originals_5672.py`, `fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`
 - After: 8.1
 - Size: M
 
 #### Step 9.2 — a text layer records its provider as pdfium (#4609)
 - Behaviours: `importer.pdf.text-layer-provider-is-named-pdfium`
-- Files: `fichero-server/src/fichero_server/importers/ingest.py`, `fichero-server/src/fichero_server/workflows/tools/vision_base.py`, `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`
-- Done when: a new text layer records `pdfium`; a saved row that says `pymupdf` opens unchanged (new test in `test_pdf_text_layer_segments.py`)
+- Files: `fichero-server/src/fichero_server/importers/ingest.py`, `fichero-server/src/fichero_server/media/ocr_geometry.py`, `fichero-server/src/fichero_server/workflows/tools/vision_base.py`, `fichero/fichero-api-client/Sources/FicheroAPIClient/openapi.json`, `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`
+- Done when: a new text layer records `pdfium`; `pymupdf` stays a member of the provider type so a saved row that says `pymupdf` opens unchanged (new test in `test_pdf_text_layer_segments.py`); the contract is regenerated here; the stored `format` value `pymupdf_words` is not renamed (Decisions)
 - Tests: `fichero-server/tests/unit/api/test_pdf_text_layer_segments.py`
-- After: 8.2
+- After: 8.2, 8.10
 - Size: M
+
+#### Step 9.8 — the app labels the pdfium text layer and keeps the pymupdf label (#4609)
+- Behaviours: `importer.pdf.text-layer-provider-label-in-app`
+- Files: `fichero/fichero/Views/Shell/Toolbar/WorkflowBarPolicy+ScopeMenu.swift`, `WorkflowBarProviderLabelTests.swift` (new, in `fichero/Tests/Unit/general/Views/Shell/`)
+- Done when: the provider key `pdfium` is labelled "PDF text layer" and `pymupdf` keeps the same label (new Swift test)
+- Tests: `WorkflowBarProviderLabelTests.swift` (new, in `fichero/Tests/Unit/general/Views/Shell/`)
+- After: 9.2
+- Size: S
 
 #### Step 9.3 — a spreadsheet imports from a column-mapping panel (#4210)
 - Behaviours: `importer.spreadsheet-import-reachable-from-app`
@@ -669,8 +677,8 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 
 #### Step 9.4 — an accepted import reveals its folder row (#4182)
 - Behaviours: `import.folder-shows-at-once`
-- Files: `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`
-- Done when: an accepted import scrolls and selects its folder row, with a corpus import using the id from Step 8.9 (new test in `FolderImportTrackerTests`)
+- Files: `fichero/fichero/Views/Sidebar/Sections/SidebarView+Helpers.swift`, `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`
+- Done when: an accepted import scrolls and selects its folder row (the reveal is built here if the sidebar has none), with a corpus import using the id from Step 8.9 (new test in `FolderImportTrackerTests`)
 - Tests: `fichero/Tests/Unit/general/Models/FolderImportTrackerTests.swift`
 - After: 8.9
 - Size: S
@@ -680,24 +688,32 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 - Files: `fichero/fichero/Services/ImportService.swift`, `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`
 - Done when: a folder drop on a remote connection makes one folder request and shows the task's progress (new test in `ImportServiceTests`)
 - Tests: `fichero/Tests/Unit/general/Services/ImportServiceTests.swift`
-- After: 8.10
+- After: 8.10, 9.3
 - Size: M
 
 #### Step 9.6 — an import of 100,000 files meets the scaled budget (#5544)
 - Behaviours: `importer.archive-scale-and-remote-storage`
 - Files: `fichero-server/tools/import_soak.py`, `fichero-server/tests/unit/scripts/test_import_soak.py`
-- Done when: the nightly soak at 100,000 files meets the 5,000-page budget scaled up and the window stays usable (new test in `test_import_soak.py`)
+- Done when: a recorded nightly run of the soak at 100,000 files, on a named machine, meets the 5,000-page budget scaled up and the window stays usable; the unit test (fake engine) covers only the scaled figures
 - Tests: `fichero-server/tests/unit/scripts/test_import_soak.py`
 - After: 8.12
 - Size: M
 
+#### Step 9.7 — the auto-names setting is gone (#4830)
+- Behaviours: `importer.nlp-auto-setting-removed`
+- Files: `fichero-server/src/fichero_server/importers/nlp_draft.py`, `fichero-server/src/fichero_server/importers/derivatives.py`, `fichero-server/src/fichero_server/actions/page_text_cache.py`, `fichero-server/src/fichero_server/recipes/runner.py`, `test_auto_nlp_setting_removed.py` (new, in `fichero-server/tests/unit/api/`)
+- Done when: `auto_nlp_enabled`, `_DEFAULT_ENABLED` and the `ingestion.auto_nlp` key are gone; `what_runs_by_itself` no longer prints the "Settings > General > Ingestion" wording; the tests that patched or imported `auto_nlp_enabled` (19 files, for example `test_names_follow_a_correction.py`, `test_held_queue_is_not_stalled.py`, `test_import_survives_a_quit.py`) pass without it
+- Tests: `test_auto_nlp_setting_removed.py` (new, in `fichero-server/tests/unit/api/`)
+- After: 8.4
+- Size: M
+
 ### Wave 10 — The app half of originals
 
-#### Step 10.1 — Retry on "Original unavailable" finds and relinks (#6733)
+#### Step 10.1 — Retry finds and relinks: the engine half (#6733)
 - Behaviours: `importer.originals.retry-finds-and-relinks`
-- Files: `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`, `fichero/fichero/Models/OriginalsStore.swift`
-- Done when: Retry on a missing original tries the bookmark, then the last folder and the project's roots, relinks one and offers the rest of its folder (new test in `OriginalsStoreTests`)
-- Tests: `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`
+- Files: `fichero-server/src/fichero_server/importers/relink.py`, `fichero-server/tests/unit/importers/test_locate_originals_5672.py`
+- Done when: a retry of one missing original tries the bookmark, the last folder and the project's known roots, plans the relink of the one it finds and lists the other missing originals of that folder (new test in `test_locate_originals_5672.py`)
+- Tests: `fichero-server/tests/unit/importers/test_locate_originals_5672.py`
 - After: 9.1
 - Size: M
 
@@ -709,6 +725,16 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 - After: 9.1
 - Size: S
 
+### Wave 11 — The app half of Retry
+
+#### Step 11.1 — Retry on "Original unavailable" offers the rest of its folder (#6733)
+- Behaviours: `importer.originals.retry-offers-folder-in-app`
+- Files: `fichero/fichero/Models/OriginalsStore.swift`, `OriginalsRetryOffersFolderTests.swift` (new, in `fichero/Tests/Unit/general/Models/`)
+- Done when: Retry on a missing original calls the engine's retry, relinks the one found and offers to relink the rest of its folder (new test)
+- Tests: `OriginalsRetryOffersFolderTests.swift` (new, in `fichero/Tests/Unit/general/Models/`)
+- After: 10.1
+- Size: M
+
 ## Test matrix
 
 | Area | Engine unit | Engine, real run | Swift unit | Guard |
@@ -716,7 +742,7 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 | One path | pairing, same-name, upload through the one body | — | one by-path request per drop | removed symbols stay removed; one `IngestMode`; one `detect_language` |
 | PDFs | render, text, page count | bundled pdfium in the shipped engine | — | no `fitz` import, not in the lock |
 | Ways in | formats, large image, transcript, remote folder | — | Dock drop, folder row, spreadsheet panel | — |
-| After landing | derivatives, draft pass, counts, re-embed | nightly soak, 5,000 and 100,000 files | purge reachable | — |
+| After landing | derivatives, draft pass, counts, re-embed | nightly soak, 5,000 and 100,000 files | — | — |
 | Resume | held queue, twin rows, one statement | soak's two kills | launch alert | — |
 | Originals | bookmark, relink plan, bounded check, words | — | alert, sheet sentences, one ask per open | — |
 | Corpora | manifest, merge | soak at archive scale | — | — |
@@ -738,17 +764,20 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 
 - 2026-12-01 owner: q.33 #4609: replace PyMuPDF with pypdfium2 and pypdf now or later? Answer: Now: an early importer step. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.47 #1798: bilingual text? Answer: Kept, and tagged. (moved from the questions list, #8514)
-- 2026-12-01 owner: q.48 #4830: the NLP draft? Answer: Off until the purge UI exists. (moved from the questions list, #8514)
+- 2026-12-01 owner: q.48 #4830: the NLP draft? Answer: Off until the purge UI exists. SUPERSEDED by the owner ruling of 2026-12-26 (the automatic names pass is removed; Decisions below). (moved from the questions list, #8514)
 - 2026-12-01 owner: q.50 #5544: one issue or several? Answer: Split. (moved from the questions list, #8514)
 - 2026-12-27 manager (engineering): a PDF's text and metadata are read through pypdfium2, which the engine already uses for pictures, not pypdf; pypdf stays only for a PDF's chapter outline. One dependency fewer than the earlier plan.
-- 2026-12-27 manager (engineering): a corpus import answers the dropped folder's own id, whatever top folders its manifest makes.
+- 2026-12-27 manager (engineering): a corpus import answers its corpus root folder's id, the root being made before the start answer and reused on a re-drop (a corpus drop makes no folder document of its own; the manifest importer builds the others in the background).
 - 2026-12-27 manager (engineering): the draft purge in the app is dropped as a precondition; owner ruling 2026-12-26 removed the automatic names pass (#4830), so there is nothing to purge by default.
 - 2026-12-27 manager (engineering): the importer's storage-backend half (#7248) and Keep arranged (#5480) belong to `source/synced-folder.md`.
 - undated: Decision with no spec home or a partial one: Importing an old archive in place without copying it (deleted legacy-10-import-review.md, 772a64cbb2; the file names private research material: path only). The in-place case is not verified in the spec. Phase 4. (moved from the master plan of 2026-11-28, §15.1 row 14, #8514)
 
+- 2026-12-27 manager: the search embedding stays automatic at import (local, cheap; not the removed auto-NLP drafting); it is listed as import-itself in the audit table, and Step 8.15's table freezes that answer.
+- 2026-12-27 manager: no per-person purge of old name drafts in the app; the engine's audited purge action stays.
+- 2026-12-27 manager (engineering): the stored `format` value `pymupdf_words` is not renamed (saved rows keep reading); only the provider key changes to `pdfium`, and `pymupdf` stays in the provider type.
+- 2026-12-27 independent review (Fable), findings fixed: a bookmark hit is a plan entry of the audited relink action, not a write in a read (9.1); the names setting is removed in two steps (8.4, 9.7); the Kreuzberg step aims at `kreuzberg_cache.py` and a visible reason (8.3); the provider rename covers the type, the contract and the Swift label (9.2, 9.8); PyMuPDF leaves `requirements.txt` and the About list (8.2); the folder upload keeps its staged folder until the task ends and carries its CLI and contract (8.10), kept as one step because the answer shape and its clients must land together; same-file clashes chained (8.8 to 8.9 to 8.10, 9.3 to 9.5, 8.4 to 8.15); the corpus root is made before the answer (8.9); 8.16, 9.4 and 10.1 name production files, and Retry is split engine (10.1) and app (11.1); 8.5 builds the fixture first; 9.6 needs a recorded nightly run.
+- 2026-12-27 manager: engine-startup #5628 waits for a second report. IIIF #5324, #5325, #5671 and #1646 are closed as not planned with a pointer to the spec parent; iiif Step 1.6 stays low priority and comes after access control (4.3).
+
 ## Open questions for the creative director
 
-1. Should the search embedding stay automatic at import (the audit's `embed` rows)? Recommended: yes, keep it: it is local, cheap, and
-   a page is searchable as soon as it lands; list it as import-itself, not as a recipe step.
-2. Is a per-person purge of old name drafts wanted in the app now that auto-NLP is removed? Recommended: no; drafts were
-   off by default, the engine's audited purge action stays, and a person asks for it by command if ever needed.
+None open. The two earlier questions (search embedding at import, a purge of name drafts) are decided above (2026-12-27).

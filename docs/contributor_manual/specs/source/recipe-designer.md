@@ -238,7 +238,7 @@ the generated client; Swift renders the served order and never ranks.
   in the audit table of `importer.nothing-automatic-audit` (`importer/importer.md`). *Built:* the segmenter (a find-regions
   step; `prep.regions.open-default`). *Not built:* the steps below.
 - `recipes.auto-names-draft-is-a-step` — **[GAP]** (→ #4822) the free names draft (`nlp-draft`, #4830) is queued at import
-  when the ingestion setting is on (off by default); it should run only as the recipe's `find-names-tag-words` step.
+  when the ingestion setting is on (off by default); it should run only as the recipe's `find-names-tag-words` step. Owned by `importer.nlp-auto-at-import` (importer Step 8.4, then 9.7).
 - `recipes.auto-tie-text-is-a-step` — **[GAP]** (→ #4822) the tie of a page reading to the page's lines (`checking/tie_text.py`,
   runs a Kraken recognition model after a reading is saved) should be a step of the recipe, not a follow-on nobody named.
 - `recipes.auto-retrain-is-a-step` — **[GAP]** (→ #4822) the knowledge-graph match retrain queued after every ten review labels
