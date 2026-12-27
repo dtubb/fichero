@@ -386,9 +386,13 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   command, started by a person with a step list and a dollar budget capped in `harness.toml [spend]`; it sends, then
   appends; it stops at the budget and writes text-only JSONL books
   with usage, finish reason, model id and date.
-- `testbench.steps.every-runnable-job-has-a-case` — **[GAP]** (#8272, #8267) every job the runner can run has a case scored
+- `testbench.steps.every-runnable-job-has-a-case` — **[PARTIAL]** (#8272, #8267) every job the runner can run has a case scored
   by the metric in this spec's step table; a runnable job with no case, or an exempt job that became runnable, fails the
   coverage guard.
+  Built (#8267): `fichero-server/tests/perf/test_recipe_job_harness_coverage.py::test_every_runnable_recipe_job_has_harness_coverage`
+  fails when a job in `recipes.start.START_JOBS` is neither mapped to a per-step harness test file nor in its
+  `NOT_YET_COVERED` list, or a listed job is no longer runnable. Not built: a case scored by the step table's metric, a check
+  that the mapped test runs the job, and a check that `NOT_YET_COVERED` only shrinks (twelve jobs are in it).
 - `testbench.steps.one-scorer-per-metric` — **[PARTIAL]** (#8272, #8125) CER and WER on grapheme clusters, span F1, triple
   F1, cell F1, recall@k and box IoU each exist once and are used by the bench, the model bake-off and training evaluation.
   Reading CER aligns each predicted line to the truth line with the greatest polygon overlap and scores reading order
@@ -399,7 +403,11 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   stub cloud and is scored by the metrics of its steps.
 - `testbench.speed.per-step-figures` — **[PARTIAL]** (#8272, #8263) every case records SQL statements, cloud calls, tokens,
   cost, model loads, disk left, wall time, CPU time and peak tree memory. Built: the counters exist (`count_statements`,
-  `collect_usage`, `soak_run.tree_rss_mb`). Not built: recording them per step.
+  `collect_usage`, `soak_run.tree_rss_mb`); (#8267) `count_statements_everywhere` in `core/duckdb_session.py` counts the
+  statements of every connection and thread without swapping `db.conn` (armed by `FICHERO_STEP_COUNTING=1`), and
+  `perf_ratchet.step_metrics()` with `tests/perf/recipe_step_harness.py::record_steps` leave one row of SQL, cloud calls,
+  tokens, CPU, peak memory and wall time per recipe step (`test_recipe_step_harness.py`,
+  `test_recipe_steps_extraction_and_output.py`). Not built: cost, model loads and disk left per step, and the nightly record.
 - `testbench.ratchet.quality-first` — **[GAP]** (#8272) a run whose quality falls past its band fails even when every speed
   figure improved; the report shows both.
 - `testbench.ratchet.deterministic-on-any-machine` — **[GAP]** (#8272, #8263) counted figures and deterministic quality are
