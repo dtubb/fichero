@@ -344,6 +344,12 @@ def untrailed_spec_flips(repo, commits: list[dict]) -> list[tuple[str, str]]:
     return out
 
 
+def untrailed_spec_flips_message(repo, commits: list[dict]) -> str:
+    """#8649: the refusal text of the spec-clean rule ('' when clean): the landing's step and the lane's ready check say the same words."""
+    bad = untrailed_spec_flips(repo, commits)
+    return ("a commit flips a spec bullet to [OK]/[BUILT] without a `Behaviour: <id>` trailer: " + ", ".join(f"{c} {i}" for c, i in bad)) if bad else ""
+
+
 def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     """Owner ruling 2026-12-17: the issues the person sees (label `from-user`, or the range changes a Swift file, or a spec file citing
     the number has a "What the person sees" part) close with the release that carries them; the rest close on landing. A gh that cannot
@@ -647,8 +653,8 @@ def main(a) -> int:
     def spec_clean():
         if a.no_issues:
             return "skipped (--no-issues)"
-        if bad := untrailed_spec_flips(repo, commits_of(repo, base, sha)):
-            raise Red("a commit flips a spec bullet to [OK]/[BUILT] without a `Behaviour: <id>` trailer: " + ", ".join(f"{c} {i}" for c, i in bad))
+        if why := untrailed_spec_flips_message(repo, commits_of(repo, base, sha)):
+            raise Red(why)
         would = sorted({ch["file"] for ch in mark_specs_ok(a.root, commits_of(repo, base, sha), write=False)})
         status = {f: _git(a.root, "status", "--porcelain", "--", f) for f in would}
         if unread := [f for f, r in status.items() if r.returncode]:

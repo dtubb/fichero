@@ -25,18 +25,24 @@ pick_py() {  # tomllib is Python 3.11+: the system python3 may be older, so take
   return 1
 }
 
-run_builder_rungs() {  # $1 base, $2 rev: the builder's own spec-touched and diff-bound rungs, its functions (#8560), not a copy
+run_builder_rungs() {  # $1 base, $2 rev: the builder's own spec-touched, diff-bound and spec-clean rungs, its functions (#8560), not a copy
   local py; py=$(pick_py) || { echo "FAIL: no python with tomllib (3.11+) to run the builder's spec-touched and diff-bound rungs"; return 1; }
   PYTHONPATH="$PKG" "$py" - "$1" "$2" <<'PYEOF'
 import sys
 from pathlib import Path
 try:
-    from fichero_builder import check_tool, spec_tool
+    from fichero_builder import check_tool, landed, spec_tool
 except Exception as e:  # noqa: BLE001 - a rung that cannot run is NOT READY, never skipped
     sys.exit(f"FAIL: the builder's rungs could not load: {type(e).__name__}: {e}")
 base, rev = sys.argv[1:3]
-bad = [r for r in (spec_tool.spec_touched(".", base, rev), check_tool.diff_bound(".", base, rev, check_tool.load(Path(".")))) if not r.get("ok")]
+import os
+bad = [] if os.environ.get("FICHERO_LADDER_RUNGS") else [r for r in (spec_tool.spec_touched(".", base, rev), check_tool.diff_bound(".", base, rev, check_tool.load(Path(".")))) if not r.get("ok")]  # the ladder runs those two itself
+if why := landed.untrailed_spec_flips_message(".", landed.commits_of(".", base, rev)):  # #8649: the landing's own spec-clean rule, at the check
+    print(f"FAIL: spec-clean: {why}")
+    bad.append({"ok": False, "name": "spec-clean", "_printed": True})
 for r in bad:
+    if r.get("_printed"):
+        continue
     print(f"FAIL: {r['name']}: " + "\n".join(((r.get("stderr_tail") or r.get("stdout_tail") or "red, no message").strip()).splitlines()[:40]))
 sys.exit(1 if bad else 0)
 PYEOF
@@ -135,8 +141,8 @@ check() {  # check <rev> -> prints FAIL lines, returns count
   [ -z "$src" ] || [ -n "$tst" ] || { echo "FAIL: source changed with no test change"; fails=$((fails+1)); }
   # 6. the builder's spec-touched and diff-bound rungs over the same range (#8560: READY steps bounced there); the ladder's own ready
   # rung sets FICHERO_LADDER_RUNGS, since it runs both itself (and there a maintainer batch is not size-bound)
-  if [ -z "${FICHERO_LADDER_RUNGS:-}" ]; then
-    out=$(run_builder_rungs "$base" "$rev") || { echo "$out"; fails=$((fails+1)); }; fi
+  # (spec-clean, #8649, is no ladder rung: it runs under the ladder too)
+  out=$(run_builder_rungs "$base" "$rev") || { echo "$out"; fails=$((fails+1)); }
   return $fails
 }
 
