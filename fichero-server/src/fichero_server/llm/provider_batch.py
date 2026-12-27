@@ -10,6 +10,7 @@ the Keychain; tests pass a fake of the same surface.
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import contextvars
 import json
@@ -371,6 +372,70 @@ def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLin
     return seam[1].get(key)
 
 
+def raise_line_fault(line: Any, config: Any, kind: str) -> None:
+    """A recorded failure line fails as the provider does: `why` "timeout" or "429", or any other failed line."""
+    if line.why == "timeout":
+        raise asyncio.TimeoutError()
+    if line.why == "429":
+        from fichero_server.llm import ProviderQuotaError
+
+        raise ProviderQuotaError(config.provider, status_code=429, detail=line.why, model=config.model)
+    if not line.ok:
+        raise RuntimeError(f"the recorded {kind} call failed: {line.why}")
+
+
+def seamed_vision(seamed: Any, config: Any, cache_key: str) -> Any:
+    """`llm.vision` answered from the seam: a capture's stand-in as it is, a line's text (or its fault) booked on the run's usage
+    (the batch row already booked it against the cap, at its batch price) and kept in the result cache."""
+    from fichero_server import llm
+    from fichero_server.llm.read_guard import ModelText
+
+    if isinstance(seamed, str):
+        return seamed
+    raise_line_fault(seamed, config, "vision")
+    if tokens := seamed.usage:
+        llm._record_usage(config.provider, config.model, "vision", place=llm._place_of(config), method="batch",
+                          input_tokens=tokens.get("input_tokens", 0), output_tokens=tokens.get("output_tokens", 0),
+                          total_tokens=tokens.get("input_tokens", 0) + tokens.get("output_tokens", 0))
+    result = ModelText(llm._strip_outer_code_fences(seamed.text or ""), seamed.finish or None)
+    if result.strip():
+        with llm._LLM_RESULT_CACHE_LOCK:
+            llm._LLM_RESULT_CACHE[cache_key] = result
+    return result
+
+
+def replayed_answer(kind: str, config: Any, prompt: str, images: list[str] | None = None, schema: Any = None) -> Any:
+    """The recorded answer for a chat, structured or audio call (vision has its own hook in `llm.vision`), before any egress
+    check or client: from the seam's book or the strict replay book, keyed by the call kind plus `_vision_cache_key`. None
+    when no replay is on; a call with no recorded line raises `ReplayMiss`; a fault line fails as the provider does."""
+    from fichero_server.llm import _vision_cache_key
+
+    line = replayed(f"{kind}|{_vision_cache_key(config, prompt, images or [])}")
+    if line is None:
+        return None
+    raise_line_fault(line, config, kind)
+    if kind == "chat":
+        from fichero_server.llm.read_guard import ModelText
+
+        return ModelText(line.text or "", line.finish)
+    if line.finish == "content_filter":
+        raise RuntimeError("the provider stopped the answer: content_filter")
+    if kind == "structured":
+        return schema.model_validate_json(line.text or "")  # an empty or malformed line raises ValidationError
+    return line.text or ""
+
+
+def replayed(key: str) -> BatchLine | None:
+    """The hook of `chat`, `chat_structured` and `audio_transcription` (`replayed_answer`): the
+    line the answers seam or the strict replay book holds under the call-kind key. A capture takes only vision (its
+    text steps would save stand-ins), so it answers none of these."""
+    seam = _SEAM.get()
+    if seam is None:
+        path = os.environ.get(REPLAY_BOOK_ENV)
+        return _strict_line(path, key) if path else None
+    return seam[1].get(key) if seam[0] == "answers" else None
+
+
 class AnswerBook:
     """The run's answered lines, on disk (one JSON line each), so what a provider answered is never asked again: a
     resume, a restart or a rerun reads it back, leaves its keys out of the next batch and answers the step from it
@@ -389,6 +454,9 @@ class AnswerBook:
             try:
                 row = json.loads(raw)
             except json.JSONDecodeError:  # a torn line (a crash mid-write, before keep() was atomic): asked again
+                continue
+            if row.get("why"):  # a recorded failure (a timeout, a 429): the call fails as the provider does
+                out[row["key"]] = BatchLine(row["key"], False, why=row["why"])
                 continue
             out[row["key"]] = BatchLine(row["key"], True, text=row["text"], usage=row.get("usage") or {},
                                         finish=row.get("finish"))

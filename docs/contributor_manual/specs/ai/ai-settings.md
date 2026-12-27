@@ -690,7 +690,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   `supply_api_key` (`fichero-server/src/fichero_server/security/provider_keys.py:39-58`)
   logs only the provider name and the fact of supply, explicitly documented ("Never log the
   key") and pinned by
-  `test_supplied_provider_keys.py::test_the_key_is_never_logged`. The two other paths that
+  `fichero-server/tests/unit/security/test_supplied_provider_keys.py::test_the_key_is_never_logged`. The two other paths that
   touch a key value — `set_provider_api_key_impl`'s route-level logging
   (`api/routes/ai/provider_keys.py:114,120`, logs only the provider name) and
   `keychain.py`'s `set_api_key`/`delete_api_key` debug/warning lines (`keychain.py:266-299`,
@@ -701,7 +701,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   pin lands with the Test Connection probe work: `test_routes_provider_keys.py::test_connection_test_key_never_appears_in_response_or_logs`
   (a sentinel key never appears in the response body, its JSON serialization, or the log
   capture, across a real probe path).
-  **Built:** the route-level half is pinned by `test_provider_key_never_logged_4821.py`; a failed `security -i` quotes the command line back, so `set_api_key` redacts the key from the stderr it logs.
+  **Built:** the route-level half is pinned by `test_provider_key_never_logged_4821.py`; a failed `security -i` quotes the command line back, so `set_api_key` redacts the key from the stderr it logs. The supplied-key pin is cited by its full path.
 - `keys.argv-exposure` — **[GAP]** (#4818) `keychain.py:253-265` passes the plaintext key as
   `-w <key>` in argv to `/usr/bin/security add-generic-password`, visible to any other
   process on the machine (e.g. `ps`) for the subprocess's brief lifetime. Needs a design
@@ -711,13 +711,14 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
 
 - `keys.per-call-key-resolution` — **[OK]** a workflow already in progress must pick up a
   key change without a process restart. `llm.get_api_key(provider)`
-  (`fichero-server/src/fichero_server/llm/__init__.py:1222-1246`) resolves per call through a
+  (`fichero-server/src/fichero_server/llm/__init__.py:1311-1336`) resolves per call through a
   process-level cache that both the Keychain write path (`keychain.py`'s
   `_invalidate_llm_api_key_cache`) and the app-supplied path
   (`provider_keys.py`'s `_invalidate_llm_cache`) bust on every write/supply/forget. Pinned:
-  `test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
+  `fichero-server/tests/unit/security/test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
   `::test_delete_api_key_invalidates_cache`,
-  `test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
+  `fichero-server/tests/unit/security/test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
+  Built: the line range and the test paths above follow `get_api_key`'s current place; the resolution is unchanged.
 
 ### Test matrix
 

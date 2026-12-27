@@ -1167,8 +1167,8 @@ def folder_scope(db: Any, folder_id: str, tree: _Tree | None = None) -> set[str]
 
 
 def _is_photograph(tree: _Tree, doc_id: str) -> bool:
-    _parent, kind, file_type = tree.get(doc_id, (None, "", ""))
-    return kind == "file" and file_type == "image"
+    parent, kind, file_type = tree.get(doc_id, (None, "", ""))
+    return (kind == "file" and file_type == "image") or (kind == "page" and parent in tree and tree[parent][2] == "pdf")
 
 
 def _units(db: Any, brought: list[str] | None, folder_id: str | None, tree: _Tree) -> list[str]:

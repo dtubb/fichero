@@ -365,12 +365,19 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
 - `testbench.cloud.every-call-kind-replays` — **[PARTIAL]** (#8272, #8263, #8267) vision, chat, structured chat and audio
   transcription calls inside a bench run are answered from the recorded book, keyed by the call kind plus the call's
   existing cache key (provider, model, prompt, content digests, `max_tokens`, `temperature`), switched on for the engine
-  process by `FICHERO_LLM_REPLAY`. Built: vision only, through `through_the_seam`, set by a ContextVar.
+  process by `FICHERO_LLM_REPLAY`. Built: (#8267) chat, structured chat and audio transcription are answered from the same
+  book through `provider_batch.replayed_answer` (called from `llm/__init__.py`, before any egress check or client), under the key
+  `<kind>|<_vision_cache_key>` (vision keeps its bare key); the book is the seam's ContextVar book or the strict book named by
+  `FICHERO_BENCH_REPLAY_BOOK`. Not built: the `FICHERO_LLM_REPLAY` name and the books directory. Test:
+  `fichero-server/tests/unit/llm/test_replay_every_call_kind.py`.
 - `testbench.cloud.miss-fails-loudly` — **[GAP]** (#8272) in a bench run, a call whose key has no recorded line raises a
   replay miss naming the step, the page and the key, and no request leaves the engine.
-- `testbench.cloud.faults-are-cases` — **[GAP]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
+- `testbench.cloud.faults-are-cases` — **[PARTIAL]** (#8272, #8267) empty, content filter, timeout, quota and malformed answers
   are recorded lines; each model-calling step has a case per fault asserting its failure kind, its page row, no saved
-  artifact and the completed pages kept.
+  artifact and the completed pages kept. Built: (#8267) a book line fails the call as the provider does (`why` `timeout` raises
+  `asyncio.TimeoutError`, `429` raises `ProviderQuotaError`; a `content_filter` finish, an empty text and a malformed JSON text
+  for chat, structured chat, vision and audio), tested in `test_replay_every_call_kind.py`; not built: the case per model-calling
+  step.
 - `testbench.cloud.no-network` — **[GAP]** (#8272) a bench run refuses every socket connect other than the engine's own Unix
   socket.
 - `testbench.cloud.recording-is-explicit-and-budgeted` — **[GAP]** (#8272) new answers are recorded only by the record
@@ -417,6 +424,24 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
   `--mode local` over every ground-truth set through a scratch engine and Fichero's CLI and appends one row per set to the
   history file beside the sets; a set whose error rate rose past the threshold exits 1. Not a train rung. Built: the script;
   not built: the nightly scheduler entry that calls it (harness.toml is a pinned file).
+- `testbench.run.engine-benchmark-driver` — **[PARTIAL]** (#8263 folded into #8272) `fichero_server/evaluation/engine_bench.py`
+  (`python -m fichero_server.evaluation.engine_bench --corpus DIR --baseline FILE --history FILE`) runs the five workloads
+  (kraken, mlx, cloud-replay, entities, embed) over the 100-page corpus of `fichero-server/scripts/bench_corpus.py`, puts
+  speed, SQL, memory, tokens, cost and CER, entity F1 or recall@5 in each row, appends one record to the history file (newest
+  1000 kept) and prints one `PERF-RESULT` line last with `ok`, `reds` and `void`. It judges with `perf_trial`'s thermal sets and
+  `compare`, the tolerances of the baseline file (`fichero-server/scripts/bench_baseline.json` is the template) and
+  `{"median": x}` entries keyed `metric|workload|model`: counted figures and quality on any machine, timed figures only when
+  idle and not throttled (else VOID), a first figure recorded, no model, no thermal reading or no tolerance REFUSED; the
+  thermal reading is the engine's own (`throttle.thermal_state_level`). Given an engine that returns readings. Test:
+  `tests/unit/evaluation/test_engine_bench.py`.
+- `testbench.run.engine-benchmark-readings` — **[GAP]** (#8263 folded into #8272) the real engine returns the text, entities
+  and ranked pages per page to the driver (the engine CLI has no command for it: every real run is REFUSED, never red), and the
+  bench is started by `POST /api/evaluation/bench`, the generated CLI command and the MCP tool.
+- `testbench.run.engine-benchmark-nightly` — **[PARTIAL]** (#8263 folded into #8272) the nightly's `bench` part runs after
+  perf on the check runner: it makes the corpus in a clean clone, runs the driver once (it discards a cold run, runs 3 warm ones and judges and records each figure's median), keeps the baseline and history in `$HOME/fichero-bench` beside the clones, and journals `bench-green`, `bench-void`
+  (busy: no alert), `bench-refused` (not exactly one result line, or no readings source) or `bench-red`; only a result that is red against
+  the baseline sends one alert. Not built: the `[nightly]` table is off in harness.toml (a pinned file), and the one-line
+  `builder measure --machine m4` profile for the Air (`measure` ships only `fichero-server/src` and reads only a `{` line, so it needs `scripts/`, the corpus, `--corpus`/`--baseline` and the `PERF-RESULT` prefix first). Test: `fichero-builder/tests/test_nightly_bench.py`.
 - `testbench.app.results-are-visible` — **[GAP]** (#8272, #8293) every bench row is written to the step-outcome ledger; the
   app's Recipes window measure view shows each step's quality and speed per language against baseline, and a model's row
   and reading card in the Models window show its bench score, corpus version and date. No second store.

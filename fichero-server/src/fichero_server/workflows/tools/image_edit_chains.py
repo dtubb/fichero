@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 
 from fichero_server.db import db_manager
-from fichero_server.models import Document, ImageEditChain, Rendition
+from fichero_server.models import Document, FileType, ImageEditChain, Rendition
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
 from fichero_server.split_carry import carry_readings_over
 from fichero_server.workflows.types import State
@@ -451,7 +451,8 @@ def persist_workflow_child_regions(
             child = Document(
                 parent_id=parent.id,
                 doc_type=DocType.chunk,
-                file_type=parent.file_type,
+                # A page rendered from a PDF is cut as a picture: its pages are images, not PDFs.
+                file_type=FileType.image if parent.doc_type == DocType.page else parent.file_type,
                 name=f"{parent.name} {name} {index}",
                 path=stored_path_in_package(stored, package_path),
                 sequence=index,
@@ -526,6 +527,8 @@ def _region_from_part(part: dict[str, Any], method: str) -> NodeRegion | None:
     # tool cuts from a RENDITION instead — the entry-scoped-run work, where a
     # crop is taken from a rotated or enhanced picture.
     size = part.get("source_size")
+    if part.get("tiff_frame"):
+        return None  # a later frame of a multi-page file has no place in the parent's first-frame region
     if not (isinstance(bbox, list) and len(bbox) == 4):
         return None
     if not (isinstance(size, list) and len(size) == 2):
@@ -544,4 +547,5 @@ def _region_from_part(part: dict[str, Any], method: str) -> NodeRegion | None:
         # a nominal guess at where a fold might be.
         confidence=RegionConfidence.measured,
         method=method,
+        **({"frame": part["frame"]} if isinstance(part.get("frame"), str) else {}),  # measured on the upright picture
     )

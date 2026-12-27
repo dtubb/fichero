@@ -245,6 +245,7 @@ class Runners:
     probe: Callable[[str, str], bool] | None = None  # (sha, pytest id) -> the test fails at that sha, in its own clone (the tip watch's bisect)
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
+    bench: Callable[[str], tuple] | None = None    # sha -> the engine benchmark, 1 cold + 3 warm runs in one process, one PERF-RESULT line, on check_runner when idle (#8263); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -261,6 +262,8 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
             tip.join()
     if r.perf:  # perf needs an idle machine (it is VOID under load): it runs last, when the parts and the tip run are done; a red is a row, never a red night
         _perf_part(r, sha, night)
+    if r.bench:  # the benchmark follows perf on the same idle machine: busy is a void row, only a genuine regression alerts
+        _bench_part(r, sha, night, alert)
     return published
 
 
@@ -275,6 +278,35 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
         log, out = "", f"{out}\nlog not kept: {e}"
     verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+
+
+BENCH_S = 7200
+
+
+def bench_verdict(out: str) -> str:
+    """green / red / void / refused of a bench run's one PERF-RESULT line (the driver discards its cold run and judges the median of the warm
+    ones): no line, a garbled one or more than one is refused."""
+    lines = perf_rung.PERF_LINE.findall(out)
+    try:
+        res = json.loads(lines[0]) if len(lines) == 1 else None
+    except ValueError:
+        res = None
+    return perf_rung.verdict(res)
+
+
+def _bench_part(r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> None:
+    try:
+        rc, out = r.bench(sha)
+    except (RuntimeError, OSError, ValueError) as e:
+        rc, out = 1, f"{type(e).__name__}: {e}"
+    try:
+        log = str(keep_log(night, "bench", out))
+    except OSError as e:
+        log, out = "", f"{out}\nlog not kept: {e}"
+    verdict = "red" if rc else bench_verdict(out)
+    journal.append("nightly", state=f"bench-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+    if verdict == "red" and not rc:  # a regression the trials found; a failed run is a row (like perf's), never an alert
+        alert(f"the nightly bench of {sha[:9]} found a regression: {(out.strip().splitlines() or [''])[-1][:200]}")
 
 
 def _run_parts(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> bool:
@@ -454,19 +486,33 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
             return rc, out
         return _on(cfg.smoke_machine, f"cd {_q(here)} && APP_SRC={_q(here)}-app/Fichero.app scripts/smoke-release-embedded-backend.sh", 3600, tail=None)
 
+    def gate_py() -> str:
+        """The Python of the check runner's gate: `python3` here, else the venv of the gate [check].remote names for that host (a remote bare
+        python3 has no fichero-server dependencies); no such gate -> "" (the caller says REFUSED)."""
+        if cfg.check_runner == "local":
+            return "python3"
+        ccfg = check_tool.load(root)
+        gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
+        return _q(check_tool._gate_python(ccfg, gate)) if gate else ""
+
+    def no_gate() -> tuple:
+        return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
+
     def perf(sha):  # a clone of its own on the check runner's Python gate: never the build lock, never the build tree
         t = tree(cfg.check_runner, "perf")
-        # a remote runner's bare python3 has no fichero-server dependencies: the venv of the gate [check].remote names for that host
-        # (check_tool._gate_python), never the nightly clones' dir; with no such gate nothing is dispatched and the row is refused
-        if cfg.check_runner == "local":
-            py = "python3"
-        else:
-            ccfg = check_tool.load(root)
-            gate = next((g.partition(":")[2] for g in check_tool._runners(ccfg) if g.partition(":")[0] == cfg.check_runner.partition(":")[0] and ":" in g), "")
-            if not gate:
-                return 0, 'PERF-RESULT {"ok": false, "reds": ["REFUSED: no [check].remote gate dir for ' + cfg.check_runner.partition(":")[0] + '"]}'
-            py = _q(check_tool._gate_python(ccfg, gate))
+        py = gate_py()
+        if not py:
+            return no_gate()
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {py} scripts/perf_engine_run.py --baseline scripts/perf_baseline.json", PERF_S, tail=None)
+
+    def bench(sha):  # the same clone rule; the corpus is generated in it, the history and baseline live beside the clones so they outlive them
+        t = tree(cfg.check_runner, "bench")
+        py = gate_py()
+        if not py:
+            return no_gate()
+        keep = '"$HOME"/fichero-bench'
+        run = f"PYTHONPATH=fichero-server/src {py} -m fichero_server.evaluation.engine_bench --corpus bench-corpus --baseline {keep}/baseline.json --history {keep}/history.jsonl"
+        return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {{ [ -e {keep}/baseline.json ] || cp fichero-server/scripts/bench_baseline.json {keep}/baseline.json; }} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {run}", BENCH_S, tail=None)
 
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
@@ -507,7 +553,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, probe=probe, perf=perf, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, perf=perf, bench=bench, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:
