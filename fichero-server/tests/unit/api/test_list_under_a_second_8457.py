@@ -8,7 +8,7 @@ import time
 from fichero_server.api.routes.system import activity
 from fichero_server.core import single_flight as single_flight_module
 from fichero_server.core.single_flight import single_flight
-from fichero_server.execution import jobs
+from fichero_server.execution import jobs, run_page_jobs
 
 
 def _thousand_jobs(db) -> None:
@@ -139,8 +139,8 @@ def test_execution_locations_are_read_once_for_fifty_runs(db, monkeypatch):
                    "VALUES (?, ?, ?, 'done', now(), ?, ?)", [f"p{i}", page_kind, f"d{i}", parent, detail])
     monkeypatch.setattr(activity, "_lane_of", lambda kind: "remote" if kind == "remote-read" else "local")
     queries = []
-    real = jobs.page_jobs_of_runs
-    monkeypatch.setattr(jobs, "page_jobs_of_runs", lambda *a, **k: (queries.append(a[1]), real(*a, **k))[1])
+    real = run_page_jobs.page_jobs_of_runs
+    monkeypatch.setattr(run_page_jobs, "page_jobs_of_runs", lambda *a, **k: (queries.append(a[1]), real(*a, **k))[1])
     assert activity._runs_on_of_runs(db, list(expected)) == expected
     assert len(queries) == 1
 
@@ -151,6 +151,15 @@ def test_a_run_with_thousands_of_page_jobs_is_read_up_to_its_cap_and_leaves_the_
                "SELECT 'big' || i, 'make-thumbnail', 'd' || i, 'done', now(), CASE WHEN i % 2 = 0 THEN 'run-big' ELSE 'run-big:step' END "
                "FROM range(3000) t(i)")
     db.execute("INSERT INTO jobs (id, kind, subject, state, created_at, parent_id) VALUES ('s1', 'make-thumbnail', 'x', 'done', now(), 'run-small')")
-    read = jobs.page_jobs_of_runs(db, ["run-big", "run-small", "run-none"])
+    read = run_page_jobs.page_jobs_of_runs(db, ["run-big", "run-small", "run-none"])
     assert len(read["run-big"]) == 200 and len(read["run-small"]) == 1 and read["run-none"] == []
-    assert len(jobs.page_jobs_of_runs(db, ["run-big"], limit=5)["run-big"]) == 5
+    assert len(run_page_jobs.page_jobs_of_runs(db, ["run-big"], limit=5)["run-big"]) == 5
+
+
+def test_wildcard_characters_in_a_run_id_match_only_that_run(db):
+    jobs._ensure(db)
+    for i, parent in enumerate(["a_b", "a_b:step", "aXb", "aXb:step", "a%", "abc:step", "a:b"]):
+        db.execute("INSERT INTO jobs (id, kind, subject, state, created_at, parent_id) VALUES (?, 'make-thumbnail', 'd', 'done', now(), ?)",
+                   [f"w{i}", parent])
+    read = run_page_jobs.page_jobs_of_runs(db, ["a_b", "a%", "a", "a:b"])
+    assert [len(read[t]) for t in ("a_b", "a%", "a", "a:b")] == [2, 1, 1, 1]  # "a" holds "a:b"'s row under its step prefix

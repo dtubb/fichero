@@ -282,7 +282,7 @@ def _run_failure(run: Any) -> Any:
 
 def _runs_on_of_runs(db: Database, thread_ids: list[str]) -> dict[str, Optional[str]]:
     """Where each listed run runs (the Where tab, #6588), from ONE query (#8457): cluster, else cloud, else this Mac; None before any page job."""
-    from fichero_server.execution import jobs as job_queue
+    from fichero_server.execution.run_page_jobs import page_jobs_of_runs
     def usage(detail: Optional[str]) -> list:
         try:
             return (json.loads(detail) if detail else {}).get("usage") or []
@@ -292,7 +292,7 @@ def _runs_on_of_runs(db: Database, thread_ids: list[str]) -> dict[str, Optional[
         cloud = any(isinstance(c, dict) and c.get("place") == "provider" for _, d in rows for c in usage(d))
         return "cluster" if any(_lane_of(kind) == "remote" for kind, _ in rows) else "cloud" if cloud else "this-mac"
 
-    return {t: where(rows) if rows else None for t, rows in job_queue.page_jobs_of_runs(db, thread_ids).items()}
+    return {t: where(rows) if rows else None for t, rows in page_jobs_of_runs(db, thread_ids).items()}
 
 
 def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
