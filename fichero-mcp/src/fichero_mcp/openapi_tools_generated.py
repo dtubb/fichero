@@ -8875,6 +8875,14 @@ def fichero_signs_declare(
     return _rt.call("POST", "/api/signs", json=_rt.body({"code_point": code_point, "list_references": list_references, "name": name, "notes": notes, "picture_segment_id": picture_segment_id, "variant": variant, "variant_of": variant_of}))
 
 
+def fichero_signs_campaign_agreement(
+    *,
+    campaign_id: Annotated[str, Field(description='Campaign Id')],
+) -> Any:
+    "Campaign Agreement\n\nHow far the annotators agree, per page, annotator and sign (`decipher.campaign.agreement`). The lead's to read.\n\nA mark is compared when two or more annotators judged it; each annotator's newest identification counts.\nIt agrees when they all name the same thing.\n\nRoute: GET /api/signs/campaigns/{campaign_id}/agreement (toolset `signs`; reads)."
+    return _rt.call("GET", f"/api/signs/campaigns/{campaign_id}/agreement")
+
+
 def fichero_signs_list_lists(
     *,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
@@ -8909,14 +8917,6 @@ def fichero_signs_list_marks(
 ) -> Any:
     'List Marks\n\nRoute: GET /api/signs/marks (toolset `signs`; reads).'
     return _rt.call("GET", "/api/signs/marks", params={"limit": limit, "offset": offset})
-
-
-def fichero_signs_campaign_agreement(
-    *,
-    campaign_id: Annotated[str, Field(description='Campaign Id')],
-) -> Any:
-    "Campaign Agreement\n\nHow far the annotators agree, per page, annotator and sign (`decipher.campaign.agreement`). The lead's to read.\n\nA mark is compared when two or more annotators judged it; each annotator's newest identification counts.\nIt agrees when they all name the same thing.\n\nRoute: GET /api/signs/marks/campaigns/{campaign_id}/agreement (toolset `signs`; reads)."
-    return _rt.call("GET", f"/api/signs/marks/campaigns/{campaign_id}/agreement")
 
 
 def fichero_signs_line_text(
@@ -11184,11 +11184,11 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_settings_set_sparql_endpoints", "settings", "PUT", "/api/settings/sparql-endpoints", fichero_settings_set_sparql_endpoints),
     GeneratedTool("fichero_signs_list", "signs", "GET", "/api/signs", fichero_signs_list),
     GeneratedTool("fichero_signs_declare", "signs", "POST", "/api/signs", fichero_signs_declare),
+    GeneratedTool("fichero_signs_campaign_agreement", "signs", "GET", "/api/signs/campaigns/{campaign_id}/agreement", fichero_signs_campaign_agreement),
     GeneratedTool("fichero_signs_list_lists", "signs", "GET", "/api/signs/lists", fichero_signs_list_lists),
     GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
     GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
     GeneratedTool("fichero_signs_list_marks", "signs", "GET", "/api/signs/marks", fichero_signs_list_marks),
-    GeneratedTool("fichero_signs_campaign_agreement", "signs", "GET", "/api/signs/marks/campaigns/{campaign_id}/agreement", fichero_signs_campaign_agreement),
     GeneratedTool("fichero_signs_line_text", "signs", "GET", "/api/signs/marks/lines/{segment_id}/text", fichero_signs_line_text),
     GeneratedTool("fichero_signs_mark_counting", "signs", "GET", "/api/signs/marks/{mark_id}/counting", fichero_signs_mark_counting),
     GeneratedTool("fichero_signs_mark_identifications", "signs", "GET", "/api/signs/marks/{mark_id}/identifications", fichero_signs_mark_identifications),

@@ -16134,14 +16134,14 @@
         }
       }
     },
-    "/api/signs/marks/campaigns/{campaign_id}/agreement": {
+    "/api/signs/campaigns/{campaign_id}/agreement": {
       "get": {
         "tags": [
           "signs"
         ],
         "summary": "Campaign Agreement",
         "description": "How far the annotators agree, per page, annotator and sign (`decipher.campaign.agreement`). The lead's to read.\n\nA mark is compared when two or more annotators judged it; each annotator's newest identification counts.\nIt agrees when they all name the same thing.",
-        "operationId": "campaign_agreement_api_signs_marks_campaigns__campaign_id__agreement_get",
+        "operationId": "campaign_agreement_api_signs_campaigns__campaign_id__agreement_get",
         "parameters": [
           {
             "name": "campaign_id",

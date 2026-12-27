@@ -12855,6 +12855,18 @@
       },
       {
         "method": "GET",
+        "path": "/signs/campaigns/{campaign_id}/agreement",
+        "operation_id": "campaign_agreement_api_signs_campaigns__campaign_id__agreement_get",
+        "summary": "Campaign Agreement",
+        "path_params": [
+          "campaign_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "AgreementResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/lists",
         "operation_id": "list_sign_lists_api_signs_lists_get",
         "summary": "List Sign Lists",
@@ -12916,18 +12928,6 @@
         ],
         "request_model": null,
         "response_model": "MarksResponse"
-      },
-      {
-        "method": "GET",
-        "path": "/signs/marks/campaigns/{campaign_id}/agreement",
-        "operation_id": "campaign_agreement_api_signs_marks_campaigns__campaign_id__agreement_get",
-        "summary": "Campaign Agreement",
-        "path_params": [
-          "campaign_id"
-        ],
-        "query_params": [],
-        "request_model": null,
-        "response_model": "AgreementResponse"
       },
       {
         "method": "GET",

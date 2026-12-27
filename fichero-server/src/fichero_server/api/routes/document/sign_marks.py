@@ -23,6 +23,7 @@ from fichero_server.models.segments import Segment
 from fichero_server.models.signs import DeclaredSign, SignList
 
 router = APIRouter(prefix="/marks")
+campaigns_router = APIRouter(prefix="/campaigns")
 
 
 def _blind_pages(db: Database, actor: str) -> set[str]:
@@ -194,7 +195,7 @@ def _key(ident: Identification) -> str:
     return f"sign:{ident.sign_id}" if ident.sign_id else f"{ident.list_id}:{ident.list_number}"
 
 
-@router.get("/campaigns/{campaign_id}/agreement", response_model=AgreementResponse)
+@campaigns_router.get("/{campaign_id}/agreement", response_model=AgreementResponse)
 def campaign_agreement(
     campaign_id: str, db: Database = Depends(get_library_database), actor: str = Depends(request_actor),
 ) -> AgreementResponse:

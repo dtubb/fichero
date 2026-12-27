@@ -18816,6 +18816,18 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("campaign-agreement")
+    def signs_campaign_agreement_get(
+        ctx: typer.Context,
+        campaign_id: str = typer.Argument(..., help='Campaign Id'),
+    ) -> None:
+        """Campaign Agreement (GET /api/signs/campaigns/{campaign_id}/agreement)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/signs/campaigns/{campaign_id}/agreement"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("list-lists")
     def signs_list_lists_get(
         ctx: typer.Context,
@@ -18880,18 +18892,6 @@ def register_generated_openapi_commands(
                 "limit": limit,
                 "offset": offset,
             }
-            return client.request("GET", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
-    @target_app.command("campaign-agreement")
-    def signs_campaign_agreement_get(
-        ctx: typer.Context,
-        campaign_id: str = typer.Argument(..., help='Campaign Id'),
-    ) -> None:
-        """Campaign Agreement (GET /api/signs/marks/campaigns/{campaign_id}/agreement)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/signs/marks/campaigns/{campaign_id}/agreement"
-            params = None
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 

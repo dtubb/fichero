@@ -19,7 +19,7 @@ from fichero_server.actions.registry import ActionContext, ChangeSpec, action, r
 from fichero_server.api.auth import action_context
 from fichero_server.api.library_header import optional_library_path
 from fichero_server.api.routes.document.sign_lists import router as lists_router
-from fichero_server.api.routes.document.sign_marks import router as marks_router
+from fichero_server.api.routes.document.sign_marks import campaigns_router, router as marks_router
 from fichero_server.api.routes.document.signs_answer import ActionAnswer
 from fichero_server.api.routes.document.sign_sequences import router as sequences_router
 from fichero_server.api.main import get_library_database, get_library_database_for_write, readable_documents
@@ -35,6 +35,7 @@ router = APIRouter(prefix="/signs")
 router.include_router(sequences_router)
 router.include_router(lists_router)
 router.include_router(marks_router)
+router.include_router(campaigns_router)
 
 
 class SignDeclareParams(BaseModel):
