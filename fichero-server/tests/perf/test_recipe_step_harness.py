@@ -1,5 +1,5 @@
 """The per-step recorder (`recipe_step_harness`, #8267): one run through the public routes leaves one row of numbers per
-step, and the same run twice leaves the same SQL, cloud-call and token counts."""
+step, and the same measured block twice counts the same SQL, cloud calls and tokens."""
 # ruff: noqa: F811 -- pytest fixtures imported from the sibling tests are named as test arguments
 from __future__ import annotations
 
