@@ -278,7 +278,8 @@ def _tag_claims_with_language(db, claim_ids: list[str], language: str | None) ->
         return
     for claim_id in claim_ids:
         claim = db.get(KnowledgeClaim, claim_id)
-        claim.source_languages = [language]
+        # One claim per entity on the page: it lists every language whose block mentions the entity.
+        claim.source_languages = sorted({*claim.source_languages, language})
         db.save(claim)
 
 

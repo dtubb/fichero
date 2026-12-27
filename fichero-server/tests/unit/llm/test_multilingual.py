@@ -341,4 +341,5 @@ class TestABilingualPageIsOneSetOfRows:
             entities = db.query(KnowledgeEntity, canonical_name=name)
             assert len(entities) == 1, f"{name!r} written {len(entities)} times, not once"
         claims = db.query(KnowledgeClaim, source_document_id=doc.id)
-        assert sorted(claim.source_languages[0] for claim in claims) == ["en", "en", "es", "es"]
+        assert len(claims) == 2, f"{len(claims)} claims for two entities on one page, not two"
+        assert all(claim.source_languages == ["en", "es"] for claim in claims)
