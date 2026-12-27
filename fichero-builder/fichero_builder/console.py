@@ -1441,12 +1441,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         return None
 
     def _events(self):
-        """Each new journal line as one SSE `data:` event; a comment line every 15 s keeps the stream open."""
+        """Each new journal line as one SSE `data:` event, tailed from before the 200 goes out; a comment every 15 s keeps it open."""
+        p, pos, idle = journal.path(), journal.path().stat().st_size if journal.path().exists() else 0, 0
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
-        p, pos, idle = journal.path(), journal.path().stat().st_size if journal.path().exists() else 0, 0
         try:
             while True:
                 size = p.stat().st_size if p.exists() else 0

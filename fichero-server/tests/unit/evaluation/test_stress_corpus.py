@@ -175,3 +175,12 @@ def test_fetcher_rules_match_the_catalogue_guard():
         assert getattr(sc, name).pattern == getattr(guard, name).pattern, name
     entry = {"id": "x", "name": "n", "url": "u", "status": "DRAFT", "stress": {"cells": ["bad"], "pages": ["a"]}}
     assert sc.judge_entry(entry) == guard.judge_entry(entry)
+
+
+def test_fetch_passes_the_egress_gate_before_any_connection(upstream, tmp_path, monkeypatch):
+    url, _ = upstream
+    monkeypatch.setenv("FICHERO_LOCAL_ONLY", "1")
+    monkeypatch.setattr(sc.urllib.request, "urlopen", lambda *a, **k: pytest.fail("a connection opened past the gate"))
+    [result] = run([row(url)], tmp_path)
+    assert result["status"] == "refused" and "Local-only mode is on" in result["reasons"][0]
+    assert not (tmp_path / "cache").exists() or not any((tmp_path / "cache").iterdir())

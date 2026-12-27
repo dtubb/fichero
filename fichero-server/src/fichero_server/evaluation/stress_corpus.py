@@ -24,6 +24,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
+from fichero_server.core.egress import check_egress
+
 AXES = ("script", "mix", "hand", "doc", "model")
 ALLOWED_LICENCES = ("CC0-1.0", "CC-BY-4.0", "CC-BY-SA-4.0", "public-domain", "Etalab-2.0", "OGL-UK-3.0")
 CONVENTION_FIELDS = ("level", "abbreviations", "unicode_form", "private_use", "line_breaks", "deletions_additions",
@@ -109,6 +111,7 @@ def download(url: str, want: str, cache: Path, budget: dict[str, int]) -> Path:
         return hit
     if not url.startswith(("http://", "https://")):
         raise Finding(f"{url} is not an http(s) address")
+    check_egress("cloud", what="the request for a public ground-truth file", to=url)
     cache.mkdir(parents=True, exist_ok=True)
     tmp = cache / f".{want}.part"
     h = hashlib.sha256()

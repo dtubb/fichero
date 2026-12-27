@@ -19,6 +19,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = "fichero-server/src/fichero_server"
@@ -43,7 +44,7 @@ def count(text: str) -> dict[str, int]:
 
 def scan(root: Path) -> dict[str, dict[str, int]]:
     found = {}
-    for p in sorted((root / SRC).rglob("*.py")):
+    for p in sorted(scan_rglob(root / SRC, "*.py")):
         c = count(p.read_text(encoding="utf-8", errors="replace"))
         if c:
             found[p.relative_to(root).as_posix()] = c
