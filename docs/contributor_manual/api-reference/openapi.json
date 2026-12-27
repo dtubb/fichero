@@ -15949,6 +15949,105 @@
         }
       }
     },
+    "/api/signs/marks": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "List Marks",
+        "operationId": "list_marks_api_signs_marks_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarksResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/signs/marks/{mark_id}/identifications": {
+      "get": {
+        "tags": [
+          "signs"
+        ],
+        "summary": "Mark Identifications",
+        "description": "Every identification of the mark, oldest first, side by side.",
+        "operationId": "mark_identifications_api_signs_marks__mark_id__identifications_get",
+        "parameters": [
+          {
+            "name": "mark_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mark Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentificationsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/signs": {
       "post": {
         "tags": [
@@ -88518,6 +88617,85 @@
         ],
         "title": "IIIFImportStarted"
       },
+      "Identification": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "mark_id": {
+            "type": "string",
+            "title": "Mark Id"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value",
+            "default": "sign"
+          },
+          "sign_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Sign Id"
+          },
+          "list_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "List Id"
+          },
+          "list_number": {
+            "type": "string",
+            "nullable": true,
+            "title": "List Number"
+          },
+          "certainty": {
+            "type": "number",
+            "nullable": true,
+            "title": "Certainty"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "title": "Note"
+          },
+          "maker": {
+            "type": "string",
+            "nullable": true,
+            "title": "Maker"
+          },
+          "maker_kind": {
+            "type": "string",
+            "title": "Maker Kind",
+            "default": "person"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mark_id"
+        ],
+        "title": "Identification",
+        "description": "One claim about a mark. Added, never edited."
+      },
+      "IdentificationsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Identification"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "IdentificationsResponse"
+      },
       "ImageBatchCropRequest": {
         "properties": {
           "left": {
@@ -96256,6 +96434,24 @@
         ],
         "title": "ManualPairRequest"
       },
+      "MarkSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "segment_id": {
+            "type": "string",
+            "title": "Segment Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "segment_id"
+        ],
+        "title": "MarkSummary"
+      },
       "MarkTarget": {
         "properties": {
           "segment_id": {
@@ -96355,6 +96551,40 @@
           "document_count"
         ],
         "title": "MarkdownFolderExportResponse"
+      },
+      "MarksResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MarkSummary"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "unidentified": {
+            "type": "integer",
+            "title": "Unidentified"
+          },
+          "value_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Value Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "unidentified",
+          "value_counts"
+        ],
+        "title": "MarksResponse"
       },
       "MembershipBody": {
         "properties": {

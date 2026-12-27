@@ -27,3 +27,25 @@ class Mark(BaseModel):
     provenance_kind: ProvenanceKind = ProvenanceKind.unknown
     created_by: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
+
+
+#: What an identification says about a mark. `sign` names a sign; the rest are values in their own right.
+IDENTIFICATION_VALUES = ("sign", "unclear", "damaged", "not-a-sign")
+
+
+class Identification(BaseModel):
+    """One claim about a mark. Added, never edited."""
+
+    id: str = Field(default_factory=_new_id)
+    mark_id: str
+    value: str = "sign"
+    #: A declared sign, or a number in an imported list; both None unless `value` is `sign`.
+    sign_id: str | None = None
+    list_id: str | None = None
+    list_number: str | None = None
+    certainty: float | None = None
+    note: str | None = None
+    #: Set by the engine from how the write arrived: a person, or a model (a workflow or an agent).
+    maker: str | None = None
+    maker_kind: str = "person"
+    created_at: datetime = Field(default_factory=utc_now)

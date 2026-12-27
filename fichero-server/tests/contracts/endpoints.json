@@ -12898,6 +12898,39 @@
       },
       {
         "method": "GET",
+        "path": "/signs/marks",
+        "operation_id": "list_marks_api_signs_marks_get",
+        "summary": "List Marks",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "MarksResponse"
+      },
+      {
+        "method": "GET",
+        "path": "/signs/marks/{mark_id}/identifications",
+        "operation_id": "mark_identifications_api_signs_marks__mark_id__identifications_get",
+        "summary": "Mark Identifications",
+        "path_params": [
+          "mark_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "IdentificationsResponse"
+      },
+      {
+        "method": "GET",
         "path": "/signs/sequences/counts",
         "operation_id": "sign_counts_api_signs_sequences_counts_get",
         "summary": "Sign Counts",

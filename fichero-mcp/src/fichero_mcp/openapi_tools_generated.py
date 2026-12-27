@@ -8902,6 +8902,23 @@ def fichero_signs_get_list(
     return _rt.call("GET", f"/api/signs/lists/{list_id}")
 
 
+def fichero_signs_list_marks(
+    *,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    'List Marks\n\nRoute: GET /api/signs/marks (toolset `signs`; reads).'
+    return _rt.call("GET", "/api/signs/marks", params={"limit": limit, "offset": offset})
+
+
+def fichero_signs_mark_identifications(
+    *,
+    mark_id: Annotated[str, Field(description='Mark Id')],
+) -> Any:
+    'Mark Identifications\n\nEvery identification of the mark, oldest first, side by side.\n\nRoute: GET /api/signs/marks/{mark_id}/identifications (toolset `signs`; reads).'
+    return _rt.call("GET", f"/api/signs/marks/{mark_id}/identifications")
+
+
 def fichero_signs_counts(
     *,
     document_ids: Annotated[list[str], Field(description='The pages whose lines are the corpus.')],
@@ -11146,6 +11163,8 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_signs_list_lists", "signs", "GET", "/api/signs/lists", fichero_signs_list_lists),
     GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
     GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
+    GeneratedTool("fichero_signs_list_marks", "signs", "GET", "/api/signs/marks", fichero_signs_list_marks),
+    GeneratedTool("fichero_signs_mark_identifications", "signs", "GET", "/api/signs/marks/{mark_id}/identifications", fichero_signs_mark_identifications),
     GeneratedTool("fichero_signs_counts", "signs", "GET", "/api/signs/sequences/counts", fichero_signs_counts),
     GeneratedTool("fichero_signs_distribution", "signs", "GET", "/api/signs/sequences/distribution", fichero_signs_distribution),
     GeneratedTool("fichero_signs_list_instances", "signs", "GET", "/api/signs/{sign_id}/instances", fichero_signs_list_instances),

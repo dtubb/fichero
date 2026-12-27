@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from fastapi import HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.provenance_kind import provenance_kind_from_ctx
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action
 from fichero_server.db import Database
 from fichero_server.models import Segment
-from fichero_server.models.identifications import Mark
+from fichero_server.models.identifications import IDENTIFICATION_VALUES, Identification, Mark
+from fichero_server.models.knowledge import ProvenanceKind
+from fichero_server.models.signs import DeclaredSign, SignList
 from fichero_server.models.segments import assert_not_provisional
 
 
@@ -33,3 +35,55 @@ def _action_mark_record(db: Database, params: MarkRecordParams, ctx: ActionConte
     spec = ChangeSpec(domains=["sign"], target_ids=[mark.id], before=None,
                       after={"mark_id": mark.id}, emit_type="mark.recorded")
     return {"mark_id": mark.id}, spec
+
+
+class MarkIdentifyParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mark_id: str
+    value: str = "sign"
+    sign_id: str | None = None
+    list_id: str | None = None
+    list_number: str | None = None
+    certainty: float | None = Field(default=None, ge=0, le=1)
+    #: Capped: it goes into the audit chain, which nothing can purge.
+    note: str | None = Field(default=None, max_length=500)
+
+
+def _refuse(detail: str):
+    raise HTTPException(status_code=422, detail=detail)
+
+
+@action("mark.identify", MarkIdentifyParams, domains=["sign"], undoable=False)
+def _action_mark_identify(db: Database, params: MarkIdentifyParams, ctx: ActionContext):
+    """Add an identification to a mark; it never replaces another (`decipher.ident.is-a-judgement`)."""
+    if db.get(Mark, params.mark_id) is None:
+        raise HTTPException(status_code=404, detail=f"Mark not found: {params.mark_id}")
+    if params.value not in IDENTIFICATION_VALUES:
+        _refuse(f"value is one of {', '.join(IDENTIFICATION_VALUES)}, not {params.value!r}")
+    names_sign = params.sign_id is not None or params.list_id is not None or params.list_number is not None
+    if params.value != "sign":
+        if names_sign:
+            _refuse(f"{params.value!r} names no sign")
+    elif params.sign_id is not None:
+        if db.get(DeclaredSign, params.sign_id) is None:
+            raise HTTPException(status_code=404, detail=f"Sign not found: {params.sign_id}")
+    elif params.list_id is not None and params.list_number is not None:
+        lst = db.get(SignList, params.list_id)
+        if lst is None:
+            raise HTTPException(status_code=404, detail=f"Sign list not found: {params.list_id}")
+        if params.list_number not in {e["number"] for e in lst.entries}:
+            _refuse(f"{lst.name!r} has no number {params.list_number!r}")
+    else:
+        _refuse("a sign identification names a sign_id, or a list_id with its list_number")
+    kind = provenance_kind_from_ctx(ctx)
+    ident = Identification(
+        mark_id=params.mark_id, value=params.value, sign_id=params.sign_id, list_id=params.list_id,
+        list_number=params.list_number, certainty=params.certainty, note=params.note,
+        maker=ctx.actor or None, maker_kind="person" if kind == ProvenanceKind.human else "model",
+    )
+    db.save(ident)
+    spec = ChangeSpec(domains=["sign"], target_ids=[ident.id], before=None,
+                      after={"identification_id": ident.id, "mark_id": ident.mark_id, "value": ident.value},
+                      emit_type="mark.identified")
+    return {"identification_id": ident.id}, spec

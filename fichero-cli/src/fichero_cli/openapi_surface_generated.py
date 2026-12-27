@@ -18867,6 +18867,34 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("list-marks")
+    def signs_list_marks_get(
+        ctx: typer.Context,
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """List Marks (GET /api/signs/marks)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/signs/marks"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("mark-identifications")
+    def signs_mark_identifications_get(
+        ctx: typer.Context,
+        mark_id: str = typer.Argument(..., help='Mark Id'),
+    ) -> None:
+        """Mark Identifications (GET /api/signs/marks/{mark_id}/identifications)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/signs/marks/{mark_id}/identifications"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("counts")
     def signs_counts_get(
         ctx: typer.Context,

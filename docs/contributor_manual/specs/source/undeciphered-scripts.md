@@ -419,14 +419,17 @@ Marks and identifications:
 - `decipher.mark.before-sign` — **[PARTIAL]** (#5329) a mark can be recorded with only its shape and
   no identification, and is counted, compared and clustered as a mark.
   **Built:** a mark is a segment recorded by `mark.record`, counted by `GET /api/signs/marks` with its unidentified count (`fichero-server/tests/unit/api/test_marks_5329.py`). **Not built:** comparing and clustering marks.
-- `decipher.ident.is-a-judgement` — **[GAP]** (#5329) identifying a mark as a sign is a claim
+- `decipher.ident.is-a-judgement` — **[OK]** (#5329) identifying a mark as a sign is a claim
   with its maker, certainty, sign list and note, and never overwrites another identification.
-- `decipher.ident.rivals-coexist` — **[GAP]** (#5329) a mark can carry several identifications
+  **Built:** `mark.identify` adds an `Identification` (maker, certainty, list and number or declared sign, note); none is edited or replaced (`fichero-server/tests/unit/api/test_marks_5329.py`).
+- `decipher.ident.rivals-coexist` — **[OK]** (#5329) a mark can carry several identifications
   at once, from people and models, shown side by side.
+  **Built:** `GET /api/signs/marks/{mark_id}/identifications` lists them with their maker and maker kind (`fichero-server/tests/unit/api/test_marks_5329.py`).
 - `decipher.ident.counting-rule` — **[GAP]** (#5329) which identification counts follows the
   project's rule; a machine proposal never counts until a person accepts it.
-- `decipher.ident.unclear-is-a-value` — **[GAP]** (#5329) unclear, damaged and not-a-sign are
+- `decipher.ident.unclear-is-a-value` — **[OK]** (#5329) unclear, damaged and not-a-sign are
   values, counted as such.
+  **Built:** the values need no sign; `GET /api/signs/marks` counts them (`fichero-server/tests/unit/api/test_marks_5329.py`).
 - `decipher.text.derived-from-identifications` — **[GAP]** (#5329) a line's text is worked out
   from its counting identifications, so a change reaches every count, search and export.
 - `decipher.instances.without-code-point` — **[GAP]** (#4939) every instance of a sign is gathered with
