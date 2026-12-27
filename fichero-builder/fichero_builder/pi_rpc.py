@@ -1,5 +1,5 @@
 """The Pi worker kind over RPC (dev-workflows.node.worker, Step 3.1): `pi --mode rpc` on a pipe, `prompt`, `steer`,
-`abort`, `get_session_stats`; the policy a `tool_call` extension asks of us (`fichero-builder/pi/policy.ts`), which
+`abort`, `get_session_stats`; the policy a `tool_call` extension asks of us (`fichero-builder/agents/adapters/pi/policy.ts`), which
 blocks on any answer but ALLOW and on its own crash. Pi 0.75.5's rpc.md: JSON lines, LF only, `id` correlates
 responses, events carry no id. Imports nothing from the engine.
 ponytail: one reader thread and a queue; no reconnect, a dead Pi is a dead worker (the watcher parks it)."""
@@ -50,7 +50,7 @@ def policy_argv(root, worktree, scratch) -> list[str]:
     return [sys.executable, "-P", "-m", "fichero_builder.pi_rpc", "policy", "--root", str(root), "--worktree", str(worktree), "--scratch", str(scratch)]
 
 
-EXTENSION = Path(__file__).resolve().parents[1] / "pi" / "policy.ts"
+EXTENSION = Path(__file__).resolve().parents[1] / "agents" / "adapters" / "pi" / "policy.ts"
 
 
 class Pi:

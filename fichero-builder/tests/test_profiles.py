@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import policy_hook, profiles
+from fichero_builder import pi_rpc, policy_hook, profiles
 
 ROOT = Path(__file__).resolve().parents[2]
 AGENTS = ROOT / "fichero-builder" / "agents"
@@ -103,3 +103,10 @@ def test_the_root_agents_folder_is_retired_with_a_note_in_agents_md():
     assert not (ROOT / "agents").exists()
     notes = [line for line in (ROOT / "AGENTS.md").read_text().splitlines() if "retired" in line.lower() and "fichero-builder/agents/" in line]
     assert notes, "AGENTS.md needs a line saying the root agents/ folder is retired and where its prompts went"
+
+
+def test_the_pi_policy_extension_lives_in_the_adapter_folder():
+    """agent-profiles.folder.one-place (#6623): Pi's policy.ts moves from fichero-builder/pi/ into adapters/pi/."""
+    assert (AGENTS / "adapters" / "pi" / "policy.ts").is_file()
+    assert not (ROOT / "fichero-builder" / "pi").exists()
+    assert pi_rpc.EXTENSION == AGENTS / "adapters" / "pi" / "policy.ts"
