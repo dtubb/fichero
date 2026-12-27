@@ -209,6 +209,7 @@ def page_from_library(
                 ref=row.id,
                 parent_ref=row.parent_segment_id if row.parent_segment_id in ids else None,
                 kind_raw=row.kind_raw,
+                attributes=dict(row.metadata.get("attributes") or {}),
                 confidence=row.confidence,
                 reading_confidence=items[0].machine_confidence if items else None,
                 reading_confidences=[i.machine_confidence for i in items],

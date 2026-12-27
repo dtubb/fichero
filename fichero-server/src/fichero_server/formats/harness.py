@@ -182,6 +182,9 @@ class PageSegment:
     #: Who made the reading written first, as `{"type": "Person" | "Software", "name": ...}`; None when
     #: there is no reading or it names no maker.
     reading_maker: dict[str, str] | None = None
+    #: A region's free key/value attributes (hand, date, subtype, a person's note ...; `Segment.metadata["attributes"]`).
+    #: Empty when the file stated none; a line gets its region's through the cascade, never a copy here.
+    attributes: dict[str, str] = field(default_factory=dict)
     #: Anything the format stated that the model has no field for, kept verbatim
     #: (`source.format.keeps-unrecognised`).
     foreign: dict[str, Any] = field(default_factory=dict)
