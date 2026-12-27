@@ -22,7 +22,7 @@ Tags: [OK] built and pinned · [PARTIAL] exists, partly wired or unpinned · [GA
 
 Each line is one testable behaviour. A line that says "the shared rule" is defined once in the shared spec and not repeated here.
 
-- `step.read-a-page.does-its-job` [BROKEN] (#8503) — given a page, the step writes a page reading into the source model and records nothing else. Pinned by `fichero-server/tests/unit/recipes/test_cloud_text_pick_and_every_step_chooses_6088.py`.
+- `step.read-a-page.does-its-job` [BROKEN] (#8503) — given a page, the step writes a page reading into the source model and records nothing else. Pinned by `fichero-server/tests/unit/recipes/test_cloud_text_pick_and_every_step_chooses_6088.py`. *(Translate is its own step since #6052: the code and tests named here follow it.)*
 - `step.read-a-page.page-image-is-resolved` [GAP] (#8508) — the step gets its page image only from `step.shared.page-image`, never by building a path; a missing image fails that page only with the one-page "missing image" error. Test: test_step_read_a_page_contract_8508 (to write).
 - `step.read-a-page.model-by-ref` [GAP] (#8508) — the model comes from `step.shared.model-ref` and the step is listed in `CHOICE_JOBS` (`step_choices.py:15`), so Set Up offers its chooser. Test: test_step_read_a_page_contract_8508 (to write).
 - `step.read-a-page.unpriced-model-asked-once` [BROKEN] (#8503) — a model with no price row is asked about once before page 1 (`step.shared.unpriced-asked-once`), never refused on every page. Test: test_step_read_a_page_contract_8508 (to write).

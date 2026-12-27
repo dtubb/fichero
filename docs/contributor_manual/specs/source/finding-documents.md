@@ -285,7 +285,7 @@ involve the company it names. Lessons the tool must carry:
   how many documents the run proposed and how many it applied: "N documents proposed, M applied", from the
   run's summary (`documents_proposed`, `documents_accepted`); the engine counts, the app only words it.
   **Built 2026-10-11 (app):** `ActivityDetails+RunStages.made`; pinned by
-  `fichero/Tests/Unit/general/Models/ActivityStageCardsTests.swift`.
+  `fichero/Tests/Unit/general/Models/ActivityStageCardsTests.swift`. *(Translate is its own step since #6052: the code and tests named here follow it.)*
 - `finddocs.corrections-teach` — **[PARTIAL]** (#5550) every accept, reject and adjustment is kept as a
   labelled example for the project. **Built 2026-10-07 (engine):** accepted and rejected documents keep
   their state on the stored proposal (`finddocs.reject`, undoable). **Built 2026-10-10 (engine):** each

@@ -2699,7 +2699,7 @@ and node, not by job); a retry action for failed pages.
   and a skipped stage says why in one short sentence. (The Organise stage's own line is `finddocs.review.activity` in
   `source/finding-documents.md`.) Built: `fichero/fichero/Views/Activity/Detail/ActivityDetails+RunStages.swift`
   (`stageCards`), drawn by `fichero/fichero/Views/Activity/Detail/ActivityDetailsStageCards.swift`. Tests:
-  `fichero/Tests/Unit/general/Models/ActivityStageCardsTests.swift`, `fichero/Tests/Unit/general/Models/ActivityPopoverRunTests.swift`.
+  `fichero/Tests/Unit/general/Models/ActivityStageCardsTests.swift`, `fichero/Tests/Unit/general/Models/ActivityPopoverRunTests.swift`. *(Translate is its own step since #6052: the code and tests named here follow it.)*
 - `activity.details.open-in-the-app` — **[PARTIAL]** (#5561, #5560) a page row offers *Open the page*
   and a step or run row *Show the pages*, which select those documents in the Library window. Built: *Open the page* (`UIVerbs.openNode`) and *Show the pages* (`UIVerbs.selectNodes`); their presence is pinned, the Library's selection after them is not.
 - `activity.details.follows-the-row` — **[OK]** (#5561) the view follows the selected row: it
