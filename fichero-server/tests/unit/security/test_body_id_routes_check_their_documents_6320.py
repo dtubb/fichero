@@ -150,3 +150,9 @@ def test_the_organize_writes_refuse_a_denied_page(project, callers):
                          provenance_kind=ProvenanceKind.human)
     db.save(order)
     assert _every_caller_refused(callers, f"/api/organize/orders/{order.id}/place", {"item_id": project.ids["b1"], "at_end": True})
+
+
+def test_running_one_tool_alone_on_a_denied_page(project, callers):
+    b1 = project.ids["b1"]
+    body = {"tool_name": "clean_text", "selection": {"kind": "documents", "ids": [b1]}}
+    assert _every_caller_refused(callers, "/api/workflow-execution/run-tool", body)
