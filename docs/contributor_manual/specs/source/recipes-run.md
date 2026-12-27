@@ -364,7 +364,7 @@ replaces the Kraken figure before #6212 is coded.
   fichero-server/tests/unit/db/test_fresh_library_open_statements_6221.py.
 - `recipes-run.engine.empty-read-names-its-cause` — **[OK]** (#8594) a Read try that read nothing carries `empty` in its
   result: `cause` (`no_lines`, `no_text_from_model` or `unparseable_answer`), `raw_answers` for the run log and the
-  `cost_usd` it was charged. Built: `recipes/samples.py` `empty_read`. Test:
+  `cost_usd` it was charged. Built: `fichero-server/src/fichero_server/recipes/samples.py` `empty_read`. Test:
   fichero-server/tests/unit/recipes/test_a_read_try_that_read_nothing_is_failed_6733.py.
 - `recipes-run.engine.empty-kraken-lines-are-named` — **[OK]** (#6219) a Kraken read of a page's working lines that
   came back empty on most or every line leaves each of those lines unread with the reason in words ("most lines came
