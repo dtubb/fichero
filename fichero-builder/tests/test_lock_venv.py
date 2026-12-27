@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 
-from fichero_builder import check_tool
+from fichero_builder import check_tool, lock_venv
 
 FAKE_UV = """#!/bin/sh
 case "$1 $2" in
-  "venv -q") for last; do :; done; mkdir -p "$last/bin"; printf '#!/bin/sh\\n' > "$last/bin/python"; chmod +x "$last/bin/python" ;;
+  "venv -q") for last; do :; done; sleep 1; mkdir -p "$last/bin"; printf '#!/bin/sh\\n' > "$last/bin/python"; chmod +x "$last/bin/python" ;;
   "pip freeze") echo "pytest==9.0" ;;
   "export --frozen") while [ "$1" != "-o" ]; do shift; done; echo "pypdf==6.0" > "$2" ;;
   "pip install") for last; do :; done; cat "$last" >> "$UV_LOG" ;;
@@ -34,7 +35,7 @@ def test_the_lock_venv_is_built_from_the_commits_lock_once(tmp_path):
     lock.parent.mkdir(parents=True)
     lock.write_text("version = 1\n")
     log = tmp_path / "uv.log"
-    script = check_tool.lock_venv_script("/gate/venv/bin/python", str(tmp_path / "gate"), str(lock))
+    script = lock_venv.script("/gate/venv/bin/python", str(tmp_path / "gate"), str(lock))
     first = _run_script(script, tmp_path, log)
     assert first.returncode == 0, first.stderr
     py = first.stdout.strip().splitlines()[-1]
@@ -45,6 +46,40 @@ def test_the_lock_venv_is_built_from_the_commits_lock_once(tmp_path):
     assert again.stdout.strip() == py and not log.exists()
     lock.write_text("version = 1\n# pypdf\n")  # a new lock is a new venv
     assert _run_script(script, tmp_path, log).stdout.strip() != py
+
+
+def _fake_uv(tmp_path):
+    (tmp_path / ".local/bin").mkdir(parents=True)
+    uv = tmp_path / ".local/bin/uv"
+    uv.write_text(FAKE_UV)
+    uv.chmod(0o755)
+    lock = tmp_path / "run-1/fichero-server/uv.lock"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("version = 1\n")
+    return lock
+
+
+def test_two_rungs_asking_for_one_lock_build_it_once(tmp_path):
+    lock = _fake_uv(tmp_path)
+    log = tmp_path / "uv.log"
+    script = lock_venv.script("/gate/venv/bin/python", str(tmp_path / "gate"), str(lock))
+    env = {"HOME": str(tmp_path), "PATH": f"{tmp_path}/.local/bin:/usr/bin:/bin", "UV_LOG": str(log)}
+    procs = [subprocess.Popen(["sh", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env) for _ in range(2)]
+    outs = [p.communicate() for p in procs]
+    assert [p.returncode for p in procs] == [0, 0], outs
+    assert outs[0][0] == outs[1][0] and "/lockvenv/" in outs[0][0]
+    assert log.read_text().count("pytest==9.0") == 1, "the second rung waited and reused the first's venv"
+    assert not list((tmp_path / "gate/lockvenv").glob("*.lock")), "the build lock is released"
+
+
+def test_only_the_newest_venvs_are_kept(tmp_path):
+    lock = _fake_uv(tmp_path)
+    log = tmp_path / "uv.log"
+    for n in range(lock_venv.KEEP + 2):
+        lock.write_text(f"version = {n}\n")
+        assert _run_script(lock_venv.script("/g/python", str(tmp_path / "gate"), str(lock)), tmp_path, log).returncode == 0
+        time.sleep(1.1)  # ls -t orders by whole-second mtime
+    assert len([d for d in (tmp_path / "gate/lockvenv").iterdir() if (d / ".ok").exists()]) == lock_venv.KEEP
 
 
 def test_a_remote_run_uses_the_lock_venv_python(tmp_path, monkeypatch):
