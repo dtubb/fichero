@@ -1,0 +1,878 @@
+[
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/check.py",
+  "function": "cancel_check_run"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/check.py",
+  "function": "record_verdict"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/check.py",
+  "function": "start_check_run"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/bibliography.py",
+  "function": "attach_record"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/bibliography.py",
+  "function": "bulk_import_persist"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/bibliography.py",
+  "function": "patch_metadata"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/bibliography.py",
+  "function": "resolve"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/bibliography.py",
+  "function": "run_extractor"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/citations.py",
+  "function": "create_citation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/citations.py",
+  "function": "delete_citation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/citations.py",
+  "function": "patch_citation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/references.py",
+  "function": "delete_reference"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/citation/references.py",
+  "function": "patch_reference"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/claims.py",
+  "function": "create_claim"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/claims.py",
+  "function": "delete_claim"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/claims.py",
+  "function": "patch_claim"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "batch_set_claim_curation_state"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "batch_transition_claims"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "dedupe_claims"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "merge_claims"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "prune_trivial_claims"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "transition_claim"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/curation.py",
+  "function": "unmerge_claims"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/links.py",
+  "function": "create_claim_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/links.py",
+  "function": "delete_claim_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/claim/links.py",
+  "function": "update_claim_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/annotations.py",
+  "function": "create_annotation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/annotations.py",
+  "function": "delete_annotation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/annotations.py",
+  "function": "patch_annotation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/annotations.py",
+  "function": "promote_to_claim"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
+  "function": "bulk_create_artifacts"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
+  "function": "create_artifact"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
+  "function": "delete_artifact"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
+  "function": "edit_artifact_regions"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/artifacts.py",
+  "function": "update_artifact"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/classifications.py",
+  "function": "create_value"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/classifications.py",
+  "function": "delete_value"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/classifications.py",
+  "function": "patch_value"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/content_representations.py",
+  "function": "create_representation_route"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/content_representations.py",
+  "function": "create_representations_batch_route"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/content_representations.py",
+  "function": "create_revision"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/editorial.py",
+  "function": "record_many"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/editorial.py",
+  "function": "withdraw_many"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/format_import.py",
+  "function": "import_document_page"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/georeference.py",
+  "function": "set_transformation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/reading_orders.py",
+  "function": "create_reading_order"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/reading_orders.py",
+  "function": "place_in_reading_order"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/rights.py",
+  "function": "set_rights"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/rights.py",
+  "function": "set_rights_many"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/rights.py",
+  "function": "withdraw_rights"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segment_readings.py",
+  "function": "choose_segment_reading"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segment_readings.py",
+  "function": "correct_segment_line"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segment_readings.py",
+  "function": "set_reading_ground_truth"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "accept_match"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "carry_across_match"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "create_pass"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "create_segment"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "create_segments_bulk"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "delete_pass"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "delete_segments"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "join_rows"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "merge_segments"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "propose_match"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "regenerate_outline"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "reject_match"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "reparent_segments"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "restore_segment_version"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "set_pass_ground_truth"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "set_segments_ground_truth"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "split_segment"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "undelete_segments"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "update_segment"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/segments.py",
+  "function": "update_segments_many"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/signs.py",
+  "function": "declare_sign"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/signs.py",
+  "function": "withdraw_sign"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/source_settings.py",
+  "function": "put_source_setting"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/sources.py",
+  "function": "delete_source"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/sources.py",
+  "function": "update_source"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/sources.py",
+  "function": "upsert_source"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/document/typed_links.py",
+  "function": "create_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "add_entity_aliases"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "bulk_upsert_entities"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "delete_entity"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "patch_entity"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "repoint_mention"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "respan_mention"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/entities.py",
+  "function": "upsert_entity"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/taxonomy.py",
+  "function": "post_decision"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/taxonomy.py",
+  "function": "post_membership"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/entity/taxonomy.py",
+  "function": "put_kinds"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/evaluation.py",
+  "function": "start_evaluation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/find_documents.py",
+  "function": "accept_find_documents_proposal"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/find_documents.py",
+  "function": "reject_find_documents_proposal"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/find_documents.py",
+  "function": "score_find_documents"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/find_documents.py",
+  "function": "start_find_documents"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/ingest/core.py",
+  "function": "ingest_xlsx"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/ingest/export.py",
+  "function": "keep_export"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/ingest/export.py",
+  "function": "remove_kept_export"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/ingest/export.py",
+  "function": "update_kept_export"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/canvas.py",
+  "function": "arrange_folder_canvas_layout"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/canvas.py",
+  "function": "create_folder_canvas_item"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/canvas.py",
+  "function": "delete_folder_canvas_item"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/canvas.py",
+  "function": "save_folder_canvas_layout"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/canvas.py",
+  "function": "update_folder_canvas_item"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "add_claim_to_pattern"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "backtrack_circle"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "create_circle_state"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "create_framework"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "create_interpretation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "create_pattern"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "delete_framework"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "navigate_circle"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "update_framework"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "update_interpretation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/interpretation/hermeneutics.py",
+  "function": "update_pattern"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "create_claim_rule"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "create_claim_rules_batch"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "create_entity_rule"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "create_entity_rules_batch"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "delete_claim_rule"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/curation_rules.py",
+  "function": "delete_entity_rule"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "batch_set_entity_curation_state"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "enrich_import"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "link_external_authority"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "merge_entities"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "put_external_authority_settings"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/entity_curation.py",
+  "function": "split_entity"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/inclusion.py",
+  "function": "upsert_inclusion"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
+  "function": "create_prediction_review"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
+  "function": "decide_prediction_review"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
+  "function": "train"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/pykeen.py",
+  "function": "verify_prediction"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/rebuild.py",
+  "function": "rebuild_kg"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/render.py",
+  "function": "generate_entity_bio"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/review.py",
+  "function": "accept_pair"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/review.py",
+  "function": "queue_pair"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/review.py",
+  "function": "reject_pair"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/kg/triangulation.py",
+  "function": "recompute_triangulation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/library/links.py",
+  "function": "create_library_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/library/links.py",
+  "function": "delete_library_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/library/links.py",
+  "function": "update_library_link"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/mcp/tools.py",
+  "function": "mcp_check_verdict"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/reading_at_scale.py",
+  "function": "cancel_reading_job"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/reading_at_scale.py",
+  "function": "catch_up_reading_job"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/reading_at_scale.py",
+  "function": "resend_failed_shards"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/reading_at_scale.py",
+  "function": "start_reading_at_scale"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "create_plan"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "create_project"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "create_step"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "create_task"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "delete_project"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "update_plan"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "update_project"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "update_step"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/crud.py",
+  "function": "update_task"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/notes.py",
+  "function": "create_checklist"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/notes.py",
+  "function": "create_note"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/notes.py",
+  "function": "create_search_source"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/notes.py",
+  "function": "toggle_checklist_item"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/notes.py",
+  "function": "update_note"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/research/tools.py",
+  "function": "browser_save"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+  "function": "delete_saved_search"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+  "function": "duplicate_saved_search"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+  "function": "reorder_saved_searches"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+  "function": "save_search"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/search/core.py",
+  "function": "update_saved_search"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/sync_folders.py",
+  "function": "put_intake"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/sync_folders.py",
+  "function": "put_mode"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/sync_folders.py",
+  "function": "remove_duplicates"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/sync_folders.py",
+  "function": "tie_folder"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/sync_folders.py",
+  "function": "untie_folder"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "archive_jobs"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "bulk_delete_jobs"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "cleanup_old_activities"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "clear_failed_jobs"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "continue_all"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "delete_activity"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "pause_all"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "put_run_settings"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "set_background_mode"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "set_background_paused"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "stop_all"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "unarchive_jobs"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "undelete_jobs"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/activity.py",
+  "function": "unload_idle_models"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/bookmarks.py",
+  "function": "create_bookmark"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/chat.py",
+  "function": "create_conversation"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/chat.py",
+  "function": "delete_agent_workspace"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/chat.py",
+  "function": "patch_agent_workspace_members"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/chat.py",
+  "function": "save_conversation_as_workspace"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/migrations.py",
+  "function": "rollback_migration"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/migrations.py",
+  "function": "run_migration"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py",
+  "function": "change_cloud_cap"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py",
+  "function": "put_card_edit"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py",
+  "function": "revert_card_edit"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py",
+  "function": "use_bakeoff_choice"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "_use_unsure_correction"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "accept_unpriced_cloud_model"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "allow_cloud"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "change_project_layers"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "choose_font"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "put_step_on_a_place"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "save_project_setup"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "use_candidate_for_step"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "use_installed_instead"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "use_readers_for_step"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/system/recipes.py",
+  "function": "use_setup_pick_for_step"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "cancel_reasons_job"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "cancel_training_job"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "make_trained_model_global"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_gathering_reasons"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_kraken_training"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_kraken_training_here"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_reasons_ab"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_regions_training_here"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/training.py",
+  "function": "start_vision_lora_training"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py",
+  "function": "archive_workflow_runs_route"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py",
+  "function": "delete_thread"
+ },
+ {
+  "file": "fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py",
+  "function": "delete_workflow_runs_route"
+ }
+]
