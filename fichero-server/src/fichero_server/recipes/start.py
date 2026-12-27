@@ -448,25 +448,6 @@ def _automatic_skip(step: dict, automatic: dict | None) -> tuple[str, str] | Non
     return None
 
 
-def with_saved_translations(recipe: dict) -> dict:
-    """A recipe saved with `translation:<tag>` among Normalise's levels, read as a Normalise step and a Translate step with
-    that language (`designer.translate.is-its-own-step`): the Translate step is the Normalise step's own model, set after it."""
-    from fichero_server.recipes.answers import split_saved_translations
-
-    steps: list[dict] = []
-    for step in recipe.get("steps") or []:
-        target = (step.get("settings") or {}).get("target")
-        levels, languages = split_saved_translations(target) if step.get("job") == "translate-transliterate-normalise" else ([], [])
-        if not languages:
-            steps.append(step)
-            continue
-        if levels:
-            steps.append({**step, "settings": {**step["settings"], "target": levels}})
-        steps.append({**step, "id": f"{step['id']}-translate" if levels else step["id"], "job": "translate",
-                      "settings": {"languages": languages}})
-    return {**recipe, "steps": steps}
-
-
 def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None = None,
                automatic: dict | None = None, job_answers: dict | None = None,
                job_answers_by_folder: dict | None = None, db: Any = None) -> dict[str, Any]:
@@ -496,6 +477,8 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
     if not recipe:
         return {"runs": [], "workflows": [], "skipped": [], "offered": [], "waiting": [], "fallbacks": [],
                 "refusals": ["this project has no recipe yet: run setup first"]}
+    from fichero_server.recipes.translate_step import with_saved_translations
+
     recipe = with_saved_translations(recipe)
     runs: list[dict[str, Any]] = []
     skipped: list[dict[str, str | None]] = []
@@ -677,19 +660,13 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                 entry.update(layer=settings.get("layer", "readings"), provider=override[0], model=override[1],
                              prompt=step.get("prompt"))
             elif job == "translate":
-                from fichero_server.recipes.answers import translate_languages, translation_title
+                from fichero_server.recipes.translate_step import translate_entry
 
-                languages, wrong = translate_languages(settings.get("languages"))
-                if wrong or not languages:
-                    skip(sid, f"{label}: " + ("; ".join(wrong) or "it names no language to translate into"),
-                         "choose the languages under Translate in the project's setup")
+                made = translate_entry(settings, _override(pin), pin)
+                if isinstance(made, tuple):  # (why, the fix setup offers)
+                    skip(sid, f"{label}: {made[0]}", made[1])
                     continue
-                override = _override(pin)
-                if override is None:
-                    skip(sid, f"{label}: this step is done by a text model, and {pin} is not one", "choose-model")
-                    continue
-                entry.update(provider=override[0], model=override[1], languages=languages,
-                             workflow=translation_title(languages), source_level=settings.get("from") or None)
+                entry.update(made)
             elif job in ("split-into-entries", "describe-for-the-catalogue"):
                 override = _override(pin)
                 if override is None:

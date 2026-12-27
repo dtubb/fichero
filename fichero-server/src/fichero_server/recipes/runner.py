@@ -773,32 +773,6 @@ def _run_find_documents(db: Any, card: dict[str, Any], documents: list[str], par
         unlink_child(child)
 
 
-def _run_entries(db: Any, card: dict[str, Any], documents: list[str], parent: str,
-                 step: dict[str, Any]) -> tuple[str | None, str, str | None]:
-    """A diary or register split into its dated entries (`source.onboard.auto.diary-entries`, #5581): the Diary
-    Entries workflow's own splitter, with the step's model, over the pages that have text. The step's account
-    (`entries`) says how many pages it split, how many had no text, and what it made of their entries."""
-    from fichero_server.llm import LLMConfig
-    from fichero_server.models import Document
-    from fichero_server.workflows.tools.diary_entries import split_pages_into_entries
-
-    pages = [page for page in (db.get(Document, doc_id) for doc_id in documents) if page is not None]
-    with_text = [page for page in pages if (page.page_content or "").strip()]
-    config = LLMConfig(provider=card["provider"], model=card["model"])
-    try:
-        _made, totals, errors, _lines = asyncio.run(split_pages_into_entries(
-            db, with_text, config, stop=lambda: _stop_asked(parent)))
-    except Exception as exc:  # noqa: BLE001 -- the model's failure, in its words, on the step
-        step["entries"] = {"pages": len(with_text), "without_text": len(pages) - len(with_text)}
-        return None, "failed", f"the entries were not split: {exc}"
-    step["entries"] = {"pages": len(with_text), "without_text": len(pages) - len(with_text), **totals}
-    if _stop_asked(parent):  # stopped before its next page (#5609): `pages` says how many it split
-        return None, "cancelled", "Stopped by you"
-    if errors:
-        return None, "failed", "; ".join(errors)
-    return None, "done", None
-
-
 def _run_translate(db: Any, card: dict[str, Any], documents: list[str], parent: str,
                    step: dict[str, Any]) -> tuple[str | None, str, str | None]:
     """The Translate step (`designer.translate.*`): each page's chosen reading, as text, translated into each language asked by
@@ -2060,7 +2034,9 @@ def _run_card(db: Any, card: dict[str, Any], documents: list[str], kinds: dict[s
     elif card["card"] == "find-documents":
         child, state, why = _run_find_documents(db, card, documents, job_id, started_by)
     elif card["card"] == "entries":
-        child, state, why = _run_entries(db, card, documents, job_id, scratch)
+        from fichero_server.recipes.entries_step import run_entries
+
+        child, state, why = run_entries(db, card, documents, lambda: _stop_asked(job_id), scratch)
     elif card["card"] == "translate":
         child, state, why = _run_translate(db, card, documents, job_id, scratch)
     elif card["card"] == "catalogue":

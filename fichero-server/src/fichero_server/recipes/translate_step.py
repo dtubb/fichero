@@ -9,6 +9,8 @@ from __future__ import annotations
 import asyncio
 from typing import Any, Callable
 
+from fichero_server.recipes.answers import translate_languages, translation_title
+
 SYSTEM = ("You translate historical documents. Translate the text you are given into the language asked, keeping its line "
           "order and meaning. Return only the translation, one translated line for each line given.")
 
@@ -89,3 +91,34 @@ def translate_pages(db: Any, documents: list[str], *, provider: str, model: str,
                            language=tag, producer_model=f"{provider}/{model}")
             account["translated"] += 1
     return account
+
+
+def with_saved_translations(recipe: dict) -> dict:
+    """A recipe saved with `translation:<tag>` among Normalise's levels, read as a Normalise step and a Translate step with
+    that language (`designer.translate.is-its-own-step`): the Translate step is the Normalise step's own model, set after it."""
+    from fichero_server.recipes.answers import split_saved_translations
+
+    steps: list[dict] = []
+    for step in recipe.get("steps") or []:
+        target = (step.get("settings") or {}).get("target")
+        levels, languages = split_saved_translations(target) if step.get("job") == "translate-transliterate-normalise" else ([], [])
+        if not languages:
+            steps.append(step)
+            continue
+        if levels:
+            steps.append({**step, "settings": {**step["settings"], "target": levels}})
+        steps.append({**step, "id": f"{step['id']}-translate" if levels else step["id"], "job": "translate",
+                      "settings": {"languages": languages}})
+    return {**recipe, "steps": steps}
+
+
+def translate_entry(settings: dict, override: tuple[str, str] | None, pin: Any) -> dict | tuple[str, str]:
+    """What Start's plan adds to the Translate step's entry: the model, the languages, the run's name and the reading it
+    translates; or `(why, fix)` where it cannot run."""
+    languages, wrong = translate_languages(settings.get("languages"))
+    if wrong or not languages:
+        return "; ".join(wrong) or "it names no language to translate into", "choose the languages under Translate in the project's setup"
+    if override is None:
+        return f"this step is done by a text model, and {pin} is not one", "choose-model"
+    return {"provider": override[0], "model": override[1], "languages": languages,
+            "workflow": translation_title(languages), "source_level": settings.get("from") or None}
