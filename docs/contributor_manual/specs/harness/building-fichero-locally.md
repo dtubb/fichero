@@ -548,6 +548,15 @@ Spec-change: owner 2026-11-20.
   batch of two commits whose sum is over the bound becomes two steps that each pass the bound; one commit over the
   bound alone is a question for the manager, never a silent pass. Serves: reliable, with little supervision.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
+  Built: `builder done` on an external lane over the bound hands in its first piece (the longest prefix that fits, on a
+  commit boundary that never splits a test commit from the fix citing its issue) and records the original head as the
+  rest; the landing of that piece hands the rest in again, so it becomes the lane's next batch at the original head
+  unless a step at or after the cursor already holds it (the rest is an ancestor of its head or piece head: `pieces.held`),
+  then nothing is queued again (`fichero-builder/fichero_builder/queue.py` `done`, `tick_lane`; the cut in `fichero-builder/fichero_builder/pieces.py`
+  `cut_to_piece`, `first_piece`; the rest is handed in again by `tick_lane`). A maintainer lane is never cut (the bound skips its batches), nor a lane
+  whose base does not resolve. One commit alone over the bound is refused with an alert.
+  Test: `fichero-builder/tests/test_diff_bound_split.py`. Left: the part-2 step named above is not made; the rest is
+  a batch of the same lane.
 - `local.removed-tree-is-not-a-moved-tree` [OK] (#6589) — the check that no tree outside a step's own moved reads a tree
   that was removed since the step started (a landed lane's cleanup) as removed, and says nothing: `queue.tree_check` skips
   a path that no longer exists, and a landed lane's tree is not snapshotted (tests
@@ -1740,7 +1749,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   landed the rest (`red-landed`) it stays (train-20261203-214318 landed 3 of 4 and the next train was cut to 2). The train's journal row carries `size`
   and the number left waiting. Tests: `fichero-builder/tests/test_train_queue.py::test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait`, `fichero-builder/tests/test_train_queue.py::test_the_train_size_and_the_last_results_survive_a_restart`, `fichero-builder/tests/test_train_queue.py::test_size_halves_after_a_red_train_and_doubles_after_a_green_one_up_to_max_steps`, `fichero-builder/tests/test_train_queue.py::test_a_red_train_that_named_its_culprit_and_landed_the_rest_keeps_the_size`, `fichero-builder/tests/test_train.py::test_a_red_that_named_every_culprit_and_landed_the_rest_keeps_the_size`. Serves: reliable, fast.
   Built (#8306): `[train.other].max_steps = 3` (an area table of local.train.settings-per-area; an area with no table takes `[train].max_steps`; a cap under 1 refuses the file) is the cap of that area's trains in place of `max_steps`: a size memory above it boards the cap, the
-  size doubles up to it, and `size_min` and `size_floor` never pass it. It is read from the live harness each tick. Tests: `fichero-builder/tests/test_train.py::test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_bad_cap`, `fichero-builder/tests/test_train_queue.py::test_a_size_memory_above_the_areas_cap_boards_the_cap_and_another_area_keeps_its_size`.
+  size doubles up to it, and `size_min` and `size_floor` never pass it. It is read from the live harness each tick. Tests: `fichero-builder/tests/test_train.py::test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_bad_cap`, `fichero-builder/tests/test_train_queue.py::test_a_size_memory_above_the_areas_cap_boards_the_cap_and_another_area_keeps_its_size`. Live (#8600): `max_steps = 4` in the Swift area's table of harness.toml, so a red Swift train bisects 4 steps, not 8; `fichero-builder/tests/test_train.py::test_the_live_harness_caps_app_trains_at_four_steps_and_leaves_other_areas_alone`.
   Built (#6589): `[train].size_floor` (0 = off). When the size gives less than min(size_floor, max_steps, eligible waiting steps),
   the train takes that many from the eligible ones, with one `size-floor` row; eligible = waiting in state `train` and not
   named in a train red since its head last changed. `[train].size_min` (1 = no floor) keeps the size memory itself from falling under it: `local.train.size-has-a-floor` in builder-throughput.md. Tests: `fichero-builder/tests/test_train_queue.py::test_the_size_floor_lifts_a_size_of_one_to_the_eligible_steps`, `fichero-builder/tests/test_train_queue.py::test_the_size_floor_never_forces_a_red_named_step_into_a_train`, `fichero-builder/tests/test_train_queue.py::test_the_size_floor_is_capped_at_max_steps`.
