@@ -3,7 +3,7 @@ import FicheroAPIClient
 import Foundation
 import Testing
 
-/// spec: kg-entity-inspector — the header's remaining TEST GAPS.
+/// spec: entities — the header's remaining TEST GAPS.
 ///
 /// Five already-built behaviors the spec named as code-landed-but-unpinned:
 /// `statements.loads-via-store`, `statements.resyncs-on-change`,
@@ -65,7 +65,7 @@ struct EntityInspectorPinningTests {
 
     // MARK: - B. statements.loads-via-store
 
-    /// spec: kg-entity-inspector — `kg.entity.statements.loads-via-store` (F3).
+    /// spec: entities — `kg.entity.statements.loads-via-store` (F3).
     ///
     /// The entity's claims are the STORE's responsibility: `loadClaims(forEntity:)`
     /// moves the store onto that entity's scope, which is the observable list the
@@ -84,7 +84,7 @@ struct EntityInspectorPinningTests {
         #expect(store.scope == .entity("entity-42"))
     }
 
-    /// spec: kg-entity-inspector — `kg.entity.statements.loads-via-store` (F3).
+    /// spec: entities — `kg.entity.statements.loads-via-store` (F3).
     ///
     /// The digest's `loadClaims` prefers the store (`claimStore.loadClaims(forEntity:`)
     /// and reads its observable list, falling back to a direct service fetch ONLY
@@ -111,7 +111,7 @@ struct EntityInspectorPinningTests {
 
     // MARK: - B. statements.resyncs-on-change
 
-    /// spec: kg-entity-inspector — `kg.entity.statements.resyncs-on-change` (F3).
+    /// spec: entities — `kg.entity.statements.resyncs-on-change` (F3).
     ///
     /// The digest observes `ClaimStore.changeToken` and re-reads on a bump, so an
     /// edit / merge / delete / curation change on ANY surface is visible here
@@ -129,7 +129,7 @@ struct EntityInspectorPinningTests {
         #expect(String(observer.prefix(200)).contains("await loadClaims()"))
     }
 
-    /// spec: kg-entity-inspector — `kg.entity.statements.resyncs-on-change` (F3).
+    /// spec: entities — `kg.entity.statements.resyncs-on-change` (F3).
     ///
     /// The store starts with a zero change token; the observed value exists and is
     /// monotonic — the primitive the digest's observer keys on.
@@ -141,7 +141,7 @@ struct EntityInspectorPinningTests {
 
     // MARK: - A. select.routes-to-entities-tab
 
-    /// spec: kg-entity-inspector — `kg.entity.select.routes-to-entities-tab`.
+    /// spec: entities — `kg.entity.select.routes-to-entities-tab`.
     ///
     /// When a document IS shown, focusing an entity switches the inspector to the
     /// Entities tab (`selectedTab = .entities` on a `focusedEntityId` change) and
@@ -167,7 +167,7 @@ struct EntityInspectorPinningTests {
 
     // MARK: - A/D. select.never-another-entity + rekey.on-focus-change
 
-    /// spec: kg-entity-inspector — `kg.entity.rekey.on-focus-change` +
+    /// spec: entities — `kg.entity.rekey.on-focus-change` +
     /// `kg.entity.select.never-another-entity` (D).
     ///
     /// The entity arm is keyed on `entityId` via `.task(id: entityId)` and CLEARS
@@ -193,7 +193,7 @@ struct EntityInspectorPinningTests {
         #expect(body.contains("entityService.getEntity(entityId)"))
     }
 
-    /// spec: kg-entity-inspector — `kg.entity.rekey.on-focus-change` +
+    /// spec: entities — `kg.entity.rekey.on-focus-change` +
     /// `kg.entity.select.never-another-entity` (D).
     ///
     /// The statements list is keyed on `entity.id` via `.task(id:)`, and its
@@ -217,7 +217,7 @@ struct EntityInspectorPinningTests {
 
     // MARK: - E. xsurface.same-line
 
-    /// spec: kg-entity-inspector — `kg.entity.xsurface.same-line` (E).
+    /// spec: entities — `kg.entity.xsurface.same-line` (E).
     ///
     /// The same claim renders the same statement line wherever it appears, because
     /// there is ONE composer (`ClaimSummaryCard.svoTriple` + `ClaimLine.text`).

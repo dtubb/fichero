@@ -3,7 +3,7 @@
 //  FicheroTests
 //
 //  preview.full-screen-page (#6560): the Mac Preview head offers full screen for one page or image, and ← → turn the
-//  page there. See docs/contributor_manual/specs/ui/preview-surface.md.
+//  page there. See docs/contributor_manual/specs/ui/reader-and-preview.md.
 //
 
 #if canImport(AppKit)

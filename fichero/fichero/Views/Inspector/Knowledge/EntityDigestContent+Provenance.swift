@@ -124,7 +124,7 @@ extension EntityDigestContent {
     /// spinner (never the previous entity's rows); an empty result once loaded
     /// shows the entity-named "no statements" line. (A load error currently reads
     /// as `empty` — ClaimStore surfaces no error yet; `empty.load-error` is a
-    /// bounded follow-up.) (spec: kg-entity-inspector, kg.entity.empty.no-claims)
+    /// bounded follow-up.) (spec: entities, kg.entity.empty.no-claims)
     enum StatementsState: Equatable { case loading, empty, list }
 
     static func statementsState(isLoading: Bool, isEmpty: Bool) -> StatementsState {

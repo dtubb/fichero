@@ -1,7 +1,7 @@
 @testable import Fichero
 import XCTest
 
-/// spec: review-names-and-statements — the same-person pair review (#5340).
+/// spec: entities — the same-person pair review (#5340).
 @MainActor
 final class SamePersonPairsModelTests: XCTestCase {
     private let pairs = Data("""

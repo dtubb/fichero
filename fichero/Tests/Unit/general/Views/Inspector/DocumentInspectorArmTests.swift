@@ -2,7 +2,7 @@
 import FicheroAPIClient
 import XCTest
 
-/// spec: kg-entity-inspector — `kg.entity.select.inspector-shows-entity` (F2).
+/// spec: entities — `kg.entity.select.inspector-shows-entity` (F2).
 ///
 /// The inspector must show a FOCUSED ENTITY even when no document is selected
 /// (the Entities collection / Knowledge Graph mode focus an entity, not a file),

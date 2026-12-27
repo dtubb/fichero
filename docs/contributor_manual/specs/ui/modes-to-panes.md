@@ -438,7 +438,7 @@ fourth type.
   `EntityClaimSelectionClassifyTests.pageRowPromotesItsOwnId`,
   `.artifactAndNoteRowsAreIgnored` (file
   `fichero/Tests/Unit/general/Views/Shell/EntityClaimSelectionClassifyTests.swift`, suite
-  `EntityClaimSelectionClassifyTests`).
+  `EntityClaimSelectionClassifyTests`). Built note: `EntityClaimSelectionClassifyTests` cites its spec as `entities` since the merge (#8514).
 
 ## Migration — nine increments (0–8), each shippable, each with its pinning test
 

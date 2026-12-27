@@ -1,6 +1,6 @@
 import Foundation
 
-/// The reading "check" gesture as a pure rule (spec reading-markup-annotations markup.check.cycle):
+/// The reading "check" gesture as a pure rule (spec reader-and-preview markup.check.cycle):
 /// checking a line cycles ✓ → ✓✓ → ✓✓✓ → clear. Extracted from the two interaction sites
 /// (ZoomableImagePreviewMac+Annotations, RegionInteractionLayer) so the progression is ONE testable
 /// source of truth — Daniel, 2026-08-30: "a rating is a Check, not a star; three ticks then it's gone."

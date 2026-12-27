@@ -40,7 +40,7 @@ struct ClaimSourceRequestTests {
         )
     }
 
-    // MARK: - Same-anchor invariant (spec: kg-entity-inspector, F5)
+    // MARK: - Same-anchor invariant (spec: entities, F5)
 
     /// `kg.entity.source.one-anchor-builder` + `xsurface.same-anchor` — a claim
     /// must yield the SAME navigation from every surface. The ontology card's

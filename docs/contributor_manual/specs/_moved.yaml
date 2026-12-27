@@ -3,4 +3,10 @@
 # read this map (#8514 step 0).
 paths:
   docs/contributor_manual/specs/_MILESTONE_TEMPLATE.md: docs/contributor_manual/specs/_TEMPLATE.md
+  docs/contributor_manual/specs/ui/reader-view.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/preview-surface.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/preview-magnifier.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/reading-markup-annotations.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/source/editable-reader.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/reader-overlay-frame-identity.md: docs/contributor_manual/specs/ui/reader-and-preview.md
 ids: {}

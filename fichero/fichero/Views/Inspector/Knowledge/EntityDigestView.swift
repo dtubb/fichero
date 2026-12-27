@@ -264,7 +264,7 @@ struct EntityDigestContent: View {
     /// The observable data layer for claims (#3300). Optional for the same
     /// reason as `documentService`. The digest's statements load THROUGH this so
     /// an edit/merge/delete/curation change anywhere resyncs here without
-    /// reselecting. (spec: kg-entity-inspector, kg.entity.statements.loads-via-store
+    /// reselecting. (spec: entities, kg.entity.statements.loads-via-store
     /// + resyncs-on-change — F3) Internal: read from `body` and Provenance.
     @Environment(ClaimStore.self) var claimStore: ClaimStore?
 
@@ -324,7 +324,7 @@ struct EntityDigestContent: View {
         .onChange(of: claimStore?.changeToken) {
             // A claim mutation anywhere (edit/merge/delete/curation) bumped the
             // store — re-read this entity's statements without reselecting.
-            // (spec: kg-entity-inspector, kg.entity.statements.resyncs-on-change — F3)
+            // (spec: entities, kg.entity.statements.resyncs-on-change — F3)
             Task {
                 await loadClaims()
                 await loadReadable()
