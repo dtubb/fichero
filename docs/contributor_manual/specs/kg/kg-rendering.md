@@ -315,23 +315,24 @@ For the graph find bar, the path chain and the graph List toggle.
   the quoted passage. `DocumentSource` (`api/routes/system/chat.py`) carries `kind` ("page" or
   "statement"), `char_start`/`char_end` (the span in the page text), `claim_id` and `page_number`
   (1-based, set for a page source whose document is a page, null for a statement source, which
-  opens through `claim_id`), and `page_label` (the page's own numbering, for a page source and
-  a statement source; a statement source also carries the statement's `char_start`/`char_end`).
-  Built: the app's `DocumentSource` decodes `kind`, `claim_id`, `page_label` and the span. Not
-  built: `segment_id` (the segment the span starts in, when segmented).
+  opens through `claim_id`). Not built: `segment_id` (the segment the span starts in, when
+  segmented), and the app's list still shows the name and a percentage.
+  Built: `DocumentSource` also carries `page_label` (the page's own numbering, for a page and a
+  statement source) and a statement source carries its `char_start`/`char_end`; the app decodes
+  them, and the percentage is no longer shown.
   Tests: `fichero-server/tests/unit/api/test_chat_sources_carry_page_and_span.py`,
   `fichero-server/tests/unit/models/test_graph_rag_retriever.py`
   (`test_sources_carry_the_page_label_and_the_statement_span`),
   `ChatServiceDTOMappingTests.testDocumentSourceAPIDecodesThePassageFields`.
 - `kg.render.citation-opens-the-passage` — **[PARTIAL]** (#1828, #6778) choosing a citation opens the
   page with the passage lit in the text and on the image, through the same request a statement
-  uses (`ClaimSourceNavigationRequest`). *Built:* each source row in an answer is a button that
-  posts that request (`MessageCard.swift`, `ClaimSourceRequest.swift`). Not built: the passage lit
-  on the image; the Cited ledger (`SourcesLedgerView.swift`) is text only. *Tests:*
-  `DocumentSourceRequestTests`.
+  uses (`ClaimSourceNavigationRequest`). Today a source row is not a control; the Cited ledger
+  (`SourcesLedgerView.swift`) is text only.
+  Built: each source row in an answer is now a button that posts that request
+  (`MessageCard.swift`, `ClaimSourceRequest.swift`); the "Today" sentence above is the state before.
+  Not built: the passage lit on the image. Tests: `DocumentSourceRequestTests`.
 - `kg.render.score-is-not-shown-as-certainty` — **[PARTIAL]** (#1828, #6778) a retrieval score is not
-  drawn as a percentage beside a source. It reads as "how true", which it is not. *Built:* the
-  answer's source rows no longer show it (`MessageCard.swift`). Not built: the Cited ledger is unchecked.
+  drawn as a percentage beside a source. It reads as "how true", which it is not. Built: the answer's source rows no longer show it (`MessageCard.swift`).
 
 ### G. Structure
 
