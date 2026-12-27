@@ -157,9 +157,9 @@ struct SetupRulingsOctNineTests {
     @Test("a script the map proposes for a second language stays when the first language goes")
     func everyScriptRecordsEachLanguage() async {
         let java = #"{"code":"Java","name":"Javanese","ranges":[[43392,43487]],"#
-            + #""font":"Noto Sans Javanese","fallback_font":"Noto Sans"}"#
+            + #""font":null}"#
         let bali = #"{"code":"Bali","name":"Balinese","ranges":[[6912,7039]],"#
-            + #""font":"Noto Sans Balinese","fallback_font":"Noto Sans"}"#
+            + #""font":null}"#
         let store = makeStore { request in
             switch request.url?.path {
             case "/api/recipes/languages/jv/scripts":

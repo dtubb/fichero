@@ -689,7 +689,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/es-
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/generic.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/latin.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/review-profiles/zh.yaml
-$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-fonts.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/script-ranges.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/scripts-without-word-spaces.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/README.md

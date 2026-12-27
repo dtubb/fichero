@@ -7072,7 +7072,7 @@ def fichero_recipes_language_scripts(
     *,
     tag: Annotated[str, Field(description='Tag')],
 ) -> Any:
-    'Language Scripts\n\nEvery script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).\n\nRoute: GET /api/recipes/languages/{tag}/scripts (toolset `recipes`; reads).'
+    'Language Scripts\n\nEvery script a language is written in, each with its Unicode ranges and font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).\n\nRoute: GET /api/recipes/languages/{tag}/scripts (toolset `recipes`; reads).'
     return _rt.call("GET", f"/api/recipes/languages/{tag}/scripts")
 
 

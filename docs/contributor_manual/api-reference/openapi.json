@@ -25184,7 +25184,7 @@
           "recipes"
         ],
         "summary": "Language Scripts",
-        "description": "Every script a language is written in, each with its Unicode ranges and display font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).",
+        "description": "Every script a language is written in, each with its Unicode ranges and font, from Unicode Scripts.txt\nand CLDR (`languages.script-map`, #8431).",
         "operationId": "language_scripts_api_recipes_languages__tag__scripts_get",
         "parameters": [
           {
@@ -111545,12 +111545,9 @@
           },
           "font": {
             "type": "string",
+            "nullable": true,
             "title": "Font",
-            "description": "a font family that renders the script (Noto)"
-          },
-          "fallback_font": {
-            "type": "string",
-            "title": "Fallback Font"
+            "description": "the font the engine draws the script in (`script_facts`); null when the system font does"
           }
         },
         "type": "object",
@@ -111558,8 +111555,7 @@
           "code",
           "name",
           "ranges",
-          "font",
-          "fallback_font"
+          "font"
         ],
         "title": "ScriptEntry"
       },
