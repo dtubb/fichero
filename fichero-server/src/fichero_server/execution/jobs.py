@@ -1777,11 +1777,11 @@ def parent_of(db: "Database", job_id: str) -> str | None:
     return row[0] if row and row[0] else None
 
 
-def page_jobs_of_runs(db: "Database", thread_ids: list[str], limit: int = 200) -> dict[str, list[tuple[str, str | None]]]:
-    """Each run's page jobs (kind, detail), its rows and its steps' rows, for all the runs in ONE committed read (#6588, #8457)."""
-    where = " OR ".join(["parent_id = ? OR parent_id LIKE ?"] * len(thread_ids))
-    rows = db.execute_fetchall(f"SELECT parent_id, kind, detail FROM jobs WHERE {where}", [v for t in thread_ids for v in (t, t + ":%")], committed=True) if thread_ids else []
-    return {t: [(k, d) for p, k, d in rows if p == t or p.startswith(t + ":")][:limit] for t in thread_ids}
+def page_jobs_of_runs(db: "Database", thread_ids: list[str], limit: int = 200) -> dict[str, list[tuple[str, str | None]]]:  # each run's page jobs (kind, detail), its steps' too, at most `limit` a run, in ONE read (#8457)
+    out: dict[str, list[tuple[str, str | None]]] = {t: [] for t in thread_ids}
+    for parent, kind, detail in db.execute_fetchall(" UNION ALL ".join([f"SELECT parent_id, kind, detail FROM (SELECT parent_id, kind, detail FROM jobs WHERE parent_id = ? OR parent_id LIKE ? LIMIT {int(limit)})"] * len(thread_ids)), [v for t in thread_ids for v in (t, t + ":%")], committed=True) if thread_ids else []:
+        out[parent if parent in out else parent.partition(":")[0]].append((kind, detail))
+    return out
 
 
 def document_names(db: "Database", ids: list[str]) -> dict[str, str]:
