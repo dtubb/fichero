@@ -4761,6 +4761,9 @@ Plan model of #8649; builder issues #8644-#8648 and #8554. Spec text first; each
 - `plan.waves.stepless-issues-any-time` **[GAP]** (#8649) — an issue with no step (a bug in landed code) may run at any time, ahead of the wave order. Test `test_waves.py` (new, in fichero-builder/tests), test `test_a_stepless_bug_runs_at_any_time`.
 - `plan.waves.groom-ahead` **[GAP]** (#8649) — a `groom-<milestone>` step kind runs one milestone ahead of the build front: step labels for unlabelled issues (a model with the spec's step list), a done-check with evidence (the manager verifies closes), duplicate proposals, and the spec match (an issue with no step becomes a spec edit proposal; a step with no issue is created by the sync). Test `test_groom.py` (new, in fichero-builder/tests), test `test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps`.
 - `plan.labels.manager-check` **[GAP]** (#8649) — manager ruling 2026-12-27, replacing the `needs-your-test` label and flow: a visible change that has landed gets the label `manager-check`; the manager tests it (CLI, MCP, app) and closes it with evidence. Only owner-only tests (a second Mac, signing, visual judgement) get `owner-test`; owner questions use `needs-your-decision`. `closure.decide` holds an issue labelled `manager-check` or `owner-test` exactly as it held `needs-your-test`, and `needs-your-test` is retired from the harness. Test `test_closure.py` in fichero-builder/tests, test `test_a_manager_check_issue_is_held_and_needs_your_test_is_retired` (to be written).
+- `plan.efficiency.step-ledger` **[GAP]** (#8649) — owner 2026-12-27: the builder itself records, for every step, deterministically and from its own journal and session logs: the times (queued, sent, done, first check, boarded, landed), the tokens and API-equivalent USD by model and tier (Haiku/Sonnet-level vs frontier) of every session that worked on it, the bounces (send-backs, red checks, red trains) and the outcome. One row per step, rolled up per wave, spec track and milestone. Test `test_efficiency.py` in fichero-builder/tests, tests `test_a_step_row_has_times_tokens_cost_and_bounces`, `test_rollups_per_wave_track_and_milestone` (to be written).
+- `plan.efficiency.hourly-line` **[GAP]** (#8649) — owner 2026-12-26/27: `builder metrics [--hours N]` prints the one line the owner reads: landings/h, closed/h, tokens and USD per landing and per closed issue by tier, median queued-to-landed, busiest wait; it replaces the manager's own metrics.sh and percost.py, and the hourly relay reads it. Test `test_efficiency.py`, test `test_the_hourly_line_matches_the_journal` (to be written).
+- `plan.efficiency.feeds-the-worker-count` **[GAP]** (#8649) — the adjusting worker count and `waves next` read these rows: add a worker while workers rarely wait, landed keeps pace with written, swap stays under 75% and bounces stay low; drop one when any slips; the log names the limit that held it. Test `test_efficiency.py`, test `test_worker_count_steps_up_and_down_and_names_the_limit` (to be written).
 
 ### O. Groomed issues: one behaviour each (milestone grooming 2026-12-27, #8649)
 
@@ -8973,6 +8976,14 @@ A wave is the open step issues of one spec with the same first number. Step 25.1
 - Size: M
 - Files: `fichero-builder/fichero_builder/closure.py`, `fichero-builder/fichero_builder/landed.py`, `fichero-builder/fichero_builder/release_issues.py`
 - Done when: test_a_manager_check_issue_is_held_and_needs_your_test_is_retired
+
+#### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
+- Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
+- Tests: fichero-builder/tests/test_efficiency.py
+- Size: M
+- Files: `fichero-builder/fichero_builder/efficiency.py`, `fichero-builder/fichero_builder/throughput.py`, `fichero-builder/fichero_builder/__main__.py`
+- After: Step 25.4
+- Done when: test_a_step_row_has_times_tokens_cost_and_bounces, test_rollups_per_wave_track_and_milestone, test_the_hourly_line_matches_the_journal, test_worker_count_steps_up_and_down_and_names_the_limit
 
 
 
