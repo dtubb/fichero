@@ -3,6 +3,10 @@
 #if os(macOS)
 enum ActionVerbRows2 {
     static let rows: [String: String] = [
+        "editorial withdraw many": "editorial.withdraw_many",
+        "entity add geometry": "entity.add_geometry",
+        "entity add name": "entity.add_name",
+        "entity add relative place": "entity.add_relative_place",
         "entity adopt boundary": "entity.adopt_boundary",
         "entity batch curation": "entity.batch_curation",
         "entity bulk upsert": "entity.bulk_upsert",
@@ -135,6 +139,10 @@ enum ActionVerbRows2 {
         "library link update": "library-link.update",
         "library release": "library.release",
         "library unicode merge": "library.unicode_merge",
+        "mark identification accept": "mark.identification.accept",
+        "mark identify": "mark.identify",
+        "mark record": "mark.record",
+        "mark rule set": "mark.rule.set",
         "mention repoint": "mention.repoint",
         "mention respan": "mention.respan",
         "mention restore": "mention.restore",
@@ -144,15 +152,7 @@ enum ActionVerbRows2 {
         "model download": "model.download",
         "models set run settings": "models.set_run_settings",
         "note create": "note.create",
-        "note delete": "note.delete",
-        "note restore": "note.restore",
-        "note update": "note.update",
-        "page mark checked": "page.mark_checked",
-        "page restore checked": "page.restore_checked",
-        "page unmark checked": "page.unmark_checked",
-        "pass choose working": "pass.choose_working",
-        "pass clear working": "pass.clear_working",
-        "pattern add claim": "pattern.add_claim"
+        "note delete": "note.delete"
     ]
 }
 #endif

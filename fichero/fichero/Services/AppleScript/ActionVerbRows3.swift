@@ -3,6 +3,14 @@
 #if os(macOS)
 enum ActionVerbRows3 {
     static let rows: [String: String] = [
+        "note restore": "note.restore",
+        "note update": "note.update",
+        "page mark checked": "page.mark_checked",
+        "page restore checked": "page.restore_checked",
+        "page unmark checked": "page.unmark_checked",
+        "pass choose working": "pass.choose_working",
+        "pass clear working": "pass.clear_working",
+        "pattern add claim": "pattern.add_claim",
         "pattern create": "pattern.create",
         "pattern update": "pattern.update",
         "project add layer": "project.add_layer",
@@ -144,15 +152,7 @@ enum ActionVerbRows3 {
         "segment move cut": "segment.move_cut",
         "segment pass create": "segment.pass_create",
         "segment pass delete": "segment.pass_delete",
-        "segment pass ground truth": "segment.pass_ground_truth",
-        "segment pass restore": "segment.pass_restore",
-        "segment paste": "segment.paste",
-        "segment regenerate outline": "segment.regenerate_outline",
-        "segment rename": "segment.rename",
-        "segment reparent": "segment.reparent",
-        "segment restore version": "segment.restore_version",
-        "segment restore versions": "segment.restore_versions",
-        "segment simplify": "segment.simplify"
+        "segment pass ground truth": "segment.pass_ground_truth"
     ]
 }
 #endif

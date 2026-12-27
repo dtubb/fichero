@@ -51,6 +51,10 @@ enum ActionVerbRows1 {
         "bibliography bulk import": "bibliography.bulk_import",
         "bibliography patch metadata": "bibliography.patch_metadata",
         "bookmark create": "bookmark.create",
+        "campaign annotation adjudicate": "campaign.annotation.adjudicate",
+        "campaign annotation close": "campaign.annotation.close",
+        "campaign annotation create": "campaign.annotation.create",
+        "campaign annotation finish": "campaign.annotation.finish",
         "campaign assign": "campaign.assign",
         "campaign create": "campaign.create",
         "campaign restore": "campaign.restore",
@@ -148,11 +152,7 @@ enum ActionVerbRows1 {
         "editorial record many": "editorial.record_many",
         "editorial restore": "editorial.restore",
         "editorial restore many": "editorial.restore_many",
-        "editorial withdraw": "editorial.withdraw",
-        "editorial withdraw many": "editorial.withdraw_many",
-        "entity add geometry": "entity.add_geometry",
-        "entity add name": "entity.add_name",
-        "entity add relative place": "entity.add_relative_place"
+        "editorial withdraw": "editorial.withdraw"
     ]
 }
 #endif
