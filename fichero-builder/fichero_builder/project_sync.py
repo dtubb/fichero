@@ -11,8 +11,10 @@ Desired values come from SQLite (`<state>/project-sync.db`), which is fed by
 Only fields that differ are written, BATCH mutations to a GraphQL request (aliases). The rate-limit budget is read from every response:
 below RESERVE the run stops, the cache keeps what was written, and the next run resumes with only the rest. One run at a time (flock).
 
-Order = (rank*10^6 + spec index*10^4 + step major*100 + step minor) * 10^6 + issue number: unique, milestone > spec > step > number,
-every part clamped so none overflows into the next; issues with no spec go after specced ones, with no step after stepped ones."""
+Order = rank*20,000,000 + spec index*200,000 + step major*2,000 + step minor*20 + issue number mod 20: an integer below 2^31 (GitHub rejected
+larger and decimal ones), milestone > spec > step > number, every part clamped so none overflows into the next; issues with no spec go after
+specced ones, with no step after stepped ones; a milestone with no rank is rank 99. Closed issues only ever get Status Done; issues of a closed
+milestone get no Order or Build order."""
 from __future__ import annotations
 
 import fcntl
@@ -380,8 +382,7 @@ def spec_index(description: str, specs: set[str]) -> dict[str, int]:
 
 def order_value(rank: int, spec_idx: int, step, number: int) -> int:
     major, minor = (step[1], step[2]) if step and step[1] is not None else (99, 99)
-    base = min(rank, 999) * 10**6 + min(spec_idx, 99) * 10**4 + min(major, 99) * 100 + min(minor, 99)
-    return base * 10**6 + min(number, 10**6 - 1)
+    return min(rank, 99) * 20_000_000 + min(spec_idx, 99) * 200_000 + min(major, 99) * 2_000 + min(minor, 99) * 20 + number % 20
 
 
 def queue_status(lanes: list[dict]) -> dict[int, str]:
@@ -419,6 +420,15 @@ def desired(cache: Cache, fields: dict, lanes: list[dict]) -> tuple[dict[int, di
             continue
         main = next(iter(by_ms[ms])) if ms in by_ms and len(by_ms[ms]) == 1 else None
         spec, step, want = spec_of(i, spec_names, main), step_of(i["labels"]), {}
+        if i["state"] == "closed":
+            if "Done" in fields.get("Status", {}).get("options", {}):
+                want["Status"] = "Done"  # a closed issue is only ever made Done; the queue never overwrites it
+            out[n] = want
+            continue
+        if ms and mss[ms]["state"] == "closed":
+            rank = None  # a closed milestone: no Order or Build order
+        elif ms and rank is None:
+            rank = 99
         if rank is not None:
             want["Order"] = order_value(rank, 99 if not spec else sidx.get(ms, {}).get(spec, 98), step, n)
             bo = next((o for o in fields.get("Build order", {}).get("options", {}) if (g := re.match(r"(\d+)\s", o)) and int(g.group(1)) == rank), None)
@@ -430,10 +440,7 @@ def desired(cache: Cache, fields: dict, lanes: list[dict]) -> tuple[dict[int, di
             want["Spec"] = spec
         want["Step"] = step[0] if step else None
         want["Wave"] = step[1] if step else None
-        if i["state"] == "closed":
-            if "Done" in fields.get("Status", {}).get("options", {}):
-                want["Status"] = "Done"  # a closed issue is Done and the queue never overwrites it
-        elif n in q:
+        if n in q:
             want["Status"] = q[n]
         out[n] = want
     return out, report

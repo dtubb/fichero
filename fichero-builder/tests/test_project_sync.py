@@ -176,12 +176,48 @@ def test_order_is_unique_and_ordered_milestone_then_spec_then_step_then_number(t
     assert sorted(o, key=o.get) == want
 
 
-def test_unspecced_issues_follow_specced_ones_and_ties_break_by_number():
+def test_unspecced_issues_follow_specced_ones_and_ties_break_by_number_mod_20():
     a = ps.order_value(5, 1, ("1.1", 1, 1), 900)
     assert ps.order_value(5, 1, ("1.1", 1, 1), 901) == a + 1
     assert ps.order_value(5, 99, None, 1) > ps.order_value(5, 97, None, 999999) > ps.order_value(5, 1, ("99.99", 99, 99), 999999)
     assert ps.order_value(5, 1, ("1.1", 1, 1), 5) < ps.order_value(6, 0, None, 1)
-    assert ps.order_value(999, 99, None, 999999) < 2**53
+    assert ps.order_value(5, 1, ("1.1", 1, 1), 19) < ps.order_value(5, 1, ("1.2", 1, 2), 20)  # the tie-break never reaches the next step
+
+
+def test_every_order_is_an_integer_below_2_to_the_31():
+    worst = ps.order_value(10**6, 10**6, ("999.999", 999, 999), 10**9 - 1)
+    assert isinstance(worst, int) and worst < 2**31 - 1
+    assert ps.order_value(99, 99, ("99.99", 99, 99), 19) < 2**31 - 1
+    assert ps.order_value(56, 3, ("1.1", 1, 1), 8649) == 56 * 20_000_000 + 3 * 200_000 + 2_000 + 20 + 8649 % 20
+
+
+def test_a_closed_issue_is_only_made_done_never_given_order_or_other_fields(tmp_path):
+    f = Fake([issue(5, state="closed", labels=["spec:alpha-spec", "step:1.1"])], items={5: {"id": "I5", "values": {"Order": 1, "Spec": "beta-spec"}}})
+    go(f, tmp_path)
+    assert f.writes == [(5, "Status")] and vals(f, 5) == {"Order": 1, "Spec": "beta-spec", "Status": "Done"}
+    f.writes.clear()
+    go(f, tmp_path)
+    assert f.writes == []
+
+
+def test_an_open_issue_of_a_closed_milestone_gets_no_order_or_build_order(tmp_path):
+    MS[8] = {"number": 8, "title": "04 Old", "description": "", "state": "closed"}
+    try:
+        f = Fake([issue(5, ms=8, labels=["spec:alpha-spec"])], items={5: {"id": "I5", "values": {}}})
+        go(f, tmp_path)
+    finally:
+        MS.pop(8)
+    assert "Order" not in vals(f, 5) and "Build order" not in vals(f, 5) and vals(f, 5)["Spec"] == "alpha-spec"
+
+
+def test_an_issue_on_the_project_in_an_unranked_milestone_is_ordered_as_rank_99(tmp_path):
+    MS[9] = {"number": 9, "title": "Unranked", "description": "", "state": "open"}
+    try:
+        f = Fake([issue(5, ms=9)], items={5: {"id": "I5", "values": {}}})
+        go(f, tmp_path)
+    finally:
+        MS.pop(9)
+    assert vals(f, 5)["Order"] >= 99 * 20_000_000 and "Build order" not in vals(f, 5)
 
 
 def test_spec_names_are_whole_words_and_one_option_without_a_number_is_skipped(tmp_path):
