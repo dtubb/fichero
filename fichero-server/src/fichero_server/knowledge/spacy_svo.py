@@ -89,6 +89,8 @@ class _LangDeps:
     #: Deps whose entire subtree is a relative clause -- never part of the
     #: antecedent's own span.
     relative_clause: frozenset[str]
+    #: The verb an appositive statement is stated with (the source has none to quote).
+    copula: str = "is"
 
 
 _RELATIVE_CLAUSE_DEPS = frozenset({"relcl", "acl", "acl:relcl"})
@@ -130,6 +132,7 @@ _LANG_DEPS: dict[str, _LangDeps] = {
         agent_dep=None,
         agent_prepositions=frozenset({"por"}),
         relative_clause=_RELATIVE_CLAUSE_DEPS,
+        copula="es",
     ),
 }
 
@@ -519,7 +522,7 @@ def propose_triples(
                 out.append(
                     ProposedTriple(
                         subject=name,
-                        verb=_COPULA.get(language, "is"),
+                        verb=lang_deps.copula,
                         object=described,
                         sentence=sent.text.strip(),
                         char_start=sent.start_char,
@@ -534,9 +537,6 @@ def propose_triples(
                     return _finish()
     return _finish()
 
-
-#: The copula an appositive statement is stated with.
-_COPULA = {"es": "es", "en": "is"}
 
 #: Verbs that introduce reported speech, accent-folded and inflected by hand (the pipeline has no lemma for
 #: a hand-read corpus). ponytail: a lemma list per language when the model store ships lemmatizers everywhere.

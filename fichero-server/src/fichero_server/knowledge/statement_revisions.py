@@ -51,10 +51,10 @@ def changing(**fields: Any) -> Iterator[Change]:
         _current.reset(token)
 
 
-def save_changing(db: Any, claim: KnowledgeClaim, **fields: Any) -> None:
-    """`db.save(claim)` as a change made by `fields` (see `changing`)."""
+def save_changing(db: Any, claim: KnowledgeClaim, *, save: Any = None, **fields: Any) -> None:
+    """`db.save(claim)`, or `save(db, claim)` where a caller keeps an index, as a change made by `fields` (see `changing`)."""
     with changing(**fields):
-        db.save(claim)
+        (save or (lambda d, c: d.save(c)))(db, claim)
 
 
 def shape_of(claim: KnowledgeClaim) -> dict:

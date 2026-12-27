@@ -1383,6 +1383,8 @@ Fichero Server and app; on the saved-view record (ruled 2026-10-04, #5063: it st
 - Behaviours: `etp.statement.every-change-is-a-revision`, `etp.statement.evidence-is-re-anchored-when-the-transcription-changes`
 - Tests: test_statement_revisions.py, test_statement_reanchoring.py
 - Depends on: 11.1
+- Files: fichero-server/src/fichero_server/knowledge/statement_revisions.py, fichero-server/src/fichero_server/knowledge/statement_reanchor.py, fichero-server/src/fichero_server/api/routes/claim/revisions.py
+- Done when: every save of a statement that changes its shape writes a revision with who and why, a revision can be reverted by a route, and re-anchoring moves a span to where its words now sit.
 - Size: M
 
 Fichero Server (#7972). The history's screen is Step 11.41.
@@ -1393,6 +1395,8 @@ Fichero Server (#7972). The history's screen is Step 11.41.
 - Behaviours: `etp.screen.a-statements-history-is-seen-and-reverted`
 - Tests: StatementHistoryTests.swift
 - Depends on: 11.40, 11.2
+- Files: fichero/fichero/Services/StatementService.swift, fichero/fichero/Views/Inspector/Source/Sections/StatementHistoryView.swift, fichero/fichero-core/Sources/FicheroCore/Statements/StatementHistory.swift
+- Done when: the Inspector lists a statement's versions with who made each and why, and Revert to This Version restores one.
 - Size: S
 
 App, on Step 11.40.

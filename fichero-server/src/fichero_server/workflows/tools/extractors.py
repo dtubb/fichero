@@ -23,6 +23,7 @@ customize individual extractors or run just a subset.
 
 from __future__ import annotations
 
+from fichero_server.knowledge.extraction_schema import WithModality, modality_shape_of
 # EntityType import placed here so future authors see the KG mapping next
 # to the section table below.
 from fichero_server.llm.language_policy import UNKNOWN_LANGUAGE_INSTRUCTION
@@ -542,17 +543,6 @@ _EPISTEMIC_FIELD = Field(
         "set because the source's sentence is negative. When in doubt, use 'tentative'."
     ),
 )
-# How the source says the statement (#7819): one value, never mixed into epistemic_status. A proposed value is
-# kept only when it is one of the six; the default is 'stated'.
-_MODALITY_FIELD = Field(
-    default="stated",
-    description=(
-        "How the source says it: 'stated' (it happened or is so), 'reported' (a named or unnamed voice says it), "
-        "'hearsay' (a voice says another said it), 'conditional' ('if', 'on condition that'), "
-        "'intended' (a wish, an order, a bequest not yet carried out), 'obliged' (a debt, a promise, a duty). "
-        "Default 'stated'."
-    ),
-)
 # Ontological status — what *kind* of knowledge the claim is. Peer
 # axis to epistemic_status: epistemic = how firmly, ontological =
 # what type. Drives downstream filtering / colour-coding in the KG
@@ -653,7 +643,7 @@ def _fill_required_defaults(data):
     return data
 
 
-class _SectionPerson(BaseModel):
+class _SectionPerson(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -667,7 +657,6 @@ class _SectionPerson(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -676,7 +665,7 @@ class _SectionPerson(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionPlace(BaseModel):
+class _SectionPlace(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -687,7 +676,6 @@ class _SectionPlace(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -696,7 +684,7 @@ class _SectionPlace(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionOrganization(BaseModel):
+class _SectionOrganization(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -707,7 +695,6 @@ class _SectionOrganization(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -716,7 +703,7 @@ class _SectionOrganization(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionDate(BaseModel):
+class _SectionDate(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -735,7 +722,6 @@ class _SectionDate(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -744,7 +730,7 @@ class _SectionDate(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionRiver(BaseModel):
+class _SectionRiver(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -755,7 +741,6 @@ class _SectionRiver(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -764,7 +749,7 @@ class _SectionRiver(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionEvent(BaseModel):
+class _SectionEvent(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -775,7 +760,6 @@ class _SectionEvent(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -784,7 +768,7 @@ class _SectionEvent(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionMine(BaseModel):
+class _SectionMine(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -794,7 +778,6 @@ class _SectionMine(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -803,7 +786,7 @@ class _SectionMine(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionProperty(BaseModel):
+class _SectionProperty(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -813,7 +796,6 @@ class _SectionProperty(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -822,7 +804,7 @@ class _SectionProperty(BaseModel):
     warrant: str = _WARRANT_FIELD
 
 
-class _SectionLegalReference(BaseModel):
+class _SectionLegalReference(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -832,7 +814,6 @@ class _SectionLegalReference(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -883,7 +864,7 @@ class _SectionCitationUsage(BaseModel):
     confidence: float = Field(default=0.5, ge=0.0, le=1.0)
 
 
-class _SectionQuote(BaseModel):
+class _SectionQuote(WithModality):
     @model_validator(mode="before")
     @classmethod
     def _fill_defaults(cls, data):
@@ -899,7 +880,6 @@ class _SectionQuote(BaseModel):
     verb: str = _SVO_VERB_FIELD
     object: str = _SVO_OBJECT_FIELD
     epistemic_status: str = _EPISTEMIC_FIELD
-    modality: str = _MODALITY_FIELD
     claim_type: str = _CLAIM_TYPE_FIELD
     source_text: str = _SOURCE_TEXT_FIELD
     time_start: str = _TIME_START_FIELD
@@ -2495,7 +2475,6 @@ def _write_kg_rows(
         EpistemicStatus,
         KnowledgeClaim,
     )
-    from fichero_server.models.statement_shape import Modality
     from fichero_server.workflows.tools._entity_writer import run_attribution, upsert_entity, save_claim
     from fichero_server.workflows.curation_guard import adopt_run, run_stamp, supersede_earlier_runs
     from fichero_server.knowledge._common import slug_verb
@@ -3122,20 +3101,13 @@ def _write_kg_rows(
             evidence_anchors, component_anchors = _ordered_evidence(
                 page_lines(), container_id, page_text, (char_start, char_end), item)
 
-        # Two-axis classification on every claim:
-        #   epistemic_status — how firmly asserted (tentative/confirmed/rejected)
-        #   claim_type        — ontological status (fact/analysis/.../theory)
-        # Both are declared fields on KnowledgeClaim, so values survive
-        # model_dump(). Unknown LLM strings → None → model default.
+        # Two-axis classification: epistemic_status (how firmly asserted: tentative/confirmed/rejected) and claim_type
+        # (ontological status: fact/analysis/.../theory). Both are KnowledgeClaim fields; unknown strings → None → default.
         epistemic = _coerce_enum(item.get("epistemic_status"), EpistemicStatus)
         ctype = _coerce_enum(item.get("claim_type"), ClaimType)
-        # The proposed modality rides on the statement's shape; an unknown or absent value leaves the default (#7819).
-        modality = _coerce_enum(item.get("modality"), Modality)
-        modality_shape = {"modality": modality} if modality else None
+        modality_shape = modality_shape_of(item)  # a proposed modality rides on the shape; unknown leaves the default (#7819)
 
-        # No confidence and no confidence source are written here: nobody measured the claim
-        # (`kg.confidence.no-made-up-figure`), and a model's own stated certainty is not read.
-
+        # No confidence is written here: nobody measured the claim (`kg.confidence.no-made-up-figure`).
         # Temporal scope (#904) — empty strings become None so the KnowledgeClaim field stays NULL when undated.
         t_start = _checked_claim_date(item.get("time_start"), "time_start", meta)
         t_end = _checked_claim_date(item.get("time_end"), "time_end", meta)

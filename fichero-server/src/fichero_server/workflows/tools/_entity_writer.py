@@ -26,7 +26,7 @@ from fichero_server.workflows.tools._entity_run_index import (
     note_source_page, record_source_page, resolution_rules, row_of, run_index, save_indexed,
 )
 from fichero_server.knowledge._common import is_bare_is_a_copula
-from fichero_server.knowledge.statement_revisions import changing
+from fichero_server.knowledge.statement_revisions import save_changing
 from fichero_server.knowledge.statement_shape import refuse_ungrounded
 from fichero_server.knowledge.svo_quality import is_pronoun_subject
 from fichero_server.models.anchors import SourceAnchor
@@ -1601,8 +1601,7 @@ def _repoint_claim_entity_references(
                 changed = True
 
         if changed:
-            with changing(kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged"):
-                save_indexed(db, claim)
+            save_changing(db, claim, save=save_indexed, kind="merge", reason_code="entity_merge", reason_text="an entity it names was merged")
             repointed_claim_ids.append(claim.id)
 
     return repointed_claim_ids

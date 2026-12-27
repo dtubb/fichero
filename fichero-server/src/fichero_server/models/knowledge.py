@@ -13,9 +13,8 @@ from fichero_server.models.knowledge_prototypes import (
     EntityCard,
     _new_id,
 )
-from fichero_server.models.statement_shape import StatementRevision, StatementShape  # noqa: F401
+from fichero_server.models.statement_shape import StatementShape
 from enum import Enum
-
 import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -675,11 +674,9 @@ class SourceSupport(BaseModel):
     source_excerpt: str | None = None
     source_char_start: int | None = None
     source_char_end: int | None = None
-    #: WHERE on the page this evidence sits, as the shared anchor
-    #: (2026-08-22). Was a bare `source_bbox` naming no frame and no
-    #: coordinate space. `source_char_start`/`source_char_end` above stay for
-    #: now — they are the #913 substrate read directly in several places, and
-    #: folding them into the anchor is the next retirement, not this one.
+    #: WHERE on the page this evidence sits, as the shared anchor (2026-08-22). Was a bare `source_bbox` naming no
+    #: frame and no coordinate space. `source_char_start`/`source_char_end` above stay for now: they are the #913
+    #: substrate read directly in several places, and folding them into the anchor is the next retirement.
     source_anchor: SourceAnchor | None = None
     support_basis: EvidenceBasis = EvidenceBasis.asserted
     support_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
