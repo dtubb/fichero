@@ -17,7 +17,7 @@ from pathlib import Path
 from fichero_server.db import db_manager
 from fichero_server.models import Document, FileType, ImageEditChain, Rendition
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
-from fichero_server.split_carry import carry_readings_over
+from fichero_server.recipes.split_carry import carry_readings_over
 from fichero_server.workflows.types import State
 
 logger = logging.getLogger(__name__)

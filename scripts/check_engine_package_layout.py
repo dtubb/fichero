@@ -40,7 +40,7 @@ BASELINE: dict[str, int] = {
     "actions-in-routers": 481,
     "outside-importers": 119,
     "private-names": 84,
-    "root-modules": 14,
+    "root-modules": 12,
 }
 
 

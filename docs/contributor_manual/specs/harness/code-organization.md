@@ -176,8 +176,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   `workflows/` (+ `tools/`), `recipes/`, `execution/`, `training/`, `security/`, `transfer/`, `remote_read/`, `finddocs/`,
   `checking/`, `actions/`, `mcp/`. The package root holds `__init__.py`, `__main__.py` and nothing else. Built: the
   packages exist (#2566, #2569). Built (#7524): `check_engine_package_layout` counts the loose root modules
-  (`root-modules`, baseline 14, falls only); `canvas_picture.py` and `spatial_arrange.py` moved to `media/`, `sharing_host_file.py` to `security/`, `verification_targets.py` to `checking/`. Not built:
-  14 modules still sit loose at the root (`export_service.py`, `histdate.py`, `sync_folder.py`…); the baseline reaches 0
+  (`root-modules`, baseline 12, falls only); `canvas_picture.py` and `spatial_arrange.py` moved to `media/`, `sharing_host_file.py` to `security/`, `verification_targets.py` to `checking/`, `startup_warnings.py` to `core/`, `split_carry.py` to `recipes/`. Not built:
+  12 modules still sit loose at the root (`export_service.py`, `histdate.py`, `sync_folder.py`…); the baseline reaches 0
   when they are moved. Test (built): guard `check_engine_package_layout`, root allowlist of two files.
   Test: fichero-server/tests/unit/scripts/test_check_file_placement.py (`check_file_placement` whole-tree mode, baselined in KNOWN_VIOLATIONS; `--since` judges each new file).
 - `code-org.folders.python-no-shim-modules` [OK] — A moved module leaves nothing behind: no `from new import *` plus a
