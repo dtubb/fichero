@@ -29,6 +29,14 @@ extension EntityStore {
         }
     }
 
+    /// A listed entity answered 404 (#8610): a re-run of the names step replaced it, so the list is stale. Drop the id
+    /// from every list, select nothing, and read the list again: the person never lands on an error page.
+    func entityGone(_ entityId: String, focus: KGFocusState?) async {
+        removeEntitiesEverywhere(ids: [entityId])
+        if focus?.focusedEntityId == entityId { focus?.clear() }
+        await reload()
+    }
+
     var hasDocumentScope: Bool {
         !loadedDocumentIds.isEmpty || lastLoadedDocumentId != nil
     }
