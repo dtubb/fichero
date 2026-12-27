@@ -124,3 +124,50 @@ def test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red(t
     assert "Written-By: qwen using Pi using" in prompt and "Fichero builder worker" in prompt
     assert "jcodemunch" not in prompt, "Pi has no MCP servers: the prompt must not name them"
     assert (got["author"], got["email"]) == ("Claude", "noreply@anthropic.com")
+
+
+FEATURE = "Add a page export to fichero-server/src/x.py and fichero-server/src/y.py and fichero-server/src/z.py and fichero-server/src/w.py"
+
+
+def test_writer_ladder_first_session_uses_haiku_a_named_model_wins(tmp_path, monkeypatch):
+    """local.models.writer-ladder (#8216): with [loop].writer_ladder, any step of a Sonnet lane starts on ladder[0]; a brief that names a model keeps it."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    (tmp_path / "harness.toml").write_text('[loop]\nwriter_ladder = ["haiku", "sonnet"]\n')
+    monkeypatch.setitem(queue.CFG, "writer_ladder", ())
+    queue.load_cfg(tmp_path)
+    assert queue.CFG["writer_ladder"] == ("haiku", "sonnet")
+    ladder = queue.CFG["writer_ladder"]
+    assert models.sized_start(FEATURE, "sonnet", [], ladder=ladder) == "haiku"
+    assert models.sized_start(FEATURE, "sonnet", [], ladder=()) == "", "no ladder: the lane's model"
+    assert models.sized_start(FEATURE + "\nModel: sonnet\n", "sonnet", [], ladder=ladder) == "", "a named model wins"
+    assert models.sized_start(FEATURE, "opus", [], ladder=ladder) == ""
+    b = tmp_path / "b.txt"
+    b.write_text(FEATURE)
+    queue.add("m1", str(tmp_path), "1.1", str(b), [7])
+    assert queue.load()[0]["steps"][0]["sized"] == "haiku"
+
+
+def test_writer_ladder_next_session_after_a_send_back_or_restart_uses_sonnet_and_stays():
+    s = {"sized": "haiku", "fix_rounds": 0, "rounds": 1, "head": "", "restarts": 0}
+    assert models.step_model(s, "sonnet") == "haiku"
+    assert models.step_model({**s, "fix_rounds": 1}, "sonnet") == "sonnet"
+    assert models.step_model({**s, "restarts": 1}, "sonnet") == "sonnet"
+    assert models.step_model({**s, "fix_rounds": 4, "restarts": 2}, "sonnet") == "sonnet", "never back down, never past the ladder's top"
+    assert models.step_model({**s, "ran_on": "sonnet"}, "sonnet") == "sonnet", "a reset of restarts and rounds does not send it back down"
+
+
+def test_the_landed_journal_row_carries_the_model_that_wrote_the_step(tmp_path, monkeypatch):
+    from test_queue_verb import Fake, lane, run, steps
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "b1.1").write_text("brief")
+    (tmp_path / "b1.2").write_text("brief")
+    lane(tmp_path)
+
+    class Haiku(Fake):
+        def start(self, ln, st):
+            st["ran_on"] = "haiku"
+            return super().start(ln, st)
+    fake = Haiku()
+    run(fake, push=True)
+    rows = [r for r in journal.read() if r["event"] == "queue" and r.get("state") == "landed" and r.get("step") == "1.1"]
+    assert steps()["1.1"]["state"] == "landed" and rows and rows[0]["model"] == "haiku"

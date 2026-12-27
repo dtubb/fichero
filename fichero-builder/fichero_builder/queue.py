@@ -76,7 +76,7 @@ REWRITE = "rewrite that commit; a later commit does not clear it (history is pus
 
 
 TEST_PYTHON: list = [""]  # [check].python: the interpreter with pytest a worker runs its tests with (local.run.worker-knows-its-test-python)
-CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5, "small_builder": False}  # [queue]; small_builder: [models].small_builder is declared: batching and session keeping
+CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5, "small_builder": False, "writer_ladder": ()}  # [queue]; small_builder: [models].small_builder is declared: batching and session keeping
 PART_HEAD = re.compile(r"(?m)^## PART (\d+) \(((?:#\d+(?:, )?)+)\)$")  # a batch brief's part heading: the part number and its issues
 
 
@@ -95,7 +95,7 @@ def load_cfg(root) -> None:
     CFG.update(cfg)
     toml = tomllib.loads(f.read_text()) if f.is_file() else {}
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
-    PER_STAGE[0], CFG["small_builder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {})
+    PER_STAGE[0], CFG["small_builder"], CFG["writer_ladder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {}), tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: writer_ladder[0] writes a step's first session
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -441,7 +441,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
-                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"], ladder=CFG["writer_ladder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}", brief=str(brief), issues=list(issues), worktree=lane["worktree"])  # the parked sweep queues a lost step again from it (#8491)
     return ""
@@ -1059,7 +1059,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         lane.pop("sent_misses", None)  # the count of failed session checks belongs to the step that was sent
         if only_head is not None and not store(lane, expect=(s["step"], only_head)):
             return  # a newer head took the step while this chain ran: its stale copy is not written, nor said
-        journal.append("queue", lane=lane["id"], step=s["step"], state=state, detail=detail[-300:])
+        journal.append("queue", lane=lane["id"], step=s["step"], state=state, detail=detail[-300:], **({"model": s["ran_on"]} if state == "landed" and s.get("ran_on") else {}))  # #8216: which model wrote the landed step
         out(f"{lane['id']} {s['step']}: {state}" + (f" ({detail.strip().splitlines()[-1][:120]})" if detail.strip() else ""))
         if only_head is None:
             store(lane)
