@@ -321,6 +321,15 @@ replaces the Kraken figure before #6212 is coded.
   queued run and for a RUNNING one (its step's child, the step run's record and log, its failed pages' names, what its
   page waits for, the queue rows, the timings and the list's parents read committed too; review b20). Left: the
   M4 run sampling `/api/health` within 1 s. Test: fichero-server/tests/unit/core/test_loop_lag_activity_polls.py.
+- `recipes-run.engine.status-answers-under-a-long-step` — **[PARTIAL]** (#8506) while a run's step is running a long
+  write, `GET /api/recipes/project/runs` and `GET /api/recipes/project/runs/{job_id}` answer within 1 s. Measured on a
+  scratch engine with two libraries open and one run going: over 3 min to answer, repeatedly; at rest the
+  `recipes.recipe_runs` poll took 4.8 s. Acceptance: with a fake long-running step holding its write work (a
+  transaction writing the step's job, its pages and the run row for 3 s), run-status answers within 1 s, and the
+  listing does the same. Test: fichero-server/tests/unit/core/test_loop_lag_activity_polls.py
+  (`test_the_run_status_answers_while_a_step_writes`).
+  *Built:* `recipes/run_view.py` `with_accounts` reads the run's account, timings and stage failure as committed, so a
+  running step's write holds no poll (`test_the_run_status_answers_while_a_step_writes`, `test_the_runs_list_answers_while_a_step_writes`).
 - `recipes-run.engine.embedder-child-knows-its-model` — **[OK]** the search model's child registers a custom model
   (bge-m3) itself before loading it, since the seed it forks from never saw the engine's registration. A model this
   build cannot load (fastembed does not know it, onnxruntime says its file is missing or broken) is said once at error;
@@ -1183,6 +1192,7 @@ figures (`ui/models-and-compute-window.md`, section I).
   place reads in 30 minutes, at least 1 and at most 500, so a CPU shard is smaller than a GPU shard of the same run
   and a failed shard costs at most half an hour. Acceptance: with pilots of 40 and 800 pages an hour, shards are 20
   and 400 pages. *Tests (to write):* `test_shards_sized_from_pilot_speed` in the engine's remote-read unit tests.
+- `engine.loop-never-blocks` — **[PARTIAL]** (#8436) no request handler holds the event loop for more than a second; blocking database and file work runs in a thread or a job. Acceptance: with a 2 s usage-record and conversation-save stub, a health request made during a chat answers in under 0.5 s. *Built:* chat records usage and saves its conversation in a thread (`fichero-server/tests/unit/api/test_chat_never_blocks_the_loop.py`); recipe planning runs in a thread since `4d7209d9b1` (`_plan_once`, `start_project`); its regression test is the #8436 step's. *Not built:* the import path, `execution/jobs.py` `note_usage` callers on the loop.
 
 ### 18. Two readers read; a third reviews only where they disagree (issue #8434)
 

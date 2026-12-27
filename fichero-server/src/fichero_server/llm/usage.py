@@ -238,11 +238,21 @@ def _registry_entry(model: str, provider: str = "") -> dict[str, Any] | None:
     match. An unfound model stays unpriced rather than borrowing a price from
     a model that merely looks similar.
     """
-    from fichero_server.llm.model_types import _resolve_entry
-
     name = (model or "").strip()
     if not name:
         return None
+    if (provider or "").strip().lower() == "openrouter":  # OpenRouter's own price beats the table's (#8503)
+        from fichero_server.llm import openrouter_listing_prices
+
+        if (listed := openrouter_listing_prices.price_entry(name)) is not None:
+            return {**(_registry_row(name, provider) or {}), **listed}
+    return _registry_row(name, provider)
+
+
+def _registry_row(name: str, provider: str) -> dict[str, Any] | None:
+    """The static price table's row for a model (the lookup `_registry_entry` explains), or the HF listing's."""
+    from fichero_server.llm.model_types import _resolve_entry
+
     candidates = [name]
     prefix = (provider or "").strip().lower()
     if prefix and not name.lower().startswith(f"{prefix}/"):
