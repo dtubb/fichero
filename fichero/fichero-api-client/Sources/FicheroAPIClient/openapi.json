@@ -92452,6 +92452,11 @@
             "type": "array",
             "title": "Memberships"
           },
+          "prototype_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prototype Key"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -112175,6 +112180,11 @@
             },
             "type": "array",
             "title": "Memberships"
+          },
+          "prototype_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prototype Key"
           },
           "created_at": {
             "type": "string",
