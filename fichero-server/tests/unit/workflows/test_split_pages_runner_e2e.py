@@ -64,7 +64,7 @@ def test_split_pages_file_cuts_every_tiff_frame_and_holds_a_sideways_jpeg_uprigh
     _spread().save(tiff, save_all=True, append_images=[_spread()])
     result = tool.split_pages_file(tiff, tmp_path / "out", outline=outline)
     assert result["error"] is None and len(result["outputs"]) == 4
-    assert [p["frame"] for p in result["parts"]] == [0, 0, 1, 1]
+    assert [p["tiff_frame"] for p in result["parts"]] == [0, 0, 1, 1]
 
     sideways = tmp_path / "side.jpg"
     turned = _spread().rotate(90, expand=True)  # stored on its side; EXIF 6 says turn it back
@@ -111,3 +111,11 @@ def test_split_pages_runner_e2e_across_jpg_exif_pdf_tiff_and_bright_gutter(clien
     tree = _tree(db)
     assert _is_photograph(tree, page.id) and not _is_photograph(tree, pdf.id)
     assert page.id in pages_for(db, {"job": "split-pages"}, None)
+
+
+def test_a_cut_child_region_says_it_was_measured_upright_and_a_later_frame_has_none():
+    from fichero_server.workflows.tools.image_edit_chains import _region_from_part
+
+    part = {"bbox": [0, 0, 200, 600], "source_size": [600, 400], "frame": "upright", "tiff_frame": 0}
+    assert _region_from_part(part, "split").model_dump()["frame"] == "upright"
+    assert _region_from_part({**part, "tiff_frame": 1}, "split") is None

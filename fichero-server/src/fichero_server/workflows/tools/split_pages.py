@@ -85,7 +85,8 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
                                 compression_quality=compression_quality)
                     outputs.append(str(output))
                     parts.append({"part": index, "bbox": [x, y, w, h], "source_size": [image.width, image.height],
-                                  "output_file": str(output), "decision": plan["decision"], "frame": frame})
+                                  "output_file": str(output), "decision": plan["decision"], "tiff_frame": frame,
+                                  "frame": "upright"})  # measured on the upright picture (media/upright.py)
         details = {**plans[0], "frames": plans} if len(plans) > 1 else plans[0]
         return {"source": str(source), "outputs": outputs, "output_files": outputs, "parts": parts,
                 "details": details, "error": None}
@@ -96,17 +97,21 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
 
 
 def store_gutter_proposals(inputs: dict[str, Any], state: State, results: list[dict[str, Any]]) -> list[str]:
-    """Keep what a split was unsure of on the photograph (`metadata.prep_proposals.gutter`, listed by `prepare_check`): a
-    spread whose gutter is unclear is proposed, not cut, and the proposal is no longer dropped. A photograph a later run is sure
-    of (cut, or one page) has its proposal withdrawn. Returns the ids of the documents given a proposal."""
+    """Keep what a split was unsure of on the photograph (`metadata.prep_proposals.gutter`, listed by `prepare_check`), through
+    `page_crop._propose`, the one writer of a proposal: a spread whose gutter is unclear is proposed, not cut. A photograph a
+    later run is sure of (cut, or one page) has its proposal withdrawn. Of a multi-frame TIFF, the first unclear frame is kept.
+    Returns the ids of the documents given a proposal."""
     from fichero_server.workflows.tools.image_edit_chains import _candidate_document_ids, _doc_for_source, _document_by_source_path
 
     library_path = state.get("library_path") or inputs.get("library_path")
     if not library_path:
         return []
+    from fichero_server.actions.registry import ActionContext
     from fichero_server.db import db_manager
+    from fichero_server.recipes.page_crop import _propose
 
     db = db_manager.get_database(library_path)
+    ctx = ActionContext(actor="split-pages", library_path=str(library_path), is_bootstrap=True)
     by_path = _document_by_source_path(db, _candidate_document_ids(inputs, state), library_path)
     stored: list[str] = []
     for result in results:
@@ -114,19 +119,12 @@ def store_gutter_proposals(inputs: dict[str, Any], state: State, results: list[d
         doc = _doc_for_source(by_path, result.get("source"))
         if doc is None or not details:
             continue
-        meta = dict(doc.metadata or {})
-        proposals = dict(meta.get("prep_proposals") or {})
-        if details["decision"] == "proposed" and not (meta.get("prep_answered") or {}).get("gutter"):
-            proposals["gutter"] = {"x": details.get("gutter_x"), "confidence": details.get("gutter_confidence"),
-                                   "box": details.get("outline"), "words": [details["reason"]]}
+        unclear = next((d for d in (details.get("frames") or [details]) if d["decision"] == "proposed"), None)
+        proposal = None if unclear is None else {"x": unclear.get("gutter_x"), "confidence": unclear.get("gutter_confidence"),
+                                                   "box": unclear.get("outline"), "words": [unclear["reason"]]}
+        _propose(db, doc.id, "gutter", proposal, ctx)
+        if proposal is not None and not (doc.metadata or {}).get("prep_answered", {}).get("gutter"):
             stored.append(doc.id)
-        elif details["decision"] != "proposed":
-            proposals.pop("gutter", None)
-        else:
-            continue
-        meta["prep_proposals"] = proposals
-        doc.metadata = meta
-        db.save(doc)
     return stored
 
 

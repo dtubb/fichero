@@ -527,6 +527,8 @@ def _region_from_part(part: dict[str, Any], method: str) -> NodeRegion | None:
     # tool cuts from a RENDITION instead — the entry-scoped-run work, where a
     # crop is taken from a rotated or enhanced picture.
     size = part.get("source_size")
+    if part.get("tiff_frame"):
+        return None  # a later frame of a multi-page file has no place in the parent's first-frame region
     if not (isinstance(bbox, list) and len(bbox) == 4):
         return None
     if not (isinstance(size, list) and len(size) == 2):
@@ -545,4 +547,5 @@ def _region_from_part(part: dict[str, Any], method: str) -> NodeRegion | None:
         # a nominal guess at where a fold might be.
         confidence=RegionConfidence.measured,
         method=method,
+        **({"frame": part["frame"]} if isinstance(part.get("frame"), str) else {}),  # measured on the upright picture
     )
