@@ -254,6 +254,7 @@ def what_runs_by_itself(db: Any) -> dict[str, list[dict[str, Any]]]:
     runs and skipped steps. Reads only; nothing runs."""
     from fichero_server.actions.page_text_cache import REEMBED_KIND
     from fichero_server.importers.derivatives import EMBED_KIND, NLP_KIND, THUMBNAIL_KIND
+
     def entry(job: str, runs: bool, why: str, steps: list[str] | None = None) -> dict[str, Any]:
         return {"job": job, "name": jobs.kind_name(job), "runs": runs, "why": why, "steps": steps or []}
 
