@@ -463,9 +463,17 @@ def _rebalance() -> None:
         todo = [(key, conn) for key, conn in keepers.items() if _applied.get(key) != share[key]]
     if todo:  # the share in force, at warning so a run that keeps only warnings has it: on the M4 it was unknown (#6236)
         small = {key: share[key] // 1024**2 for key in keepers if share[key] != limit}
+        budget = total_budget_bytes()
+        libraries = [key for key in keepers if not is_small_instance(key)]
+        small_total = sum(share[key] for key in keepers if is_small_instance(key))
+        if libraries and len(libraries) * FLOOR_BYTES > budget - small_total:  # the floors cannot all be honoured
+            logger.warning("DuckDB memory: %d library instance(s) at the %d MiB floor need %d MiB, over the %d MiB "
+                           "budget left after the small files; each gets the floor anyway",
+                           len(libraries), FLOOR_BYTES // 1024**2, len(libraries) * FLOOR_BYTES // 1024**2,
+                           (budget - small_total) // 1024**2)
         logger.warning("DuckDB memory: %d open instance(s), %d MiB each library, small files %s MiB, %s thread(s) each "
-                       "(budget %d MiB)", len(keepers), limit // 1024**2, sorted(small.values()),
-                       threads_per_instance() or "default", total_budget_bytes() // 1024**2)
+                       "(budget %d MiB; LanceDB, the models and the app are not in this budget)", len(keepers),
+                       limit // 1024**2, sorted(small.values()), threads_per_instance() or "default", budget // 1024**2)
     for key, conn in todo:
         try:
             _set_limit(conn, share[key])
