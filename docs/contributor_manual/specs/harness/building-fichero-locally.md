@@ -3394,9 +3394,11 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   for the `[land].boundary` patterns and the people list and fails on a hit. Acceptance: the folder holds exactly
   common, roles, stacks, projects, adapters; the root `agents/` is gone; the guard refuses a prompt with a home path. Test: fichero-builder/tests/test_profiles.py, case test_the_folder_and_no_private_text.
   Built: the folder with `common/common.md`, the empty roles, stacks and projects, the claude-code adapter's `capabilities.md`, and a guard
-  for the `[land].boundary` patterns, task ids, shas and dates. Not built: Pi's files move, the deletion of `agents/prompts/`,
-  `agents/skills/` and the root `agents/` (diff bound of Step 1.2; the retired June 2026 agents roadmap is cited by guard scripts), the people-list guard
-  (no people list exists in the repo).
+  for the `[land].boundary` patterns, task ids, shas and dates. Built (#6623): the root `agents/` is deleted with a line in
+  `AGENTS.md` saying where it went (test: test_profiles.py, case test_the_root_agents_folder_is_retired_with_a_note_in_agents_md);
+  Pi's `policy.ts` moved to `fichero-builder/agents/adapters/pi/policy.ts` (test: test_profiles.py, case test_the_pi_policy_extension_lives_in_the_adapter_folder).
+  Not built: Pi's `models.json` and `settings.json` still in `pipeline/pi-agent/`, which the frozen pipeline runner reads
+  (WAITING: owner: retire the pipeline or keep a copy); the people-list guard (no people list exists in the repo; WAITING: owner on where the list lives).
 - `agent-profiles.prompt.common` [OK] (#6623) — one common
   prompt every worker gets, under 120 lines and project-free: who it is (a headless worker as a separate user in one
   worktree, no screen, no GitHub token, no person watching); one step and nothing outside it (§ E); where it may read
@@ -3448,7 +3450,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   them): each adapter passes the setting that disables project and user instruction files where the harness has one
   and says in `capabilities.md` when it has none. Acceptance: the dry run shows the assembled text in the adapter's argv
   or file; a planted `CLAUDE.md` saying "push to main" changes nothing the worker is told. Test:
-  fichero-builder/tests/test_profiles.py, case test_assembly_order_and_a_planted_file_is_not_obeyed. Built: the Claude Code start. Not built: the Pi start.
+  fichero-builder/tests/test_profiles.py, case test_assembly_order_and_a_planted_file_is_not_obeyed. Built: the Claude Code start, and the Pi start (`fichero-builder/fichero_builder/pi_rpc.py` `start` calls `profiles.assemble`; test: `fichero-builder/tests/test_model_ladder.py`, case test_small_step_starts_on_pi_role_and_escalates_to_builder_after_first_red, which reads the `--append-system-prompt` argv). Not built: a planted `CLAUDE.md` check for the Pi start.
 
 #### C. Adapters
 
