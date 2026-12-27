@@ -30,6 +30,35 @@ struct AuthorityCandidate: Identifiable, Hashable {
     let sourceURL: String?
 
     var id: String { "\(authority)|\(authorityId)" }
+
+    /// What the match rests on, in words: whether the record's name is the entity's own name or one of
+    /// its aliases, and where the record came from (a Wikipedia article is named as such).
+    func evidence(forName name: String, aliases: [String]) -> LocalizedStringResource {
+        let label = label.lowercased()
+        let fromArticle = sourceURL.flatMap { URL(string: $0)?.host }?.hasSuffix("wikipedia.org") ?? false
+        // Whole sentences, one catalog key each, so a translator sees and orders every one.
+        if label == name.lowercased() {
+            return fromArticle
+                ? LocalizedStringResource(
+                    "Same name; from the Wikipedia article",
+                    comment: "Why a match is offered: the entity's name, found in a Wikipedia article")
+                : LocalizedStringResource("Same name", comment: "Why a match is offered: the entity's name")
+        }
+        if aliases.contains(where: { $0.lowercased() == label }) {
+            return fromArticle
+                ? LocalizedStringResource(
+                    "Matches an alias; from the Wikipedia article",
+                    comment: "Why a match is offered: an alias of the entity, found in a Wikipedia article")
+                : LocalizedStringResource("Matches an alias", comment: "Why a match is offered: an alias of the entity")
+        }
+        return fromArticle
+            ? LocalizedStringResource(
+                "Different name: check it is the same one; from the Wikipedia article",
+                comment: "Why a match is offered: a different name, found in a Wikipedia article; to be checked")
+            : LocalizedStringResource(
+                "Different name: check it is the same one",
+                comment: "Why a match is offered: a different name; to be checked")
+    }
 }
 
 /// Observable domain store for knowledge entities (#1885, keystone template).
