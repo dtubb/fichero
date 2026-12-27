@@ -1160,7 +1160,7 @@ figures (`ui/models-and-compute-window.md`, section I).
   `refind_lines` the package carries no lines. *Built:* `remote_read/package.py` (`given_lines_of`, `build_read_package`),
   `remote_read/runner.py` (`given_lines`, `page_xml`), `remote_read/job.py`, `ReadAtScaleRequest`. Not built: landing the text
   onto the existing segments (it still lands as a new pass through `format.import`, the ids in its PAGE XML being the page's).
-  *Tests:* `test_read_given_lines_8290.py`.
+  *Tests:* `fichero-server/tests/unit/remote_read/test_read_given_lines_8290.py`.
 - `recipes-run.remote.runner-uses-the-device-it-finds` — **[GAP]** (#8292, #8290) the remote runner uses CUDA when the
   machine has it and the CPU when it does not, with no flag needed, and writes the device it used in the job's row
   ("on CPU, 8 cores" or "on GPU, T4"). A run on CPU is never a failure for being on CPU. Acceptance: a fake runner
