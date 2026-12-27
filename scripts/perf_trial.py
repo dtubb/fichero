@@ -191,6 +191,32 @@ def compare(median: float, entry: dict[str, Any] | None, tolerance: float, key: 
     return "PASS", ""
 
 
+def judge_figures(rows: list[tuple[str, str, float]], baseline: dict[str, Any], model: str, out: dict[str, Any]) -> None:
+    """Judge (measure, scenario, value) rows against the baseline's `tolerances` and `{"median": x}` figures keyed `measure|scenario|model`,
+    adding to `out` ({ok, reds, falls, recorded}): a measure with no tolerance is REFUSED, a first figure is recorded (never red), a worse one is
+    red, a better one says to lower the file. `disk_kib` has no recorded figure: nothing may be left behind unless the baseline says so."""
+    tol = baseline.get("tolerances") or {}
+    for measure, scenario, value in rows:
+        if measure not in tol:
+            out["ok"] = False
+            out["reds"].append(f"REFUSED: no tolerance for {measure} in the baseline file")
+            continue
+        key = f"{measure}|{scenario}|{model}"
+        entry = (baseline.get("figures") or {}).get(key)
+        if entry is None and measure != "disk_kib":
+            out["recorded"][key] = {"median": float(value)}
+        if measure == "disk_kib" and entry is None:
+            entry = {"median": 0}
+        status, reason = compare(float(value), entry, float(tol[measure]), key)
+        if status == "FAIL":
+            out["ok"] = False
+            out["reds"].append(f"{reason} on {model}" if measure != "disk_kib" else
+                               f"{scenario}: {value:g} KiB left behind with no declared output (baseline "
+                               f"{(baseline.get('figures') or {}).get(key, {}).get('median', 0):g}) on {model}")
+        elif "lower the file" in reason:
+            out["falls"].append(reason)
+
+
 def judge_measure(result: dict[str, Any], baseline: dict[str, Any] | None) -> Verdict:
     """The verdict on one rung measure by the trial's method: the cold run discarded, the median of the warm runs, a throttled or
     busy machine VOID, runs that disagree by a tenth of their median INCONCLUSIVE (never best-of), an unreadable input REFUSED,

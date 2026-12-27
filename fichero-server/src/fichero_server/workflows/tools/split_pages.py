@@ -51,42 +51,83 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
                      outline: page_split.Outline | None = None) -> dict[str, Any]:
     """Cut one photograph into its page(s). `outline` overrides detection (tests, a person's correction).
 
-    The image is read in its own pixel frame (no EXIF turn), the frame a child's `region_in_parent`
-    is measured against, as `split_images` does."""
+    The image is held upright (the EXIF turn applied) and every frame of a multi-page file is cut; each part is tagged
+    `frame: "upright"`, the frame its `region_in_parent` is measured on (`media/upright.py`)."""
     source, output_root = Path(file_path), Path(output_dir)
     try:
         if source.suffix.lower() not in _IMAGE_SUFFIXES:
             raise ValueError(f"Unsupported input file type: {source.suffix}")
         from PIL import Image
 
-        with Image.open(source) as opened:
-            image = opened.copy()
-        if outline is None and use_apple_vision:
-            from fichero_server.workflows.tools.vision_base import _apple_vision_call_sync
+        from fichero_server.media.upright import upright
 
-            # The engine-wide Apple Vision gate and deadline (#5392), as `split_pages` uses.
-            outline = _apple_vision_call_sync(page_split.detect_document_outline, str(source))
-        outline = outline or page_split.whole_frame(image.width, image.height)
-        _, account = split_step.run(image, split_step.Params(direction=direction, use_apple_vision=False,
-                                                              min_confidence=min_confidence), outline)
-        plan = {k: v for k, v in account.items() if k != "step"}  # every page's box is in the account; run's own image is the first
         fmt = output_format or _same_format_as(source)
         ext = _extension_for_format(fmt)
         output_root.mkdir(parents=True, exist_ok=True)
-        parts, outputs = [], []
-        for index, (x, y, w, h) in enumerate(plan["pages"], start=1):
-            output = output_root / f"{source.stem}_page_{index:02d}.{ext}"
-            _save_image(image.crop((x, y, x + w, y + h)), output, output_format=fmt,
-                        compression_quality=compression_quality)
-            outputs.append(str(output))
-            parts.append({"part": index, "bbox": [x, y, w, h], "source_size": [image.width, image.height],
-                          "output_file": str(output), "decision": plan["decision"]})
+        parts, outputs, plans = [], [], []
+        with Image.open(source) as opened:
+            frames = max(1, int(getattr(opened, "n_frames", 1)))  # a multi-page TIFF is every frame, not frame 0 only
+            for frame in range(frames):
+                opened.seek(frame)
+                image = upright(opened)  # held upright: a spread shot on its side is still wide
+                if frame == 0 and outline is None and use_apple_vision:
+                    from fichero_server.workflows.tools.vision_base import _apple_vision_call_sync
+
+                    # The engine-wide Apple Vision gate and deadline (#5392), as `split_pages` uses.
+                    outline = _apple_vision_call_sync(page_split.detect_document_outline, str(source))
+                frame_outline = (outline if frame == 0 else None) or page_split.whole_frame(image.width, image.height)
+                _, account = split_step.run(image, split_step.Params(direction=direction, use_apple_vision=False,
+                                                                      min_confidence=min_confidence), frame_outline)
+                plan = {k: v for k, v in account.items() if k != "step"}  # every page's box is in the account
+                plans.append(plan)
+                for x, y, w, h in plan["pages"]:
+                    index = len(parts) + 1
+                    output = output_root / f"{source.stem}_page_{index:02d}.{ext}"
+                    _save_image(image.crop((x, y, x + w, y + h)), output, output_format=fmt,
+                                compression_quality=compression_quality)
+                    outputs.append(str(output))
+                    parts.append({"part": index, "bbox": [x, y, w, h], "source_size": [image.width, image.height],
+                                  "output_file": str(output), "decision": plan["decision"], "tiff_frame": frame,
+                                  "frame": "upright"})  # measured on the upright picture (media/upright.py)
+        details = {**plans[0], "frames": plans} if len(plans) > 1 else plans[0]
         return {"source": str(source), "outputs": outputs, "output_files": outputs, "parts": parts,
-                "details": plan, "error": None}
+                "details": details, "error": None}
     except Exception as exc:
         logger.warning("split_pages failed for %s: %s", source, exc)
         return {"source": str(source), "outputs": [], "output_files": [], "parts": [], "details": {},
                 "error": str(exc)}
+
+
+def store_gutter_proposals(inputs: dict[str, Any], state: State, results: list[dict[str, Any]]) -> list[str]:
+    """Keep what a split was unsure of on the photograph (`metadata.prep_proposals.gutter`, listed by `prepare_check`), through
+    `page_crop._propose`, the one writer of a proposal: a spread whose gutter is unclear is proposed, not cut. A photograph a
+    later run is sure of (cut, or one page) has its proposal withdrawn. Of a multi-frame TIFF, the first unclear frame is kept.
+    Returns the ids of the documents given a proposal."""
+    from fichero_server.workflows.tools.image_edit_chains import _candidate_document_ids, _doc_for_source, _document_by_source_path
+
+    library_path = state.get("library_path") or inputs.get("library_path")
+    if not library_path:
+        return []
+    from fichero_server.actions.registry import ActionContext
+    from fichero_server.db import db_manager
+    from fichero_server.recipes.page_crop import _propose
+
+    db = db_manager.get_database(library_path)
+    ctx = ActionContext(actor="split-pages", library_path=str(library_path), is_bootstrap=True)
+    by_path = _document_by_source_path(db, _candidate_document_ids(inputs, state), library_path)
+    stored: list[str] = []
+    for result in results:
+        details = result.get("details") or {}
+        doc = _doc_for_source(by_path, result.get("source"))
+        if doc is None or result.get("error") or not details:  # a failed split has no decision to keep
+            continue
+        unclear = next((d for d in (details.get("frames") or [details]) if d.get("decision") == "proposed"), None)
+        proposal = None if unclear is None else {"x": unclear.get("gutter_x"), "confidence": unclear.get("gutter_confidence"),
+                                                   "box": unclear.get("outline"), "words": [unclear["reason"]]}
+        _propose(db, doc.id, "gutter", proposal, ctx)
+        if proposal is not None and not ((doc.metadata or {}).get("prep_answered") or {}).get("gutter"):
+            stored.append(doc.id)
+    return stored
 
 
 @register_tool(
@@ -142,6 +183,7 @@ async def split_pages(inputs: dict[str, Any], state: State, llm_config: LLMConfi
         if outline_error:
             results[-1].setdefault("details", {})["outline_error"] = outline_error
 
+    proposed = store_gutter_proposals(inputs, state, results)
     # Only a real cut becomes child pages: a cover or a proposal is not a new page of the photograph.
     cut = [{**r, "parts": [p for p in r["parts"] if p["decision"] == "split"]} for r in results]
     child_report = persist_workflow_child_regions(inputs, state, results=cut, part_key="parts",
@@ -164,6 +206,7 @@ async def split_pages(inputs: dict[str, Any], state: State, llm_config: LLMConfi
         "parts": [p for r in cut for p in r["parts"]],
         "decisions": decisions,
         "needs_review": [d["source"] for d in decisions if d.get("needs_review")],
+        "proposals_stored": proposed,
         "results": results,
         "error": errors[0] if len(errors) == 1 else (f"{len(errors)} files failed" if errors else None),
     }
