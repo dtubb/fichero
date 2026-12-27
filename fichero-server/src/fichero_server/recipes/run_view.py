@@ -399,7 +399,16 @@ async def parked_failure(db: Any, job_id: str, status: dict[str, Any]) -> Option
 
 async def with_accounts(db: Any, status: dict[str, Any]) -> dict[str, Any]:
     """The run's status with each started workflow stage's account, and `waiting_for` and
-    `estimate_seconds_left` for the run: what it waits for now, and the running stage's time left."""
+    `estimate_seconds_left` for the run: what it waits for now, and the running stage's time left. Read as committed
+    throughout, the stage's account and its timings included: a step that holds its write work must not hold the poll
+    (#8506)."""
+    from fichero_server.db import committed
+
+    with committed(db):
+        return await _with_accounts(db, status)
+
+
+async def _with_accounts(db: Any, status: dict[str, Any]) -> dict[str, Any]:
     from fichero_server.workflows.run_account import run_account
 
     status["seconds"], timings = await asyncio.to_thread(_timings, db, status)  # the rows: off the loop (#6178)
