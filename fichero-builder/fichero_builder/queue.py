@@ -95,8 +95,7 @@ def load_cfg(root) -> None:
     CFG.update(cfg)
     toml = tomllib.loads(f.read_text()) if f.is_file() else {}
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
-    PER_STAGE[0], CFG["small_builder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {})
-    CFG["writer_ladder"] = tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: a step's first session writes with ladder[0]
+    PER_STAGE[0], CFG["small_builder"], CFG["writer_ladder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {}), tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: writer_ladder[0] writes a step's first session
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:

@@ -153,6 +153,7 @@ def test_writer_ladder_next_session_after_a_send_back_or_restart_uses_sonnet_and
     assert models.step_model({**s, "fix_rounds": 1}, "sonnet") == "sonnet"
     assert models.step_model({**s, "restarts": 1}, "sonnet") == "sonnet"
     assert models.step_model({**s, "fix_rounds": 4, "restarts": 2}, "sonnet") == "sonnet", "never back down, never past the ladder's top"
+    assert models.step_model({**s, "ran_on": "sonnet"}, "sonnet") == "sonnet", "a reset of restarts and rounds does not send it back down"
 
 
 def test_the_landed_journal_row_carries_the_model_that_wrote_the_step(tmp_path, monkeypatch):
