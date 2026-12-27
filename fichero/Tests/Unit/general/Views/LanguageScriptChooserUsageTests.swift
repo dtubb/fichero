@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
 
-/// #8401: language and script are chosen through the engine's registry (`CodeSearch` behind `LanguageScriptChooser`),
+/// #8401: language and script are chosen through the engine's registry (`CodeSearch` behind `LanguageScriptChooserView`),
 /// never from a list of names typed into a view. A hardcoded list is a second catalogue that drifts from the engine's
 /// and stores names the registry does not validate. This fails when one returns to a surface already moved over.
 final class LanguageScriptChooserUsageTests: XCTestCase {

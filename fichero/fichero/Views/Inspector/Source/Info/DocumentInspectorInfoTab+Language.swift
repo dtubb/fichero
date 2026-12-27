@@ -1,3 +1,4 @@
+import FicheroCore
 import OSLog
 import SwiftUI
 
@@ -87,7 +88,7 @@ struct DocumentLanguagePicker: View {
             provenanceCaption
 
             if let search {
-                LanguageScriptChooser(search: search, scripts: false) { choice in
+                LanguageScriptChooserView(search: search, scripts: false) { choice in
                     Task { await setLanguage(choice.name) }
                 }
             }
