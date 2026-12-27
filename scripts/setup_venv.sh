@@ -43,10 +43,13 @@ BRIEFCASE_VERSION=0.4.8
 "$UV" venv --python "$PY" "$ROOT/fichero-server/.briefcase-venv"
 "$UV" pip install --python "$ROOT/fichero-server/.briefcase-venv/bin/python" "briefcase==$BRIEFCASE_VERSION"
 
+# 5. the docs site's requirements (MkDocs), which the release's Site row builds with (#8495).
+"$UV" pip install --python "$VPY" -r "$ROOT/requirements-docs.txt"
+
 # What a recipe needs must import, or this fails naming it.
 "$VPY" - <<'EOF'
 import importlib.util
-need = ["kraken", "htrmopo", "mlx", "mlx_vlm", "ultralytics", "spacy", "es_core_news_sm", "en_core_web_sm", "psutil", "cv2", "Vision"]
+need = ["kraken", "htrmopo", "mlx", "mlx_vlm", "ultralytics", "spacy", "es_core_news_sm", "en_core_web_sm", "psutil", "cv2", "Vision", "mkdocs"]
 missing = [m for m in need if importlib.util.find_spec(m) is None]
 if missing:
     raise SystemExit(f"error: the venv lacks {', '.join(missing)}: it would not run what the app runs")

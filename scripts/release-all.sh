@@ -353,6 +353,12 @@ if ! PYTHONPATH="$ROOT_DIR/fichero-server/src:$ROOT_DIR/fichero-cli/src:$ROOT_DI
   exit 1
 fi
 
+if [ "$RUN_GITHUB" = true ] && [ "${FICHERO_SKIP_SITE:-0}" != "1" ]; then
+  echo
+  echo "── Preflight: docs site tooling (mkdocs) ──"
+  "$ROOT_DIR/scripts/check_site_mkdocs.sh" "$RELEASE_DOCS_PY" || exit 1
+fi
+
 echo
 echo "── Preflight: closed issues landed ──"
 # --strict: a release stops when it cannot check (no origin/integration ref, no
