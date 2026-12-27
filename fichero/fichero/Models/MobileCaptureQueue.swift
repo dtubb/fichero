@@ -240,10 +240,8 @@ struct MobileCaptureBackendUploadClient: MobileCaptureQueueUploading {
             throw MobileCaptureQueueStoreError.noLibraryAvailable
         }
 
-        let outcome = try await library.importService.importFiles([fileURL], mode: .copy, parentId: nil)
-        guard let importedDocument = outcome.documents.first else {
-            throw MobileCaptureQueueStoreError.importFailed
-        }
+        // The bytes go to the engine: it cannot read this phone's path (#3281).
+        let importedDocument = try await library.importService.uploadFileBytes(fileURL, parentId: nil)
 
         let metadata = catalog.documentMetadata()
         _ = try await library.documentService.updateDocument(
