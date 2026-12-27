@@ -69,10 +69,10 @@ struct ReadableEntry: Decodable, Equatable {
     /// The statement ids a citation link names, in the order the sentences cite them.
     var citedClaimIds: [String] { sentences.flatMap(\.claimIds) }
 
-    /// The citation link for one statement: the same internal scheme the biography's sentence links use.
+    /// The citation link for one statement: the scheme the entity source-group links use.
     static func citationURL(claimId: String) -> URL? {
         var parts = URLComponents()
-        parts.scheme = EntityDigestContent.claimLinkScheme
+        parts.scheme = EntitySourceGroupsView.claimLinkScheme
         parts.host = claimId
         return parts.url
     }
@@ -104,7 +104,7 @@ struct ReadableEntry: Decodable, Equatable {
 
     /// The statement id a tapped citation link names, nil for any other link.
     static func claimId(fromCitation url: URL) -> String? {
-        guard url.scheme == EntityDigestContent.claimLinkScheme else { return nil }
+        guard url.scheme == EntitySourceGroupsView.claimLinkScheme else { return nil }
         return url.host
     }
 }

@@ -33,7 +33,7 @@ struct EntityReadableSummaryView: View {
                 comment: "Inspector biography row on failure; the argument is the error's description"
             )
         case .loaded(let entry):
-            return entry.sentences.first?.text
+            return entry.summaryLine
         }
     }
 
