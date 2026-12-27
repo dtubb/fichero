@@ -80,12 +80,38 @@ def test_simulate_reaches_the_end_on_a_small_milestone():
     assert s["rounds"][2]["waiting"] == [{"number": 5, "reason": "file overlap with #4 (f.py)"}]
 
 
-def test_simulate_reports_a_cycle_and_a_missing_blocker_as_never_starts():
-    issues = [iss(1, None, spec="", blocked=[2]), iss(2, None, spec="", blocked=[1]), iss(3, None, spec="", blocked=[99]), iss(4, None, spec="")]
+def test_simulate_reports_a_cycle_and_a_blocker_that_never_lands_as_never_starts():
+    issues = [iss(1, None, spec="", blocked=[2]), iss(2, None, spec="", blocked=[1]), iss(3, None, spec="", blocked=[5]),
+              iss(4, None, spec=""), iss(5, None, spec="", extra=["needs-spec"])]
     s = waves.simulate(issues, workers=5)
     assert s["rounds"][0]["started"] == [4]
     never = {w["number"]: w["reason"] for w in s["never"]}
-    assert never[1].startswith("cycle:") and never[2].startswith("cycle:") and never[3] == "blocked-by #99"
+    assert never[1].startswith("cycle:") and never[2].startswith("cycle:") and never[3] == "blocked-by #5" and never[5] == "needs-spec"
+
+
+def test_a_blocker_outside_the_open_set_is_satisfied():
+    p = waves.plan([iss(1, "1.1", blocked=[6589])], workers=5)
+    assert p["handout"] == [1]
+
+
+def test_simulate_keeps_going_while_steps_are_in_flight():
+    # one worker: round 2 can start nothing until #1 lands, yet the run must go on to the end
+    s = waves.simulate([iss(1, "1.1"), iss(2, "1.2"), iss(3, "2.1")], workers=1, minutes_per_step=30)
+    assert [r["started"] for r in s["rounds"]] == [[1], [2], [3]] and s["minutes"] == 90 and s["never"] == []
+
+
+def test_simulate_waits_for_a_held_step_to_land_before_its_dependents():
+    s = waves.simulate([iss(1, "1.1"), iss(2, "2.1")], workers=3, minutes_per_step=30, held={1})
+    assert [r["started"] for r in s["rounds"]] == [[2]] and s["rounds"][0]["minute"] == 30
+
+
+def test_track_is_the_label_then_the_parents_spec_then_the_main_spec():
+    parent = {"number": 50, "title": "Spec track: b", "labels": ["spec-parent", "spec:b"], "blocked_by": [], "files": [], "state": "open"}
+    child = {**iss(1, "1.1", spec=""), "parent": 50}
+    issues = [parent, child, iss(2, "1.1", spec="a"), iss(3, "1.1", spec="a"), iss(4, "1.1", spec="")]
+    assert waves.track_map(issues) == {50: "b", 1: "b", 2: "a", 3: "a", 4: "a"}
+    p = waves.plan(issues, workers=10)
+    assert 50 not in p["handout"] and 50 not in [w["number"] for w in p["waiting"]]
 
 
 class Fake:
@@ -100,6 +126,8 @@ class Fake:
             return [{"number": 1, "title": "x", "labels": [{"name": "step:1.1"}], "body": "Files: `a/b.py`, `c.py` (new)"},
                     {"number": 2, "title": "pr", "labels": [], "pull_request": {}},
                     {"number": 3, "title": "y", "labels": [{"name": "step:1.2"}], "body": "Files: `old.py`"}]
+        if "/sub_issues" in path:
+            return []
         if path.endswith("blocked_by"):
             return [{"number": 1, "state": "open"}, {"number": 8, "state": "closed"}] if "/3/" in path else []
         if "/comments" in path:

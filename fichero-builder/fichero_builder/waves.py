@@ -47,15 +47,23 @@ def _main_spec(issues: list[dict]) -> str:
     return sorted(counts, key=lambda s: (-counts[s], s))[0] if counts else ""
 
 
-def _track_of(issue: dict, main: str) -> str:
-    return spec_of(issue) or (main if step_of(issue) else "")
+def track_map(issues: list[dict]) -> dict[int, str]:
+    """Issue number -> spec track: its spec: label, else its parent issue's spec: label, else (for step issues only) the main spec."""
+    main, by_num = _main_spec(issues), {i["number"]: i for i in issues}
+    out = {}
+    for i in issues:
+        t = spec_of(i)
+        if not t and i.get("parent") in by_num:
+            t = spec_of(by_num[i["parent"]])
+        out[i["number"]] = t or (main if step_of(i) else "")
+    return out
 
 
-def _order_key(issue: dict, tracks: list[str], main: str) -> tuple:
+def _order_key(issue: dict, tracks: list[str], tm: dict[int, str]) -> tuple:
     st = step_of(issue)
     if st is None:  # step-less: ahead of the wave order
         return (0, 0, 0, 0, issue["number"])
-    t = _track_of(issue, main)
+    t = tm[issue["number"]]
     return (1, tracks.index(t) if t in tracks else len(tracks), st[0], st[1], issue["number"])
 
 
@@ -77,14 +85,15 @@ def _cycle_members(by_num: dict[int, dict]) -> set[int]:
 
 def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozenset(), tracks: list[str] | None = None) -> dict:
     """One planning round. Returns {handout: [numbers in Order], waiting: [{number, reason}], tracks: [{spec, wave, ...}]}.
-    `held` = issues already held by queue steps (they run, count as open, and their files stay claimed)."""
+    `held` = issues already held by queue steps (they run, count as open, and their files stay claimed).
+    A blocker that is not among the open issues (closed, or in a milestone already done) is satisfied."""
     open_ = [i for i in issues if _is_open(i)]
     by_num = {i["number"]: i for i in open_}
-    main = _main_spec(issues)
-    track_names = tracks if tracks is not None else sorted({t for i in open_ if (t := _track_of(i, main))})
+    tm = track_map(open_ + [i for i in issues if not _is_open(i) and i["number"] not in by_num])
+    track_names = tracks if tracks is not None else sorted({tm[i["number"]] for i in open_ if tm[i["number"]]})
     waves: dict[str, int] = {}  # the lowest step major with open issues, per track
     for i in open_:
-        st, t = step_of(i), _track_of(i, main)
+        st, t = step_of(i), tm[i["number"]]
         if st and not any(l in ("standing", "spec-parent") for l in i.get("labels", [])) and (t not in waves or st[0] < waves[t]):
             waves[t] = st[0]
     claimed: dict[str, int] = {}  # file -> issue number holding it
@@ -94,7 +103,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
     handout: list[int] = []
     waiting: list[dict] = []
     cyc = _cycle_members(by_num)
-    for i in sorted(open_, key=lambda x: _order_key(x, track_names, main)):
+    for i in sorted(open_, key=lambda x: _order_key(x, track_names, tm)):
         n, labels = i["number"], i.get("labels", [])
         if n in held or any(l in ("standing", "spec-parent") for l in labels):
             continue
@@ -102,10 +111,10 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
         if "needs-spec" in labels:
             why = "needs-spec"
         else:
-            st, t = step_of(i), _track_of(i, main)
+            st, t = step_of(i), tm[n]
             if st and st[0] != waves.get(t):
                 why = f"wave {waves[t]} not done"
-            elif bl := i.get("blocked_by", []):
+            elif bl := [b for b in i.get("blocked_by", []) if b in by_num]:
                 why = ("cycle: " if n in cyc else "") + "blocked-by " + ", ".join(f"#{b}" for b in bl)
             else:
                 clash = next(((f, claimed[f]) for f in i.get("files", []) if f in claimed), None)
@@ -121,31 +130,34 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
             claimed.setdefault(f, n)
     summary = []
     for t in track_names:
-        mine = [i for i in open_ if _track_of(i, main) == t and step_of(i)]
-        summary.append({"spec": t, "wave": waves.get(t), "open": len(mine), "handout": [n for n in handout if _track_of(by_num[n], main) == t and step_of(by_num[n])]})
+        mine = [i for i in open_ if tm[i["number"]] == t and step_of(i)]
+        summary.append({"spec": t, "wave": waves.get(t), "open": len(mine), "handout": [n for n in handout if tm[n] == t and step_of(by_num[n])]})
     return {"handout": handout, "waiting": waiting, "tracks": summary}
 
 
 def simulate(issues: list[dict], workers: int, minutes_per_step: int = 30, held: set[int] | frozenset = frozenset()) -> dict:
-    """Replay: plan, land the handed-out issues after minutes_per_step, repeat. Returns
-    {rounds: [{round, minute, started, waiting, wave}], never: [{number, reason}], minutes}."""
+    """Replay with workers freed one by one: plan with the in-flight issues as held and the free workers as the cap; a step
+    that starts lands minutes_per_step later. When nothing can start, time moves to the next finish. Ends when nothing is
+    open, or nothing is in flight and nothing can start. Returns {rounds, never, minutes}; `never` = what is still waiting."""
     state = [dict(i) for i in issues]
-    rounds, minute = [], 0
-    names = sorted({t for i in state if (t := _track_of(i, _main_spec(state)))})  # fixed order for the whole run
+    names = sorted({t for t in track_map(state).values() if t})  # fixed order for the whole run
+    flying: dict[int, int] = {n: minutes_per_step for n in held}  # number -> minute it lands (held ones count as just started)
+    rounds, minute, p = [], 0, {"waiting": []}
     while True:
-        p = plan(state, workers, held=held if not rounds else frozenset(), tracks=names)
-        if not p["handout"]:
+        p = plan(state, max(workers - len(flying), 0), held=frozenset(flying), tracks=names)
+        if p["handout"]:
+            rounds.append({"round": len(rounds) + 1, "minute": minute, "started": p["handout"], "waiting": p["waiting"],
+                           "waves": {t["spec"]: t["wave"] for t in p["tracks"]}})
+            flying.update({n: minute + minutes_per_step for n in p["handout"]})
+        if not flying:
             return {"rounds": rounds, "never": p["waiting"], "minutes": minute}
-        rounds.append({"round": len(rounds) + 1, "minute": minute, "started": p["handout"], "waiting": p["waiting"],
-                       "waves": {t["spec"]: t["wave"] for t in p["tracks"]}})
-        done = set(p["handout"]) | (set(held) if len(rounds) == 1 else set())
+        minute = min(flying.values())
+        landed = {n for n, at in flying.items() if at <= minute}
+        for n in landed:
+            del flying[n]
         for i in state:
-            if i["number"] in done:
+            if i["number"] in landed:
                 i["state"] = "closed"
-            i["blocked_by"] = [b for b in i.get("blocked_by", []) if b not in done]
-        minute += minutes_per_step
-        if not [i for i in state if _is_open(i) and not any(l in ("standing", "spec-parent") for l in i.get("labels", []))]:
-            return {"rounds": rounds, "never": [], "minutes": minute}
 
 
 def format_plan(p: dict, titles: dict[int, str] | None = None) -> str:
@@ -223,17 +235,23 @@ def read_milestone(title: str, client=None) -> list[dict]:
     m = next((x for x in ms if x["title"] == title), None)
     if m is None:
         raise ValueError(f"no open milestone titled {title!r}")
-    out = []
-    for raw in client.get(f"issues?milestone={m['number']}&state=open&per_page=100", paginate=True):
+    out, parent_of = [], {}
+    raws = client.get(f"issues?milestone={m['number']}&state=open&per_page=100", paginate=True)
+    for raw in raws:
+        if any((l["name"] if isinstance(l, dict) else l) == "spec-parent" for l in raw.get("labels", [])):
+            for c in client.get(f"issues/{raw['number']}/sub_issues?per_page=100", paginate=True):
+                parent_of[c["number"]] = raw["number"]
+    for raw in raws:
         if "pull_request" in raw:
             continue
         n = raw["number"]
         labels = [l["name"] if isinstance(l, dict) else l for l in raw.get("labels", [])]
         deps = client.get(f"issues/{n}/dependencies/blocked_by", paginate=True)
-        blockers = [d["number"] for d in deps if d.get("state", "open") == "open"]
+        blockers = [d["number"] for d in deps if d.get("state") != "closed"]
         files: list[str] = []
         if not any(l in NEVER for l in labels):
             cs = client.get(f"issues/{n}/comments?per_page=100", paginate=True)
             files = issue_files(raw.get("body") or "", [c.get("body") or "" for c in cs])
-        out.append({"number": n, "title": raw["title"], "labels": labels, "blocked_by": blockers, "files": files, "state": raw.get("state", "open")})
+        out.append({"number": n, "title": raw["title"], "labels": labels, "blocked_by": blockers, "files": files, "state": raw.get("state", "open"),
+                    **({"parent": parent_of[n]} if n in parent_of else {})})
     return out
