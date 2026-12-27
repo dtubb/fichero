@@ -91,3 +91,24 @@ class TestSignListRoutes:
 
     def test_an_unknown_list_is_404(self, client):
         assert client.get("/api/signs/lists/nope").status_code == 404
+
+
+class TestTakingAnImportBack:
+    def test_an_import_is_undone_whole_redone_and_frees_its_key(self, db):
+        from fichero_server.actions.undo import undo_set
+
+        done = _import(db, "Thompson catalogue", "Thompson 1962", MAYA)
+        assert len(db.all(SignList)) == 1
+
+        undone = undo_set(db, [done.audit_id], CTX)
+        assert db.all(SignList) == []
+        assert undone.changed_domains == ["sign"]
+
+        redone = undo_set(db, undone.audit_ids, CTX)
+        assert [lst.authority for lst in db.all(SignList)] == ["Thompson 1962"]
+        assert len(redone.audit_ids) == 1
+
+        undo_set(db, redone.audit_ids, CTX)
+        assert db.all(SignList) == []
+        _import(db, "Thompson catalogue", "Thompson 1962", MAYA)  # the key is free again
+        assert len(db.all(SignList)) == 1

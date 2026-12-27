@@ -45,7 +45,17 @@ def _entries(text: str) -> list[dict[str, Any]]:
     return entries
 
 
-@action("sign.list.import", SignListImportParams, domains=["sign"], undoable=False)
+class SignListUnimportParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    list_id: str = Field(min_length=1)
+
+
+def _invert(before: dict | None, after: dict | None, ctx: ActionContext) -> tuple[str, dict] | None:
+    return ("sign.list.unimport", {"list_id": after["list_id"]}) if after else None
+
+
+@action("sign.list.import", SignListImportParams, domains=["sign"], undoable=True, invert=_invert, redo_via_own_invert=True)
 def _action_sign_list_import(db: Database, params: SignListImportParams, ctx: ActionContext):
     """Import a published sign list from CSV, whole or not at all."""
     key = f"{params.authority.casefold()}\n{params.name.casefold()}"
@@ -62,3 +72,17 @@ def _action_sign_list_import(db: Database, params: SignListImportParams, ctx: Ac
         after={"list_id": lst.id, "entries": len(lst.entries)}, emit_type="sign.list.imported",
     )
     return {"list_id": lst.id, "entries": len(lst.entries)}, spec
+
+
+@action("sign.list.unimport", SignListUnimportParams, domains=["sign"], undoable=False)
+def _action_sign_list_unimport(db: Database, params: SignListUnimportParams, ctx: ActionContext):
+    """Remove an imported sign list: the inverse of `sign.list.import`."""
+    lst = db.get(SignList, params.list_id)
+    if lst is None:
+        raise HTTPException(status_code=404, detail="that sign list is not imported")
+    db.delete(lst)
+    spec = ChangeSpec(
+        domains=["sign"], target_ids=[params.list_id], before=None,
+        after={"list_id": params.list_id}, emit_type="sign.list.unimported",
+    )
+    return {"list_id": params.list_id}, spec
