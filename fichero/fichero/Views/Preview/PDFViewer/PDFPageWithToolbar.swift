@@ -270,11 +270,29 @@ struct PDFPageWithToolbar: View {
     /// 2026-08-30: markup should LOOK like what it is). Region-less bookmarks
     /// ride along as whole-page stars.
     private var pageRegionMarks: [AnnotationMark] {
-        annotationStore.annotations
+        Self.marksForDisplayedPage(
+            annotationStore.annotations, documentId: effectiveDocumentId, pageIndex: effectivePageIndex
+        )
+    }
+
+    /// The marks this page may draw. FRAME GATE (`frame.pdf-marks-gated`): PDFKit
+    /// always shows the document's OWN pixels, so a mark measured on a rendition
+    /// (crop/rotate/deskew) is skipped here, never drawn over a frame it was not
+    /// measured on. Same `overlayFrameMatches` predicate as the image surface
+    /// (`annotationFrameMatchesDisplay`): displayed rendition nil, no own frame.
+    static func marksForDisplayedPage(
+        _ annotations: [DocumentAnnotation],
+        documentId: String,
+        pageIndex: Int
+    ) -> [AnnotationMark] {
+        annotations
             .filter {
-                $0.documentId == effectiveDocumentId
-                    && $0.pageIndex == effectivePageIndex
+                $0.documentId == documentId
+                    && $0.pageIndex == pageIndex
                     && ($0.hasRegion || $0.kind == .bookmark)
+                    && overlayFrameMatches(
+                        required: $0.renditionId, displayed: nil, displayedHasOwnFrame: false
+                    )
             }
             .map(AnnotationMark.init)
     }

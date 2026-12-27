@@ -111,6 +111,28 @@ final class AnnotationFrameIdentityTests: XCTestCase {
             required: "rend-crop", displayed: "rend-deskew", displayedHasOwnFrame: true
         ))
     }
+
+    // MARK: - The PDF surface runs the same gate
+
+    /// PDFKit always shows the document's own pixels, so a mark measured on a
+    /// since-reframed rendition (crop/rotate/deskew) must be skipped there,
+    /// never drawn over the page's own frame (`frame.pdf-marks-gated`).
+    func testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition() {
+        func note(_ id: String, renditionId: String?) -> DocumentAnnotation {
+            DocumentAnnotation(
+                id: id, documentId: "doc-1", pageIndex: 2,
+                anchor: AnnotationAnchor(
+                    rect: [0.1, 0.1, 0.2, 0.2], space: "normalized", renditionId: renditionId
+                ),
+                kind: .highlight
+            )
+        }
+        let marks = PDFPageWithToolbar.marksForDisplayedPage(
+            [note("own", renditionId: nil), note("cropped", renditionId: "rend-crop")],
+            documentId: "doc-1", pageIndex: 2
+        )
+        XCTAssertEqual(marks.map(\.id), ["own"])
+    }
 }
 #endif
 

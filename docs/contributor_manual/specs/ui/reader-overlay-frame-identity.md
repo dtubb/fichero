@@ -61,10 +61,11 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
   silently misplace overlays. The client lists the ops KNOWN to keep the frame
   (`DocumentRendition.frameKeepingOps`); everything else re-frames. `square` was missing from the old
   reframing list and now skips. Pinned by `RenditionEditStatesTests.unknownOpFailsClosed`.
-- `frame.pdf-marks-gated` **[GAP]** (#4715) — saved annotation MARKS on the PDF surface
-  (`PDFPageWithToolbar.swift`) are not frame-gated (a numbered follow-up in the 2026-09-03
-  review's own findings list, not a GitHub issue number). PDF OCR boxes themselves are
-  handled (rotation + cropBox offset).
+- `frame.pdf-marks-gated` **[BUILT]** (#4715) — saved annotation MARKS on the PDF surface
+  (`PDFPageWithToolbar.marksForDisplayedPage`) run the same `overlayFrameMatches` gate as the image
+  surface: PDFKit shows the document's own pixels, so a mark measured on a rendition's frame
+  (`renditionId` set) is skipped, never drawn. PDF OCR boxes themselves are handled (rotation +
+  cropBox offset). Pinned by `AnnotationFrameIdentityTests.testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition`.
 
 ## Test matrix
 
@@ -75,7 +76,7 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
 | transform is single & correct | `BoundingBoxGeometryTests`, `PreviewImageGeometryTests`, `PreviewPointerRoundTripTests`, `AnnotationFrameIdentityTests` | ✅ (pre-existing) |
 | engine-authoritative | — | ❌ needs engine `frame_status` stamping |
 | fail-closed | `RenditionEditStatesTests.unknownOpFailsClosed` | ✅ |
-| pdf-marks-gated | — | ❌ |
+| pdf-marks-gated | `AnnotationFrameIdentityTests.testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition` | ✅ |
 
 ## Open questions
 
