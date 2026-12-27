@@ -40,7 +40,7 @@ TBD_RE = re.compile(r"^\s*TBD\b", re.IGNORECASE)
 # design lead — they graduate when their section is written, not before.
 MANUAL_GRANDFATHERED = {
     "kg-tables",
-    "kg-entity-inspector",
+    "entities",
     "kg-readable-representation",
     "sidebar-crud",
     "workflow-node-config",

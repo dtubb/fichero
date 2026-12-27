@@ -39,7 +39,7 @@ TEST_ROOTS = [
 ]
 TEST_GLOBS = ("*.swift", "*.py")
 
-# A spec stem is lowercase words joined by hyphens (e.g. "kg-entity-inspector").
+# A spec stem is lowercase words joined by hyphens (e.g. "entities").
 STEM = r"[a-z0-9]+(?:-[a-z0-9]+)+"
 # An explicit path citation to a spec file, anywhere under a `specs/` dir
 # (docs/contributor_manual/specs OR agent-work/specs): verified at its own path.
@@ -60,7 +60,7 @@ MATRIX_MARKER_RE = re.compile(r"test matrix|test coverage|test legs|per-surface 
 
 # Approved specs that predate the Test-matrix process step (design-led testing, 2026-09-09).
 # Grandfathered from Rule C; add a matrix section to graduate one off this list.
-MATRIX_GRANDFATHERED = {"kg-entity-inspector", "sidebar-crud", "workflow-node-config"}
+MATRIX_GRANDFATHERED = {"entities", "sidebar-crud", "workflow-node-config"}
 
 
 def _canonical_specs() -> list[pathlib.Path]:

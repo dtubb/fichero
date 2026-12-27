@@ -123,7 +123,7 @@ areas:
     specs: [source/sharing-two-macs.md, ui/iphone-ipad.md, ui/modes-to-panes.md]
   - id: app/Inspector
     path: fichero/fichero/Views/Inspector
-    specs: [ui/affordances-and-commands.md, kg/kg-entity-inspector.md, architecture/one-path.md]
+    specs: [ui/affordances-and-commands.md, kg/entities.md, architecture/one-path.md]
   - id: app/Library
     path: fichero/fichero/Views/Library
     specs: [ui/search.md, ui/affordances-and-commands.md, ui/library-view-modes.md]

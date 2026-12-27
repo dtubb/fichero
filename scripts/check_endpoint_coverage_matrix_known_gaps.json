@@ -611,7 +611,7 @@
     "class": "app-todo",
     "area": "knowledge",
     "why": "counts for the review queue",
-    "spec": "docs/contributor_manual/specs/kg/review-names-and-statements.md",
+    "spec": "docs/contributor_manual/specs/kg/entities.md",
     "surface": "sidebar badge on Review",
     "surface_home": "drafted"
   },
@@ -1382,7 +1382,7 @@
     "class": "app-todo",
     "area": "knowledge",
     "why": "planning and applying a batch dedupe of names and statements",
-    "spec": "docs/contributor_manual/specs/kg/review-names-and-statements.md",
+    "spec": "docs/contributor_manual/specs/kg/entities.md",
     "surface": "Review window: Find Duplicates",
     "action": "claim.merge",
     "surface_home": "drafted"

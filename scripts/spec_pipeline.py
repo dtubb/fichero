@@ -103,7 +103,7 @@ MILESTONE_PRIORITY: list[str] = [
     "research",
     "automation",
     "kg-tables",
-    "kg-entity-inspector",
+    "entities",
     "kg-readable-representation",
     "ui-test-harness",
     "ui-testing-strategy",

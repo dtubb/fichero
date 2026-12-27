@@ -3,4 +3,13 @@
 # read this map (#8514 step 0).
 paths:
   docs/contributor_manual/specs/_MILESTONE_TEMPLATE.md: docs/contributor_manual/specs/_TEMPLATE.md
+  docs/contributor_manual/specs/kg/entities-things-and-places.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/entities-things-and-places-1-picture-and-statements.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/entities-things-and-places-2-views-and-automatic.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/entities-things-and-places-3-places-evidence-linked-data-rights.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/entities-things-and-places-4-stages-and-steps.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/kg-entities-and-statements.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/kg-entity-inspector.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/review-names-and-statements.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/kg/project-gazetteer-and-names.md: docs/contributor_manual/specs/kg/entities.md
 ids: {}
