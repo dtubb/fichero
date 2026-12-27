@@ -185,7 +185,9 @@ def _setup_failed(job: dict) -> bool:
 
 def runner_fault(jobs: list[dict]) -> str:
     """#8324: why a failed run is the runner's, not the code's: a job cancelled, timed out or never started, or every failed job failed
-    in set-up (the same test as `_failed`). '' when any job failed in the tests' own step or the steps are not known."""
+    in set-up (the same test as `_failed`). '' when any job failed in the tests' own step (even beside a timed-out one) or the steps are not known."""
+    if any(j.get("conclusion") == "failure" and not _setup_failed(j) for j in jobs):  # a real red in one job is never hidden by an infra job
+        return ""
     for j in jobs:
         if j.get("conclusion") in INFRA:
             return f"{j['conclusion']} ({j.get('name', '')})"
