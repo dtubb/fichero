@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Literal
 
 from fichero_server.db import Database
-from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD, segment_records, segments_by_document
 from fichero_server.models import (
     Artifact,
     DocType,
@@ -34,6 +33,11 @@ from fichero_server.core.naturalsort import natural_key
 
 logger = logging.getLogger(__name__)
 
+
+def _empty_segment_record() -> dict[str, Any]:
+    from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD  # lazy: #3950
+
+    return EMPTY_SEGMENT_RECORD
 
 def escape(text: str, entities: dict[str, str] | None = None) -> str:
     """`xml.sax.saxutils.escape`, imported when an export first writes XML: `xml.sax` is six modules of every app import (#7105)."""
@@ -295,6 +299,8 @@ def iter_export_records(
     by_id = {d.id: d for d in db.all(Document)}
     root_id = root.id if root else None
     doc_ids = {doc.id for doc in documents}
+    from fichero_server.formats.export_segments import segment_records, segments_by_document  # lazy: #3950
+
     segments = segments_by_document(db, doc_ids)
     for doc in documents:
         provenance = _document_export_provenance(doc, by_id, root_id)
@@ -1868,7 +1874,7 @@ def _write_parquet_records(
             "confidence": None,
             "curation_state": None,
         },
-        "segment": {**common_fields, **EMPTY_SEGMENT_RECORD},
+        "segment": {**common_fields, **_empty_segment_record()},
         "mention": {
             **common_fields,
             "record_type": "mention",
