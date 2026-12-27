@@ -195,7 +195,8 @@ class TestALinesTextIsDerived:
         _identify(db, marks[1], value="sign", sign_id=sign)
         _identify(db, marks[2], value="unclear")
         _identify(db, marks[0], value="not-a-sign")
-        assert self._text(client, line_id) == "?"
+        # The sign (U+F1AC), then the unclear mark; the not-a-sign mark adds nothing.
+        assert self._text(client, line_id) == "\uf1ac?"
 
     def test_a_changed_identification_changes_the_text(self, client, db, line):
         line_id, marks = line
