@@ -438,8 +438,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             save(lanes)
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
-        lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
-                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
+        lane["steps"].append({**pieces.queued(step, str(brief), list(issues), _now(), waits=list(waits or [])), **({"triage_only": True} if triage_only else {}),
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
                               **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": (sz := models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"], ladder=WRITER_LADDER[0]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""), **({"ladder": list(WRITER_LADDER[0])} if WRITER_LADDER[0] and sz else {})})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
@@ -1709,7 +1708,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
-        pieces.hand_rest(lane["id"], s["step"], s.pop("rest", ""), done, journal.append, alert)  # #6589: an over-bound hand-in's rest, handed in again from its original head
+        if rest := s.pop("rest", ""):  # #6589: an over-bound hand-in's rest, handed in again from its original head (done journals the hand-in)
+            if why := done(lane["id"], rest):
+                alert(lane["id"], s["step"], why, lane["id"], [])
         if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
@@ -2083,7 +2084,7 @@ def done(lane_id: str, sha: str = "") -> str:
                 and (sha := sha or lane_head(lane["worktree"]))
                 and (own := lane["steps"][lane["cursor"]].get("piece_head") or lane["steps"][lane["cursor"]].get("head")) and sha != own
                 and rewrites(lane["worktree"], own, sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
-            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF)
+            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF, split)
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"
         elif Path(lane["worktree"]).is_dir() and missing(lane["worktree"], "integration", sha) == 0:
@@ -2103,11 +2104,8 @@ def done(lane_id: str, sha: str = "") -> str:
                 journal.append("queue", lane=lane_id, step=s["step"], state="superseded", detail=f"{old_head[:9]} by {sha[:9]}: its check is cancelled")
             if not why:
                 pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
-                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
+                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}), **({"rest": split} if split else {}))  # #6589: a cut hand-in's rest is handed in again when this piece lands
                 save(lanes)
-        if split and not why:  # #6589: the rest of a cut hand-in is this step's; it is handed in again when this piece lands
-            s["rest"] = split
-            save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
