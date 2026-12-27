@@ -295,13 +295,13 @@ the other deleted; Stage 1 does that before anything else is built on the import
   | edited picture | a person edits a page picture | `importers/derivatives.py` `enqueue_edited_picture` | person-asked |
   | synced-folder reads, kept export, downloads, training, schedules, file watchers | a person set them up or pressed the button | `sync_folder.py`, `kept_export.py`, `llm/local_models.py`, `training/`, `workflows/scheduler.py` | person-asked |
 
-  *Not changed in code:* the names draft is off by default and its queueing is entangled with the run's "stages the run takes"
-  (`recipes/runner.py`), so removing it needs the owner's ruling on `importer.nlp-auto-at-import`; embeddings wait for the
-  owner's ruling on search embedding.
-- `importer.nlp-auto-at-import` — **[PARTIAL]** (#4830) draft entities are made from a page's text at import.
-  *Built:* the draft pass and its rules, below. *Not built:* it is off (`_DEFAULT_ENABLED` is false in
-  `fichero-server/src/fichero_server/importers/nlp_draft.py`) and stays off until a person can purge the drafts
-  from the app; the owner ruled that order (the retired questions list, question 48).
+  *Not changed in code:* embeddings wait for the owner's ruling on search embedding.
+- `importer.nlp-auto-at-import` — **[REMOVED]** (#4830) an import never reads names by itself. The owner ruled
+  12-26: "Get rid of auto NLP. Bad idea." The setting, its default and the import, correction and held-embed queueing
+  are gone; a recipe's names step is the only reader. Test: `fichero-server/tests/unit/api/test_nlp_draft_import.py`
+  (`test_an_import_never_runs_name_finding_even_with_the_old_setting_on`).
+  *Left for a later step:* the `nlp-draft` job kind and `_nlp_stage`, with its unused `after_correction` flag, and the
+  audited draft purge that takes back existing drafts.
 - `importer.nlp-rows-marked-unreviewed` — **[OK]** every draft row is marked as a draft and unreviewed
   (`fichero-server/tests/unit/api/test_nlp_draft_import.py`).
 - `importer.nlp-never-overwrites-curated-rows` — **[OK]** the draft pass never changes a row a person made or
