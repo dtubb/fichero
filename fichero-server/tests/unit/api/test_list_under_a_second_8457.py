@@ -143,3 +143,14 @@ def test_execution_locations_are_read_once_for_fifty_runs(db, monkeypatch):
     monkeypatch.setattr(jobs, "page_jobs_of_runs", lambda *a, **k: (queries.append(a[1]), real(*a, **k))[1])
     assert activity._runs_on_of_runs(db, list(expected)) == expected
     assert len(queries) == 1
+
+
+def test_a_run_with_thousands_of_page_jobs_is_read_up_to_its_cap_and_leaves_the_others_whole(db):
+    jobs._ensure(db)
+    db.execute("INSERT INTO jobs (id, kind, subject, state, created_at, parent_id) "
+               "SELECT 'big' || i, 'make-thumbnail', 'd' || i, 'done', now(), CASE WHEN i % 2 = 0 THEN 'run-big' ELSE 'run-big:step' END "
+               "FROM range(3000) t(i)")
+    db.execute("INSERT INTO jobs (id, kind, subject, state, created_at, parent_id) VALUES ('s1', 'make-thumbnail', 'x', 'done', now(), 'run-small')")
+    read = jobs.page_jobs_of_runs(db, ["run-big", "run-small", "run-none"])
+    assert len(read["run-big"]) == 200 and len(read["run-small"]) == 1 and read["run-none"] == []
+    assert len(jobs.page_jobs_of_runs(db, ["run-big"], limit=5)["run-big"]) == 5

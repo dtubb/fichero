@@ -1778,10 +1778,10 @@ def parent_of(db: "Database", job_id: str) -> str | None:
 
 
 def page_jobs_of_runs(db: "Database", thread_ids: list[str], limit: int = 200) -> dict[str, list[tuple[str, str | None]]]:
-    """Each run's page jobs (kind, detail), its rows and its steps' rows, for all the runs in ONE committed read (#6588, #8457)."""
-    where = " OR ".join(["parent_id = ? OR parent_id LIKE ?"] * len(thread_ids))
-    rows = db.execute_fetchall(f"SELECT parent_id, kind, detail FROM jobs WHERE {where}", [v for t in thread_ids for v in (t, t + ":%")], committed=True) if thread_ids else []
-    return {t: [(k, d) for p, k, d in rows if p == t or p.startswith(t + ":")][:limit] for t in thread_ids}
+    """Each run's page jobs (kind, detail), its rows and its steps' rows, at most `limit` a run, in ONE committed read (#6588, #8457)."""
+    one = " UNION ALL ".join(["SELECT * FROM (SELECT CAST(? AS VARCHAR) AS run, kind, detail FROM jobs WHERE parent_id = ? OR parent_id LIKE ? LIMIT ?)"] * len(thread_ids))
+    rows = db.execute_fetchall(one, [v for t in thread_ids for v in (t, t, t + ":%", limit)], committed=True) if thread_ids else []
+    return {t: [(k, d) for r, k, d in rows if r == t] for t in thread_ids}  # each run's rows are at most `limit`
 
 
 def document_names(db: "Database", ids: list[str]) -> dict[str, str]:
