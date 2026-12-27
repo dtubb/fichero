@@ -548,6 +548,14 @@ Spec-change: owner 2026-11-20.
   batch of two commits whose sum is over the bound becomes two steps that each pass the bound; one commit over the
   bound alone is a question for the manager, never a silent pass. Serves: reliable, with little supervision.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
+  Built: `builder done` on an external lane over the bound hands in its first piece (the longest prefix that fits, on a
+  commit boundary that never splits a test commit from the fix citing its issue) and records the original head as the
+  rest; the landing of that piece hands the rest in again, so it becomes the lane's next batch at the original head
+  (`fichero-builder/fichero_builder/queue.py` `done`, `tick_lane`; the cut in `fichero-builder/fichero_builder/pieces.py`
+  `cut_to_piece`, `first_piece`; the rest is handed in again by `tick_lane`). A maintainer lane is never cut (the bound skips its batches), nor a lane
+  whose base does not resolve. One commit alone over the bound is refused with an alert.
+  Test: `fichero-builder/tests/test_diff_bound_split.py`. Left: the part-2 step named above is not made; the rest is
+  a batch of the same lane.
 - `local.removed-tree-is-not-a-moved-tree` [OK] (#6589) — the check that no tree outside a step's own moved reads a tree
   that was removed since the step started (a landed lane's cleanup) as removed, and says nothing: `queue.tree_check` skips
   a path that no longer exists, and a landed lane's tree is not snapshotted (tests

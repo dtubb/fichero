@@ -438,8 +438,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             save(lanes)
             journal.append("queue", lane=lane_id, step=target["step"], state="part-added", detail=f"part {n} (#{issues[0]}) joined from {step}")
             return target["step"]
-        lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
-                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
+        lane["steps"].append({**pieces.queued(step, str(brief), list(issues), _now(), waits=list(waits or [])), **({"triage_only": True} if triage_only else {}),
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
                               **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
@@ -1692,8 +1691,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if s.get("part2"):  # a split step: its rest is the next step of this lane, so the lane is not landed until it is
             brief = Path(s["brief"]).with_name(f"brief-{lane['id']}-{s['step']}-part2.txt")
             brief.write_text(PART2_BRIEF.format(step=s["step"], part2=s["part2"], commits=part2_commits or "(none listed)"))
-            lane["steps"].insert(lane["cursor"], {"step": f"{s['step']}-part2", "brief": str(brief), "issues": [], "waits": [], "state": "queued",
-                                                  "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+            lane["steps"].insert(lane["cursor"], pieces.queued(f"{s['step']}-part2", str(brief), [], _now()))
             journal.append("queue", lane=lane["id"], step=f"{s['step']}-part2", state="queued", detail=f"the rest of {s['step']}, on the pushed branch {s['part2']}")
         if left_parts:
             name = f"{s['step']}-left"
@@ -1702,8 +1700,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             brief = Path(s["brief"]).with_name(f"{slug(lane['id'])}-{slug(name)}.txt")
             have = parts_of(Path(s["brief"]).read_text())
             brief.write_text("\n\n".join(have[p][1] for p in sorted(left_parts)) + "\n")  # the owner's own part text only: the worker's reasons are never in a brief the inliner reads
-            lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": sorted({n for p in left_parts for n in have[p][0]}), "waits": [],
-                                                  "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+            lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()))
             journal.append("queue", lane=lane["id"], step=name, state="queued",
                            detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
         if not off_cursor:
@@ -1711,6 +1708,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             moved_on(lane, s["step"])
         train_id = s.pop("train_cleared", "")  # the id of the train that cleared it
         move(s, "landed", f"landed {r['head'][:9]}" + (f" (train {train_id})" if train_id else "") + (" (pushed)" if push else " (not pushed)") + (f"; still open: {', '.join(left)}" if left else ""))
+        if rest := s.pop("rest", ""):  # #6589: an over-bound hand-in's rest, handed in again from its original head (done journals the hand-in)
+            if why := done(lane["id"], rest):
+                alert(lane["id"], s["step"], why, lane["id"], [])
         if push and not off_cursor and lane.get("kind") != "external" and lane["cursor"] >= len(lane["steps"]) and any(x.get("product") for x in lane["steps"]):
             # dev-workflows.run.verify-all (owner 2026-11-03): a MILESTONE's last step landed (a worker lane has no step left) and some step touched the product: ONE verify-all once every lane is idle
             (journal.STATE / VERIFY_PENDING).write_text(r["head"])
@@ -2074,8 +2074,9 @@ def done(lane_id: str, sha: str = "") -> str:
         lanes = load()
         lane = next((x for x in lanes if x["id"] == lane_id), None)
         s = None
-        if lane is None or lane.get("kind") != "external":
-            why = f"no external lane {lane_id!r}"
+        sha, split, cut_why = pieces.cut_to_piece(lane, sha, BASE_REF, lane_head)  # #6589: an over-bound hand-in is its first piece; the rest is recorded below
+        if cut_why or lane is None or lane.get("kind") != "external":
+            why = cut_why or f"no external lane {lane_id!r}"
         elif lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]].get("settling"):  # a chain's outcome is being written, whatever state the chain left the step in (it may return before its first stage)
             why = f"{lane_id} has a batch settling its outcome: one at a time; run done again once it is written"
         elif lane["cursor"] < len(lane["steps"]) and lane["steps"][lane["cursor"]]["state"] in IN_LADDER and not (
@@ -2083,16 +2084,14 @@ def done(lane_id: str, sha: str = "") -> str:
                 and (sha := sha or lane_head(lane["worktree"]))
                 and (own := lane["steps"][lane["cursor"]].get("piece_head") or lane["steps"][lane["cursor"]].get("head")) and sha != own
                 and rewrites(lane["worktree"], own, sha)) or len(lane["steps"]) - 1 > lane["cursor"] and lane["steps"][lane["cursor"]]["state"] in ("done", "blocked"):  # #8553 review: pieces wait behind the cursor's: the head queues, never overwrites one
-            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF)
+            why, s = pieces.stack(lane, sha or lane_head(lane["worktree"]), land_tree, rewrites, _now(), lambda: save(lanes), BASE_REF, split)
         elif not (sha := sha or lane_head(lane["worktree"])) and Path(lane["worktree"]).is_dir():
             why = f"cannot read {lane_id}'s HEAD in {lane['worktree']}"
         elif Path(lane["worktree"]).is_dir() and missing(lane["worktree"], "integration", sha) == 0:
             why = f"every commit of {sha[:9]} is already on origin/integration (git cherry): nothing to land"
         else:
             if lane["cursor"] >= len(lane["steps"]):  # finished: the next batch
-                n = sum(1 for x in lane["steps"] if x["step"].startswith("batch-")) + 1
-                lane["steps"].append({"step": f"batch-{n}", "brief": lane["steps"][-1]["brief"] if lane["steps"] else "", "issues": [], "waits": [],
-                                      "state": "queued", "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+                lane["steps"].append(pieces.queued(f"batch-{pieces.batch_n(lane['steps'])}", lane["steps"][-1]["brief"] if lane["steps"] else "", [], _now()))
             s = lane["steps"][lane["cursor"]] if lane["steps"][lane["cursor"]]["state"] in ("checking", "reviewing") else pieces.bounced(lane, sha) or lane["steps"][lane["cursor"]]  # a rewrite of the piece in the ladder supersedes it; else the writer's fix of a bounced piece re-takes that (#8553)
             path, why = land_tree(lane, sha, pieces.tree_n(lane, s)) if Path(lane["worktree"]).is_dir() else ("", "")  # in the step's own tree (#8553: a stacked piece's `land-<lane>-<n>`, never another's); none here (a lane named by hand): the old DONE
             old_head, why = s.get("head", ""), why or pieces.retake(s, path, sha, BASE_REF)  # #8553 review #5: a piece that went on alone is replanted again
@@ -2105,12 +2104,12 @@ def done(lane_id: str, sha: str = "") -> str:
                 journal.append("queue", lane=lane_id, step=s["step"], state="superseded", detail=f"{old_head[:9]} by {sha[:9]}: its check is cancelled")
             if not why:
                 pieces.fresh_head(s)  # a new head is not the one a train or a retry judged
-                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}))
+                s.update(state="done", why=f"DONE {sha} (external)", **({"land_tree": path} if path else {}), **({"rest": split} if split else {}))  # #6589: a cut hand-in's rest is handed in again when this piece lands
                 save(lanes)
     journal.append("queue", lane=lane_id, step=s["step"] if not why else "-", state="done" if not why else "done-refused", detail=why or sha)
     if not why:
         close_alerts(lane_id, s["step"], f"superseded by the new head {sha[:9]}")
-    elif NOT_WRITABLE in why:  # #8496: one alert naming the path and its owner, before any rebase runs
+    elif NOT_WRITABLE in why or cut_why:  # #8496: one alert naming the path and its owner, before any rebase runs; #6589: a refused over-bound commit too
         alert(lane_id, s["step"] if s else "-", why, lane_id, [])
     return why
 
@@ -4032,8 +4031,7 @@ def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
             return name
         brief = journal.STATE / f"brief-{lane['id']}-{name}.txt"
         brief.write_text(text)
-        lane["steps"].insert(lane["cursor"], {"step": name, "brief": str(brief), "issues": [], "waits": [], "state": "queued",
-                                              "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now()})
+        lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), [], _now()))
         save(lanes)
     journal.append("queue", lane=lane["id"], step=name, state="queued", detail=f"the tip watch: {kind} for {culprit.get('step', '')}" if not kind.startswith("reds") else f"the known-reds list: a fix step for {culprit.get('step', '')}")
     return name
