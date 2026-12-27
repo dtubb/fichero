@@ -27,10 +27,12 @@ def _recipe_steps_run_as_in_the_recipe_unit_tests(monkeypatch):
     `test_recipe_cards_to_spec.py` has it; Vision is a service this Mac's test user may not reach)."""
     from fichero_server.execution import jobs
     from fichero_server.media import page_split
+    from fichero_server.workflows.tools import vision_base
     from fichero_server.recipes import start
 
     monkeypatch.setattr(start, "_kraken_reader_here", lambda name: True)
     monkeypatch.setattr(page_split, "detect_document_outline", lambda path: None)
+    monkeypatch.setattr(vision_base, "_apple_vision_call_sync", lambda fn, *args: fn(*args))  # no Vision gate thread
     monkeypatch.setattr(start, "provider_without_key", lambda step: None)
     monkeypatch.setattr(jobs, "run_on_lane_blocking", lambda library, kind, subject, *, fn, **kw: fn())
 
