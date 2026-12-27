@@ -2,7 +2,7 @@
 
 Item 1, "Translate or normalise › Into what" is several: as written, abbreviations expanded and normalised spelling
 are three of the page model's reading levels (#5651, #5653), and a person may want all three. The answer is a list;
-each level asked is one run that writes a transcription at that level; a project saved with one
+each level asked is one run that writes a transcription at that level (or a translation); a project saved with one
 value reads as a list of one.
 
 Item 4, the person chooses who runs Find names: spaCy on this Mac (the shipped pipeline, the default), Apple
@@ -44,7 +44,7 @@ def test_into_what_is_a_list_and_a_single_saved_value_reads_as_one():
     assert normalise_levels(["normalised", "as-written", "abbreviations-expanded"]) == (
         ["as_written", "expanded", "regularised"], [])  # cascade order, the engine's spelling
     assert normalise_levels("normalised") == (["regularised"], [])  # a project saved before #5660
-    assert normalise_levels(["expanded", "translation:es"])[1]  # a translation is no level here: Translate has it (#6052)
+    assert normalise_levels(["expanded", "translation:Spanish"]) == (["expanded", "translation:es"], [])
     levels, problems = normalise_levels(["sideways"])
     assert levels == ["sideways"] and "no level 'sideways'" in problems[0]
 
@@ -65,28 +65,25 @@ def test_the_old_single_answer_still_gives_one_run(mac):  # noqa: F811
 
 
 def test_a_translation_asked_beside_the_levels_is_a_translation_run(mac):  # noqa: F811
-    """Saved beside a level, a translation is the Translate step's run, not a Normalise run (#6052)."""
-    recipe = _normalise(["regularised", "translation:en"])
-    recipe["steps"][-1]["model"] = {"cloud": "anthropic", "model": "claude-haiku-5-5"}
-    plan = plan_start(recipe, stays_local=False)
-    configs = [r["tool_config"]["analyze"] for r in _level_runs(plan)]
-    assert [(c["reading_kind"], c["reading_level"]) for c in configs] == [("transcription", "regularised")]
-    [translate] = [r for r in plan["runs"] if r["job"] == "translate"]
-    assert translate["languages"] == ["en"] and translate["workflow"] == "Translation into English"
+    runs = _level_runs(plan_start(_normalise(["regularised", "translation:en"]), stays_local=True))
+    configs = [r["tool_config"]["analyze"] for r in runs]
+    assert [(c["reading_kind"], c["reading_level"]) for c in configs] == [
+        ("transcription", "regularised"), ("translation", None)]
+    assert "into English" in configs[1]["prompt"]
 
 
-def test_a_translation_run_is_the_translate_step_never_modernise(mac):  # noqa: F811
-    """#8114: Translate ran as the Modernización workflow, so Activity and the result said Modernise. A translation is
-    the Translate step's own run, named for its language; a level run keeps Modernización."""
+def test_a_translation_run_is_the_translate_workflow_never_modernise(mac):  # noqa: F811
+    """#8114: Translate ran as the Modernización workflow, so Activity and the result said Modernise. A translation run
+    carries the Translate workflow and a translation-kind config with the translate prompt; a level run keeps Modernización."""
     from fichero_server.recipes.start import _shipped
 
-    recipe = _normalise(["modernised", "translation:en"])
-    recipe["steps"][-1]["model"] = {"cloud": "anthropic", "model": "claude-haiku-5-5"}
-    plan = plan_start(recipe, stays_local=False)
-    [modern] = _level_runs(plan)
+    runs = _level_runs(plan_start(_normalise(["modernised", "translation:en"]), stays_local=True))
+    modern, translate = runs
     assert (modern["workflow"], modern["workflow_id"]) == _shipped("paleo_modernizacion")
-    [translate] = [r for r in plan["runs"] if r["job"] == "translate"]
-    assert "odernis" not in translate["workflow"] and translate["workflow"] == "Translation into English"
+    assert (translate["workflow"], translate["workflow_id"]) == _shipped("paleo_translate_english")
+    config = translate["tool_config"]["analyze"]
+    assert config["reading_kind"] == "translation" and "Translate this page into English" in config["prompt"]
+    assert "odernis" not in config["prompt"] and config["prompt"] != modern["tool_config"]["analyze"]["prompt"]
 
 
 def test_a_step_run_per_level_is_named_once_where_it_waits_for_its_model(mac):  # noqa: F811
