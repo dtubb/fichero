@@ -354,8 +354,8 @@ scans run in the `check_*.py` sweep).
 
 ## Open questions for the creative director
 
-1. Removing 57 `merge` and 73 `remove` served routes (Steps 9.1 to 9.13) changes the engine's public API, which a scripter, the CLI or an MCP client may call. Recommended: yes, remove them before 1.0, because the CLI and MCP surfaces are generated from the same schema and the ledger already names the route each `merge` entry folds into; each area step runs the OpenAPI, CLI and MCP drift guards, so nothing silent breaks.
-2. After a `stream.gap` resync (Step 6.11), should a window tell the person it caught up? Recommended: no; the lists simply become current, with one log line, because a notice for something the person did not cause asks them to act on nothing.
+1. Decided (owner 2026-12-27): remove the 57 `merge` and 73 `remove` served routes before 1.0 (Steps 9.1 to 9.13); the CLI and MCP follow the schema and their drift guards run on each area step.
+2. Decided (manager 2026-12-27, engineering): after a `stream.gap` resync (Step 6.11) the window shows no notice; the lists become current and one log line is written.
 
 Answered 2026-12-06: live updates on a second device belong to the sharing specs, where sync is
 built; the sharing spec checks it (it is believed to work). #4427 closes with Step 2.1.
