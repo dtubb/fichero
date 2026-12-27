@@ -1797,9 +1797,10 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   target that builds it, FicheroTests, when a Swift file under `[check].swift_test_dir` declares the suite (and the test, when named), and
   `swift.yml` is dispatched with the placed ids (free `xcode-27` runner, never `-xlarge`). An id no built target declares (another target
   such as FicheroCoreTests or FicheroUITests, which the `fichero` test plan does not build, or a case no file declares) is refused at once,
-  before the gitleaks scan and any push, and the refusal names it. Tests: `fichero-builder/tests/test_hosted_swift.py::test_a_bare_case_id_is_mapped_to_the_built_target_that_declares_it_and_dispatched`,
+  before the gitleaks scan and any push, and the refusal names it. Tests: `fichero-builder/tests/test_hosted_swift.py::test_a_bare_case_id_is_mapped_to_the_built_target_that_declares_it_in_the_candidates_tree_and_dispatched`,
   `::test_an_id_no_built_target_declares_is_refused_at_once_and_named_before_any_push`. Not built: the local runners' wait before the
-  hosted fallback is reached (the incident's 70 minutes) is not bounded by this bullet. Built: `hosted_swift.target_id`, called by `via_swift_yml` before its refusal.
+  hosted fallback is reached (the incident's 70 minutes) is not bounded by this bullet. Built: `hosted_swift.place_ids` (reads the candidate tree, via `check_tool._suites`), called by
+  `via_swift_yml` before its refusal.
 - `local.train.dead-runners-are-probed-again` [OK] (#8552; Decisions 19) — in a train run that may not fall back to this Mac
   (`[train].infra_is_not_red` or `python_at_once`), when every check runner is marked dead or has failed in this dispatch, the
   runners marked dead are probed again (`ssh true`, through the down mark) every 30 s for up to 5 min, never past the train's

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import ci, hosted_swift, journal
+from fichero_builder import check_tool, ci, hosted_swift, journal
 
 SHA = "a" * 40
 
@@ -183,8 +183,11 @@ def yml(tmp_path, monkeypatch):
     return calls
 
 
+CFG = check_tool.Config(swift_test_target="FicheroTests", swift_test_dir="fichero/Tests/Unit")
+
+
 def _yml(sel, known=(), h=None):
-    return hosted_swift.via_swift_yml(".", ".", "t1", "b" * 40, SHA, "integration", sel, known, None, h=h)
+    return hosted_swift.via_swift_yml(".", ".", "t1", "b" * 40, SHA, "integration", sel, known, CFG, h=h)
 
 
 def test_a_trains_swift_rung_on_swift_yml_runs_the_trains_own_selection_from_the_land_branch_like_with_like(yml):
@@ -301,30 +304,29 @@ def test_ten_agreements_make_it_decide_and_one_disagreement_returns_it_to_report
     assert hosted_swift.deciding()
 
 
-def _built_tree(tmp_path):
-    """A repo whose FicheroTests folder declares one suite with one test (the incident's shape); returns the repo root."""
-    d = tmp_path / "fichero/Tests/Unit/general"
+def _candidate_tree(tmp_path):
+    """The candidate's scratch tree (the fixture's fake `_scratch_tree` returns tmp_path/t): one suite with one test, as the incident had."""
+    d = tmp_path / "t/fichero/Tests/Unit/general"
     d.mkdir(parents=True)
     (d / "ModelTests.swift").write_text("struct ModelComparisonHistoryLoadTests {\n    func retriesAfterAFailure() async {}\n}\n")
-    return str(tmp_path)
 
 
-def test_a_bare_case_id_is_mapped_to_the_built_target_that_declares_it_and_dispatched(yml, tmp_path):
-    """local.train.swift-ids-mapped-for-github (#8638): a selected id spelled without its target goes to swift.yml as FicheroTests/Suite/test."""
+def test_a_bare_case_id_is_mapped_to_the_built_target_that_declares_it_in_the_candidates_tree_and_dispatched(yml, tmp_path):
+    """local.train.swift-ids-mapped-for-github (#8638): a bare id goes to swift.yml as FicheroTests/Suite/test; the suite is read from the
+    candidate's tree (repo "." holds no such file), so a suite the batch adds counts."""
+    _candidate_tree(tmp_path)
     want = "FicheroTests/ModelComparisonHistoryLoadTests/retriesAfterAFailure"
-    root = _built_tree(tmp_path)
     for spelling in ("ModelComparisonHistoryLoadTests.retriesAfterAFailure()", "ModelComparisonHistoryLoadTests/retriesAfterAFailure"):
-        res = hosted_swift.via_swift_yml(root, ".", "t1", "b" * 40, SHA, "integration", [spelling], (), None)
+        res = _yml([spelling])
         assert res["state"] == "green" and res["selection"] == [want], res
         assert yml["fetch"][-1][5] == [want], "dispatched with the mapped id, not the bare one"
 
 
 def test_an_id_no_built_target_declares_is_refused_at_once_and_named_before_any_push(yml, tmp_path):
     """#8638: a target swift.yml does not build, or a case no Swift file declares, is refused before the gitleaks scan and the dispatch."""
+    _candidate_tree(tmp_path)
     yml["scan"] = {"gitleaks_clean": False, "stdout_tail": "must not be reached"}
-    root = _built_tree(tmp_path)
-    for sel, named in ((["NoSuchTests.testGone()"], "NoSuchTests.testGone()"), (["FicheroCoreTests/FooTests"], "FicheroCoreTests/FooTests"),
-                       (["ModelComparisonHistoryLoadTests.noSuchTest()"], "ModelComparisonHistoryLoadTests.noSuchTest()")):
-        res = hosted_swift.via_swift_yml(root, ".", "t1", "b" * 40, SHA, "integration", sel, (), None)
+    for named in ("NoSuchTests.testGone()", "FicheroCoreTests/FooTests", "ModelComparisonHistoryLoadTests.noSuchTest()"):
+        res = _yml([named])
         assert res["state"] == "wait" and named in res["detail"] and "not pushed" not in res["detail"], res
         assert not yml["fetch"], "nothing dispatched"

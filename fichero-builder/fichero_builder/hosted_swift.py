@@ -178,29 +178,34 @@ def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) ->
 
 YML = "swift.yml"
 YML_ID = re.compile(r"^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}(\(\))?$")  # what swift.yml accepts as a test id
-BUILT_TARGET = "FicheroTests"  # the one test target swift.yml's test plan builds (fichero.xctestplan; FicheroUITests is disabled there)
 _IDENT = re.compile(r"[A-Za-z_]\w*")
 _YML_BUSY = threading.Lock()  # one train's swift.yml run at a time: the integration push keeps 1 running + 1 pending of the 5 macOS jobs
 
 
-def target_id(root, case: str, cfg=None) -> str | None:
-    """#8638 local.train.swift-ids-mapped-for-github: swift.yml's id (`FicheroTests/Suite[/test]`) for a selected test id, or None when no
-    test target swift.yml builds declares it. An id already spelled `FicheroTests/...` is kept. A bare `Suite.test()`, `Suite/test` or
-    `Suite` is placed in FicheroTests when a Swift file under the suite folder (`[check].swift_test_dir`) declares the suite and, when it
-    names one, the test. Any other target (FicheroCoreTests, a UI target) or a case no file declares is None."""
-    c = case.strip()
-    if YML_ID.match(c):
-        return c
-    parts = [p for p in re.split(r"[/.]", c.removesuffix("()")) if p]
-    if not 1 <= len(parts) <= 2 or not all(_IDENT.fullmatch(p) for p in parts):
-        return None
-    suite, *test = parts
-    texts = [f.read_text(errors="replace") for f in sorted(Path(root, getattr(cfg, "swift_test_dir", "") or "fichero/Tests/Unit").rglob("*.swift"))]
-    if not any(re.search(rf"\b(?:class|struct|actor|enum)\s+{re.escape(suite)}\b", t) for t in texts):
-        return None
-    if test and not any(re.search(rf"\bfunc\s+{re.escape(test[0])}\b", t) for t in texts):
-        return None
-    return "/".join([BUILT_TARGET, *parts])
+def place_ids(tree, sel, cfg) -> tuple[list[str], list[str]]:
+    """#8638 local.train.swift-ids-mapped-for-github: (swift.yml ids, refused ids) for the selection `sel`, read from the candidate's `tree`.
+    An id already spelled `FicheroTests/...` is kept. A bare `Suite.test()`, `Suite/test` or `Suite` goes to the built test target
+    (`[check].swift_test_target`) when a suite `check_tool._suites` finds under `[check].swift_test_dir` has that name and, when a test is
+    named, a `func` of that name is declared there. Any other target (FicheroCoreTests, a UI target) or an undeclared case is refused."""
+    from fichero_builder import check_tool
+    suites: set[str] = set()
+    funcs: set[str] = set()
+    if any(not YML_ID.match(c.strip()) for c in sel):
+        for f in Path(tree, cfg.swift_test_dir).rglob("*.swift"):
+            text = f.read_text(errors="replace")
+            suites.update(check_tool._suites(text))
+            funcs.update(re.findall(r"\bfunc\s+(\w+)", text))
+    ids, bad = set(), []
+    for case in sel:
+        c = case.strip()
+        parts = [p for p in re.split(r"[/.]", c.removesuffix("()")) if p]
+        if YML_ID.match(c):
+            ids.add(c)
+        elif 1 <= len(parts) <= 2 and all(_IDENT.fullmatch(p) for p in parts) and parts[0] in suites and (len(parts) == 1 or parts[1] in funcs):
+            ids.add("/".join([cfg.swift_test_target, *parts]))
+        else:
+            bad.append(case)
+    return sorted(ids), sorted(bad)
 
 
 def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, known: Iterable[str], cfg, h=None, wait_s: float = 90 * 60) -> dict:
@@ -211,20 +216,20 @@ def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, 
     `check`, plus `workflow` and `selection`."""
     from fichero_builder import actions, check_tool, push_gate
     t0 = time.time()
-    mapped = {c: target_id(repo, c, cfg) for c in (sel or ())}
-    bad = sorted(c for c, m in mapped.items() if m is None)
-    ids = sorted({m for m in mapped.values() if m})
+    ids = sorted(sel or ())
     base_out = {**empty("wait", ""), "workflow": YML, "selection": ids or "whole"}
 
     def done(state: str, detail: str, **kw) -> dict:
         return {**base_out, **kw, "state": state, "detail": detail, "seconds": round(time.time() - t0, 1)}
-    if bad:  # #8638: named at once, before the scan and any push
-        return done("wait", f"not run: no test target {YML} builds declares {bad[:3]}: {YML} takes FicheroTests ids only")
     if not _YML_BUSY.acquire(blocking=False):
         return done("wait", f"not run: another train's {YML} run is in flight (one at a time)")
     try:
         tree = check_tool._scratch_tree(repo, cand, pinned, cfg, overlay=False)
         try:
+            ids, bad = place_ids(tree, ids, cfg)  # the candidate's own tree: a suite the batch adds counts (#8638)
+            base_out["selection"] = ids or "whole"
+            if bad:  # named at once, before the scan and any push
+                return done("wait", f"not run: no test target {YML} builds declares {bad[:3]}: {YML} takes FicheroTests ids only")
             scan = push_gate.gitleaks_scan(tree, base, cand, cfg)
             blocked = check_tool.push_blocker(tree, pinned, base, cand, scan)
         finally:
