@@ -481,9 +481,6 @@ extension RecipeSetupStore {
 
     // MARK: Languages and scripts (#5479)
 
-    /// One answer from setup's language or script search, as the field shows it.
-    typealias CodeChoice = FicheroCore.CodeChoice
-
     /// Search every language the engine knows: ISO 639-3 joined with Glottolog
     /// (`source.onboard.widget-and-search`). A languoid with no BCP 47 tag is added as a private-use
     /// tag carrying its glottocode, so nothing a person picks is lost.
