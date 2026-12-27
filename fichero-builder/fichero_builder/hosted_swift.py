@@ -178,7 +178,29 @@ def journal_row(res: dict, tid: str, mode: str, local_ok: bool | None = None) ->
 
 YML = "swift.yml"
 YML_ID = re.compile(r"^FicheroTests(/[A-Za-z_][A-Za-z0-9_]*){0,2}(\(\))?$")  # what swift.yml accepts as a test id
+BUILT_TARGET = "FicheroTests"  # the one test target swift.yml's test plan builds (fichero.xctestplan; FicheroUITests is disabled there)
+_IDENT = re.compile(r"[A-Za-z_]\w*")
 _YML_BUSY = threading.Lock()  # one train's swift.yml run at a time: the integration push keeps 1 running + 1 pending of the 5 macOS jobs
+
+
+def target_id(root, case: str, cfg=None) -> str | None:
+    """#8638 local.train.swift-ids-mapped-for-github: swift.yml's id (`FicheroTests/Suite[/test]`) for a selected test id, or None when no
+    test target swift.yml builds declares it. An id already spelled `FicheroTests/...` is kept. A bare `Suite.test()`, `Suite/test` or
+    `Suite` is placed in FicheroTests when a Swift file under the suite folder (`[check].swift_test_dir`) declares the suite and, when it
+    names one, the test. Any other target (FicheroCoreTests, a UI target) or a case no file declares is None."""
+    c = case.strip()
+    if YML_ID.match(c):
+        return c
+    parts = [p for p in re.split(r"[/.]", c.removesuffix("()")) if p]
+    if not 1 <= len(parts) <= 2 or not all(_IDENT.fullmatch(p) for p in parts):
+        return None
+    suite, *test = parts
+    texts = [f.read_text(errors="replace") for f in sorted(Path(root, getattr(cfg, "swift_test_dir", "") or "fichero/Tests/Unit").rglob("*.swift"))]
+    if not any(re.search(rf"\b(?:class|struct|actor|enum)\s+{re.escape(suite)}\b", t) for t in texts):
+        return None
+    if test and not any(re.search(rf"\bfunc\s+{re.escape(test[0])}\b", t) for t in texts):
+        return None
+    return "/".join([BUILT_TARGET, *parts])
 
 
 def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, known: Iterable[str], cfg, h=None, wait_s: float = 90 * 60) -> dict:
@@ -189,13 +211,15 @@ def via_swift_yml(repo, pinned, tid: str, base: str, cand: str, land: str, sel, 
     `check`, plus `workflow` and `selection`."""
     from fichero_builder import actions, check_tool, push_gate
     t0 = time.time()
-    ids = sorted(sel or ())
+    mapped = {c: target_id(repo, c, cfg) for c in (sel or ())}
+    bad = sorted(c for c, m in mapped.items() if m is None)
+    ids = sorted({m for m in mapped.values() if m})
     base_out = {**empty("wait", ""), "workflow": YML, "selection": ids or "whole"}
 
     def done(state: str, detail: str, **kw) -> dict:
         return {**base_out, **kw, "state": state, "detail": detail, "seconds": round(time.time() - t0, 1)}
-    if bad := [i for i in ids if not YML_ID.match(i)]:
-        return done("wait", f"not run: {YML} takes FicheroTests ids only, the selection has {bad[:3]}")
+    if bad:  # #8638: named at once, before the scan and any push
+        return done("wait", f"not run: no test target {YML} builds declares {bad[:3]}: {YML} takes FicheroTests ids only")
     if not _YML_BUSY.acquire(blocking=False):
         return done("wait", f"not run: another train's {YML} run is in flight (one at a time)")
     try:
