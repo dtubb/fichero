@@ -248,18 +248,34 @@ extension KnowledgeGraphInspectorSection {
         claimActionMessage = nil
         do {
             let counts = try await claimStore.clearPreview(folderId: folderId, includeEdits: includeEdits)
-            let target = folderId == nil ? "the whole library" : "this folder and its subfolders"
-            let kept = includeEdits ? "Rows you confirmed go too." : "Rows you confirmed stay."
+            let text = Self.clearConfirmText(folderId: folderId, includeEdits: includeEdits, counts: counts)
             pendingGraphClear = PendingGraphClear(
-                folderId: folderId,
-                includeEdits: includeEdits,
-                title: "Clear the knowledge graph of \(target)?",
-                message: "This removes \(counts.claims) claim\(counts.claims == 1 ? "" : "s") and \(counts.entities) "
-                    + "entit\(counts.entities == 1 ? "y" : "ies"). \(kept) Undo restores them."
+                folderId: folderId, includeEdits: includeEdits, title: text.title, message: text.message
             )
         } catch {
             claimActionMessage = "Couldn't count the graph to clear: \(error.localizedDescription)"
         }
+    }
+
+    /// The confirm's title and sentence: whole phrases with arguments, the counts' plurals in the String Catalog.
+    static func clearConfirmText(
+        folderId: String?, includeEdits: Bool, counts: (claims: Int, entities: Int)
+    ) -> (title: String, message: String) {
+        let target = folderId == nil
+            ? String(localized: "the whole library", comment: "Clear graph confirm: the scope is every folder")
+            : String(localized: "this folder and its subfolders", comment: "Clear graph confirm: the scope is one folder tree")
+        let kept = includeEdits
+            ? String(localized: "Rows you confirmed go too.", comment: "Clear graph confirm: the edits tick is on")
+            : String(localized: "Rows you confirmed stay.", comment: "Clear graph confirm: the edits tick is off")
+        let claims = String(localized: "\(counts.claims) claims", comment: "Clear graph confirm: how many claims go; plural by the number")
+        let entities = String(localized: "\(counts.entities) entities", comment: "Clear graph confirm: how many entities go; plural by the number")
+        return (
+            String(localized: "Clear the knowledge graph of \(target)?", comment: "Clear graph confirm title; the argument is the scope"),
+            String(
+                localized: "This removes \(claims) and \(entities). \(kept) Undo restores them.",
+                comment: "Clear graph confirm message; the arguments are the counts, the edits sentence"
+            )
+        )
     }
 
     func applyClearGraph(folderId: String?, includeEdits: Bool) async {
