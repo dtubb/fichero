@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Literal
 
 from fichero_server.db import Database
-from fichero_server.export_segment_access import export_segments
+from fichero_server.formats.export_segment_access import export_segments
 from fichero_server.models import (
     Artifact,
     DocType,
