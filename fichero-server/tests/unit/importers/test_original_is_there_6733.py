@@ -98,7 +98,8 @@ def test_two_successive_moves_are_both_followed_because_each_find_saves_a_fresh_
 
 def test_a_project_whose_linked_originals_are_all_there_says_how_many_were_found(client, db, tmp_path):
     """`importer.originals.one-is-it-there-test`: the sheet's third sentence, with its count, is the engine's."""
-    assert client.get("/api/documents/missing-originals").json() is None  # no linked original: nothing to say
+    assert client.get("/api/documents/missing-originals").json() == {  # no linked original: still the object (#8609)
+        "pages": 0, "folders": [], "ids": [], "linked_not_a_file": [], "sentence": "No missing originals"}
     for n in range(3):
         here = tmp_path / "o" / f"p{n}.jpg"
         here.parent.mkdir(exist_ok=True)
@@ -107,7 +108,8 @@ def test_a_project_whose_linked_originals_are_all_there_says_how_many_were_found
 
     said = client.get("/api/documents/missing-originals").json()
 
-    assert said == {"pages": 0, "folders": [], "ids": [], "sentence": "All 3 originals were found."}
+    assert said == {"pages": 0, "folders": [], "ids": [], "linked_not_a_file": [],
+                    "sentence": "All 3 originals were found."}
 
 
 def test_one_linked_original_that_is_there_is_said_in_the_singular(client, db, tmp_path):
