@@ -488,13 +488,14 @@ For the card (section 7) and the trees of categories (section 8). The steps that
   with its origin in words ("set here", "from Caja 12", "default of EAP digital folder", "Fichero
   (<model>)", a person's name), greys an inherited or default value, and lets a person set the node's
   own kind or clear it. Test: fichero/Tests/Unit/general/Views/Inspector/EffectiveAttributesOriginTests.swift.
-- `proto.entity.card-is-the-prototype-on-an-entity` — **[GAP]** (#5365, #5380 → #NEW-4) (ruled 2026-11-30: on the
+- `proto.entity.card-is-the-prototype-on-an-entity` — **[PARTIAL]** (#5365, #5380 → #NEW-4) (ruled 2026-11-30: on the
   entity record) a prototype declares what it
   describes (a node, or an entity of a named kind of thing); an entity carries a `prototype_key` set or cleared by
   one audited action and resolved by `resolve_prototype_attributes`; assigning a node's kind to an entity, or an
   entity's to a node, is refused with words; no table, artifact or node holds a card apart from the entity. Code
   today: `KnowledgeEntity` (`models/knowledge.py`) has no `prototype_key` and no `attributes`.
   *Test (to write):* test_entity_card_prototype.py.
+  *Built (structured-data Step 2.1, slice 1):* the entity carries `prototype_key` (`models/knowledge.py`), kept across a save and a reload, and the resolver reads its card; tests/unit/db/test_entity_card_prototype.py. *Not built:* the one audited set-or-clear action, the refusal of a node's kind on an entity and of an entity's kind on a node, and `attributes`.
 - `proto.entity.values-and-sources-as-on-a-node` — **[GAP]** (#5600 → #NEW-4) an entity's field values live in its
   `attributes`, each with its source and its proposals in the shapes `workflows/attribute_sources.py` gives a node;
   a run never writes over a person's value; the entity's effective attributes return per key `{value, origin:
