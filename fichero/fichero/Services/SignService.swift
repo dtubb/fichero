@@ -112,6 +112,8 @@ struct SignService {
             return try okResponse.body.json.items.map {
                 SignListSummary(id: $0.id, name: $0.name, authority: $0.authority, entryCount: $0.entryCount)
             }
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
         case .undocumented(let statusCode, let payload):
             throw await SegmentServiceError.refused(statusCode, payload)
         }
@@ -123,8 +125,8 @@ struct SignService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json.entries.count
-        case .notFound, .unprocessableContent:
-            return 0
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
         case .undocumented(let statusCode, let payload):
             throw await SegmentServiceError.refused(statusCode, payload)
         }
