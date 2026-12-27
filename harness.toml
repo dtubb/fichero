@@ -670,6 +670,7 @@ lone_wait_min = 2
 min_steps = 3
 max_wait_min = 15
 gather_min = 3
+max_steps = 4  # manager 2026-12-26 (#8600 app-train-size): a red app train bisects 4 steps, not 8; other areas keep [train].max_steps
 
 [review]
 beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
