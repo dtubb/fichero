@@ -943,7 +943,7 @@ def _log_fm_bridge_presence() -> None:
 
 
 def _warm_configured_provider_keys() -> None:
-    from fichero_server import startup_warnings
+    from fichero_server.core import startup_warnings
     from fichero_server.db.app import get_app_db
     from fichero_server.llm.providers import get_provider_info
     from fichero_server.security import keychain
@@ -958,7 +958,7 @@ def _warm_configured_provider_keys() -> None:
 
 def _gate_multiuser_env() -> None:
     """`multiuser.env-without-owner-password-starts-off` (#5908): never exits, says why through health."""
-    from fichero_server import startup_warnings
+    from fichero_server.core import startup_warnings
     from fichero_server.db.app import get_app_db
     from fichero_server.security.multiuser import gate_env_at_start
 
@@ -971,7 +971,7 @@ def _gate_multiuser_env() -> None:
 
 def _verify_app_audit_chain_at_start() -> None:
     """Walk the app's account-audit chain once at engine start and log a break (#5792). Never stops startup."""
-    from fichero_server import startup_warnings
+    from fichero_server.core import startup_warnings
     from fichero_server.actions.audit_chain import verify_app_audit_chain
     from fichero_server.db.app import get_app_db
 
@@ -2652,7 +2652,7 @@ def _sharing_health():
 def _with_server_proof(response: HealthResponse, nonce: str | None) -> HealthResponse:
     """Attach HMAC(server bootstrap secret, nonce) when the client asks. Every health answer passes
     through here, so it also names any missing required package (#5384)."""
-    from fichero_server import startup_warnings
+    from fichero_server.core import startup_warnings
     from fichero_server.core import failure_ledger
     from fichero_server.models import DegradedFailure
 

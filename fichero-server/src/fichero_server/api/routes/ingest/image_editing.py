@@ -31,7 +31,7 @@ from fichero_server.db import Database
 from fichero_server.media.enhance import params as enhance_params  # the request-side params only; each step loads where it runs (#3950)
 from fichero_server.models import DocType, Document, FileType, ImageEditChain
 from fichero_server.models.anchors import NodeRegion, RegionConfidence
-from fichero_server.split_carry import carry_readings_over
+from fichero_server.recipes.split_carry import carry_readings_over
 from fichero_server.execution.batch import BatchItemStatus, BatchStatus
 from fichero_server.db.storage import resolve_pdf_render_source, resolve_source
 from fichero_server.api.routes.ingest.image_prepare_shared import (  # noqa: F401
