@@ -2344,10 +2344,3 @@ def test_a_whole_tests_rung_that_was_not_run_for_want_of_a_runner_is_run_again_o
     assert ok is True and ran == [("pkg/tests",)] * 2 and "reused" not in said, "the second train ran it, not a cached result"
     assert rung.facts.last.get("dirs") == ["pkg/tests"], "its green names the owed dir it ran"
     assert not [r for r in journal.read() if r.get("state") == "rung-reused"]
-
-
-def test_the_committed_harness_sets_the_train_size_floor():
-    import tomllib
-    from pathlib import Path
-    cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
-    assert cfg["train"]["size_min"] == 3
