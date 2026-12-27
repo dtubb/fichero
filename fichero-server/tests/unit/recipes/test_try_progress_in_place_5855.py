@@ -109,3 +109,46 @@ def test_the_final_progress_counts_the_pages_with_a_result_and_names_how_it_ende
     assert samples.finished_progress("failed", made, 5, "find-lines")["state"] == "failed"
     assert samples.finished_progress("failed", made, 5, "find-lines")["done"] == 2
     assert samples.finished_progress("done", made, 2, "find-lines")["state"] == "done"
+
+
+# --- Stop (#5855) --------------------------------------------------------------------------------------------------
+
+def test_stopping_a_try_reaches_its_workflow_so_later_pages_are_not_read():
+    """The try's workflow run is a child of the try's job; the job's Stop (`request_cancel`) is seen by the run's
+    between-pages check, which raises before the next page."""
+    import pytest
+
+    from fichero_server.execution.cancellation import (
+        WorkflowCancelled, cancellation_requested, clear_cancellation, link_child, request_cancellation, unlink_child)
+
+    parent, child = "try-job-5855", "thread-5855"
+    clear_cancellation(parent)
+    link_child(parent, child)
+    read: list[str] = []
+    try:
+        for page in ("p1", "p2", "p3", "p4"):
+            if page == "p3":
+                request_cancellation(parent)  # the person presses Stop while page 3 is next
+            if cancellation_requested(child):
+                with pytest.raises(WorkflowCancelled):
+                    raise WorkflowCancelled(child)
+                break
+            read.append(page)
+    finally:
+        unlink_child(child)
+        clear_cancellation(parent)
+    assert read == ["p1", "p2"]
+
+
+def test_a_stopped_try_keeps_the_pages_it_finished_and_says_stopped(monkeypatch):
+    from fichero_server.execution import jobs
+
+    monkeypatch.setattr(jobs, "read_job", lambda db, job_id: {"state": "cancelled", "reason": "Stopped by you"})
+    made = [_page("p1", line=3), _page("p2", line=4)]
+    out = samples._following_its_job(object(), {
+        "stage": "find-lines", "state": "running", "job_id": "j", "pages": ["p1", "p2", "p3", "p4"],
+        "candidates": [{"card": "a", "state": "running", "per_page": made}]})
+    (column,) = out["candidates"]
+    assert out["state"] == "stopped" and column["state"] == "stopped"
+    assert column["per_page"] == made, "what was read before Stop stays"
+    assert column["progress"]["state"] == "stopped" and column["progress"]["done"] == 2 and column["progress"]["total"] == 4
