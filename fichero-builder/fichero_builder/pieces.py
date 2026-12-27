@@ -55,13 +55,13 @@ def retake(s: dict, tree: str, sha: str, base: str) -> str:
 
 
 def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str, str]], rewrites: Callable[[str, str, str], bool],
-          now: float, save: Callable[[], None], base: str) -> tuple[str, dict | None]:
+          now: float, save: Callable[[], None], base: str, rest: str = "") -> tuple[str, dict | None]:
     """Queue `sha` behind the lane's batch in the ladder: a rewrite of the cursor piece re-takes it, whatever its state (#8553 review
     #7: asked after bounced(), the rewrite of a piece that went on alone re-took the bounced piece it still sits on); the writer's
     fix of a bounced piece re-takes that piece; a rewrite of the
     newest queued piece takes that piece's place, as does a last step added with no head yet (`builder order` adds its step, then runs
     done); the same head as a step not yet landed is refused; anything else is a new `batch-N` step, `done` at `sha`. (why, the step);
-    `save` is called once the step is written."""
+    `save` is called once the step is written; `rest` (the original head of a cut hand-in, #6589) is kept on it."""
     steps = lane["steps"]
     if not sha:
         return f"cannot read {lane['id']}'s HEAD in {lane['worktree']}", None
@@ -85,7 +85,8 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
             steps.remove(last)
         return why, None
     fresh_head(last)
-    last.update(state="done", land_tree=path, why=f"DONE {sha} (external)" + ("" if last is cur else f", queued behind {cur['step']}"), entered_at=now)
+    last.update(state="done", land_tree=path, why=f"DONE {sha} (external)" + ("" if last is cur else f", queued behind {cur['step']}"), entered_at=now,
+                **({"rest": rest} if rest else {}))
     save()
     return "", last
 
@@ -151,26 +152,23 @@ def _replant(tree: str, base: str, prev: str, p: dict) -> str:
     return ""
 
 
-TEST_PATH = re.compile(r"(^|/)tests?/|(^|/)test_[^/]*$")  # a commit whose every file is one of these is a test commit
-
-
 def _message(tree: str, sha: str) -> str:
     return _git(tree, "log", "-1", "--format=%B", sha).stdout
 
 
-def is_test(tree: str, sha: str) -> bool:
-    """A test commit: its subject is a `test` one, or every file it changes is a test file (#6589)."""
+def is_test(tree: str, sha: str, test_file: Callable[[str], bool]) -> bool:
+    """A test commit: its subject is a `test` one, or every file it changes is a test file (`test_file`, #6589)."""
     subject = _message(tree, sha).splitlines()[:1]
     if subject and re.match(r"test\b", subject[0], re.I):
         return True
     files = _git(tree, "diff-tree", "--no-commit-id", "--name-only", "-r", sha).stdout.split()
-    return bool(files) and all(TEST_PATH.search(f) for f in files)
+    return bool(files) and all(test_file(f) for f in files)
 
 
-def pair(tree: str, a: str, b: str) -> bool:
+def pair(tree: str, a: str, b: str, test_file: Callable[[str], bool]) -> bool:
     """`a` is a test commit and `b` cites an issue `a` cites: the two are one piece, never split (#6589)."""
     issues = set(re.findall(r"#(\d+)", _message(tree, a))) & set(re.findall(r"#(\d+)", _message(tree, b)))
-    return bool(issues) and is_test(tree, a)
+    return bool(issues) and is_test(tree, a, test_file)
 
 
 def batch_n(steps: list) -> int:
@@ -178,12 +176,12 @@ def batch_n(steps: list) -> int:
     return sum(1 for x in steps if x["step"].startswith("batch-")) + 1
 
 
-def queued(step: str, brief: str, issues: list, now: float, state: str = "queued") -> dict:
+def queued(step: str, brief: str, issues: list, now: float, state: str = "queued", waits: list | None = None) -> dict:
     """A lane step that has not run: the one shape every step-adding path builds."""
-    return {"step": step, "brief": brief, "issues": issues, "waits": [], "state": state, "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": now}
+    return {"step": step, "brief": brief, "issues": issues, "waits": waits or [], "state": state, "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": now}
 
 
-def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool]) -> tuple[str, str]:
+def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool], test_file: Callable[[str], bool]) -> tuple[str, str]:
     """The first piece of the hand-in `base..head` (#6589): the longest prefix that fits the bound (`fits(prev, sha)`: the commits
     from prev to sha) and ends on a commit boundary, never between a test commit and the fix that cites its issue. (sha, '') or
     ('', why): refused when one commit alone is over the bound, or a test commit and its fix are over it together."""
@@ -194,7 +192,7 @@ def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool
     for k, sha in enumerate(commits):
         if not fits(base, sha):
             break
-        if k == len(commits) - 1 or not pair(tree, sha, commits[k + 1]):
+        if k == len(commits) - 1 or not pair(tree, sha, commits[k + 1], test_file):
             last = k
     if last is not None:
         return commits[last], ""
@@ -204,21 +202,16 @@ def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool
 
 
 def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[str], str]) -> tuple[str, str, str]:
-    """#6589: a hand-in over the diff bound is cut to its first piece. Only an external lane's readable head is cut (`head_of` reads
-    the worktree's HEAD when `sha` is empty). (piece, rest, why): rest is the original head when cut, '' when it fits."""
-    if lane is None or lane.get("kind") != "external" or lane.get("maintainer") or not os.path.isdir(lane["worktree"]):  # the diff bound skips a maintainer batch (check_tool.diff_bound)
+    """#6589: a hand-in over the diff bound is cut to its first piece (`first_piece`). Only an external, non-maintainer lane's readable
+    head is cut (`head_of` reads the worktree's HEAD when `sha` is empty; the bound skips a maintainer batch). Measured from the newest
+    lane head it descends from, so stacked heads are not counted twice. (piece, rest, why): rest is the original head when cut."""
+    from fichero_builder import check_tool
+    if lane is None or lane.get("kind") != "external" or lane.get("maintainer") or not os.path.isdir(lane["worktree"]):
         return sha, "", ""
-    sha = sha or head_of(lane["worktree"])
+    wt = lane["worktree"]
+    sha = sha or head_of(wt)
     if not sha:
         return sha, "", ""
-    return _cut(lane, sha, base_ref)
-
-
-def _cut(lane: dict, sha: str, base_ref: str) -> tuple[str, str, str]:
-    """#6589: a hand-in over the diff bound is cut to its first piece (pieces.first_piece). Measured from the newest lane head it
-    descends from, so stacked heads are not counted twice."""
-    from fichero_builder import check_tool
-    wt = lane["worktree"]
     cfg = check_tool.load(wt)
 
     def fits(prev: str, c: str) -> bool:
@@ -227,18 +220,5 @@ def _cut(lane: dict, sha: str, base_ref: str) -> tuple[str, str, str]:
                  and subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "merge-base", "--is-ancestor", h, sha], capture_output=True).returncode == 0), base_ref)
     if subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "rev-parse", "--verify", "-q", base], capture_output=True).returncode or fits(base, sha):  # no base to measure from: the ladder judges it
         return sha, "", ""
-    piece, why = first_piece(wt, base, sha, fits)
+    piece, why = first_piece(wt, base, sha, fits, lambda f: check_tool.inert(f, cfg))
     return piece, "" if why else sha, why
-
-
-def hand_rest(lane_id: str, step: str, rest: str, done: Callable[[str, str], str], append: Callable[..., None],
-              alert: Callable[..., None]) -> str:
-    """#6589: the rest of an over-bound hand-in (`rest`, the original head) is handed in again once its first piece landed: the lane's
-    next batch. A refusal is journalled and alerted. '' when there was no rest or it was taken."""
-    if not rest:
-        return ""
-    why = done(lane_id, rest)
-    append("queue", lane=lane_id, step=step, state="rest-queued" if not why else "rest-refused", detail=why or rest[:9])
-    if why:
-        alert(lane_id, step, why, lane_id, [])
-    return why

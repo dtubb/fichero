@@ -5334,15 +5334,15 @@ def _needs_red(names: list[str], tests: list[str], cfg: Config) -> bool:
     return not cfg.red_paths or bool(tests) or any(n.startswith(cfg.red_paths) for n in names)
 
 
+def inert(f: str, cfg: Config) -> bool:  # a test file (a `test_globs` name), a file in a `tests`/`Tests` directory, or a Markdown file
+    return any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs) or bool({"tests", "Tests"} & set(Path(f).parts[:-1])) or Path(f).suffix == ".md"
+
+
 def tests_only(changed: list[str], cfg: Config) -> bool:
-    """`red-on-base-tests-only`: the rule is on, red_paths is set, and every changed path (any status, so a deletion counts) is a test file
-    (a `test_globs` name), sits in a `tests`/`Tests` directory, or is a Markdown file. A path outside red_paths that is code
-    (`scripts/*.py`, `pipeline/*.py`) is source: its red stays owed. No changed path at all (a failed git call) is not test-only."""
-    def inert(f: str) -> bool:
-        p = Path(f)
-        return (any(fnmatch.fnmatch(p.name, g) for g in cfg.test_globs) or bool({"tests", "Tests"} & set(p.parts[:-1])) or p.suffix == ".md")
+    """`red-on-base-tests-only`: the rule is on, red_paths is set, and every changed path (any status, so a deletion counts) is `inert`.
+    A path outside red_paths that is code (`scripts/*.py`, `pipeline/*.py`) is source: its red stays owed. No changed path (a failed git call) is not test-only."""
     return ("red-on-base-tests-only" in cfg.auto and bool(cfg.red_paths) and bool(changed)
-            and not any(f.startswith(cfg.red_paths) for f in changed) and all(inert(f) for f in changed))
+            and not any(f.startswith(cfg.red_paths) for f in changed) and all(inert(f, cfg) for f in changed))
 
 
 def _whole_tests(names: list[str], cfg: Config) -> tuple:
