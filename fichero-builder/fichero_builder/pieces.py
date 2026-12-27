@@ -74,9 +74,7 @@ def stack(lane: dict, sha: str, land_tree: Callable[[dict, str, str], tuple[str,
         last = bounced(lane, sha) or (steps[-1] if len(steps) - 1 > lane["cursor"] else None)
     new = last is None or last is not cur and last["state"] != "blocked" and bool(last.get("head")) and not rewrites(lane["worktree"], last.get("piece_head") or last["head"], sha)
     if new:
-        n = sum(1 for x in steps if x["step"].startswith("batch-")) + 1
-        last = {"step": f"batch-{n}", "brief": steps[-1]["brief"], "issues": [], "waits": [], "state": "done", "head": "", "why": "",
-                "rounds": 0, "restarts": 0, "entered_at": now}
+        last = queued(f"batch-{batch_n(steps)}", steps[-1]["brief"], [], now, "done")
         steps.append(last)
     n = tree_n(lane, last) if last.get("land_tree") else last["step"].removeprefix("batch-")
     path, why = land_tree(lane, sha, n)
@@ -175,6 +173,16 @@ def pair(tree: str, a: str, b: str) -> bool:
     return bool(issues) and is_test(tree, a)
 
 
+def batch_n(steps: list) -> int:
+    """The number of the next `batch-N` step of a lane."""
+    return sum(1 for x in steps if x["step"].startswith("batch-")) + 1
+
+
+def queued(step: str, brief: str, issues: list, now: float, state: str = "queued") -> dict:
+    """A lane step that has not run: the one shape every step-adding path builds."""
+    return {"step": step, "brief": brief, "issues": issues, "waits": [], "state": state, "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": now}
+
+
 def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool]) -> tuple[str, str]:
     """The first piece of the hand-in `base..head` (#6589): the longest prefix that fits the bound (`fits(prev, sha)`: the commits
     from prev to sha) and ends on a commit boundary, never between a test commit and the fix that cites its issue. (sha, '') or
@@ -198,7 +206,7 @@ def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool
 def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[str], str]) -> tuple[str, str, str]:
     """#6589: a hand-in over the diff bound is cut to its first piece. Only an external lane's readable head is cut (`head_of` reads
     the worktree's HEAD when `sha` is empty). (piece, rest, why): rest is the original head when cut, '' when it fits."""
-    if lane is None or lane.get("kind") != "external" or not os.path.isdir(lane["worktree"]):
+    if lane is None or lane.get("kind") != "external" or lane.get("maintainer") or not os.path.isdir(lane["worktree"]):  # the diff bound skips a maintainer batch (check_tool.diff_bound)
         return sha, "", ""
     sha = sha or head_of(lane["worktree"])
     if not sha:
@@ -217,17 +225,10 @@ def _cut(lane: dict, sha: str, base_ref: str) -> tuple[str, str, str]:
         return check_tool.diff_bound(wt, prev, c, cfg)["ok"]
     base = next((h for x in reversed(lane["steps"]) if (h := x.get("piece_head") or x.get("head")) and h != sha
                  and subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "merge-base", "--is-ancestor", h, sha], capture_output=True).returncode == 0), base_ref)
-    if fits(base, sha):
+    if subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "rev-parse", "--verify", "-q", base], capture_output=True).returncode or fits(base, sha):  # no base to measure from: the ladder judges it
         return sha, "", ""
     piece, why = first_piece(wt, base, sha, fits)
     return piece, "" if why else sha, why
-
-
-def keep_rest(s: dict, split: str, why: str, save: Callable[[], None]) -> None:
-    """#6589: a cut hand-in that landed its piece (no `why`) keeps its rest on the step; the rest is handed in when the piece lands."""
-    if split and not why:
-        s["rest"] = split
-        save()
 
 
 def hand_rest(lane_id: str, step: str, rest: str, done: Callable[[str, str], str], append: Callable[..., None],
