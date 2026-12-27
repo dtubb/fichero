@@ -15,7 +15,6 @@ from PIL import Image
 
 from fichero_server.db.manager import db_manager, resume_pending_derivatives
 from fichero_server.execution import jobs
-from fichero_server.importers import derivatives
 from fichero_server.models import DocType, Document, FileType, Status
 
 
