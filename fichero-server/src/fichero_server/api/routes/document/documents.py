@@ -413,6 +413,7 @@ def _with_child_counts(db: Database, items: list[Document]) -> list[Document]:
 #: A metadata value longer than this is left out of a lean list answer (#5695): a transcription, kept whole on the
 #: record, made a folder's children ~60 KB for 8 pages.
 _LEAN_METADATA_CHARS = 200
+_LEAN_EXCLUDED = ("page_content", "workflow_runs")  # columns a lean list does not read from the database
 
 
 def _lean(items: list[Document]) -> list[Document]:
@@ -763,7 +764,7 @@ async def list_documents(
                     rows = [r for r in rows if getattr(r, k, None) == value
                             or getattr(getattr(r, k, None), "value", None) == value]
             else:
-                rows = _list_documents(db, include_deleted=include_deleted, **filters)
+                rows = _list_documents(db, include_deleted=include_deleted, exclude=_LEAN_EXCLUDED if summary else (), **filters)
             if normalized_parent_id is not None:
                 rows = _filter_resolvable_documents(
                     db, rows, parent_id=normalized_parent_id
@@ -1663,8 +1664,7 @@ async def get_children(
         # event-loop thread.
         def _fetch() -> list[Document]:
             rows = _filter_resolvable_documents(
-                db,
-                _list_documents(db, parent_id=normalized_id),
+                db, _list_documents(db, parent_id=normalized_id, exclude=_LEAN_EXCLUDED if summary else ()),
                 parent_id=normalized_id,
             )
             rows = _ordered_by_sort_order(rows)
