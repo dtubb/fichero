@@ -73,6 +73,12 @@ class TestAGeneratedClientCallCounts:
             assert rows[endpoint].store is True, endpoint
             assert rows[endpoint].gap is False, endpoint
 
+    def test_the_background_pause_is_wrapped_by_a_store(self):
+        """`data.store-wraps-app-endpoints`: Pause Background Work is reached through ActivityStore."""
+        row = _rows()["PUT /api/activity/jobs/paused"]
+        assert row.store is True
+        assert row.gap is False
+
     def test_the_witness_table_is_gone(self):
         """Its ten entries all became redundant the day operation names were matched.
 

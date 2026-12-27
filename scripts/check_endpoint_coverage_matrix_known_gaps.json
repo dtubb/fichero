@@ -58,15 +58,6 @@
     "surface": "Settings, General or Models",
     "surface_home": "drafted"
   },
-  "PUT /api/activity/jobs/paused": {
-    "class": "app-todo",
-    "area": "activity",
-    "why": "Pause Background Work has no Mac control; action background.pause exists",
-    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
-    "surface": "Activity window toolbar; Fichero menu",
-    "action": "background.pause",
-    "surface_home": "drafted"
-  },
   "POST /api/documents/{document_id}/readings/compare": {
     "class": "merge",
     "area": "readings",
