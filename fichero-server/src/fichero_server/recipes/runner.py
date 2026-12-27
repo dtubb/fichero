@@ -49,7 +49,7 @@ from fichero_server.db import document_tree
 from fichero_server.execution import jobs
 from fichero_server.llm import cloud_pages, run_overrides, spend
 from fichero_server.execution.cancellation import WorkflowCancelled, WorkflowPaused, clear_cancellation
-from fichero_server.recipes import step_memory
+from fichero_server.recipes import chain, scoped, step_memory
 from fichero_server.recipes.reading_confidence import reading_confidence, reading_confidences
 from fichero_server.recipes.assemble import PURPOSES, TOOL_PURPOSES
 
@@ -1692,10 +1692,8 @@ def _in_the_cards_folders(db: Any, card: dict[str, Any], documents: list[str], t
 
     others = {f: scope_of(f) for f in card.get("exclude_folders") or []}
     inside = scope_of(card["folder_id"]) if card.get("folder_id") else None
-    only = set(card["page_ids"]) if card.get("page_ids") is not None else None  # a scoped recipe's run: its own pages (#8323)
-    return [d for d in documents
-            if (only is None or d in only)
-            and (inside is None or d in inside)
+    return [d for d in scoped.own_pages(card, documents)  # a scoped recipe's run: its own pages (#8323)
+            if (inside is None or d in inside)
             and not any(d in scope and (inside is None or scope < inside) for scope in others.values())]
 
 
@@ -1791,9 +1789,6 @@ def _step_pages(db: Any, card: dict[str, Any], step: dict[str, Any], batch: dict
     return documents, scratch, kinds
 
 
-#: The jobs whose input is one particular predecessor's output: the page waits for that step alone
-#: (`processing.chain.a-hop-reads-the-hop-before`).
-CHAIN_HOPS = frozenset({"translate-transliterate-normalise"})
 #: The cards that work over the whole run, not page by page: they are not held back for a page.
 _WHOLE_RUN_CARDS = frozenset({"catalogue", "publish", "export", "embed"})
 
@@ -1804,15 +1799,12 @@ def _held_for_inputs(cards: list[dict[str, Any]], steps: list[dict[str, Any]], i
     a page that an earlier step this one takes from failed on, or is itself waiting on, is held back, named for the step
     that failed it. A take is met by any one of its givers (its kinds joined by "|", as `_blocked` reads it): a page is held
     for a take only when every step that gives it failed the page or holds it (#5684: Names reads Read's lines when Correct
-    failed). A card queued before cards declared their inputs takes from every card before it. A chain hop (`CHAIN_HOPS`) is held by
-    the step right before it that gives its input, never met by an earlier one."""
+    failed). A card queued before cards declared their inputs takes from every card before it."""
     card = cards[index]
     before = list(zip(cards[:index], steps[:index]))
     if "takes" in card:
-        takes = [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())]
-                 for take in card["takes"]]
-        if card.get("job") in CHAIN_HOPS:  # a hop reads the step right before it, not any step that gave the kind
-            takes = [givers[-1:] for givers in takes]
+        takes = chain.hop_givers(card, [[(c, s) for c, s in before if set(take.split("|")).intersection(c.get("gives") or ())]
+                                        for take in card["takes"]])
     else:
         takes = [[given] for given in before]
     waiting: dict[str, str] = {}

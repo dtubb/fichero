@@ -301,3 +301,19 @@ def pin_leaves_this_mac(model: Any) -> bool:
     from fichero_server.llm.places import THIS_MAC, place_of
 
     return place_of(LLMConfig(provider=str(model["cloud"]), model=str(model.get("model") or ""))) != THIS_MAC
+
+
+def planned(setup: dict[str, Any], db: Any, library: Path, *, plan_start: Any, stays_local: bool, only: set[str] | None) -> dict:
+    """Start's plan of the project's own recipe; over a mixed set (`recipes-run.scoped.*`, #8323) each scoped recipe plans its
+    own pages and the project's recipe the pages no scope covers."""
+    from fichero_server.recipes import scoped
+
+    answers = {k: (setup["answers"] or {}).get(k) for k in ("job_answers", "job_answers_by_folder")}
+    plan = plan_start(setup["recipe"], stays_local=stays_local, only=only, db=db, **answers)
+    held = scoped.read(library)
+    if held["recipes"]:
+        plan["runs"] = scoped.split_runs(
+            plan["runs"], scoped.page_facts(db, library), held["recipes"], held["pins"],
+            lambda recipe: plan_start(recipe, stays_local=stays_local, only=only, db=db, **answers)["runs"])
+        plan["workflows"] = [r for r in plan["runs"] if r["card"] == "workflow"]
+    return plan

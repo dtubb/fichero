@@ -713,3 +713,4 @@ def _wire_recipe_hooks() -> None:
 
 
 _wire_recipe_hooks()
+from fichero_server.api.routes.system import recipe_scoped  # noqa: E402,F401  (its routes join this router, #8323)

@@ -214,3 +214,9 @@ def page_facts(db: Any, library: Path) -> list[PageFacts]:
                              resolve_script(document=doc).language,
                              meta.get("hand") if isinstance(meta, dict) else None, tuple(folders)))
     return out
+
+
+def own_pages(card: dict[str, Any], documents: list[str]) -> list[str]:
+    """A scoped recipe's run covers its own pages alone (`card["page_ids"]`); any other run keeps the pages it has."""
+    pages = card.get("page_ids")
+    return documents if pages is None else [d for d in documents if d in set(pages)]

@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, action as registry_action, registry
@@ -15,7 +15,7 @@ from fichero_server.api.main import get_library_database, get_library_database_f
 from fichero_server.api.routes.document.format_import import ErrorDetail as _ErrorDetail
 from fichero_server.db import Database
 
-router = APIRouter(prefix="/recipes")
+from fichero_server.api.routes.system.recipe_cloud_cap import router  # one mount (#8323)
 
 
 def _library(db: Database) -> Path:

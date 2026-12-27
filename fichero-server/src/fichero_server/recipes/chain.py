@@ -10,6 +10,30 @@ from __future__ import annotations
 
 from typing import Any
 
+from fichero_server.recipes.answers import TRANSLATION_PREFIX
+
+
+def independent_levels(asked: list[str]) -> list[str]:
+    """The levels asked that read the page's own text (a translation does not: it reads the level before it)."""
+    return [t for t in asked if not t.startswith(TRANSLATION_PREFIX)]
+
+
+def predecessor_level(asked: list[str], target: str) -> str | None:
+    """The level whose current reading a run reads before its call: a translation follows the last level asked (None when
+    none was asked); a level reads the page's own text."""
+    levels = independent_levels(asked)
+    return levels[-1] if target.startswith(TRANSLATION_PREFIX) and levels else None
+
+
+#: The jobs whose input is one particular predecessor's output: the page waits for that step alone.
+CHAIN_HOPS = frozenset({"translate-transliterate-normalise"})
+
+
+def hop_givers(card: dict, takes: list[list]) -> list[list]:
+    """The steps a card is held for, per take: a chain hop is held by the step right before it that gives its input, never
+    met by an earlier one (`processing.chain.a-hop-reads-the-hop-before`); any other card by every giver."""
+    return [givers[-1:] for givers in takes] if card.get("job") in CHAIN_HOPS else takes
+
 
 def revision_of(artifact: Any) -> int:
     return int((artifact.data or {}).get("revision") or 0)
@@ -51,6 +75,13 @@ def record_language(db: Any, artifact_id: str, language: str) -> None:
 def into_language(artifact: Any, language: str | None) -> bool:
     """The artifact answers a step into `language` (any, when the step names none)."""
     return language is None or (artifact.data or {}).get("target_language") == language
+
+
+def edited(db: Any, artifact: Any, new_content: str) -> str:
+    """The text to save: a changed text is a correction (`corrected`); an unchanged one is not."""
+    if new_content != artifact.content:
+        corrected(db, artifact, new_content)
+    return new_content
 
 
 def corrected(db: Any, artifact: Any, new_content: str) -> list[str]:
