@@ -3944,3 +3944,36 @@ def test_a_stop_cancels_a_check_queued_in_the_pool_and_waits_only_for_the_runnin
     loop_stop.wait(lambda: (), chains)
     assert queued.cancelled() and started == [] and running.done(), "the queued check never ran; the running one was waited for"
 
+
+
+def test_a_land_written_step_with_nothing_over_origin_completes_as_done_empty_not_blocked(state):
+    """#8649: a land-written lane whose branch holds 0 commits over origin by patch lands nothing: a landed-nothing row, no block, the cursor moves on."""
+    queue.add("m1", "/w/m1", "land-written", str(state / "b1.1"), [7])
+    fake = Fake(moved=False)
+    fake.procs.nothing_to_land = lambda lane_: True
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    s = queue.load()[0]["steps"][0]
+    assert s["state"] == "landed" and s["outcome"] == "done-empty" and queue.load()[0]["cursor"] == 1
+    rows = journal.read()
+    assert [r for r in rows if r.get("state") == "landed-nothing"] and not [r for r in rows if r.get("state") in ("done-range", "auto-send-back")]
+    assert fake.landed_calls == [], "nothing was landed"
+
+
+def test_nothing_to_land_counts_commits_over_origin_by_patch_against_real_git(tmp_path):
+    """#8649: the predicate: 0 over origin (or only a patch origin has) is True, a new commit is False, git unable to say is False."""
+    import subprocess
+    from fichero_builder import done_range
+    def git(cwd, *a):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(cwd), *a], check=True, capture_output=True)
+    origin, wt = tmp_path / "origin", tmp_path / "wt"
+    origin.mkdir()
+    git(origin, "init", "-q", "-b", "main")
+    (origin / "a").write_text("1\n")
+    git(origin, "add", "a"), git(origin, "commit", "-qm", "a")
+    subprocess.run(["git", "clone", "-q", str(origin), str(wt)], check=True, capture_output=True)
+    assert done_range.nothing_to_land(str(wt), "main")
+    (wt / "b").write_text("x\n")
+    git(wt, "add", "b"), git(wt, "commit", "-qm", "b")
+    assert not done_range.nothing_to_land(str(wt), "main")
+    assert not done_range.nothing_to_land(str(tmp_path / "nowhere"), "main")

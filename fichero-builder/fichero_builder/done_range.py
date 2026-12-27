@@ -32,3 +32,9 @@ def tell_back(block, lane_id: str, s: dict, state: str, branch: str):
         journal.append("queue", lane=lane_id, step=s["step"], state="done-range", detail=state)
         return block(s, f"DONE not accepted: {WORDS[state].format(b=branch)}", auto_send_back=True)
     return block(s, "the worker said DONE with no commit on this step")
+
+
+def nothing_to_land(worktree: str, branch: str) -> bool:
+    """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
+    r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)
+    return r.returncode == 0 and int(r.stdout.strip() or 0) == 0
