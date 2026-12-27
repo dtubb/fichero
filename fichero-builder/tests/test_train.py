@@ -2232,6 +2232,14 @@ def test_an_area_tables_max_steps_caps_the_size_of_that_area_only_and_refuses_a_
     with pytest.raises(ValueError, match="max_steps"):
         train.load({"train": {"app": {"max_steps": 0}}})
 
+def test_the_live_harness_caps_app_trains_at_four_steps_and_leaves_other_areas_alone():
+    """local.train.size-follows-the-last-result (#8600 app-train-size): `[train.app] max_steps = 4` in harness.toml; docs and other keep [train].max_steps."""
+    import tomllib
+    from pathlib import Path
+    cfg = train.load(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text()))
+    assert train.next_size(8, "green", cfg, "app") == 4 and train.next_size(8, "green", cfg, "other") == cfg.max_steps == 8
+    assert train.next_size(2, "green", cfg, "docs") == 4
+
 def _files_repo(tmp_path):
     import subprocess as sp
     r = tmp_path / "files-r"
