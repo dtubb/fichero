@@ -306,7 +306,7 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         files = sorted(set(as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.split()))
         applying = (re.search(r"Could not apply ([0-9a-f]{7,40}\.\.\. .*)", (r.stderr or "") + (r.stdout or "")) or [None, ""])[1].strip()
         as_worker(a, f"{g} -C {wt} rebase --abort")
-        why = f"rebase onto origin/{branch} could not finish (conflict left to a person): {(r.stderr or r.stdout).strip()[-300:]}"
+        why = f"rebase onto origin/{branch} failed with no conflicting file (a git failure, not a conflict; #7761): {(r.stderr or r.stdout).strip()[-300:]}"
         if files:  # run.rebase-conflict-fix-round: the lane's worker resolves it, keeping both sides
             return f"rebase onto origin/{branch} stopped on a conflict in {', '.join(files)}" + REBASE_CONFLICT + conflict_text(a, branch, files, applying)
         return why

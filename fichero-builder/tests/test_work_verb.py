@@ -381,6 +381,23 @@ def test_a_rebase_conflict_is_aborted_and_said_never_resolved(scratch):
     assert _g(scratch.wt, "log", "--format=%s", "-1") == "mine"
 
 
+def test_a_permission_failure_in_the_rebase_is_said_as_it_is_not_as_a_conflict(scratch, monkeypatch):
+    """#7761 (2026-12-14): `insufficient permission for adding an object to repository database` was reported as a conflict left to a person."""
+    real = work.as_worker
+    denied = "error: insufficient permission for adding an object to repository database /x/clone/.git/objects"
+
+    def deny(a, cmd, *args, **kw):
+        if " rebase " in cmd and "--abort" not in cmd:
+            return subprocess.CompletedProcess(cmd, 128, "", denied)
+        return real(a, cmd, *args, **kw)
+
+    monkeypatch.setattr(work, "as_worker", deny)
+    _commit(scratch.wt, "mine")
+    _commit(scratch.engine, "theirs")
+    why = work.do_rebase(scratch.a, "integration")
+    assert "insufficient permission" in why and "not a conflict" in why and "left to a person" not in why
+
+
 def test_a_github_blip_in_the_rebase_is_retried_once_not_called_a_conflict(scratch, monkeypatch):
     """Alerts 431-438 (2026-11-08): `unable to access github.com` mid-rebase was reported as a conflict left to a person."""
     monkeypatch.setattr(work, "NETWORK_RETRY_S", 0)
