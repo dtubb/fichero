@@ -2,8 +2,8 @@
 
 The single canonical agent/operational doc for Fichero. Every coding agent —
 Codex, Claude Code, Claude-in-Xcode — reads this file (`CLAUDE.md` is a thin
-pointer here). Product north-star: `CONSTITUTION.md`. Session-start / manager
-skills under `agents/skills/` tell each lane its job.
+pointer here). Product north-star: `CONSTITUTION.md`. Worker prompts are under
+`fichero-builder/agents/` (see Reusable prompts).
 
 Two roles, one layer (spec: `docs/contributor_manual/specs/harness/dev-orchestration-harness.md`):
 the **manager** (the interactive session — coordinates, reviews, owns the verify
@@ -292,8 +292,7 @@ Write ponytail code: shortest working diff, stdlib/native/existing-dep before ne
 code, no speculative abstractions, delete over add, one runnable test per
 non-trivial change, `ponytail:` comments for deliberate simplifications.
 
-**Reusable prompts:** `agents/prompts/worker-loop.md` (the standing worker
-contract) and `agents/prompts/manager-loop.md` (the manager cadence).
+**Reusable prompts:** retired. The root `agents/` folder (prompts, skills, README) is deleted; the worker prompts are now `fichero-builder/agents/` (common, roles, stacks, projects, adapters), and the old files stay in git history before the commit that deleted them.
 
 ---
 
@@ -681,7 +680,6 @@ out of `nav` is still public at its URL, just unlinked (`/ROADMAP/`, `/CLAUDE/` 
 
 - **`docs/`** — durable documentation you are content to publish; anything added here is public, except what `mkdocs.yml` `exclude_docs` names (`docs/contributor_manual/` and `docs/contributors.md`: kept for the agents, never built).
 - **`agent-work/`** — AGENT scratch, never part of `docs/` or the build: session notes, handoffs, QA logs, reviews, audits, design explorations, proposals.
-- **`agents/`** — the harness: skills and prompts. Operational, not documentation; the plan is the GitHub Project.
 - **delete** — pure crud or superseded material: `git rm` it.
 
 `scripts/check_docs_publication.py` enforces this: every built page must be reachable
@@ -762,7 +760,6 @@ Key Paths below. Pure crud or superseded material is `git rm`-ed, not parked at 
 | `USER.md` | About the design lead — who they are, constraints |
 | `STATE.md` | Local working notes (gitignored, not in the repo) — current branch, focus, next session |
 | `MEMORY.md` | Local working notes (gitignored, not in the repo) — persistent lessons and decisions |
-| `agents/skills/` | Session-start / manager / worker skills + shared principles |
 | `fichero/fichero/` | Swift/SwiftUI frontend (Xcode project: `fichero/fichero.xcodeproj`) |
 | `fichero/fichero-api-client/` | Generated Swift OpenAPI client package |
 | `fichero-server/src/fichero_server/` | Python FastAPI backend (the server; was `fichero-engine/src/fichero/`, #4227) |
@@ -772,7 +769,6 @@ Key Paths below. Pure crud or superseded material is `git rm`-ed, not parked at 
 | `fichero-cli/tests/`, `fichero-mcp/tests/` | Each product's own unit tests. Run directly (`pytest fichero-cli/tests`) — their conftest supplies the sibling `src/` paths. **Not yet in `verify_all`/`verify_python`, which name `fichero-server/tests/` explicitly** |
 | `test-fixtures/` | Shared specimen files, resolved only via `tests/fixture_paths.py` / `TestFixtures.swift` |
 | `docs/` | Published documentation — `docs/user_manual/` and `docs/contributor_manual/` (see Docs Placement above) |
-| `agents/` | Harness: skills, prompts (the plan is the GitHub Project) |
 | `scripts/` | Repo-wide gates and tooling (`check_*.py`, `verify_*.sh`) |
 
 ---
