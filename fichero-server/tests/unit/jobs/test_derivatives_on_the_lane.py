@@ -90,11 +90,16 @@ def test_thumbnails_run_two_at_a_time_never_three(db, test_package, monkeypatch)
     """WHY: more concurrent texture decodes than two destabilised the window server (#1400);
     the images lane is two wide, and stays two wide however much is queued."""
     live, peak, lock = [0], [0], threading.Lock()
+    two_are_live = threading.Event()
 
     def thumbnail(doc_id, library):
         with lock:
             live[0] += 1
             peak[0] = max(peak[0], live[0])
+            if live[0] >= 2:
+                two_are_live.set()
+        # Hold until a second one is running (or the wait ends), so a slow lane start cannot serialise the pair.
+        two_are_live.wait(5)
         time.sleep(0.05)
         with lock:
             live[0] -= 1
