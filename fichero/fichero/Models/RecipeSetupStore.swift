@@ -2,6 +2,7 @@
 // checkboxes live in `+PlanEdits`, taking a step out in `+Stages`, the purpose checkboxes and what runs by itself in
 // `+Purposes`, #6295's own state in `+CloudCaps`: this file stays under SwiftLint's 1000 lines.
 import FicheroAPIClient
+import FicheroCore
 import Foundation
 import Observation
 import OpenAPIRuntime
@@ -481,15 +482,7 @@ extension RecipeSetupStore {
     // MARK: Languages and scripts (#5479)
 
     /// One answer from setup's language or script search, as the field shows it.
-    struct CodeChoice: Hashable {
-        let code: String
-        let name: String
-        /// Where it came from, shown under the name: a dialect's language, a Glottolog code.
-        let detail: String?
-        /// For a language, the script it is usually written in (ISO 15924) and that script's name (#5626).
-        var usualScript: String?
-        var usualScriptName: String?
-    }
+    typealias CodeChoice = FicheroCore.CodeChoice
 
     /// Search every language the engine knows: ISO 639-3 joined with Glottolog
     /// (`source.onboard.widget-and-search`). A languoid with no BCP 47 tag is added as a private-use
