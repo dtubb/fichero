@@ -67,3 +67,27 @@ def test_rebuild_drops_rows_the_journal_does_not_have(tmp_path):
     s.close()
     rebuilt = store.rebuild(db, journal)
     assert [r.line for r in rebuilt.rows()] == [1]
+
+
+def test_a_rotated_journal_refuses_even_when_the_new_file_has_grown_past_the_old_offset(tmp_path):
+    journal, db = tmp_path / "journal.jsonl", tmp_path / "s.sqlite"
+    journal.write_bytes(_line("alert", id="a1"))
+    store.Store(db).sync(journal)
+    journal.rename(tmp_path / "journal-2026-12-27.jsonl")  # rotated: a new file, new first bytes, larger than the old offset
+    journal.write_bytes(b"".join(_line("since", issue=i, key=f"longer-key-{i}") for i in range(20)))
+    with pytest.raises(store.StoreError, match="rotated"):
+        store.open_store(db, journal)
+
+
+def test_rebuild_replays_rotated_files_oldest_first_then_the_live_journal(tmp_path):
+    import gzip
+    (tmp_path / "journal-2026-12-25.jsonl.gz").write_bytes(gzip.compress(_line("alert", id="a1")))
+    (tmp_path / "journal-2026-12-26.jsonl").write_bytes(_line("alert", id="a2"))
+    journal = tmp_path / "journal.jsonl"
+    journal.write_bytes(_line("alert", id="a3"))
+    s = store.rebuild(tmp_path / "s.sqlite", journal)
+    assert [(r.line, r.body["id"]) for r in s.rows()] == [(1, "a1"), (2, "a2"), (3, "a3")]
+    with journal.open("ab") as f:  # and the rebuilt store goes on from the live file
+        f.write(_line("alert", id="a4"))
+    assert s.sync(journal) == 1
+    assert s.rows()[-1].line == 4

@@ -139,3 +139,11 @@ def test_a_write_to_an_unreachable_store_is_an_error_never_a_silent_drop():
     with pytest.raises(work_store.StoreError):
         s.close(7, "landed")
     assert alerts == []  # writes are the caller's to surface; only reads fall back to the copy
+
+
+def test_milestone_of_falls_back_to_its_last_copy_too():
+    inner = FlakyStore()
+    s = work_store.LastCopyStore(inner, alert=lambda m: None)
+    assert s.milestone_of(7) == "Builder"
+    inner.down = True
+    assert s.milestone_of(7) == "Builder"

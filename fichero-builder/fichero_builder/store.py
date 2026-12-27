@@ -15,6 +15,11 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from fichero_builder import throughput
+
+
+BATCH = 5000  # rows per transaction
+
 
 class StoreError(RuntimeError):
     pass
@@ -33,6 +38,8 @@ CREATE TABLE IF NOT EXISTS events (line INTEGER PRIMARY KEY, ts TEXT NOT NULL, e
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT OR IGNORE INTO meta VALUES ('offset', '0');
 INSERT OR IGNORE INTO meta VALUES ('lines', '0');
+INSERT OR IGNORE INTO meta VALUES ('ino', '0');
+INSERT OR IGNORE INTO meta VALUES ('head', '');
 """
 
 
@@ -46,37 +53,52 @@ class Store:
     def close(self) -> None:
         self.db.close()
 
+    def _text(self, key: str) -> str:
+        return self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()[0]
+
     def _meta(self, key: str) -> int:
-        return int(self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()[0])
+        return int(self._text(key))
+
+    def _apply(self, rows: list[tuple], lines: int, **meta: int | str) -> None:
+        with self.db:  # one transaction: the rows and how far they reach land together or not at all
+            self.db.executemany("INSERT INTO events VALUES (?, ?, ?, ?)", rows)
+            self.db.executemany("INSERT OR REPLACE INTO meta VALUES (?, ?)", [("lines", str(lines)), *((k, str(v)) for k, v in meta.items())])
+
+    @staticmethod
+    def _row(raw: bytes, n: int) -> tuple | None:
+        if not raw.strip():
+            return None
+        body = json.loads(raw)  # a complete line that does not parse is a corrupt journal: fail loudly
+        return (n, str(body.get("ts", "")), str(body.get("event", "")), json.dumps(body, sort_keys=True))
 
     def sync(self, journal: Path) -> int:
-        """Copy the journal's complete lines past what is applied, in one transaction. Returns how many lines were copied.
-        ponytail: reads from the applied byte offset to the end, so a sync costs the new bytes only."""
+        """Copy the current journal's complete lines past what is applied, in one transaction; returns how many were copied.
+        The journal's identity (inode and first bytes, as `journal.read_cached` checks) must be the one the store has applied:
+        a rotated or rewritten journal refuses, because reading it from the old offset would copy unrelated lines."""
         journal = Path(journal)
         if not journal.exists():
             return 0
-        offset, lines = self._meta("offset"), self._meta("lines")
-        size = journal.stat().st_size
-        if size < offset:
-            raise StoreError(f"{journal} is {size} bytes, shorter than the {offset} the store has applied: rebuild the store")
+        offset, lines, ino, head = self._meta("offset"), self._meta("lines"), self._meta("ino"), bytes.fromhex(self._text("head"))
+        st = journal.stat()
         with journal.open("rb") as f:
+            now = f.read(256)
+            if offset and (st.st_ino != ino or st.st_size < offset or not now.startswith(head[: len(now)]) or len(now) < len(head)):
+                raise StoreError(f"{journal} was rotated or rewritten since the store read it: rebuild the store")
             f.seek(offset)
-            chunk = f.read()
-        end = chunk.rfind(b"\n") + 1  # a line without its newline is still being written: left for the next sync
-        if end == 0:
-            return 0
-        rows = []
-        for raw in chunk[:end].split(b"\n")[:-1]:
-            lines += 1
-            if not raw.strip():
-                continue
-            body = json.loads(raw)  # a complete line that does not parse is a corrupt journal: fail loudly
-            rows.append((lines, str(body.get("ts", "")), str(body.get("event", "")), json.dumps(body, sort_keys=True)))
-        with self.db:  # one transaction: the rows and how far they reach land together or not at all
-            self.db.executemany("INSERT INTO events VALUES (?, ?, ?, ?)", rows)
-            self.db.execute("UPDATE meta SET value = ? WHERE key = 'offset'", (str(offset + end),))
-            self.db.execute("UPDATE meta SET value = ? WHERE key = 'lines'", (str(lines),))
-        return len(rows)
+            rows, end, copied = [], offset, 0
+            for raw in f:  # streamed: a 500 MB journal is never held whole
+                if not raw.endswith(b"\n"):
+                    break  # a line without its newline is still being written: left for the next sync
+                lines += 1
+                end += len(raw)
+                if (r := self._row(raw, lines)):
+                    rows.append(r)
+                if len(rows) >= BATCH:  # a first sync of a huge journal commits as it goes, not at the end
+                    self._apply(rows, lines, offset=end, ino=st.st_ino, head=now.hex())
+                    copied, rows = copied + len(rows), []
+        if rows or end > offset:
+            self._apply(rows, lines, offset=end, ino=st.st_ino, head=now.hex())
+        return copied + len(rows)
 
     def rows(self) -> list[Event]:
         return [Event(line, ts, event, json.loads(body)) for line, ts, event, body in
@@ -91,12 +113,20 @@ def open_store(db: Path, journal: Path) -> Store:
 
 
 def rebuild(db: Path, journal: Path) -> Store:
-    """Drop the database and copy the whole journal into a new one. The one command that makes the store equal the journal."""
+    """Drop the database and replay every journal file (rotated ones, oldest first, then `journal`) into a new one: the one
+    command that makes the store equal the journal."""
     db = Path(db)
     for p in (db, Path(f"{db}-wal"), Path(f"{db}-shm"), Path(f"{db}-journal")):
         p.unlink(missing_ok=True)
-    s = Store(db)
-    s.sync(journal)
+    s, lines, rows = Store(db), 0, []
+    for p in throughput.files(Path(journal).parent)[:-1]:  # rotated files, oldest first
+        with throughput._open(p) as f:
+            for raw in f:
+                lines += 1
+                if (r := s._row(raw, lines)):
+                    rows.append(r)
+    s._apply(rows, lines)
+    s.sync(journal)  # the live journal: from offset 0, tracking its identity
     return s
 
 
