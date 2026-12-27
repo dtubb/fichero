@@ -1092,6 +1092,14 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   `claude -p`; `omlx` and `openrouter` go over OpenAI-compatible HTTP, endpoint and key from `[models].pi_agent_dir`/models.json.
   Each `answer` journal row records the provider and model. Test:
   `fichero-builder/tests/test_auto_answer.py::test_answer_session_routes_manager_role_by_provider_and_records_model`.
+- `local.models.writer-ladder` [PARTIAL] (#8216) — with `[loop].writer_ladder = ["haiku", "sonnet"]`, a step's first session on a Sonnet
+  lane writes with `ladder[0]` (`models.sized_start`); after a red check, a send-back, a restart or two empty rounds that step's next
+  session runs on Sonnet and stays there (`models.step_model`, never back down). A brief with a `Model:` line, or a step on its own role, keeps
+  its model. The `landed` row of the `queue` journal carries `model` (the step's `ran_on`), so `models.report` counts first-time-green and
+  tokens per landing per model. Built (#8216): test
+  `fichero-builder/tests/test_model_ladder.py::test_writer_ladder_first_session_uses_haiku_a_named_model_wins`,
+  `::test_writer_ladder_next_session_after_a_send_back_or_restart_uses_sonnet_and_stays`,
+  `::test_the_landed_journal_row_carries_the_model_that_wrote_the_step`.
 - `local.models.small-start-role-and-pi-prompt` [GAP] (#8417, #8216) — `models.sized_start` and `queue.real_procs.start` resolve
   `[models].small_builder` (when declared; openrouter/omlx via Pi with the `profiles.assemble` system prompt and the worktree's git
   author) for `SMALL_KINDS`, and move the step to `[models].builder` on its first red check or two empty rounds. Undeclared, a

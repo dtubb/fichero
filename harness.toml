@@ -585,6 +585,7 @@ hour = 9
 lane = "deps"
 
 [loop]
+writer_ladder = ["haiku", "sonnet"]  # OWNER 2026-12-26 (#8216): a step's first session writes with Haiku; after a send-back or restart it moves to Sonnet for that step. A brief with a `Model:` line keeps it
 follow_before_refuse = true  # 2026-12-15 00:30 manager: builder-throughput P0 switch 1 (#7762)
 drain_grace_s = 120  # 2026-12-15 03:23 manager: P0 switch 2 (#7762)
 close_idle_sessions = true  # manager 2026-12-07 10:12: iMac load 108, swap 3.8 of 5 GB, 40 claude sessions (6.2 GB) with 21 idle; every check runner went unreachable at 10:10
