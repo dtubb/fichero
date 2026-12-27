@@ -298,3 +298,46 @@ class TestStemming:
         assert "runn" in result
         assert "cat" in result
 
+
+
+class TestABilingualPageIsOneSetOfRows:
+    """#1798 / spec step 4.6: a page that holds a text and its translation gives one set of entities and
+    claims, each tagged with the language its Spanish block was written in (ruling q.47: kept and tagged)."""
+
+    def test_each_entity_once_and_tagged_with_its_language(self, db, test_package, monkeypatch):
+        from fichero_server.importers.nlp_draft import run_nlp_draft
+        from fichero_server.knowledge import spacy_ner
+        from fichero_server.knowledge.spacy_ner import EntitySpan
+        from fichero_server.models import Document, DocType, FileType, Status
+        from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
+
+        monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda lang: True)
+        spanish = "Juan Perez firmó la escritura en Madrid."
+        english = "Juan Perez signed the deed in Madrid."
+        text = f"{spanish}\n\n{english}"
+
+        def _ner(text, language=None):
+            # One span per mention, as the NER pass finds them in each block: the same two names twice.
+            spans = []
+            for name, kind in (("Juan Perez", "person"), ("Madrid", "location")):
+                start = 0
+                while (pos := text.find(name, start)) != -1:
+                    spans.append(EntitySpan(text=name, fichero_type=kind, start=pos,
+                                            end=pos + len(name), label=kind.upper()))
+                    start = pos + len(name)
+            return spans
+
+        doc = Document(name="bilingual.md", doc_type=DocType.file, file_type=FileType.text,
+                       status=Status.pending, page_content=text)
+        db.save(doc)
+
+        result = run_nlp_draft(db, doc, ner_fn=_ner, svo_fn=lambda text, language=None: [],
+                               filter_fn=lambda proposals, text: (proposals, []))
+
+        assert result.error is None
+        for name in ("Juan Perez", "Madrid"):
+            entities = db.query(KnowledgeEntity, canonical_name=name)
+            assert len(entities) == 1, f"{name!r} written {len(entities)} times, not once"
+            claims = db.query(KnowledgeClaim, entity_id=entities[0].id)
+            assert len(claims) == 1, f"{name!r} has {len(claims)} claims for one page, not one"
+            assert claims[0].source_languages == ["es"]
