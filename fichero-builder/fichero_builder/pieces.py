@@ -36,7 +36,7 @@ def fresh_head(s: dict) -> None:
     """Step `s` takes a new head: what its train, retry and settling said of the old one goes, and its rounds start again (#6506: a
     fresh done is green-first again; #8553 review #8: a train-cleared piece re-taken by `stack` kept `train_cleared`, and its unchecked
     rewrite landed on the next tick). `queue.done` and `stack` both call it."""
-    for k in ("settling", "retry_of", "train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until"):
+    for k in ("settling", "retry_of", "train_cleared", "train_id", "train_back", "train_since", "owed_not_run", "owed_wait_until", "rest"):  # rest: the old head's cut leftovers; a fresh cut records its own
         s.pop(k, None)
     s.update(rounds=0, restarts=0)
 
