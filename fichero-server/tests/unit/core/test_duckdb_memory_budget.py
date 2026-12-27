@@ -305,3 +305,28 @@ def test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped
     assert _near(_limit(again), 16 * GIB * ds.BUDGET_FRACTION)
     kept.close()
     again.close()
+
+
+def test_the_budget_line_names_what_it_leaves_out(tmp_path, monkeypatch, caplog):
+    """data.memory.budget-names-what-it-leaves-out (#8094): the budget covers DuckDB only; the log says so."""
+    monkeypatch.setattr(ds, "physical_memory_bytes", lambda: 16 * GIB)
+    with caplog.at_level("WARNING"):
+        conn = _open(tmp_path, "a")
+    line = next(r.getMessage() for r in caplog.records if r.getMessage().startswith("DuckDB memory:"))
+    assert "LanceDB" in line and "models" in line and "not in this budget" in line
+    conn.close()
+
+
+def test_open_libraries_beyond_the_floors_are_warned(tmp_path, monkeypatch, caplog):
+    """data.memory.budget-names-what-it-leaves-out (#8094): 1 GiB budget at the 256 MiB floor fits four libraries;
+    a fifth is over the budget, and the warning says so instead of passing silently."""
+    monkeypatch.setattr(ds, "physical_memory_bytes", lambda: 8 * GIB)
+    conns = []
+    with caplog.at_level("WARNING"):
+        for i in range(4):
+            conns.append(_open(tmp_path, f"db{i}"))
+        assert "over the" not in caplog.text
+        conns.append(_open(tmp_path, "db4"))
+    assert "over the" in caplog.text
+    for c in conns:
+        c.close()
