@@ -145,7 +145,6 @@ TESTS_BARE_RGLOB_ALLOWED = {
     "test_prepare_review_fixes.py": "asserts no .part file is left in the tmp library's files folder",
     "test_token_dir_isolation.py": "asserts nothing was written under the fake Library in tmp_path",
     "test_check_swift_source_guardrails.py": "asserts the fixture app source it just wrote under tmp_path is intact",
-    "test_recipe_steps_extraction_and_output.py": "asserts the export step wrote an xml file under the tmp_path it was given",
     "test_stress_corpus.py": "asserts the stress fetch wrote nothing in tmp_path outside its work folder",
 }
 

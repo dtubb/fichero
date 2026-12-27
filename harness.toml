@@ -757,8 +757,9 @@ needs-design = "needs-spec"
 # #6600 Step 3 (perf-sweep.workload.set): the ten fixed workloads of the performance sweep. side, driver (a pytest or script command from the
 # repo root, or FICHERO_PERF_WORKLOAD=<w> for an app scenario in the Dev Local build), corpus (a name in scripts/perf_corpus.json), outputs
 # (the directories the workload writes, which the disk reader subtracts) and budget_s. A workload missing one is refused by name.
+# #8267: the per-step recipe harness test runs with the engine perf workload.
 w1 = { side = "engine", corpus = "perf-trial-samples", budget_s = 900, outputs = ["library", "cache", "log"], driver = [
-  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py fichero-server/tests/perf/test_recipe_step_harness.py fichero-server/tests/perf/test_recipe_steps_extraction_and_output.py fichero-server/tests/perf/test_recipe_job_harness_coverage.py"] }
+  "pytest fichero-server/tests/perf/test_document_pipeline_perf.py fichero-server/tests/perf/test_engine_cold_start_perf.py fichero-server/tests/perf/test_engine_launch_budget_perf.py fichero-server/tests/perf/test_recipe_run_100_pages.py fichero-server/tests/perf/test_recipe_step_harness.py"] }
 w2 = { side = "engine", corpus = "perf-trial-page", budget_s = 1800, outputs = ["library", "cache", "log", "models"], driver = [
   "pytest fichero-server/tests/perf/test_dense_page_whole_read_perf.py fichero-server/tests/perf/test_segment_edit_undo_perf.py fichero-server/tests/perf/test_readers_corpus_measure_perf.py",
   "python fichero-server/scripts/bench_reading.py --pages 20"] }

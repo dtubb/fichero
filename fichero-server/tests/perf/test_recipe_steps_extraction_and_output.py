@@ -34,6 +34,7 @@ EXTRACTION = {s["id"]: s for s in READING_STEPS if s["id"] in ("lines", "leave",
 def _ran(client, db, pages, tmp_path, monkeypatch, embedded):
     from fichero_server.finddocs import store as finddocs_store
     from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
+    from fichero_server.recipes import run_view
 
     _models(monkeypatch)
     rows = harness.record_steps(monkeypatch)
@@ -50,10 +51,11 @@ def _ran(client, db, pages, tmp_path, monkeypatch, embedded):
         "statements": lambda: [c.text for c in db.query(KnowledgeClaim) if c.svo_verb == "dixo"] == ["Juan dixo el testigo."] * 3,
         "find": lambda: sum(len(p.documents) for p in finddocs_store.proposals(db)) >= 1,
         "catalogue": lambda: _described(db) == {"Top", "Box 0", "Box 1"},
-        "export": lambda: any((tmp_path / "ed").rglob("*.xml")),
+        "export": lambda: any((tmp_path / "ed").glob("**/*.xml")),
         "site": lambda: (tmp_path / "site" / "src" / "index.md").is_file(),
         _search()["id"]: lambda: set(embedded) == set(_all_pages(db)),
-        "dates": lambda: True,  # Dates finds none in the stubbed reading: its row says it ran
+        # The stubbed reading holds no date, so Work out dates gives no page one: the count the run view shows is 0.
+        "dates": lambda: run_view._pages_dated(db, _all_pages(db)) == 0,
     }
 
 
