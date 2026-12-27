@@ -1,5 +1,4 @@
 import FicheroAPIClient
-import FicheroCore
 import SwiftUI
 
 /// Info tab — two-step progressive disclosure: attribute name + summary, select to reveal detail / edit.
@@ -261,7 +260,7 @@ extension DocumentInspectorInfoTab {
                     language: document.language,
                     languageMeta: document.languageMeta,
                     actionsService: currentLibrary?.actionsService,
-                    search: currentLibrary.map { CodeSearch(client: $0.segmentService.client) }
+                    client: currentLibrary?.segmentService.client
                 )
             }
             if visibleAttributes.contains(.language) {
