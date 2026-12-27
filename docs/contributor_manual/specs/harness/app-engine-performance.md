@@ -1,6 +1,6 @@
 # App and engine speed: budgets, scenarios and where to profile — Design Spec (#6600)
 
-> Milestone: Performance - Engine (engine and boundary behaviours); the app behaviours' issues go in
+> Milestone: Builder (the engine and boundary behaviours; the app behaviours' issues go in
 > `Performance - SwiftUI` and `Sidebar & Launch Performance`, as each line says.
 > Manual: TBD — contributor-facing. What a user is told is one sentence per surface ("a folder of 50,000 pages opens as
 > fast as a folder of 50"), and it waits for the budgets below to be met.
@@ -275,91 +275,6 @@ One table, so a budget always names its scenario. The engine scenarios extend th
 | Inspector | W17 | 150 ms after the last key | not measured | signpost `inspector load` | `RequestsPerActionTests` |
 | Search typing | W18 | a key re-runs only the field; 300 ms from Return | not measured | signpost `search keystroke → results` | `SearchTypingTests` |
 | Window resize | W19 | 33 ms a frame | 88–371 ms (#6548) | Time Profiler + Hangs | #6548's test |
-
-## Build order
-
-### Stage 1 — Engine: measure at scale, then fix what grows with the library
-
-#### Step 1.1 — The scale workloads and a duration line on every route
-- Behaviours: `speed.engine.scale-workloads`, `speed.engine.every-route-logs-its-duration`
-- Tests: fichero-server/tests/perf/test_scale_listing_perf (new), fichero-server/tests/perf/test_scale_search_perf (new), fichero-server/tests/perf/test_scale_segments_perf (new), fichero-server/tests/perf/test_scale_event_writes_perf (new), fichero-server/tests/unit/api/test_request_duration_line (new)
-- Size: M
-
-#### Step 1.2 — Search without vectors
-- Behaviours: `speed.engine.search-without-vectors-is-indexed`, `speed.engine.search-checks-hits-in-one-query`
-- Tests: fichero-server/tests/perf/test_scale_search_perf (new)
-- Depends on: 1.1
-- Size: M
-
-#### Step 1.3 — The paged, lean listing
-- Behaviours: `speed.engine.listing-is-paged`, `speed.engine.listing-row-is-lean`, `speed.engine.reads-do-not-grow-memory`
-- Tests: fichero-server/tests/perf/test_scale_listing_perf (new)
-- Depends on: 1.1
-- Size: M
-
-#### Step 1.4 — Folder figures and columns from SQL
-- Behaviours: `speed.engine.folder-figures-come-from-sql`, `speed.engine.columns-read-only-what-was-asked`
-- Tests: fichero-server/tests/perf/test_scale_listing_perf (new)
-- Depends on: 1.1
-- Size: S
-
-#### Step 1.5 — Shapes of a page, and the thumbnail figure held
-- Behaviours: `speed.engine.segments-list-asks-once`, `speed.engine.thumbnail-hit-is-a-file-read`
-- Tests: fichero-server/tests/perf/test_scale_segments_perf (new), fichero-server/tests/perf/test_thumbnail_perf (new)
-- Depends on: 1.1
-- Size: S
-
-#### Step 1.6 — Writes do not wait on housekeeping
-- Behaviours: `speed.engine.writes-do-not-wait-on-housekeeping`
-- Tests: fichero-server/tests/perf/test_scale_event_writes_perf (new)
-- Depends on: 1.1
-- Size: S
-
-### Stage 2 — The boundary: count the calls, then ask for less
-
-#### Step 2.1 — Requests per action, held by a test
-- Behaviours: `speed.boundary.calls-per-action-are-held`
-- Tests: fichero/Tests/Unit/general/Perf/RequestsPerActionTests (new)
-- Size: S
-
-#### Step 2.2 — The app lists in pages
-- Behaviours: `speed.boundary.listing-asks-for-a-page`, `speed.app.items-list-at-5k-and-50k`
-- Tests: fichero/Tests/Unit/general/Perf/RequestsPerActionTests (new), fichero/Tests/Unit/general/Models/PendingStatusRefreshTests (new), fichero/Tests/Unit/general/Views/Library/ListAtScaleTests (new)
-- Depends on: 1.3, 2.1
-- Size: M
-
-### Stage 3 — App: a timer on every surface, then each surface to its budget
-
-#### Step 3.1 — Timers on every surface, and the launch budget
-- Behaviours: `speed.app.every-surface-has-a-timer`, `speed.app.launch-meets-its-budget`
-- Tests: fichero/Tests/Unit/general/Perf/InteractionPhaseCoverageTests (new), fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift, fichero/Tests/Unit/general/Models/LaunchLoadOrderTests.swift
-- Size: M
-
-#### Step 3.2 — Sidebar and Activity: only what changed re-runs
-- Behaviours: `speed.app.sidebar-with-500-folders`, `speed.app.activity-updates-only-what-changed`, `speed.app.window-resizes-smoothly`
-- Tests: fichero/Tests/Unit/general/Views/Sidebar/SidebarRowBodyCountTests (new), fichero/Tests/Unit/general/Models/ActivityUpdateChurnTests (new)
-- Depends on: 3.1
-- Size: M
-
-#### Step 3.3 — Inspector and search follow the person
-- Behaviours: `speed.app.inspector-follows-the-selection`, `speed.app.search-keeps-up-with-typing`
-- Tests: fichero/Tests/Unit/general/Perf/RequestsPerActionTests (new), fichero/Tests/Unit/general/Models/SearchTypingTests (new)
-- Depends on: 2.1, 3.1, 1.2
-- Size: S
-
-#### Step 3.4 — Reader and segment editor at size
-- Behaviours: `speed.app.reader-with-a-long-text`, `speed.app.segment-editor-with-5000-shapes`
-- Tests: fichero/Tests/Unit/general/Views/Reader/ReaderLongTextTests (new), fichero/Tests/Unit/general/Views/Segments/SegmentEditorScaleTests (new)
-- Depends on: 3.1, 1.5
-- Size: M
-
-### Stage 4 — The rung
-
-#### Step 4.1 — Profile every batch
-- Behaviours: `speed.rung.every-batch-is-profiled`
-- Tests: fichero-builder/tests/test_perf_rung.py
-- Depends on: 1.1, 3.1
-- Size: M
 
 ## What the person sees
 
