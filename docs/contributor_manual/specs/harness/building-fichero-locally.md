@@ -8979,9 +8979,9 @@ A wave is the open step issues of one spec with the same first number. Step 25.1
 
 #### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
 - Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
-- Tests: fichero-builder/tests/test_efficiency.py
+- Tests: test_efficiency.py in fichero-builder/tests (new)
 - Size: M
-- Files: `fichero-builder/fichero_builder/efficiency.py`, `fichero-builder/fichero_builder/throughput.py`, `fichero-builder/fichero_builder/__main__.py`
+- Files: efficiency.py (new) in fichero-builder/fichero_builder, `fichero-builder/fichero_builder/throughput.py`, `fichero-builder/fichero_builder/__main__.py`
 - After: Step 25.4
 - Done when: test_a_step_row_has_times_tokens_cost_and_bounces, test_rollups_per_wave_track_and_milestone, test_the_hourly_line_matches_the_journal, test_worker_count_steps_up_and_down_and_names_the_limit
 

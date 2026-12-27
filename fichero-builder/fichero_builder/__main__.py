@@ -165,7 +165,7 @@ def main(argv=None) -> int:
     dp.add_argument("--state", help="where the journal and queue live (default: the owner's journal dir)")
     ps = sub.add_parser("project-sync", help="keep Project 16's Order, Build order, Spec, Step, Wave and Status in step with the milestones, labels and queue (#8649); only changed fields are written, in batches; --dry-run prints only")
     ps.add_argument("--dry-run", action="store_true"), ps.add_argument("--full", action="store_true", help="read every issue and the whole Project again")
-    ps.add_argument("--repo", default="dtubb/fichero"), ps.add_argument("--owner", default="dtubb"), ps.add_argument("--number", type=int, default=16)
+    ps.add_argument("--repo"), ps.add_argument("--owner"), ps.add_argument("--number", type=int)  # defaults: harness.toml [github]
     ps.add_argument("--state", help="where the cache, the lock and the queue live (default: the owner's journal dir)")
     gw = sub.add_parser("github-watch", help="one pass over GitHub (the tests and security workflows on the land branch, Xcode Cloud, the release branch's reds as info): alerts for what failed")
     gw.add_argument("--root", default=str(Path.cwd()), help="the checkout holding harness.toml; gh runs from it")

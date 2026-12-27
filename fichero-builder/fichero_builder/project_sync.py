@@ -560,7 +560,10 @@ def main(a) -> int:
     from fichero_builder import journal
     state = Path(a.state) if a.state else journal.STATE
     try:
-        run(GhClient(), repo=a.repo, owner=a.owner, number=a.number, state=state, dry_run=a.dry_run, full=a.full)
+        import tomllib
+        g = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text()).get("github", {})
+        repo = a.repo or g["repo"]
+        run(GhClient(), repo=repo, owner=a.owner or g.get("project_owner") or repo.split("/")[0], number=a.number or g["project_number"], state=state, dry_run=a.dry_run, full=a.full)
     except Busy as e:
         print(f"project-sync: {e}", file=sys.stderr)
         return 3

@@ -504,6 +504,11 @@ dirs = ["fichero-server/src", "fichero-cli/src", "fichero-mcp/src", "fichero-bui
 # that cannot read its tool fails). Written 2026-11-15 by --write-pins on the M4 (perf-sweep Step 1 b); the iMac is not installed yet.
 pins = { bandit = "1.9.4", semgrep = "1.185.0", gitleaks = "8.30.1", "osv-scanner" = "2.7.1" }
 
+[github]  # manager 2026-12-27 (#8652): the GitHub repository and the Project the builder keeps in step (builder project-sync)
+repo = "dtubb/fichero"
+project_owner = "dtubb"
+project_number = 16
+
 [policy]
 # Refused with a reason by the PreToolUse hook (fast feedback; the land step and the OS layer are the boundary).
 # Each rule: a regex over the command text and the reason shown to the worker.
