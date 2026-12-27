@@ -272,6 +272,21 @@ def test_a_swift_try_dispatches_swift_yml_from_the_land_branch_says_where_and_ne
         try_run.SWIFT_LANES.clear()
 
 
+def test_a_swift_try_whose_build_step_failed_stays_red_not_a_runner_fault(world, monkeypatch):
+    """#8489: `Build` is the code's step; runner_fault must not turn a compiler error into 'not run'."""
+    from fichero_builder import actions
+    monkeypatch.setattr(actions, "fetch_swift", lambda *a, **k: {"state": "red", "run": 7})
+
+    class BuildRed(Hosted):
+        def jobs(self, run_id):
+            return [{"id": 5, "name": "swift", "conclusion": "failure", "steps": [{"name": "Start the clock", "conclusion": "success"}, {"name": "Build", "conclusion": "failure"}]}]
+
+        def failed_log(self, run_id, job_id):
+            return ""
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "compile", ()), h=BuildRed(), scan=_clean, sleep=lambda s: None)
+    assert got["state"] == "red" and got["ok"] is False and "fault" not in got, got
+
+
 def test_a_red_swift_try_lists_the_compiler_errors_and_failed_cases():
     class H:
         def jobs(self, run_id):
@@ -594,3 +609,19 @@ def test_a_guards_try_runs_the_branchs_own_guard_scripts_and_the_land_gate_keeps
     gate = InputsHosted()
     actions.fetch_guards(".", "a" * 40, "lane-x", "b" * 40, ["check_x"], 30, h=gate)
     assert gate.inputs["pinned"] == "b" * 40, "the land gate's guards are judged by the pinned check paths"
+
+
+def test_a_guards_run_that_failed_in_set_up_or_whose_every_red_guard_timed_out_is_a_runner_fault_not_a_red(world):
+    """#8324: 28 of 52 hosted Guards runs failed on 2026-12-21; a set-up step or a timeout is the runner's, so the worker is not told it is red."""
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=RedHosted({77: _log("== check_a", "check_a timed out after 60 s", "GUARD check_a red")}), scan=_clean)
+    assert got["state"] == "none" and got["ok"] is None and "timed out" in got["fault"] and "run `builder-try` again" in got["why"], "the fallback switch is off: not red, not run locally"
+    (world["pinned"] / "harness.toml").write_text("[ci]\nmax_concurrent = 20\ntry_share = 8\ntry_wait_s = 30\ntry_local_fallback = true\n")
+
+    class SetupRed(RedHosted):
+        def jobs(self, run_id):
+            return [{"id": 5, "name": "guards", "conclusion": "failure", "steps": [{"name": "Install the engine", "conclusion": "failure"}, {"name": "Guards", "conclusion": ""}]}]
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=SetupRed({}), scan=_clean)
+    assert got["state"] == "fell-back" and got["fell_back"] == "local" and got["ok"] is None and "Install the engine" in got["fault"] and "failed" not in got
+    h = RedHosted({77: _log("== check_a", "check_a timed out after 60 s", "GUARD check_a red")})
+    got = try_run.run_one(str(world["engine"]), lambda base: str(world["pinned"]), world["state"], _ask(world, "guards", ("check_a",)), h=h, scan=_clean)
+    assert got["state"] == "fell-back" and got["ok"] is None and "timed out" in got["fault"] and "failed" not in got

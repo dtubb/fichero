@@ -52,10 +52,22 @@ def _fetch(h):
 
 @pytest.mark.parametrize("conclusion,notes", [("failure", [NOT_ACQUIRED]), ("failure", [DISK_FULL]), ("cancelled", [])])
 def test_a_run_that_never_got_to_compile_is_state_none_infra_and_not_a_red(conclusion, notes):
-    got = _fetch(_Run(conclusion, notes))
+    h = _Run(conclusion, notes)
+    got = _fetch(h)
     assert got["state"] == "none" and got["infra"] is True and got["why"].startswith("infra:"), got
+    assert h.reruns == []  # a run no runner took is not rerun on GitHub
 
 
 def test_a_run_with_a_compiler_error_is_still_a_red():
     got = _fetch(_Run("failure", [COMPILER], steps=[("Build for testing", "failure")]))
     assert got["state"] == "red" and not got.get("infra")
+
+
+@pytest.mark.parametrize("steps", [
+    [("DerivedData and SwiftPM cache", "failure"), ("Build", "skipped")],
+    [("Start the clock", "success"), ("DerivedData and SwiftPM cache", "success"), ("Build", "skipped")],
+])
+def test_fetch_swift_marks_cache_step_failure_as_infra(steps):
+    """#8489: a job that failed before its Build step started (a cache or set-up fault, no compiler ran) is infra, never the branch's red."""
+    got = _fetch(_Run("failure", [], steps=steps))
+    assert got["state"] == "none" and got["infra"] is True, got
