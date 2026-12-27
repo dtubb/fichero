@@ -299,3 +299,32 @@ def test_ten_agreements_make_it_decide_and_one_disagreement_returns_it_to_report
     assert not hosted_swift.deciding(), "the disagreement is still inside the last ten"
     hosted_swift.journal_row(res, "u9", "report", True)
     assert hosted_swift.deciding()
+
+
+def _built_tree(tmp_path):
+    """A repo whose FicheroTests folder declares one suite with one test (the incident's shape); returns the repo root."""
+    d = tmp_path / "fichero/Tests/Unit/general"
+    d.mkdir(parents=True)
+    (d / "ModelTests.swift").write_text("struct ModelComparisonHistoryLoadTests {\n    func retriesAfterAFailure() async {}\n}\n")
+    return str(tmp_path)
+
+
+def test_a_bare_case_id_is_mapped_to_the_built_target_that_declares_it_and_dispatched(yml, tmp_path):
+    """local.train.swift-ids-mapped-for-github (#8638): a selected id spelled without its target goes to swift.yml as FicheroTests/Suite/test."""
+    want = "FicheroTests/ModelComparisonHistoryLoadTests/retriesAfterAFailure"
+    root = _built_tree(tmp_path)
+    for spelling in ("ModelComparisonHistoryLoadTests.retriesAfterAFailure()", "ModelComparisonHistoryLoadTests/retriesAfterAFailure"):
+        res = hosted_swift.via_swift_yml(root, ".", "t1", "b" * 40, SHA, "integration", [spelling], (), None)
+        assert res["state"] == "green" and res["selection"] == [want], res
+        assert yml["fetch"][-1][5] == [want], "dispatched with the mapped id, not the bare one"
+
+
+def test_an_id_no_built_target_declares_is_refused_at_once_and_named_before_any_push(yml, tmp_path):
+    """#8638: a target swift.yml does not build, or a case no Swift file declares, is refused before the gitleaks scan and the dispatch."""
+    yml["scan"] = {"gitleaks_clean": False, "stdout_tail": "must not be reached"}
+    root = _built_tree(tmp_path)
+    for sel, named in ((["NoSuchTests.testGone()"], "NoSuchTests.testGone()"), (["FicheroCoreTests/FooTests"], "FicheroCoreTests/FooTests"),
+                       (["ModelComparisonHistoryLoadTests.noSuchTest()"], "ModelComparisonHistoryLoadTests.noSuchTest()")):
+        res = hosted_swift.via_swift_yml(root, ".", "t1", "b" * 40, SHA, "integration", sel, (), None)
+        assert res["state"] == "wait" and named in res["detail"] and "not pushed" not in res["detail"], res
+        assert not yml["fetch"], "nothing dispatched"
