@@ -7,17 +7,18 @@ from fichero_server.models.anchors import SourceAnchor
 from fichero_server.models.category_membership import CategoryMembership
 from fichero_server.models.statement_anchors import refuse_an_empty_anchor
 from fichero_server.models.statement_translation import StatementTranslations
+from fichero_server.models.knowledge_prototypes import (
+    ClassificationDimension as ClassificationDimension,  # re-export
+    ClassificationValue as ClassificationValue,  # re-export
+    EntityCard,
+    _new_id,
+)
 from enum import Enum
-from uuid import uuid4
 
 import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Any, Literal
-
-
-def _new_id() -> str:
-    return uuid4().hex
 
 
 # =============================================================================
@@ -857,7 +858,7 @@ class EntityName(BaseModel):
     translations: StatementTranslations = Field(default_factory=list)  # kg.lang.translation-is-a-field-on-the-statement
 
 
-class KnowledgeEntity(BaseModel):
+class KnowledgeEntity(EntityCard):
     model_config = ConfigDict(from_attributes=True, extra="allow")
 
     id: str = Field(default_factory=_new_id)
@@ -884,9 +885,6 @@ class KnowledgeEntity(BaseModel):
     kinds: list[str] = Field(default_factory=list)
     source_word: str | None = None
     memberships: list[CategoryMembership] = Field(default_factory=list)
-    #: The document prototype whose card this entity carries (structured-data Step 2.1). Resolved by
-    #: `resolve_prototype_attributes`; nothing else holds a card for an entity.
-    prototype_key: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
@@ -1034,73 +1032,6 @@ class ClaimMergeAudit(BaseModel):
     reversal_id: str | None = None
     created_by: str = "human"
     created_at: datetime = Field(default_factory=utc_now)
-
-
-class ClassificationDimension(str, Enum):
-    """Which classification axis a registry value belongs to (#915).
-
-    ``node_class`` (#1570) is the Tinderbox-style prototype/class axis for
-    workspace curated items; values key off ``ClassificationValue.key``.
-    """
-
-    epistemic_status = "epistemic_status"
-    claim_type = "claim_type"
-    entity_type = "entity_type"
-    document_prototype = "document_prototype"
-    node_class = "node_class"
-    thing_category = "thing_category"
-    person_category = "person_category"
-
-
-class ClassificationValue(BaseModel):
-    """User-extensible classification taxonomy entry (#915).
-
-    Replaces the hardcoded EpistemicStatus / ClaimType / EntityType
-    enums for runtime registry: users add new buckets via
-    /api/classifications without code changes. Built-in values are
-    seeded on first run and protected from deletion.
-
-    Example custom values a historiographer might add:
-    - dimension=epistemic_status, key="contested", label="Contested"
-    - dimension=claim_type, key="ethnographic", label="Ethnographic"
-    - dimension=entity_type, key="plant_species", label="Plant species"
-    """
-
-    model_config = ConfigDict(from_attributes=True, extra="allow")
-
-    id: str = Field(default_factory=_new_id)
-    dimension: ClassificationDimension
-    key: str = Field(
-        description="Machine-readable identifier; lowercase, used in queries.",
-    )
-    label: str = Field(description="Human-readable display string.")
-    description: str | None = None
-    parent_key: str | None = Field(
-        default=None,
-        description="Optional hierarchy: 'binding' parent of 'constitutional'.",
-    )
-    attributes: dict[str, Any] = Field(
-        default_factory=dict,
-        description=(
-            "Prototype definition attributes (node-model P1, #2591). For "
-            "dimension=document_prototype these are inheritable defaults a node "
-            "of this prototype carries; resolved via node_prototypes.py, where a "
-            "child prototype's attributes override its parent_key chain. Other "
-            "dimensions leave this empty."
-        ),
-    )
-    color: str | None = Field(
-        default=None, description="Hex tint for badge rendering, e.g. '#FF8800'."
-    )
-    icon: str | None = Field(default=None, description="SF Symbol name for inspector chips.")
-    is_builtin: bool = Field(
-        default=False,
-        description="Built-in values (tentative/confirmed/...) cannot be deleted.",
-    )
-    sort_order: int = 0
-    created_by: str = "human"
-    created_at: datetime = Field(default_factory=utc_now)
-    updated_at: datetime = Field(default_factory=utc_now)
 
 
 class LibraryEntityType(BaseModel):
