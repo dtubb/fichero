@@ -379,14 +379,12 @@ With no stronger model on call, quality is whatever the gates enforce. These are
   names, unless it is in `check_endpoint_coverage_matrix_no_spec_baseline.json` (694 at landing). Test:
   `fichero-server/tests/unit/scripts/test_report_engine_ux_coverage.py::test_the_matrix_fails_a_route_no_spec_names_unless_it_is_baselined`.
 - `plan.cursor.committed-line` — **[PARTIAL]** (#8622; review G1, 2026-12-26; GitHub's rank stays the order until the owner
-  rules on finding 16) the build cursor is one comment line of `docs/contributor_manual/specs/milestones.txt`, `# cursor: <name>`,
-  read only by `fichero_builder.target_milestones.cursor`; with no such line the cursor is the first name in build order, and
-  a cursor naming a milestone that is not on the list raises. "At or before the cursor" is the names up to and including it
-  (`target_milestones.through_cursor`). `order.rewrite` keeps the line, as it keeps every comment. Built: the reader. Not yet:
-  the cursor moves only by a commit that the family guard passes for the new milestone. Tests:
-  `fichero-builder/tests/test_target_milestones_cursor.py::test_the_cursor_is_the_committed_line_else_the_first_name`,
-  `::test_a_cursor_off_the_list_raises`, `::test_at_or_before_is_the_names_up_to_the_cursor`,
-  `::test_a_rewrite_of_the_order_keeps_the_cursor_line`.
+  rules on finding 16) "at or before the build cursor" is the names of `docs/contributor_manual/specs/milestones.txt` up to and
+  including the cursor, in build order (`fichero_builder.target_milestones.through_cursor`); the cursor line itself, its one
+  reader and its rewrite are `plan.order.cursor-is-committed` in `harness/spec-to-close.md`. Built: the reader. Not yet: the
+  cursor moves only by a commit that the family guard passes for the new milestone. Tests:
+  `fichero-builder/tests/test_target_milestones_cursor.py::test_at_or_before_is_the_names_up_to_the_cursor`,
+  `::test_a_cursor_off_the_list_raises`, `::test_a_rewrite_of_the_order_keeps_the_cursor_line`.
 - `plan.guard.one-spec-per-topic` — **[PARTIAL]** (#8622; owner 2026-12-26: "a guard to make sure we don't have multiple specs and
   they're properly combined"; review rulings f, i, j and G2) `scripts/check_spec_families.py` reads each spec's `> Milestone:`
   line (the reader `check_spec_milestones.py` uses) and, for the family of every milestone at or before the cursor
