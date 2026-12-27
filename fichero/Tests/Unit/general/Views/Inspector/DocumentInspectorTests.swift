@@ -81,13 +81,15 @@ final class DocumentInspectorTests: XCTestCase {
     func testArtifactsTranslateActionLivesInInspectorMiniToolbar() throws {
         let source = try Self.appSource("Views/Inspector/Artifacts/ArtifactsInspectorPane.swift")
         let listSource = try Self.appSource("Views/Inspector/Artifacts/ArtifactListView.swift")
+        // The status-label switch moved out of the list into ArtifactRow.swift.
+        let rowSource = try Self.appSource("Views/Inspector/Artifacts/ArtifactRow.swift")
 
         XCTAssertTrue(source.contains("InspectorBottomMiniToolbar(statusText: artifactsToolbarStatusText)"))
         XCTAssertTrue(source.contains("onTranslate: { translate(to: $0) }"))
         XCTAssertTrue(listSource.contains("translateMenuItems()"))
         XCTAssertTrue(listSource.contains("Menu(\"Translate Document\")"))
-        XCTAssertTrue(listSource.contains("case \"translation\":"))
-        XCTAssertTrue(listSource.contains("return \"Translated\""))
+        XCTAssertTrue(rowSource.contains("case \"translation\":"))
+        XCTAssertTrue(rowSource.contains("return \"Translated\""))
     }
 
     func testInspectorListPanesUseSharedBottomMiniToolbar() throws {
