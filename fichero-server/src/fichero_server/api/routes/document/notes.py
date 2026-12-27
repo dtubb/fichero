@@ -164,7 +164,7 @@ def create_note_impl(db: Database, request: NoteCreateRequest) -> Note:
 
 
 @router.post("", response_model=Note)
-async def create_note(
+def create_note(
     request: NoteCreateRequest,
     db: Database = Depends(get_library_database_for_write),
     ctx: "ActionContext" = Depends(action_context),
@@ -311,7 +311,7 @@ def patch_note_impl(
 
 
 @router.patch("/{note_id}", response_model=Note)
-async def patch_note(
+def patch_note(
     note_id: str,
     request: NotePatchRequest,
     db: Database = Depends(get_library_database_for_write),
@@ -358,7 +358,7 @@ def restore_note_impl(db: Database, snapshot: dict) -> Note:
 
 
 @router.delete("/{note_id}", status_code=204)
-async def delete_note(
+def delete_note(
     note_id: str,
     db: Database = Depends(get_library_database_for_write),
     ctx: "ActionContext" = Depends(action_context),
