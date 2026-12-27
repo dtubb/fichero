@@ -876,6 +876,8 @@ the behaviour's words before the change.
 ### Stage 1 — Honest figures (engine)
 
 #### Step 1.1 — The source of a figure is true; unmeasured is absent (#6761)
+- Files: `fichero-server/src/fichero_server/models/knowledge.py`, `fichero-server/src/fichero_server/api/routes/claim/claims.py`, `fichero-server/src/fichero_server/api/routes/claim/curation.py`, `fichero-server/src/fichero_server/workflows/tools/_entity_writer.py`, `fichero-server/src/fichero_server/workflows/tools/extractors.py`
+- Done when: test_confidence_source_is_true, test_no_model_stated_confidence, test_confidence_route_and_model, test_save_claim_takes_no_stated_figure, test_graph_mentions_weight_is_constant
 - Behaviours: `kg.confidence.source-is-true`, `kg.confidence.no-made-up-figure`, `kg.confidence.model-says-so-is-not-a-figure`
 - Tests: fichero-server/tests/unit/knowledge/test_confidence_source_is_true.py, fichero-server/tests/unit/knowledge/test_no_model_stated_confidence.py, fichero-server/tests/unit/kg/test_confidence_route_and_model.py, fichero-server/tests/unit/kg/test_save_claim_takes_no_stated_figure.py, fichero-server/tests/unit/kg/test_graph_mentions_weight_is_constant.py
 - Size: M
