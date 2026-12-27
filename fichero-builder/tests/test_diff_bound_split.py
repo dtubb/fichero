@@ -189,3 +189,23 @@ def test_a_lane_whose_base_does_not_resolve_is_handed_in_whole(state, tmp_path, 
     monkeypatch.setattr(queue, "BASE_REF", "origin/no-such-branch")
     assert queue.done("lane-x") == ""
     assert steps_of("lane-x")[0]["head"] == head
+
+
+def test_a_retake_of_a_cut_piece_at_a_head_that_fits_drops_the_old_rest(state, tmp_path):
+    """A cut piece is re-taken at a new head that fits the bound: the old rest (the first hand-in's original head, with the unfixed
+    commits) is dropped, so landing the piece queues no second batch."""
+    wt = lane_repo(tmp_path)
+    heads = []
+    for i in range(1, 7):
+        heads.append(commit(wt, [f"tests/test_p{i}_{j}.py" for j in range(5)], f"test(x): case {i} (#{100 + i})"))
+        heads.append(commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})"))
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    assert queue.done("lane-x") == ""
+    assert steps_of("lane-x")[0]["rest"] == heads[-1]
+    g(wt, "reset", "-q", "--hard", heads[5])
+    new = commit(wt, ["src/fixup.py"], "fix(x): rewrite (#103)")
+    assert queue.done("lane-x") == ""
+    s = steps_of("lane-x")[0]
+    assert s["head"] == new and "rest" not in s, s
+    queue.run(Fake().procs, workers_n=1, push=True, out=lambda s: None, once=True)
+    assert [x["step"] for x in steps_of("lane-x")] == ["batch-1"], steps_of("lane-x")
