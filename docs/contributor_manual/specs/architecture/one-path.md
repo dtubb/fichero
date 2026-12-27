@@ -188,7 +188,7 @@ paths are under `fichero-server/src/fichero_server/`, app paths under `fichero/f
   Test: gone; unchanged: `fichero/Tests/Unit/general/Views/Library/ClaimSummaryCardTests.swift`.
 - `one-path.app.entity-detail-extensions-claims` [GAP] (#7174) — Same survivor. Goes: `EntityDetailView+Claims.swift`,
   `+Notes`, `+Sections` and `EntityKindChartView.swift` in the same folder (630 lines).
-  Test: gone; unchanged: `fichero/Tests/Unit/general/Views/Inspector/ClaimDisplayContractTests.swift`.
+  Test: gone; unchanged: `fichero/Tests/Unit/general/Views/Inspector/ClaimDisplayContractTests.swift`. *Note (#4832):* the test file also gained the readable entry's source-request cases; its claim-display cases are unchanged.
 - `one-path.dead.app-declarations-services-a-to-d` [GAP] (#7174) — Goes: the declarations with no reference in `Services/`
   files named A to D (`ActivityService` to `DocumentService`; 602 lines; the review's appendix C). The script's word on
   an unread row is checked by `git grep -w` before it goes; a system protocol witness stays.
