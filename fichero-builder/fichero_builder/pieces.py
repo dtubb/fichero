@@ -217,8 +217,8 @@ def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[
     def fits(prev: str, c: str) -> bool:
         return check_tool.diff_bound(wt, prev, c, cfg)["ok"]
     base = next((h for x in reversed(lane["steps"]) if (h := x.get("piece_head") or x.get("head")) and h != sha
-                 and subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "merge-base", "--is-ancestor", h, sha], capture_output=True).returncode == 0), base_ref)
-    if subprocess.run(["git", "-c", "safe.directory=*", "-C", wt, "rev-parse", "--verify", "-q", base], capture_output=True).returncode or fits(base, sha):  # no base to measure from: the ladder judges it
+                 and _git(wt, "merge-base", "--is-ancestor", h, sha).returncode == 0), base_ref)
+    if _git(wt, "rev-parse", "--verify", "-q", base).returncode or fits(base, sha):  # no base to measure from: the ladder judges it
         return sha, "", ""
     piece, why = first_piece(wt, base, sha, fits, lambda f: check_tool.inert(f, cfg))
     return piece, "" if why else sha, why
