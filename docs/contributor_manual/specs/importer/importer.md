@@ -277,7 +277,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
   chosen recipe; `recipes.nothing-automatic-outside-the-recipe` in `source/recipe-designer.md`) every job the engine starts
   without a person asking or a recipe step running it, read from the queueing paths on 2026-12-11. Verdicts: *import-itself*
   (thumbnails, page pictures, text already in the file), *recipe-step* (belongs in the recipe, a `[GAP]` line there), *owner to
-  decide*, *person-asked* (a person's action started it), *upkeep* (the library's own data, no model).
+  decide*, *person-asked* (a person's action started it), *upkeep* (the library's own data, no model). Built note (#8119): the with-text derivative tests hold the queued jobs, so the runner does not run the stages beside their direct calls (`fichero-server/tests/unit/api/test_post_ingest_derivatives.py`).
 
   | Job | Where it starts | File | Verdict |
   |---|---|---|---|
@@ -323,7 +323,7 @@ the other deleted; Stage 1 does that before anything else is built on the import
 - `importer.repair-redrop-no-reembed` — **[OK]** (#4617) a re-drop made to repair a project embeds only new
   or changed text. *Built:* a row whose text and model are unchanged is skipped
   (`fichero-server/tests/unit/db/test_embed_skips_unchanged_4617.py`). *Built:* a re-embed that replaces a row
-  compacts the vector table at once, leaving one live version (`test_re_embedding_changed_text_leaves_one_row_and_one_stored_version`).
+  compacts the vector table at once, leaving one live version (`test_re_embedding_changed_text_leaves_one_row_and_one_stored_version`). Built note (#8119): the draft tests stub that a model is installed, so they do not depend on the machine (`fichero-server/tests/unit/api/test_nlp_draft_import.py`).
 
 ### Progress and scale
 

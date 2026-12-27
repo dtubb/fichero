@@ -2807,7 +2807,7 @@ and node, not by job); a retry action for failed pages.
   own pause and stop routes (`/api/workflow-execution/…`), training its own cancel
   (`/api/training/jobs/{id}/cancel`), gathering reasons its own (`/api/training/reasons/{id}/cancel`),
   batches their own (`/api/batches/{id}/pause|cancel`), each beside the job route; and there is no
-  start on it (retry is, 2026-10-08).
+  start on it (retry is, 2026-10-08). Built note (#8119): the MCP tests build their clients on https, as plain http is refused; behaviour unchanged.
 
 #### D. Throttling
 

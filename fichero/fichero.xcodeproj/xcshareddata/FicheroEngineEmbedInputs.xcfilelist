@@ -149,6 +149,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/rebuild.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/render.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/review_precision.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/run_index_access.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/search.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/sparql.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/kg/triangulation.py
@@ -328,6 +329,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/finddocs/store.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/abbreviation_markup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/alto.py
+$(SRCROOT)/../fichero-server/src/fichero_server/formats/export_segment_access.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/export_segments.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/harness.py
 $(SRCROOT)/../fichero-server/src/fichero_server/formats/hocr.py

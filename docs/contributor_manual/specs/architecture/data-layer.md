@@ -124,7 +124,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   a project and compares its top level with this line. Step 4.5, #8081.
 - `data.store.app-database-made-once` [OK] — (the same rule as the shared-database line at
   `harness/engine-startup-lifecycle.md:89`, named in the table of lines elsewhere) one `AppDatabase` per engine,
-  whichever thread asks first. Test: `fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py`.
+  whichever thread asks first. Test: `fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py`. Built note (#8119): the fake fastembed in `fichero-server/tests/unit/db/test_db.py` lists its supported models, so the managed-cache test reaches the embedder.
 
 ### Durability
 
