@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -13,11 +14,11 @@ struct CodeTokenField: View {
     /// Called after a token is added or removed (the Inspector saves then).
     var onChange: () -> Void = {}
     @State private var query = ""
-    @State private var matches: [RecipeSetupStore.CodeChoice] = []
+    @State private var matches: [CodeChoice] = []
 
     private var title: String { scripts ? "Writing system" : "Languages" }
     private var codes: [String] { scripts ? store.scripts : store.namedLanguages }
-    private var unchosen: [RecipeSetupStore.CodeChoice] { matches.filter { !codes.contains($0.code) } }
+    private var unchosen: [CodeChoice] { matches.filter { !codes.contains($0.code) } }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -93,7 +94,7 @@ struct CodeTokenField: View {
 
 /// One match in the dropdown: its name, and where it came from (a dialect's language, a code).
 private struct MatchLabel: View {
-    let match: RecipeSetupStore.CodeChoice
+    let match: CodeChoice
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
