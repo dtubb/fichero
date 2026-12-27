@@ -212,7 +212,7 @@ def _all_open_issues(limit: int = 1000) -> list[Issue]:
 
 
 def fetch_milestone_issues(milestone: str, limit: int) -> list[Issue]:
-    return [i for i in _all_open_issues() if i.milestone == milestone][:limit]
+    return [i for i in _all_open_issues() if target_milestones.same(i.milestone, milestone)][:limit]
 
 
 def fetch_issue(number: int) -> Issue | None:
@@ -264,7 +264,7 @@ def select_batch(tiers: list[RoadmapTier], all_issues: list[Issue]) -> dict[str,
     position = {issue.number: index for index, issue in enumerate(all_issues)}  # all_issues is in the Project's issue order
     by_milestone: dict[str, list[Issue]] = defaultdict(list)
     for issue in all_issues:
-        by_milestone[issue.milestone].append(issue)
+        by_milestone[target_milestones.milestone_name(issue.milestone)].append(issue)  # "13 x" is "x" (#8649)
 
     for tier in tiers:
         candidates: list[Issue] = []
@@ -273,7 +273,7 @@ def select_batch(tiers: list[RoadmapTier], all_issues: list[Issue]) -> dict[str,
             if issue is not None:
                 candidates.append(issue)
         for milestone in tier.milestones:
-            candidates.extend(sorted(by_milestone.get(milestone, []), key=lambda i: position[i.number]))
+            candidates.extend(sorted(by_milestone.get(target_milestones.milestone_name(milestone), []), key=lambda i: position[i.number]))
         candidate_order = {issue.number: index for index, issue in enumerate(_dedupe_issues(candidates))}
 
         def tier_sort_key(issue: Issue) -> tuple[int, int]:
@@ -292,8 +292,8 @@ def select_batch(tiers: list[RoadmapTier], all_issues: list[Issue]) -> dict[str,
         # ready work (#2913). Big-vs-batch is decided WITHIN the first ready milestone only.
         grouped: dict[str, list[Issue]] = defaultdict(list)
         for issue in ready:
-            grouped[issue.milestone].append(issue)
-        milestone_order = _dedupe_keep_order([*tier.milestones, *[issue.milestone for issue in ready]])
+            grouped[target_milestones.milestone_name(issue.milestone)].append(issue)
+        milestone_order = _dedupe_keep_order([target_milestones.milestone_name(m) for m in [*tier.milestones, *[issue.milestone for issue in ready]]])
 
         selected: list[Issue] = []
         mode = ""

@@ -617,11 +617,16 @@ def read_issues(numbers: list[int], *, run=Run, cache_file: Path = ISSUE_CACHE
     return found
 
 
+def _plain(title):
+    """A milestone title without its build-order number (#8649); mirrors fichero_builder.target_milestones.milestone_name."""
+    return re.sub(r"^\s*\d{1,3}\s+", "", title or "", count=1).strip()
+
+
 def milestone_order(text: str) -> list[str]:
     """Milestone names from milestones.txt, top to bottom (fichero_builder.target_milestones, the one reader)."""
     sys.path.insert(0, str(ROOT / "fichero-builder"))
     from fichero_builder import target_milestones
-    return target_milestones.parse(text)
+    return [target_milestones.milestone_name(n) for n in target_milestones.parse(text)]  # "13 x" is "x" (#8649)
 
 
 def commit_range(version: str, run=Run) -> tuple[list[dict], str, list[str]]:
@@ -696,13 +701,13 @@ def build_notes(commits: list[dict], issues: dict[int, dict] | None, specs: list
     for n in sorted(refs):
         if issues is None or n not in issues:
             unread.append(n)
-        elif issues[n]["milestone"] in INTERNAL_MILESTONES:
+        elif _plain(issues[n]["milestone"]) in INTERNAL_MILESTONES:
             if issues[n]["state"] == "closed":
                 internal += 1
         else:
             sections.setdefault(issues[n]["milestone"] or "No milestone", []).append(n)
     weight = {m: sum(refs[n] for n in ns) for m, ns in sections.items()}
-    names = sorted(sections, key=lambda m: (order.index(m) if m in order else len(order), -weight[m], m))
+    names = sorted(sections, key=lambda m: (order.index(_plain(m)) if _plain(m) in order else len(order), -weight[m], m))
     # only what landed in this release: an open issue is a change nobody has shipped yet
     shipped = {m: [n for n in sections[m] if issues[n]["state"] == "closed"] for m in sections}  # type: ignore[index]
 

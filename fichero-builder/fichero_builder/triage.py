@@ -99,13 +99,14 @@ def build_order(root) -> tuple[list[tuple[str, str]], set[str]]:
     except OSError:
         raise Refused(f"no milestones file at {ORDER}") from None
     specs = spec_of_milestone(root)
-    folded = {k.casefold(): v for k, v in specs.items()}  # GitHub's titles do not differ by case alone
-    return [(m, specs.get(m) or folded.get(m.casefold(), "")) for m in names], parked
+    folded = {target_milestones.milestone_name(k).casefold(): v for k, v in specs.items()}  # GitHub's titles do not differ by case alone; "13 x" is "x" (#8649)
+    return [(m, specs.get(m) or folded.get(target_milestones.milestone_name(m).casefold(), "")) for m in names], parked
 
 
 def matches(title: str, names: set[str]) -> bool:
     """A milestones.txt line names a milestone exactly or by pattern (`UX - *`, fnmatch)."""
-    return any(fnmatch.fnmatchcase(title, n) for n in names)
+    plain = target_milestones.milestone_name(title)  # "13 Bugs - x" matches `Bugs - *` too (#8649)
+    return any(fnmatch.fnmatchcase(t, n) for n in names for t in (title, plain))
 
 
 def listed(root) -> set[str]:
@@ -212,6 +213,8 @@ class Triage:
         closed = {m["title"]: m["number"] for m in every if m.get("state") == "closed"}
 
         def ensure(title: str) -> None:
+            # a milestone that exists under another build-order number is the same milestone: never a duplicate (#8649)
+            title = target_milestones.find(title, [*titles, *closed]) or title
             if title in closed:  # GitHub refuses a second milestone of one title, open or closed
                 self.change("milestone-reopen", "api", "-X", "PATCH", f"{API}/{closed.pop(title)}", "-f", "state=open", milestone=title)
                 titles.add(title)

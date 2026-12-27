@@ -53,7 +53,7 @@ KNOWN = pathlib.Path(__file__).with_name("check_spec_milestones_known.json")
 
 def _targets() -> set[str]:
     """The target milestone list (`fichero_builder.target_milestones`); a missing file fails the gate."""
-    return set(target_milestones.names(ROOT))
+    return {target_milestones.milestone_name(n) for n in target_milestones.names(ROOT)}  # "13 x" is "x" (#8649)
 
 
 def _known() -> dict:
@@ -156,9 +156,9 @@ def main() -> int:
             hard_failures.append(f"{rel}: a spec must declare `Milestone: <name>` from milestones.txt (#8513: no spec outside the plan)")
         elif name is not None and rel in unnamed:
             hard_failures.append(f"{rel}: declares a milestone now: remove it from no_milestone in {KNOWN.name} (the list shrinks only)")
-        elif name is not None and rel in off and (name != off[rel] or name in targets):
+        elif name is not None and rel in off and (name != off[rel] or target_milestones.milestone_name(name) in targets):
             hard_failures.append(f"{rel}: now declares `{name}`: remove it from off_list in {KNOWN.name} (the list shrinks only)")
-        elif name is not None and name not in targets and rel not in off:
+        elif name is not None and target_milestones.milestone_name(name) not in targets and rel not in off:
             hard_failures.append(f"{rel}: `Milestone: {name}` is not on the target list (docs/contributor_manual/specs/milestones.txt)")
     hard_failures += [f"{rel}: listed in {key} but gone: remove it from {KNOWN.name}" for key, rels in (("no_milestone", unnamed), ("off_list", off))
                       for rel in sorted(rels) if not (SPECS_DIR / rel).is_file()]
@@ -170,7 +170,7 @@ def main() -> int:
     live = _live_milestones()
     if live is not None:
         for stem, name in sorted(declared.items()):
-            if name not in live:
+            if target_milestones.milestone_name(name) not in {target_milestones.milestone_name(t) for t in live}:
                 print(
                     f"WARN {stem}: declared Milestone '{name}' not found on GitHub — "
                     f"create or rename it (not a hard gate)."

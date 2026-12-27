@@ -1220,3 +1220,9 @@ def test_an_unreadable_release_list_is_blind_not_green_8095():
         assert "cannot list GitHub releases" in str(exc)
     else:
         raise AssertionError("an unreadable release list must refuse")
+
+
+def test_numbered_milestone_titles_sort_by_the_plain_name_in_the_order_list():
+    """#8649: `01 a` in milestones.txt and `13 b` on an issue are the milestones `a` and `b`."""
+    assert rg.milestone_order("# c\n01 a\n13 b\n") == ["a", "b"]
+    assert rg._plain("13 Dev & Build Harness") in rg.INTERNAL_MILESTONES

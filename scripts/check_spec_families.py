@@ -84,9 +84,9 @@ def _milestone(text: str) -> str | None:
 def problems(root) -> tuple[list[str], list[str]]:
     """(fails, reports) for the spec tree under `root`; a fail is a violation at or before the build cursor."""
     root = pathlib.Path(root)
-    names = target_milestones.names(root)
+    names = [target_milestones.milestone_name(n) for n in target_milestones.names(root)]  # "13 x" is "x" (#8649)
     order = {name: i for i, name in enumerate(names)}
-    cursor = order[target_milestones.cursor(root)]
+    cursor = order[target_milestones.milestone_name(target_milestones.cursor(root))]
     specs_dir = root / SPECS
 
     docs: dict[str, str] = {}
@@ -108,6 +108,7 @@ def problems(root) -> tuple[list[str], list[str]]:
     families: dict[str, list[str]] = {}
     for rel, text in docs.items():
         name = _milestone(text)
+        name = target_milestones.milestone_name(name) if name else name
         if name is None:
             emit(None, f"{rel} names no milestone")
         elif name not in order:

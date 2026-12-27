@@ -16,10 +16,12 @@ def run(*, milestone: str, title: str, body: str, labels: list[str], gh: str = "
     """The issue number (None on a dry run that would create it). Raises steps.Refused when gh fails or an input is empty."""
     if not (milestone.strip() and title.strip() and body.strip()):
         raise steps.Refused("--milestone, --title and a non-empty body are all required")
-    if milestone not in target_milestones.names():  # #8513 (one plan): never an ad-hoc milestone
+    if target_milestones.find(milestone, target_milestones.names()) is None:  # #8513 (one plan): never an ad-hoc milestone; "13 x" is "x" (#8649)
         raise steps.Refused(f"milestone {milestone!r} is not on the target list ({target_milestones.PATH}): file into one that is, or add it there in a reviewed commit")
     rows = json.loads(steps._gh(gh, "api", f"{API}?state=all&per_page=100", "--paginate") or "[]")
-    have = any(m.get("title") == milestone for m in rows)
+    existing = target_milestones.find(milestone, [m.get("title", "") for m in rows])
+    have = existing is not None
+    milestone = existing or milestone  # the title GitHub has now: never a second milestone under the other form (#8649)
     if not have:
         journal.append("file", what="milestone-create", dry=dry_run, milestone=milestone)
         say(f"{'would create' if dry_run else 'created'} milestone: {milestone}")

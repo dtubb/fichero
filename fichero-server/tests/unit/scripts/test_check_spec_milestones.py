@@ -228,3 +228,12 @@ def test_the_old_plan_files_are_gone_and_no_file_names_them():
     assert found.returncode in (0, 1), found.stderr  # 1: no file names one
     hits = found.stdout.split()
     assert hits == [], hits
+
+
+def test_a_numbered_target_list_line_matches_the_plain_declared_name(tmp_path, monkeypatch):
+    """#8649: milestones.txt may say `13 my-surface` while the spec declares `my-surface`, and the other way round."""
+    _seed(tmp_path, "a.md", APPROVED_WITH)
+    monkeypatch.setattr(_mod.target_milestones, "names", lambda root=None: ["13 my-surface"])
+    assert _mod._targets() == {"my-surface"}
+    _seed(tmp_path, "a.md", APPROVED_WITH.replace("my-surface", "02 my-surface"))
+    assert _run(tmp_path, monkeypatch) == 0

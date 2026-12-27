@@ -6,11 +6,39 @@ pattern like `Bugs - *`), never a target. `scripts/check_spec_milestones.py`, `b
 (`python3 -m fichero_builder.target_milestones --has NAME`) all read it here. Standard library only; Python 3.9 runs it."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
 PATH = "docs/contributor_manual/specs/milestones.txt"
 REPO = Path(__file__).resolve().parents[2]
+
+
+_RANK_PREFIX = re.compile(r"^\s*(\d{1,3})\s+")
+_RANK_DESC = re.compile(r"Build order:\s*(\d+)", re.I)
+
+
+def milestone_name(title: str) -> str:
+    """The milestone's plain name: a leading build-order number is dropped ("13 source-model" -> "source-model", #8649). The one
+    place milestone titles are compared by name, so a rename to "NN name" and a later renumbering break nothing."""
+    return _RANK_PREFIX.sub("", title, count=1).strip()
+
+
+def milestone_rank(title: str, description: str = "") -> int | None:
+    """The build order: the title's leading number when it has one, else the description's `Build order: N`, else None."""
+    m = _RANK_PREFIX.match(title) or _RANK_DESC.search(description or "")
+    return int(m.group(1)) if m else None
+
+
+def same(a: str, b: str) -> bool:
+    """Two milestone titles name the same milestone, with or without a build-order number."""
+    return milestone_name(a) == milestone_name(b)
+
+
+def find(title: str, titles) -> str | None:
+    """The one of `titles` that is `title` by name (exact title first), else None."""
+    titles = list(titles)
+    return title if title in titles else next((t for t in titles if same(t, title)), None)
 
 
 def names(root=None) -> list[str]:
@@ -41,7 +69,7 @@ def cursor(root=None) -> str:
     Raises ValueError when the line is missing, repeated, empty, or names a milestone not in the build order."""
     text = (Path(root or REPO) / PATH).read_text(encoding="utf-8")
     found = [ln.strip()[len(CURSOR):].strip() for ln in text.splitlines() if ln.strip().startswith(CURSOR)]
-    if len(found) != 1 or not found[0] or found[0] not in parse(text):
+    if len(found) != 1 or not found[0] or find(found[0], parse(text)) is None:
         raise ValueError(f"{PATH} needs exactly one `{CURSOR} NAME` line naming a milestone in the build order, got {found!r}")
     return found[0]
 
@@ -49,14 +77,15 @@ def cursor(root=None) -> str:
 def position(name: str, root=None) -> tuple[int, int] | None:
     """(1-based place, count) of a milestone in the build order, for telling a worker its step's place; None when not listed."""
     ns = names(root)
-    return (ns.index(name) + 1, len(ns)) if name in ns else None
+    at = find(name, ns)
+    return (ns.index(at) + 1, len(ns)) if at is not None else None
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2 or argv[0] != "--has":
         print("usage: python3 -m fichero_builder.target_milestones --has NAME", file=sys.stderr)
         return 2
-    return 0 if argv[1] in names() else 1
+    return 0 if find(argv[1], names()) is not None else 1
 
 
 if __name__ == "__main__":

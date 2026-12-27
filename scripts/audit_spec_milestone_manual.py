@@ -88,7 +88,7 @@ def main() -> int:
         print(f"{'MILESTONE':<46} {'ISSUES':>11}  {'SPEC':<26} MANUAL")
         for m in sorted(milestones, key=lambda x: x["title"].lower()):
             title = m["title"]
-            spec = by_milestone.get(title)
+            spec = by_milestone.get(title) or by_milestone.get(re.sub(r"^\d{1,3}\s+", "", title, count=1))  # "13 x" is "x" (#8649)
             issues = f"{m['open']}o/{m['closed']}c"
             if spec:
                 covered += 1
