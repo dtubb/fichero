@@ -101,7 +101,7 @@ check or a library close uses the one that exists; no step adds a second one bes
 - `engine.one-start-route` — **[OK]** (#7247) every engine starts through `python -m fichero_server`, so `main()` runs: the keep-alive setting, the log rotation and prune, the one-engine-per-socket check. Today `scripts/start_dev_local_engine.sh`, `scripts/dev_engine.sh` and `scripts/test_dev_engine.sh` start `python -m uvicorn fichero_server.api.uds_transport:app`, which skips all three. Wanted: the scripts call the module; a dev-only need is an argument or environment variable of `main()`; the uvicorn command lines are deleted. Built: `scripts/start_dev_local_engine.sh`, `scripts/dev_engine.sh`, `scripts/test_dev_engine.sh` and `scripts/smoke-release-embedded-backend.sh` start `python -m fichero_server`; no script under `scripts/` names `uvicorn fichero_server`, and the pid file's number is signalled only while that process's command line contains `-m fichero_server`. Tests: `fichero-builder/tests/test_start_dev_local_engine.py`, `fichero/Tests/Unit/general/Services/DevLocalEngineLauncherTests.swift` (the Dev Local app starts its engine through that script).
 - `engine.dev-local-starts-its-engine` — **[PARTIAL]** (#7104, #6532) running the Dev Local scheme starts its own engine: when nothing answers on the socket within about 1 s, the app runs `scripts/start_dev_local_engine.sh` from the checkout it was built from, with `FICHERO_PARENT_PID` set so the engine exits with the app, and waits up to 90 s for readiness; a socket that answers starts nothing. Tests: `fichero/Tests/Unit/general/Services/DevLocalEngineLauncherTests.swift`, `fichero-builder/tests/test_start_dev_local_engine.py`. Built for #6532, so a restart leaves a record and a build does not cause one: the Run pre-action (`scripts/dev_engine.sh start`) keeps an engine that answers on the socket and whose working directory is this checkout, whatever Python runs it, and restarts one started in another folder (`test_the_run_pre_action_keeps_this_checkouts_engine_when_its_python_is_outside_the_checkout`, `test_the_run_pre_action_restarts_an_engine_started_in_another_folder`, `scripts/test_dev_engine.sh`); every start and stop appends one line to the engine's log with the checkout, the caller's pid and program name (never its arguments), the app's pid and what became of the previous engine (`test_every_start_and_stop_writes_who_asked_and_what_became_of_the_previous_engine`); a start that finds no working Python appends its line to that log and keeps what was there (`test_no_python_keeps_the_log_it_adds_its_line_to`); an engine that ends writes one "Engine exiting" line to its log naming the signal that stopped it, the parent pid that vanished, or the error it crashed with (`fichero-server/tests/unit/api/test_engine_says_why_it_exits_6532.py`). Not done: a restarted dev engine keeps the launch secret a running app holds, so the app reconnects instead of failing (#6532).
 - `engine.mcp-never-spawns-a-second-engine` — **[OK]** (#5512) an MCP client attaches to the running engine and never starts one. Tests: `fichero-server/tests/unit/seams/test_mcp_never_spawns_an_engine_5512.py`, `fichero-mcp/tests/test_launcher_attaches.py`.
-- `engine.auto-respawn-bounded-backoff` — **[PARTIAL]** (#4064) an owned engine that drops is restarted up to 5 times with backoff, and the restart says why; Retry and Quit show only when the attempts are spent, in the inline bar of `engine.launch.cached-ui-survives-engine-trouble`. Built: the bounded restart and its reason. Not built: the crash-loop window is 60 s (`EmbeddedBackendService.swift:147`), so an engine that crashes every 61 s or more is restarted forever (`data.recovery.crash-loop-is-seen` in `architecture/data-layer.md`); a second restart loop runs in the spawn's `terminationHandler` (`EmbeddedBackendService+Spawn.swift:230`); the spent state is a modal alert (`showBackendDropModal`), which Step 4.12 replaces. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`, `fichero/fichero-core/Tests/FicheroCoreTests/EngineRestartPolicyTests.swift`.
+- `engine.auto-respawn-bounded-backoff` — **[PARTIAL]** (#4064) an owned engine that drops is restarted up to 5 times with backoff, and the restart says why; Retry and Quit show only when the attempts are spent, in the inline bar of `engine.launch.cached-ui-survives-engine-trouble`. Built: the bounded restart and its reason. Not built: the crash-loop window is 60 s (`EmbeddedBackendService.swift:147`), so an engine that crashes every 61 s or more is restarted forever (`data.recovery.crash-loop-is-seen` in `architecture/data-layer.md`); a second restart loop runs in the spawn's `terminationHandler` (`EmbeddedBackendService+Spawn.swift:230`); the spent state is a modal alert (`showBackendDropModal`), which Step 8.1 replaces. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`, `fichero/fichero-core/Tests/FicheroCoreTests/EngineRestartPolicyTests.swift`.
 - `engine.stale-engines-ended-at-launch` — **[OK]** (#3947) at launch the engines a previous run of this build left behind are ended before the new one starts (`StaleEngineSweep.pidsToEnd`), and the engine refuses to start on a socket another engine answers on. Tests: `fichero/fichero-core/Tests/FicheroCoreTests/StaleEngineSweepTests.swift`, `fichero-server/tests/unit/api/test_one_engine_per_socket.py`.
 - `engine.orphan-sweep-precedes-spawn-decision` — **[OK]** (#4896) the sweep finishes before the port and socket are judged, so a dying orphan is never offered as a conflict. Test: `fichero/Tests/Unit/general/Services/PortConflictDecisionTests.swift`.
 - `engine.port-conflict-is-a-user-decision` — **[OK]** (#3111) a process holding TCP :8765 is shown in the window with its choices; nothing is killed or adopted without the choice. Test: `fichero/Tests/Unit/general/Services/PortConflictDecisionTests.swift`.
@@ -116,11 +116,11 @@ check or a library close uses the one that exists; no step adds a second one bes
 - `engine.failed-app-database-ends-the-engine` — **[OK]** (#8045) a shared database (the engine's settings and clients store) that will not open is not swallowed by the provider seed: `/api/health` answers `unhealthy` with `app_database` set to `failed: <exception class>` (the path and message stay in the log) and the engine exits with a non-zero status after logging (what the person sees then is #8043's crash-loop guard). A good database is unchanged. Test: `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`.
 - `engine.unique-indexes-rebuilt-after-wal-replay` — **[OK]** (#8046) after a WAL replay the library's unique indexes are rebuilt with the other secondary indexes, so an update or delete through one raises no DuckDB FATAL and a duplicate is refused; an index that cannot be recreated because duplicates got in is logged and left off, and the open goes on. Tests: `fichero-server/tests/unit/db/test_unique_index_after_a_crash_8046.py`.
 - `engine.readable-py-import-is-a-startup-single-point-of-failure` — **[OK]** (#4875) a broken optional module does not stop the engine from starting. Test: `fichero-server/tests/unit/api/test_engine_starts_without_readable_4875.py`.
-- `engine.launch.health-answers-before-the-rest` — **[BROKEN]** (#6371) health answers before the engine's shared database is open; every other request waits for it behind one gate. Built: the gate (`_wait_for_the_app_database`, `api/main.py:1661`). Broken: every health answer passes `_with_server_proof`, which calls `get_app_db()` through `_sharing_health()` (`api/main.py:2645-2659`), so the first health answer waits on the open the gate keeps out of it; the test patches only the provider seed and does not see it. Fixed by `engine.launch.health-opens-nothing` (Step 4.2). Test: `fichero-server/tests/unit/api/test_provider_seed_after_yield.py`.
+- `engine.launch.health-answers-before-the-rest` — **[BROKEN]** (#6371) health answers before the engine's shared database is open; every other request waits for it behind one gate. Built: the gate (`_wait_for_the_app_database`, `api/main.py:1661`). Broken: every health answer passes `_with_server_proof`, which calls `get_app_db()` through `_sharing_health()` (`api/main.py:2645-2659`), so the first health answer waits on the open the gate keeps out of it; the test patches only the provider seed and does not see it. Fixed by `engine.launch.health-opens-nothing` (Step 5.1). Test: `fichero-server/tests/unit/api/test_provider_seed_after_yield.py`.
 - `engine.app-database-made-once-at-start` — **[OK]** (#6006) the shared database is opened once per engine, whichever thread asks first. Test: `fichero-server/tests/unit/db/test_get_app_db_once_across_threads.py`.
 - `engine.reconnect-heartbeat` — **[OK]** (#967, #3106) every 5 s one shared probe (`EngineReadinessProbe`: health, then an authenticated registry read) decides the connection state. Test: `fichero/Tests/Unit/general/App/HeartbeatRetriesClosedConnectionTests.swift`.
 - `engine.health.probe-survives-a-closed-keep-alive` — **[OK]** (#6372) the engine keeps idle connections 20 s, and a probe that fails on a closed or reset connection retries once on a fresh one before the state changes. Tests: `fichero-server/tests/unit/api/test_engine_keep_alive_outlasts_the_probe.py`, `fichero/Tests/Unit/general/App/HeartbeatRetriesClosedConnectionTests.swift`.
-- `engine.health.answers-fast-under-load` — **[BROKEN]** (#6372, #5257) health without a library header never waits on a database, a lock or the thread pool, and never opens the library it names; a probe leg over 100 ms is logged with its time. Broken: health without a header still opens the shared database and takes its lock (`_sharing_health()`, `api/main.py:2645`), imports `scipy.ndimage` through the Kraken check and runs tailscale through the sharing report; with a header naming an existing path that is not a directory it calls `db_manager.get_database` (`api/main.py:2456`). Fixed by `engine.launch.health-opens-nothing` (Step 4.2). Tests: `fichero-server/tests/unit/api/test_health_while_a_library_opens_5257.py`, `fichero-server/tests/unit/api/test_missing_library_not_created.py`.
+- `engine.health.answers-fast-under-load` — **[BROKEN]** (#6372, #5257) health without a library header never waits on a database, a lock or the thread pool, and never opens the library it names; a probe leg over 100 ms is logged with its time. Broken: health without a header still opens the shared database and takes its lock (`_sharing_health()`, `api/main.py:2645`), imports `scipy.ndimage` through the Kraken check and runs tailscale through the sharing report; with a header naming an existing path that is not a directory it calls `db_manager.get_database` (`api/main.py:2456`). Fixed by `engine.launch.health-opens-nothing` (Step 5.1). Tests: `fichero-server/tests/unit/api/test_health_while_a_library_opens_5257.py`, `fichero-server/tests/unit/api/test_missing_library_not_created.py`.
 
 ### Projects stay served
 
@@ -130,14 +130,14 @@ check or a library close uses the one that exists; no step adds a second one bes
 - `engine.library-load-state-is-one-machine` — **[OK]** (#3989) a project's load state is held twice: three sets on `LibraryManager` (`loadedLibraryIds`, `loadingLibraryIds`, `libraryIdsAwaitingGrant`) and a view-level `LibraryLoadPhase` worked out again in `LibraryView+FilterAndBatch.swift`. Wanted: one state per project on `LibraryManager` (not loaded, awaiting grant, loading, loaded, failed with its reason), moved only by open, load and close; the view reads it and the three sets are deleted. Built: `LibraryManager.libraryLoadStates` holds one `LibraryLoadState` per project and the three sets are deleted. `LibraryLoadPhase.resolve` takes `loadState(for:)` and a failed state shows its reason in the pane (`loadStateMapsToPhase` in `fichero/Tests/Unit/general/Views/Components/ConnectionPresentationTests.swift`). Tests: `fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift`.
 - `engine.library-scope-stopped-on-every-removal` — **[OK]** (#3989; first filed as #4220) a project leaves the open list by more than one path, and `dropLocalLibraryForRemoteHost` (`LibraryManager+Helpers.swift`) removes it without stopping its security scope, which is why `deinit` still has to. Wanted: every removal goes through the one close path that stops the scope. Built: `removeOpenLibraries(_:)` is the one way a project leaves `openLibraries` and stops its security scope; every removal path uses it. Tests: `fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift`.
 - `engine.live-updates-pause-ux` — **[PARTIAL]** (#3403) in normal use the "Live updates paused" notice never shows: the change stream reconnects by itself while the engine is ready, and the notice appears only when the engine is not. Built: the stream retries with doubling backoff (1 s, capped at 30 s); a dropped connect after a successful one shows the notice from the second consecutive failure, and the next successful connect clears it (`fichero/Tests/Unit/general/Transport/ChangeStreamReconnectRegistersLibraryTests.swift`). Not built: the builder's ladder does not run that Swift test; the landing runs it.
-- `engine.error-detail-reaches-the-caller` — **[OK]** (#3931, #7265) a refusal's reason reaches the person. Built: the taxonomy (`AccessError.classify`, `DenialBody.decode`) and the one `ErrorDetail` body; routes declare their refusals one by one where a client reads the body; a check fails when an operation the app's Swift sources call raises a 4xx sentence the contract does not declare, and 386 operation-status pairs are held in a list that may only shrink (`fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py`, `refusals_undeclared_7265.json`). No Swift site drops the body through `case .undocumented(let statusCode, _)`: each reads the engine's `detail` through `EngineErrorDetail.message(from:)`, by a `refused(statusCode, payload)` on its error type or where it sets its message, and a site read by status (sign-in, the session and health probes) keeps the status beside the words; the count is held at 0 (`fichero-server/tests/unit/api/test_body_dropping_sites_3931.py`). Tests: `fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineErrorDetailTests.swift`, `fichero/Tests/Unit/general/Services/BatchServiceErrorTests.swift`, `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `fichero/Tests/Unit/general/Sharing/AppSignInTests.swift`, `fichero/Tests/Unit/general/Models/SessionStorePhaseTests.swift`.
+- `engine.error-detail-reaches-the-caller` — **[PARTIAL]** (#3931, #7265) a refusal's reason reaches the person. Built: the taxonomy (`AccessError.classify`, `DenialBody.decode`) and the one `ErrorDetail` body; routes declare their refusals one by one where a client reads the body; a check fails when an operation the app's Swift sources call raises a 4xx sentence the contract does not declare, and 386 operation-status pairs are held in a list that may only shrink (`fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py`, `refusals_undeclared_7265.json`). No Swift site drops the body through `case .undocumented(let statusCode, _)`: each reads the engine's `detail` through `EngineErrorDetail.message(from:)`, by a `refused(statusCode, payload)` on its error type or where it sets its message, and a site read by status (sign-in, the session and health probes) keeps the status beside the words; the count is held at 0 (`fichero-server/tests/unit/api/test_body_dropping_sites_3931.py`). Tests: `fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineErrorDetailTests.swift`, `fichero/Tests/Unit/general/Services/BatchServiceErrorTests.swift`, `fichero/Tests/Unit/general/Services/AppleScriptBridgeTests.swift`, `fichero/Tests/Unit/general/Sharing/AppSignInTests.swift`, `fichero/Tests/Unit/general/Models/SessionStorePhaseTests.swift`. Downgraded from [OK] (2026-12-27 audit): `test_structured_refusals_declared_5094.py` is red on this base: four operations the app calls raise a 404 sentence the contract does not declare (`get_card_edit_api_recipes_cards_edit_get`, `put_card_edit_api_recipes_cards_edit_put`, `revert_card_edit_api_recipes_cards_edit_delete`, `supply_mcp_server_secrets_api_mcp_servers__server_id__secrets_put`); the shrink-only list is not raised for them, the routes declare the refusal (Step 3.1).
 
 ### Launch in seconds, measured
 
-- `engine.launch.no-engine-call-before-ready` — **[PARTIAL]** (#6375) nothing dials the engine before the readiness probe answers. Downgraded from [OK]: the probe opens `EngineReadyGate` when health answers from the expected engine, before its authenticated leg runs (`EngineReadinessProbe.swift:210-212`), so a request can pass the gate while the token is unproven; Step 4.3 opens it after that leg. Built: a project opened early is queued and its folder grant runs once the engine is ready; the launch alert and the AI defaults wait on the same state (`fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift`). One gate in the shared client: `EngineReadyMiddleware` holds every request except the health check, pairing and sign-in until `EngineReadyGate` opens, which the readiness probe does when `/api/health` answers from the expected engine; a request waits at most 45 s and then fails as `EngineNotReadyError`, and callers are unchanged (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift`). Also built: the acceptance with a stub engine that listens 3 s late and sees no request before its first health answer (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineListensLateTests.swift`).
+- `engine.launch.no-engine-call-before-ready` — **[PARTIAL]** (#6375) nothing dials the engine before the readiness probe answers. Downgraded from [OK]: the probe opens `EngineReadyGate` when health answers from the expected engine, before its authenticated leg runs (`EngineReadinessProbe.swift:210-212`), so a request can pass the gate while the token is unproven; Step 6.1 opens it after that leg. Built: a project opened early is queued and its folder grant runs once the engine is ready; the launch alert and the AI defaults wait on the same state (`fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift`). One gate in the shared client: `EngineReadyMiddleware` holds every request except the health check, pairing and sign-in until `EngineReadyGate` opens, which the readiness probe does when `/api/health` answers from the expected engine; a request waits at most 45 s and then fails as `EngineNotReadyError`, and callers are unchanged (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift`). Also built: the acceptance with a stub engine that listens 3 s late and sees no request before its first health answer (`fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineListensLateTests.swift`).
 - `engine.launch.window-asks-again-when-engine-ready` — **[OK]** (#7078) a window that began loading before the engine was ready asks again once it is, and never releases a grant gate that is set. Test: `fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift`.
 - `engine.launch.saved-libraries-probed-off-main` — **[OK]** (#7105) saved project paths are checked off the main thread, all at once, for at most 1 s; a path on a volume that has not answered stays saved and opens when it answers. This covers where the checks run, not the wait: the caller still waits up to 1 s for them, and taking that wait off the first frame is `engine.launch.saved-projects-never-block-first-frame`. Test: `fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift`.
-- `engine.launch.tool-stack-not-before-ready` — **[OK]** (#7105, #4690) the engine imports at most 823 modules to answer health; the tools package, the saved MCP servers' tools and the warm-up all load after the readiness signal. Tests: `fichero-server/tests/unit/api/test_lazy_engine_imports.py`, `fichero-server/tests/unit/mcp/test_mcp_tools_load_at_start.py`.
+- `engine.launch.tool-stack-not-before-ready` — **[PARTIAL]** (#7105, #4690) the engine imports at most 823 modules to answer health; the tools package, the saved MCP servers' tools and the warm-up all load after the readiness signal. Tests: `fichero-server/tests/unit/api/test_lazy_engine_imports.py`, `fichero-server/tests/unit/mcp/test_mcp_tools_load_at_start.py`. Downgraded from [OK] (2026-12-27 audit): `test_lazy_engine_imports.py` is red on this base (6 of its cases and the 823-module budget: the app import pulled 1523 modules, with Quartz, httpx, PIL and defusedxml present before ready), so the behaviour is not held. Test (to write): none new; Step 2.6 turns the existing cases green or re-states the budget with the manager's OK.
 - `engine.launch-path-never-blocks-main` — **[PARTIAL]** (#3979, #3980, #3928) built: the port poll, the sweep and the TLS preparation run off the main thread (`fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift`). Not done: the two main-thread hangs (601 ms, 991 ms) and the 729 ms static-init cost of the 2026-07 trace have not been traced again on a release build; each is fixed or closed with the new trace.
 - `engine.launch.budgets-per-step` — **[PARTIAL]** (#7262, #4538, #4441) a launch writes one summary line (`LaunchProfile`, "launch summary": each step's ms against its budget, slowest first), and a step over budget on a release build fails the launch perf test, which runs in the release gate and never in the builder's ladder. Starting budgets (release build, warm disk, three projects), each then held by the ratchet: first frame 1,500 ms from process start; engine spawned 500 ms later; first health 2,000 ms after spawn; ready 1,000 ms later; front project 1,500 ms; all projects 3,000 ms. Built: `LaunchSummary` formats the line and `LaunchProfile` logs it once at `all libraries ready` (`fichero/Tests/Unit/general/App/LaunchSummaryTests.swift`); `scripts/perf_launch_check.py` is red when the log's `launch summary:` line marks a step OVER (`fichero-builder/tests/test_launch_budgets.py`). Not built: the nightly step that launches a release build and hands its log to the script, and the line read on a release build. Was the starting set: #8258 tightens the first frame to 300 ms and adds the live front-project budgets (1.5 s warm, 4 s cold) in `engine.launch.instant-budgets`, which the same summary line and script hold.
 - `engine.launch.app-budgets-from-launch-profile` — **[PARTIAL]** (#4441) built: `scripts/perf_launch_check.py` reads one launch log and holds the first window to 3,000 ms, `connect() entry` to 1,000 ms after `applicationWillFinishLaunching`, the ContentView first frame to 1,500 ms from process start, and the front project (1,500 ms) and every project (3,000 ms) after `markReady`; a launch that did not log a milestone is red (`fichero-builder/tests/test_launch_budgets.py`). These figures are retired by `engine.launch.instant-budgets` when Step 4.1 lands. Not done: the nightly step that launches a build on a check runner and hands its log to the script.
@@ -172,11 +172,11 @@ against the code before it was written in.
 
 Amends, landing with the step named (the owning spec's text changes in that step's commit, never before):
 `transport.starting-is-not-unreachable` (`transport/transport-http-uds.md`) keeps the starting-versus-outage
-distinction but moves it to the toolbar item when a snapshot is drawn (Step 4.11); the cached-to-live swap is a
+distinction but moves it to the toolbar item when a snapshot is drawn (Step 7.2); the cached-to-live swap is a
 `by-design` identity transition of `observable.wholesale-replacement-only-on-identity-change`
-(`harness/observable-data-layer.md`), entered in `scripts/store_wholesale_reload_allowlist.json` (Step 4.11); the
+(`harness/observable-data-layer.md`), entered in `scripts/store_wholesale_reload_allowlist.json` (Step 7.2); the
 project's version stamp is the one `data.migrations.format-number` (`architecture/data-layer.md`) names, never a second
-(Step 4.5).
+(Step 5.2).
 
 #### The window from a snapshot
 
@@ -247,184 +247,306 @@ Stage 1 comes first because every later step would otherwise be done once per pa
 
 ### Stage 1 — One path for each job
 
+### Stage 1 — One path for each job
+
 #### Step 1.1 — one restart path through the controller (#7244)
+- Status: done
 - Behaviours: `engine.one-restart-path`
 - Tests: fichero/fichero-core/Tests/FicheroCoreTests/EngineRestartPolicyTests.swift (new cases in that file: no file outside the controller and the service calls `backendService.stop()` or `.start()`; `restart(reason:)` runs stop, start, health, client re-pointing and the post-health handoff once), fichero/Tests/Unit/general/Sharing/EngineHostSwitchTests.swift
+- Files: fichero/fichero/Services/EngineLifecycleController.swift, fichero/fichero/Views/Settings/Engine/EngineSettingsView.swift, fichero/fichero/Services/EngineHostSwitch.swift
+- Done when: done (EngineRestartPolicyTests.swift and EngineHostSwitchTests.swift assert it)
 - Size: M
 
 #### Step 1.2 — one engine start route: the dev scripts run the module (#7247)
+- Status: open
 - Behaviours: `engine.one-start-route`, `engine.dev-local-starts-its-engine`
 - Tests: fichero-builder/tests/test_start_dev_local_engine.py (new cases in that file: no script starts uvicorn on the engine's app), fichero/Tests/Unit/general/Services/DevLocalEngineLauncherTests.swift
+- Files: scripts/dev_engine.sh, scripts/start_dev_local_engine.sh, fichero-server/src/fichero_server/security/launch_secret.py
+- Done when: test_start_dev_local_engine.py has a case that a restarted dev engine hands the running app the secret it already holds (#6532), and DevLocalEngineLauncherTests.swift stays green
 - Size: M
 
 #### Step 1.3 — a project's load state in one place, one way out of the open list (#3989)
+- Status: done
 - Behaviours: `engine.library-load-state-is-one-machine`, `engine.library-scope-stopped-on-every-removal`
 - Tests: fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift (new cases in that file: one load state per project, the three sets gone), fichero/Tests/Unit/general/Models/LibrarySecurityScopeBalanceTests.swift
+- Files: fichero/fichero/Views/Library/LibraryView+FilterAndBatch.swift, fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift
+- Done when: done (LaunchWindowLoadTests.swift and LibrarySecurityScopeBalanceTests.swift assert it)
 - Size: M
 
 #### Step 1.4 — Use it on a :8765 holder goes through the socket's contract check (#6262)
+- Status: done
 - Behaviours: `engine.port-8765-use-it-checks-the-contract`
 - Tests: fichero/Tests/Unit/general/Services/PortConflictDecisionTests.swift
+- Files: fichero/fichero/Services/EmbeddedBackendService+Ports.swift
+- Done when: done (PortConflictDecisionTests.swift asserts it)
 - Size: S
 
 ### Stage 2 — Launch in seconds, measured
 
 #### Step 2.1 — the launch summary line and its budgets (#7262)
+- Status: open
 - Behaviours: `engine.launch.budgets-per-step`, `engine.launch.app-budgets-from-launch-profile`, `engine.launch.engine-health-budget`, `engine.adopting-a-live-engine-is-instant`
 - Tests: fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift, fichero-builder/tests/test_launch_budgets.py, fichero-server/tests/perf/test_engine_launch_budget_perf.py
+- Files: scripts/perf_launch_check.py, fichero-builder/tests/test_launch_budgets.py, fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift
+- After: Step 1.2
 - Depends on: 1.2
+- Done when: test_launch_budgets.py and test_engine_launch_budget_perf.py fail above a budget on a release build, and LaunchPerformanceUITests prints the one launch summary line with each step's time and budget
 - Size: M
 
 #### Step 2.2 — the remaining launch callers wait for ready (#6375)
+- Status: open
 - Behaviours: `engine.launch.no-engine-call-before-ready`
 - Tests: fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift
+- Files: fichero/fichero/Services/EngineReadinessProbe.swift, fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift
+- Done when: NoEngineCallBeforeReadyTests: every remaining launch caller waits for EngineReadyGate; none dials before the first health answer
 - Size: S
 
 #### Step 2.3 — a launch asks only for what the first window shows (#5228)
+- Status: open
 - Behaviours: `engine.launch.library-lists-load-on-demand`
 - Tests: fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift (new cases in that file: a stub engine sees no workflows or comparisons request in a launch with no such pane; opening the pane sends one)
+- Files: fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift, fichero/fichero/Models/LibraryManager.swift
+- After: Step 2.2
 - Depends on: 1.3, 2.2
+- Done when: NoEngineCallBeforeReadyTests: a stub engine sees no workflows or comparisons request in a launch with no such pane, and opening the pane sends one
 - Size: M
 
 #### Step 2.4 — the sidebar group is built once per change (#7249)
+- Status: open
 - Behaviours: `engine.launch.sidebar-built-once-and-no-focus-churn`
 - Tests: fichero/Tests/Unit/general/Models/SidebarItemIndexTests.swift (new cases in that file: at most two builds per project in a launch), fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift
+- Files: fichero/fichero/Views/Sidebar/Components/SidebarObservers.swift, fichero/Tests/Unit/general/Models/SidebarItemIndexTests.swift
+- After: Step 2.1
+- Done when: SidebarItemIndexTests: at most two builds per project in a launch; LaunchPerformanceUITests shows no repeated focused-value write
 - Size: S
 
 #### Step 2.5 — the launch hangs traced again on a release build (#3979)
+- Status: open
 - Behaviours: `engine.launch-path-never-blocks-main`
 - Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift, fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift
+- Files: fichero/fichero/FicheroApp.swift, fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift
+- After: Step 2.1, Step 2.4
 - Depends on: 2.1
+- Done when: a release-build trace of the launch is attached to the issue and each main-thread hang over 250 ms is fixed or closed with it; StartupWorkGateTests and LaunchPerformanceUITests stay green
 - Size: S
+
+#### Step 2.6 — the app import stays inside its module budget until the engine is ready (#7105)
+- Status: open
+- Behaviours: `engine.launch.tool-stack-not-before-ready`
+- Tests: fichero-server/tests/unit/api/test_lazy_engine_imports.py, fichero-server/tests/unit/mcp/test_mcp_tools_load_at_start.py
+- Files: fichero-server/src/fichero_server/api/main.py, fichero-server/tests/unit/api/test_lazy_engine_imports.py
+- Done when: test_lazy_engine_imports.py passes in full (no Quartz, httpx, PIL or defusedxml before ready; module count within the stated budget) and test_mcp_tools_load_at_start.py passes
+- Size: M
 
 ### Stage 3 — Hold the line
 
 #### Step 3.1 — a refusal's reason reaches the person through one helper (#3931)
+- Status: open
 - Behaviours: `engine.error-detail-reaches-the-caller`
 - Tests: fichero/fichero-core/Tests/FicheroCoreTests/AccessErrorTests.swift, fichero-server/tests/unit/api/test_body_dropping_sites_3931.py (the count of sites, held at 0), fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py
+- Files: fichero-server/src/fichero_server/recipes/cards.py, fichero-server/src/fichero_server/api/routes/mcp/servers.py, fichero-server/tests/unit/api/test_structured_refusals_declared_5094.py
 - Depends on: 1.1
+- Done when: test_structured_refusals_declared_5094.py passes (the four named operations declare their 404 as ErrorDetail; the shrink-only list is not raised) and test_body_dropping_sites_3931.py stays at 0
 - Size: M
 
 #### Step 3.2 — live updates reconnect without a notice (#3403)
+- Status: open
 - Behaviours: `engine.live-updates-pause-ux`
 - Tests: fichero/Tests/Unit/general/Transport/ChangeStreamReconnectRegistersLibraryTests.swift
+- Files: fichero/fichero/Services/LibraryChangeStream.swift, fichero/Tests/Unit/general/Transport/ChangeStreamReconnectRegistersLibraryTests.swift
 - Depends on: 1.1
+- Done when: ChangeStreamReconnectRegistersLibraryTests passes on the builder's ladder and a stream that reconnects while the engine is ready shows no notice
 - Size: S
 
 #### Step 3.3 — an idle engine releases what a job loaded (#4999)
+- Status: open
 - Behaviours: `engine.idle-footprint-ceiling`
 - Tests: fichero-server/tests/perf/test_engine_cold_start_perf.py (new case in that file: resident memory five minutes after a job ends)
+- Files: fichero-server/tests/perf/test_engine_cold_start_perf.py, fichero-server/src/fichero_server/knowledge
+- After: Step 2.1
 - Depends on: 2.1
+- Done when: test_engine_cold_start_perf.py has a case that fails when resident memory five minutes after a job ends is above the measured ceiling
 - Size: M
 
 #### Step 3.4 — botocore named, dropped if unused, and pinned out (#3929)
+- Status: done
 - Behaviours: `engine.bundle-trim-litellm`
 - Tests: fichero-server/tests/unit/scripts/test_check_engine_embed_filelist.py (new case in that file: neither package is in the lock)
+- Files: fichero-server/uv.lock, fichero-server/tests/unit/scripts/test_check_engine_embed_filelist.py
 - Depends on: 1.2
+- Done when: done (test_check_engine_embed_filelist.py passes; botocore stays, named as the langchain-aws chain)
 - Size: S
 
 #### Step 3.5 — the App Store build opens a project under its container home (#3982)
+- Status: open
 - Behaviours: `engine.dmg-mas-byte-identical-guard`
 - Tests: fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py, fichero-server/tests/unit/api/test_owner_opened_library_is_served.py (new case in that file: a project under the container home is allowed)
+- Files: fichero-server/tests/unit/scripts/test_embed_phase_one_engine_for_dmg_and_mas_3982.py, fichero-server/tests/unit/api/test_owner_opened_library_is_served.py
+- After: Step 1.2
 - Depends on: 1.2
+- Done when: the signed sandboxed App Store launch leg is run once at the release gate and its log recorded in the issue; the two tests pass
 - Size: S
 
 #### Step 3.6 — the launch layout crash: a repro, then the fix (#5628)
+- Status: waiting (needs a repro; see Open questions)
 - Behaviours: `engine.launch-layout-settles`
 - Tests: fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift (a cold launch settles for 15 s)
+- Files: fichero/Tests/UI/general/Launch/LaunchPerformanceUITests.swift
+- After: Step 2.1
 - Depends on: 2.1
+- Done when: a crash report that names the control gives a repro; then a cold launch settles for 15 s in LaunchPerformanceUITests (owner question: wait, recommended)
 - Size: S
 
-### Stage 4 — The instant window (#8258)
+### Stage 4 — Measure the instant window (#8258)
+
 
 Measurement first, so every later step shows its seconds; then the engine's start, then the window. Each step is about
 one worker-hour and lands with its own test; the queue name is in brackets. The five startup steps queued before this
-revision are reconciled by name: `startup-health-lean` is kept and widened (Step 4.2: the library-header paths and the
-app database's index rebuild); `startup-lazy-routes` is kept and re-scoped (Step 4.4: the `"starting"` status, the
-probe reading it, a failed group); `startup-open-once` is kept and re-scoped (Step 4.5: the persisted stamp and the
-interrupted and new migration cases), with its rescan half split out (Step 4.6); `startup-no-tls-spawn` is kept as it
-was (Step 4.7); `startup-window-first` is re-scoped to the restore leaving the first frame (Step 4.9), the snapshot
-itself becoming Steps 4.10 and 4.11. The readiness endpoint, the timing test, the App Store start and the failure
-states are new steps. Deferred route registration (4.4) and the cached-to-live reconciliation (4.11) carry the most
+revision are reconciled by name: `startup-health-lean` is kept and widened (Step 5.1: the library-header paths and the
+app database's index rebuild); `startup-lazy-routes` is kept and re-scoped (Step 7.1: the `"starting"` status, the
+probe reading it, a failed group); `startup-open-once` is kept and re-scoped (Step 5.2: the persisted stamp and the
+interrupted and new migration cases), with its rescan half split out (Step 6.2); `startup-no-tls-spawn` is kept as it
+was (Step 5.3); `startup-window-first` is re-scoped to the restore leaving the first frame (Step 5.4), the snapshot
+itself becoming Steps 6.4 and 7.2. The readiness endpoint, the timing test, the App Store start and the failure
+states are new steps. Deferred route registration (7.1) and the cached-to-live reconciliation (7.2) carry the most
 risk: each is timeboxed at one hour, leaves a named follow-up if it runs over, and is not marked built until its
 end-to-end acceptance passes.
 
+The stage numbers are the waves: every step in a wave can be built at once, and a step names in `After:` only steps of an earlier wave or one that shares a file with it in its own wave. The #8258 steps were Steps 4.1 to 4.13 before the 2026-12-27 grooming; they were renumbered into waves 4 to 8 (the queue names in brackets did not change).
+
 #### Step 4.1 — the instant budgets and the engine startup-timing test (#8258) [startup-timing-test]
+- Status: open
 - Behaviours: `engine.launch.instant-budgets`, `engine.launch.startup-timing-test`
 - Tests: fichero-builder/tests/test_launch_budgets.py (new cases in that file: the new milestones, the warm and cold budgets, a summary with a failed project), test_engine_startup_timing_8258.py (new, under fichero-server/tests/unit/api; red on today's base for each deterministic check)
+- Files: fichero-builder/tests/test_launch_budgets.py, test_engine_startup_timing_8258.py (new), scripts/verify_python.sh
+- Done when: test_engine_startup_timing_8258.py (new) is red on today's base for each deterministic check, and test_launch_budgets.py has the new milestones and the warm and cold budgets
 - Size: M
 
-#### Step 4.2 — health opens nothing, on every path (#8258) [startup-health-lean]
-- Behaviours: `engine.launch.health-opens-nothing`; corrects `engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`
-- Tests: test_health_opens_nothing_8258.py (new, under fichero-server/tests/unit/api: each header case with the openers patched to raise and the app database's open suspended), fichero-server/tests/unit/api/test_provider_seed_after_yield.py
-- Depends on: 4.1
-- Size: M
-
-#### Step 4.3 — readiness by an authenticated endpoint that opens nothing (#8258) [startup-ready-endpoint]
-- Behaviours: `engine.launch.ready-without-global-library` (the gate opening after the authenticated leg; Step 2.2's behaviour returns to [OK] with it)
-- Tests: test_ready_without_global_library_8258.py (new, under fichero-server/tests/unit/api: `/api/ready` 401 without a token, answers with `global.fichero` held, the warm-up fires on its first 200, `POST /api/library` does not wait on `global.fichero`), fichero/Tests/Unit/general/Transport/EngineReadinessProbeTests.swift (new cases in that file: the gate opens after the authenticated leg)
-- Depends on: 4.2
-- Size: M
-
-#### Step 4.4 — the socket binds before the route groups import (#8258) [startup-lazy-routes]
-- Behaviours: `engine.launch.socket-bound-before-routes`, `engine.readiness-probe-proves-routes`
-- Tests: fichero-server/tests/unit/api/test_lazy_engine_imports.py (new cases in that file: no route module before the socket accepts; no hidden-tier group in a release tier; `"starting"` while groups import; a failed group is `"unhealthy"` and its requests 503), fichero-server/tests/unit/api/test_health_proves_routes_4874.py, fichero/Tests/Unit/general/Transport/EngineReadinessProbeTests.swift (new case in that file: a 200 `"starting"` body is not ready)
-- Depends on: 4.3
-- Size: M
-
-#### Step 4.5 — a current project opens without redoing its migrations (#8258) [startup-open-once]
-- Behaviours: `engine.launch.library-open-skips-done-work`
-- Tests: test_library_open_skips_done_work_8258.py (new, under fichero-server/tests/unit/db: second open counts zero; one format behind migrates once; a new migration runs once; an interrupted migration finishes on the next open; a WAL replay still rebuilds), fichero-server/tests/unit/db/test_wal_poison_recovery.py
-- Depends on: 4.1
-- Size: M
-
-#### Step 4.6 — the synced-folder rescan runs after the open returns (#8258) [startup-rescan-after-open]
-- Behaviours: `engine.launch.rescan-after-open`
-- Tests: test_library_open_skips_done_work_8258.py (new cases in that file, created by Step 4.5: the open returns before the rescan starts; what the rescan finds is held for the launch alert)
-- Depends on: 4.5
-- Size: S
-
-#### Step 4.7 — one engine process, no TLS with Sharing off (#8258) [startup-no-tls-spawn]
-- Behaviours: `engine.launch.no-tls-prep-in-local-mode`
-- Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift (new cases in that file: no TLS step and no certificate argument with Sharing off; Sharing on prepares it and restarts once)
-- Depends on: 4.1
-- Size: M
-
-#### Step 4.8 — the App Store build starts its engine ahead of the window (#8258) [startup-app-store-ahead]
-- Behaviours: `engine.launch.app-store-starts-ahead`
-- Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift (new case in that file: the predicate under `FICHERO_APP_STORE`); the signed sandboxed launch leg is the release gate's, recorded with its log
-- Depends on: 4.7
-- Size: S
-
-#### Step 4.9 — the saved projects never block the first frame (#8258) [startup-window-first]
-- Behaviours: `engine.launch.saved-projects-never-block-first-frame`
-- Tests: fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift (new cases in that file: restore runs once, after the first frame; a volume that never answers dims its project), fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift
-- Depends on: 4.1
-- Size: M
-
-#### Step 4.10 — the launch snapshot: what it holds, its bound and when it is thrown away (#8258) [startup-snapshot-store]
-- Behaviours: `engine.launch.window-from-snapshot` (the store and the first frame drawn from it: the allowlist, shared projects left out, the size bound, the invalidation rules, the file's place and mode)
-- Tests: LaunchSnapshotTests.swift (new, under fichero/Tests/Unit/general/Models: keys at every depth against the allowlist; a shared project absent; one case per invalidation rule; the bound)
-- Depends on: 4.9
-- Size: M
-
-#### Step 4.11 — panels drawn cached, then live, in the eye's order (#8258) [startup-progressive-live]
-- Behaviours: `engine.launch.no-connecting-screen`, `engine.launch.progressive-load-order` (the first frame drawn from Step 4.10's snapshot); amends `transport.starting-is-not-unreachable` and enters the cached-to-live swap in `scripts/store_wholesale_reload_allowlist.json`
-- Tests: fichero/Tests/UI/general/Launch/ColdLaunchReachesLibraryUITests.swift (new cases in that file: a late stub sees cached panels first, the state invariant on every recorded change), fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift (new cases in that file: the request order with staggered replies; a late answer for an older navigation is dropped)
-- Depends on: 4.10, 4.3
-- Size: M
-
-#### Step 4.12 — actions queue inline, and the cached window survives engine trouble (#8258) [startup-failure-keeps-cache]
-- Behaviours: `engine.launch.actions-queue-not-modal`, `engine.launch.cached-ui-survives-engine-trouble`, `engine.auto-respawn-bounded-backoff`
-- Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift (new case in that file: queued requests fail when the restarts are spent), fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift (new cases in that file: one restart loop; a crash every 74 s is counted), fichero/Tests/UI/general/Launch/LaunchStabilityUITests.swift (new cases in that file: one per failure state, no modal)
-- Depends on: 4.11
-- Size: M
-
-#### Step 4.13 — blocking routes are plain defs, off the event loop (#8466)
+#### Step 4.2 — blocking routes are plain defs, off the event loop (#8466)
+- Status: open
 - Behaviours: `engine.no-sync-work-on-loop`
 - Tests: fichero-server/tests/unit/api/test_compare_readers_off_the_loop_8466.py
-- Depends on: 4.12
+- Files: fichero-server/src/fichero_server/api/routes/document/compare_readings.py, fichero-server/tests/unit/api/test_compare_readers_off_the_loop_8466.py
+- Done when: test_compare_readers_off_the_loop_8466.py passes and no other async def route under api/routes holds a blocking call (a walk test added to that file)
 - Size: S
+
+### Stage 5 — The engine's start, cut to what the first window needs (#8258)
+
+#### Step 5.1 — health opens nothing, on every path (#8258) [startup-health-lean]
+- Status: open
+- Behaviours: `engine.launch.health-opens-nothing`; corrects `engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`
+- Tests: test_health_opens_nothing_8258.py (new, under fichero-server/tests/unit/api: each header case with the openers patched to raise and the app database's open suspended), fichero-server/tests/unit/api/test_provider_seed_after_yield.py
+- Files: fichero-server/src/fichero_server/api/main.py, fichero-server/src/fichero_server/db/app.py, fichero-server/src/fichero_server/llm/kraken_runtime.py, fichero-server/src/fichero_server/security/sharing_report.py
+- After: Step 4.1
+- Depends on: 4.1
+- Done when: test_health_opens_nothing_8258.py (new): each header case with the openers patched to raise and the app database's open suspended, and test_provider_seed_after_yield.py passes
+- Size: M
+
+#### Step 5.2 — a current project opens without redoing its migrations (#8258) [startup-open-once]
+- Status: open
+- Behaviours: `engine.launch.library-open-skips-done-work`
+- Tests: test_library_open_skips_done_work_8258.py (new, under fichero-server/tests/unit/db: second open counts zero; one format behind migrates once; a new migration runs once; an interrupted migration finishes on the next open; a WAL replay still rebuilds), fichero-server/tests/unit/db/test_wal_poison_recovery.py
+- Files: fichero-server/src/fichero_server/db/manager.py, fichero-server/src/fichero_server/db/__init__.py
+- After: Step 4.1
+- Depends on: 4.1
+- Done when: test_library_open_skips_done_work_8258.py (new): second open counts zero migrations, one format behind migrates once, an interrupted migration finishes, a WAL replay still rebuilds
+- Size: M
+
+#### Step 5.3 — one engine process, no TLS with Sharing off (#8258) [startup-no-tls-spawn]
+- Status: open
+- Behaviours: `engine.launch.no-tls-prep-in-local-mode`
+- Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift (new cases in that file: no TLS step and no certificate argument with Sharing off; Sharing on prepares it and restarts once)
+- Files: fichero/fichero/Services/EmbeddedBackendService+Spawn.swift, fichero/fichero/Services/EmbeddedBackendService+TLS.swift, fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift
+- After: Step 4.1
+- Depends on: 4.1
+- Done when: StartupWorkGateTests: no TLS step and no certificate argument with Sharing off; Sharing on prepares it and restarts once
+- Size: M
+
+#### Step 5.4 — the saved projects never block the first frame (#8258) [startup-window-first]
+- Status: open
+- Behaviours: `engine.launch.saved-projects-never-block-first-frame`
+- Tests: fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift (new cases in that file: restore runs once, after the first frame; a volume that never answers dims its project), fichero/Tests/Unit/general/Models/LaunchWindowLoadTests.swift
+- Files: fichero/fichero/Models/Library/SavedLibraryProbe.swift, fichero/fichero/FicheroApp.swift, fichero/Tests/Unit/general/Models/SavedLibraryProbeTests.swift
+- After: Step 4.1
+- Depends on: 4.1
+- Done when: SavedLibraryProbeTests: restore runs once, after the first frame, and a volume that never answers dims its project; LaunchWindowLoadTests stays green
+- Size: M
+
+### Stage 6 — Readiness, the rescan, the App Store start and the snapshot (#8258)
+
+#### Step 6.1 — readiness by an authenticated endpoint that opens nothing (#8258) [startup-ready-endpoint]
+- Status: open
+- Behaviours: `engine.launch.ready-without-global-library` (the gate opening after the authenticated leg; Step 2.2's behaviour returns to [OK] with it)
+- Tests: test_ready_without_global_library_8258.py (new, under fichero-server/tests/unit/api: `/api/ready` 401 without a token, answers with `global.fichero` held, the warm-up fires on its first 200, `POST /api/library` does not wait on `global.fichero`), fichero/Tests/Unit/general/Transport/EngineReadinessProbeTests.swift (new cases in that file: the gate opens after the authenticated leg)
+- Files: fichero-server/src/fichero_server/api/main.py, fichero-server/src/fichero_server/api/routes/library/core.py, fichero/fichero/Services/EngineReadinessProbe.swift
+- After: Step 5.1
+- Depends on: 5.1
+- Done when: test_ready_without_global_library_8258.py (new): /api/ready is 401 without a token and answers with global.fichero held; EngineReadinessProbeTests: the gate opens after the authenticated leg
+- Size: M
+
+#### Step 6.2 — the synced-folder rescan runs after the open returns (#8258) [startup-rescan-after-open]
+- Status: open
+- Behaviours: `engine.launch.rescan-after-open`
+- Tests: test_library_open_skips_done_work_8258.py (new cases in that file, created by Step 5.2: the open returns before the rescan starts; what the rescan finds is held for the launch alert)
+- Files: fichero-server/src/fichero_server/db/manager.py
+- After: Step 5.2
+- Depends on: 5.2
+- Done when: test_library_open_skips_done_work_8258.py: the open returns before the rescan starts, and what the rescan finds is held for the launch alert
+- Size: S
+
+#### Step 6.3 — the App Store build starts its engine ahead of the window (#8258) [startup-app-store-ahead]
+- Status: open
+- Behaviours: `engine.launch.app-store-starts-ahead`
+- Tests: fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift (new case in that file: the predicate under `FICHERO_APP_STORE`); the signed sandboxed launch leg is the release gate's, recorded with its log
+- Files: fichero/fichero/Services/EmbeddedBackendService+Spawn.swift, fichero/Tests/Unit/general/Services/StartupWorkGateTests.swift
+- After: Step 5.3
+- Depends on: 5.3
+- Done when: StartupWorkGateTests: the start-ahead predicate under FICHERO_APP_STORE; the signed sandboxed launch leg's log is recorded at the release gate
+- Size: S
+
+#### Step 6.4 — the launch snapshot: what it holds, its bound and when it is thrown away (#8258) [startup-snapshot-store]
+- Status: open
+- Behaviours: `engine.launch.window-from-snapshot` (the store and the first frame drawn from it: the allowlist, shared projects left out, the size bound, the invalidation rules, the file's place and mode)
+- Tests: LaunchSnapshotTests.swift (new, under fichero/Tests/Unit/general/Models: keys at every depth against the allowlist; a shared project absent; one case per invalidation rule; the bound)
+- Files: a new LaunchSnapshotStore.swift beside DocumentStore.swift, a new LaunchSnapshotTests.swift under fichero/Tests/Unit/general/Models
+- After: Step 5.4
+- Depends on: 5.4
+- Done when: LaunchSnapshotTests (new): keys at every depth against the allowlist, a shared project absent, one case per invalidation rule, the size bound
+- Size: M
+
+### Stage 7 — Deferred routes, and panels cached then live (#8258)
+
+#### Step 7.1 — the socket binds before the route groups import (#8258) [startup-lazy-routes]
+- Status: open
+- Behaviours: `engine.launch.socket-bound-before-routes`, `engine.readiness-probe-proves-routes`
+- Tests: fichero-server/tests/unit/api/test_lazy_engine_imports.py (new cases in that file: no route module before the socket accepts; no hidden-tier group in a release tier; `"starting"` while groups import; a failed group is `"unhealthy"` and its requests 503), fichero-server/tests/unit/api/test_health_proves_routes_4874.py, fichero/Tests/Unit/general/Transport/EngineReadinessProbeTests.swift (new case in that file: a 200 `"starting"` body is not ready)
+- Files: fichero-server/src/fichero_server/api/main.py, fichero-server/src/fichero_server/api/lazy_routes.py, fichero-server/src/fichero_server/__main__.py, fichero/fichero/Services/EngineReadinessProbe.swift
+- After: Step 6.1
+- Depends on: 6.1
+- Done when: test_lazy_engine_imports.py: no route module before the socket accepts, status starting while groups import, a failed group is unhealthy and its requests 503; EngineReadinessProbeTests: a 200 starting body is not ready
+- Size: M
+
+#### Step 7.2 — panels drawn cached, then live, in the eye's order (#8258) [startup-progressive-live]
+- Status: open
+- Behaviours: `engine.launch.no-connecting-screen`, `engine.launch.progressive-load-order` (the first frame drawn from Step 6.4's snapshot); amends `transport.starting-is-not-unreachable` and enters the cached-to-live swap in `scripts/store_wholesale_reload_allowlist.json`
+- Tests: fichero/Tests/UI/general/Launch/ColdLaunchReachesLibraryUITests.swift (new cases in that file: a late stub sees cached panels first, the state invariant on every recorded change), fichero/Tests/Unit/general/Models/NoEngineCallBeforeReadyTests.swift (new cases in that file: the request order with staggered replies; a late answer for an older navigation is dropped)
+- Files: a new LaunchSnapshotStore.swift beside DocumentStore.swift, fichero/fichero/Models/DocumentStore.swift, scripts/store_wholesale_reload_allowlist.json
+- After: Step 6.4, Step 6.1
+- Depends on: 6.4, 6.1
+- Done when: ColdLaunchReachesLibraryUITests: a late stub sees cached panels first and the state invariant holds on every recorded change; NoEngineCallBeforeReadyTests: request order with staggered replies and a late answer for an older navigation is dropped
+- Size: M
+
+### Stage 8 — Failure keeps the cached window (#8258)
+
+#### Step 8.1 — actions queue inline, and the cached window survives engine trouble (#8258) [startup-failure-keeps-cache]
+- Status: open
+- Behaviours: `engine.launch.actions-queue-not-modal`, `engine.launch.cached-ui-survives-engine-trouble`, `engine.auto-respawn-bounded-backoff`
+- Tests: fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift (new case in that file: queued requests fail when the restarts are spent), fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift (new cases in that file: one restart loop; a crash every 74 s is counted), fichero/Tests/UI/general/Launch/LaunchStabilityUITests.swift (new cases in that file: one per failure state, no modal)
+- Files: fichero/fichero/Services/EngineLifecycleController.swift, fichero/fichero/Services/EmbeddedBackendService.swift, fichero/fichero-api-client/Tests/FicheroAPIClientTests/EngineReadyGateTests.swift
+- After: Step 7.2
+- Depends on: 7.2
+- Done when: EngineReadyGateTests: queued requests fail when the restarts are spent; BackendDropAutoRestartTests: one restart loop, a crash every 74 s is counted; LaunchStabilityUITests: one case per failure state, no modal
+- Size: M
 
 ## Test matrix
 
@@ -455,6 +577,8 @@ end-to-end acceptance passes.
 - 2026-12-01 owner: q.35 #5272: may the engine be kept warm between launches? Answer: No: the engine is never warm between launches. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.36 #3929: drop litellm and botocore? Answer: Drop them if unused. (moved from the questions list, #8514)
 - undated: Decision with no spec home or a partial one: A library may be anywhere; a folder grant is minted only from a panel the person used; three keychain states (deleted library-location-grants-and-keychain-states.md, b6e91e7476). No line says 'only from a panel'; #7076 and #7092 just fixed bugs in exactly this. Phase 1. (moved from the master plan of 2026-11-28, §15.1 row 4, #8514)
+- 2026-12-27 manager (engineering, grooming): the #8258 steps are renumbered into waves 4 to 8 so cheap workers build each wave in parallel; the queue names in brackets are unchanged. Behaviours with a red test on the base (`engine.launch.tool-stack-not-before-ready`, `engine.error-detail-reaches-the-caller`) are [PARTIAL] until the test passes; a test's budget or list is never raised to make it pass (Steps 2.6 and 3.1).
+- 2026-12-27 manager (engineering): issues #7497, #7498 and #7499 belong to `libraries-and-registry`, #7340 to `concepts-and-terms`, #8263 and #8119 to `test-environment-contract`, and #8271 to `about`; they leave this milestone. #6093 is built by Step 5.1, #8568 by Step 8.1, #7262 and #5257 by Step 2.1, #7249 by Step 2.4, #3979, #3980 and #4441 by Step 2.5, #6532 by Step 1.2, #4999 by Step 3.3.
 
 ## Open questions for the creative director
 
