@@ -48,3 +48,9 @@ def test_the_script_tier_reads_the_citing_commits_of_the_landed_log():
     cited = audit.cited_by_landed(log)
     assert cited[7] == "aaa111" and cited[8] == "bbb222"
     assert closure.decide(labels=[], why="done", behaviours=(("a.b", "[OK]"),), sha=cited[7]).action == "close"
+
+
+def test_a_model_proposal_on_a_needs_your_test_issue_holds_even_when_every_bullet_is_done():
+    issue = audit.Issue(7, labels=("needs-your-test",), behaviours=(("a.b", "[OK]"),))
+    (p,) = audit.model_tier("Already built: #7 tests/test_x.py::test_y\n")
+    assert audit.act(issue, p).action == "hold"

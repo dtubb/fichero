@@ -65,7 +65,8 @@ def act(issue: Issue, p: Proposal, *, said: str = "") -> closure.Decision:
     proposals are decided with `closing=False`, so they can only hold or comment."""
     if p.tier == "script":
         return closure.decide(labels=issue.labels, why="done", behaviours=issue.behaviours, sha=p.sha, said=said)
-    if any(t not in closure.DONE_TAGS for _, t in issue.behaviours):  # an open owning bullet keeps the issue open
-        return closure.Decision("hold")
+    d = closure.decide(labels=issue.labels, why=p.why, closing=False, behaviours=issue.behaviours)  # needs-your-test and an open bullet hold
+    if d.action == "hold":
+        return d
     text = f"Audit proposal ({p.why}, model tier; not closed by the audit): see the spec's owning bullets."
     return closure.Decision("hold") if text in said else closure.Decision("comment", text)

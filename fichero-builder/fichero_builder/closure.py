@@ -42,7 +42,7 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     if HOLD_LABEL in labels and why != "owner":
         return Decision("hold")
     if why not in ("done", "owner"):
-        if closing and any(t not in DONE_TAGS for _, t in behaviours):  # plan.close.not-done-needs-no-open-bullet (#8622)
+        if any(t not in DONE_TAGS for _, t in behaviours):  # plan.close.not-done-needs-no-open-bullet (#8622)
             return Decision("hold")
         return Decision("close" if closing else "comment")
     if not closing:
