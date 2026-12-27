@@ -1,7 +1,7 @@
 """The files cleared of file_length stay under the cap (#5995).
 
-Commit c1faf17dba moved extra types and extensions out of the first eight
-files into new files beside them; the commits that followed moved out the
+The first commit of #5995 moved extra types and extensions out of the first
+eight files into new files beside them; the second commit moved out the
 second eight. This runs the real `swiftlint` binary on every listed file under
 the root config and fails if any of them reports file_length again.
 A missing `swiftlint` on PATH is a failure, not a skip: the guard cannot be
