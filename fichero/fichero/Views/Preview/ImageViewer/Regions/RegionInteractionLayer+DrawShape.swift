@@ -20,7 +20,9 @@ extension RegionInteractionLayer {
     /// True when the event belongs to a polygon or baseline drawing (so nothing else acts on it).
     func handleDrawShape(_ event: PreviewPointerEvent, at viewPoint: CGPoint, in size: CGSize) -> Bool {
         guard onDrawShapeCommit != nil, drawsSegments, isAddingRegion, drawKind != .box else {
-            if !drawingPoints.isEmpty { drawingPoints = [] }  // the tool changed mid-drawing: dropped
+            // The tool changed mid-drawing: dropped. In Select the points are ⌥-clicked: only a press without ⌥ drops them.
+            let keptInSelect = isBandSelecting && !(event.phase == .pressed && !event.option)
+            if !drawingPoints.isEmpty, !keptInSelect { drawingPoints = [] }
             return false
         }
         // Clicks, not drags, place points; the drag and release of a band begun at the first point go on to the band.
@@ -52,6 +54,7 @@ extension RegionInteractionLayer {
     @ViewBuilder
     func liveDrawing(in size: CGSize) -> some View {
         if !drawingPoints.isEmpty, visible.width > 0, visible.height > 0 {
+            let kind = isBandSelecting ? SegmentShapes.DrawKind.baseline : drawKind  // in Select the points are a baseline
             let points = drawingPoints.map {
                 CGPoint(x: ($0[0] - visible.minX) / visible.width * size.width,
                         y: ($0[1] - visible.minY) / visible.height * size.height)
@@ -62,9 +65,9 @@ extension RegionInteractionLayer {
                     path.move(to: first)
                     points.dropFirst().forEach { path.addLine(to: $0) }
                 }
-                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: drawKind == .baseline ? 2 : 1.5, dash: [4]))
+                .stroke(Color.accentColor, style: StrokeStyle(lineWidth: kind == .baseline ? 2 : 1.5, dash: [4]))
                 // A polygon shows the edge that would close it, and its first point stands out: that is the one to click.
-                let closable = drawKind == .polygon && points.count >= SegmentShapes.DrawKind.polygon.minimumPoints
+                let closable = kind == .polygon && points.count >= SegmentShapes.DrawKind.polygon.minimumPoints
                 if closable, let first = points.first, let last = points.last {
                     Path { path in
                         path.move(to: last)
