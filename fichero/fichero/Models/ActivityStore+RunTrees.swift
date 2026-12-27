@@ -89,18 +89,6 @@ extension ActivityStore {
         }
     }
 
-    /// Pause or resume all background work (the audited `background.pause`); the summary is read again at once so the
-    /// controls turn. Returns the engine's refusal, in its words, or nil.
-    func setBackgroundPaused(_ paused: Bool) async -> String? {
-        do {
-            _ = try await activityService.setBackgroundPaused(paused)
-            await refreshBackgroundJobs()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
-
     /// Stop one row's job and what is under it (the audited `job.cancel`).
     func cancelJob(jobId: String, runThreadId: String?) async -> String? {
         do {
