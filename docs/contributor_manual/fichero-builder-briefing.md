@@ -26,7 +26,7 @@ The CLI entry point is `fichero_builder/__main__.py`, with about 40 subcommands:
 | `check_tool.py` | The check ladder: a sequence of rungs, each plain argv commands with a working directory and a timeout, returning typed results. The rungs are ready (lint ratchet, guards), unit tests, red-on-base, build (remote, on another Mac), perf and security. |
 | `review.py`, `review_lenses.py` | The review step: a separate model reads the diff against a checklist plus named lenses (performance, security), and answers READY or NOT READY with reasons. |
 | `land_tool.py`, `landed.py`, `work.py` | The land gate (below), then the push, the re-pin of check files, and clean-up. |
-| `jail.py`, `policy_hook.py`, `pi/policy.ts` | The wall: workers run as a second macOS user with no GitHub credentials, and a policy hook refuses forbidden actions with a reason. `pi/policy.ts` is the same policy as a Pi extension. |
+| `jail.py`, `policy_hook.py`, `agents/adapters/pi/policy.ts` | The wall: workers run as a second macOS user with no GitHub credentials, and a policy hook refuses forbidden actions with a reason. `agents/adapters/pi/policy.ts` is the same policy as a Pi extension. |
 | `journal.py` | The append-only JSONL journal. |
 | `console.py`, `console.html` | The owner's web console on 127.0.0.1: status, live events, milestones, release, downloads, and allow-listed actions. |
 | `autofix.py`, `triage.py`, `issue_reconcile.py`, `order.py` | Housekeeping: mechanical fixes, GitHub label and milestone hygiene, issue-versus-spec reconciliation, the owner's build order as a commit. |
