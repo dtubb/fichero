@@ -301,10 +301,9 @@ imported and its tests were not run.
   `db/embeddings.py:854-855`, `:1709-1710`); 14 of 25 kills left 1 to 3 documents with no vectors. The one-commit
   form (`merge_insert`) was verified on the pinned versions. Step 2.2, #8057.
 - `data.lance.survives-kill` [PARTIAL] — a kill at any point leaves every table readable. Measured: 0 of 25 kills
-  during delete, add and optimize left an unreadable table. Built: `fichero-server/tests/unit/db/test_lance_survives_kill.py::test_a_kill_during_writes_leaves_the_table_readable_and_searchable`
-  kills a writer at five moments during adds, deletes and optimize. Was: No test in the repository holds it.
-  Not built: the test covers five kill moments, not every point, and the 25-kill measurement is the review's,
-  not a test. Step 2.7, #8093.
+  during delete, add and optimize left an unreadable table. No test in the repository holds it. Built: `fichero-server/tests/unit/db/test_lance_survives_kill.py::test_a_kill_during_writes_leaves_the_table_readable_and_searchable`
+  kills a writer at five moments during adds, deletes and optimize. Not built: the test covers five kill moments,
+  not every point, and the 25-kill measurement is the review's, not a test. Step 2.7, #8093.
 - `data.lance.no-zero-grace-cleanup` [BROKEN] — old table versions are pruned only after a grace period, so a
   search or a write in flight is never broken by a compaction. Alias:
   `data.concurrency.lance-readers-keep-their-version`. Today a replace compacts with `grace=timedelta(0)`
