@@ -197,11 +197,19 @@ class AgainstCorrectedPage(BaseModel):
     of_lines: int = Field(description="the lines compared")
 
 
+class NotCompared(BaseModel):
+    """A line that was not compared, and why (fewer than two stored readings of it)."""
+
+    segment_id: str
+    why: str
+
+
 class DisagreementResponse(BaseModel):
     """Where a page's readers disagree: agreement between readers, never accuracy (no reading is checked)."""
 
     page_id: str
     readers: list[DisagreementReader]
+    not_compared: list[NotCompared] = Field(default_factory=list, description="the lines with fewer than two stored readings, with the reason")
     page_agreement: Optional[float] = Field(description="the length-weighted mean of the lines' agreement (each line weighted by its reference's normalised length); null with no lines")
     definition: str = Field(default="", description="what the agreement is, in words, for the app to print")
     against_corrected: Optional[AgainstCorrectedPage] = Field(default=None, description="a separate figure, only where a person's correction exists")
@@ -451,11 +459,16 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
     if len(on_lines) < 2:
         return empty.model_copy(update={"readers": listed})
     out_lines: list[DisagreementLine] = []
+    not_compared: list[NotCompared] = []
     weighted: list[tuple[float, int]] = []
     error_weighted: list[tuple[float, int]] = []
     for line in lines:
         given = [(readers[key], normalize(newest[key][line.id].content, policy))
                  for key in on_lines if line.id in newest[key]]
+        if len(given) < 2:
+            not_compared.append(NotCompared(segment_id=line.id, why=(
+                "one reading of this line: nothing to compare" if given else "no reading of this line: nothing to compare")))
+            continue
         found = line_disagreement(given)
         if found is None:
             continue
@@ -484,6 +497,7 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
     error_total = sum(w for _e, w in error_weighted)
     return DisagreementResponse(
         page_id=page_id, readers=listed, normalised_as=policy.name, image_width=width, image_height=height,
+        not_compared=not_compared,
         page_agreement=(sum(a * w for a, w in weighted) / total) if total else None, definition=AGREEMENT_DEFINITION,
         against_corrected=(AgainstCorrectedPage(error_rate=sum(e * w for e, w in error_weighted) / error_total,
                                                 lines=sum(1 for ln in out_lines if ln.against_corrected), of_lines=len(out_lines))

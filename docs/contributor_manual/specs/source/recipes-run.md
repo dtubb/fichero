@@ -1194,6 +1194,11 @@ figures (`ui/models-and-compute-window.md`, section I).
   Acceptance: a run on one PDF page and one image page reaches the review, and the review step does not fail with
   `'NoneType' object has no attribute 'read'`. *Tests:* the engine's recipes unit tests for #8434 (node ids to be
   recorded here when they land); the Recipes window's app half is not yet built.
+  Built note (#8434): item 2 is built: the disagreement route compares the stored readings, lists a line with fewer than two
+  in `not_compared` with its reason, and calls no model; test: `fichero-server/tests/unit/api/test_where_the_readers_disagree_5665.py`
+  `test_two_stored_readings_that_differ_on_one_line_are_the_only_disagreement_and_no_model_is_called`. Not built: item 1 (the PDF
+  review failure, no traceback to reproduce it), item 3 (truncated page reads continued) and item 4 (resume re-queues), so the
+  tag stays PARTIAL.
 
 ## Changes to existing behaviours
 

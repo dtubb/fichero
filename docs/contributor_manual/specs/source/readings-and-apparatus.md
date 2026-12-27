@@ -447,7 +447,7 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   carries `image_width` and `image_height`, the pixel size of the image the boxes are in (null when unknown). The
   readings compared are a line's machine transcriptions as written (a person's reading is a correction, not a
   reader); a reader is a model and the run it read under; a line read by fewer than two is left out. A word has a
-  box when the reference reader read the line's word segments one for one.
+  box when the reference reader read the line's word segments one for one. Built note (#8434): a line with fewer than two stored readings is listed in `not_compared` with its reason, and the route still calls no model; the test is `test_two_stored_readings_that_differ_on_one_line_are_the_only_disagreement_and_no_model_is_called`.
 - `source.disagree.normalised-first` — **[OK]** (#5665; the policy `catmus-as-written` in `transcription_accuracy`,
   also offered by the comparison route; tested as above) every reading is brought to one convention before it
   is compared, the line as written in the CATMuS sense (abbreviations unexpanded, slips kept, u/v and i/j
