@@ -52,25 +52,6 @@ ISSN_PATTERN = re.compile(r"^\d{4}-\d{3}[\dXx]$")
 HEX_COLOR_PATTERN = re.compile(r"^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$")
 
 
-def validate_annotation_bbox(value: list[float] | None) -> list[float] | None:
-    if value is None:
-        return value
-    if len(value) != 4:
-        raise ValueError(
-            f"bbox must have exactly 4 elements [x, y, width, height], got {len(value)}"
-        )
-    for index, component in enumerate(value):
-        if component != component or component in (float("inf"), float("-inf")):
-            raise ValueError(f"bbox[{index}] must be finite, got {component}")
-        if component < 0 or component > 1:
-            raise ValueError(f"bbox[{index}] must be in [0, 1], got {component}")
-    if value[2] <= 0:
-        raise ValueError(f"bbox width must be > 0, got {value[2]}")
-    if value[3] <= 0:
-        raise ValueError(f"bbox height must be > 0, got {value[3]}")
-    return value
-
-
 def validate_annotation_color(value: str | None) -> str | None:
     if value is None:
         return value
@@ -553,7 +534,6 @@ class EvidentialDateRange(BaseModel):
     #: The years are kept as the source wrote them; only comparison converts (`knowledge.places`).
     numbering: Literal["historical", "astronomical"] | None = None
     basis: EvidenceBasis
-    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
@@ -621,7 +601,6 @@ class EvidentialPlace(BaseModel):
     #: through the world-point path, which records the CRS it arrived in (`models.geo`).
     crs: Literal["EPSG:4326"] = "EPSG:4326"
     basis: EvidenceBasis
-    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_document_id: str | None = None
     source_page_label: str | None = None
@@ -664,7 +643,6 @@ class AttributionStep(BaseModel):
     document_id: str | None = None
     label: str | None = None
     basis: EvidenceBasis = EvidenceBasis.asserted
-    #: None: nobody measured it (#6761, `kg.confidence.no-made-up-figure`).
     confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     source_excerpt: str | None = None
     source_field: str | None = None

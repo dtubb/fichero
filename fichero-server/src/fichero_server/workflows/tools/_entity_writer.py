@@ -35,8 +35,7 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRule,
     ClaimSuppressionRuleAction,
     ClaimType,
-    ClaimRelationType,
-    ConfidenceSource,
+    ClaimRelationType, ConfidenceSource,
     EntityResolutionRule,
     EntityResolutionRuleType,
     EntityType,
@@ -2261,7 +2260,6 @@ def save_claim(
     source_excerpt: Optional[str] = None,
     source_page_label: Optional[str] = None,
     claim_type: ClaimType = ClaimType.fact,
-    # #6761: None unless something measured it, and then with its `confidence_origin`.
     confidence: Optional[float] = None,
     metadata: Optional[dict] = None,
     epistemic_status: Optional[EpistemicStatus] = None,
@@ -2491,9 +2489,7 @@ def save_claim(
         )
         return None
 
-    if confidence_origin not in CONFIDENCE_SOURCES:
-        confidence = None  # a figure with no true source is nobody's measurement
-    claim_confidence = confidence
+    claim_confidence = confidence if confidence_origin in CONFIDENCE_SOURCES else None  # no true source: nobody measured it
     claim_curation_state = ClaimCurationState.unreviewed
     if suppression_action == ClaimSuppressionRuleAction.disable:
         claim_curation_state = ClaimCurationState.rejected

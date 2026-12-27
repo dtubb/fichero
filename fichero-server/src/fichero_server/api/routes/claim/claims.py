@@ -34,6 +34,7 @@ from fichero_server.models.knowledge import (
 )
 from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch, refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
+from fichero_server.api.routes.claim.claim_page_number import _page_number
 from fichero_server.models.statement_translation import merge_translations, stamp_request
 from fichero_server.models import ClaimListResponse, Document
 
@@ -344,8 +345,7 @@ def _apply_claim_patch(
     # predicate_canonical, and this method's own entity_ids/text when it
     # computed them) are not on the request and fall back to `data`.
     if "confidence" in data or "confidence_source" in data:
-        figure = data.get("confidence", claim.confidence)
-        source = data.get("confidence_source", claim.confidence_source)
+        figure, source = data.get("confidence", claim.confidence), data.get("confidence_source", claim.confidence_source)
         if figure is None and source is not None and "confidence_source" not in data:
             data["confidence_source"] = None  # clearing the figure clears its source
         elif (figure is None) != (source is None):
@@ -980,13 +980,6 @@ async def delete_claim(
 def _normalize_text(value: str | None) -> str:
     """Normalize text for comparison."""
     return (value or "").strip().lower()
-
-
-def _page_number(value: str | None) -> int | None:
-    if not value:
-        return None
-    digits = "".join(ch for ch in value if ch.isdigit())
-    return int(digits) if digits else None
 
 
 def _descendant_doc_ids(db: Database, root_id: str) -> set[str]:

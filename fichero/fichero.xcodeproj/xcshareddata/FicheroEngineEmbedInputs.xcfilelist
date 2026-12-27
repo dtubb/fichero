@@ -68,6 +68,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/citation/references.p
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/citation/rendering.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/citation/usages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/__init__.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/claim_page_number.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/claims.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/links.py
@@ -570,6 +571,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/media/upright.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/activity_records.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/anchors.py
+$(SRCROOT)/../fichero-server/src/fichero_server/models/annotation_bounds.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/batches.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/campaigns.py
 $(SRCROOT)/../fichero-server/src/fichero_server/models/canvas.py

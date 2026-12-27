@@ -181,7 +181,6 @@ class QueueClaimItem(BaseModel):
     curation_state: str
     claim_type: str | None
     epistemic_status: str | None
-    #: None: nobody measured it (#6761).
     confidence: float | None
     source_document_id: str | None
     entity_ids: list[str]
