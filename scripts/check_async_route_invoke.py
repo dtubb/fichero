@@ -56,7 +56,11 @@ def scan(root: pathlib.Path) -> set[tuple[str, str]]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if isinstance(node, ast.AsyncFunctionDef) and _own_body_calls(node):
-                sites.add((path.relative_to(REPO).as_posix(), node.name))
+                try:
+                    shown = path.relative_to(REPO).as_posix()
+                except ValueError:  # a file outside the repository (the tests scan a temp directory)
+                    shown = path.as_posix()
+                sites.add((shown, node.name))
     return sites
 
 
