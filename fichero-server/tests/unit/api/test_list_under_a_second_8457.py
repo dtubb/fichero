@@ -141,6 +141,5 @@ def test_execution_locations_are_read_once_for_fifty_runs(db, monkeypatch):
     queries = []
     real = jobs.page_jobs_of_runs
     monkeypatch.setattr(jobs, "page_jobs_of_runs", lambda *a, **k: (queries.append(a[1]), real(*a, **k))[1])
-    monkeypatch.setattr(jobs, "page_jobs_of_run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a query per run")))
     assert activity._runs_on_of_runs(db, list(expected)) == expected
     assert len(queries) == 1

@@ -280,36 +280,23 @@ def _run_failure(run: Any) -> Any:
     return None
 
 
-def _runs_on_of_rows(rows: list[tuple[str, Optional[str]]]) -> Optional[str]:
-    """Where a workflow run runs (the Where tab, #6588), from its page jobs' (kind, detail): a cluster when any page's job
-    is on the remote lane (sent to Hugging Face Jobs or a cluster), else the cloud when one made a call to a provider (its
-    recorded `usage` place), else this Mac; None before any page job."""
-    if not rows:
-        return None
-    if any(_lane_of(kind) == "remote" for kind, _detail in rows):
-        return "cluster"
-    for _kind, detail in rows:
+def _runs_on_of_runs(db: Database, thread_ids: list[str]) -> dict[str, Optional[str]]:
+    """Where each listed run runs (the Where tab, #6588), from ONE query (#8457): cluster, else cloud, else this Mac; None before any page job."""
+    from fichero_server.execution import jobs as job_queue
+    def usage(detail: Optional[str]) -> list:
         try:
-            usage = (json.loads(detail) if detail else {}).get("usage") or []
+            return (json.loads(detail) if detail else {}).get("usage") or []
         except (TypeError, ValueError):
-            usage = []
-        if any(isinstance(call, dict) and call.get("place") == "provider" for call in usage):
-            return "cloud"
-    return "this-mac"
+            return []
+    def where(rows: list[tuple[str, Optional[str]]]) -> str:
+        cloud = any(isinstance(c, dict) and c.get("place") == "provider" for _, d in rows for c in usage(d))
+        return "cluster" if any(_lane_of(kind) == "remote" for kind, _ in rows) else "cloud" if cloud else "this-mac"
+
+    return {t: where(rows) if rows else None for t, rows in job_queue.page_jobs_of_runs(db, thread_ids).items()}
 
 
 def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
-    """Where one workflow run runs: its page jobs read, then `_runs_on_of_rows`."""
-    from fichero_server.execution import jobs as job_queue
-
-    return _runs_on_of_rows(job_queue.page_jobs_of_run(db, thread_id))
-
-
-def _runs_on_of_runs(db: Database, thread_ids: list[str]) -> dict[str, Optional[str]]:
-    """Where each listed run runs, from ONE query for all of them (`activity.list-under-a-second`, #8457)."""
-    from fichero_server.execution import jobs as job_queue
-
-    return {t: _runs_on_of_rows(rows) for t, rows in job_queue.page_jobs_of_runs(db, thread_ids).items()}
+    return _runs_on_of_runs(db, [thread_id])[thread_id]
 
 
 def _remote_row(db, row: dict) -> "RemoteRunRow | None":
