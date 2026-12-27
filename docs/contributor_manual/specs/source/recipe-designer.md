@@ -2267,6 +2267,8 @@ The names table itself (one name per step, a run per target, the rename table, t
 - Behaviours: `designer.translate.is-its-own-step`, `designer.translate.reads-the-chosen-reading`, `designer.translate.one-reading-per-language`
 - Tests: test_translate_is_its_own_step, test_translate_reads_the_chosen_reading, test_a_translation_says_its_language (fichero-server/tests/unit/recipes/, built)
 - Work: after `processing-model.md` Steps 1.1 (the names) and 3.1 (what a step makes).
+- Files: fichero-server/src/fichero_server/recipes/translate_step.py, start.py, runner.py
+- Done when: Translate is a step of its own that reads the chosen reading and writes one reading per language (built).
 - Size: M
 
 #### Step 20.3 — Translate's candidates and cost, the second model's check, not checked until a person checks, the measure
