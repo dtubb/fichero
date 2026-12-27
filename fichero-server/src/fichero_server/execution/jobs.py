@@ -1784,6 +1784,21 @@ def page_jobs_of_run(db: "Database", thread_id: str, limit: int = 200) -> list[t
         [thread_id, thread_id + ":%", limit], committed=True)
 
 
+def page_jobs_of_runs(db: "Database", thread_ids: list[str], limit: int = 200) -> dict[str, list[tuple[str, str | None]]]:
+    """`page_jobs_of_run` for many runs in ONE committed read: each run's page jobs (kind, detail), at most `limit` a run."""
+    if not thread_ids:
+        return {}
+    clause = " OR ".join("parent_id = ? OR parent_id LIKE ?" for _ in thread_ids)
+    params = [value for t in thread_ids for value in (t, t + ":%")]
+    rows = db.execute_fetchall(f"SELECT parent_id, kind, detail FROM jobs WHERE {clause}", params, committed=True)
+    out: dict[str, list[tuple[str, str | None]]] = {t: [] for t in thread_ids}
+    for parent, kind, detail in rows:
+        for t in thread_ids:
+            if (parent == t or parent.startswith(t + ":")) and len(out[t]) < limit:
+                out[t].append((kind, detail))
+    return out
+
+
 def document_names(db: "Database", ids: list[str]) -> dict[str, str]:
     """The names of the documents among `ids`, by id, in one committed read; an id that is no document is absent."""
     if not ids:

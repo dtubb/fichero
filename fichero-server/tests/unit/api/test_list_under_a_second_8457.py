@@ -119,3 +119,28 @@ def test_a_last_good_answer_too_old_is_not_served_as_stale(monkeypatch):
 
     answer, took = asyncio.run(aged())
     assert "stale" not in answer and took >= 0.4  # waited for the fresh answer: the old one was too old to serve
+
+
+def test_execution_locations_are_read_once_for_fifty_runs(db, monkeypatch):
+    import json
+
+    jobs._ensure(db)
+    expected = {}
+    for i in range(50):
+        run = f"run-{i}"
+        kind = ["none", "local", "cloud", "remote"][i % 4]
+        expected[run] = {"none": None, "local": "this-mac", "cloud": "cloud", "remote": "cluster"}[kind]
+        if kind == "none":
+            continue
+        detail = json.dumps({"usage": [{"place": "provider"}]}) if kind == "cloud" else None
+        page_kind = "remote-read" if kind == "remote" else "make-thumbnail"
+        parent = run if i % 8 < 4 else f"{run}:step"  # a page job sits under the run or under one of its steps
+        db.execute("INSERT INTO jobs (id, kind, subject, state, created_at, parent_id, detail) "
+                   "VALUES (?, ?, ?, 'done', now(), ?, ?)", [f"p{i}", page_kind, f"d{i}", parent, detail])
+    monkeypatch.setattr(activity, "_lane_of", lambda kind: "remote" if kind == "remote-read" else "local")
+    queries = []
+    real = jobs.page_jobs_of_runs
+    monkeypatch.setattr(jobs, "page_jobs_of_runs", lambda *a, **k: (queries.append(a[1]), real(*a, **k))[1])
+    monkeypatch.setattr(jobs, "page_jobs_of_run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a query per run")))
+    assert activity._runs_on_of_runs(db, list(expected)) == expected
+    assert len(queries) == 1

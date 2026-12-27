@@ -280,13 +280,10 @@ def _run_failure(run: Any) -> Any:
     return None
 
 
-def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
-    """Where a workflow run runs (the Where tab, #6588): where its page jobs ran. A cluster when any page's job is on the
-    remote lane (sent to Hugging Face Jobs or a cluster), else the cloud when one made a call to a provider (its recorded
-    `usage` place), else this Mac; None before any page job."""
-    from fichero_server.execution import jobs as job_queue
-
-    rows = job_queue.page_jobs_of_run(db, thread_id)
+def _runs_on_of_rows(rows: list[tuple[str, Optional[str]]]) -> Optional[str]:
+    """Where a workflow run runs (the Where tab, #6588), from its page jobs' (kind, detail): a cluster when any page's job
+    is on the remote lane (sent to Hugging Face Jobs or a cluster), else the cloud when one made a call to a provider (its
+    recorded `usage` place), else this Mac; None before any page job."""
     if not rows:
         return None
     if any(_lane_of(kind) == "remote" for kind, _detail in rows):
@@ -299,6 +296,20 @@ def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
         if any(isinstance(call, dict) and call.get("place") == "provider" for call in usage):
             return "cloud"
     return "this-mac"
+
+
+def _run_runs_on(db: Database, thread_id: str) -> Optional[str]:
+    """Where one workflow run runs: its page jobs read, then `_runs_on_of_rows`."""
+    from fichero_server.execution import jobs as job_queue
+
+    return _runs_on_of_rows(job_queue.page_jobs_of_run(db, thread_id))
+
+
+def _runs_on_of_runs(db: Database, thread_ids: list[str]) -> dict[str, Optional[str]]:
+    """Where each listed run runs, from ONE query for all of them (`activity.list-under-a-second`, #8457)."""
+    from fichero_server.execution import jobs as job_queue
+
+    return {t: _runs_on_of_rows(rows) for t, rows in job_queue.page_jobs_of_runs(db, thread_ids).items()}
 
 
 def _remote_row(db, row: dict) -> "RemoteRunRow | None":
@@ -1050,6 +1061,7 @@ async def list_background_jobs(
         from fichero_server.execution.jobs import read_again_runs
 
         read_again = await asyncio.to_thread(read_again_runs, db)
+        where = await asyncio.to_thread(_runs_on_of_runs, db, [r.thread_id for r in runs])  # one query for every run
         for run in runs:
             status = (run.status or "").lower()
             if status == "failed" and run.thread_id in read_again:
@@ -1090,7 +1102,7 @@ async def list_background_jobs(
                     failure=_run_failure(run) if status == "failed" else (
                         (run.failure or await asyncio.to_thread(paused_failure, db, run.thread_id, run.error))
                         if status == "paused" else None),
-                    runs_on=await asyncio.to_thread(_run_runs_on, db, run.thread_id),
+                    runs_on=where.get(run.thread_id),
                 )
             )
     except Exception as exc:  # never let the jobs list fail over the workflow half

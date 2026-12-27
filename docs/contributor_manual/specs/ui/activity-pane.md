@@ -2440,7 +2440,10 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   answer with `stale: true`. A run's checkpoint is read through one reader per library, kept for the process, not one per run per
   poll. Built: the deadline and the kept reader; tests `fichero-server/tests/unit/api/test_list_under_a_second_8457.py`
   (1,200 jobs and 50 runs under 1 s; a 5 s query and the second caller's stale answer; one checkpointer over five polls).
-  Not yet done: the slow-poll log of the owner's library has not been read to name any further slow subquery.
+  Where each listed run runs (its page jobs' lanes) is read for every run in ONE query (`jobs.page_jobs_of_runs`,
+  `activity._runs_on_of_runs`), not one per run; test `test_execution_locations_are_read_once_for_fifty_runs`.
+  Not yet done: each run's account is still read one run at a time, the slow-poll warning does not time each stage, and
+  the slow-poll log of the owner's library has not been read to name any further slow subquery.
 - `activity.list-and-tree-agree` — **[PARTIAL]** (#5606) a row has one state and one reason, whichever
   surface reads it: the jobs list (`GET /api/activity/jobs`) and the job tree
   (`GET /api/activity/jobs/{id}`) give every row the same state and reason, decided in one place
