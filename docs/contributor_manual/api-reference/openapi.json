@@ -92337,6 +92337,11 @@
       },
       "KnowledgeEntity": {
         "properties": {
+          "prototype_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prototype Key"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -112061,6 +112066,11 @@
       },
       "SearchEntityHit": {
         "properties": {
+          "prototype_key": {
+            "type": "string",
+            "nullable": true,
+            "title": "Prototype Key"
+          },
           "id": {
             "type": "string",
             "title": "Id"
