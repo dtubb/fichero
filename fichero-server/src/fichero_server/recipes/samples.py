@@ -1021,6 +1021,8 @@ def _run_one(db: Any, stage: Any, setup: dict[str, Any], page_ids: list[str], jo
         failed = [_sentence(r["why"]) or "the run stopped before it finished" for r in ran if r["state"] == "failed"]
         if empty and not failed:
             failed = [empty]
+        if (why_empty := empty_read(stage_id, made, spent)) is not None:
+            out["empty"] = why_empty
         if failed:
             out["error"] = "; ".join(failed)  # a failure always says why in words, never a blank
         if out["state"] == "done":  # kept for Start to adopt from (`wide.try.start-reuses-a-matching-try`); see `recipes/adopt.py`
@@ -1221,6 +1223,18 @@ def nothing_made(stage_id: str, made: dict[str, Any]) -> str | None:
             "pages. Try another reader.")
 
 
+def empty_read(stage_id: str, made: dict[str, Any], spent: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Why a Read try that read nothing came back empty, with the raw answers for the run log and what it cost (#8594):
+    `no_lines` (the pages had no line to read), `no_text_from_model` (every answer was blank) or `unparseable_answer`
+    (an answer had text and no line came out of it). None when it read something."""
+    if nothing_made(stage_id, made) is None:
+        return None
+    answers = made.get("answers", [])
+    cause = ("no_lines" if not made.get("lines") else
+             "unparseable_answer" if any((a or "").strip() for a in answers) else "no_text_from_model")
+    return {"cause": cause, "raw_answers": answers, "cost_usd": (spent or {}).get("cost_usd")}
+
+
 def _collect(copy: Any, before: dict[str, set[str]], back: dict[str, str]) -> dict[str, Any]:
     """What the run made on the copy, per original page: readings, lines and regions, statements; and the names."""
     models = {m.__name__: m for m in copy._all_schema_models()}
@@ -1252,7 +1266,8 @@ def _collect(copy: Any, before: dict[str, set[str]], back: dict[str, str]) -> di
              for e in new.get("KnowledgeEntity", [])]
     for entry in per_page.values():
         entry["shapes"] = shapes_of(entry.get("shapes", []))
-    return {"per_page": list(per_page.values()), "names": names}
+    answers = [getattr(a, "content", None) or "" for a in new.get("Artifact", []) if getattr(a, "artifact_type", None) == "transcription"]
+    return {"per_page": list(per_page.values()), "names": names, "answers": answers, "lines": len(boxes)}
 
 
 #: At most this many drawn shapes go with a page in a try's result (`source.onboard.stages.compare-results-per-model`).
