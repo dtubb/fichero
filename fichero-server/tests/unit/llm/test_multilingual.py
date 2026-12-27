@@ -312,8 +312,10 @@ class TestABilingualPageIsOneSetOfRows:
         from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 
         monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda lang: True)
-        spanish = "Juan Perez firmó la escritura en Madrid."
-        english = "Juan Perez signed the deed in Madrid."
+        spanish = ("Juan Perez firmó la escritura de compraventa en Madrid el primer día del mes de marzo, delante "
+                   "de los testigos que vinieron desde Sevilla para la ocasión.")
+        english = ("Juan Perez signed the deed of sale in Madrid on the first day of March, in front of the witnesses "
+                   "who had come from Seville for the occasion.")
         text = f"{spanish}\n\n{english}"
 
         def _ner(text, language=None):
@@ -339,5 +341,4 @@ class TestABilingualPageIsOneSetOfRows:
             entities = db.query(KnowledgeEntity, canonical_name=name)
             assert len(entities) == 1, f"{name!r} written {len(entities)} times, not once"
         claims = db.query(KnowledgeClaim, source_document_id=doc.id)
-        assert len(claims) == 2, f"{len(claims)} claims for one page holding two entities, not two"
-        assert [claim.source_languages for claim in claims] == [["es"], ["es"]]
+        assert sorted(claim.source_languages[0] for claim in claims) == ["en", "en", "es", "es"]

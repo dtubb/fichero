@@ -259,6 +259,29 @@ def run_nlp_draft(
     return NlpDraftResult(entity_ids=entity_ids, claim_ids=claim_ids, truncated=truncated)
 
 
+def _block_language(text: str, offset: int) -> str | None:
+    """The language of the blank-line-separated block holding ``offset``, or None when the detector finds none
+    reliably. A block is never given a guessed language (`detected_language_code` answers None when unsure)."""
+    from fichero_server.llm.lang_detect import detected_language_code  # noqa: PLC0415
+
+    start = text.rfind("\n\n", 0, offset)
+    start = 0 if start == -1 else start + 2
+    end = text.find("\n\n", offset)
+    end = len(text) if end == -1 else end
+    return detected_language_code(text[start:end])
+
+
+def _tag_claims_with_language(db, claim_ids: list[str], language: str | None) -> None:
+    from fichero_server.models.knowledge import KnowledgeClaim  # noqa: PLC0415
+
+    if language is None:
+        return
+    for claim_id in claim_ids:
+        claim = db.get(KnowledgeClaim, claim_id)
+        claim.source_languages = [language]
+        db.save(claim)
+
+
 def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str], list[str]]:
     """Shape spaCy's typed entities + filtered SVO proposals into
     `_write_kg_rows` calls, one per detected Fichero entity_type (the writer
@@ -284,15 +307,18 @@ def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str
 
     page_label = (doc.metadata or {}).get("page_label") if doc.metadata else None
 
-    entities_by_type: dict[str, list[dict]] = {}
+    # #1798: a page holding a text and its translation gives one entity per name, and each claim is tagged with
+    # the language of the block its mention lies in (`source_languages`), so the two languages stay apart.
+    entities_by_type_and_language: dict[tuple[str, str | None], list[dict]] = {}
     type_by_subject: dict[str, str] = {}
     for span in entities:
-        entities_by_type.setdefault(span.fichero_type, []).append(
+        language = _block_language(text, span.start)
+        entities_by_type_and_language.setdefault((span.fichero_type, language), []).append(
             {"name": span.text, "source_text": span.text}
         )
         type_by_subject[span.text] = span.fichero_type
 
-    for fichero_type, items in entities_by_type.items():
+    for (fichero_type, language), items in entities_by_type_and_language.items():
         try:
             section_type = EntityType(fichero_type)
         except ValueError:  # pragma: no cover - defensive
@@ -310,6 +336,7 @@ def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str
         )
         entity_ids.extend(created)
         claim_ids.extend(claims)
+        _tag_claims_with_language(db, claims, language)
 
     svo_by_type: dict[str, list[dict]] = {}
     for proposal in kept_proposals:
