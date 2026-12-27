@@ -149,3 +149,13 @@ def test_the_cli_verb_prints_the_plan_and_changes_nothing(monkeypatch, capsys):
     assert m.main(["waves", "plan", "--milestone", "Builder", "--workers", "2", "--simulate"]) == 0
     out = capsys.readouterr().out
     assert "hand out now" in out and "round 1" in out
+
+
+def test_a_needs_spec_or_standing_issue_does_not_hold_its_wave():
+    issues = [iss(1, "1.1"), iss(2, "1.2", extra=["needs-spec"]), iss(3, "1.3", extra=["standing"]), iss(4, "2.1")]
+    assert waves.plan(issues, workers=10)["handout"] == [1]
+    issues[0]["state"] = "closed"
+    p = waves.plan(issues, workers=10)
+    assert p["handout"] == [4] and {"number": 2, "reason": "needs-spec"} in p["waiting"]
+    s = waves.simulate(issues, workers=10)
+    assert s["never"] == [{"number": 2, "reason": "needs-spec"}]

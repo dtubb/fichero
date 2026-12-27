@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 
 REPO = "dtubb/fichero"
 NEVER = ("standing", "spec-parent", "needs-spec")  # labels that are never handed out
@@ -94,7 +95,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
     waves: dict[str, int] = {}  # the lowest step major with open issues, per track
     for i in open_:
         st, t = step_of(i), tm[i["number"]]
-        if st and not any(l in ("standing", "spec-parent") for l in i.get("labels", [])) and (t not in waves or st[0] < waves[t]):
+        if st and not any(l in NEVER for l in i.get("labels", [])) and (t not in waves or st[0] < waves[t]):
             waves[t] = st[0]
     claimed: dict[str, int] = {}  # file -> issue number holding it
     for n in sorted(held):
@@ -130,7 +131,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
             claimed.setdefault(f, n)
     summary = []
     for t in track_names:
-        mine = [i for i in open_ if tm[i["number"]] == t and step_of(i)]
+        mine = [i for i in open_ if tm[i["number"]] == t and step_of(i) and not any(l in NEVER for l in i.get("labels", []))]
         summary.append({"spec": t, "wave": waves.get(t), "open": len(mine), "handout": [n for n in handout if tm[n] == t and step_of(by_num[n])]})
     return {"handout": handout, "waiting": waiting, "tracks": summary}
 
@@ -193,7 +194,11 @@ class GhClient:
 
     def get(self, path: str, paginate: bool = False) -> list | dict:
         cmd = [self.gh, "api", f"repos/{self.repo}/{path}"] + (["--paginate"] if paginate else [])
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        for attempt in range(4):  # a transient network error is retried; a real refusal is not
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            if not r.returncode or not any(w in r.stderr for w in ("timeout", "TLS", "EOF", "reset", "502", "503")):
+                break
+            time.sleep(2 * (attempt + 1))
         if r.returncode:
             raise RuntimeError(f"gh api {path}: {r.stderr.strip()[:200]}")
         dec, pos, out = json.JSONDecoder(), 0, []
