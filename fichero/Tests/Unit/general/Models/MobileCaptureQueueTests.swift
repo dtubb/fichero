@@ -253,6 +253,17 @@ final class MobileCaptureQueueTests: XCTestCase {
         XCTAssertEqual(store.items.first?.uploadState, .failed)
     }
 
+    /// `transport.ios-outbox-never-drops` (#3281): the engine cannot read the phone's file path, so the outbox
+    /// sends the capture's bytes to the batch route under the item's own name (the dedupe keys on that name).
+    func testUploaderSendsTheCapturesBytesNotItsPath() throws {
+        let source = try String(
+            contentsOf: AppSource.root().appendingPathComponent("Models/MobileCaptureQueue.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("uploadFileBytes("))
+        XCTAssertFalse(source.contains("importFiles("))
+    }
+
     // swiftlint:disable:next function_body_length
     func testPersistedUploadingItemsReloadAsFailedAndRequireExplicitRetry() async throws {
         markDevicePairedWithLibrary()
