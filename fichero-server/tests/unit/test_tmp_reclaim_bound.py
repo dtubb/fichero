@@ -37,18 +37,11 @@ SERVER_ROOT = REPO_ROOT / "fichero-server"
 
 
 def _root_conftest():
-    """The ALREADY-LOADED tests/conftest.py, found by file path.
+    """The sweep helpers, from ``tests/_temp_sweep.py`` (moved out of conftest.py so tests need not re-run it: that
+    re-run registers the app middleware again, and fails once the app has started)."""
+    from tests import _temp_sweep
 
-    Same technique and same reason as tests/perf/conftest.py: a bare
-    ``import conftest`` resolves to whichever of the several conftest.py
-    files pytest registered first, and re-executing the file doubles its
-    module-level side effects (including the query-count middleware).
-    """
-    root_path = (Path(__file__).resolve().parents[1] / "conftest.py").resolve()
-    for module in list(sys.modules.values()):
-        if getattr(module, "__file__", None) and Path(module.__file__).resolve() == root_path:
-            return module
-    raise RuntimeError("tests/conftest.py not loaded — expected before this file")
+    return _temp_sweep
 
 
 def _tree_bytes(root: Path) -> int:
