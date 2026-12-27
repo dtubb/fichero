@@ -34,7 +34,7 @@ from fichero_server.models.knowledge import (
 )
 from fichero_server.api.routes.claim.subject_refusal import refuse_claim_patch, refuse_date_subject
 from fichero_server.api.routes.claim.requests import ClaimCreateRequest, ClaimPatchRequest
-from fichero_server.api.routes.claim.claim_page_number import _page_number
+from fichero_server.api.routes.claim.claim_page_number import page_number
 from fichero_server.models.statement_translation import merge_translations, stamp_request
 from fichero_server.models import ClaimListResponse, Document
 
@@ -690,7 +690,7 @@ def assign_time_period_impl(
         if claim.source_document_id not in scope_ids:
             continue
         if request.page_start is not None or request.page_end is not None:
-            page_no = _page_number(claim.source_page_label)
+            page_no = page_number(claim.source_page_label)
             if page_no is None:
                 skipped_unparseable_page_label += 1
                 continue

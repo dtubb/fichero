@@ -1,8 +1,8 @@
-"""The page number a claim's source label names (moved out of `claims.py`, #6761)."""
+"""The page number a page label names, shared by the claim and view routes (#6761)."""
 
 
-def _page_number(value: str | None) -> int | None:
-    if not value:
+def page_number(page_label: str | None) -> int | None:
+    if not page_label:
         return None
-    digits = "".join(ch for ch in value if ch.isdigit())
+    digits = "".join(ch for ch in page_label if ch.isdigit())
     return int(digits) if digits else None

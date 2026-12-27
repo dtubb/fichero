@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
 from fichero_server.api.main import get_library_database, whole_library_reader_only
+from fichero_server.api.routes.claim.claim_page_number import page_number
 from fichero_server.db import Database
 from fichero_server.models.knowledge import Annotation, KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import Artifact, ContentRepresentation, DocType, Document, FileType, Segment
@@ -54,13 +55,6 @@ def _templates():
 
 def _json_for_script(payload: object) -> str:
     return json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-
-
-def _page_number(page_label: str | None) -> int | None:
-    if not page_label:
-        return None
-    digits = "".join(ch for ch in page_label if ch.isdigit())
-    return int(digits) if digits else None
 
 
 def _page_children(db: Database, document: Document) -> list[Document]:
@@ -850,7 +844,7 @@ def _claim_payload(
             "text": claim.text,
             "source_document_id": claim.source_document_id,
             "source_page_label": claim.source_page_label,
-            "page_number": _page_number(claim.source_page_label),
+            "page_number": page_number(claim.source_page_label),
             "source_excerpt": claim.source_excerpt,
             "source_char_start": claim.source_char_start,
             "source_char_end": claim.source_char_end,

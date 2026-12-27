@@ -2526,7 +2526,7 @@ def save_claim(
         source_char_start=source_char_start,
         source_char_end=source_char_end,
         source_anchor=source_anchor,
-        confidence=confidence,
+        confidence=claim_confidence,
         asserted_date_values=date_values,
         asserted_place_values=place_values,
         time_start=time_start,
