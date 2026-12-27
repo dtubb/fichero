@@ -608,6 +608,28 @@ class TestSettingGatesQueueing:
 
 
 # =============================================================================
+# #4830: an import never reads names by itself, whatever the old setting says.
+# =============================================================================
+
+
+def test_an_import_never_runs_name_finding_even_with_the_old_setting_on(db, test_package, monkeypatch):
+    from fichero_server.db.app import get_app_db
+
+    get_app_db().set_setting(AUTO_NLP_SETTING_KEY, "true")
+    try:
+        monkeypatch.setattr(type(db), "embed", lambda self, d: True)
+        called = []
+        monkeypatch.setattr(derivatives, "_nlp_stage", lambda *a, **kw: called.append(a))
+        doc = _text_doc(db)
+
+        _drain(derivatives.queue_derivatives([doc], library_path=test_package))
+
+        assert called == []
+    finally:
+        get_app_db().delete_setting(AUTO_NLP_SETTING_KEY)
+
+
+# =============================================================================
 # Safety: only new/stranded-pending documents, never an existing library's
 # already-completed documents.
 # =============================================================================
