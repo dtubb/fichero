@@ -202,10 +202,10 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   Decisions. Step 1.10, #8054.
 - `data.durability.close-waits-then-closes-everything` [OK] — (is `source.store.close-waits-then-closes-everything`)
   `db/__init__.py:9255-9268`. Test: `fichero-server/tests/unit/db/test_close_closes_the_embed_worker_6238.py`.
-- `data.durability.local-volume` [OK] — a project on a synced folder (iCloud, Dropbox, a File Provider) or a
+- `data.roles.keyed-by-library-id` [GAP] — owner 2026-12-27: `library_roles` is keyed by the library's UUID, not its path; a migration copies the path rows across and keeps the path as a hint, so a moved or renamed package keeps its people's roles. Test `test_library_roles_by_id.py` in fichero-server/tests/unit/db (to be written).
+- `data.durability.local-volume` [PARTIAL] — owner 2026-12-27: a project on a synced folder (iCloud, Dropbox, a File Provider) is refused at create and open, in words that say why and where to move it (not built: today it only warns, Step 4.11); a
   network volume is warned about when it is created and when it is opened, once per library; the engine names the
-  volume kind in its log and in `volume_kind` and `volume_warning` on `GET /api/registry/open`. Nothing refuses:
-  one Mac per package is the supported use, two Macs on one package are not (an owner question below confirms it).
+  volume kind in its log and in `volume_kind` and `volume_warning` on `GET /api/registry/open`. One Mac per package is the supported use.
   Alias: `data.lance.not-cloud-synced`. Tests: `fichero-server/tests/unit/db/test_volume_kind.py`,
   `NewLibraryPanelTests.testOpenWarningIsShownOncePerLibrary` (`fichero/Tests/Unit/general/App/NewLibraryPanelTests.swift`);
   code `db/volume_kind.py`, `fichero/fichero/App/OpenLocationWarning.swift`. #8082 (closed).
@@ -770,24 +770,12 @@ the recommended answer that the steps build until the owner says otherwise.
 
 ## Open questions
 
-Four are the owner's (what a person sees, or which of their data is at risk). Each carries the recommended answer; the
-steps build it until the owner rules otherwise.
+None open. The owner ruled the four on 2026-12-27:
 
-1. A newer format refuses an older app (`data.migrations.format-number`, Step 4.1). With two Macs on different app
-   versions, the older one will say "this project needs version X" and not open it. Recommended: yes, refuse in words
-   and never write; the alternative, an old engine writing into a newer layout, corrupts the file without a word.
-2. A set-aside WAL (`data.recovery.unreplayable-wal-is-set-aside`). What the person sees: an alert at launch, or a note
-   in Activity. The set-aside file holds sign-ins, pairings and settings made since the last checkpoint, so the person
-   may have to pair a device again. Recommended: one alert on the window at launch, naming the file and the backup (the
-   spec template asks for an alert when the person has to act), and the Activity note too.
-3. A project in a cloud-synced folder (`data.durability.local-volume`). Lance commits by rename and compaction deletes
-   files; two Macs on one package would write one table with no lock between them. Recommended: one Mac per package;
-   keep warning at creation and at open, never refuse; say in the manual that two Macs on one package are not
-   supported until the sharing spec (`source/sharing-two-macs.md`) says how.
-4. Roles by path or by UUID. `library_roles` is keyed by `library_path` (`db/app.py`, `idx_library_roles_user_library`),
-   so a moved or renamed package loses its people's roles (verified in the code 2026-12-27). Recommended: key them by the
-   library's UUID, copy path rows across in a migration, keep the path as a hint; until then say so when a package moves.
-   No step is filed until the owner rules (it changes access to a project).
+1. Decided (owner 2026-12-27): a newer format refuses an older app, in words, and the older app never writes to it (`data.migrations.format-number`, Step 4.1).
+2. Decided (owner 2026-12-27): a set-aside WAL shows one alert on the window at launch, naming the file and the backup, and an Activity note too (`data.recovery.unreplayable-wal-is-set-aside`).
+3. Decided (owner 2026-12-27): a project in a cloud-synced folder is refused, not only warned about (`data.durability.local-volume`, now [PARTIAL]; Step 4.11). A network volume keeps the warning.
+4. Decided (owner 2026-12-27): people's roles are keyed by the library's UUID, with a migration copying the path rows across and the path kept as a hint (`data.roles.keyed-by-library-id`, Step 4.12).
 
 ## Plan steps
 
@@ -984,3 +972,14 @@ landed. Where two steps in a wave name the same file, the later one says `After:
 - Behaviours: `data.models.landing-is-whole-or-absent`, `data.models.cards-survive-power-loss`
 - Files: `src: training/landing.py`, `src: training/mlx_landing.py`, `src: core/atomic_json.py`, `src: llm/yolo_runtime.py`, `test_model_landing_and_cards.py` (in `fichero-server/tests/unit/llm/`)
 - Done when: test_model_landing_and_cards.py (built beside and renamed in, a second model of the same name never replaces the first, a truncated `trusted-trained.json` reads as absent and is repaired)
+
+#### Step 4.11 — a project in a cloud-synced folder is refused (owner 2026-12-27)
+- Behaviours: `data.durability.local-volume`
+- Files: `src: db/volume_kind.py`, `src: api/routes/library/registry.py`, `src: db/manager.py`, `test_volume_kind.py`
+- Done when: test_volume_kind.py (a synced-folder project is refused at create and open with the reason; a network volume is still only warned about)
+
+#### Step 4.12 — roles keyed by the library's UUID, with a migration (owner 2026-12-27)
+- Behaviours: `data.roles.keyed-by-library-id`
+- Files: `src: db/app.py`, `src: db/migrations/`, test_library_roles_by_id.py (new)
+- After: Step 4.11
+- Done when: test_library_roles_by_id.py (path rows are copied to UUID rows; a moved package keeps its roles; the path stays as a hint)
