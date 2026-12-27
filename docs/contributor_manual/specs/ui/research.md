@@ -630,7 +630,7 @@ again and deleted in November 2026:
 
 ## Triaged from the render review (2026-11-20)
 
-- `research.answer-citations-open-the-passage` — **[GAP]** (#1828) see `kg/kg-rendering.md` section F: an answer's Sources list names a document and a score, carries no page or passage (`DocumentSource`), and its rows are not controls (`MessageCard.sourcesView`); the Cited ledger is text only (`SourcesLedgerView`).
+- `research.answer-citations-open-the-passage` — **[PARTIAL]** (#1828, #6778) see `kg/kg-rendering.md` section F. *Built:* an answer's Sources rows carry the page label and the passage span (`DocumentSource`), show no score, and are buttons that open the passage (`MessageCard.swift`). Not built: the Cited ledger is text only (`SourcesLedgerView`). *Tests:* `DocumentSourceRequestTests`, `test_graph_rag_retriever.py`.
 
 ## Review 2026-11-20: asking the project a question (measured)
 
