@@ -13,16 +13,18 @@ TRUTH = "Yten dixo el testigo que vido"
 
 
 def _with_imported_page_text(db, truth=TRUTH, reading="Yten dixo el testigo que vido"):
-    page, pass_row = _page(db)
-    for line, text in zip(_lines(db, page, pass_row, 2), (reading.split(" que")[0], "que" + reading.split(" que")[1]),
-                          strict=True):
-        _read(db, page, line, text)
-    imported = SegmentPass(document_id=page.id, name="imported", provenance_kind=ProvenanceKind.external_import,
-                           import_format="plain-text")
+    """The import comes first (one block of page text), then a reader reads lines: the newer pass is the working one."""
+    page, imported = _page(db)
+    imported.import_format = "plain-text"
     db.save(imported)
     block = _segment(db, page, imported, [0.0, 0.0, 1.0, 1.0])
     db.save(ContentRepresentation(document_id=page.id, segment_id=block.id, kind="transcription", content=truth,
                                   source_anchor=block.anchor, provenance_kind=ProvenanceKind.external_import))
+    read_pass = SegmentPass(document_id=page.id, name="read", provenance_kind=ProvenanceKind.workflow)
+    db.save(read_pass)
+    first, rest = reading.split(" que")
+    for line, text in zip(_lines(db, page, read_pass, 2), (first, "que" + rest), strict=True):
+        _read(db, page, line, text)
     return page
 
 
