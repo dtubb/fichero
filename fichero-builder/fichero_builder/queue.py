@@ -6413,7 +6413,6 @@ def tip_whole(root, ncfg, branch: str) -> dict:
     return {"whole": lambda sha: runners.check(sha, "tip-check"), "probe": runners.probe, "check_runner": ncfg.check_runner}
 
 
-PRESUBMIT_TIMEOUT_S = 1200
 PRESUBMIT_ROOT: list = [None]  # the pinned checkout presubmit judges with; None = the builder's own (tests set it)
 
 
