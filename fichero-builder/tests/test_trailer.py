@@ -43,3 +43,9 @@ def test_the_push_range_guard_recognises_the_line():
     spec.loader.exec_module(guard)
     assert guard.AGENT_TRAILER.search(_msg(LINE))
     assert not guard.AGENT_TRAILER.search("feat: x\n\nWritten-By in prose\n")
+
+
+def test_a_spec_change_trailer_above_the_one_line_is_accepted_and_without_it_the_line_still_stands():
+    spec_change = "Spec-change: acceptance reworded, ruled by the manager"
+    assert ph.commit_msg_problems(_msg(spec_change, LINE), CFG) == []
+    assert ph.commit_msg_problems(_msg(spec_change), CFG), "a Spec-change alone is no Written-By line"
