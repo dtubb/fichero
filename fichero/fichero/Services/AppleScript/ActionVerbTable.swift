@@ -6,7 +6,8 @@ enum ActionVerbTable {
     static let actionForVerb: [String: String] = [
         ActionVerbRows1.rows,
         ActionVerbRows2.rows,
-        ActionVerbRows3.rows
+        ActionVerbRows3.rows,
+        ActionVerbRows4.rows
     ].reduce(into: [:]) { $0.merge($1) { first, _ in first } }
 }
 #endif
