@@ -27,7 +27,7 @@ COUNTED = ("sql", "cloud_calls", "input_tokens", "output_tokens")
 
 
 def _one_run(client, db, pages, tmp_path, monkeypatch) -> list[dict]:
-    rows = harness.record_steps(monkeypatch, db)
+    rows = harness.record_steps(monkeypatch)
     _faded_and_clear(db, pages, tmp_path)  # written pages: the 32 px fixture pages are hidden as blank
     _save(client, _recipe(tmp_path, *STEPS))
     run = _finished(client, _start(client))
@@ -50,7 +50,7 @@ def test_harness_records_deterministic_metrics_for_prepare_split_regions_lines_l
 
     # The counted numbers are the run's own, not the clock's: the same block measured twice counts the same.
     def block():
-        with perf_ratchet.step_metrics(db) as m:
+        with perf_ratchet.step_metrics() as m:
             for _ in range(3):
                 db.execute_fetchall("SELECT 1")
             llm._usage_collector.get().append({"provider": "openai", "input_tokens": 7, "output_tokens": 2})
@@ -60,3 +60,17 @@ def test_harness_records_deterministic_metrics_for_prepare_split_regions_lines_l
     once = block()
     assert once["sql"] >= 3 and (once["cloud_calls"], once["input_tokens"], once["output_tokens"]) == (1, 7, 2), once
     assert block() == once
+
+
+def test_a_threaded_step_is_counted_on_its_own_cursor(db):
+    """make-a-vector and find-regions run their statements on worker threads and cursors of their own; the recorder
+    counts them without swapping `db.conn`."""
+    import threading
+
+    connection = db.conn
+    with perf_ratchet.step_metrics() as m:
+        worker = threading.Thread(target=lambda: db.conn.cursor().execute("SELECT 1").fetchall())
+        worker.start()
+        worker.join()
+        db.execute_fetchall("SELECT 1")
+    assert db.conn is connection and m.sql >= 2, m.sql

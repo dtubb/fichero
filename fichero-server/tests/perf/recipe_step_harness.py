@@ -10,14 +10,14 @@ import perf_ratchet
 ROW_KEYS = ("step", "job", "state", "wall_s", "cpu_s", "peak_rss_mb", "sql", "cloud_calls", "input_tokens", "output_tokens")
 
 
-def record_steps(monkeypatch, db) -> list[dict]:
+def record_steps(monkeypatch) -> list[dict]:
     from fichero_server.recipes import runner
 
     rows: list[dict] = []
     real = runner._run_card
 
     def measured(db_, card, documents, kinds, job_id, scratch, started_by, adopt=None):
-        with perf_ratchet.step_metrics(db) as m:
+        with perf_ratchet.step_metrics() as m:
             result = real(db_, card, documents, kinds, job_id, scratch, started_by, adopt)
         rows.append({"step": ",".join(card["steps"]), "job": card.get("job"), "state": result[1], **m.as_row()})
         return result
