@@ -467,6 +467,10 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
     if cap is None or (config is not None and provider_is_free(config.provider, None)):
         yield
         return
+    if config is not None and config.provider == "openrouter":
+        from fichero_server.llm import openrouter_listing_prices
+
+        await asyncio.to_thread(openrouter_listing_prices.refresh)  # a network read, off the loop (#8503)
     unpriced = config is not None and not has_listed_price(config.provider, config.model)
     if unpriced and model_key(config.provider, config.model) not in accepted_models(library):
         raise CloudModelUnpriced(
@@ -558,6 +562,10 @@ def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tu
         from fichero_server.llm import hf_listing_prices
 
         hf_listing_prices.refresh()  # the listing's prices are read before the plan says which models are unpriced (#8464)
+    if any(provider == "openrouter" for provider, _ in cloud_models or []):
+        from fichero_server.llm import openrouter_listing_prices
+
+        openrouter_listing_prices.refresh()  # OpenRouter's own prices are read before the plan says which models are unpriced (#8503)
     accepted = accepted_models(library)
     to_accept = sorted({model_key(provider, model) for provider, model in cloud_models or []
                         if not has_listed_price(provider, model) and model_key(provider, model) not in accepted})

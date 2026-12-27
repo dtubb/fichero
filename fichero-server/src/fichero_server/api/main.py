@@ -2809,6 +2809,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     documents,
     folders,
     format_import as document_format_import,
+    language_script as document_language_script,
     georeference as document_georeference,
     inspector as document_inspector,
     renditions,
@@ -3033,14 +3034,13 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (library_links.router, "/api", ["library-links"]),
     (library_items.router, "/api", ["library-items"]),
     (claims.router, "/api", ["claims"]),
-    # #5657: a selection copied into another open project (or planned, `dry_run`). Before
-    # `documents.router` so `/transfer` is never read as a document id.
+    # #5657: a selection copied into another open project (or planned, `dry_run`); before `documents.router` so `/transfer` is no document id.
     (document_transfer.router, "/api/documents", ["documents"]),
     # #5657: the paired machines a copy to another machine goes to (its routes are in `document_transfer.router`).
     (document_transfer.machines_router, "/api", ["machines"]),
+    (document_language_script.router, "/api/documents", ["documents"]),
     (documents.router, "/api/documents", ["documents"]),
-    # Mandate 1 (2026-08-24): the ONE outline endpoint — ancestors + node +
-    # level-aware children + attachment summary in one response.
+    # Mandate 1 (2026-08-24): the ONE outline endpoint — ancestors + node + level-aware children + attachment summary in one response.
     (document_view.router, "/api/documents", ["documents"]),
     # Datasets Stage 2 (spec §3/§4): the one renderer query — grid paging,
     # typed filters, date bins, facet counts — over attribute JSON.

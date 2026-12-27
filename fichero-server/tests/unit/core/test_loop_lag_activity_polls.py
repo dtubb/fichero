@@ -183,3 +183,70 @@ def test_activitys_list_answers_under_a_held_writer(db, state):
     run_id = _a_run(db, state)
     _listed, took = _under_a_held_writer(db, run_id, lambda: asyncio.run(activity.list_background_jobs(db=db)))
     assert took < 1.0, took
+
+
+def _a_long_step(db):
+    """A recipe run with one running workflow step: its child job and the page job under it (#8506). Returns the run's
+    id, the step's job and the page's job."""
+    import json
+
+    run_id = jobs.enqueue(db, runner.KIND, "project", started_by="owner")
+    card = {"steps": [], "card": "workflow"}
+    db.execute("UPDATE jobs SET state = 'running', detail = ? WHERE id = ?",
+               [json.dumps({"runs": [card], "steps": [{**card, "state": "running", "child_id": None}]}), run_id])
+    step = jobs._insert(db, "workflow", "project", None, "owner")
+    page = jobs._insert(db, "read-a-page", "page-1", None, "owner")
+    db.execute("UPDATE jobs SET state = 'running', parent_id = ? WHERE id = ?", [run_id, step])
+    db.execute("UPDATE jobs SET parent_id = ? WHERE id = ?", [step, page])
+    return run_id, step, page
+
+
+def _under_a_long_step_writing(db, rows, read):
+    """`read()` while another thread's transaction writes the rows of a running step for 3 s: (its answer, seconds)."""
+    import threading
+
+    writing, done = threading.Event(), threading.Event()
+
+    def the_step_writes():
+        with db.transaction():
+            for row in rows:
+                db.execute("UPDATE jobs SET reason = 'writing' WHERE id = ?", [row])
+            writing.set()
+            done.wait(3)
+
+    writer = threading.Thread(target=the_step_writes)
+    writer.start()
+    try:
+        assert writing.wait(5)
+        started = time.monotonic()
+        answer = read()
+        return answer, time.monotonic() - started
+    finally:
+        done.set()
+        writer.join()
+
+
+def test_the_run_status_answers_while_a_step_writes(db, monkeypatch):
+    """`GET /api/recipes/project/runs/{job_id}` answers within 1 s while a running step holds its write work: the
+    step's job, its page and the run's row are written for 3 s (#8506; the held-writer tests of #6178 hold the run's
+    row alone and never reach the step's account)."""
+    from fichero_server.api.routes.system import recipes
+
+    monkeypatch.setattr(kraken_runtime, "pages_at_once_and_why", lambda person: (1, None))
+    run_id, step, page = _a_long_step(db)
+    status, took = _under_a_long_step_writing(
+        db, [run_id, step, page], lambda: asyncio.run(recipes.recipe_run_status(run_id, db=db)))
+    assert took < 1.0, took
+    assert status.state == "running", status
+
+
+def test_the_runs_list_answers_while_a_step_writes(db, monkeypatch):
+    """`GET /api/recipes/project/runs` answers within 1 s while a running step holds its write work (#8506)."""
+    from fichero_server.api.routes.system import recipes
+
+    monkeypatch.setattr(kraken_runtime, "pages_at_once_and_why", lambda person: (1, None))
+    run_id, step, page = _a_long_step(db)
+    listed, took = _under_a_long_step_writing(
+        db, [run_id, step, page], lambda: asyncio.run(recipes.recipe_runs(db=db)))
+    assert took < 1.0, took
+    assert [r.job_id for r in listed.items] == [run_id], listed
