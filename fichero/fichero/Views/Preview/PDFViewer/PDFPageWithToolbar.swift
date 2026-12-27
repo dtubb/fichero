@@ -275,28 +275,6 @@ struct PDFPageWithToolbar: View {
         )
     }
 
-    /// The marks this page may draw. FRAME GATE (`frame.pdf-marks-gated`): PDFKit
-    /// always shows the document's OWN pixels, so a mark measured on a rendition
-    /// (crop/rotate/deskew) is skipped here, never drawn over a frame it was not
-    /// measured on. Same `overlayFrameMatches` predicate as the image surface
-    /// (`annotationFrameMatchesDisplay`): displayed rendition nil, no own frame.
-    static func marksForDisplayedPage(
-        _ annotations: [DocumentAnnotation],
-        documentId: String,
-        pageIndex: Int
-    ) -> [AnnotationMark] {
-        annotations
-            .filter {
-                $0.documentId == documentId
-                    && $0.pageIndex == pageIndex
-                    && ($0.hasRegion || $0.kind == .bookmark)
-                    && overlayFrameMatches(
-                        required: $0.renditionId, displayed: nil, displayedHasOwnFrame: false
-                    )
-            }
-            .map(AnnotationMark.init)
-    }
-
     /// Regions to draw: words when the pass produced them, lines otherwise —
     /// never both, the same reduction `OCRGeometryOverlay` makes for images,
     /// via the same `wordBoxes`/`lineBoxes` helpers so the level strings live
@@ -622,5 +600,29 @@ extension PDFPageWithToolbar {
             isPinned: $isPinned,
             onTogglePin: togglePin
         )
+    }
+}
+
+extension PDFPageWithToolbar {
+    /// The marks this page may draw. FRAME GATE (`frame.pdf-marks-gated`): PDFKit
+    /// always shows the document's OWN pixels, so a mark measured on a rendition
+    /// (crop/rotate/deskew) is skipped here, never drawn over a frame it was not
+    /// measured on. Same `overlayFrameMatches` predicate as the image surface
+    /// (`annotationFrameMatchesDisplay`): displayed rendition nil, no own frame.
+    static func marksForDisplayedPage(
+        _ annotations: [DocumentAnnotation],
+        documentId: String,
+        pageIndex: Int
+    ) -> [AnnotationMark] {
+        annotations
+            .filter {
+                $0.documentId == documentId
+                    && $0.pageIndex == pageIndex
+                    && ($0.hasRegion || $0.kind == .bookmark)
+                    && overlayFrameMatches(
+                        required: $0.renditionId, displayed: nil, displayedHasOwnFrame: false
+                    )
+            }
+            .map(AnnotationMark.init)
     }
 }
