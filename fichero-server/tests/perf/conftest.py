@@ -1,11 +1,35 @@
 """Performance-test fixtures for the shared authenticated FastAPI app."""
 
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
 from fichero_server.api.auth import initialize_token
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup(item):
+    """The per-step recorder counts statements on every connection and thread (`count_statements_everywhere`); it can
+    only count connections opened after this is set, so it is set before any fixture of a perf test, and only for one."""
+    os.environ["FICHERO_STEP_COUNTING"] = "1"
+
+
+@pytest.hookimpl(trylast=True)
+def pytest_runtest_teardown(item):
+    os.environ.pop("FICHERO_STEP_COUNTING", None)
+
+
+@pytest.fixture(autouse=True)
+def _recipe_steps_run_as_in_the_recipe_unit_tests(monkeypatch):
+    """The same stand-ins `tests/unit/recipes/conftest.py` gives a recipe run: readers here, a key for each cloud pin, and
+    the model lane's work run in place."""
+    from fichero_server.execution import jobs
+    from fichero_server.recipes import start
+
+    monkeypatch.setattr(start, "_kraken_reader_here", lambda name: True)
+    monkeypatch.setattr(start, "provider_without_key", lambda step: None)
+    monkeypatch.setattr(jobs, "run_on_lane_blocking", lambda library, kind, subject, *, fn, **kw: fn())
 
 
 def _root_conftest_helper(name: str):
