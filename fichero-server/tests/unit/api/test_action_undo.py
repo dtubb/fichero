@@ -748,8 +748,8 @@ class TestAuditLogEndpoint:
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
         from fichero_server.api.library_header import require_library_path
-        from fichero_server.api.main import get_library_database
-        from fichero_server.api.routes.system.actions_registry import router
+        # The function the router holds: api.main's own name is rebound by any earlier reload of it (#8436).
+        from fichero_server.api.routes.system.actions_registry import get_library_database, router
 
         app = FastAPI()
         app.include_router(router, prefix="/api")
