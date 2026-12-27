@@ -96,3 +96,10 @@ def test_a_worker_without_the_code_index_is_not_told_to_use_it():
     assert "git grep" in without and "## Likely code" in without and "{{" not in without
     assert "jdocmunch" not in without.split("MCP servers you have")[0]
     assert "Docs: jdocmunch" in profiles.assemble(ROOT, servers=["jdocmunch"], **RUN)
+
+
+def test_the_root_agents_folder_is_retired_with_a_note_in_agents_md():
+    """agent-profiles.folder.one-place (#6623): the pre-builder root agents/ (prompts, skills, README) is deleted; AGENTS.md says where its prompts went."""
+    assert not (ROOT / "agents").exists()
+    notes = [line for line in (ROOT / "AGENTS.md").read_text().splitlines() if "retired" in line.lower() and "fichero-builder/agents/" in line]
+    assert notes, "AGENTS.md needs a line saying the root agents/ folder is retired and where its prompts went"
