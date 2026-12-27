@@ -20,7 +20,9 @@ extension RegionInteractionLayer {
     /// True when the event belongs to a polygon or baseline drawing (so nothing else acts on it).
     func handleDrawShape(_ event: PreviewPointerEvent, at viewPoint: CGPoint, in size: CGSize) -> Bool {
         guard onDrawShapeCommit != nil, drawsSegments, isAddingRegion, drawKind != .box else {
-            if !drawingPoints.isEmpty { drawingPoints = [] }  // the tool changed mid-drawing: dropped
+            // The tool changed mid-drawing: dropped. In Select the points are ⌥-clicked (`handleBoxDraw`): only a press without ⌥ drops them.
+            let keptInSelect = isBandSelecting && !(event.phase == .pressed && !event.option)
+            if !drawingPoints.isEmpty, !keptInSelect { drawingPoints = [] }
             return false
         }
         // Clicks, not drags, place points; the drag and release of a band begun at the first point go on to the band.

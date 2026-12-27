@@ -61,7 +61,7 @@ extension RegionInteractionLayer {
         guard event.option, !event.control, isBandSelecting, drawsSegments, onDrawBox != nil,
               !drawingPoints.isEmpty || !hitsAnything(at: viewPoint, in: size) else { return false }
         if event.clickCount >= 2 {
-            if let points = windowState.closeClickedBaseline() { onDrawShapeCommit?(.baseline, points) }
+            if let points = windowState.closeDrawing(as: .baseline) { onDrawShapeCommit?(.baseline, points) }
             return true
         }
         boxDrawActive = true

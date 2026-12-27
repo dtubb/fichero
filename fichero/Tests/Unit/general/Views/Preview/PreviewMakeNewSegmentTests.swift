@@ -24,11 +24,11 @@ struct PreviewMakeNewSegmentTests {
         let windowState = WindowState(libraryId: LibraryManager.globalLibraryId)
         windowState.shapeKind = .polygon
         windowState.drawingPoints = [[0.1, 0.5]]
-        #expect(windowState.closeClickedBaseline() == nil)
+        #expect(windowState.closeDrawing(as: .baseline) == nil)
         #expect(windowState.segmentNotice == SegmentShapes.DrawKind.baseline.tooFewWords)
         #expect(windowState.drawingPoints == [[0.1, 0.5]])
         windowState.drawingPoints.append([0.6, 0.5])
-        #expect(windowState.closeClickedBaseline() == [[0.1, 0.5], [0.6, 0.5]])
+        #expect(windowState.closeDrawing(as: .baseline) == [[0.1, 0.5], [0.6, 0.5]])
         #expect(windowState.drawingPoints.isEmpty)
     }
 }

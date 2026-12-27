@@ -291,7 +291,7 @@ extension ZoomableImagePreview {
         if windowState?.orderArmed == true { windowState?.chooseSegmentTool(nil); return .handled }
         guard let windowState, !windowState.drawingPoints.isEmpty else { return .ignored }
         if windowState.activeMarkupTool == .select {  // points ⌥-clicked in Select are a baseline, whatever the Shape tool's kind
-            if let points = windowState.closeClickedBaseline() { drawSegmentShape(.baseline, points: points, selectingResult: true) }
+            if let points = windowState.closeDrawing(as: .baseline) { drawSegmentShape(.baseline, points: points, selectingResult: true) }
             return .handled
         }
         if let points = windowState.closeDrawing() { drawSegmentShape(windowState.shapeKind, points: points) }
