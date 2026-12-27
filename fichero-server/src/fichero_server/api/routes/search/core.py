@@ -29,7 +29,6 @@ from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.api.routes.kg.claim_search import search_claims_semantic_impl
 from fichero_server.api.routes.kg.entity_curation import search_entities_semantic_impl
-from fichero_server.search.query_parser import parse_query
 from fichero_server.db import (
     Database,
     SearchExecutionError, SearchResult,
@@ -38,7 +37,7 @@ from fichero_server.db import (
     _search_result_preview,
     _search_match_terms,
 )
-from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits, keyword_entity_hits
+from fichero_server.api.routes.search.scope_queries import dedupe_semantic_hits, fallback_semantic_query as semantic_fallback, search_scope_queries
 from fichero_server.models.knowledge import KnowledgeClaim, KnowledgeEntity
 from fichero_server.models import DocType, Document, EmbeddingStatsResponse, SavedSearch
 from fichero_server.core.off_loop import off_loop
@@ -823,51 +822,14 @@ def _entity_scope_results(
     return out
 
 
-def _search_scope_queries(
-    *,
-    plan: Any,
-    scope_name: str,
-    fallback_query: str | None,
-) -> list[str]:
-    values = [value.strip() for value in plan.scopes.get(scope_name, []) if value.strip()]
-    if values:
-        return values
-    if fallback_query:
-        return [fallback_query]
-    return []
-
-
-def _fallback_semantic_query(plan: Any, retrieval_query: str) -> str | None:
-    query = retrieval_query.strip()
-    if not query:
-        return None
-    if not plan.scopes:
-        return query
-    if plan.has_freetext_intent:
-        return query
-    return None
-
-
-def _dedupe_semantic_hits(items: list[dict[str, Any]], *, limit: int) -> list[dict[str, Any]]:
-    deduped: list[dict[str, Any]] = []
-    seen_ids: set[str] = set()
-    for item in items:
-        item_id = str(item.get("id") or "")
-        if not item_id or item_id in seen_ids:
-            continue
-        seen_ids.add(item_id)
-        deduped.append(item)
-        if len(deduped) >= limit:
-            break
-    return deduped
-
-
 def _run_entity_semantic_queries(
     *,
     db: Database,
     queries: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
+    from fichero_server.api.routes.search.keyword_hits import keyword_entity_hits
+
     items: list[dict[str, Any]] = []
     for query in queries:
         try:
@@ -879,7 +841,7 @@ def _run_entity_semantic_queries(
             logger.warning("entity semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits([*keyword_entity_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
+    return dedupe_semantic_hits([*keyword_entity_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 def _run_claim_semantic_queries(
@@ -888,6 +850,8 @@ def _run_claim_semantic_queries(
     queries: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
+    from fichero_server.api.routes.search.keyword_hits import keyword_claim_hits
+
     items: list[dict[str, Any]] = []
     for query in queries:
         try:
@@ -899,7 +863,7 @@ def _run_claim_semantic_queries(
             logger.warning("claim semantic search failed for query %r: %s", query, exc)
             continue
         items.extend(item for item in response.items if isinstance(item, dict))
-    return _dedupe_semantic_hits([*keyword_claim_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
+    return dedupe_semantic_hits([*keyword_claim_hits(db=db, queries=queries, limit=limit), *items], limit=limit)
 
 
 # Request/Response models
@@ -1169,9 +1133,11 @@ async def enhanced_search(
     # NOT exclusions / plain free-text). The retriever still consumes
     # a plain query string — we feed it the free-text portion, then
     # post-filter for phrases + excludes and union-in entity scopes.
+    from fichero_server.search.query_parser import parse_query
+
     plan = parse_query(effective_query)
     retrieval_query = plan.free_text or " ".join(plan.phrases) or effective_query
-    fallback_semantic_query = _fallback_semantic_query(plan, retrieval_query)
+    fallback_semantic_query = semantic_fallback(plan, retrieval_query)
     include_set = set(request.include)
     search_content = SearchInclude.content in include_set
     search_entities = SearchInclude.entities in include_set
@@ -1295,7 +1261,7 @@ async def enhanced_search(
     entity_hits = (
         _run_entity_semantic_queries(
             db=db,
-            queries=_search_scope_queries(
+            queries=search_scope_queries(
                 plan=plan,
                 scope_name="entities",
                 fallback_query=fallback_semantic_query,
@@ -1423,7 +1389,7 @@ async def enhanced_search(
     claim_hits = (
         _run_claim_semantic_queries(
             db=db,
-            queries=_search_scope_queries(
+            queries=search_scope_queries(
                 plan=plan,
                 scope_name="claims",
                 fallback_query=fallback_semantic_query,

@@ -35,7 +35,6 @@ from pathlib import Path
 from urllib.parse import unquote
 from uuid import uuid4
 
-import ftfy
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
@@ -47,7 +46,6 @@ from fichero_server.db.manager import db_manager
 from fichero_server.models.knowledge import Annotation, KnowledgeEntity, Note
 from fichero_server.db.library_paths import nfc_path
 from fichero_server.security.synced_host import host_to_ask
-from fichero_server.db.volume_kind import volume_kind
 from fichero_server.security.path_security import (
     OwnerFolderGrantRefused,
     forget_owner_opened_package,
@@ -149,6 +147,8 @@ def _collision_key(path: str | Path) -> str:
     """The one spelling two library paths share when they are one name written two ways: NFC, with a name whose
     bytes were read in the wrong encoding ("ChocÃ³") read back as the text it was ("Chocó")
     (`storage.mojibake-surface-only`, #3077)."""
+    import ftfy  # lazy: ftfy pulls ~38 modules (wcwidth, codecs) the app import budget counts
+
     return nfc_path(ftfy.fix_encoding(nfc_path(path)))
 
 
@@ -1074,6 +1074,7 @@ def list_open_libraries() -> OpenLibraryHandlesResponse:
     Unlike ``GET /registry``, this is not persisted state: it is a lock-safe
     snapshot of the handles currently held by ``DatabaseManager``.
     """
+    from fichero_server.db.volume_kind import volume_kind  # lazy: off the app import (#8119)
     libraries = []
     for path in db_manager.open_library_paths():
         kind, warning = volume_kind(path)

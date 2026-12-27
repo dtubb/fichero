@@ -44,7 +44,6 @@ from fichero_server.security.provider_keys import has_api_key
 # just to register this router at startup.
 from fichero_server.models.node_aliases import DanglingAliasError, is_alias, resolve_alias
 from fichero_server.llm.providers import get_provider_info
-from fichero_server.retrieval.graph_rag import GraphAwareRetriever
 from fichero_server.core.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
@@ -867,6 +866,7 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     kg_entities_used = 0
 
     try:
+        from fichero_server.retrieval.graph_rag import GraphAwareRetriever  # lazy: off the app import (#8119)
         retrieval = await asyncio.to_thread(
             GraphAwareRetriever(db, file_reader=_read_file_content).retrieve,
             query=request.message,

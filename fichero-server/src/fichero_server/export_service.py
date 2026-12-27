@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Literal
 
 from fichero_server.db import Database
-from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD, segment_records, segments_by_document
 from fichero_server.models import (
     Artifact,
     DocType,
@@ -294,6 +293,7 @@ def iter_export_records(
     root, documents = _collect_documents(db, target_id=target_id, recursive=recursive)
     by_id = {d.id: d for d in db.all(Document)}
     root_id = root.id if root else None
+    from fichero_server.formats.export_segments import segment_records, segments_by_document
     doc_ids = {doc.id for doc in documents}
     segments = segments_by_document(db, doc_ids)
     for doc in documents:
@@ -1780,12 +1780,10 @@ def export_parquet(
 
 
 def _write_parquet_records(
-    db: Database,
-    output_file: Path,
-    records: list[dict[str, Any]],
-    record_type: str,
+    db: Database, output_file: Path, records: list[dict[str, Any]], record_type: str,
 ) -> None:
     """Write one homogeneous record type without requiring PyArrow."""
+    from fichero_server.formats.export_segments import EMPTY_SEGMENT_RECORD
     common_fields = {
         "granularity": None,
         "scope_id": None,

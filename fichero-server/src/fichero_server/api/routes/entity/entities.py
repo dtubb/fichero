@@ -21,7 +21,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from fichero_server.api.library_header import optional_library_path, require_library_path
 from fichero_server.api.change_stream import emit_change
-from fichero_server.knowledge.mentions import sync_source_documents
 from fichero_server.api.auth import action_context, request_actor
 from fichero_server.api.main import (
     document_reader,
@@ -2758,9 +2757,8 @@ def _invert_mention_correction(
     undoable=True,
     invert=_invert_mention_correction,
 )
-def _action_repoint_mention(
-    db: Database, params: MentionRepointActionParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
+def _action_repoint_mention(db: Database, params: MentionRepointActionParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.knowledge.mentions import sync_source_documents
     source = _mention_entity(db, params.entity_id)
     target = _mention_entity(db, params.to_entity_id)
     if source.id == target.id:
@@ -2793,9 +2791,8 @@ def _action_repoint_mention(
     undoable=True,
     invert=_invert_mention_correction,
 )
-def _action_respan_mention(
-    db: Database, params: MentionRespanActionParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
+def _action_respan_mention(db: Database, params: MentionRespanActionParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.knowledge.mentions import sync_source_documents
     from fichero_server.checking.tie_text import line_spans
     from fichero_server.models import Document
     from fichero_server.workflows.tools.extract_entities_only import _transcription_text

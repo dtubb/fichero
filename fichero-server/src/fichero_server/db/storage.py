@@ -39,11 +39,7 @@ from concurrent.futures import ThreadPoolExecutor, Future
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
-if TYPE_CHECKING:
-    pass
-
-from pydantic import computed_field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, computed_field, model_validator
 from fichero_server.security.path_security import (
     allowed_source_roots,
     resolve_document_source_path,
@@ -53,7 +49,6 @@ from fichero_server.core.perf import perf_span
 from fichero_server.db.paths import default_server_state_dir, mtime_ns_or_none
 # Transparency -> WHITE, in one place for the whole engine. Imports no
 # PIL at module scope, so storage.py's lazy _load_pil() still holds.
-from fichero_server.media.image_flatten import flatten_for_opaque_format
 
 # PIL is bound lazily (#3985): storage is on the engine boot path, but only the
 # thumbnail/display render helpers need Pillow, and only when they run. Eagerly
@@ -132,7 +127,7 @@ DEFAULT_UPLOAD_CHUNK_SIZE = 1024 * 1024
 # =============================================================================
 
 
-class StorageSettings(BaseSettings):
+class StorageSettings(BaseModel):
     """Storage configuration.
 
     Override via environment variables:
@@ -140,8 +135,12 @@ class StorageSettings(BaseSettings):
         FICHERO_THUMB_SIZE=150,150
         FICHERO_QUALITY=90
     """
-
-    model_config = SettingsConfigDict(env_prefix="FICHERO_")
+    @model_validator(mode="before")
+    @classmethod
+    def _from_env(cls, values: object) -> dict:
+        """FICHERO_<FIELD> fills the fields the caller did not pass (pydantic_settings costs ~50 modules)."""
+        env = {k: v for k in cls.model_fields if (v := os.environ.get(f"FICHERO_{k.upper()}")) is not None}
+        return env | (values if isinstance(values, dict) else {})
 
     # Base path - can be overridden for testing
     base_path: Path = default_server_state_dir()
@@ -1144,6 +1143,7 @@ def _generate_image(source: Path, dest: Path, size: tuple[int, int]) -> Path | N
     Returns:
         Path to generated image, or None on failure
     """
+    from fichero_server.media.image_flatten import flatten_for_opaque_format
     _load_pil()
     if source.is_dir():
         # A folder recorded as a file (`importer.a-folder-is-never-one-file`): no picture, said once a folder,

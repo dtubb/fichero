@@ -23,7 +23,6 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Literal
 
-from fichero_server.db.search_model_lease import leased_search_model
 from fichero_server.errors import ErrorCategory, handle_error
 # Imported from the submodule directly, not via `fichero_server.models`:
 # anchors.py depends on nothing in the project, so this cannot reintroduce
@@ -1376,9 +1375,8 @@ class DatabaseEmbeddingMixin:
                 # Chain the real cause (#2507): a non-fastembed ImportError
                 # (e.g. a bad submodule import) used to be masked as the
                 # generic "fastembed not installed", hiding the actual failure.
-                raise ImportError(
-                    "fastembed is missing from this build: it ships with the app, so this is a packaging problem"
-                ) from exc
+                raise ImportError("fastembed is missing from this build: it ships with the app, so this is a packaging problem") from exc
+        from fichero_server.db.search_model_lease import leased_search_model
         # Process-global, loaded here and released when idle; each embed leases it (`_embed_text_now`).
         with leased_search_model(self):
             pass
@@ -1413,6 +1411,7 @@ class DatabaseEmbeddingMixin:
     def _embed_text_now(self, text: str, role: EmbeddingRole) -> list[float]:
         self._ensure_embedder()
         model_name = getattr(self, "_embedding_model_name", None) or self._get_embedding_model_name()
+        from fichero_server.db.search_model_lease import leased_search_model
         formatted = format_for_model(model_name, text, role)
         with leased_search_model(self) as embedder:
             embeddings = list(embedder.embed([formatted]))
@@ -1447,6 +1446,7 @@ class DatabaseEmbeddingMixin:
         # forever. Two derivative workers doubled it. Same vectors out, same
         # order; only the peak is capped.)
         embeddings: list = []
+        from fichero_server.db.search_model_lease import leased_search_model
         started = time.monotonic()
         with leased_search_model(self) as embedder:
             for start in range(0, len(formatted), _EMBED_SLICE):
