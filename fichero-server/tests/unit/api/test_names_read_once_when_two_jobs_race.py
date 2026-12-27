@@ -1,4 +1,4 @@
-"""The import's names draft and a run's `read-names-again` for one page can run at the same moment, on two lanes: each
+"""The import's names draft and a run's names step for one page can run at the same moment, on two lanes: each
 saw no `nlp_processed_at` and both drafted the same text (the names_once flake in
 recipes/test_a_run_through_every_step.py). One page's draft runs one at a time; the second sees the first's mark."""
 

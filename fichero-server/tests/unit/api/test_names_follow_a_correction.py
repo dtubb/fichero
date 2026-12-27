@@ -12,13 +12,11 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_server.db import EmbedOutcome
 
 import fichero_server.api.routes.kg.nlp_draft_purge  # noqa: F401  (registers the purge action)
 import fichero_server.api.routes.entity.entities  # noqa: F401
 import fichero_server.api.routes.claim.links  # noqa: F401
 import fichero_server.api.routes.kg.entity_curation  # noqa: F401
-from fichero_server.actions import page_text_cache
 from fichero_server.importers import derivatives, nlp_draft
 from fichero_server.knowledge.spacy_ner import EntitySpan
 from fichero_server.models import DocType, Document, FileType, Status
