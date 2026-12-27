@@ -96,36 +96,29 @@ extension DocumentRendition {
                 // frame of its own; an enhance leaves every box valid. Stated
                 // per chain rather than assumed, so OCR overlays stay drawn
                 // when they are still true and skip when they are not.
-                hasOwnFrame: operationKinds.contains { frameChangingOps.contains($0) },
+                hasOwnFrame: operationKinds.contains { !frameKeepingOps.contains($0) },
                 note: "\(operationKinds.count) edit step(s) applied"
             )
         )
         return states
     }
 
-    /// Ops that re-frame the image, so a box normalised to the node's frame no
-    /// longer lands where it did. This MUST mirror every pixel-moving op the engine
-    /// defines (`fichero-server/.../ingest/image_editing.py`): if one is missing,
-    /// an edited page built from only that op computes `hasOwnFrame: false`, the
-    /// overlay frame-gate opens, and highlights / region boxes / OCR readings all
-    /// draw over re-framed pixels — "the boxes end up in the wrong spot" (CD
-    /// 2026-09-16). Flips and auto-crop were missing; a flip mirrors x→1−x−w so
-    /// edge words are maximally wrong while centred ones look fine.
-    /// Tracked (#4681): make the ENGINE stamp `frame_status` per rendition and read
-    /// that one field instead of hand-maintaining this list, which is a client-side
-    /// copy of engine knowledge that goes stale silently
-    /// (spec reader-overlay-frame-identity).
-    static let frameChangingOps: Set<String> = [
-        "crop", "auto_crop_border",
-        "rotate", "straighten",
-        "flip_horizontal", "flip_vertical",
-        // auto_deskew rotates by a detected angle through the SAME dispatch
-        // branch as rotate/straighten (media/image_ops.py:253-254) — it is
-        // produced by workflows/tools/deskew_images.py and was missing here,
-        // the flip bug (CD 2026-09-16) one op over: a deskewed page reported
-        // hasOwnFrame:false and overlays drew on the rotated pixels.
-        "auto_deskew"
+    /// Ops KNOWN to leave every pixel where it was, so a box normalised to the node's
+    /// frame still lands on the same ink. The gate fails closed: any op NOT listed here
+    /// (a flip, crop, rotate, `square`, or an op the engine adds tomorrow) counts as
+    /// re-framing, `hasOwnFrame` is true and node-frame overlays skip rather than draw
+    /// over moved pixels ("the boxes end up in the wrong spot", CD 2026-09-16). The cost
+    /// of a missing entry here is a blanked overlay, never a misplaced one.
+    /// Mirrors the engine's same-frame dispatch in `media/image_ops.py`.
+    /// Tracked (#4681): let the engine stamp `frame_status` per rendition so there is
+    /// no client list at all (spec reader-overlay-frame-identity).
+    static let frameKeepingOps: Set<String> = [
+        "enhance", "grayscale", "denoise", "remove_background", "adaptive_binarize", "sharpen",
+        "brightness", "contrast", "auto_levels", "fuzzy_clean", "stain_flatten",
+        "ruled_lines", "bleed_through", "binarise",
+        "segment", "mark_blank"
     ]
+}
 }
 
 extension RenditionService {
