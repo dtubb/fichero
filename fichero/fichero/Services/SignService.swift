@@ -3,14 +3,6 @@ import Foundation
 
 /// The project's declared signs, one sign's uses, and a segment's letterform (`source.sign.*`,
 /// `source.letterform.*`), through the generated client. Reads only.
-/// One imported sign list, without its entries (`decipher.list.several`, #5330).
-struct SignListSummary {
-    let id: String
-    let name: String
-    let authority: String
-    let entryCount: Int
-}
-
 @MainActor
 struct SignService {
     let client: FicheroClient
@@ -105,13 +97,11 @@ struct SignService {
     }
 
     /// The imported sign lists, by authority, without their entries (`decipher.list.several`, #5330).
-    func signLists() async throws -> [SignListSummary] {
+    func signLists() async throws -> [Components.Schemas.SignListSummary] {
         let response = try await client.api.listSignListsApiSignsListsGet()
         switch response {
         case .ok(let okResponse):
-            return try okResponse.body.json.items.map {
-                SignListSummary(id: $0.id, name: $0.name, authority: $0.authority, entryCount: $0.entryCount)
-            }
+            return try okResponse.body.json.items
         case .unprocessableContent:
             throw SegmentServiceError.unexpectedResponse(422)
         case .undocumented(let statusCode, let payload):
