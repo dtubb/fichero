@@ -3406,7 +3406,7 @@ and node, not by job); a retry action for failed pages.
   `FocusedCommandButtons+Recipe.swift`); the row
   says it runs on done pages and why. What redoes by itself on a change stays as built: the re-embed and the
   names re-read after a correction (`activity.auto.reembed-on-change`, `activity.auto.reextract-on-change`). *Test:* `fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py::test_one_step_runs_again_on_one_folder_as_a_new_pass`,
-  `::test_the_steps_to_run_again_come_with_the_project_not_a_plan`, `fichero/Tests/Unit/general/Models/RecipeSetupStoreTests.swift`.
+  `::test_the_steps_to_run_again_come_with_the_project_not_a_plan`, `fichero/Tests/Unit/general/Models/RecipeSetupStoreTests.swift`. Built note (#8401): `RecipeSetupStore.searchLanguages` and `searchScripts` now delegate to the shared `CodeSearch` (same requests, same results); `RecipeSetupStoreTests` gained a `CodeSearch` scripts case.
   Owed: the control on Set Up's stage page and on the run's stage row, and the row saying it runs on done pages and why.
 - `activity.run.trashed-pages-leave-the-run` — **[PARTIAL]** (#6232; run-system review 2026-10-27, approved 2026-10-27; see
   `safety.trash.dependants-go-with-their-source`, `safety.trash.put-back`,
