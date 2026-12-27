@@ -51,4 +51,4 @@ def test_a_done_row_awaiting_the_owners_test_is_labelled_only_through_the_closur
     monkeypatch.setattr(sys, "argv", ["apply_triage.py", str(tsv), "--apply"])
     _mod.main()
     writes = [a for a in calls if a[:2] != ["issue", "view"]]
-    assert writes == [["issue", "edit", "7", "--add-label", "needs-your-test"]]
+    assert writes == [["issue", "edit", "7", "--add-label", "manager-check"]]
