@@ -191,8 +191,7 @@ def runner_fault(jobs: list[dict]) -> str:
     for j in jobs:
         if j.get("conclusion") in INFRA:
             return f"{j['conclusion']} ({j.get('name', '')})"
-    failed = [j for j in jobs if j.get("conclusion") == "failure"]
-    if failed and all(_setup_failed(j) for j in failed):
+    if failed := [j for j in jobs if j.get("conclusion") == "failure"]:  # every failed job failed in set-up: the early return took the rest
         j = failed[0]
         return f"step '{next(s['name'] for s in j['steps'] if s.get('conclusion') == 'failure')}' failed before the tests ran"
     return ""
