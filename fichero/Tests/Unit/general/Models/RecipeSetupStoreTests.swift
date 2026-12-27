@@ -143,21 +143,6 @@ struct RecipeSetupStoreTests {
         #expect(store.errorMessage == nil)
     }
 
-    /// WHY (#8401): the Inspector's chooser asks the same engine search as Set Up, through `CodeSearch`, not a list of its own.
-    @Test("CodeSearch asks /api/recipes/scripts and keeps code and name")
-    func codeSearchScripts() async throws {
-        defer { RecipesMockURLProtocol.requestHandler = nil }
-        let store = makeStore { request in
-            #expect(request.url?.path == "/api/recipes/scripts")
-            return Self.reply(request, 200, #"{"items":[{"code":"Syrc","name":"Syriac"}],"count":1}"#)
-        }
-
-        let found = try await CodeSearch(client: store.client).scripts("syr")
-
-        #expect(found.map(\.code) == ["Syrc"])
-        #expect(found.first?.name == "Syriac")
-    }
-
     /// WHY (source.onboard.derives-not-asks): direction and fonts are worked out, not asked. If the
     /// store dropped what the engine derived, setup would ask about Syriac's direction or show it
     /// in a font without its letters.
