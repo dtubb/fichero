@@ -497,7 +497,7 @@ an issue the review asks the manager to file (milestone iiif); the number before
 existing issue the work sits under.
 
 In, by reference:
-- `iiif.import.by-reference` — **[PARTIAL]** (#5324, #5671 → #6932) a pasted manifest or collection link adds its
+- `iiif.import.by-reference` — **[PARTIAL]** (#5324, #5671 → #9010) a pasted manifest or collection link adds its
   canvases as pages at once, without downloading their images. *Built: `POST /api/iiif/import`
   and `fichero import-iiif --iiif <URL>` read Presentation 2 or 3 (measured on both) and keep
   each canvas's id, Image API service and size, fetching only manifests
@@ -533,11 +533,11 @@ In, by reference:
 - `iiif.import.as-a-job` — **[OK]** the import is one job in Activity (`import-iiif`, the network lane) that says how far
   it is and what it did; pinned by
   `fichero-server/tests/unit/importers/test_iiif_source_5671.py::test_the_import_is_a_job_and_a_bound_folder_refreshes`.
-- `iiif.fetch.only-safe-public-urls` — **[OK]** (#5324 → #6921) every address fetched for a IIIF source (manifest,
+- `iiif.fetch.only-safe-public-urls` — **[PARTIAL]** (#5324 → #6921) every address fetched for a IIIF source (manifest,
   collection, image, annotation page, and each redirect) is https, with no credentials, on a name
   that resolves only to global addresses; a manifest larger than 64 MB is refused. *Built, pinned by
   `fichero-server/tests/unit/importers/test_iiif_fetch_is_safe_and_polite.py`: `media/iiif_engine.py::safe_get` checks every
-  address and redirect, and `media/iiif_fetch.py::urllib_get_once` refuses a body over 64 MB.*
+  address and redirect, and `media/iiif_fetch.py::urllib_get_once` refuses a body over 64 MB. Not built: the cluster runner (`remote_read/runner.py`, which fetches `iiif_service` URLs on a login node) uses the plain `urllib_get`, so redirects are followed unchecked with no https, public-address or 64 MB check; and `safe_get` resolves the name and lets urllib resolve it again, so a rebinding name passes. Test (to write): in `test_iiif_fetch_is_safe_and_polite.py` and `remote_read/test_reading_at_scale.py` (the runner refuses a loopback service, a plain-http redirect, a 65 MB body and a rebinding name).*
 - `iiif.fetch.polite-per-host` — **[PARTIAL]** (#5671 → #6921) one fetcher serves the engine: at most four requests in
   flight to a host, at most two of them background work; `429` and `503` slow the whole host for
   the `Retry-After`; failures back off with jitter; the User-Agent names Fichero. *Built:
@@ -568,7 +568,7 @@ In, by reference:
   canvas is in at most one lowest range, the pages inside in order and the rest at the top;
   otherwise the pages stay flat and the ranges are kept on the folder as an outline. Presentation
   2 `structures` and 3 `structures` both. `structures` is not read today.
-- `iiif.import.manifest-language-script-place-fill-the-fields` — **[GAP]** (#8571) a manifest's Language, Scripts and Place are mapped to the folder's typed language, script, direction and place fields, marked source-confirmed. Today they stay raw in `iiif_manifest_metadata` and a project with Russian and Arabic folders reads both with one setting (measured 2026-12-24, a pilot on three public items). Test (to write): test_iiif_manifest_language_script_place.py (fixture manifest fills the fields).
+- `iiif.import.manifest-language-script-place-fill-the-fields` — **[GAP]** (#8571) a manifest's Language, Scripts and Place are mapped to the folder's typed language, script and direction, written through the one source-settings put with the provenance `metadata` and never over a value a person put. Place stays raw in `iiif_manifest_metadata` (no typed place field exists on a folder yet; groom 2026-12-27). Today they stay raw in `iiif_manifest_metadata` and a project with Russian and Arabic folders reads both with one setting (measured 2026-12-24, a pilot on three public items). Test (to write): test_iiif_manifest_language_script_place.py (fixture manifest fills the fields).
 - `iiif.import.reads-v2-and-v3` — **[PARTIAL]** (#1646) Presentation 2.1 and 3.0 manifests and collections both
   import. *Built: by reference from a URL, both versions (measured on two Presentation 2 sources and one Presentation 3); a local
   folder of 3.0 manifests (`iiif_import.py::import_iiif`). Not built: 2.x (`sequences`)
@@ -679,8 +679,7 @@ Steps on a remote page:
   IIIF folder could not be fetched from <host>"; pinned by
   `fichero-server/tests/unit/workflows/test_files_source_on_a_iiif_folder_7040.py`. Not built: a step asking a
   size of its own; the reason a page failed (only the count and the host are said).*
-- `iiif.run.by-reference-page-resolves-for-steps` — **[GAP]** (#8570) a by-reference folder or page selected for `start-project` or `try-stage read` resolves to its page images fetched at the step's size through the paced fetcher, and `iiif get-document-image` and `iiif serve-image` answer 200 for the library's own account. Today `start-project` fails with "resolved to 0 processable files" and the image routes answer 404 (measured 2026-12-24). Test (to write): test_iiif_by_reference_page_goes_through_a_step.py (fixture manifest, injected fetch).
-- `iiif.run.language-script-per-folder` — **[GAP]** (#8571) a recipe takes language and script per folder or document, falling back to the project's. Today they are set per project, so a project with Russian and Arabic folders read both with one setting and an open reader wrote Russian over an Arabic page. Test (to write): test_iiif_language_script_per_folder.py (a two-folder project hands each folder's pages its own language and script).
+- `iiif.run.by-reference-page-resolves-for-steps` — **[GAP]** (#8570) a by-reference folder or page selected for `start-project` or `try-stage read` resolves to its page images fetched at the step's size through the paced fetcher. Today `start-project` fails with "resolved to 0 processable files" (measured 2026-12-24). The image routes answering 200 for the library's own account (`iiif get-document-image`, `iiif serve-image`) is `iiif.serve.remote-pages-for-own-devices`, with its anonymous-404 rule. Test (to write): test_iiif_by_reference_page_goes_through_a_step.py (fixture manifest, injected fetch).
 - `iiif.run.assembles-when-capped` — **[GAP]** (#5324 → #6928) when a service returns less than a step asked for and
   the image has more, the page is fetched as the fewest regions that reach the asked size
   (2 × 2 at a 1,200 px cap for a 2,400 px read) and joined; the join is what the step reads and
@@ -722,7 +721,7 @@ Out:
   of its working pass's lines (`GET /api/iiif/iiif/lines/{id}`), read through the one page
   exporter; pinned by `fichero-server/tests/unit/api/test_iiif_segments_as_annotations.py`. Not
   built: other readings, notes and claims as their own labelled pages.* **Not built 2026-12-24 (#8185):** `test_iiif_segments_as_annotations.py`'s page records its lines' words as readings the way conversion does (one store: the export reads readings, never the artifact's box); this behaviour is unchanged.
-- `iiif.export.ids-are-absolute-and-resolve` — **[OK]** (#5326, #6806) every `id` in an exported manifest, canvas,
+- `iiif.export.ids-are-absolute-and-resolve` — **[PARTIAL]** (#5326, #6806) every `id` in an exported manifest, canvas,
   annotation page and annotation is an absolute HTTP(S) URI, as Presentation 3.0 requires, and
   the manifest's own `id` is the address it is served at. Today every id is a bare path
   (`/api/iiif/iiif/…`, from `_iiif_base_url`), and the manifest names itself
@@ -730,7 +729,7 @@ Out:
   `/api/iiif/iiif/manifest/{id}` (measured again 2026-11-21: its own id answers `404`). A served
   manifest takes its base from the request; one written to a file or a site takes it from where
   it is published (`iiif.publish.static`).
-  **Built:** (#6806; `fichero-server/tests/unit/api/test_iiif_export_a_viewer_can_open_6806.py`) the served manifest, lines page and local image service take their base from the request, the manifest's `id` is the address that answers, and `info.json` carries an absolute id. **Not built:** a manifest written to a file or a site.
+  **Built:** (#6806; `fichero-server/tests/unit/api/test_iiif_export_a_viewer_can_open_6806.py`) the served manifest, lines page and local image service take their base from the request, the manifest's `id` is the address that answers, and `info.json` carries an absolute id. **Not built:** a manifest written to a file or a site. Test (to write): test_iiif_presentation_tree.py (every id of a served folder manifest and collection is absolute and answers).
 - `iiif.export.every-line-with-its-outline` — **[PARTIAL]** (#5326, #6806) the lines page carries every line of the working
   pass: its outline as an SVG selector when it has one (the box as the `xywh` fallback), its
   baseline, and a body only when it has a reading. Today a line with no reading is left out
@@ -790,11 +789,11 @@ Server:
   *Built: one manifest per document. Not built: folders, collections, the library, the new addresses.*
 - `iiif.serve.release-tier` — **[GAP]** (#5327 → #6932) importing from IIIF and the image and presentation routes are
   in every build that has sharing, not only a dev build (`scripts/gen_feature_tiers.py`'s source;
-  today `'/api/iiif': 'dev'`). The menu item is not shown where the route is not.
-- `iiif.serve.only-what-may-be-read` — **[GAP]** (#5327 → #6935) only what the asking account may read is served;
+  today `'/api/iiif': 'dev'`). The menu item is not shown where the route is not. Not built: beta first, once Stages 1 and 2 are in and access control (`iiif.serve.only-what-may-be-read`) holds (Step 2.8); release with Stage 4 (Step 4.8). Test (to write): test_iiif_routes_are_in_a_released_build.py.
+- `iiif.serve.only-what-may-be-read` — **[GAP]** (#5327 → #9009) only what the asking account may read is served;
   withheld material is absent from manifests and a `404` from the image service; the routes take
   the same token as every other route.
-- `iiif.serve.no-own-toggle` — **[GAP]** (#5327 → #6935) the IIIF server is part of sharing and has no separate switch
+- `iiif.serve.no-own-toggle` — **[GAP]** (#5327 → #9009) the IIIF server is part of sharing and has no separate switch
   (sharing and multi-user stay the only two toggles, `sharing-two-macs.md` §12).
 - `iiif.client.asks-at-screen-size` — **[GAP]** (#6572 → #6936) on an iPhone, an iPad or a second Mac, a page from
   a shared library is asked for at the pane's standing size (the thumbnail shows meanwhile), and
@@ -831,6 +830,12 @@ Server:
   `iiif.change-is-detected`). *Tests:* test_iiif_change_discovery_client.py (fixtures, no network: a replayed page
   changes nothing; a remove marks only its item).
 
+Test and docs:
+- `iiif.test.fixtures-have-provenance` — **[GAP]** (#9007) every fixture and vendored schema the IIIF tests read has a row in `fichero-server/tests/fixtures/iiif/PROVENANCE.md` naming its public source and licence, and no test reaches the network. Test (to write): test_iiif_fixtures_have_provenance.py.
+- `iiif.keep-local-copy-asks-first` — **[GAP]** (#9013) the app says the estimate before a local copy starts, defaults to the largest single request, offers full resolution as an explicit choice, and starts only on the person's yes. Test (to write): IIIFKeepCopySheetTests.swift.
+- `iiif.acceptance.end-to-end` — **[GAP]** (#9016) the eight points of Acceptance below, the Mac click-around and the iPhone and iPad legs run on a scratch library. Test (to write): IIIFUITests.swift and test_iiif_acceptance_scratch_library.py.
+- `iiif.docs.matrix-and-manual-section` — **[GAP]** (#9017) the documentation matrix, preview harness, accessibility identifiers and UX completeness section is filled and the `Manual:` line names a written section. Test (to write): none beyond the section itself being present (checked at APPROVED).
+
 ### Acceptance (end to end, on a scratch library)
 
 1. **Import a manifest.** Paste a public manifest of a few hundred canvases. Within two seconds
@@ -856,40 +861,62 @@ Server:
 
 ## Build order
 
-Cut 2026-11-21 from the review. Engine before app; each step is one builder step of 25 files or
+Cut 2026-11-21 from the review, regroomed 2026-12-27 (Fable review). Engine before app; each step is one builder step of 25 files or
 fewer and ships alone. No unit test touches the network: every test reads fixture manifests and
-`info.json` files saved under `fichero-server/tests/unit/importers/fixtures/iiif/` (trimmed to a
+`info.json` files saved under `fichero-server/tests/fixtures/iiif/` (trimmed to a
 handful of canvases from public sources, their addresses rewritten to `iiif.archive.example`,
-each with a row in that folder's `PROVENANCE.md`) through the fake server the existing tests use
+each with a row in that folder's `PROVENANCE.md`; Step 1.0 makes them, with the vendored schemas) through the fake server the existing tests use
 (`test_iiif_by_reference.py::FakeIIIFServer`), which counts every request. The fixtures cover
 what was met in the field: a Presentation 3 manifest over an Image API 2 service that caps
 sizes; a Presentation 2 manifest with ranges and annotation lists; a collection of manifests; a
 collection of collections; a level 0 `info.json`; a service that upscales `max`.
 
-Version 1 is Stages 1 to 4. Stage 5 lands with the export work (`export-roundtrip`). Stage 6 is later.
+Version 1 is Stages 1 to 4. Stage 5 lands with the export work (`export-roundtrip`). Stage 6 is later (its issues carry the `later` label).
+A stage is a wave: a step depends only on steps of its own or an earlier stage, and steps of one stage
+that touch one file are chained with After.
 
 ### Stage 1 — Import by reference, done right
 
-#### Step 1.1 — every IIIF fetch is safe, polite and gives up once (#5324)
-- Files: fichero-server/src/fichero_server/media/iiif_fetch.py, fichero-server/src/fichero_server/media/iiif_engine.py, fichero-server/tests/unit/importers/test_iiif_fetch_is_safe_and_polite.py
-- Done when: test_iiif_fetch_is_safe_and_polite.py also asserts: five requests to one host never run more than four at once nor more than two as background work, and a host that did not answer costs one try a minute (requests in that minute fail at once with the same reason)
+#### Step 1.0 — fixtures and vendored schemas (#9007)
+- Files: fichero-server/tests/fixtures/iiif/ (the fixture manifests and `info.json` files named in the preamble above), fichero-server/tests/fixtures/iiif/PROVENANCE.md, fichero-server/tests/fixtures/iiif/schemas/ (the Image API 3 and Presentation 3 JSON schemas), a new test_iiif_fixtures_have_provenance.py in fichero-server/tests/unit/importers/
+- Done when: every fixture and schema in the folder has a row in PROVENANCE.md naming its public source and licence, the six cases of the preamble are present, the schemas load, and no fixture names a real institution's address
+- Behaviours: `iiif.test.fixtures-have-provenance`
+- Tests: test_iiif_fixtures_have_provenance.py (not yet written)
+- Size: S
+
+Every later step that reads a fixture or a schema is After this step, so parallel workers do not invent their own.
+
+#### Step 1.1 — every IIIF fetch is safe, polite and gives up once (#6921)
+- Files: fichero-server/src/fichero_server/media/iiif_fetch.py, fichero-server/src/fichero_server/media/iiif_engine.py, fichero-server/src/fichero_server/remote_read/runner.py, fichero-server/tests/unit/importers/test_iiif_fetch_is_safe_and_polite.py, fichero-server/tests/unit/remote_read/test_reading_at_scale.py
+- Done when: test_iiif_fetch_is_safe_and_polite.py also asserts: five requests to one host never run more than four at once nor more than two as background work, and a host that did not answer costs one try a minute (requests in that minute fail at once with the same reason); the refusal check and `safe_get` live in `media/iiif_fetch.py` (standard library only) and the cluster runner's fetches of an `iiif_service` URL use them (https, no credentials, public addresses, redirects checked, 64 MB cap); a name that answers a public address to the check and a private one afterwards is refused, because the connection goes to the address that was checked
 - Behaviours: `iiif.fetch.only-safe-public-urls`, `iiif.fetch.polite-per-host`, `iiif.fetch.unreachable-host-is-remembered`
-- Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_iiif_fetch_is_safe_and_polite.py
+- Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_iiif_fetch_is_safe_and_polite.py, fichero-server/tests/unit/remote_read/test_reading_at_scale.py
 - Size: M
 
 One fetcher for the engine in `media/iiif_fetch.py`, handed to storage, steps and imports; the
 safety check wraps its getter and follows redirects itself. Tests: a manifest naming a loopback
 image service, a redirect to plain http and a 65 MB body are each refused with a sentence; five
 requests to one host never run more than four at once and never more than two background; a dead
-host costs one try a minute.
+host costs one try a minute; the runner on a login node refuses the same three and a rebinding name.
 
-#### Step 1.2 — a manifest is a folder, a collection is a folder of folders (#5671)
+#### Step 1.9 — a by-reference page goes through start-project and try-stage (#8570)
+- Files: fichero-server/src/fichero_server/workflows/tools/sources.py, fichero-server/src/fichero_server/workflows/selection.py, a new test_iiif_by_reference_page_goes_through_a_step.py in fichero-server/tests/unit/importers/
+- After: Step 1.0, Step 1.1
+- Done when: a fixture manifest imported by reference with an injected fetch goes through start-project and try-stage read through the paced fetcher (no "0 processable files"); the image routes are not touched (Step 4.6 owns them)
+- Behaviours: `iiif.run.by-reference-page-resolves-for-steps`
+- Tests: test_iiif_by_reference_page_goes_through_a_step.py (not yet written)
+- Depends on: 1.0, 1.1
+- Size: S
+
+The pilot's core failure, first in line: it needs nothing from the cache or the storage call.
+
+#### Step 1.2 — a manifest is a folder, a collection is a folder of folders (#6922)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/importers/iiif_import.py, fichero-server/tests/unit/importers/test_iiif_source_5671.py, a new test_iiif_collection_is_a_tree.py in fichero-server/tests/unit/importers/
-- After: Step 1.1
+- After: Step 1.0, Step 1.1
 - Done when: the collection fixtures give one folder per manifest with no shared parents, member folders made after one request, a sample of two manifests in two-plus-the-path requests, and a restart that reads only what was unread
 - Behaviours: `iiif.import.collection-is-a-tree`, `iiif.import.collection-appears-at-once`, `iiif.import.sample-reads-only-its-manifests`
 - Tests: fichero-server/tests/unit/importers/test_iiif_source_5671.py, test_iiif_collection_is_a_tree.py (not yet written)
-- Depends on: 1.1
+- Depends on: 1.0, 1.1
 - Size: M
 
 `parse_iiif_url` yields a tree, depth first; `import_source` binds each manifest's folder to its
@@ -898,10 +925,10 @@ A folder that already holds the old flat import is left as it is and refreshed a
 the collection fixtures give one folder a manifest, no shared parents, a sample of two in two
 plus-the-path requests, and a restart that reads only what was unread.
 
-#### Step 1.3 — what a manifest says is stored once and shown (#5325)
-- Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero/fichero/Models/IIIFImportStore.swift, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_iiif_manifest_facts_are_stored_once.py in fichero-server/tests/unit/importers/, fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
+#### Step 1.3 — what a manifest says is stored once and shown (#6923)
+- Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero/fichero/Models/IIIFImportStore.swift, fichero/fichero/Views/Inspector/Source/Sections/InspectorRightsSection.swift, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_iiif_manifest_facts_are_stored_once.py in fichero-server/tests/unit/importers/, fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
 - After: Step 1.2
-- Done when: a page row's metadata is under 600 bytes, the folder carries the manifest facts including provider, the Inspector's rights sentence comes from the fixture's rights, and an old-shape page still exports its rights
+- Done when: a page row's metadata is under 600 bytes, the folder carries the manifest facts including provider, the Inspector's rights sentence (drawn by InspectorRightsSection) comes from the fixture's rights, and an old-shape page still exports its rights
 - Behaviours: `iiif.import.metadata-once`, `iiif.rights-travel`
 - Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_iiif_manifest_facts_are_stored_once.py (not yet written), fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
 - Depends on: 1.2
@@ -913,42 +940,34 @@ folder first and an old page's copy second. `IIIFFolderSource` reads the rights 
 page row's metadata size; the Inspector's sentence from the fixture's rights; an old-shape page
 still exports its rights.
 
-#### Step 1.4 — ranges become structure (#5324)
+#### Step 1.4 — ranges become structure (#6924)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, a new test_iiif_ranges_are_structure.py in fichero-server/tests/unit/importers/
 - After: Step 1.3
-- Done when: clean ranges (Presentation 2 and 3) become sub-folders in order with the unranged pages at the top, and overlapping ranges leave the pages flat with the outline kept on the folder (Open question 7, ruled)
+- Done when: clean ranges (Presentation 2 and 3) become sub-folders in order with the unranged pages at the top, overlapping ranges leave the pages flat with the outline kept on the folder (Open question 7, ruled), and a folder imported before ranges existed, or whose pages a person moved, stays as it is and gets the outline only (a refresh never moves a person's pages)
 - Behaviours: `iiif.import.ranges-are-structure`
 - Tests: test_iiif_ranges_are_structure.py (not yet written)
 - Depends on: 1.3
 - Size: M
 
 Open question 7 is ruled. Tests: clean ranges (2 and 3) become sub-folders in order with the
-unranged pages at the top; overlapping ranges leave the pages flat and the outline on the folder.
+unranged pages at the top; overlapping ranges leave the pages flat and the outline on the folder;
+a flat folder from before, and one with moved pages, keeps its pages and gets the outline only
+(folder-scoped overrides and answers are keyed by folder id, so moving pages would stop them applying).
 
-#### Step 1.5 — a refresh says what changed and costs nothing when nothing did (#5671)
+#### Step 1.5 — a refresh says what changed and costs nothing when nothing did (#6925)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero/fichero/Models/IIIFImportStore.swift, fichero-server/tests/unit/importers/test_iiif_source_5671.py, a new test_iiif_refresh_says_what_changed.py in fichero-server/tests/unit/importers/, fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
 - After: Step 1.3, Step 1.4
-- Done when: the unchanged fixture is one request and no save, the changed fixture's added, withdrawn, reordered and changed canvases are each listed and applied, and a relisted canvas loses its withdrawn mark
+- Done when: the unchanged fixture is one request and no save, the changed fixture's added, withdrawn, reordered and changed canvases are each listed and applied, a relisted canvas loses its withdrawn mark, an order a person changed is kept and the difference is listed, and a changed image service drops that page's cached files
 - Behaviours: `iiif.folder.source`, `iiif.refresh.unchanged-costs-one-request`, `iiif.refresh.changes-are-listed`
 - Tests: fichero-server/tests/unit/importers/test_iiif_source_5671.py, test_iiif_refresh_says_what_changed.py (not yet written), fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
 - Depends on: 1.3, 1.4
 - Size: M
 
 The folder keeps the validator and the content hash; the job's result lists added, withdrawn,
-reordered and changed; a withdrawn page carries the mark the Items pane draws. Tests: the
-unchanged fixture is one request and no `save`; the changed fixture's four kinds are each listed
-and applied; a relisted canvas loses its mark.
-
-#### Step 1.6 — IIIF is in the builds that have sharing (#5327)
-- Files: features.yaml, fichero/fichero/Models/FeatureTiers.generated.swift, fichero-server/src/fichero_server/api/feature_tiers_generated.py, fichero-server/tests/unit/api/test_routes_iiif.py, a new test_iiif_routes_are_in_a_released_build.py in fichero-server/tests/unit/api/
-- After: Step 1.1
-- Done when: the `/api/iiif` prefix is in the tier of the builds that have sharing (Open question 9, ruled: beta once Stages 1 and 2 are in, release with Stage 4), the generated files agree, and the menu item follows the route
-- Behaviours: `iiif.import.by-reference`, `iiif.serve.release-tier`
-- Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_routes_are_in_a_released_build.py (not yet written)
-- Depends on: 1.1
-- Size: S
-
-The tier source and its two generated files; the menu item follows the route. Open question 9 is ruled.
+reordered and changed; a withdrawn page carries the mark the Items pane draws. Until Step 2.9 the
+cache is keyed by page id, so a changed service must drop that page's files or the old picture stays
+under its segments. Tests: the unchanged fixture is one request and no `save`; the changed fixture's
+four kinds are each listed and applied; a relisted canvas loses its mark; a person's order survives.
 
 #### Step 1.7 — the import's alert, progress and icon are compiled and run (#7040)
 - Files: fichero/fichero/Models/IIIFImportStore.swift, fichero/fichero/Views/Library/IIIFImport.swift, fichero/fichero/Views/Sidebar/ItemRow/SidebarRowLabelCore.swift, fichero/Tests/Unit/general/Models/IIIFImportStoreTests.swift
@@ -961,66 +980,96 @@ The tier source and its two generated files; the menu item follows the route. Op
 
 The Swift halves of #7040 were written without a compile. Build, run, fix what fails; no new behaviour.
 
-#### Step 1.8 — a manifest's language, script and place fill the typed fields (#8571)
+#### Step 1.8 — a manifest's language and script fill the typed fields (#9008)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, a new test_iiif_manifest_language_script_place.py in fichero-server/tests/unit/importers/
 - After: Step 1.5
-- Done when: an imported fixture manifest fills the folder's language, script, direction and place fields marked source-confirmed, and the raw `iiif_manifest_metadata` is kept
+- Done when: an imported fixture manifest's language, script and direction are written onto the folder through the one source-settings put (`api/routes/document/source_settings.py`) with the provenance `metadata` (`SOURCE_METADATA`), never over a value a person put (`user`); place stays raw in `iiif_manifest_metadata`, which is kept
 - Behaviours: `iiif.import.manifest-language-script-place-fill-the-fields`
 - Tests: test_iiif_manifest_language_script_place.py (not yet written)
 - Depends on: 1.5
 - Size: M
 
-The per-folder language and script on the recipe side is Step 3.6.
+The bug the owner saw (#8571, Russian written over an Arabic page) closes when this step and the
+per-folder recipe behaviour in `languages-scripts-signs.md` (`source.lang.per-folder-reaches-the-recipe`,
+moved from this spec) have both landed.
 
 ### Stage 2 — Seeing a remote page
 
-#### Step 2.1 — one call for pixels, one bounded cache, standing sizes (#5324)
-- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_page_pixels_one_call.py and a new test_remote_image_cache_is_bounded.py in fichero-server/tests/unit/importers/
+#### Step 2.6 — concurrent requests for one page share one fetch (#8589)
+- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/src/fichero_server/importers/iiif_source.py, a new test_iiif_concurrent_fetch_is_single_flight.py in fichero-server/tests/unit/importers/
 - After: Step 1.1
-- Done when: two sizes of one page are two cache files, past the cap the oldest goes, a fresh file is not asked for again, a stale one is revalidated, and `iiif_page_image` and `step_image` are callers of the one storage call
-- Behaviours: `iiif.view.fetches-what-is-shown`, `iiif.cache.one-bounded-cache`, `iiif.view.screen-size-in-standing-sizes`
-- Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_page_pixels_one_call.py (not yet written), test_remote_image_cache_is_bounded.py (not yet written)
+- Done when: five concurrent thumbnail requests for one by-reference page cause one upstream fetch and all five get the image, each writer uses a unique temp name (in `iiif_page_image` and in `step_image`), a rename that loses the race serves the existing file, and a failed fetch raises the one unreachable error with its reason (never a `FileNotFoundError` or a stray `.part`); the route turns that into the `503 remote_unreachable` of Step 2.4
+- Behaviours: `iiif.view.concurrent-requests-share-one-fetch`
+- Tests: test_iiif_concurrent_fetch_is_single_flight.py (not yet written)
 - Depends on: 1.1
+- Size: S
+
+First in the stage: the blank grid of the pilot is a fixed `.part` name and needs none of the refactors.
+Step 2.1 keeps this test green.
+
+#### Step 2.1 — one call for pixels (#6926)
+- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_page_pixels_one_call.py in fichero-server/tests/unit/importers/
+- After: Step 1.0, Step 2.6
+- Done when: `db/storage.py` has the one call (a page, a region, a size, for local and remote alike), `iiif_page_image` and `step_image` are callers of it, and the concurrency test of Step 2.6 still passes
+- Behaviours: `iiif.view.fetches-what-is-shown`
+- Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_page_pixels_one_call.py (not yet written)
+- Depends on: 1.0, 2.6
 - Size: M
 
-`db/storage.py` gains the call the 2026-10-04 ruling asked for (a page, a region, a size, for
-local and remote alike); `iiif_page_image` and `step_image` become callers of it; `storage/iiif/`
-and `storage/iiif-steps/` become one cache keyed by request, with the eviction that exists.
-Tests: two sizes of one page are two files; past the cap the oldest goes; a fresh file is not
-asked for again and a stale one is revalidated.
+`db/storage.py` gains the call the 2026-10-04 ruling asked for; `iiif_page_image` and `step_image` become callers of it.
 
-#### Step 2.2 — thumbnails at thumbnail size (#5324)
-- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_remote_thumbnail_is_thumbnail_sized.py in fichero-server/tests/unit/importers/
+#### Step 2.9 — one bounded cache, kept fresh (#9011)
+- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/src/fichero_server/importers/iiif_source.py, a new test_remote_image_cache_is_bounded.py in fichero-server/tests/unit/importers/
 - After: Step 2.1
+- Done when: `storage/iiif/` and `storage/iiif-steps/` are one cache keyed by request (two sizes of one page are two files), past the cap the oldest goes, a fresh file is not asked for again, a stale one is revalidated, and the files already in the two old folders are adopted into the cache or removed (none is left orphaned and unbounded)
+- Behaviours: `iiif.cache.one-bounded-cache`
+- Tests: test_remote_image_cache_is_bounded.py (not yet written)
+- Depends on: 2.1
+- Size: M
+
+The eviction that exists is kept. Tests: two sizes of one page are two files; past the cap the oldest goes; a fresh file is not asked for again and a stale one is revalidated; files from before are adopted or removed.
+
+#### Step 2.10 — standing sizes (#9012)
+- Files: fichero-server/src/fichero_server/db/storage.py, a new test_iiif_standing_sizes.py in fichero-server/tests/unit/importers/
+- After: Step 2.9
+- Done when: a screen-size request is rounded up to a standing size, so a pane of any width asks for one of a handful of sizes and the cache holds those and no others
+- Behaviours: `iiif.view.screen-size-in-standing-sizes`
+- Tests: test_iiif_standing_sizes.py (not yet written)
+- Depends on: 2.9
+- Size: S
+
+#### Step 2.2 — thumbnails at thumbnail size (#6927)
+- Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_remote_thumbnail_is_thumbnail_sized.py in fichero-server/tests/unit/importers/
+- After: Step 2.10
 - Done when: a canvas with a `thumbnail` of 256 px or more asks for that address, one without asks `!512,512`, neither makes a display-size request, and a level 0 answer of 4xx reads `info.json` once
 - Behaviours: `iiif.view.thumbnail-at-thumbnail-size`, `iiif.scale.no-advance-thumbnails`
 - Tests: fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_remote_thumbnail_is_thumbnail_sized.py (not yet written)
-- Depends on: 2.1
+- Depends on: 2.10
 - Size: S
 
 Tests: a canvas with a `thumbnail` asks for that address; one without asks `!512,512`; in
 neither case is a display-size request made; a level 0 answer of `4xx` reads `info.json` once.
 
-#### Step 2.3 — a service's limits are read and kept to; zoom asks for regions (#5324)
+#### Step 2.3 — a service's limits are read and kept to; zoom asks for regions (#6928)
 - Files: fichero-server/src/fichero_server/db/storage.py, fichero-server/src/fichero_server/media/iiif_engine.py, a new test_iiif_service_limits.py in fichero-server/tests/unit/importers/, test_page_pixels_one_call.py (from the earlier step)
-- After: Step 2.1
+- After: Step 2.2
 - Done when: explicit sizes only (never `max`), a level 0 service is asked only for listed sizes and tiles, a capped answer is noticed and remembered, and a region request lands on the tile grid at the right scale factor
 - Behaviours: `iiif.view.respects-the-services-limits`, `iiif.view.zoom-asks-for-regions`
 - Tests: test_iiif_service_limits.py (not yet written), test_page_pixels_one_call.py (not yet written)
-- Depends on: 2.1
+- Depends on: 2.2
 - Size: M
 
 Tests, from the `info.json` fixtures: explicit sizes only, never `max`; a level 0 service is
 asked only for listed sizes and tiles; a capped answer is noticed and remembered; a region
 request lands on the tile grid at the right scale factor.
 
-#### Step 2.4 — offline is said; the neighbours are ready (#5324)
-- Files: fichero-server/src/fichero_server/api/routes/system/storage.py, fichero/fichero/Services/StorageService.swift, a new test_remote_page_unreachable_is_said.py in fichero-server/tests/unit/importers/, a new RemotePagePlaceholderTests.swift in fichero/Tests/Unit/general/Models/
-- After: Step 2.1, Step 2.3
-- Done when: the storage route answers 503 `remote_unreachable` with a dead fetcher and nothing cached, a scaled cached size otherwise, the placeholder says the page is remote, and a shown page queues its two neighbours as background fetches
+#### Step 2.4 — offline is said; the neighbours are ready (#6929)
+- Files: fichero-server/src/fichero_server/api/routes/system/storage.py, fichero/fichero/Services/StorageService.swift, fichero/fichero/Views/Components/LibraryImageView.swift, a new test_remote_page_unreachable_is_said.py in fichero-server/tests/unit/importers/, a new RemotePagePlaceholderTests.swift in fichero/Tests/Unit/general/Models/
+- After: Step 2.3
+- Done when: the storage route answers 503 `remote_unreachable` with a dead fetcher and nothing cached, a scaled cached size otherwise, the placeholder (drawn by LibraryImageView) says the page is remote, and a shown page queues its two neighbours as background fetches
 - Behaviours: `iiif.offline-is-said`, `iiif.view.prefetches-neighbours`
 - Tests: test_remote_page_unreachable_is_said.py (not yet written), RemotePagePlaceholderTests.swift (not yet written)
-- Depends on: 2.1, 2.3
+- Depends on: 2.3
 - Size: M
 
 The storage routes answer `503 remote_unreachable` for a by-reference page with nothing cached,
@@ -1028,29 +1077,49 @@ and a scaled cached size otherwise; the app's image cell shows the placeholder f
 Tests: the route's answer with a dead fetcher; the placeholder's words; a shown page queues its
 two neighbours as background fetches.
 
-#### Step 2.5 — keep a local copy (#5324)
-- Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/loaders/iiif_loader.py, a new test_iiif_keep_a_local_copy.py in fichero-server/tests/unit/importers/
+#### Step 2.5 — keep a local copy (#6930)
+- Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/loaders/iiif_loader.py, fichero-server/src/fichero_server/loaders/unified.py, fichero-server/tests/unit/loaders/test_iiif_loader.py, fichero-server/tests/unit/loaders/test_loaders_untested_symbols.py, fichero-server/tests/unit/llm/test_egress_gate_every_call_site.py, fichero-server/tests/unit/seams/known_swallowed_exceptions.txt, a new test_iiif_keep_a_local_copy.py in fichero-server/tests/unit/importers/
 - After: Step 2.3, Step 2.4
-- Done when: a job estimates the download first (five sample sizes times the page count), then fetches each full image once as a normal rendition, defaults to the largest single request on a capped service (Open question 8, ruled), and the old downloading loader is gone
+- Done when: a job estimates the download first (five sample sizes times the page count) and reports it, then fetches each full image once as a normal rendition, defaults to the largest single request on a capped service (Open question 8, ruled), and the old downloading loader is gone with every import of `IIIFLoader` removed and each assertion of its tests that still holds ported to the new job (nothing is dropped without its behaviour pinned elsewhere; the swallowed-exceptions list only shrinks)
 - Behaviours: `iiif.keep-local-copy`
 - Tests: test_iiif_keep_a_local_copy.py (not yet written)
 - Depends on: 2.3, 2.4
 - Size: M
 
-A job that estimates, asks, then fetches; the old downloading loader goes. Open question 8 is ruled.
+A job that estimates, then fetches; the old downloading loader goes. Open question 8 is ruled. The sheet that shows the estimate and asks is Step 2.11.
 
-#### Step 2.6 — concurrent requests for one page share one fetch (#8589)
-- Files: fichero-server/src/fichero_server/db/storage.py, a new test_iiif_concurrent_fetch_is_single_flight.py in fichero-server/tests/unit/importers/
-- After: Step 2.3
-- Done when: five concurrent thumbnail requests for one by-reference page cause one upstream fetch and all five get the image, a rename that loses the race serves the existing file, and a failed fetch is a placeholder with its reason, not a 500
-- Behaviours: `iiif.view.concurrent-requests-share-one-fetch`
-- Tests: test_iiif_concurrent_fetch_is_single_flight.py (not yet written)
-- Depends on: 2.3
+#### Step 2.11 — keep a local copy: the estimate and the ask in the app (#9013)
+- Files: a new IIIFKeepCopySheet.swift in fichero/fichero/Views/Library/, fichero/fichero/Models/IIIFImportStore.swift, a new IIIFKeepCopySheetTests.swift in fichero/Tests/Unit/general/Models/
+- After: Step 2.5
+- Done when: the folder's menu offers Keep a Local Copy, the sheet says the estimate before starting, defaults to the largest single request, offers full resolution as an explicit slower choice, and starts the job only on the person's yes
+- Behaviours: `iiif.keep-local-copy-asks-first`
+- Tests: IIIFKeepCopySheetTests.swift (not yet written)
+- Depends on: 2.5
 - Size: S
+
+#### Step 2.7 — the IIIF routes answer only what the asking account may read (#9009)
+- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new test_iiif_serves_only_what_may_be_read.py in fichero-server/tests/unit/api/
+- Done when: with sharing on, no `/api/iiif` route answers without a token, a withheld document is absent from a manifest or collection and its image is 404 for that account, and the IIIF server has no switch of its own
+- Behaviours: `iiif.serve.only-what-may-be-read`, `iiif.serve.no-own-toggle`
+- Tests: test_iiif_serves_only_what_may_be_read.py (not yet written)
+- Size: M
+
+Access control comes before any build that has sharing carries the routes (Steps 2.8 and 4.8), so a beta or release build never serves withheld documents or an institution's images to an anonymous caller.
+
+#### Step 2.8 — IIIF is in the beta build (#9010)
+- Files: a new test_iiif_routes_are_in_a_beta_build.py in fichero-server/tests/unit/api/, fichero-server/tests/unit/api/test_routes_iiif.py, features.yaml, fichero/fichero/Models/FeatureTiers.generated.swift, fichero-server/src/fichero_server/api/feature_tiers_generated.py
+- After: Step 2.1, Step 2.2, Step 2.3, Step 2.4, Step 2.5, Step 2.6, Step 2.7, Step 2.9, Step 2.10, Step 2.11
+- Done when: the `/api/iiif` prefix is in the beta tier (Open question 9, ruled: beta once Stages 1 and 2 are in), the generated files agree, and the menu item follows the route
+- Behaviours: `iiif.import.by-reference`
+- Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_routes_are_in_a_beta_build.py (not yet written)
+- Depends on: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.9, 2.10, 2.11
+- Size: S
+
+Low priority (manager 2026-12-27): last in the stage, after access control.
 
 ### Stage 3 — Steps on remote pages
 
-#### Step 3.1 — a step gets the pixels it asked for (#5671)
+#### Step 3.1 — a step gets the pixels it asked for (#8943)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/src/fichero_server/workflows/tools/sources.py, fichero-server/tests/unit/importers/test_iiif_source_5671.py, a new test_iiif_capped_service_is_joined.py in fichero-server/tests/unit/importers/
 - After: Step 2.3
 - Done when: against the capped fixture a 2,400 px read is four region requests joined into one image of the right size, an uncapped service is one request, and a failed fetch names its reason in the step
@@ -1062,33 +1131,41 @@ A job that estimates, asks, then fetches; the old downloading loader goes. Open 
 Tests: against the capped fixture a 2,400 px read is four region requests and one joined image
 of the right size; an uncapped service is one request; a failed fetch names its reason in the step.
 
-#### Step 3.2 — a run says what it saw, is not repeated, and a changed image is flagged (#5325)
+#### Step 3.2 — a run says what it saw and is not repeated (#6931)
 - Files: fichero-server/src/fichero_server/workflows/tools/sources.py, fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/tests/unit/remote_read/test_reading_at_scale.py, a new test_iiif_run_records_what_it_saw.py in fichero-server/tests/unit/importers/
 - After: Step 3.1
-- Done when: a local step's pass names the request, the size, the validator and the hash; evict, fetch and run again reads nothing; a revalidation with different bytes flags the page's segments; a segment drawn at one fetched size sits in the same canvas place at another
-- Behaviours: `iiif.run.records-pixels-seen`, `iiif.run.same-pixels-are-not-read-twice`, `iiif.change-is-detected`, `iiif.coords.canvas-space`
+- Done when: a local step's pass names the request, the size, the validator and the hash, and evict, fetch and run again reads nothing
+- Behaviours: `iiif.run.records-pixels-seen`, `iiif.run.same-pixels-are-not-read-twice`
 - Tests: fichero-server/tests/unit/remote_read/test_reading_at_scale.py, test_iiif_run_records_what_it_saw.py (not yet written)
 - Depends on: 3.1
 - Size: M
 
 Tests: a local step's pass names the request, the size, the validator and the hash; evict, fetch
-and run again reads nothing; a revalidation with different bytes flags the page's segments; a
-segment drawn at one fetched size sits in the same canvas place at another.
+and run again reads nothing.
 
-#### Step 3.3 — the institution's text arrives as a pass (#1646)
+#### Step 3.7 — a changed image is flagged; coordinates are in canvas space (#9014)
+- Files: fichero-server/src/fichero_server/workflows/tools/sources.py, fichero-server/src/fichero_server/importers/iiif_source.py, a new test_iiif_change_and_canvas_space.py in fichero-server/tests/unit/importers/
+- After: Step 3.2
+- Done when: a revalidation with different bytes flags the page's segments, and a segment drawn at one fetched size sits in the same canvas place at another
+- Behaviours: `iiif.change-is-detected`, `iiif.coords.canvas-space`
+- Tests: test_iiif_change_and_canvas_space.py (not yet written)
+- Depends on: 3.2
+- Size: M
+
+#### Step 3.3 — the institution's text arrives as a pass (#8944)
 - Files: fichero-server/src/fichero_server/importers/iiif_import.py, fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/tests/unit/importers/test_iiif_import.py, a new test_iiif_their_text_is_a_pass.py in fichero-server/tests/unit/importers/
-- After: Step 1.3, Step 1.5
+- After: Step 1.3, Step 1.5, Step 3.7
 - Done when: the line-granularity fixture becomes one pass of segments and readings made by the publisher, a second read makes nothing, annotation pages are fetched only when a page is opened or a step asks, and the local-folder importer reads the Presentation 2 fixture
 - Behaviours: `iiif.import.their-text-is-a-pass`, `iiif.import.reads-v2-and-v3`
 - Tests: fichero-server/tests/unit/importers/test_iiif_import.py, test_iiif_their_text_is_a_pass.py (not yet written)
-- Depends on: 1.3, 1.5
+- Depends on: 1.3, 1.5, 3.7
 - Size: M
 
 Annotation pages are fetched only when a page is opened or a step asks, never at import. Tests:
 the line-granularity fixture becomes one pass of segments and readings made by the publisher; a
 second read makes nothing; the local-folder importer reads the Presentation 2 fixture.
 
-#### Step 3.4 — annotations with a region become boxes and entities (#1646)
+#### Step 3.4 — annotations with a region become boxes and entities (#8945)
 - Files: fichero-server/src/fichero_server/importers/iiif_import.py, a new test_iiif_annotations_to_boxes_and_entities.py in fichero-server/tests/unit/importers/
 - After: Step 3.3
 - Done when: a fixture annotation page with an `#xywh` target makes an annotation box on that canvas's page, a `tagging` annotation makes an entity on the page, and a canvas painted from a region of another records `derived_from` and the region
@@ -1099,70 +1176,62 @@ second read makes nothing; the local-folder importer reads the Presentation 2 fi
 
 The same reader serves the portable-output merge, so there stays one IIIF reader.
 
-#### Step 3.5 — a by-reference page goes through start-project and try-stage (#8570)
-- Files: fichero-server/src/fichero_server/workflows/tools/sources.py, fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new test_iiif_by_reference_page_goes_through_a_step.py in fichero-server/tests/unit/importers/
-- After: Step 3.2
-- Done when: a fixture manifest imported by reference with an injected fetch goes through start-project and try-stage read (no "0 processable files"), and get-document-image and serve-image answer 200 for the library's own account
-- Behaviours: `iiif.run.by-reference-page-resolves-for-steps`
-- Tests: test_iiif_by_reference_page_goes_through_a_step.py (not yet written)
-- Depends on: 3.2
-- Size: M
-
-#### Step 3.6 — the recipe takes language and script per folder (#8571)
-- Files: fichero-server/src/fichero_server/recipes/runner.py, a new test_iiif_language_script_per_folder.py in fichero-server/tests/unit/importers/
-- After: Step 1.8, Step 3.5
-- Done when: a two-folder project (Russian, Arabic) hands each folder's pages its own language and script, falling back to the project's when the folder has none
-- Behaviours: `iiif.run.language-script-per-folder`
-- Tests: test_iiif_language_script_per_folder.py (not yet written)
-- Depends on: 1.8, 3.5
-- Size: M
-
 ### Stage 4 — Fichero as a IIIF server, version 1
 
-#### Step 4.1 — Image API 3, level 2, from the original, correctly (#5327)
+#### Step 4.1 — Image API 3, level 2, from the original, correctly (#6933)
 - Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new image_api.py in fichero-server/src/fichero_server/media/, fichero-server/tests/unit/api/test_routes_iiif.py, a new test_iiif_image_api_3.py in fichero-server/tests/unit/api/
-- Done when: a table of requests gives the exact pixel size of each answer, `info.json` validates against the vendored Image API 3 schema, the size is the same before and after a display copy is made, and each bad request is a 400
-- Behaviours: `iiif.serve.image-api`, `iiif.serve.image-size-is-the-originals`, `iiif.serve.bad-requests-are-400`, `iiif.serve.answers-are-cacheable`
+- After: Step 1.0
+- Done when: a table of requests gives the exact pixel size of each answer, `info.json` validates against the Image API 3 schema vendored by Step 1.0, and the size is the same before and after a display copy is made
+- Behaviours: `iiif.serve.image-api`, `iiif.serve.image-size-is-the-originals`
 - Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_image_api_3.py (not yet written)
+- Depends on: 1.0
 - Size: M
 
 The request parser and `info.json` builder move out of the route into `media/` so the static
 writer can call them (Step 6.1). Tests: a table of requests and the exact pixel size of each
 answer, on a small generated image; `info.json` validated against the vendored Image API 3
-schema; the same size before and after a display copy is made; each bad request's `400`.
+schema; the same size before and after a display copy is made.
 
-#### Step 4.2 — fast enough for a screen (#6572)
-- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new image_api.py in fichero-server/src/fichero_server/media/ (from Step 4.1), test_iiif_image_api_3.py (from the earlier step), a new test_iiif_serve_budgets.py in fichero-server/tests/unit/api/
-- After: Step 4.1, Step 2.1
+#### Step 4.7 — bad requests are 400; answers are cacheable (#9015)
+- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, image_api.py in fichero-server/src/fichero_server/media/ (from Step 4.1), test_iiif_image_api_3.py (from the earlier step)
+- After: Step 4.1
+- Done when: each malformed region, size, rotation, quality or format is a 400 with a sentence, and a good answer carries a validator and a cache lifetime so a second ask is a 304
+- Behaviours: `iiif.serve.bad-requests-are-400`, `iiif.serve.answers-are-cacheable`
+- Tests: test_iiif_image_api_3.py
+- Depends on: 4.1
+- Size: S
+
+#### Step 4.2 — fast enough for a screen (#6934)
+- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, image_api.py in fichero-server/src/fichero_server/media/ (from Step 4.1), test_iiif_image_api_3.py (from the earlier step), a new test_iiif_serve_budgets.py in fichero-server/tests/unit/api/
+- After: Step 4.7, Step 2.1
 - Done when: a size at or under the display copy opens the display copy not the original (counted, not timed), a tile asked twice decodes once, and the budgets pass as a perf test on the build Mac
 - Behaviours: `iiif.serve.fast-enough-for-a-screen`
-- Tests: test_iiif_image_api_3.py (not yet written), test_iiif_serve_budgets.py (not yet written)
-- Depends on: 4.1, 2.1
+- Tests: test_iiif_image_api_3.py, test_iiif_serve_budgets.py (not yet written)
+- Depends on: 4.7, 2.1
 - Size: M
 
 Tests: a size at or under the display copy opens the display copy, not the original (counted, not
 timed); a tile asked twice decodes once; the budgets as a perf test on the build Mac.
 
-#### Step 4.3 — Presentation 3 for the tree, absolute ids, the library's own access (#5327)
-- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero-server/tests/unit/api/test_routes_iiif.py, a new test_iiif_presentation_tree.py and a new test_iiif_serves_only_what_may_be_read.py in fichero-server/tests/unit/api/
-- After: Step 4.1, Step 1.3, Step 4.2
-- Done when: every `id` in a served folder manifest and collection is absolute and answers, the manifest validates against the vendored Presentation 3 schema, a withheld document is absent from the collection and 404 for the account, and no route answers without a token when sharing is on
-- Behaviours: `iiif.serve.presentation`, `iiif.serve.only-what-may-be-read`, `iiif.serve.no-own-toggle`, `iiif.export.ids-are-absolute-and-resolve`
-- Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_presentation_tree.py (not yet written), test_iiif_serves_only_what_may_be_read.py (not yet written)
-- Depends on: 4.1, 1.3, 4.2
+#### Step 4.3 — Presentation 3 for the tree, absolute ids (#6935)
+- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero-server/tests/unit/api/test_routes_iiif.py, a new test_iiif_presentation_tree.py in fichero-server/tests/unit/api/
+- After: Step 4.2, Step 1.3, Step 2.7
+- Done when: every `id` in a served folder manifest and collection is absolute and answers, and the manifest validates against the Presentation 3 schema vendored by Step 1.0; the access rule of Step 2.7 holds for the new routes
+- Behaviours: `iiif.serve.presentation`, `iiif.export.ids-are-absolute-and-resolve`
+- Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_presentation_tree.py (not yet written)
+- Depends on: 4.2, 1.3, 2.7
 - Size: M
 
 Tests: every `id` in a served folder manifest and collection is absolute and answers; the
-manifest validates against the vendored Presentation 3 schema; a withheld document is absent
-from the collection and its image is `404` for that account; no route answers without a token
-when sharing is on.
+manifest validates against the vendored Presentation 3 schema; a manifest written to a file or a
+site takes its base from where it is published (Step 6.1).
 
-#### Step 4.4 — the devices ask at the pane's size (#6572)
-- Files: fichero/fichero/Services/StorageService.swift, a new PageImageRequestTests.swift in fichero/Tests/Unit/general/Models/, test_iiif_image_api_3.py (from the earlier step)
+#### Step 4.4 — the devices ask at the pane's size (#6936)
+- Files: fichero/fichero/Services/StorageService.swift, fichero/fichero/Views/Preview/DocumentCanvas.swift, a new PageImageRequestTests.swift in fichero/Tests/Unit/general/Models/, test_iiif_image_api_3.py (from the earlier step)
 - After: Step 4.2, Step 4.3
-- Done when: the pane-to-standing-size rule is a pure function with a test, a page turn is one request, and the generated client is the only caller
+- Done when: the pane-to-standing-size rule is a pure function with a test, a page turn is one request, the Preview (DocumentCanvas) shows the thumbnail meanwhile, and the generated client is the only caller
 - Behaviours: `iiif.client.asks-at-screen-size`
-- Tests: PageImageRequestTests.swift (not yet written), test_iiif_image_api_3.py (not yet written)
+- Tests: PageImageRequestTests.swift (not yet written), test_iiif_image_api_3.py
 - Depends on: 4.2, 4.3
 - Size: M
 
@@ -1170,10 +1239,10 @@ when sharing is on.
 shows meanwhile; the neighbours follow. Tests: the size rule (pane to standing size) as a pure
 function; one request a page turn; the generated client is the only caller.
 
-#### Step 4.5 — tiles when zoomed, on the Mac and the devices (#5031)
-- Files: fichero/fichero/Services/StorageService.swift, a new PreviewTilePlanTests.swift in fichero/Tests/Unit/general/Models/
+#### Step 4.5 — tiles when zoomed, on the Mac and the devices (#6572)
+- Files: fichero/fichero/Services/StorageService.swift, fichero/fichero/Views/Preview/DocumentCanvas.swift, a new PreviewTilePlanTests.swift in fichero/Tests/Unit/general/Models/
 - After: Step 4.4
-- Done when: the tile plan (visible rectangle and zoom to tile requests on the grid) is a pure function with a test, and segments keep their place when tiles replace the picture
+- Done when: the tile plan (visible rectangle and zoom to tile requests on the grid) is a pure function with a test, the Preview draws tiles over the picture when zoomed, and segments keep their place when tiles replace the picture
 - Behaviours: `iiif.client.tiles-when-zoomed`
 - Tests: PreviewTilePlanTests.swift (not yet written)
 - Depends on: 4.4
@@ -1182,21 +1251,50 @@ function; one request a page turn; the generated client is the only caller.
 Tests: the tile plan (visible rectangle and zoom to tile requests on the grid) as a pure
 function; segments keep their place when tiles replace the picture.
 
-#### Step 4.6 — remote pages for the library's own devices (#5327)
+#### Step 4.6 — remote pages for the library's own devices (#6937)
 - Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, test_iiif_image_api_3.py (from the earlier step)
 - After: Step 4.3, Step 2.3, Step 4.4
-- Done when: a signed-in account gets a by-reference page's size from the Mac's cache, an anonymous request gets 404, and the manifest still names the source's service (Open question 6, ruled)
+- Done when: a signed-in account gets a by-reference page's size from the Mac's cache (`get-document-image` and `serve-image` answer 200, not 404), an anonymous request gets 404, and the manifest still names the source's service (Open question 6, ruled)
 - Behaviours: `iiif.serve.remote-pages-for-own-devices`
-- Tests: test_iiif_image_api_3.py (not yet written)
+- Tests: test_iiif_image_api_3.py
 - Depends on: 4.3, 2.3, 4.4
 - Size: S
 
 Open question 6 is ruled. Tests: a signed-in account gets a by-reference page's size from the
 cache; an anonymous request gets `404`; the manifest still names the source's service.
 
+#### Step 4.8 — IIIF is in the release build (#6932)
+- Files: features.yaml, fichero/fichero/Models/FeatureTiers.generated.swift, fichero-server/src/fichero_server/api/feature_tiers_generated.py, fichero-server/tests/unit/api/test_routes_iiif.py, a new test_iiif_routes_are_in_a_released_build.py in fichero-server/tests/unit/api/
+- After: Step 4.3, Step 4.6, Step 2.8
+- Done when: the `/api/iiif` prefix is in the release tier (Open question 9, ruled: release with Stage 4), the generated files agree, and the menu item follows the route
+- Behaviours: `iiif.serve.release-tier`
+- Tests: fichero-server/tests/unit/api/test_routes_iiif.py, test_iiif_routes_are_in_a_released_build.py (not yet written)
+- Depends on: 4.3, 4.6, 2.8
+- Size: S
+
+Low priority (manager 2026-12-27): this is the old Step 1.6, kept last and after access control (Step 2.7) and the routes it opens.
+
+#### Step 4.9 — the end-to-end acceptance on a scratch library (#9016)
+- Files: a new IIIFUITests.swift in fichero/Tests/UI/general/Library/, a new test_iiif_acceptance_scratch_library.py in fichero-server/tests/unit/api/
+- After: Step 4.5, Step 4.6, Step 4.8
+- Done when: the eight points of Acceptance run on a scratch library, the Mac click-around (paste a link, see pages, open one) passes, and the iPhone and iPad legs (a page at the pane's size; tiles when zoomed; a withheld document absent) are written and run
+- Behaviours: `iiif.acceptance.end-to-end`
+- Tests: IIIFUITests.swift (not yet written), test_iiif_acceptance_scratch_library.py (not yet written)
+- Depends on: 4.5, 4.6, 4.8
+- Size: M
+
+#### Step 4.10 — documentation matrix, preview harness, identifiers and the manual section (#9017)
+- Files: docs/contributor_manual/specs/source/iiif.md, the user manual page that holds "Bringing sources in" under docs/reference_manual/
+- After: Step 4.9
+- Done when: the "Documentation matrix, preview harness, accessibility identifiers, UX completeness" section is filled from what Stages 1 to 4 settled, and the `Manual:` line names a written section
+- Behaviours: `iiif.docs.matrix-and-manual-section`
+- Tests: test_iiif_fixtures_have_provenance.py (from Step 1.0)
+- Depends on: 4.9
+- Size: S
+
 ### Stage 5 — Out and back
 
-#### Step 5.1 — the lines page: every line, its outline, its own maker (#6806)
+#### Step 5.1 — the lines page: every line, its outline, its own maker (#8947)
 - Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero-server/tests/unit/api/test_iiif_segments_as_annotations.py
 - After: Step 4.3
 - Done when: other readings, notes and claims go as separate labelled annotation pages, and regions and words are written; the existing assertions still pass
@@ -1205,7 +1303,7 @@ cache; an anonymous request gets `404`; the manifest still names the source's se
 - Depends on: 4.3
 - Size: M
 
-#### Step 5.2 — a folder exports as a manifest or collection that says what it is (#5326)
+#### Step 5.2 — a folder exports as a manifest or collection that says what it is (#8948)
 - Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, test_iiif_presentation_tree.py (from the earlier step)
 - After: Step 4.3, Step 5.1
 - Done when: a folder exports as a manifest of its pages and a folder of folders as a collection, each carries its metadata, rights, required statement and provider, and a by-reference page points at its original service
@@ -1214,7 +1312,7 @@ cache; an anonymous request gets `404`; the manifest still names the source's se
 - Depends on: 4.3, 5.1
 - Size: M
 
-#### Step 5.3 — export, import, the same thing (#5326)
+#### Step 5.3 — export, import, the same thing (#8949)
 - Files: fichero-server/src/fichero_server/importers/iiif_import.py, fichero-server/tests/unit/importers/test_iiif_by_reference.py, a new test_iiif_round_trip_per_path.py in fichero-server/tests/unit/importers/
 - After: Step 5.1, Step 5.2, Step 3.3
 - Done when: a by-reference folder and a local folder, each exported and imported into a fresh library and into the one it came from, count the same pages, ranges, lines and readings, and a second import adds nothing
@@ -1229,7 +1327,7 @@ and after; a second import adds nothing.
 
 ### Stage 6 — Later
 
-#### Step 6.1 — static publishing at level 0 from the server's own builder (#3177)
+#### Step 6.1 — static publishing at level 0 from the server's own builder (#6938)
 - Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new static_iiif.py in fichero-server/src/fichero_server/media/, a new test_static_iiif_level_0.py in fichero-server/tests/unit/api/
 - After: Step 4.1, Step 5.2
 - Done when: every file a level 0 `info.json` promises exists and nothing else does, and the written manifest imports by reference from a local file server fixture (Open question 10, ruled: sizes by default, tiles a choice per folder)
@@ -1241,16 +1339,16 @@ and after; a second import adds nothing.
 Tests: every file `info.json` promises exists and nothing else does; the written manifest
 imports by reference from a local file server fixture. Open question 10 is ruled.
 
-#### Step 6.2 — search inside a manifest and Copy IIIF Link (#5327)
-- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, a new test_iiif_content_search_and_state.py in fichero-server/tests/unit/api/
-- After: Step 4.3
-- Done when: a served manifest answers Content Search 2.0 and Copy IIIF Link gives a Content State link that opens a viewer on the selected region
+#### Step 6.2 — search inside a manifest and Copy IIIF Link (#8950)
+- Files: fichero-server/src/fichero_server/api/routes/ingest/iiif.py, fichero/fichero/Views/Library/LibraryView+ContextMenu.swift, a new test_iiif_content_search_and_state.py in fichero-server/tests/unit/api/
+- After: Step 4.3, Step 6.1
+- Done when: a served manifest answers Content Search 2.0 and the Copy IIIF Link menu item (in LibraryView+ContextMenu) gives a Content State link that opens a viewer on the selected region
 - Behaviours: `iiif.serve.search`, `iiif.serve.content-state`
 - Tests: test_iiif_content_search_and_state.py (not yet written)
-- Depends on: 4.3
+- Depends on: 4.3, 6.1
 - Size: M
 
-#### Step 6.3 — the Authorization Flow, as a client (#5325)
+#### Step 6.3 — the Authorization Flow, as a client (#8951)
 - Files: fichero-server/src/fichero_server/media/iiif_engine.py, a new test_iiif_authorization_flow.py in fichero-server/tests/unit/importers/
 - After: Step 2.3
 - Done when: a fixture canvas behind the Authorization Flow asks for access through it and no credential is stored in the library
@@ -1259,7 +1357,7 @@ imports by reference from a local file server fixture. Open question 10 is ruled
 - Depends on: 2.3
 - Size: M
 
-#### Step 6.4 — a million pages, measured (#5324)
+#### Step 6.4 — a million pages, measured (#8952)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, fichero-server/tests/unit/importers/test_iiif_source_5671.py, a new test_iiif_million_canvases.py in fichero-server/tests/unit/importers/
 - After: Step 1.5, Step 3.1, Step 6.3
 - Done when: a fixture of a million canvases imports as a throttled resumable job within a stated memory and time bound, and opening its folder is as fast as one of a hundred
@@ -1268,7 +1366,7 @@ imports by reference from a local file server fixture. Open question 10 is ruled
 - Depends on: 1.5, 3.1, 6.3
 - Size: M
 
-#### Step 6.5 — Content Search and Change Discovery, as a client (#6957)
+#### Step 6.5 — Content Search and Change Discovery, as a client (#8953)
 - Files: fichero-server/src/fichero_server/importers/iiif_source.py, a new test_iiif_content_search_client.py and a new test_iiif_change_discovery_client.py in fichero-server/tests/unit/importers/
 - After: Step 1.5, Step 6.4
 - Done when: paged search hits keep their selectors, no search service is reported as not available (not zero), and a replayed Change Discovery page changes nothing while a remove marks only its item
@@ -1319,7 +1417,8 @@ that changes how Fichero asks.
 
 ## Decisions
 
-- 2026-12-27 groom (manager, engineering): steps are cut by wave (Step N.x = wave N); same-file steps in a wave are chained with After:; the three pilot bugs of 2026-12-24 (#8589, #8570, #8571) are Steps 2.6, 3.5 and 1.8 and 3.6; questions 6 to 12 stay ruled as recorded.
+- 2026-12-27 groom review (Fable, manager): all nine findings were checked in the code and confirmed. Fixes: (1) the old Step 1.6 is gone from Stage 1; access control is Step 2.7 (the access half of 4.3, pulled forward), the beta tier is Step 2.8 after it and after every Stage 2 step, and the release tier is Step 4.8 after 4.3 and 4.6 (manager: low priority, after access control); (2) same-file chains added (2.2 then 2.3, 3.2 then 3.7 then 3.3, 6.1 then 6.2); (3) the pilot bugs go first: #8589 is the first step of Stage 2 (2.6), #8570's start-project half is Step 1.9, its image-route half is Step 4.6, and a failed fetch is one answer, `503 remote_unreachable`; (4) per-folder language and script for the recipe is `languages-scripts-signs.md`'s (`source.lang.per-folder-reaches-the-recipe`, moved from here), Step 3.6 is deleted and #8946 closed as not planned, Step 1.8 writes through the one source-settings put with provenance `metadata`, and place stays raw until a typed place field exists (not rejected: "After that step" has no step to point at, the put route exists); (5) two [OK] tags are [PARTIAL] and Step 1.1 now covers the cluster runner and pinned addresses; (6) Step 1.0 makes fixtures (at `tests/fixtures/iiif/`, where the one existing fixture is) and vendors the schemas, app files added to 1.3, 2.4, 4.4, 4.5 and 6.2, a Keep a Local Copy sheet is Step 2.11, Step 2.5 lists every file the loader's removal touches, Steps 4.9 and 4.10 own the acceptance, the device legs and the documentation section; (7) a refresh keeps a person's order and pages and drops a changed service's cached files, and Step 2.9 adopts or removes the two old cache folders; (8) 2.1, 3.2, 4.1 and 4.3 are split (2.1/2.9/2.10, 3.2/3.7, 4.1/4.7, 4.3/2.7); (9) headings cite each step's own issue. #5324, #5325, #5671 and #1646 are closed as not planned with a pointer to #8942. Stage 6 issues carry the `later` label. The one failing test the reviewer saw (`test_cli_import_iiif_invokes_importer`) is unattributed and checked on the build Mac when Step 1.1 runs.
+- 2026-12-27 groom (manager, engineering): steps are cut by wave (Step N.x = wave N); same-file steps in a wave are chained with After:; the three pilot bugs of 2026-12-24 (#8589, #8570, #8571) are Steps 2.6, 1.9 and 1.8 (plus the languages spec's per-folder behaviour); questions 6 to 12 stay ruled as recorded.
 - 2026-12-01 owner: q.49 The first interchange format? Answer: IIIF and the W3C annotation model. (moved from the questions list, #8514)
 
 ## Open questions
