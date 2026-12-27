@@ -1187,9 +1187,7 @@ async def missing_originals(
     db: Database = Depends(get_library_database),
     folder_id: Optional[str] = Query(None, description="only this folder's pages"),
 ) -> MissingOriginals:
-    """Linked pages whose originals are not where the project says, with the folders they were in (#5672): what
-    the app shows with a Locate… button. None missing: `pages` 0 and how many were found, or "No missing originals"
-    when none is linked: always the object (#8609)."""
+    """Linked pages whose originals are not where the project says (#5672); always the object (#8609)."""
     from fichero_server.importers import relink
 
     try:
