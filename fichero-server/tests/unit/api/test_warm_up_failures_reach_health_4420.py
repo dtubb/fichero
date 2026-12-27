@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from fichero_server import startup_warnings
+from fichero_server.core import startup_warnings
 from fichero_server.models import HealthResponse
 
 

@@ -20,9 +20,12 @@
 > user-**manual** section (the promise), and at least one **test** citing its behaviour ids (the proof). Tag the tests
 > to match: Swift `@Tag` in `fichero/Tests/Unit/general/TestTags.swift`, pytest markers in `fichero-server/pyproject.toml`.
 >
-> No plan in a spec: the order of work is the milestone's issue order in the GitHub Project
-> (https://github.com/users/dtubb/projects/16), never a Build order, Stage or step table here (`check_spec_milestones.py`
-> refuses a new one). Rulings live in the Decisions section, beside the behaviours they rule on.
+> The plan (#8649, 2026-12-27): the plan is kept on GitHub (Project 16, "Fichero 1.0": milestone, Build order, Order,
+> Spec, Step, Wave, Status) and built in waves. A spec lists its work as plan steps in the final `## Plan steps` section
+> (below); the builder turns each step into one issue (a sub-issue of the spec's `spec-parent` issue) when the spec lands.
+> A wave is the open steps of one spec with the same first number (Step 3.x); wave N+1 starts when wave N has landed.
+> Never a Build order or Stage table in a spec (`check_spec_milestones.py` refuses one). Rulings live in the Decisions
+> section, beside the behaviours they rule on.
 >
 > The milestone (folded in from the old milestone template). GitHub matches milestone names case-insensitively, so
 > never create one differing only in case; move issues by milestone NUMBER
@@ -34,7 +37,8 @@
 >     no open issue without a spec behaviour.
 >
 > Hygiene: each open issue cites a behaviour here, or is the task of writing one; issues close through
-> `fichero_builder.closure.decide` as their behaviours turn [OK]; `needs-your-test` and `needs-your-decision` surface
+> `fichero_builder.closure.decide` as their behaviours turn [OK]; a visible landed change gets `manager-check` (the manager tests and closes it), `owner-test` is only for tests only the owner can
+> do (a second Mac, signing, visual judgement), and `needs-your-decision` carries an owner question; the last two surface
 > through `scripts/maintainer_queue.py`. Labels: `specs/harness/issues-and-labels.md`.
 
 ## Intent (the design)
@@ -168,3 +172,17 @@ wired yet, tag the row `[MISSING]` rather than implying it's proven.
 
 ## Open questions
 - …
+
+## Plan steps
+
+One entry per step, in order. A wave is the steps with the same first number. `Files:` lists every path the step will touch
+(two steps naming the same file run one after the other). `After:` is optional: the steps or `#issues` that must land first
+(it becomes GitHub's Blocked-by). `Done when:` names the tests that show the step is done. Each step cites the behaviour ids
+it builds. Example:
+
+```
+#### Step 1.2 — Rename a library from the sidebar
+- Files: the sidebar row view and the library rename route (real paths here)
+- After: Step 1.1, #1234
+- Done when: test_rename_library_route, LibraryRenameUITests.test_rename_from_sidebar
+```

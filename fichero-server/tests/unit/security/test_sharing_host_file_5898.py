@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from fichero_server import sharing_host_file as shf
+from fichero_server.security import sharing_host_file as shf
 from fichero_server.security import synced_host
 
 MINE, OTHER = "engine-mine-0000000000", "engine-other-000000000"

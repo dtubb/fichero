@@ -230,7 +230,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/bibliography/importers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/bookmarks.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/books/page_offset.py
-$(SRCROOT)/../fichero-server/src/fichero_server/canvas_picture.py
 $(SRCROOT)/../fichero-server/src/fichero_server/catalogue_sheet.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/cards.py
@@ -238,6 +237,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/checking/job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/line_check.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/tie_text.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/verdicts.py
+$(SRCROOT)/../fichero-server/src/fichero_server/checking/verification_targets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/citations/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/citations/renderer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/__init__.py
@@ -261,6 +261,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/core/off_loop.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/pdfium_lock.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/perf.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/single_flight.py
+$(SRCROOT)/../fichero-server/src/fichero_server/core/startup_warnings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/timeutil.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/tls.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/utf16_offsets.py
@@ -517,6 +518,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/mcp/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/mcp/manager.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/blank_page.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/canvas_picture.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/current_image.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/enhance/binarise.py
@@ -562,6 +564,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/media/rendition_order.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/segment_checks.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/segment_pictures.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/show_through_only.py
+$(SRCROOT)/../fichero-server/src/fichero_server/media/spatial_arrange.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/square_page.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/transcript_alignment.py
 $(SRCROOT)/../fichero-server/src/fichero_server/media/transcript_alignment_service.py
@@ -693,6 +696,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/promp
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/spanish-hands/recipe.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/topics.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/sorting.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/split_carry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/stages.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/start.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/start_repeat.py
@@ -875,15 +879,12 @@ $(SRCROOT)/../fichero-server/src/fichero_server/security/remote_access_tls.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/remote_backend.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/revocation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/security_scoped_access.py
+$(SRCROOT)/../fichero-server/src/fichero_server/security/sharing_host_file.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/sharing_report.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/synced_host.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/tailscale_serve.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/url_security.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/xml_security.py
-$(SRCROOT)/../fichero-server/src/fichero_server/sharing_host_file.py
-$(SRCROOT)/../fichero-server/src/fichero_server/spatial_arrange.py
-$(SRCROOT)/../fichero-server/src/fichero_server/split_carry.py
-$(SRCROOT)/../fichero-server/src/fichero_server/startup_warnings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/sync_folder.py
 $(SRCROOT)/../fichero-server/src/fichero_server/tool_context.py
 $(SRCROOT)/../fichero-server/src/fichero_server/training/__init__.py
@@ -932,7 +933,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/transfer/membership.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/move.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/plan.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/remote.py
-$(SRCROOT)/../fichero-server/src/fichero_server/verification_targets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/action_store.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/activity.py

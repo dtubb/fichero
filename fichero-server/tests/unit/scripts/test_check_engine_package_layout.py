@@ -36,3 +36,13 @@ def test_a_count_above_or_below_its_baseline_is_a_problem():
     assert guard.check({"a": ["x", "y"]}, base)
     assert guard.check({"a": []}, base)
     assert guard.check({"a": ["x"]}, base) == []
+
+
+def test_a_loose_module_at_the_package_root_is_counted(tmp_path):
+    """`code-org.folders.python-packages`: only `__init__.py` and `__main__.py` may sit at the package root."""
+    pkg = tmp_path / guard.PKG
+    (pkg / "media").mkdir(parents=True)
+    for name in ("__init__.py", "__main__.py", "loose.py", "media/__init__.py", "media/ok.py"):
+        (pkg / name).write_text("")
+    found, _ = guard.scan(tmp_path)
+    assert found["root-modules"] == [f"{guard.PKG}.loose"]

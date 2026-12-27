@@ -6,7 +6,7 @@ import time
 
 from fastapi.testclient import TestClient
 
-from fichero_server import startup_warnings
+from fichero_server.core import startup_warnings
 from fichero_server.api import main as api_main
 from fichero_server.security import accounts, multiuser
 
