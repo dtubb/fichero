@@ -28575,7 +28575,7 @@
           "documents"
         ],
         "summary": "Missing Originals",
-        "description": "Linked pages whose originals are not where the project says, with the folders they were in (#5672): what\nthe app shows with a Locate\u2026 button. None missing: `pages` 0 and how many were found, or \"No missing originals\"\nwhen none is linked: always the object (#8609).",
+        "description": "Linked pages whose originals are not where the project says (#5672); always the object (#8609).",
         "operationId": "missing_originals_api_documents_missing_originals_get",
         "parameters": [
           {
@@ -70342,12 +70342,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70365,6 +70367,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",
