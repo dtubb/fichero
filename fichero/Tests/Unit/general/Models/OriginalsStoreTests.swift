@@ -37,11 +37,11 @@ private final class OriginalsMockURLProtocol: URLProtocol {
 @Suite(.serialized)
 struct OriginalsStoreTests {
     private static let missing = """
-    {"pages": 92, "folders": ["/Users/ana/Documents/Colombia/CACIQUES"], "ids": ["p1", "p2"],
+    {"pages": 92, "folders": ["/Volumes/Archive/Colombia/CACIQUES"], "ids": ["p1", "p2"], "linked_not_a_file": [],
      "sentence": "92 pages' originals are not where the project says."}
     """
     private static let noneMissing = """
-    {"pages": 0, "folders": [], "ids": [], "sentence": "All originals were found."}
+    {"pages": 0, "folders": [], "ids": [], "linked_not_a_file": [], "sentence": "All originals were found."}
     """
     private static let plan = """
     {"new_root": "/Volumes/Archive/Colombia",
@@ -79,6 +79,17 @@ struct OriginalsStoreTests {
         #expect(store.isMissing("p1") && !store.isMissing("p9"))
     }
 
+    @Test("importer.originals.one-is-it-there-test: an empty answer reads \"No missing originals\", never a decoding error (#8609)")
+    func anEmptyAnswerSaysNoMissingOriginals() async {
+        let store = store()
+        OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = """
+        {"pages": 0, "folders": [], "ids": [], "linked_not_a_file": [], "sentence": "No missing originals"}
+        """
+        await store.loadMissing()
+        #expect(store.sheetSentence == "No missing originals")
+        #expect(store.refusal == nil)
+    }
+
     @Test("importer.originals.one-is-it-there-test: the sheet's sentence is the engine's, and with no answer it says nothing")
     func theSheetPrintsTheEnginesSentence() async {
         let store = store()
@@ -86,7 +97,7 @@ struct OriginalsStoreTests {
         await store.loadMissing()
         #expect(store.sheetSentence == "92 pages' originals are not where the project says.")
         OriginalsMockURLProtocol.replies["GET /api/documents/missing-originals"] = """
-        {"pages": 0, "folders": [], "ids": [], "sentence": "All 214 originals were found."}
+        {"pages": 0, "folders": [], "ids": [], "linked_not_a_file": [], "sentence": "All 214 originals were found."}
         """
         await store.loadMissing()
         #expect(store.sheetSentence == "All 214 originals were found.")
