@@ -69,7 +69,9 @@ def _checked(db, tmp_path, doc: Document, *, by_a_person: bool, fold: bool = Fal
         body = re.sub(rb"<Unicode>([^<]*)", lambda m: b"<Unicode>" + re.sub(rb"[^a-z \n]", b"", m[1].lower()), body)
     checked_file.write_bytes(body + b"\n<!-- checked -->\n")
     before = {p.id for p in db.query(SegmentPass, document_id=doc.id)}
-    registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(checked_file)}, BOOT)
+    # A model's page is imported as a machine's reading: since #8394 an import takes the file's word for it otherwise.
+    params = {"document_id": doc.id, "path": str(checked_file), **({} if by_a_person else {"ground_truth": False})}
+    registry.invoke(db, "format.import", params, BOOT)
     (made,) = [p for p in db.query(SegmentPass, document_id=doc.id) if p.id not in before]
     made.model = CHECKED
     if by_a_person:
