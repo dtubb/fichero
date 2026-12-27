@@ -3,7 +3,7 @@
 from fichero_server.core.timeutil import utc_now
 import json
 import re
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -491,7 +491,7 @@ async def create_plan(
 @router.get("/projects/{project_id}/plans", response_model=ResearchCrudListResponse)
 async def list_plans(
     project_id: str,
-    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
+    ids: Annotated[list[str] | None, Query(description="Only these row ids (a change event's research_ids)")] = None,
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     plans = db.query(ResearchPlan, project_id=project_id)
@@ -638,7 +638,7 @@ async def create_task(
 @router.get("/plans/{plan_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_tasks(
     plan_id: str,
-    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
+    ids: Annotated[list[str] | None, Query(description="Only these row ids (a change event's research_ids)")] = None,
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     tasks = db.query(ResearchTask, plan_id=plan_id)
@@ -652,7 +652,7 @@ async def list_tasks(
 @router.get("/projects/{project_id}/tasks", response_model=ResearchCrudListResponse)
 async def list_project_tasks(
     project_id: str,
-    ids: list[str] | None = Query(default=None, description="Only these row ids (a change event's research_ids)"),
+    ids: Annotated[list[str] | None, Query(description="Only these row ids (a change event's research_ids)")] = None,
     db: Database = Depends(get_library_database),
 ) -> ResearchCrudListResponse:
     """All tasks across every plan in a project.

@@ -40,7 +40,7 @@ def test_http_manifest_client_reuses_fichero_client_transport():
         return httpx.Response(200, json={"ok": True})
 
     client = http_client.HttpManifestClient(
-        "http://engine.test/api",
+        "https://engine.test/api",
         "token-123",
         "/tmp/library.fichero",
     )

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
@@ -33,7 +33,7 @@ async def list_citation_usages(
     target_document_id: str | None = Query(default=None),
     reference_id: str | None = Query(default=None),
     stance: str | None = Query(default=None),
-    ids: list[str] | None = Query(default=None, description="Only these citation ids (a change event's citation_ids)"),
+    ids: Annotated[list[str] | None, Query(description="Only these citation ids (a change event's citation_ids)")] = None,
     db: Database = Depends(get_library_database),
 ) -> CitationUsageListResponse:
     """List body-pass citation usages extracted by ``citation_usage_extract``."""

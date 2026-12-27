@@ -11,7 +11,18 @@
     "other_id": "seg-0004",
     "inbound": true,
     "certainty": 0.9,
-    "note": "the sentence runs on"
+    "note": "the sentence runs on",
+    "evidence": [
+     {
+      "source_kind": "person",
+      "source": "owner",
+      "method_version": null,
+      "score": null,
+      "reason": null,
+      "from_segment_id": null,
+      "to_segment_id": null
+     }
+    ]
    }
   ]
  },
@@ -27,7 +38,18 @@
     "other_id": "seg-0003",
     "inbound": false,
     "certainty": 0.9,
-    "note": "the sentence runs on"
+    "note": "the sentence runs on",
+    "evidence": [
+     {
+      "source_kind": "person",
+      "source": "owner",
+      "method_version": null,
+      "score": null,
+      "reason": null,
+      "from_segment_id": null,
+      "to_segment_id": null
+     }
+    ]
    }
   ]
  },
@@ -37,6 +59,12 @@
     "key": "answers",
     "label": "Answers",
     "inverse_label": "Is answered by",
+    "builtin": true
+   },
+   {
+    "key": "belongs_in",
+    "label": "Belongs in",
+    "inverse_label": "Has misfiled",
     "builtin": true
    },
    {
@@ -82,6 +110,12 @@
     "builtin": true
    },
    {
+    "key": "copy_of",
+    "label": "Is a copy of",
+    "inverse_label": "Has the copy",
+    "builtin": true
+   },
+   {
     "key": "corroborates",
     "label": "Corroborates",
     "inverse_label": "Is corroborates of",
@@ -100,9 +134,21 @@
     "builtin": true
    },
    {
+    "key": "draft_of",
+    "label": "Is a draft of",
+    "inverse_label": "Has the draft",
+    "builtin": true
+   },
+   {
     "key": "duplicate_of",
     "label": "Duplicate of",
     "inverse_label": "Is duplicate of of",
+    "builtin": true
+   },
+   {
+    "key": "encloses",
+    "label": "Encloses",
+    "inverse_label": "Is enclosed in",
     "builtin": true
    },
    {
@@ -136,6 +182,12 @@
     "builtin": true
    },
    {
+    "key": "joins",
+    "label": "Joins",
+    "inverse_label": "Joins",
+    "builtin": true
+   },
+   {
     "key": "labels",
     "label": "Labels",
     "inverse_label": "Is labelled by",
@@ -145,6 +197,12 @@
     "key": "marks",
     "label": "Marks",
     "inverse_label": "Is marked by",
+    "builtin": true
+   },
+   {
+    "key": "member_of",
+    "label": "Is a member of",
+    "inverse_label": "Has the member",
     "builtin": true
    },
    {
@@ -190,6 +248,12 @@
     "builtin": true
    },
    {
+    "key": "stacked_on",
+    "label": "Lay on",
+    "inverse_label": "Lay under",
+    "builtin": true
+   },
+   {
     "key": "supports",
     "label": "Supports",
     "inverse_label": "Is supports of",
@@ -199,6 +263,12 @@
     "key": "translates",
     "label": "Translates",
     "inverse_label": "Is translated by",
+    "builtin": true
+   },
+   {
+    "key": "verso_of",
+    "label": "Is the verso of",
+    "inverse_label": "Is the recto of",
     "builtin": true
    }
   ],
