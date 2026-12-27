@@ -57,7 +57,9 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
     try:
         if source.suffix.lower() not in _IMAGE_SUFFIXES:
             raise ValueError(f"Unsupported input file type: {source.suffix}")
-        from PIL import Image, ImageOps
+        from PIL import Image
+
+        from fichero_server.media.upright import upright
 
         fmt = output_format or _same_format_as(source)
         ext = _extension_for_format(fmt)
@@ -67,7 +69,7 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
             frames = max(1, int(getattr(opened, "n_frames", 1)))  # a multi-page TIFF is every frame, not frame 0 only
             for frame in range(frames):
                 opened.seek(frame)
-                image = ImageOps.exif_transpose(opened.copy())  # held upright: a spread shot on its side is still wide
+                image = upright(opened.copy())  # held upright: a spread shot on its side is still wide
                 if frame == 0 and outline is None and use_apple_vision:
                     from fichero_server.workflows.tools.vision_base import _apple_vision_call_sync
 

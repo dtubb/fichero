@@ -21,10 +21,15 @@ def upright(image: Any) -> Any:
     return out if out.mode == "RGB" else out.convert("RGB")
 
 
+def exif_orientation(image: Any) -> int:
+    """The EXIF Orientation of an open image (1 upright .. 8; the values are Vision's CGImagePropertyOrientation), 1 where none."""
+    return int(image.getexif().get(0x0112, 1) or 1)
+
+
 def upright_size(image: Any) -> tuple[int, int]:
     """(width, height) in the upright frame, from the header alone: orientations 5-8 turn the page a quarter."""
     width, height = image.size
-    return (height, width) if (image.getexif().get(0x0112, 1) or 1) in (5, 6, 7, 8) else (width, height)
+    return (height, width) if exif_orientation(image) in (5, 6, 7, 8) else (width, height)
 
 
 def open_in_frame(path: str | Path, frame: str | None, *, mode: str | None = None) -> Any:

@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 from fichero_server.llm import LLMConfig
 from fichero_server.media import page_split
 from fichero_server.media.page_split import Outline
+from fichero_server.media.upright import exif_orientation
 from fichero_server.models import DocType, Document, FileType
 from fichero_server.recipes import prepare_check
 from fichero_server.recipes.done import pages_for
@@ -52,10 +53,12 @@ def test_exif_orientation_reads_the_turn(tmp_path):
     exif = Image.Exif()
     exif[0x0112] = 6
     _spread().save(path, exif=exif)
-    assert page_split.exif_orientation(str(path)) == 6
+    with Image.open(path) as opened:
+        assert exif_orientation(opened) == 6
     plain = tmp_path / "plain.jpg"
     _spread().save(plain)
-    assert page_split.exif_orientation(str(plain)) == 1
+    with Image.open(plain) as opened:
+        assert exif_orientation(opened) == 1
 
 
 def test_split_pages_file_cuts_every_tiff_frame_and_holds_a_sideways_jpeg_upright(tmp_path):

@@ -145,17 +145,6 @@ def split_plan_for_image(gray: np.ndarray, outline: Outline, *, direction: str =
                       min_confidence=min_confidence)
 
 
-def exif_orientation(path: str) -> int:
-    """The EXIF orientation of an image file (1 upright .. 8), 1 where it has none."""
-    from PIL import Image
-
-    try:
-        with Image.open(path) as opened:
-            return int(opened.getexif().get(0x0112, 1) or 1)
-    except OSError:
-        return 1
-
-
 def detect_document_outline(path: str) -> Outline | None:
     """Apple Vision's document outline for an image file, or None where Vision is unavailable or
     finds nothing it is sure of. Coordinates are in the picture as it is held upright (the EXIF orientation applied: a spread
@@ -177,7 +166,12 @@ def detect_document_outline(path: str) -> Outline | None:
     if image is None:
         return None
     width, height = CGImageGetWidth(image), CGImageGetHeight(image)
-    turn = exif_orientation(path)  # the EXIF values are Vision's CGImagePropertyOrientation values
+    from PIL import Image
+
+    from fichero_server.media.upright import exif_orientation
+
+    with Image.open(path) as opened:
+        turn = exif_orientation(opened)
     if turn in (5, 6, 7, 8):
         width, height = height, width
     request = Vision.VNDetectDocumentSegmentationRequest.alloc().init()
