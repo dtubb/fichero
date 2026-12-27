@@ -540,7 +540,7 @@ Spec-change: owner 2026-11-20.
   it (`fichero-builder/fichero_builder/brief_tool.py`). Left: the common prompt (`fichero-builder/agents/common/common.md`)
   does not say it; the fix brief sent after a NOT RED ON BASE refusal does not say it; and the rung does not check that
   the declaring commit touches tests only. Serves: reliable.
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.already-built-is-declared`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.diff-bound-skips-generated` [OK] (2026-12-09: observable-data-layer s2 was ~2,565 changed lines of which ~860 were regenerated contract snapshots; the code-organization 0.1 part 2 step was 405,910 lines, 403,000 of them the generated Swift API types and client) — `check_tool.diff_bound` counts neither files nor lines of a path in `[check].generated`, under a folder named Generated, named `*.generated.*`, or matching a `[check].bound_exclude` glob (harness.toml lists the contract snapshots); the row still reports the excluded count (`+N generated files, M lines, not counted`). Test: `fichero-builder/tests/test_diff_bound_generated.py`.
 - `local.diff-bound-splits-the-step` [GAP] (#6589) — a batch over the diff bound is split by the loop, not sent back to a
   person: a core that fits the bound stays the step, and the rest becomes a new step `<lane>-part2` queued behind it on
@@ -570,14 +570,14 @@ Spec-change: owner 2026-11-20.
   tests). Left: on 2026-11-19 a dismissed alert parked a step whose session was at work on the finding; no test covers
   an alert whose step has since been sent back or retried, or a blocked step with a live session. Acceptance: Dismiss
   and Dismiss All leave such a step where it is and say so in the row. Serves: reliable.
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.dismiss-never-parks-in-flight`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.restart-resumes-the-night` [PARTIAL] (#6589) — after a crash or a restart of the machine the loop starts by
   itself and carries on: steps keep their state, a live session is adopted, and a session that was lost is queued again
   from its tree. Built: the LaunchAgents of `dev-workflows.run.loop-launchd`, and for a managed lane the adopt-or-queue
   rule in `fichero-builder/fichero_builder/queue.py` (`dev-workflows.run.restart-adopts-live-window`). Left: an external
   lane whose session died gets one alert a day and waits (`dev-workflows.run.loop-no-session`); a chain, a check or a
   release stage that was running at the crash has no test that it starts again. Serves: reliable, with little supervision.
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.restart-resumes-the-night`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.network-outage-is-infra` [PARTIAL] (#6589) — a network outage during a fetch, a rebase, a check or a GitHub call
   is infra: the step waits and the call is tried again until the network is back, with one row. It is never a conflict,
   a red or an alert for a person. Built: the rebase tries once more after 20 seconds on a network error, then says "the network is down"
@@ -5714,11 +5714,11 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   with the land branch), and a commit pushed by hand moves the pinned copy like a landing does. Today a base commit
   that changed the rules file reds every lane behind it. Test: an owed test in fichero-builder/tests/test_presubmit.py.
   → #6853
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.perf.pinned-checks-own-commits`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.approve-survives-rebase` [BROKEN] — an approve is bound to the test file and its change, and holds at the
   next head and after a rebase while that change is the same. Today it is bound to one head. Test: an owed test in
   fichero-builder/tests/test_approve_resume.py. (#6589) → #6877
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.perf.approve-survives-rebase`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.ladder-slots-follow-runners` [GAP] — ladders run as many at once as there are reachable runners, and two
   batches that share a file take turns only on the build rung. Today the count is a fixed setting and sharing a file
   serialises the whole ladder. Test: an owed test in fichero-builder/tests/test_heavy_lock.py. (#6589) → #6878
@@ -5765,7 +5765,7 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
 - `local.perf.tick-rows-out-of-journal` [BROKEN] — the loop's heartbeat is one small file rewritten each tick, not a
   journal row listing every lane, and a reader that needs one kind of event does not parse the whole journal. Test: an
   owed test in fichero-builder/tests/test_journal.py. (#6589) → #6884
-  Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23) Done-check 2026-12-27: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Done-check 2026-12-27 for `local.perf.tick-rows-out-of-journal`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.start-sets-no-global-git-config` [OK] — a worker start sets its git identity for that worktree only
   (`git config --worktree`, its own `config.worktree` file, no lock) and its trust of the worktree through
   `GIT_CONFIG_*` in the worker's environment; the one write to the repo's shared config (`extensions.worktreeConfig`) is made

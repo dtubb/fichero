@@ -1475,8 +1475,8 @@ Tests: fichero-server/tests/unit/scripts/test_check_openapi_route_set_current.py
 - Files: fichero-server/src/fichero_server/db/__init__.py, the new `segments_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
 - After: Step 6.5
 - Depends on: 6.5
-- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
-- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+- Done when: (Step 6.15) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: (Step 6.15) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
 Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
 
 #### Step 6.16 — `Database`: the documents mixin (#8769)
@@ -1484,8 +1484,8 @@ Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py
 - Files: fichero-server/src/fichero_server/db/__init__.py, the new `documents_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
 - After: Step 6.15
 - Depends on: 6.15
-- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
-- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+- Done when: (Step 6.16) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: (Step 6.16) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
 Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
 
 #### Step 6.17 — `Database`: the knowledge mixin (#8770)
@@ -1493,8 +1493,8 @@ Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py
 - Files: fichero-server/src/fichero_server/db/__init__.py, the new `knowledge_mixin.py` in `db/`, scripts/check_python_file_size_ratchet_baseline.json (the integer)
 - After: Step 6.16
 - Depends on: 6.16
-- Done when: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
-- Tests: `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
+- Done when: (Step 6.17) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged, `test_database_method_names_are_unchanged` (the same method names before and after), every data-layer AST guard that named the file by path re-pointed and shown red on a violation planted in a new module
+- Tests: (Step 6.17) `check_python_file_size_ratchet` with the integer lowered by the lines moved, every importer's line unchanged (`test_check_python_file_size_ratchet.py`), `test_database_method_names_are_unchanged`
 Tests: <fichero-server/tests/unit/scripts/test_check_python_file_size_ratchet.py>
 
 #### Step 6.18 — `Database`: the jobs mixin; `db/__init__.py` re-exports only (#8771)
