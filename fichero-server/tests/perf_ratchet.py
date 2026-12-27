@@ -33,6 +33,7 @@ below for why that measurement is session-level and says so.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import sys
@@ -493,6 +494,58 @@ MEM_NOISE_FLOOR_MB = 64.0
 # Set by note_test_memory; read for the report. Not a ratchet.
 _mem_peak_mb = 0.0
 _mem_peak_test = ""
+
+
+def cpu_seconds() -> float:
+    """This process's CPU time (user + system) in seconds: what a step cost the processor, not the clock."""
+    import resource
+
+    usage = resource.getrusage(resource.RUSAGE_SELF)
+    return usage.ru_utime + usage.ru_stime
+
+
+# Providers that run on this machine: a call to anything else is a cloud call.
+LOCAL_PROVIDERS = ("local", "mlx", "kraken", "ollama")
+
+
+class StepMetrics:
+    """What one block cost: SQL statements, cloud calls, tokens, CPU, peak RSS and wall time (`step_metrics`).
+
+    SQL, cloud calls and tokens are deterministic for the same work; CPU, RSS and wall time are noisy, so a ratchet
+    holds the first three exactly and the others to a margin."""
+
+    def __init__(self) -> None:
+        self.sql = 0
+        self.cloud_calls = 0
+        self.input_tokens = 0
+        self.output_tokens = 0
+        self.cpu_s = 0.0
+        self.wall_s = 0.0
+        self.peak_rss_mb: float | None = None
+
+    def as_row(self) -> dict:
+        return dict(vars(self))
+
+
+@contextlib.contextmanager
+def step_metrics(db):
+    """Measure the block's work on `db`; the numbers are read from the yielded `StepMetrics` after it exits."""
+    from fichero_server.core.duckdb_session import count_statements
+    from fichero_server.llm import collect_usage
+
+    out = StepMetrics()
+    started, cpu = time.perf_counter(), cpu_seconds()
+    with count_statements(db) as sql, collect_usage() as usage:
+        try:
+            yield out
+        finally:
+            out.sql = sql.count
+            out.cloud_calls = sum(1 for u in usage if not str(u.get("provider") or "").startswith(LOCAL_PROVIDERS))
+            out.input_tokens = sum(int(u.get("input_tokens") or 0) for u in usage)
+            out.output_tokens = sum(int(u.get("output_tokens") or 0) for u in usage)
+            out.cpu_s = cpu_seconds() - cpu
+            out.wall_s = time.perf_counter() - started
+            out.peak_rss_mb = peak_rss_mb()
 
 
 def peak_rss_mb() -> float | None:
