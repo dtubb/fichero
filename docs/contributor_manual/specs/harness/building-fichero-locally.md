@@ -4745,6 +4745,23 @@ browser (the report file above); and whether 20 MB of history is enough.
 - `spec.absent-tags-agree-with-tests` — **[GAP]** (#5112) a behaviour tagged absent has no test naming it; the 27 mismatches (8 GAP) are retagged.
 - `pipeline.github-hygiene-milestones-labels-needs-your-test` — **[GAP]** (#5461) remaining legacy milestones are folded into spec milestones or justified, needs-your-test issues are re-checked and stale status labels retired so every open issue has a milestone.
 
+### N. The plan is kept on GitHub and built in waves (#8649, owner and manager 2026-12-27)
+
+Plan model of #8649; builder issues #8644-#8648 and #8554. Spec text first; each behaviour is [GAP] until its step lands.
+
+- `plan.waves.step-format` **[GAP]** (#8649) — every plan step in a spec is `#### Step N.M — <title>` followed by `Files:` (the paths it will touch), `After:` (optional: other steps or `#issues` it needs) and `Done when:` (the test names); `_TEMPLATE.md` shows one, and `.github/ISSUE_TEMPLATE/feature-task.md` carries Spec / Step / After / Files lines. A guard checks the step format in a spec changed after this lands; a spec not touched is never failed. Test `test_check_spec_step_format.py` (new, in fichero-server/tests/unit/scripts).
+- `plan.waves.spec-written-is-built-in-wave-order` **[GAP]** (#8649) — owner 2026-12-27: the builder does the waves itself, and specs are built in wave order automatically once written; if the template needs to be opened or something else needs doing first, the builder makes a plan for it and does it. A milestone's specs are built in waves: a wave is the open step issues of one spec with the same first number (Step 3.x); spec tracks run in parallel; wave N+1 of a spec starts when wave N has landed. Test `test_waves.py` (new, in fichero-builder/tests), test `test_a_written_spec_is_built_wave_by_wave`.
+- `plan.waves.sync-spec-steps-to-issues` **[GAP]** (#8649) — when a commit that changes a spec lands, the builder syncs its steps to GitHub: one open issue per step titled "<spec> Step N.M: <title>", labels `step:N.M` and `spec:<spec>`, the spec's milestone, body = the step text with Files / After / Done when. Re-running changes nothing (idempotent). It uses the REST API and waits out the GitHub API limit. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_the_sync_is_idempotent_and_creates_one_issue_per_step`.
+- `plan.waves.spec-parent-and-sub-issues` **[GAP]** (#8649) — each spec has one `spec-parent` issue "Spec track: <spec>" (created or updated by the sync) whose step issues are attached as sub-issues in step order; `After:` becomes GitHub's Blocked-by links. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_step_issues_become_sub_issues_in_order_and_after_becomes_blocked_by`.
+- `plan.waves.removed-step-reported` **[GAP]** (#8649) — a step removed from its spec is reported for review (one row naming the issue) and its issue is never closed automatically. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_a_removed_step_is_reported_never_closed`.
+- `plan.waves.project-fields` **[GAP]** (#8649) — the plan lives on GitHub in Project 16 "Fichero 1.0" with these fields: the milestone, Build order, Order (milestone, then spec, then step), Spec, Step, Wave and Status; Status is kept live from the queue. Test `test_project_fields.py` (new, in fichero-builder/tests), test `test_every_field_is_set_from_the_spec_and_the_queue`.
+- `plan.waves.project-fields-module` **[GAP]** (#8649) — the manager's scripts (`project-order-sync.py`: Order and Build order; `project-status-sync.py`: Status from the queue; `project-plan-fields.py`: Spec, Step, Wave) move into fichero-builder as one module, run after each train and hourly; one batched read, only changed values written, the rate limit waited out. Test `test_project_fields.py` (new, in fichero-builder/tests), test `test_one_batched_read_and_only_changed_values_are_written`.
+- `plan.waves.builder-runs-waves` **[GAP]** (#8649) — the builder's next work is the front milestone in Build order; per spec track it takes the lowest wave with open issues and queues one step per open, unblocked issue not already held by a step, capped at the free writer sessions (extends #8554, walk GitHub). When every issue of a wave is landed or closed, the spec's next wave is fed. Test `test_waves.py` (new, in fichero-builder/tests), test `test_the_next_wave_is_fed_when_the_last_is_landed`.
+- `plan.waves.files-overlap-runs-one-after-the-other` **[GAP]** (#8649) — two steps that name the same file run one after the other: a step whose `Files:` overlap a running step waits until that one lands. Test `test_waves.py` (new, in fichero-builder/tests), test `test_overlapping_files_are_serialised`.
+- `plan.waves.stepless-issues-any-time` **[GAP]** (#8649) — an issue with no step (a bug in landed code) may run at any time, ahead of the wave order. Test `test_waves.py` (new, in fichero-builder/tests), test `test_a_stepless_bug_runs_at_any_time`.
+- `plan.waves.groom-ahead` **[GAP]** (#8649) — a `groom-<milestone>` step kind runs one milestone ahead of the build front: step labels for unlabelled issues (a model with the spec's step list), a done-check with evidence (the manager verifies closes), duplicate proposals, and the spec match (an issue with no step becomes a spec edit proposal; a step with no issue is created by the sync). Test `test_groom.py` (new, in fichero-builder/tests), test `test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps`.
+- `plan.labels.manager-check` **[GAP]** (#8649) — manager ruling 2026-12-27, replacing the `needs-your-test` label and flow: a visible change that has landed gets the label `manager-check`; the manager tests it (CLI, MCP, app) and closes it with evidence. Only owner-only tests (a second Mac, signing, visual judgement) get `owner-test`; owner questions use `needs-your-decision`. `closure.decide` holds an issue labelled `manager-check` or `owner-test` exactly as it held `needs-your-test`, and `needs-your-test` is retired from the harness. Test `test_closure.py` in fichero-builder/tests, test `test_a_manager_check_issue_is_held_and_needs_your_test_is_retired` (to be written).
+
 ## What is brought in, spec by spec
 
 | Spec | Bring in | Leave |
@@ -8753,6 +8770,62 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: fichero-builder/tests/test_steps_verb.py
 - Depends on: 24.1, 23.5
 - Size: M
+
+### Stage 25 — The plan kept on GitHub, built in waves (#8649)
+
+A wave is the open step issues of one spec with the same first number. Step 25.1 (the template) lands first; each step's first commit is its owed test, red.
+
+#### Step 25.1 — Template, issue template and step-format guard (#8649)
+- Behaviours: `plan.waves.step-format`
+- Tests: test_check_spec_step_format.py (new, in fichero-server/tests/unit/scripts)
+- Size: S
+- Files: `docs/contributor_manual/specs/_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/feature-task.md`, `check_spec_step_format.py` (new, in scripts)
+- Done when: test_a_changed_spec_with_a_step_missing_files_or_done_when_fails, test_an_untouched_old_spec_is_not_failed
+
+#### Step 25.2 — Spec to issues: one issue per step, spec-parent, sub-issues, Blocked-by (#8649)
+- Behaviours: `plan.waves.sync-spec-steps-to-issues`, `plan.waves.spec-parent-and-sub-issues`, `plan.waves.removed-step-reported`
+- Tests: test_plan_sync.py (new, in fichero-builder/tests)
+- Depends on: 25.1
+- Size: L
+- Files: `plan_sync.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/landed.py`
+- After: 25.1 (the format it reads)
+- Done when: test_the_sync_is_idempotent_and_creates_one_issue_per_step, test_step_issues_become_sub_issues_in_order_and_after_becomes_blocked_by, test_a_removed_step_is_reported_never_closed
+
+#### Step 25.3 — Project fields in the builder: one module, after each train and hourly (#8649)
+- Behaviours: `plan.waves.project-fields`, `plan.waves.project-fields-module`
+- Tests: test_project_fields.py (new, in fichero-builder/tests)
+- Depends on: 25.2
+- Size: M
+- Files: `project_fields.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`
+- After: 25.2
+- Done when: test_every_field_is_set_from_the_spec_and_the_queue, test_one_batched_read_and_only_changed_values_are_written
+
+#### Step 25.4 — The builder runs the waves (#8649)
+- Behaviours: `plan.waves.spec-written-is-built-in-wave-order`, `plan.waves.builder-runs-waves`, `plan.waves.files-overlap-runs-one-after-the-other`, `plan.waves.stepless-issues-any-time`
+- Tests: test_waves.py (new, in fichero-builder/tests)
+- Depends on: 25.3
+- Size: L
+- Files: `waves.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`, `plan_reader.py` (new in Step 22.1, in fichero-builder/fichero_builder)
+- After: 25.2, 25.3
+- Done when: test_a_written_spec_is_built_wave_by_wave, test_the_next_wave_is_fed_when_the_last_is_landed, test_overlapping_files_are_serialised, test_a_stepless_bug_runs_at_any_time
+
+#### Step 25.5 — Groom one milestone ahead (#8649)
+- Behaviours: `plan.waves.groom-ahead`
+- Tests: test_groom.py (new, in fichero-builder/tests)
+- Depends on: 25.4
+- Size: M
+- Files: `groom.py` (new, in fichero-builder/fichero_builder), `harness.toml`
+- After: 25.4
+- Done when: test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps
+
+#### Step 25.6 — manager-check replaces needs-your-test (#8649)
+- Behaviours: `plan.labels.manager-check`
+- Tests: fichero-builder/tests/test_closure.py
+- Size: M
+- Files: `fichero-builder/fichero_builder/closure.py`, `fichero-builder/fichero_builder/landed.py`, `fichero-builder/fichero_builder/release_issues.py`
+- Done when: test_a_manager_check_issue_is_held_and_needs_your_test_is_retired
+
+
 
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
