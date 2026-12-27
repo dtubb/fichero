@@ -1,15 +1,16 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// The one place a language or a script is chosen outside Set Up (#8401): type to find, the engine registry's matches
 /// under the field (`CodeSearch`, the same search Set Up's `CodeTokenField` asks), a pick calls `onPick` with the
 /// match. No list of names lives in a view; a word the engine does not know is refused in words, never kept as typed.
-struct LanguageScriptChooser: View {
+struct LanguageScriptChooserView: View {
     let search: CodeSearch
     let scripts: Bool
-    let onPick: (RecipeSetupStore.CodeChoice) -> Void
+    let onPick: (CodeChoice) -> Void
     @State private var query = ""
-    @State private var matches: [RecipeSetupStore.CodeChoice] = []
+    @State private var matches: [CodeChoice] = []
     @State private var refusal: String?
 
     private var title: String { scripts ? "Writing system" : "Language" }
@@ -36,7 +37,6 @@ struct LanguageScriptChooser: View {
         }
         .task(id: query) {
             let needle = query.trimmingCharacters(in: .whitespaces)
-            refusal = nil
             guard !needle.isEmpty else { matches = []; return }
             try? await Task.sleep(for: .milliseconds(200))  // typing: ask once the person pauses
             guard !Task.isCancelled else { return }
@@ -44,8 +44,13 @@ struct LanguageScriptChooser: View {
         }
     }
 
-    private func found(_ needle: String) async -> [RecipeSetupStore.CodeChoice] {
-        (try? await (scripts ? search.scripts(needle) : search.languages(needle))) ?? []
+    private func found(_ needle: String) async -> [CodeChoice] {
+        do {
+            return try await (scripts ? search.scripts(needle) : search.languages(needle))
+        } catch {
+            if !error.isCancellationError { refusal = "Could not search: \(error.localizedDescription)" }
+            return []
+        }
     }
 
     /// Return takes the engine's best answer for the typed word.
@@ -64,10 +69,16 @@ struct LanguageScriptChooser: View {
         }
     }
 
-    private func pick(_ choice: RecipeSetupStore.CodeChoice) {
+    private func pick(_ choice: CodeChoice) {
         query = ""
         matches = []
         refusal = nil
         onPick(choice)
     }
+}
+
+#Preview("Language chooser") {
+    LanguageScriptChooserView(search: CodeSearch(client: FicheroClient(libraryPath: nil)), scripts: false) { _ in }
+        .padding()
+        .frame(width: 280)
 }

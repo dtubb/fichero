@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// Info tab — two-step progressive disclosure: attribute name + summary, select to reveal detail / edit.
