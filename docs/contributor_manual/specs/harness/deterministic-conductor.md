@@ -441,7 +441,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
 - `pipeline.maintainer-queue` [PARTIAL] (#6116) — every question for the maintainer is one queue item with options;
   the answer is written back (told to the worker, or into the spec or issue) and the work it unblocks resumes; no
   lane messages him for status. Test: `pipeline/tests/test_core.py::test_ask_queues_and_answer_is_told_to_the_right_window`.
-- `pipeline.retire-fs-skills` [MISSING] (#6116) — the old skills system leaves the repo once the runner runs work:
+- `pipeline.retire-fs-skills` [PARTIAL] (#6116; Built #6623: the root `agents/` folder, `agents/skills` and `agents/prompts` are deleted and AGENTS.md says where they went, test: `fichero-builder/tests/test_profiles.py::test_the_root_agents_folder_is_retired_with_a_note_in_agents_md`; not built: the rest of this bullet) — the old skills system leaves the repo once the runner runs work:
   `agents/` (manager-loop and worker-loop prompts, the session-start-* skills, `fs_session_start_manager`,
   `choose-next`, gardener-agent) is deleted after each skill's unique rules still in force are moved into AGENTS.md
   or this spec; AGENTS.md describes the runner (CLI, MCP, page, states, checks) and keeps the hard rules, with no

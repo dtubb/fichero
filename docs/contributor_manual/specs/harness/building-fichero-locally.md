@@ -282,7 +282,7 @@ or at its handoff. This is the owner's ruling of 2026-11-01 and nothing in this 
   account: it may write only its worktree and scratch, read its own install and the checkout, and reach only the
   model endpoint, the package registries and read-only GitHub. The checks and the review already run outside the
   worker's session, so the profile does not have to admit them. Pi has no permission system of its own, so this and
-  the policy extension (`pi/policy.ts`, which blocks any tool call not answered ALLOW) are the limits. The start
+  the policy extension (`fichero-builder/agents/adapters/pi/policy.ts`, which blocks any tool call not answered ALLOW) are the limits. The start
   probes prove the wall before each worker runs. Serves: reliable.
   Superseded: owned by docs/contributor_manual/specs/harness/ (the builder specs) (Spec-change: manager 2026-11-23)
 - `local.handoff-measured` [GAP] (#6116) — the bake-off scores a model on handoffs as well as steps: whether the successor
@@ -2191,7 +2191,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   usage shapes (Claude `input_tokens`; Pi `input` and `cacheRead`), else it reads 0 and stays silent. Order: Claude under
   Max on real issues first, then Pi on a metered provider with Sonnet so only the agent changes, then local. The per-item
   `claude -p` of `cli_agent.py` stays for one-shot clerks. Built 2026-11-01 (Step 3.1): `fichero_builder/pi_rpc.py` starts
-  `pi --mode rpc --no-extensions -e fichero-builder/pi/policy.ts` in the worktree on a bytes pipe (LF is the only record
+  `pi --mode rpc --no-extensions -e fichero-builder/agents/adapters/pi/policy.ts` in the worktree on a bytes pipe (LF is the only record
   end), correlates responses by id, queues events, and feeds the brief as the first `prompt`; the extension sends every
   `tool_call` to `python -m fichero_builder.pi_rpc policy` and runs the tool only on an exact `ALLOW` (no argv, a non-zero
   exit, other output, a timeout or its own throw all block; Pi turns a throw into the tool's error). Pi's `bash`, `write`,
