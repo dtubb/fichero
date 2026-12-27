@@ -209,7 +209,7 @@ and a new file for the rollback. Serves: reliable.
   `state=started`) when it starts (its own event: `train` rows stay one per train, written at its end); the heavy-lock label
   of a rung names the ladder key of its own thread; the build lock file names its holder, and a train that waits for it
   writes one `build-lock-wait` check row naming the holder (the daily builds when they hold it). Tests
-  `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py`.
+  `fichero-builder/tests/test_heavy_lock.py`, `test_train_queue.py` (`test_heavy_lock.py` also holds the #8288 tests of `local.flow.placement-row`, `.atomic-reserve` and `.ring-interleave`, specified in building-fichero-locally.md).
 - `local.tests.core-first` [GAP] (#8426, #8425) — the train's Swift selection runs `swift test` on a local Swift package (the
   `swift-core` rung: no app host, so it may run on a hosted macOS runner) for any change under it, and the app-hosted rungs
   (`swift-tests`, `ui`, `ui-smoke`) only when a changed file lies outside the packages. Test: `test_swift_batches.py::test_a_core_only_change_runs_swift_test_and_no_app_host_batch`.
