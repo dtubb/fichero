@@ -26,7 +26,6 @@ from fichero_server.models.knowledge import (
     ClaimSuppressionRuleAction,
     ClaimType,
     EpistemicStatus,
-    StatementRevision,
     KnowledgeClaim,
     KnowledgeClaimLink,
     KnowledgeEntity,
