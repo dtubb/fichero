@@ -345,7 +345,7 @@ Markdown report is shown on the Builder Console, as the nightly report of the te
   checks each hash, stops at the row's size cap, converts the truth with the engine's importers and imports the pages
   into a scratch library with their provenance; it writes to no other library and commits nothing. Built: `evaluation/stress_corpus.py` and `fichero evaluation stress-fetch`, tested in `fichero-server/tests/unit/evaluation/test_stress_corpus.py`.
 - `stress.fetch.refuses-loudly` — **[PARTIAL]** (#8300) an UNVERIFIED row, a licence off the list, a missing pin or
-  convention, or a hash that does not match stops that row's fetch with the row and the reason; the other rows go on. Built: `judge_entry` and the hash and size checks in `evaluation/stress_corpus.py`, tested in `fichero-server/tests/unit/evaluation/test_stress_corpus.py`.
+  convention, or a hash that does not match stops that row's fetch with the row and the reason; the other rows go on. Built: `judge_entry` and the hash and size checks in `evaluation/stress_corpus.py`, tested in `fichero-server/tests/unit/evaluation/test_stress_corpus.py`. Built: `download` calls `check_egress` before it opens a connection, so local-only mode or places without the cloud refuse the row in words (test_fetch_passes_the_egress_gate_before_any_connection).
 - `stress.run.cells-through-the-audited-actions` — **[GAP]** (#8300) the run command runs each cell's steps through the
   CLI and MCP actions, scores them with the one scorer per metric and records counted and timed figures per cell.
 - `stress.run.no-tokens-by-default` — **[GAP]** (#8300) a stress run makes no cloud call that is not replayed; a cell
