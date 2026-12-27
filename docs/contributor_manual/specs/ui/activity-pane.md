@@ -304,7 +304,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   `fichero-server/tests/unit/jobs/test_rescan_at_open_holds_for_the_alert_6584.py`,
   `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py`,
   `fichero-server/tests/unit/workflows/test_quit_paused_runs_resume_5357.py` (inverted: they stay paused),
-  `fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`.
 - `activity.run.failed-is-never-requeued-by-itself` — **[OK]** (#6584, decision 15) a row that ended `failed` or `stopped` is run
   again ONLY by a person's Restart (the row's, the alert's, Read Again): not by the open (above), not by automatic work (the open's
   derivative recovery skips a document whose derivative failed, built in `jobs`/`derivatives` 2026-11-13; a recipe's automatic
@@ -340,7 +340,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   run's counts in words ("6 reused · 4 read"): a Restart is a new run over the pages not done, so its row counts 4. *Tests:*
   `fichero-server/tests/unit/jobs/test_continue_makes_only_the_missing_calls_6584.py`; the existing
   `fichero-server/tests/unit/recipes/test_recipe_cards_to_spec.py`,
-  `fichero-server/tests/unit/recipes/test_embed_once_after_reading_6186.py`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `fichero-server/tests/unit/recipes/test_embed_once_after_reading_6186.py`.
 - `activity.limits.one-cap-per-kind-across-everything` — **[PARTIAL]** (#6584, decision 16; built in part: the lanes `LANES` in
   `jobs.py` cap jobs per lane (`remote` 2, `network` 4, `local-ml` 1 with `LOCAL_READS_CEILING` 4 for the loaded local
   model), `MemoryShortError` and the throttle hold local work by memory and battery; the per-provider cap across runs is built (below); NOT built: batches (`batch.py` `max_concurrent` 5 is per batch) and the
@@ -360,7 +360,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   model's reads follow memory (`local_reads_at_once`, 1–4). Not built: the Settings › AI control, the "waiting for a slot"
   words on the row, the batch and fan-out semaphores folded onto the provider cap. *Tests:*
   `fichero-server/tests/unit/llm/test_one_cap_per_provider_6584.py`; the existing
-  `fichero-server/tests/unit/jobs/test_kraken_page_gate_two_at_once.py`, `fichero-server/tests/unit/jobs/test_throttle.py`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `fichero-server/tests/unit/jobs/test_kraken_page_gate_two_at_once.py`, `fichero-server/tests/unit/jobs/test_throttle.py`.
 - `activity.limits.rate-limit-backs-off-then-pauses` — **[PARTIAL]** (#6584, #6354, decision 16; consistent with the former failure-alerts spec
   decision 2 and its `rate-limited` kind; from 2026-11-18 the pause path and the pause-or-fail rule for EVERY kind are
   `compute/runner-reliability.md` §1-2, which this line's rate-limit case is one row of; built in part: `circuit_breaker.call_with_breaker` backs off with jitter honouring
@@ -829,7 +829,7 @@ view's per-step rates (decision 37); no second model.
 - `activity.engine.open-queues-nothing-twice` — **[OK]** (fixed 6c5dcd44b, 612773c7b: a paused row is reused, and a person's own request on it lets it run; #6595, #6588, #6584) the open's pending-derivative resume
   (`db/manager.py`) and every enqueue dedupe against a row of the same kind and subject that is waiting OR PAUSED (and not
   deleted), so a relaunch never adds a twin and a deleted row's page is not queued again by the open. *Test:*
-  `fichero-server/tests/unit/jobs/test_open_queues_nothing_twice_6588.py`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `fichero-server/tests/unit/jobs/test_open_queues_nothing_twice_6588.py`.
 - `activity.engine.close-pauses-running-work` — **[OK]** (#6596, #6588) closing a project PAUSES the work running in it
   ("Paused: the project closed") and waits for it to let go of the connection before closing it; never a failure with the
   library's path in its words. *Built 2026-11-16:* a workflow run in flight with a checkpoint is paused as quit pauses it, its record and rows
@@ -2017,7 +2017,7 @@ workflow by hand: a hand run is a job like any other.
   `/api/activity/jobs`, not a route or list of its own. Built: everything that is a row
   (`activity.every-worker-is-a-row`) is listed there, with its state and reason
   (`fichero-server/tests/unit/jobs/test_derivatives_on_the_lane.py`, `fichero-server/tests/unit/jobs/test_tasks_on_the_lane.py`). Still a gap: ingest
-  progress, conversion on open and model downloads report elsewhere. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  progress, conversion on open and model downloads report elsewhere.
 - `activity.kraken-mlx-inference-visible` — **[PARTIAL]** (#5359) Kraken and MLX
   inference shows as its workflow run's row, failures with their reason; which page it is on, and
   "waiting for Kraken", are not shown. Built (2026-10-03): every Kraken page a workflow reads
@@ -2033,9 +2033,9 @@ workflow by hand: a hand run is a job like any other.
   shown in Activity with its state (`fichero-server/tests/unit/jobs/test_derivatives_on_the_lane.py`). Still a gap: the import progress bar
   ("37 of 252 pages") still counts embeds only.
 - `activity.nlp.one-page-drafted-once` — **[OK]** (#6223; 4b7bd5c01) one page's names draft runs one at a time:
-  the import's draft and a run's read-names-again for the same document never both read one text (the check of
+  the draft of the names step and a second draft of the same document never both read one text (an import no longer queues a draft, #4830) (the check of
   `nlp_processed_at` and the draft were a check-then-act race; a lock per document, striped, in
-  `derivatives._nlp_stage`). *Test:* `fichero-server/tests/unit/api/test_names_read_once_when_two_jobs_race.py`. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `derivatives._nlp_stage`). *Test:* `fichero-server/tests/unit/api/test_names_read_once_when_two_jobs_race.py`.
 - `activity.correction-reembed-visible` — **[OK]** (#5359) the re-embed after a
   correction is a queued, visible job, not a raw daemon thread. Built (2026-10-03): kind
   `make-a-vector`, written in the correction's own transaction, shown by `/api/activity/jobs`,
@@ -2434,7 +2434,7 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   through `GET /api/activity/jobs` with the real lanes, a lane held by a real page of a run
   (`fichero-server/tests/unit/jobs/test_waiting_says_why.py`). Not yet seen in the app. The job
   tree (`GET /api/activity/jobs/{id}`) asks the same function for each waiting row it returns
-  (`activity.list-and-tree-agree`). Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  (`activity.list-and-tree-agree`).
 - `activity.list-under-a-second` — **[PARTIAL]** (#8457) the background-jobs list (`GET /api/activity/jobs`) answers in under 1 s at
   p95 with 1,000+ jobs. A caller of a running poll waits at most `single_flight.DEADLINE_S`; after that it gets the last good
   answer with `stale: true`. A run's checkpoint is read through one reader per library, kept for the process, not one per run per
@@ -3057,7 +3057,7 @@ and node, not by job); a retry action for failed pages.
   and the small display image is made on first view, not at import. **Built (#8220):** a job a person started
   (starter person, owner, correction or ui) or watches is never held by the thumbnails; a run's page row and
   background work still are (`fichero-server/tests/unit/jobs/test_thumbnails_first.py`,
-  `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`). Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  `test_a_job_a_person_started_is_not_held_behind_500_thumbnails_8220`).
 - `activity.lane.measures-processors` — **[PARTIAL]** (#5358) each job's row shows what it uses (CPU, GPU, Neural
   Engine, memory), measured by the engine. Built: the engine's CPU %, memory and energy (watts) are measured
   process-wide, the last two summed over its child processes (`process_tree_rusage`), the last two from `proc_pid_rusage` RUSAGE_INFO_V6, which needs no root (probed on the M4), and
@@ -3356,15 +3356,18 @@ and node, not by job); a retry action for failed pages.
   recipe's steps by its first yes, purposes, What runs by itself and the Start plan, a skipped step
   with the plan's why); an import after Start runs exactly the steps it names
   (`fichero-server/tests/unit/recipes/test_what_runs_by_itself_5362.py`). Still a gap: the app's setup
-  and Activity do not show it. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  and Activity do not show it.
 - `activity.auto.reembed-on-change` — **[OK]** (#5360) a reading or segment change
   re-derives the page text and re-embeds it. Built: the re-embed is a queued job written in the
   change's own transaction (`activity.correction-reembed-visible`, `actions/page_text_cache.py:366-376`).
   A direct text edit (`PUT` of `page_content`) queues the same job instead of embedding on the request
   (`fichero-server/tests/unit/jobs/test_text_edit_reembed_is_a_job_5360.py`).
 - `activity.auto.reextract-on-change` — **[PARTIAL]** (#5361) after a person
-  corrects a page's text, its entities and claims are remade from the corrected text. Built
-  (2026-10-03): where the library reads names automatically, a correction takes back the page's
+  corrects a page's text, its entities and claims are remade from the corrected text. **Removed
+  (#4830):** a correction no longer re-reads names: the `read-names-again` job, `queue_reread_names` and the
+  automatic-names setting are gone, and names are read only by a recipe's names step. The two Built notes that follow
+  describe the removed re-read and no longer hold. Built
+  (2026-10-03, removed by #4830): where the library reads names automatically, a correction takes back the page's
   untouched NLP draft through the audited purge and reads it again; the draft records the text it
   read (`nlp_text_sha`), so unchanged pages and the open-time resume never re-read; a re-run
   extraction workflow misses the cache on changed text
@@ -3374,7 +3377,7 @@ and node, not by job); a retry action for failed pages.
   transaction by a reading correction and by a direct text edit (no more daemon thread), one
   waiting job per page, shown in Activity and held by the pause; nothing is queued where the
   library does not read names (`fichero-server/tests/unit/api/test_names_follow_a_correction.py`).
-  Still a gap: claims from LLM workflows are not withdrawn when the workflow re-runs. Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  Still a gap: claims from LLM workflows are not withdrawn when the workflow re-runs.
 - `activity.derived.names-its-inputs` — **[PARTIAL]** (→ #4925, #5360) pictures,
   search entries, vectors and word analysis name what they were made from (`source.derived.recomputable`);
   claims name their page and offsets but not the text version; entity mentions and NLP drafts name
@@ -3389,7 +3392,7 @@ and node, not by job); a retry action for failed pages.
 - `activity.derived.coalesced` — **[OK]** (#5360) many corrections to one page
   make one recompute job after a short quiet period. Built: one waiting job per kind and page
   (`fichero-server/tests/unit/jobs/test_job_queue.py`); the page's re-embed waits QUIET_SECONDS and each correction pushes it later
-  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Built 2026-11-28: the names re-read job (`read-names-again`) waits for the same quiet period and is pushed later by each correction (`page_text_cache.queue_reread_names`; the same file, `test_the_names_reread_waits_for_the_same_quiet_period_and_is_pushed_later_too`; 2 passed on the worker Mac, with `fichero-server/tests/unit/jobs/test_job_queue.py` 15 passed). Built note (#4830): an import no longer reads names by itself,; the test was updated to match.
+  (`fichero-server/tests/unit/jobs/test_reembed_waits_for_a_quiet_period_5360.py`). Removed (#4830): the names re-read job (`read-names-again`, `page_text_cache.queue_reread_names`) and its test are gone; only the re-embed waits for the quiet period.
 - `activity.derived.person-work-kept` — **[PARTIAL]** (#5361) a recompute withdraws
   only untouched machine rows; a row a person curated is kept and flagged with old and new excerpt.
   Built: the purge removes only draft rows nobody checked, linked or annotated (and keeps an entity
