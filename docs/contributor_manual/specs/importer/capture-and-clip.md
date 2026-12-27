@@ -244,7 +244,7 @@ when the capture is made and read by every surface:
   system's own components. *Built:* the queue, its persistence, its routing to the paired host and its views
   (`fichero/Tests/Unit/general/Models/MobileCaptureQueueTests.swift` and its siblings). The upload posts the
   capture's bytes to `POST /api/documents/import-batch` under its own file name, never the phone's path
-  (#3281; pinned by `MobileCaptureQueueTests.testUploaderSendsTheCapturesBytesNotItsPath`). *Not built:* the
+  (#3281; pinned by `CaptureUploadSendsBytesTests.uploadPostsBytesNotPath`). *Not built:* the
   upload as one capture (below); not seen on a device. `ios.offline.capture-only` in `ui/iphone-ipad.md`
   holds the offline promise.
 - `capture.mobile.fields-while-working` — **[PARTIAL]** (#2353) while capturing the person can give a title,
