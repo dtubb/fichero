@@ -37,6 +37,7 @@ from fichero_server.actions.undo import UndoneSet
 from fichero_server.actions.undo import undo_set as undo_steps_together
 from fichero_server.api.auth import action_context, library_access_denial_payload
 from fichero_server.db.app import get_app_db
+from fichero_server.db.lean_reads import newest_page
 from fichero_server.api.main import (
     LibraryAccessDeniedError,
     get_library_database,
@@ -287,7 +288,7 @@ async def list_audit_log(
     if ids is not None:
         audits = [a for i in dict.fromkeys(ids) if (a := db.get(ActionAudit, i)) is not None]
     else:
-        audits = db.all(ActionAudit)
+        audits = await asyncio.to_thread(newest_page, db, ActionAudit, "created_at", limit, ("before", "after"))
     rows = sorted(audits, key=lambda a: a.created_at, reverse=True)[:limit]
     items = [
         AuditLogEntry(

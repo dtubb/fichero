@@ -141,7 +141,7 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   **The Start plan too:** `GET /api/recipes/project/start` takes `summary` (an agent's default): each step's
   candidates are its picked and recommended ones (else its first), not the whole menu, which grows with the models a
   Mac has (a reviewer's machine answered 75 KB); the app, calling with no parameters, keeps the whole menu. *Test:*
-  `fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py::test_the_start_plan_for_an_agent_names_each_steps_pick_not_its_whole_menu`.
+  `fichero-server/tests/unit/recipes/test_step_rerun_on_folder.py::test_the_start_plan_for_an_agent_names_each_steps_pick_not_its_whole_menu`. Built: (#8261) a `summary` listing of documents or children does not read `page_content` or `workflow_runs` from the database, and the audit log reads its newest page by SQL without its payloads. Test: `fichero-server/tests/unit/api/test_paged_folder_reads_8261.py`.
 - `openapi.mcp.onboarding-journey` **[PARTIAL]** (2026-10-12) an agent onboards a project end to end through
   the generated MCP tools on their default surface: it opens the project, saves Set Up's answers and recipe,
   reads the start plan, starts, reads the run's status and summary, lists Find the Documents' proposals, accepts

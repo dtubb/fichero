@@ -18,10 +18,26 @@ While an expander runs, and inside `plain_reads()`, reads are plain: they return
 from __future__ import annotations
 
 import importlib
-from collections.abc import Iterator
+import re
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
+
+_COLUMN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+def check_column(name: str) -> str:
+    """`name` when it is a plain column name; a ValueError otherwise (it goes into SQL)."""
+    if not _COLUMN.fullmatch(name):
+        raise ValueError(f"Invalid column name: {name!r}")
+    return name
+
+
+def lean_select_list(exclude: Sequence[str]) -> str:
+    """`*`, or `* EXCLUDE (...)` naming columns not read (#8261); each excluded field takes its model default."""
+    return f"* EXCLUDE ({', '.join(map(check_column, exclude))})" if exclude else "*"
+
 
 #: Model name -> the module that expands its reads.
 EXPANDERS: dict[str, str] = {"Segment": "fichero_server.models.packed_words"}

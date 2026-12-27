@@ -85,7 +85,7 @@ from fichero_server.db.busy_evidence import watch_statement
 from fichero_server.db.kg_mentions import claim_mention_rows, delete_entity_mentions, write_entity_mentions
 from fichero_server.db.page_text_change import passages_dropped_on_text_change
 from fichero_server.db import volume_dropped
-from fichero_server.db.read_expanders import expand
+from fichero_server.db.read_expanders import expand, lean_select_list
 from fichero_server.errors import ErrorCategory, handle_error
 from fichero_server.security.path_security import resolve_under_allowed_roots
 from fichero_server.core.duckdb_session import CLOSE_GATE_WAIT_SECONDS, alter_table, fetch_one, gate_then_lock
@@ -3750,7 +3750,7 @@ class Database(DatabaseEmbeddingMixin):
         rows, _ = self._read_fetch_with_columns(sql, {k: v for k, v in filters.items() if v is not None})
         return int(rows[0][0])
 
-    def query_committed(self, model: Type[T], **filters) -> list[T]:
+    def query_committed(self, model: Type[T], *, exclude: Sequence[str] = (), **filters) -> list[T]:
         """``query``, but through the dedicated READ connection (#4523).
 
         Built for the LISTING hot paths (list_documents, get_children): the
@@ -3783,7 +3783,7 @@ class Database(DatabaseEmbeddingMixin):
                 query_filters[k] = v
                 where_clauses.append(f"{k} = ${k}")
 
-        sql = f"SELECT * FROM {sql_table}"
+        sql = f"SELECT {lean_select_list(exclude)} FROM {sql_table}"
         if where_clauses:
             sql += " WHERE " + " AND ".join(where_clauses)
         rows, columns = self._read_fetch_with_columns(sql, query_filters)
