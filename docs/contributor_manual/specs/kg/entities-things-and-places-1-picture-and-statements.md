@@ -562,7 +562,7 @@ document says it (provider, model, the reviewer).
   document as its only asserter. These are the fields that exist; none is added. `epistemic_status` is never
   used to mean "someone else said this". *Use:* what the witnesses said the confraternity owned is searched and
   read as what the witnesses said. *RDF:* the row "A voice inside the document". *Built:* (audit 2026-12-20, #8183) the fields; the paragraph reads a reporter step (`fichero-server/tests/unit/knowledge/test_paragraph_attributes_by_default.py::test_a_statement_the_source_reports_is_attributed_whoever_the_agent_is`); `_detect_speaker` fills the speaker from an English pattern (`fichero-server/tests/unit/models/test_save_claim_attribution.py`, `TestDetectSpeaker`). *Not built:* the step it writes has the role asserter, not reporter, and no span; no step per voice for hearsay; detection for any language. *Test:*
-  test_reported_speech_fills_attribution.py.
+  test_reported_speech_fills_attribution.py. Built note (#6761): `test_save_claim_attribution.py` passes the closed confidence vocabulary (`measured`, `rule`, `prior`) where it passed `llm` and `heuristic`; `TestDetectSpeaker` is unchanged.
 - `etp.statement.modality-is-its-own-value` — **[GAP]** (#7819; **changed 2026-12-22 (#8479) by `graph.statement.modality-nests`: reported, hearsay and conditional nest, one value is not the only value**) a statement carries one of: **stated** (the
   source says it happened or is so), **reported** (a named or unnamed voice says it), **hearsay** (a voice says
   another said it), **conditional** ("if", "on condition that"), **intended** (a wish, an order, a bequest not
