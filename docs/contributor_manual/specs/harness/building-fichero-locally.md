@@ -718,14 +718,14 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `queue.tick_lane` reads `procs.free_gb` and returns; on 2026-11-21 it wrote 934 `disk-hold` rows, and the same command
   run by hand freed 10 to 14 GB twice. Test (owed): `test_loop.py`, a fake thin that frees space lets the lane start
   with one `disk-thinned` row; one that frees nothing holds; a second low reading within the hour does not thin again.
-  Tests: `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
-  `::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`, `::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
   Serves: reliable, with little supervision.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
   Built: `queue.tick_lane` calls `Procs.thin` (`queue.thin_snapshots`, `tmutil thinlocalsnapshots / <bytes> 4`) when the floor would hold a new lane and this low-disk episode has not thinned (`THIN_EPISODE`, cleared when a lane passes the floor) and none ran in the last hour (`THINNED_AT`), writes one `disk-thinned` `queue` row (free before and after, and the failure text when it failed), and measures again. Tests
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
+  Tests: `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
+  `::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`, `::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
 - `local.run.waiting-is-one-ask-alert` [OK] (#6855, #8259) — a worker whose last line is `WAITING: <question>` is one ask alert
   for the manager. A kind may follow the word, `WAITING: <dependency|tool|brief|owner>: <question>`: `dependency` is work that has
   not landed and is set aside like `BLOCKED:` with no alert; `tool` is a tool or environment failure, blocked with no alert and
@@ -1039,10 +1039,10 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   root only for a `landed` row of step `jail-root`; on 2026-11-21 one hand refresh, clean on both sides, raised seven
   alerts, one for each live step. Test (owed): `test_loop.py`, a jail root fast-forwarded to origin's tip raises
   nothing; a `tree-moved` row excuses its tree; a dirty or off-origin jail root is one alert for three steps.
-  Tests: `fichero-builder/tests/test_loop.py::test_a_jail_root_fast_forwarded_to_origins_tip_and_clean_raises_nothing`,
-  `::test_a_tree_moved_row_excuses_its_tree_at_the_state_it_recorded`, `::test_a_dirty_or_off_origin_jail_root_still_alerts`.
   Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
+  Tests: `fichero-builder/tests/test_loop.py::test_a_jail_root_fast_forwarded_to_origins_tip_and_clean_raises_nothing`,
+  `::test_a_tree_moved_row_excuses_its_tree_at_the_state_it_recorded`, `::test_a_dirty_or_off_origin_jail_root_still_alerts`.
 - `local.autofix.loop-applies-the-printed-fix` [OK] (#6589) — where a check prints the exact fix, the loop applies it
   to a managed lane, commits and checks again; no worker is asked. The classes are opted in by name in
   `[check].autofix` (an unknown name refuses the rules file). The fix runs in the lane's worktree as the worker, the
