@@ -43,7 +43,7 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
   centred ones looked fine. `auto_deskew` was ALSO missing until 2026-09-17 — same class of bug, one
   op over: it rotates by a detected angle through the same dispatch branch as `rotate`/`straighten`,
   `media/image_ops.py:253-254`, produced by `workflows/tools/deskew_images.py`.) Pinned by
-  `RenditionEditStatesTests.frameHonesty` + `.frameChangingOpsCoversEngineReframingSet`.
+  `RenditionEditStatesTests.frameHonesty` + `.frameChangingOpsCoversEngineReframingSet`. Built: (#4714) the list is now inverted to `DocumentRendition.frameKeepingOps` (every op NOT in it re-frames), and `square` skips too; the coverage test is `.frameKeepingOpsExcludesEveryReframingOp`.
 - `frame.same-frame-ops-draw` **[OK]** — enhance-family ops (`enhance`, `grayscale`, `denoise`,
   `remove_background`, `adaptive_binarize`, `sharpen`) keep the frame, so overlays keep drawing.
   Pinned: `RenditionEditStatesTests.frameHonesty`.
@@ -58,22 +58,22 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
   that one field, deleting `frameChangingOps`.
 - `frame.fail-closed` **[GAP]** (#4714) — an op the client does not recognize should count as
   `hasOwnFrame: true` (skip = blank) rather than `false` (draw), so a future engine op can never
-  silently misplace overlays. Today the default is draw (false).
+  silently misplace overlays. Today the default is draw (false). Built: (#4714) the client lists the ops known to keep the frame (`DocumentRendition.frameKeepingOps`) and every other op counts as re-framing (tests `fichero/Tests/Unit/general/Services/RenditionEditStatesTests.swift::unknownOpFailsClosed`).
 - `frame.pdf-marks-gated` **[GAP]** (#4715) — saved annotation MARKS on the PDF surface
   (`PDFPageWithToolbar.swift`) are not frame-gated (a numbered follow-up in the 2026-09-03
   review's own findings list, not a GitHub issue number). PDF OCR boxes themselves are
-  handled (rotation + cropBox offset).
+  handled (rotation + cropBox offset). Built: (#4715) `PDFPageWithToolbar.marksForDisplayedPage` runs the same `overlayFrameMatches` gate, so a mark measured on a rendition frame is skipped (tests `fichero/Tests/Unit/general/Views/Preview/AnnotationFrameIdentityTests.swift::testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition`).
 
 ## Test matrix
 
 | Behavior | Test | State |
 |---|---|---|
-| reframing-ops-gated | `RenditionEditStatesTests.frameHonesty`, `.frameChangingOpsCoversEngineReframingSet` | ✅ |
+| reframing-ops-gated | `RenditionEditStatesTests.frameHonesty`, `.frameKeepingOpsExcludesEveryReframingOp` | ✅ |
 | same-frame-ops-draw | `RenditionEditStatesTests.frameHonesty` | ✅ |
 | transform is single & correct | `BoundingBoxGeometryTests`, `PreviewImageGeometryTests`, `PreviewPointerRoundTripTests`, `AnnotationFrameIdentityTests` | ✅ (pre-existing) |
 | engine-authoritative | — | ❌ needs engine `frame_status` stamping |
-| fail-closed | — | ❌ |
-| pdf-marks-gated | — | ❌ |
+| fail-closed | `RenditionEditStatesTests.unknownOpFailsClosed` | ✅ |
+| pdf-marks-gated | `AnnotationFrameIdentityTests.testPDFSurfaceSkipsAMarkMeasuredOnAReframedRendition` | ✅ |
 
 ## Open questions
 
@@ -86,7 +86,7 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
 
 - The 2026-09-03 unification review (a working note, since deleted; its one finding no spec held, the check cycle
   deleting and recreating its mark, is in `docs/contributor_manual/design/carried-from-working-notes.md`)
-- Fix: `fichero/fichero/Services/RenditionService+EditStates.swift` (`frameChangingOps`)
+- Fix: `fichero/fichero/Services/RenditionService+EditStates.swift` (`frameKeepingOps`)
 - Gate: `fichero/fichero/Views/Preview/ImageViewer/ZoomableImagePreviewMac+Renditions.swift`
   (`overlayFrameMatches`)
 - Transform: `fichero/fichero/Models/BoundingBoxGeometry.swift`, `Models/PreviewImageGeometry.swift`

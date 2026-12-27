@@ -62,7 +62,7 @@ struct RenditionEditStatesTests {
         #expect(edited(["enhance", "rotate"]).hasOwnFrame)
         #expect(edited(["straighten"]).hasOwnFrame)
         // Flips and auto-crop ALSO move pixels (CD 2026-09-16: "highlights/boxes/readings end up
-        // in the wrong spot"). They were MISSING from `frameChangingOps`, so an edited page built
+        // in the wrong spot"). They were MISSING from the old re-framing list, so an edited page built
         // only from them computed hasOwnFrame:false → the overlay frame-gate opened → all three
         // overlays drew over mirrored/cropped pixels. A flip mirrors x→1−x−w, so edge words are
         // maximally wrong while centred ones look fine. These pin the engine's full reframing set.
@@ -72,33 +72,32 @@ struct RenditionEditStatesTests {
         #expect(edited(["enhance", "flip_horizontal"]).hasOwnFrame)
     }
 
-    @Test("frameChangingOps mirrors the engine's pixel-moving ops (a missing one misplaces overlays)")
-    func frameChangingOpsCoversEngineReframingSet() {
-        // The client list MUST include every engine op that re-frames the image. Each entry below
-        // names where the engine defines/dispatches it, so a coverage test can't itself go stale by
-        // hand-typing an expectation that silently drops an op (that is exactly how auto_deskew went
-        // missing: this list didn't know about media/image_ops.py:253's rotate-dispatch branch).
-        // If the engine adds a reframing op, add it BOTH here and to `frameChangingOps`, or overlays
-        // silently misplace on pages edited with it — the exact 2026-09-16 regression.
+    @Test("an op the client does not recognise counts as re-framing (fail closed: skip, never misplace)")
+    func unknownOpFailsClosed() {
+        func edited(_ ops: [String]) -> DocumentRendition {
+            DocumentRendition.editStates(
+                documentId: "doc-1", operationKinds: ops, existingCount: 1
+            )[0]
+        }
+        #expect(edited(["future_engine_op"]).hasOwnFrame)
+        #expect(edited(["enhance", "future_engine_op"]).hasOwnFrame)
+        // `square` warps the page to a rectangle: it re-frames and was never in the old allow-list.
+        #expect(edited(["square"]).hasOwnFrame)
+    }
+
+    @Test("frameKeepingOps lists only ops that leave the frame alone; every pixel-mover is outside it")
+    func frameKeepingOpsExcludesEveryReframingOp() {
+        // Engine pixel-movers (media/image_ops.py dispatch): none may ever be in the keeping set.
         let reframing = [
-            "crop", "auto_crop_border", // media/image_ops.py:274,285
-            "rotate", "straighten", // media/image_ops.py:253 dispatch branch
-            "flip_horizontal", "flip_vertical", // media/image_ops.py:288-290
-            "auto_deskew" // media/image_ops.py:253 dispatch branch; produced by workflows/tools/deskew_images.py
+            "crop", "auto_crop_border", "rotate", "straighten", "auto_deskew",
+            "flip_horizontal", "flip_vertical", "square"
         ]
         for op in reframing {
-            #expect(DocumentRendition.frameChangingOps.contains(op), "\(op) re-frames but isn't gated")
+            #expect(!DocumentRendition.frameKeepingOps.contains(op), "\(op) re-frames but is listed as frame-keeping")
         }
-        #expect(
-            DocumentRendition.frameChangingOps == Set(reframing),
-            "frameChangingOps has an op not in this fixture (or vice versa) — update both together"
-        )
-        // Same-frame ops (media/image_ops.py dispatch: sharpen:296, enhance:300, grayscale:323,
-        // denoise:309, remove_background:319, adaptive_binarize:311). "threshold" and
-        // "background_clean" are PARAMS of remove_background/fuzzy_clean, not op kinds — there is no
-        // such op name to assert against.
+        // Same-frame ops (media/image_ops.py dispatch).
         for safe in ["enhance", "grayscale", "denoise", "remove_background", "adaptive_binarize", "sharpen"] {
-            #expect(!DocumentRendition.frameChangingOps.contains(safe), "\(safe) keeps the frame — don't gate it")
+            #expect(DocumentRendition.frameKeepingOps.contains(safe), "\(safe) keeps the frame — don't gate it")
         }
     }
 
