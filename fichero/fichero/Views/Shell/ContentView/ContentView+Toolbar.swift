@@ -388,6 +388,15 @@ extension ContentView {
                         ),
                         importError: $importError
                     )
+                    // The title's item menu, from the shared verbs (#8404): right-click the title, get the crumb's menu.
+                    .contextMenu {
+                        if let document = inspectorDocument {
+                            ItemVerbsMenuContent(target: .forCrumb(
+                                document, libraryId: windowState.libraryId,
+                                library: LibraryManager.shared.getLibrary(id: windowState.libraryId)
+                            ))
+                        }
+                    }
                 }
             }
             #if os(iOS)
