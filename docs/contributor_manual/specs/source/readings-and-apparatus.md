@@ -427,7 +427,7 @@ Readings
 
 Where the readers disagree (#5665; the engine half is worker C's, the app half built against the pinned shape)
 - `source.disagree.route` — **[OK]** (#5665; built 2026-10-11, engine: `compare_readings.page_disagreement`; tested in
-  `fichero-server/tests/unit/api/test_where_the_readers_disagree_5665.py`; **Built note (#8434):** a line with fewer than two stored readings is listed in `not_compared` with its reason, and the route still calls no model; the test is `test_two_stored_readings_that_differ_on_one_line_are_the_only_disagreement_and_no_model_is_called`) `GET /api/documents/{page_id}/disagreement` answers, read-only:
+  `fichero-server/tests/unit/api/test_where_the_readers_disagree_5665.py`) `GET /api/documents/{page_id}/disagreement` answers, read-only:
   `{page_id, readers: [{id, label}], page_agreement, normalised_as, image_width, image_height,
   lines: [{segment_id, reference_reader, text, agreement,
   words: [{text, char_start, char_end, bbox, agreement, variants: [{text, readers}]}]}]}`.
@@ -447,7 +447,7 @@ Where the readers disagree (#5665; the engine half is worker C's, the app half b
   carries `image_width` and `image_height`, the pixel size of the image the boxes are in (null when unknown). The
   readings compared are a line's machine transcriptions as written (a person's reading is a correction, not a
   reader); a reader is a model and the run it read under; a line read by fewer than two is left out. A word has a
-  box when the reference reader read the line's word segments one for one.
+  box when the reference reader read the line's word segments one for one. Built note (#8434): a line with fewer than two stored readings is listed in `not_compared` with its reason, and the route still calls no model; the test is `test_two_stored_readings_that_differ_on_one_line_are_the_only_disagreement_and_no_model_is_called`.
 - `source.disagree.normalised-first` — **[OK]** (#5665; the policy `catmus-as-written` in `transcription_accuracy`,
   also offered by the comparison route; tested as above) every reading is brought to one convention before it
   is compared, the line as written in the CATMuS sense (abbreviations unexpanded, slips kept, u/v and i/j
