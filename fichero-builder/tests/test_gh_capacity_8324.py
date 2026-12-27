@@ -40,6 +40,7 @@ def test_a_failure_before_the_guards_step_or_a_timeout_is_a_runner_fault_and_a_f
     assert "timed_out" in ci.runner_fault([_job("timed_out")])
     assert ci.runner_fault([_job("failure", ("Install the engine", "success"), ("Guards", "failure"))]) == ""
     assert ci.runner_fault([_job("failure")]) == "", "no steps known: not guessed to be the runner's"
+    assert ci.runner_fault([_job("timed_out"), _job("failure", ("Install", "success"), ("Run pytest", "failure"))]) == "", "a real red beside a timed-out leg stays red"
     assert ci.runner_fault([_job("success")]) == ""
 
 
