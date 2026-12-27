@@ -1152,6 +1152,15 @@ figures (`ui/models-and-compute-window.md`, section I).
   Acceptance: a Kraken read placed on a CPU flavour is accepted; a vision-model read placed on a CPU place with no
   measurement is refused with both named, and accepted once a measurement for that place exists. *Tests (to write):*
   `test_remote_step_declares_devices` in the engine's remote-read unit tests.
+- `recipes-run.remote.reads-the-pages-own-lines` — **[OK]** (#8290) remote reading reads the lines the page already has, never
+  finding its own where the page has them: the package carries each page's line segments (id, polygon, baseline) from the
+  chosen pass (`lines_pass`, default the page's current segments), the runner reads those lines and writes each text under the
+  line's own id, and a page with no lines is segmented where the job runs. `refind_lines` forces finding again. Acceptance: a
+  page with 5 given lines is read on those 5 ids with no segmentation call; a page with none is still segmented; with
+  `refind_lines` the package carries no lines. *Built:* `remote_read/package.py` (`given_lines_of`, `build_read_package`),
+  `remote_read/runner.py` (`given_lines`, `page_xml`), `remote_read/job.py`, `ReadAtScaleRequest`. Not built: landing the text
+  onto the existing segments (it still lands as a new pass through `format.import`, the ids in its PAGE XML being the page's).
+  *Tests:* `test_read_given_lines_8290.py`.
 - `recipes-run.remote.runner-uses-the-device-it-finds` — **[GAP]** (#8292, #8290) the remote runner uses CUDA when the
   machine has it and the CPU when it does not, with no flag needed, and writes the device it used in the job's row
   ("on CPU, 8 cores" or "on GPU, T4"). A run on CPU is never a failure for being on CPU. Acceptance: a fake runner
