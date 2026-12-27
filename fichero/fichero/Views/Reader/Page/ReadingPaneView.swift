@@ -494,6 +494,8 @@ struct ReadingPaneView: View {
             crumbDragPayload: { crumb in
                 paneCrumbDragPayload(crumb, store: documentStore, libraryId: windowState.libraryId)
             },
+            // Right-click a crumb = its item's menu, or a segment's verbs (#8404).
+            crumbMenu: { readerCrumbMenu($0) },
             // The proxy icon drags the TEXT (Daniel, 2026-09-01). Ancestors
             // still drag as library items; only the leaf — the pane's proxy
             // icon — promises what the reader is actually showing.

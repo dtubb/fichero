@@ -53,4 +53,22 @@ extension ReadingPaneView {
         }
         return crumbs
     }
+
+    /// The menu a crumb opens on right-click (#8404): a document's item menu, or a selected segment's verbs
+    /// (`SegmentVerbMenu`, the menu the Order list's rows open). nil for a crumb naming neither, or a segment the
+    /// document does not have.
+    func readerCrumbMenu(_ crumb: PaneCrumb) -> AnyView? {
+        let segmentPrefix = "segment:"
+        if crumb.id.hasPrefix(segmentPrefix) {
+            guard let document = effectiveDocument, let segmentService else { return nil }
+            let segmentId = String(crumb.id.dropFirst(segmentPrefix.count))
+            let known = SegmentStore.shared(for: segmentService).workingSegments(documentId: document.id)
+                .contains { $0.id == segmentId }
+            return known ? AnyView(SegmentVerbMenu(ids: [segmentId], documentId: document.id)) : nil
+        }
+        return paneCrumbItemMenu(
+            crumb, store: documentStore, libraryId: windowState.libraryId,
+            library: LibraryManager.shared.getLibrary(id: windowState.libraryId)
+        )
+    }
 }
