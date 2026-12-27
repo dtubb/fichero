@@ -32,17 +32,8 @@ from fichero_server.api.routes.document.format_import import ErrorDetail as _Err
 from fichero_server.db import Database
 from fichero_server.db.embeddings import search_embedder
 
-from fichero_server.recipes import candidate_evidence, places, start_repeat
-from fichero_server.recipes.cloud_cap import (
-    cap_refusals,
-    catalogue_runs,
-    estimate_on,
-    fixes_for,
-    folders_covering,
-    first_pages_of,
-    first_pages_that_fit,
-    only_if_set,
-)
+from fichero_server.recipes import candidate_evidence, places
+from fichero_server.recipes.cloud_cap import cap_refusals, catalogue_runs, estimate_on, fixes_for, folders_covering, first_pages_of, first_pages_that_fit, only_if_set
 from fichero_server.recipes.assemble import PURPOSE_PARENT, PURPOSE_STEPS, PURPOSES, READING_JOBS, Answers, assemble
 from fichero_server.recipes.names import with_aliases
 from fichero_server.recipes.run_view import RecipeRunStep, RecipeRunSummary, SkippedStep
@@ -2794,6 +2785,7 @@ async def start_project(
             finally:
                 _PLAN_READS.reset(token)
 
+        from fichero_server.recipes import start_repeat  # lazy: off the app import (#8119)
         await asyncio.to_thread(start_repeat.start_once, _library(db), http.headers, request, accept_then_start)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

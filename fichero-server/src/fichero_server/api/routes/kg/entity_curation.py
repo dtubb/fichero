@@ -23,22 +23,18 @@ from fichero_server.api.main import whole_library_reader_only, get_library_datab
 from fichero_server.db import Database
 from fichero_server.db.manager import db_manager
 from fichero_server.db.embeddings import KG_ENTITY_EMBEDDINGS_TABLE
-from fichero_server.models.knowledge import (
-    EntityMergeAudit,
-    EntityMergeOperationType,
-    EntityCurationState,
-    EntityType,
-    AuthoritySnapshot,
-    LibrarySetting,
-    KnowledgeEntity,
-    KnowledgeClaim,
-)
+from fichero_server.models.knowledge import EntityMergeAudit, EntityMergeOperationType, EntityCurationState, EntityType, AuthoritySnapshot, LibrarySetting, KnowledgeEntity, KnowledgeClaim
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
-from fichero_server.workflows.tools._entity_run_index import save_indexed
 
 if TYPE_CHECKING:
     from fichero_server.knowledge.dedupe import EntityMergeGroup
+
+
+def save_indexed(db: Database, *rows: Any) -> None:
+    from fichero_server.workflows.tools._entity_run_index import save_indexed as save  # lazy: the tools package stays off the app import (#8119)
+    save(db, *rows)
+
 
 router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg/entity-curation")
 kg_entities_router = APIRouter(dependencies=[Depends(whole_library_reader_only)], prefix="/kg/entities", tags=["knowledge-graph"])
