@@ -130,12 +130,12 @@ struct EntityReadableEntryView: View {
 }
 
 #Preview("Readable entry") {
-    let entry = Components.Schemas.EntityReadableResponse(
+    let entry = ReadableEntry(
         entityId: "e1",
         paragraph: "Ana Reyes wrote the letter. Ana Reyes lived in Seville.",
         sentences: [
-            .init(text: "Ana Reyes wrote the letter.", start: 0, end: 27, claimIds: ["c1"], role: "main", revoiced: false),
-            .init(text: "Ana Reyes lived in Seville.", start: 28, end: 55, claimIds: ["c2"], role: "main", revoiced: false)
+            .init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"]),
+            .init(text: "Ana Reyes lived in Seville.", claimIds: ["c2"], start: 28)
         ]
     )
     ScrollView {

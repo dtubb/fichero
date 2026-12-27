@@ -68,10 +68,10 @@ struct EntityReadableSummaryView: View {
 }
 
 #Preview("Summary line") {
-    let entry = Components.Schemas.EntityReadableResponse(
+    let entry = ReadableEntry(
         entityId: "e1",
         paragraph: "Ana Reyes wrote the letter.",
-        sentences: [.init(text: "Ana Reyes wrote the letter.", start: 0, end: 27, claimIds: ["c1"], role: "main", revoiced: false)]
+        sentences: [.init(text: "Ana Reyes wrote the letter.", claimIds: ["c1"])]
     )
     VStack(alignment: .leading, spacing: 8) {
         Text("Biography").font(.headline)
