@@ -63,3 +63,33 @@ def test_the_ladders_ready_rung_passes_the_skip_since_its_own_rungs_follow(monke
     check_tool.ready(tmp_path, check_tool.Config(ready=("scripts/lane_ready_check.sh", "--no-guards", "HEAD")))
     assert seen == {"name": "ready", "extra": {"FICHERO_LADDER_RUNGS": "1"}}
     assert {"diff-bound", "spec-touched"} <= set(check_tool.RUNGS), "the ladder runs both rungs itself"
+
+
+def _flip(tmp_path, trailer: str, env=None):
+    """A base with an open spec bullet, then one commit that flips it to [OK], with `trailer` in its message."""
+    repo = tmp_path / "r"
+    (repo / "docs/contributor_manual/specs").mkdir(parents=True)
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "noreply@anthropic.com")
+    _git(repo, "config", "user.name", "Claude")
+    (repo / "harness.toml").write_text("[check]\nmax_commits = 100\n")
+    (repo / SPEC).write_text("# A\n\n- `a.thing` [GAP] (#8649) — a thing.\n")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "base")
+    _git(repo, "update-ref", "refs/remotes/origin/integration", "HEAD")
+    (repo / SPEC).write_text("# A\n\n- `a.thing` [OK] (#8649) — a thing.\n")
+    _git(repo, "add", "-A")
+    (repo / ".git" / "msg").write_text(f"fix: x (#8649)\n\n{trailer}{GOOD}\n")
+    _git(repo, "commit", "-q", "-F", ".git/msg")
+    r = subprocess.run(["/bin/bash", str(SCRIPT), "--no-guards", "HEAD"], cwd=repo, capture_output=True, text=True,
+                       env={**os.environ, "FICHERO_PYTHON_BIN": sys.executable, **(env or {})})
+    return r.returncode, r.stdout
+
+
+def test_a_commit_flipping_a_spec_bullet_to_ok_without_a_behaviour_trailer_is_not_ready_with_the_landings_message(tmp_path):
+    """#8649: the landing's spec-clean rule runs at the check, in its words, also under the ladder (which runs the other two rungs itself)."""
+    for env in (None, {"FICHERO_LADDER_RUNGS": "1"}):
+        rc, out = _flip(tmp_path / ("a" if env is None else "b"), "", env)
+        assert rc == 1 and "FAIL: spec-clean: a commit flips a spec bullet to [OK]/[BUILT] without a `Behaviour: <id>` trailer:" in out and "a.thing" in out, out
+    rc, out = _flip(tmp_path / "c", "Behaviour: a.thing\n")
+    assert rc == 0 and "spec-clean" not in out, out

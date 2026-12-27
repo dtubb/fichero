@@ -1,18 +1,22 @@
 """The one decision every issue closer calls (#8414, spec `local.close.one-decision`): hold, comment what remains, label
-`needs-your-test`, or close; `close_argv` is the one `gh issue close` command line, and it takes only a close decision.
+`manager-check`, or close; `close_argv` is the one `gh issue close` command line, and it takes only a close decision.
 
 The caller reads the facts (labels, what is on integration) and acts on the answer; `owning` reads the spec's status."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-HOLD_LABEL = "needs-your-test"  # master plan answer 14: only the owner's tick closes it
+MANAGER_CHECK = "manager-check"  # #8649 (ruling 2026-12-27): the one label a landed visible change gets; the manager tests and closes it
+OWNER_TEST = "owner-test"  # only owner-only tests: a second Mac, signing, a visual judgement the owner asked for
+OLD_LABEL = "needs-your-test"  # retired: never written, still read (old issues carry it)
+HOLD_LABEL = MANAGER_CHECK  # the label writers add
+HOLD_LABELS = (MANAGER_CHECK, OWNER_TEST, OLD_LABEL)  # the labels readers hold on
 DONE_TAGS = ("[OK]", "[BUILT]")
 
 
 @dataclass(frozen=True)
 class Decision:
-    action: str  # "hold" (do nothing), "comment", "label-test" (add needs-your-test, no comment, stays open), "close"
+    action: str  # "hold" (do nothing), "comment", "label-test" (add manager-check, no comment, stays open), "close"
     comment: str = ""
 
 
@@ -35,11 +39,11 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     the owning bullets' tags decide (`behaviours`, [(id, tag)]): every one [OK]/[BUILT], else it stays open (manager ruling
     2026-12-23). "owner" is the owner's tick (the one close of a needs-your-test issue); any other `why`
     (not planned, duplicate, measured, the release of a `landed` issue) holds while an owning bullet is not done, else closes. `closing` False: the caller only
-    reports progress. Visible work is never commented and never closed: complete, it gets the needs-your-test label. That the fix is on
+    reports progress. Visible work is never commented and never closed: complete, it gets the manager-check label. That the fix is on
     integration, the checks green and no step still owes it is the caller's gate: every closer acts on work already landed behind the green
     gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review)."""
     labels = set(labels)
-    if HOLD_LABEL in labels and why != "owner":
+    if labels & set(HOLD_LABELS) and why != "owner":
         return Decision("hold")
     if why not in ("done", "owner"):
         if any(t not in DONE_TAGS for _, t in behaviours):  # plan.close.not-done-needs-no-open-bullet (#8622)

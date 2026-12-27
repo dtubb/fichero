@@ -275,7 +275,7 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert go() == 0
     calls = world.gh_log.read_text().splitlines()
     first = world.sha[:7]
-    assert calls.index("label create landed") < calls.index("issue edit 9 --add-label needs-your-test"), "the labels are created before any issue edit adds them (#7410)"
+    assert calls.index("label create landed") < calls.index("issue edit 9 --add-label manager-check"), "the labels are created before any issue edit adds them (#7410)"
     assert calls[0].startswith(f"issue close 7 --comment landed on integration at {second[:7]}: {first} feat: g (no test file) | Closed: commit {second[:9]}"), "#8090: an internal issue closes on landing, with the evidence (#8414)"
     assert not [c for c in calls if c.startswith("issue edit 7")]
     assert not [c for c in calls if c.startswith("issue close 6116")], "no queue lane: a Part-of issue is never closed on a guess"
@@ -283,7 +283,7 @@ def test_the_cited_issues_are_closed_or_commented_through_gh(world):
     assert len(both) == 1, "one comment per issue per landing, every citing commit in it"
     assert f"{first} feat: g (no test file)" in both[0] and f"{second[:7]} docs: j (tests/test_j.py)" in both[0]
     assert any(c.startswith("issue comment 9 --body already built; the test that proves it: tests/test_j.py::test_j") for c in calls)
-    assert "issue edit 9 --add-label needs-your-test" in calls
+    assert "issue edit 9 --add-label manager-check" in calls
     assert rows()[-1]["issues"] == [7, 9, 6116]
 
 
@@ -784,8 +784,8 @@ def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_t
     assert landed.visible_issues(str(gh), [7, 8], ["a.py"]) == {7}
     done = landed.update_issues(str(gh), cited, "integration", "abcdef1234", {7, 8}, {7}, "t-1")
     calls = log.read_text().splitlines()
-    assert "issue edit 7 --add-label needs-your-test" in calls and not [x for x in calls if x.startswith(("issue close 7", "issue comment 7"))], \
-        "#8414 (manager ruling 2026-12-23): visible work gets needs-your-test, no comment and no close"
+    assert "issue edit 7 --add-label manager-check" in calls and not [x for x in calls if x.startswith(("issue close 7", "issue comment 7"))], \
+        "#8414 (manager ruling 2026-12-23): visible work gets manager-check, no comment and no close"
     assert any(x.startswith("issue close 8 --comment landed on integration at abcdef1 (train t-1): abcdef1") for x in calls), done
     assert landed.visible_issues(str(gh), [8], ["App/View.swift"]) == {8}, "a Swift change is something the person sees"
 

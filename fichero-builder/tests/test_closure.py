@@ -82,3 +82,14 @@ def test_there_is_one_gh_issue_close_call_site():
     found = {str(p.relative_to(root)) for p in files if p.name != "closure.py" and lit.search(p.read_text())}
     assert found - set(KNOWN_CLOSE_SITES) == set(), "close through closure.close_argv"
     assert set(KNOWN_CLOSE_SITES) - found == set(), "a known site that no longer closes leaves the list"
+
+
+def test_a_manager_check_issue_is_held_and_needs_your_test_is_retired():
+    """#8649: manager-check and owner-test hold exactly as needs-your-test did; only the owner's tick closes; writers add manager-check."""
+    assert closure.HOLD_LABEL == "manager-check" and closure.HOLD_LABEL != closure.OLD_LABEL, "the writers' label is manager-check"
+    assert set(closure.HOLD_LABELS) == {"manager-check", "owner-test", "needs-your-test"}, "readers still hold on the old label"
+    for lab in closure.HOLD_LABELS:
+        assert closure.decide(labels=[lab], sha="abc").action == "hold"
+        assert closure.decide(labels=[lab], visible=True, behaviours=[("a.b", "[OK]")]).action == "hold"
+        assert closure.decide(labels=[lab], why="not planned").action == "hold"
+        assert closure.decide(labels=[lab], why="owner").action == "close"

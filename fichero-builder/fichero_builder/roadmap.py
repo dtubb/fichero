@@ -80,7 +80,7 @@ def breaks(d: dict, in_order: list[str], parked: list[str], on_github: set[str] 
             seen.setdefault(m, []).append(pid)
             if m not in in_order and m not in parked:
                 other.append(f"phase {pid}: milestone {m!r} is not in milestones.txt")
-            if on_github is not None and m not in on_github:
+            if on_github is not None and target_milestones.find(m, on_github) is None:  # "13 x" is "x" (#8649)
                 not_gh.append((pid, m))
         rank = [in_order.index(m) for m in p.get("milestones") or () if m in in_order]
         other += [f"phase {pid} lists {in_order[b]!r} after {in_order[a]!r}: milestones.txt puts it before" for a, b in zip(rank, rank[1:]) if b < a]
@@ -96,7 +96,7 @@ def check(d: dict, in_order: list[str], parked: list[str], on_github: set[str] |
     br = breaks(d, in_order, parked, on_github)
     bad = br["other"] + [f"phase {pid}: milestone {m!r} is not on GitHub" for pid, m in br["not-on-github"]]
     bad += [f"milestone {m!r} (milestones.txt) is in no phase" for m in br["no-phase"]]
-    notes = [f"phase {pid} plans {m!r}, not yet a milestone in milestones.txt" + ("" if on_github is None or m in on_github else " or on GitHub")
+    notes = [f"phase {pid} plans {m!r}, not yet a milestone in milestones.txt" + ("" if on_github is None or target_milestones.find(m, on_github) is not None else " or on GitHub")
              for pid, m in br["planned"]]
     if on_github is None:
         notes.append("GitHub did not answer: the milestones were not checked against it")

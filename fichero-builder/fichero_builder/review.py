@@ -212,8 +212,10 @@ def add_order_line(text: str, milestone: str, after: str = "") -> str:
     lines = text.rstrip("\n").split("\n")
     idx = [i for i, ln in enumerate(lines) if ln.strip() and not ln.lstrip().startswith("#")]
     names = [lines[i].strip() for i in idx]
-    if milestone in names:
+    from fichero_builder import target_milestones as tm
+    if tm.find(milestone, names) is not None:  # "13 x" is already "x" (#8649)
         return text
+    after = (tm.find(after, names) or after) if after else after
     if after and after not in names:
         raise ValueError(f"milestones.txt has no `{after}` line to put `{milestone}` after")
     at = (idx[names.index(after)] if after else idx[-1] if idx else len(lines) - 1) + 1

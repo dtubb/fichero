@@ -86,3 +86,15 @@ def test_offline_falls_back_to_the_milestones_file_alone(tmp_path: Path) -> None
 
 def test_self_test_passes() -> None:
     assert subprocess.run([sys.executable, str(MODULE_PATH), "--self-test"], capture_output=True, text=True).returncode == 0
+
+
+def test_numbered_milestone_titles_match_the_plain_names_in_the_list(tmp_path: Path) -> None:
+    """#8649: GitHub's `02 Developer Experience` is the milestone milestones.txt names `Developer Experience`."""
+    choose_next = _load_module()
+    tiers = choose_next.plan_tiers(_milestones_root(tmp_path, ["Dev & Build Harness", "Developer Experience"]))
+    issues = [choose_next.Issue(2888, "CLI keystone", ("backend",), (), "02 Developer Experience")]
+
+    selection = choose_next.select_batch(tiers, issues)
+
+    assert [i["number"] for i in selection["issues"]] == [2888]
+    assert choose_next.target_milestones.same("02 Developer Experience", "Developer Experience")

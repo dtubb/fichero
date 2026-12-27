@@ -60,9 +60,10 @@ def write_order(order: list[str]) -> None:
 
 def check_order(order: list[str], milestones: list[str]) -> None:
     """ValueError naming a title twice in `order` or a title that is not a milestone, with the milestone to make."""
-    if len(set(order)) != len(order):
+    from fichero_builder import target_milestones as tm  # names compare without the build-order number (#8649)
+    if len({tm.milestone_name(m) for m in order}) != len(order):
         raise ValueError("a milestone is listed twice in the order")
-    if unknown := [m for m in order if m not in milestones]:
+    if unknown := [m for m in order if tm.find(m, milestones) is None]:
         raise ValueError("no GitHub milestone named " + ", ".join(repr(m) for m in unknown) + ": make the milestone, then order it")
 
 

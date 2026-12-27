@@ -1274,3 +1274,10 @@ class TestAsyncTestsResolveByName:
 
     def test_an_async_helper_method_is_not_a_test(self, tmp_path):
         assert self._problem(tmp_path, "TestGeoref", "helper") is not None
+
+
+def test_a_numbered_issue_milestone_is_the_plain_milestone_the_spec_declares():
+    """#8649: an issue on `13 source-model` is on the milestone a spec declares as `source-model`."""
+    assert _mod._issue_milestone_title({"milestone": {"title": "13 source-model"}}) == "source-model"
+    assert _mod._issue_milestone_title({"milestone": {"title": "source-model"}}) == "source-model"
+    assert _mod._issue_milestone_title({"milestone": None}) is None

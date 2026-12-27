@@ -2,7 +2,7 @@ name: Close fixed issues
 
 # pipeline.close-on-push (#6116): GitHub closes `Fixes #N` only when a commit reaches main; our work
 # lands on integration. After every push there, close the issues its commits say they fix (the
-# script skips `residue` and `needs-your-test`, and a "Part of #N" never closes anything).
+# script skips `residue`, `manager-check`, `owner-test` and the retired `needs-your-test`, and a "Part of #N" never closes anything).
 
 on:
   push:

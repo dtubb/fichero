@@ -455,9 +455,14 @@ def _issue_index(issues: list[dict]) -> dict[int, dict]:
     return {i["number"]: i for i in issues}
 
 
+def _plain(title):
+    """A milestone title without its build-order number ("13 x" is "x", #8649); mirrors fichero_builder.target_milestones.milestone_name."""
+    return re.sub(r"^\d{1,3}\s+", "", title.strip(), count=1).strip() if isinstance(title, str) else title
+
+
 def _issue_milestone_title(issue: dict) -> str | None:
     m = issue.get("milestone")
-    return m.get("title") if m else None
+    return _plain(m.get("title")) if m else None
 
 
 def _is_unclaimed(issue: dict) -> bool:
@@ -680,7 +685,7 @@ def _orphan_issue_findings(behaviors: list[Behavior], issues: list[dict]) -> lis
     milestone_to_spec: dict[str, str] = {}
     for b in behaviors:
         if b.spec_milestone:
-            milestone_to_spec.setdefault(b.spec_milestone, b.spec_path)
+            milestone_to_spec.setdefault(_plain(b.spec_milestone), b.spec_path)
     cited = {n for b in behaviors for n in b.issues}
     out = []
     for issue in issues:
@@ -724,10 +729,10 @@ def _milestone_orphan_findings(behaviors: list[Behavior], milestones: list[dict]
     milestone is exempt, but a STALE entry (the milestone is gone, or now has a real spec,
     or carries no `reason`) is itself a rule-(g) finding, so the allowlist can't quietly rot.
     """
-    known_milestones = {b.spec_milestone for b in behaviors if b.spec_milestone}
+    known_milestones = {_plain(b.spec_milestone) for b in behaviors if b.spec_milestone}
     spec_stems = {pathlib.Path(b.spec_path).stem for b in behaviors}
     live_by_number = {m["number"]: m for m in milestones if "number" in m}
-    live_titles = {m.get("title") for m in milestones if m.get("title")}
+    live_titles = {_plain(m.get("title")) for m in milestones if m.get("title")}
     out: list[Finding] = []
 
     allowlist = _load_non_spec_milestones()
@@ -751,7 +756,7 @@ def _milestone_orphan_findings(behaviors: list[Behavior], milestones: list[dict]
                 f"on GitHub — remove it from the allowlist (rule g)."
             ))
             continue
-        if live.get("title") in known_milestones or live.get("title") in spec_stems:
+        if _plain(live.get("title")) in known_milestones or _plain(live.get("title")) in spec_stems:
             out.append(Finding(
                 "g", f"allowlist-now-specced:{number}", "-",
                 f"{NON_SPEC_MILESTONES_PATH}: milestone #{number} '{title}' now has a spec "
@@ -766,7 +771,7 @@ def _milestone_orphan_findings(behaviors: list[Behavior], milestones: list[dict]
             continue
         if title.lower() in WORKSTREAM_BUCKETS:
             continue
-        if title in known_milestones or title in spec_stems:
+        if _plain(title) in known_milestones or _plain(title) in spec_stems:
             continue
         if m.get("number") in allowlisted_numbers:
             continue
@@ -796,7 +801,7 @@ def _milestone_orphan_findings(behaviors: list[Behavior], milestones: list[dict]
         ))
     for spec_path in sorted({b.spec_path for b in behaviors}):
         m = next((b.spec_milestone for b in behaviors if b.spec_path == spec_path and b.spec_milestone), None)
-        if m and m not in live_titles:
+        if m and _plain(m) not in live_titles:
             out.append(Finding(
                 "g", m, spec_path,
                 f"{spec_path}: declares `Milestone: {m}` but no GitHub milestone of that "
@@ -859,7 +864,7 @@ def _collect_findings(offline: bool, strict: bool) -> tuple[list[Finding], list[
                     if not issue:
                         continue
                     mtitle = _issue_milestone_title(issue)
-                    if mtitle and mtitle != b.spec_milestone:
+                    if mtitle and mtitle != _plain(b.spec_milestone):
                         failures.append(Finding(
                             "c", f"{b.id}:{n}", b.spec_path,
                             f"{b.spec_path}:{b.line}: `{b.id}` cites #{n} on milestone "

@@ -5,7 +5,7 @@
 - duplicate: its title, normalised, is another issue's (an older open one, or a closed one). Evidence: that issue's number.
 - spec-ok: every spec behaviour line that cites it is [OK]. Evidence: the spec ids and tags.
 - residue: a landing named it and left it open (a residue survived). It is kept, never closed, and listed for a retitle.
-- keep: labelled needs-your-test (the owner's test lists), or placed by its milestone (roadmap stage 1 moves nothing).
+- keep: labelled manager-check / owner-test / old needs-your-test (the owner's test lists), or placed by its milestone (roadmap stage 1 moves nothing).
 - question: none of the above; never a guess.
 `apply` takes the next batch of 50 closes. A tenth of them (at least one) is read by a second model (the jailed worker's `claude -p`,
 [models].reviewer_fast). A class it disagrees with in that batch is held back as questions. The rest close, each with a comment
@@ -83,8 +83,8 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
         n, labels = i["number"], set(i.get("labels") or ())
         dup = first.get(norm(i["title"]))
         tags = cites.get(n, [])
-        if "needs-your-test" in labels:
-            d = ("keep", "labelled needs-your-test: on the owner's test list")
+        if held := [l for l in closure.HOLD_LABELS if l in labels]:
+            d = ("keep", f"labelled {held[0]}: on the manager's or owner's test list")
         elif n in residue:
             d = ("residue", f"a landing named it and left it open ({fixes.get(n, 'no closing commit')[:10]}): retitle to what is left")
         elif n in fixes:
@@ -184,7 +184,7 @@ def judge(root, gh: str = "gh", batches: int = 1, ask=None, newest: bool = False
     model = (rules.get("models", {}).get("reviewer_fast") or {}).get("model") or "sonnet"
     ask = ask or (lambda prompt: ask_worker(root, prompt, model))
     p = json.loads(plan_path().read_text())
-    todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith("labelled needs-your-test")]
+    todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith(tuple(f"labelled {l}" for l in closure.HOLD_LABELS))]
     todo.sort(key=lambda d: d["issue"], reverse=newest)  # manager 2026-11-28: newest first, where fixed and duplicate are likelier
     costs = []
     by = {d["issue"]: k for k, d in enumerate(p["decisions"])}
@@ -395,7 +395,7 @@ def apply(root, gh: str = "gh", ask=None, seed: int = 0, only_class: str = "") -
             _gh(gh, root, "issue", "edit", str(d["issue"]), "--add-label", closure.HOLD_LABEL)  # rule (3): no comment; only the owner closes it
             journal.append("triage-bulk", what="labelled", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], label=closure.HOLD_LABEL)
         elif dec.action != "close":
-            journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or "labelled needs-your-test")
+            journal.append("triage-bulk", what="held", batch=bid, issue=d["issue"], cls=d["class"], evidence=d["evidence"], detail=dec.comment or f"labelled {closure.HOLD_LABEL}")
             held += 1
             continue
         else:

@@ -140,3 +140,14 @@ def test_report_only_before_the_strict_day_and_strict_from_it():
     assert _mod.verdict(failure, [], date(2026, 12, 27)) == 0
     assert _mod.verdict(failure, [], date(2026, 12, 28)) == 1
     assert _mod.verdict([], [], date(2026, 12, 30)) == 0
+
+
+def test_a_numbered_milestone_list_and_cursor_match_plain_spec_names(tmp_path):
+    """#8649: `13 alpha` in milestones.txt (and as the cursor) is the milestone a spec's `> Milestone: alpha` names."""
+    root = _tree(tmp_path, names=("01 alpha", "02 beta"), cursor="01 alpha",
+                 specs={"harness/member.md": _member()})
+    fails, _ = _mod.problems(root)
+    assert any("no index spec" in f and "alpha" in f for f in fails), fails  # alpha is recognised as listed and at the cursor
+    root2 = _tree(tmp_path / "b", names=("01 alpha",), cursor="alpha",
+                  specs={"harness/alpha.md": _index(milestone="01 alpha"), "harness/member.md": _member()})
+    assert _mod.problems(root2) == ([], [])

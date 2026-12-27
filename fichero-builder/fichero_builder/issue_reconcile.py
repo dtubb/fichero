@@ -39,7 +39,7 @@ import sys
 import tomllib
 from dataclasses import dataclass, field
 
-from fichero_builder import closure
+from fichero_builder import closure, target_milestones
 
 REPO = "dtubb/fichero"  # [land].repo of harness.toml (configure)
 SPEC_ROOT = "docs/contributor_manual/specs"
@@ -487,7 +487,10 @@ def milestone_data() -> dict[str, dict]:
                          capture_output=True, text=True, check=True)
     ms = [json.loads(line) for line in out.stdout.splitlines() if line.strip()]
     ms.sort(key=lambda m: m["state"] == "open")  # open last, so an open milestone wins a case-insensitive clash
-    return {m["title"].lower(): m for m in ms}
+    out = {m["title"].lower(): m for m in ms}
+    for m in reversed(ms):  # "13 source-model" is also found as "source-model" (#8649); a full title always wins
+        out.setdefault(target_milestones.milestone_name(m["title"]).lower(), m)
+    return out
 
 
 def issues_without_spec_link(specs: list[tuple[str, str]], bullets: list[Bullet], issues: dict[int, dict]) -> list[int]:
@@ -608,7 +611,7 @@ def link_apply_ruled(ref: str, log_path: str, dry: bool) -> dict[str, int]:
     # (4) milestones for specs that have none; named by the spec stem
     for r in audit["4-spec-milestone"]:
         stem = r["spec"].rsplit("/", 1)[-1][:-3]
-        if "no milestone header" in r["problem"] and stem.lower() not in mss:
+        if "no milestone header" in r["problem"] and stem.lower() not in mss:  # mss answers to the plain name too (#8649)
             ok = gh("api", f"repos/{REPO}/milestones", "-f", f"title={stem}", "-f", f"description=Spec: {r['spec']}")
             counts["milestone-created" if ok else "errors"] += 1
             log.append({"change": "milestone-create", "issue": None, "old": None, "new": stem})

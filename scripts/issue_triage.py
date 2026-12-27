@@ -32,7 +32,7 @@ from fichero_builder import closure  # noqa: E402  (#8414: the one closure decis
 SPECS = Path(__file__).resolve().parents[1] / "docs" / "contributor_manual" / "specs"
 TAG = re.compile(r"\[(OK|GAP|PARTIAL|BROKEN|MISSING|PROPOSED)(?:[/,-][^\]]*)?\]")
 ISSUE = re.compile(r"#(\d{2,5})\b")
-WAITING_LABELS = {"needs-your-decision", "needs-your-test", "residue"}
+WAITING_LABELS = {"needs-your-decision", "needs-your-test", "manager-check", "owner-test", "residue"}  # #8649: needs-your-test retired, still read
 
 
 def spec_citations(specs_dir: Path = SPECS) -> dict[int, set[str]]:

@@ -4745,6 +4745,47 @@ browser (the report file above); and whether 20 MB of history is enough.
 - `spec.absent-tags-agree-with-tests` — **[GAP]** (#5112) a behaviour tagged absent has no test naming it; the 27 mismatches (8 GAP) are retagged.
 - `pipeline.github-hygiene-milestones-labels-needs-your-test` — **[GAP]** (#5461) remaining legacy milestones are folded into spec milestones or justified, needs-your-test issues are re-checked and stale status labels retired so every open issue has a milestone.
 
+### N. The plan is kept on GitHub and built in waves (#8649, owner and manager 2026-12-27)
+
+Plan model of #8649; builder issues #8644-#8648 and #8554. Spec text first; each behaviour is [GAP] until its step lands.
+
+- `plan.waves.step-format` **[GAP]** (#8649) — every plan step in a spec is `#### Step N.M — <title>` followed by `Files:` (the paths it will touch), `After:` (optional: other steps or `#issues` it needs) and `Done when:` (the test names); `_TEMPLATE.md` shows one, and `.github/ISSUE_TEMPLATE/feature-task.md` carries Spec / Step / After / Files lines. A guard checks the step format in a spec changed after this lands; a spec not touched is never failed. Test `test_check_spec_step_format.py` (new, in fichero-server/tests/unit/scripts).
+- `plan.waves.spec-written-is-built-in-wave-order` **[GAP]** (#8649) — owner 2026-12-27: the builder does the waves itself, and specs are built in wave order automatically once written; if the template needs to be opened or something else needs doing first, the builder makes a plan for it and does it. A milestone's specs are built in waves: a wave is the open step issues of one spec with the same first number (Step 3.x); spec tracks run in parallel; wave N+1 of a spec starts when wave N has landed. Test `test_waves.py` (new, in fichero-builder/tests), test `test_a_written_spec_is_built_wave_by_wave`.
+- `plan.waves.sync-spec-steps-to-issues` **[GAP]** (#8649) — when a commit that changes a spec lands, the builder syncs its steps to GitHub: one open issue per step titled "<spec> Step N.M: <title>", labels `step:N.M` and `spec:<spec>`, the spec's milestone, body = the step text with Files / After / Done when. Re-running changes nothing (idempotent). It uses the REST API and waits out the GitHub API limit. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_the_sync_is_idempotent_and_creates_one_issue_per_step`.
+- `plan.waves.spec-parent-and-sub-issues` **[GAP]** (#8649) — each spec has one `spec-parent` issue "Spec track: <spec>" (created or updated by the sync) whose step issues are attached as sub-issues in step order; `After:` becomes GitHub's Blocked-by links. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_step_issues_become_sub_issues_in_order_and_after_becomes_blocked_by`.
+- `plan.waves.removed-step-reported` **[GAP]** (#8649) — a step removed from its spec is reported for review (one row naming the issue) and its issue is never closed automatically. Test `test_plan_sync.py` (new, in fichero-builder/tests), test `test_a_removed_step_is_reported_never_closed`.
+- `plan.waves.project-fields` **[GAP]** (#8649) — the plan lives on GitHub in Project 16 "Fichero 1.0" with these fields: the milestone, Build order, Order (milestone, then spec, then step), Spec, Step, Wave and Status; Status is kept live from the queue. Test `test_project_fields.py` (new, in fichero-builder/tests), test `test_every_field_is_set_from_the_spec_and_the_queue`.
+- `plan.waves.project-fields-module` **[GAP]** (#8649) — the manager's scripts (`project-order-sync.py`: Order and Build order; `project-status-sync.py`: Status from the queue; `project-plan-fields.py`: Spec, Step, Wave) move into fichero-builder as one module, run after each train and hourly; one batched read, only changed values written, the rate limit waited out. Test `test_project_fields.py` (new, in fichero-builder/tests), test `test_one_batched_read_and_only_changed_values_are_written`.
+- `plan.waves.builder-runs-waves` **[GAP]** (#8649) — the builder's next work is the front milestone in Build order; per spec track it takes the lowest wave with open issues and queues one step per open, unblocked issue not already held by a step, capped at the free writer sessions (extends #8554, walk GitHub). When every issue of a wave is landed or closed, the spec's next wave is fed. Test `test_waves.py` (new, in fichero-builder/tests), test `test_the_next_wave_is_fed_when_the_last_is_landed`.
+- `plan.waves.files-overlap-runs-one-after-the-other` **[GAP]** (#8649) — two steps that name the same file run one after the other: a step whose `Files:` overlap a running step waits until that one lands. Test `test_waves.py` (new, in fichero-builder/tests), test `test_overlapping_files_are_serialised`.
+- `plan.waves.stepless-issues-any-time` **[GAP]** (#8649) — an issue with no step (a bug in landed code) may run at any time, ahead of the wave order. Test `test_waves.py` (new, in fichero-builder/tests), test `test_a_stepless_bug_runs_at_any_time`.
+- `plan.waves.groom-ahead` **[GAP]** (#8649) — a `groom-<milestone>` step kind runs one milestone ahead of the build front: step labels for unlabelled issues (a model with the spec's step list), a done-check with evidence (the manager verifies closes), duplicate proposals, and the spec match (an issue with no step becomes a spec edit proposal; a step with no issue is created by the sync). Test `test_groom.py` (new, in fichero-builder/tests), test `test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps`.
+- `plan.labels.manager-check` **[GAP]** (#8649) — manager ruling 2026-12-27, replacing the `needs-your-test` label and flow: a visible change that has landed gets the label `manager-check`; the manager tests it (CLI, MCP, app) and closes it with evidence. Only owner-only tests (a second Mac, signing, visual judgement) get `owner-test`; owner questions use `needs-your-decision`. `closure.decide` holds an issue labelled `manager-check` or `owner-test` exactly as it held `needs-your-test`, and `needs-your-test` is retired from the harness. Test `test_closure.py` in fichero-builder/tests, test `test_a_manager_check_issue_is_held_and_needs_your_test_is_retired` (to be written).
+- `plan.efficiency.step-ledger` **[GAP]** (#8649) — owner 2026-12-27: the builder itself records, for every step, deterministically and from its own journal and session logs: the times (queued, sent, done, first check, boarded, landed), the tokens and API-equivalent USD by model and tier (Haiku/Sonnet-level vs frontier) of every session that worked on it, the bounces (send-backs, red checks, red trains) and the outcome. One row per step, rolled up per wave, spec track and milestone. Test `test_efficiency.py` in fichero-builder/tests, tests `test_a_step_row_has_times_tokens_cost_and_bounces`, `test_rollups_per_wave_track_and_milestone` (to be written).
+- `plan.efficiency.hourly-line` **[GAP]** (#8649) — owner 2026-12-26/27: `builder metrics [--hours N]` prints the one line the owner reads: landings/h, closed/h, tokens and USD per landing and per closed issue by tier, median queued-to-landed, busiest wait; it replaces the manager's own metrics.sh and percost.py, and the hourly relay reads it. Test `test_efficiency.py`, test `test_the_hourly_line_matches_the_journal` (to be written).
+- `plan.efficiency.feeds-the-worker-count` **[GAP]** (#8649) — the adjusting worker count and `waves next` read these rows: add a worker while workers rarely wait, landed keeps pace with written, swap stays under 75% and bounces stay low; drop one when any slips; the log names the limit that held it. Test `test_efficiency.py`, test `test_worker_count_steps_up_and_down_and_names_the_limit` (to be written).
+
+### O. Groomed issues: one behaviour each (milestone grooming 2026-12-27, #8649)
+
+Behaviours the grooming found in no step; each is placed in the step named in the line, and cites its issue.
+
+- `local.tests.failed-fetches-test-is-not-polluted` **[GAP]** (#5990) — the full unit run passes `test_failed_fetches_5364::test_a_write_never_leaves_a_half_file`: the test that pollutes it is named and fixed. Step 15.23. Test: to be written (see Step 15.23).
+- `plan.guard.known-duplicate-ids-settled` **[GAP]** (#6353) — the six KNOWN duplicate behaviour ids are each ruled (manager or owner) and the duplicate deleted, and `KNOWN` in `check_spec_no_duplicates.py` is empty. Step 18.5. Test: to be written (see Step 18.5).
+- `local.tests.one-basename-per-test-file` **[GAP]** (#6659) — a guard refuses two test files with one basename. Step 15.24. Test: to be written (see Step 15.24).
+- `local.verify-all.full-runs-on-a-clean-second-mac` **[GAP]** (#6659) — `verify_all --full` runs to the end on a clean second Mac. Step 15.24. Test: to be written (see Step 15.24).
+- `local.loop.recurring-jobs` **[GAP]** (#7179) — a `[recurring]` table in `harness.toml` names a job (a review, an audit) and a number of days; the loop re-queues it every N days (the security review depends on it). Step 2.16. Test: to be written (see Step 2.16).
+- `local.cleanup.agent-work-retired` **[GAP]** (#7355) — `agent-work/` is retired: its last notes are folded into specs, the `spec_pipeline` agent-work subcommand, the legacy dir in `check_specs_have_tests.py` and the NEVER pattern in `milestone.py` are removed. Step 23.7. Test: to be written (see Step 23.7).
+- `local.guard.route-has-app-half` **[GAP]** (#7820) — `check_route_has_app_half.py` (in scripts): every user-facing engine route has an app half or an entry in a baseline that only shrinks ("visible as usable"). Step 20.8. Test: to be written (see Step 20.8).
+- `local.try.github-reads-live-concurrency` **[GAP]** (#8324) — a GitHub try reads the live concurrency instead of a fixed count. Step 11.11. Test: to be written (see Step 11.11).
+- `local.try.hosted-swift-failures-fixed-or-not-dispatched` **[GAP]** (#8324) — a failing hosted swift run is fixed, or not dispatched again. Step 11.11. Test: to be written (see Step 11.11).
+- `local.try.runner-faults-split-from-reds` **[GAP]** (#8324) — a runner fault is counted apart from a red. Step 11.11. Test: to be written (see Step 11.11).
+- `local.try.guaranteed-share` **[GAP]** (#8324) — a try share is guaranteed, so tries are not starved by landing work. Step 11.11. Test: to be written (see Step 11.11).
+- `local.models.writers-allowed-policy` **[GAP]** (#8418) — `[models].writers_allowed` is refused at session start, the live model is shown, a role change applies at step end, and orphan workers are ended. Step 11.12. Test: to be written (see Step 11.12).
+- `local.runners.dirty-caller-checkout-keeps-gates-up` **[GAP]** (#8477) — a dirty caller checkout does not mark gates down. Step 15.25. Test: to be written (see Step 15.25).
+- `local.runners.pytest-ssh-keepalive` **[GAP]** (#8477) — pytest over ssh sets a keepalive. Step 15.25. Test: to be written (see Step 15.25).
+- `local.canary.no-retry-on-same-evidence` **[GAP]** (#8477) — a canary is not retried on the same evidence. Step 15.25. Test: to be written (see Step 15.25).
+- `local.review.sees-new-symbols-and-searches-the-index` **[GAP]** (#8512) — the review is given the diff's new public symbols and a code-index search; a second code path is NOT READY, naming both file:line. Step 6.5. Test: to be written (see Step 6.5).
+
 ## What is brought in, spec by spec
 
 | Spec | Bring in | Leave |
@@ -4772,6 +4813,8 @@ browser (the report file above); and whether 20 MB of history is enough.
 - **Console editing in both directions, and host-agnostic work stores.**
 
 ## Not part of this spec (they stay separate; they are about Fichero, not the harness)
+
+Member spec of the Builder milestone, with its own steps: `user-manual-builder.md` (the user manual build from the Tinderbox document, #6859).
 
 `audited-action-layer.md`, `engine-startup-lifecycle.md`, `observable-data-layer.md`, `surfaces-from-openapi.md`,
 `version-and-contract-integrity.md`, `code-organization.md` (APPROVED 2026-11-14), `release-and-versioning.md`,
@@ -7928,6 +7971,15 @@ done by hand (this file, its review and report). The absorbed specs' own build o
 - Depends on: 2.1
 - Size: S
 
+#### Step 2.16 — [recurring] table in harness.toml: the loop re-queues a job every N days (#7179)
+- Behaviours: `local.loop.recurring-jobs`
+- Tests: test_recurring.py (new, in fichero-builder/tests)
+- Depends on: 2.15
+- Size: M
+- Files: `harness.toml`, `fichero-builder/fichero_builder/queue.py`
+- After: Step 2.15
+- Done when: test_a_job_is_requeued_every_n_days, test_a_job_not_yet_due_is_not_requeued, test_the_security_review_is_a_recurring_job
+
 ### Stage 3 — state and reports
 
 #### Step 3.1 — one SQLite database rebuilt from the journal, one row per unit
@@ -7940,6 +7992,15 @@ done by hand (this file, its review and report). The absorbed specs' own build o
 - Tests: fichero-builder/tests/test_status_page.py
 - Depends on: 3.1
 - Size: M
+
+#### Step 3.7 — Plan prices in one dated table, plan-limit hits, daily digest per role and model, cheapest-provider router (#6387)
+- Behaviours: `dev-workflows.ledger.cheapest-provider-router`, `dev-workflows.ledger.plan-limit-hits`, `dev-workflows.ledger.plan-prices-in-one-dated-table`, `dev-workflows.ledger.daily-digest-per-role-and-model`
+- Tests: test_ledger.py (new, in fichero-builder/tests)
+- Depends on: 3.2
+- Size: L
+- Files: `ledger.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/models.py`
+- After: Step 3.2
+- Done when: test_plans_are_priced_beside_per_token_prices, test_a_plan_limit_hit_is_a_ledger_row, test_the_daily_digest_has_one_block_per_role_and_model, test_prefer_cheapest_routes_to_the_cheapest_passing_provider
 
 #### Step 3.3 — the run record and the Runs and Compare pages
 - Behaviours: `agent-profiles.run.record`, `builder-console.runs.page`, `builder-console.compare.page`
@@ -8035,6 +8096,15 @@ done by hand (this file, its review and report). The absorbed specs' own build o
 - Tests: fichero-builder/tests/test_work_verb.py (new cases)
 - Depends on: 5.1
 - Size: L
+
+#### Step 6.5 — Review gets the diff's new public symbols and a code-index search; a second code path is NOT READY naming both file:line (#8512)
+- Behaviours: `local.review.sees-new-symbols-and-searches-the-index`
+- Tests: test_review.py (new, in fichero-builder/tests)
+- Depends on: 6.4
+- Size: M
+- Files: `fichero-builder/fichero_builder/review.py`, `fichero-builder/fichero_builder/review_lenses.py`, `docs/contributor_manual/specs/harness/building-fichero-locally.md`
+- After: Step 6.4
+- Done when: test_the_review_prompt_lists_the_diffs_new_public_symbols, test_the_review_can_search_the_code_index, test_a_second_code_path_is_not_ready_naming_both_file_lines
 
 ### Stage 7 — nightly and release
 
@@ -8160,6 +8230,15 @@ there are. Session hosts come last because nothing before them needs more than e
 - Depends on: 10.5
 - Size: M
 
+#### Step 11.11 — GitHub tries read live concurrency; failing hosted swift runs fixed or not dispatched; runner faults split from reds; guaranteed try share (#8324)
+- Behaviours: `local.try.github-reads-live-concurrency`, `local.try.hosted-swift-failures-fixed-or-not-dispatched`, `local.try.runner-faults-split-from-reds`, `local.try.guaranteed-share`
+- Tests: test_try_run.py (existing, in fichero-builder/tests)
+- Depends on: 11.2
+- Size: L
+- Files: `fichero-builder/fichero_builder/try_run.py`, `fichero-builder/fichero_builder/runner_wait.py`
+- After: Step 11.2
+- Done when: test_github_tries_read_live_concurrency, test_a_failing_hosted_swift_run_is_not_dispatched_again, test_a_runner_fault_is_not_counted_as_a_red, test_a_try_share_is_guaranteed
+
 #### Step 11.3 — generated files and exclusive areas
 - Behaviours: `local.scale.generated-files-are-made-at-compose`, `local.scale.exclusive-areas`
 - Tests: fichero-builder/tests/test_landed_verb.py, fichero-builder/tests/test_loop.py
@@ -8200,6 +8279,15 @@ there are. Session hosts come last because nothing before them needs more than e
 - Tests: fichero-builder/tests/test_model_config.py
 - Depends on: 10.3, 11.1
 - Size: M
+
+#### Step 11.12 — [models].writers_allowed refused at session start, live model shown, role change at step end, orphan workers ended (#8418)
+- Behaviours: `local.models.writers-allowed-policy`
+- Tests: test_models.py (new, in fichero-builder/tests)
+- Depends on: 11.9
+- Size: M
+- Files: `fichero-builder/fichero_builder/models.py`, `fichero-builder/fichero_builder/policy_hook.py`, `fichero-builder/fichero_builder/worker_reap.py`
+- After: Step 11.9
+- Done when: test_a_writer_not_allowed_is_refused_at_session_start, test_the_live_model_is_shown, test_a_role_change_applies_at_step_end, test_orphan_workers_are_ended
 
 #### Step 11.10 — behaviours built in earlier steps that no step listed (#6589)
 - Behaviours: `dev-workflows.check.swift-tests-command`, `dev-workflows.check.ui-rung`, `dev-workflows.check.unit-affected-tests`, `dev-workflows.check.warm-swift-builds`, `dev-workflows.ladder.all-cheap-reds-in-one-pass`, `dev-workflows.nightly.cleanup`, `dev-workflows.queue.adopt-only-a-matching-session`, `dev-workflows.queue.disk-floor`, `dev-workflows.queue.split-brief`, `dev-workflows.run.done-after-delivery`, `dev-workflows.run.release-stages`
@@ -8368,6 +8456,15 @@ in flight at a time (`local.train.one-landing-logic-change-at-a-time`). 14.11 is
 - Depends on: 14.5
 - Size: S
 
+#### Step 14.12 — pytest-xdist on every runner gate venv; whole-tests rung minutes measured before and after (#7212)
+- Behaviours: `local.speed.runner-cores`
+- Tests: test_runner_prep.py (existing, in fichero-builder/tests)
+- Depends on: 14.7
+- Size: S
+- Files: `fichero-builder/fichero_builder/runner_prep.py`, runner gate venv requirements
+- After: Step 14.7
+- Done when: test_every_runner_gate_venv_has_xdist, test_the_whole_tests_rung_minutes_are_recorded_before_and_after
+
 #### Step 14.8 — a red train frees the lane and its steps are proven off it (#6589)
 - Behaviours: `local.train.red-is-proven-off-the-lane`
 - Tests: fichero-builder/tests/test_train.py, fichero-builder/tests/test_train_queue.py
@@ -8514,6 +8611,24 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 15.1
 - Size: M
 
+#### Step 15.24 — A guard refuses two test files with one basename; verify_all --full runs to the end on a clean second Mac (#6659)
+- Behaviours: `local.tests.one-basename-per-test-file`, `local.verify-all.full-runs-on-a-clean-second-mac`
+- Tests: test_check_unique_test_basenames.py (new, in fichero-server/tests/unit/scripts)
+- Depends on: 15.19
+- Size: M
+- Files: `check_unique_test_basenames.py` (new, in scripts), `scripts/verify_all.sh`
+- After: Step 15.19
+- Done when: test_two_test_files_with_one_basename_fail, test_verify_all_full_runs_to_the_end_on_a_clean_second_mac (a run on the second Mac, owner-test)
+
+#### Step 15.23 — Name the polluter of test_failed_fetches_5364::test_a_write_never_leaves_a_half_file in the full run and fix it (#5990)
+- Behaviours: `local.tests.failed-fetches-test-is-not-polluted`
+- Tests: test_failed_fetches_5364.py (existing, in fichero-server/tests/unit/llm)
+- Depends on: 15.19
+- Size: S
+- Files: `fichero-server/tests/unit/llm/test_failed_fetches_5364.py`, the polluting test file once named
+- After: Step 15.19
+- Done when: test_a_write_never_leaves_a_half_file passes in the full unit run, test_the_polluter_is_named_in_the_issue
+
 #### Step 15.20 — every stall of the week has its test, no test pins a stall, and the two owed stalls are traced (#6589)
 - Behaviours: `local.reliable.every-stall-has-a-regression-test`, `local.reliable.tests-pin-the-rule-not-the-stall`
 - Tests: fichero-builder/tests/test_selftest.py
@@ -8531,6 +8646,15 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: fichero-builder/tests/test_stuck_runner.py
 - Depends on: 15.17
 - Size: M
+
+#### Step 15.25 — A retired host is not probed; a dirty caller checkout does not mark gates down; pytest ssh keepalive; no canary retry on same evidence (#8477)
+- Behaviours: `local.runners.host-down-skip`, `local.runners.dirty-caller-checkout-keeps-gates-up`, `local.runners.pytest-ssh-keepalive`, `local.canary.no-retry-on-same-evidence`
+- Tests: test_runner_wait.py (existing, in fichero-builder/tests)
+- Depends on: 15.22
+- Size: M
+- Files: `fichero-builder/fichero_builder/runner_wait.py`, `fichero-builder/fichero_builder/runner_prep.py`
+- After: Step 15.22
+- Done when: test_a_retired_host_is_not_probed, test_a_dirty_caller_checkout_does_not_mark_gates_down, test_pytest_over_ssh_sets_a_keepalive, test_a_canary_is_not_retried_on_the_same_evidence
 
 ### Stage 16 — built before they were placed
 
@@ -8575,6 +8699,15 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 17.1
 - Size: M
 
+#### Step 18.5 — Settle the six remaining KNOWN duplicate behaviour ids and empty KNOWN (#6353)
+- Behaviours: `plan.guard.known-duplicate-ids-settled`
+- Tests: test_check_spec_no_duplicates.py (existing, in fichero-server/tests/unit/scripts)
+- Depends on: 18.1
+- Size: M
+- Files: `scripts/check_spec_no_duplicates.py`, the specs holding the six ids
+- After: Step 18.1
+- Done when: test_known_is_empty, test_each_settled_id_is_defined_once
+
 #### Step 18.2 — Every open bullet of an APPROVED family is in one step
 - Behaviours: `plan.spec.every-open-bullet-in-a-step`
 - Tests: fichero-server/tests/unit/scripts/test_check_spec_milestones.py
@@ -8586,6 +8719,15 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: test_link_audit.py (new, in fichero-builder/tests)
 - Depends on: 18.1
 - Size: M
+
+#### Step 18.4 — spec_pipeline check rule (i): a behaviour tagged absent has no test naming it; retag the 27 mismatches (#5112)
+- Behaviours: `spec.absent-tags-agree-with-tests`
+- Tests: test_spec_pipeline.py (existing, in fichero-server/tests/unit/scripts)
+- Depends on: 18.3
+- Size: M
+- Files: `scripts/spec_pipeline.py`, `docs/contributor_manual/specs/`
+- After: Step 18.3
+- Done when: test_rule_i_absent_tag_with_a_test_naming_it_fails, test_the_27_retagged_specs_pass_rule_i
 
 ### Stage 19 — From spec to issue
 
@@ -8649,6 +8791,15 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: fichero-builder/tests/test_closure.py
 - Depends on: 20.4
 - Size: M
+
+#### Step 20.8 — Guard check_route_has_app_half: every user-facing engine route has an app half or a shrink-only baseline entry (#7820)
+- Behaviours: `local.guard.route-has-app-half`
+- Tests: test_check_route_has_app_half.py (new, in fichero-server/tests/unit/scripts)
+- Depends on: 20.7
+- Size: M
+- Files: `check_route_has_app_half.py` (new, in scripts)
+- After: Step 20.7
+- Done when: test_a_user_facing_route_with_no_app_half_fails, test_a_baseline_entry_may_only_be_removed
 
 ### Stage 21 — The sync
 
@@ -8734,11 +8885,29 @@ one landing at a time: most of them edit the train or the check logic, so
 - Depends on: 21.4
 - Size: S
 
+#### Step 23.7 — Retire agent-work/: fold the last notes into specs, drop the spec_pipeline agent-work subcommand, the legacy dir in check_specs_have_tests.py and the NEVER pattern in milestone.py (#7355)
+- Behaviours: `local.cleanup.agent-work-retired`
+- Tests: test_spec_pipeline.py (existing, in fichero-server/tests/unit/scripts)
+- Depends on: 23.4
+- Size: M
+- Files: `scripts/spec_pipeline.py`, `scripts/check_specs_have_tests.py`, `fichero-builder/fichero_builder/milestone.py`, `agent-work/`
+- After: Step 23.4
+- Done when: test_no_agent_work_subcommand, test_no_agent_work_dir_is_scanned, test_milestone_has_no_agent_work_pattern
+
 #### Step 23.5 — The Builder milestone is triaged
 - Behaviours: `plan.cleanup.builder-milestone`
 - Tests: test_link_audit.py (new, in fichero-builder/tests)
 - Depends on: 18.3, 20.6
 - Size: M
+
+#### Step 23.6 — Fold the legacy ops milestones, re-check held issues, retire stale status labels (#5461)
+- Behaviours: `pipeline.github-hygiene-milestones-labels-needs-your-test`
+- Tests: test_link_audit.py (new, in fichero-builder/tests)
+- Depends on: 23.5
+- Size: M
+- Files: `fichero-builder/fichero_builder/triage.py`
+- After: Step 23.5, Step 25.6 (the `needs-your-test` label is replaced by `manager-check` / `owner-test`)
+- Done when: test_no_open_issue_is_on_a_legacy_ops_milestone, test_stale_status_labels_are_retired, test_issues_with_the_retired_test_label_are_rechecked
 
 ### Stage 24 — Macro review (two strong models, the whole family against the code)
 
@@ -8753,6 +8922,70 @@ one landing at a time: most of them edit the train or the check logic, so
 - Tests: fichero-builder/tests/test_steps_verb.py
 - Depends on: 24.1, 23.5
 - Size: M
+
+### Stage 25 — The plan kept on GitHub, built in waves (#8649)
+
+A wave is the open step issues of one spec with the same first number. Step 25.1 (the template) lands first; each step's first commit is its owed test, red.
+
+#### Step 25.1 — Template, issue template and step-format guard (#8649)
+- Behaviours: `plan.waves.step-format`
+- Tests: test_check_spec_step_format.py (new, in fichero-server/tests/unit/scripts)
+- Size: S
+- Files: `docs/contributor_manual/specs/_TEMPLATE.md`, `.github/ISSUE_TEMPLATE/feature-task.md`, `check_spec_step_format.py` (new, in scripts)
+- Done when: test_a_changed_spec_with_a_step_missing_files_or_done_when_fails, test_an_untouched_old_spec_is_not_failed
+
+#### Step 25.2 — Spec to issues: one issue per step, spec-parent, sub-issues, Blocked-by (#8649)
+- Behaviours: `plan.waves.sync-spec-steps-to-issues`, `plan.waves.spec-parent-and-sub-issues`, `plan.waves.removed-step-reported`
+- Tests: test_plan_sync.py (new, in fichero-builder/tests)
+- Depends on: 25.1
+- Size: L
+- Files: `plan_sync.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/landed.py`
+- After: 25.1 (the format it reads)
+- Done when: test_the_sync_is_idempotent_and_creates_one_issue_per_step, test_step_issues_become_sub_issues_in_order_and_after_becomes_blocked_by, test_a_removed_step_is_reported_never_closed
+
+#### Step 25.3 — Project fields in the builder: one module, after each train and hourly (#8649)
+- Behaviours: `plan.waves.project-fields`, `plan.waves.project-fields-module`
+- Tests: test_project_fields.py (new, in fichero-builder/tests)
+- Depends on: 25.2
+- Size: M
+- Files: `project_fields.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`
+- After: 25.2
+- Done when: test_every_field_is_set_from_the_spec_and_the_queue, test_one_batched_read_and_only_changed_values_are_written
+
+#### Step 25.4 — The builder runs the waves (#8649)
+- Behaviours: `plan.waves.spec-written-is-built-in-wave-order`, `plan.waves.builder-runs-waves`, `plan.waves.files-overlap-runs-one-after-the-other`, `plan.waves.stepless-issues-any-time`
+- Tests: test_waves.py (new, in fichero-builder/tests)
+- Depends on: 25.3
+- Size: L
+- Files: `waves.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`, `plan_reader.py` (new in Step 22.1, in fichero-builder/fichero_builder)
+- After: 25.2, 25.3
+- Done when: test_a_written_spec_is_built_wave_by_wave, test_the_next_wave_is_fed_when_the_last_is_landed, test_overlapping_files_are_serialised, test_a_stepless_bug_runs_at_any_time
+
+#### Step 25.5 — Groom one milestone ahead (#8649)
+- Behaviours: `plan.waves.groom-ahead`
+- Tests: test_groom.py (new, in fichero-builder/tests)
+- Depends on: 25.4
+- Size: M
+- Files: `groom.py` (new, in fichero-builder/fichero_builder), `harness.toml`
+- After: 25.4
+- Done when: test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps
+
+#### Step 25.6 — manager-check replaces needs-your-test (#8649)
+- Behaviours: `plan.labels.manager-check`
+- Tests: fichero-builder/tests/test_closure.py
+- Size: M
+- Files: `fichero-builder/fichero_builder/closure.py`, `fichero-builder/fichero_builder/landed.py`, `fichero-builder/fichero_builder/release_issues.py`
+- Done when: test_a_manager_check_issue_is_held_and_needs_your_test_is_retired
+
+#### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
+- Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
+- Tests: (to write) the efficiency test under fichero-builder/tests
+- Size: M
+- Files: (to write) the efficiency module under fichero-builder/fichero_builder, `fichero-builder/fichero_builder/throughput.py`, `fichero-builder/fichero_builder/__main__.py`
+- After: Step 25.4
+- Done when: test_a_step_row_has_times_tokens_cost_and_bounces, test_rollups_per_wave_track_and_milestone, test_the_hourly_line_matches_the_journal, test_worker_count_steps_up_and_down_and_names_the_limit
+
+
 
 
 ### From `dev-workflows.md` — Build order (history; Step headings demoted so `builder steps` files only this spec's steps)
