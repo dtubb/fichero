@@ -122,14 +122,20 @@ struct SignService {
         }
     }
 
-    /// Import a published list from CSV; whether it was kept (`decipher.list.import`, #5330).
-    func importSignList(name: String, authority: String, csv: String) async throws -> Bool {
+    /// Import a published list from CSV; whether it was kept (`decipher.list.import`, #5330). The step is one ⌘Z on the window's
+    /// UndoManager (`UndoableChange.register` files the audit row the engine answered): Undo removes the list again.
+    func importSignList(
+        name: String, authority: String, csv: String, undo: (any UndoSetEngine)? = nil, steps: WindowSteps? = nil
+    ) async throws -> Bool {
         let response = try await client.api.importSignListApiSignsListsImportPost(
             body: .json(.init(name: name, authority: authority, csv: csv))
         )
         switch response {
         case .ok(let okResponse):
-            return try okResponse.body.json.ok
+            let answer = try okResponse.body.json
+            let auditIds = answer.auditId.map { $0.isEmpty ? [] : [$0] } ?? []
+            UndoableChange.register(auditIds, named: "Import Sign List", service: undo, steps: steps)
+            return answer.ok
         case .unprocessableContent:
             return false
         case .undocumented(let statusCode, let payload):
