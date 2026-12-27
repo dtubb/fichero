@@ -116,6 +116,6 @@ def test_split_pages_runner_e2e_across_jpg_exif_pdf_tiff_and_bright_gutter(clien
 def test_a_cut_child_region_says_it_was_measured_upright_and_a_later_frame_has_none():
     from fichero_server.workflows.tools.image_edit_chains import _region_from_part
 
-    part = {"bbox": [0, 0, 200, 600], "source_size": [600, 400], "frame": "upright", "tiff_frame": 0}
+    part = {"bbox": [0, 0, 200, 300], "source_size": [600, 400], "frame": "upright", "tiff_frame": 0}
     assert _region_from_part(part, "split").model_dump()["frame"] == "upright"
     assert _region_from_part({**part, "tiff_frame": 1}, "split") is None
