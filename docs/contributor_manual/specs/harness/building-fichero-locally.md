@@ -4811,6 +4811,8 @@ Behaviours the grooming found in no step; each is placed in the step named in th
 
 ## Not part of this spec (they stay separate; they are about Fichero, not the harness)
 
+Member spec of the Builder milestone, with its own steps: `user-manual-builder.md` (the user manual build from the Tinderbox document, #6859).
+
 `audited-action-layer.md`, `engine-startup-lifecycle.md`, `observable-data-layer.md`, `surfaces-from-openapi.md`,
 `version-and-contract-integrity.md`, `code-organization.md` (APPROVED 2026-11-14), `release-and-versioning.md`,
 `release-channels-and-feature-tiers.md`. Phase 0 should propose moving these out of `specs/harness/` so the folder
