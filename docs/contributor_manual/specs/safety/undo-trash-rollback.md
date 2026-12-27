@@ -104,11 +104,12 @@ what was never built and is not wanted is deleted, not carried.
 - `undo.redo.before-the-answer` [OK] — a redo pressed before the engine has answered the undo does nothing; it never guesses a row. Test: `fichero/Tests/Unit/general/Models/UndoableChangeTests.swift`.
 - `undo.refusal` [OK] — a refused undo shows the engine's sentence; a "changed since" refusal leaves the step where it was, "already taken back" and "no longer in the history" drop it. Tests: `fichero/Tests/Unit/general/Models/UndoableChangeTests.swift`, `fichero-server/tests/unit/api/test_action_undo.py`.
 - `undo.engine-restart` [OK] — after the engine restarts ⌘Z still reverses the window's steps: the rows are in the project's database and the step finds the live service when taken back. Test: `fichero/Tests/Unit/general/Models/UndoableChangeTests.swift`.
-- `undo.steps-end` [PARTIAL] (#7256) — a window's steps end with the window, the project (closed) and the signed-in person; built and tested (`fichero/Tests/Unit/general/Models/UndoableChangeTests.swift`). Built: a restore from a snapshot ends them too: `BackupStore.restore` calls `WindowSteps.endSteps(forProject:)` with the restored project's path, and a refused restore leaves them (`fichero/Tests/Unit/general/Models/BackupStoreTests.swift`; written without a build, not yet run).
+- `undo.steps-end` [PARTIAL] (#7256) — a window's steps end with the window, the project (closed) and the signed-in person; built and tested (`fichero/Tests/Unit/general/Models/UndoableChangeTests.swift`). Built: a restore from a snapshot ends them too: `BackupStore.restore` calls `WindowSteps.endSteps(forProject:)` with the restored project's path, and a refused restore leaves them (`fichero/Tests/Unit/general/Models/BackupStoreTests.swift`; written without a build, not yet run). Test (to run): Step 3.6 runs it on a build and records the result.
 - `undo.settings-are-not-undone` [OK] — a settings switch is not put on the undo stack; switching it back is its undo, and the guard lists such routes as not undoable by design. Test: `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`.
-- `undo.one-path` [PARTIAL] (#5109) — every change a person starts registers ⌘Z through one helper (`UndoableChange`), and nothing else registers project steps. The helper is built; the guard that should hold the line (`scripts/check_undo_coverage.py`) measures routes with a comment near them, an axis the helper does not have. Built: the guard also fails on a Swift file other than `ActionUndo.swift` that files a step on an UndoManager itself (`local_undo_closures`; one known, the workflow canvas, #7254), tested in `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Built: the guard also fails on a Swift file that invokes an audited action (`invokeAction`, or the generated method under it) and names neither `UndoableChange` nor `AuditedAction.run` (`action_calls_outside_the_helper`; four known, each with its reason: the App Intents, the AppleScript command, the image editor's Enhance and the training start), tested in the same file. The unit is the file: a call beside a registered one in the same file passes, and a service method that wraps another audited operation is not followed to its callers. Not built: the route axis is still there, 550 known gaps of 559 changing operations; `harness/audited-action-layer.md` builds its Step 1.7 (#7231) on that baseline.
+- `undo.one-path` [PARTIAL] (#5109) — every change a person starts registers ⌘Z through one helper (`UndoableChange`), and nothing else registers project steps. The helper is built; the guard that should hold the line (`scripts/check_undo_coverage.py`) measures routes with a comment near them, an axis the helper does not have. Built: the guard also fails on a Swift file other than `ActionUndo.swift` that files a step on an UndoManager itself (`local_undo_closures`; one known, the workflow canvas, #7254), tested in `fichero-server/tests/unit/scripts/test_check_undo_coverage.py`. Built: the guard also fails on a Swift file that invokes an audited action (`invokeAction`, or the generated method under it) and names neither `UndoableChange` nor `AuditedAction.run` (`action_calls_outside_the_helper`; four known, each with its reason: the App Intents, the AppleScript command, the image editor's Enhance and the training start), tested in the same file. The unit is the file: a call beside a registered one in the same file passes, and a service method that wraps another audited operation is not followed to its callers. Test (to write): the route-axis baseline falls as `harness/audited-action-layer.md` Step 1.7 lands (Step 2.4). Not built: the route axis is still there, 550 known gaps of 559 changing operations; `harness/audited-action-layer.md` builds its Step 1.7 (#7231) on that baseline.
 - `undo.one-path.every-answer-names-its-row` [OK] (#7259) — every changing answer names the audit rows it wrote, in the `X-Fichero-Audit-Ids` header. The engine does (`fichero-server/tests/unit/api/test_answers_name_their_audit_rows.py`); the contract declares the header on only some operations, so the generated client cannot read it on the rest. Built: `answered_rows.declare_headers` declares `X-Fichero-Audit-Ids` and `X-Fichero-Audit-Ids-Omitted` on every 2xx answer of every changing operation, and the contract copies are regenerated (`fichero-server/tests/unit/api/test_answers_name_their_audit_rows.py::test_the_contract_declares_both_headers_on_every_changing_operation`).
-- `undo.one-path.no-local-closures` [BROKEN] (#7254, #6552) — no view registers an undo that writes through anything but the engine's undo route. Two still do: the canvas's card moves (`CanvasInteractionController+Undo.swift`, which ⌘Z never reaches) and the workflow canvas (`WorkflowCanvasView.swift`, which writes the whole earlier workflow back). Both move to the helper and the closures are deleted. Built: a card move, a group move and a resize save the layout through `CanvasLayoutStore.saveLayout(folderId:items:step:)`, which registers one window step named Move, Move N Cards or Resize on the engine's `canvas.layout.restore` inverse; `registerMoveUndo` and `registerResizeUndo` are deleted. Not built: the workflow canvas still registers `WorkflowUndoProxy` closures, because its save (`PUT /api/workflows/{id}`) writes no audit row; only the engine's `workflow.update` action does. Tests: `fichero/Tests/Unit/general/Views/Library/CanvasInteractionControllerTests.swift::dragIsOneMoveStep`, `::resizeIsOneStep`; `fichero-server/tests/unit/models/test_canvas_layout.py::test_canvas_layout_save_undo_restores_previous_rows`.
+- `undo.one-path.no-local-closures` [BROKEN] (#7254, #6552, Step 4.1) — no view registers an undo that writes through anything but the engine's undo route. Two still do: the canvas's card moves (`CanvasInteractionController+Undo.swift`, which ⌘Z never reaches) and the workflow canvas (`WorkflowCanvasView.swift`, which writes the whole earlier workflow back). Both move to the helper and the closures are deleted. Built: a card move, a group move and a resize save the layout through `CanvasLayoutStore.saveLayout(folderId:items:step:)`, which registers one window step named Move, Move N Cards or Resize on the engine's `canvas.layout.restore` inverse; `registerMoveUndo` and `registerResizeUndo` are deleted. Not built: the workflow canvas still registers `WorkflowUndoProxy` closures, because its save (`PUT /api/workflows/{id}`) writes no audit row; only the engine's `workflow.update` action does. Tests: `fichero/Tests/Unit/general/Views/Library/CanvasInteractionControllerTests.swift::dragIsOneMoveStep`, `::resizeIsOneStep`; `fichero-server/tests/unit/models/test_canvas_layout.py::test_canvas_layout_save_undo_restores_previous_rows`. Test (to write): `fichero/Tests/Unit/general/Models/WorkflowCanvasUndoBoundaryTests.swift` gains a case that a workflow edit is one window step taken back by the engine's undo route, and `check_undo_coverage` no longer lists the workflow canvas.
+- `undo.one-path.workflow-save-is-audited` [GAP] (Step 3.1) — saving a workflow from the app writes an audit row (the `workflow.update` action) and names it in `X-Fichero-Audit-Ids`, so the engine's undo can reverse it. Today `PUT /api/workflows/{id}` writes none. Test (to write): test_workflow_save_is_audited.
 - `undo.one-path.one-engine-door` [OK] (#7255) — the engine has one undo, `POST /api/actions/audit/undo`. Two older doors do the same job: `POST /api/kg/mutations/{id}/undo` (the mutation log; no caller but one MCP tool) and `POST /api/images/batch-apply/{batch_id}/undo`. The first is deleted; the second becomes the set undo over the rows the batch wrote. Built: both routes and the KG mutation MCP tool are deleted; `POST /api/images/batch-apply` names the rows it wrote in `X-Fichero-Audit-Ids` and the set undo takes them back; the cleanup sheet's Undo All sends each page's newest live `image.set_operations` row to `POST /api/actions/audit/undo`. Tests: `fichero-server/tests/unit/kg/test_mutations.py::test_the_mutation_log_has_no_undo_route`, `fichero-server/tests/unit/api/test_batch_image_apply.py::test_batch_crop_creates_one_child_per_image_and_undo_restores_all`, `fichero-server/tests/unit/api/test_image_batch_prepare.py::test_undo_on_the_batch_removes_every_step_it_added_and_only_those`.
 - `safety.undo.a-set-is-undone-whole` [OK] — the engine reverses a set of rows in one request: newest first, one transaction, all or none; the answer names the rows the reversal wrote, and reversing those is the redo. Test: `fichero-server/tests/unit/api/test_action_undo.py`.
 - `safety.undo.refuses-when-changed` [OK] — a step is reversed only while it is the newest live step on everything it touched; otherwise nothing is changed and the refusal says what changed. Test: `fichero-server/tests/unit/api/test_action_undo.py`.
@@ -127,12 +128,15 @@ what was never built and is not wanted is deleted, not carried.
 - `safety.trash.one-delete-path` [OK] — the sidebar, the Library pane and Shortcuts send one `document.delete`; the unrecorded deletes are gone. Tests: `fichero-server/tests/unit/test_one_delete_path_to_the_trash_5243.py`, `fichero/Tests/Unit/general/Views/Sidebar/SidebarDeleteTests.swift`.
 - `safety.trash.no-hard-delete-by-folder` [OK] — deleting a folder of workflows, searches or conversations deletes each through its own recorded action, so each has an undo. Test: `fichero-server/tests/unit/api/test_folder_delete_is_a_recorded_step_5243.py`.
 - `safety.trash.listed-like-a-folder` [OK] (#7252) — the engine lists a Trash's top-level items in the shape the folder listing uses, with where from, when deleted, by whom and why, so one list view can show it. Today `GET /api/documents/trash` answers a shape of its own. Still wanted because the folder view cannot open the Trash without it. Built: `GET /api/documents/trash` answers `DocumentListResponse`'s envelope (`items`, `count`, `withheld`, plus `total`) whose rows are Documents carrying `deleted_at`, `deleted_by`, `from_where` and `why` (and `item_count`, the reason fields). `TrashStore` still reads it through its own entry type until Step 1.5. Test: `fichero-server/tests/unit/api/test_trash.py::TestTheListingIsTheFolderListingsShape`.
-- `safety.trash.opens-like-any-folder` [PARTIAL] (#7253) — the Trash opens exactly like any folder: the same list, columns, selection, Reader and Inspector, read-only, plus Put Back and Empty Trash…. Today selecting it shows a custom pane (`TrashPane`, routed from `ContentView+Navigation.swift`) and the Preview has a second branch of its own. Both are deleted for the folder view; `TrashStore` stays the one store. Built: selecting a project's Trash shows the Library pane's folder list fed with `TrashStore.documents` (`ContentView.selectedDocuments`, which the Inspector reads too); while a Trash is open the pane is read-only (its context menu offers Put Back and Empty Trash… only; delete, rename, New Folder, Import and drops are refused), and a bar above the list carries Put Back, Empty Trash… and the engine's sentence; `TrashPane.swift` and its row type are deleted and `TrashStore` stays the one store. Tests: `fichero/Tests/Unit/general/Models/TrashStoreTests.swift` (`theListingFeedsTheFolderViewsDocuments`, `aTrashSelectionListsTheTrashsDocuments`, `putBackFollowsTheFinderRule`, `putBackFromTheTargetCallsTheStore`, `emptyTrashFromTheFolderViewAsksFirst`); written without a build, not yet run. Not built: the Reader on a Trash item was not checked; no test drives the pane's read-only gates; a search for a second Trash branch in the Preview (`git grep -n 'trashLibraryId\|\.trash\b'` under `fichero/fichero/Views/Preview`) finds none, so nothing there was deleted.
-- `safety.trash.lists-what-and-why` [PARTIAL] (#7253) — the Trash lists each top-level deleted item once (a folder once, with its count), with when, by whom, where it was and why (deleted, or moved to another project). The engine answers all of it (`fichero-server/tests/unit/api/test_trash.py`); the list shows no columns for them.
-- `safety.trash.delete-one-for-good` [PARTIAL] (#7253) — one item in the Trash can be deleted for good, from its context menu only, by Delete Immediately…, after the same question Empty Trash asks and the same snapshot first (owner ruling of 2026-12-06). Built in the custom pane, worded "Delete Permanently"; Step 1.5 carries it to the folder view's context menu under the new words.
-- `safety.trash.put-back` [PARTIAL] (#7257) — Put Back returns a thing to where it came from, with what was deleted with it, as one recorded step; when its old folder is in the Trash or gone it goes to Sources and the notice says so. The engine does this (`fichero-server/tests/unit/api/test_trash.py`); the window makes one call per item and registers no step, so ⌘Z does not take a Put Back back, and nothing can be dragged out of the Trash. Built: the window's Put Back of a selection is one named step on the window's stack, so ⌘Z takes it back (`fichero/Tests/Unit/general/Models/TrashStoreTests.swift`; written, not yet run). Built: `document.restore` takes `to_folder_id` with `doc_id` and puts the item in that folder, refusing a target that is missing, not a folder, in the Trash or inside the item (`fichero-server/tests/unit/api/test_trash.py::TestPutBack`, run); a drop of the Trash's items on a sidebar folder calls `TrashStore.putBack(_:into:steps:)`, the same one step (`putBackOntoAFolderIsTheSameStepWithThatFolder`, `onlyThisTrashsItemsAreDraggedOut`; written without a build, not yet run). Not built: no click-around test drives the drag.
-- `safety.trash.every-read-leaves-it-out` [PARTIAL] (#5406) — a thing in the Trash appears in no list, count, search, graph or export. One seam hides it (`trash_visibility.py`) and a guardrail refuses a new read without it (`fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py`); 26 older reads are still listed in `scripts/check_trash_seam_reads_known_gaps.json`. Built: the artifact type list and the per-document artifact list leave a trashed document's artifacts out (`fichero-server/tests/unit/api/test_trash_hides_artifacts_5406.py::test_the_type_list_and_a_documents_artifact_list_leave_a_trashed_documents_artifacts_out`); the file now lists 23. Built: the graph metrics, the statements and the entities by language, and the similar statements leave out what rests only on the Trash; PageRank, communities, clustering, structural similarity and the graph's merge candidates are pinned against a trashed page and leave its entities out, because they rank the Trash-aware full graph (`fichero-server/tests/unit/api/test_trash_hides_library_wide_knowledge_reads_5406.py`); the guard cannot see that, so the five stay in the file, which now lists 19. Built: the alias map, the entity digest, the search metrics and an entity's inspector leave out what rests only on the Trash (same test file); the file now lists 15. Built: two reads that walk every document leave a trashed one out, the source list and the explained keyword search (`fichero-server/tests/unit/api/test_trash_hides_whole_library_document_walks_5406.py`). Built: a live folder's item columns leave out the rows of a page in the Trash under it (same test file); an item that is itself in the Trash keeps its own tree.
-- `safety.trash.dependants-go-with-their-source` [PARTIAL] (#5406) — while a document is in the Trash its statements, search entries, segments, artifacts, annotations and notes are hidden, not deleted; a statement resting on another source too stays. Built for the lists (`fichero-server/tests/unit/api/test_trash_hides_artifacts_5406.py`); the reads of one trashed document's artifacts still answer.
+- `safety.trash.opens-like-any-folder` [PARTIAL] (#7253) — the Trash opens exactly like any folder: the same list, columns, selection, Reader and Inspector, read-only, plus Put Back and Empty Trash…. Today selecting it shows a custom pane (`TrashPane`, routed from `ContentView+Navigation.swift`) and the Preview has a second branch of its own. Both are deleted for the folder view; `TrashStore` stays the one store. Built: selecting a project's Trash shows the Library pane's folder list fed with `TrashStore.documents` (`ContentView.selectedDocuments`, which the Inspector reads too); while a Trash is open the pane is read-only (its context menu offers Put Back and Empty Trash… only; delete, rename, New Folder, Import and drops are refused), and a bar above the list carries Put Back, Empty Trash… and the engine's sentence; `TrashPane.swift` and its row type are deleted and `TrashStore` stays the one store. Tests: `fichero/Tests/Unit/general/Models/TrashStoreTests.swift` (`theListingFeedsTheFolderViewsDocuments`, `aTrashSelectionListsTheTrashsDocuments`, `putBackFollowsTheFinderRule`, `putBackFromTheTargetCallsTheStore`, `emptyTrashFromTheFolderViewAsksFirst`); written without a build, not yet run. Not built: the Reader on a Trash item was not checked; no test drives the pane's read-only gates (Test to write, Step 3.4); a search for a second Trash branch in the Preview (`git grep -n 'trashLibraryId\|\.trash\b'` under `fichero/fichero/Views/Preview`) finds none, so nothing there was deleted.
+- `safety.trash.lists-what-and-why` [PARTIAL] (#7253) — the Trash lists each top-level deleted item once (a folder once, with its count), with when, by whom, where it was and why (deleted, or moved to another project). The engine answers all of it (`fichero-server/tests/unit/api/test_trash.py`); the list shows no columns for them. Test (to write): `fichero/Tests/Unit/general/Models/TrashStoreTests.swift` pins the four columns' values from the listing (Step 3.2).
+- `safety.trash.delete-one-for-good` [PARTIAL] (#7253) — one item in the Trash can be deleted for good, from its context menu only, by Delete Immediately…, after the same question Empty Trash asks and the same snapshot first (owner ruling of 2026-12-06). Built in the custom pane, worded "Delete Permanently"; Step 3.3 carries it to the folder view's context menu under the new words. Test (to write): `fichero/Tests/Unit/general/Models/TrashStoreTests.swift` asserts the question, the snapshot-first call and the item's removal for Delete Immediately….
+- `safety.trash.put-back` [PARTIAL] (#7257) — Put Back returns a thing to where it came from, with what was deleted with it, as one recorded step; when its old folder is in the Trash or gone it goes to Sources and the notice says so. The engine does this (`fichero-server/tests/unit/api/test_trash.py`); the window makes one call per item and registers no step, so ⌘Z does not take a Put Back back, and nothing can be dragged out of the Trash. Built: the window's Put Back of a selection is one named step on the window's stack, so ⌘Z takes it back (`fichero/Tests/Unit/general/Models/TrashStoreTests.swift`; written, not yet run). Built: `document.restore` takes `to_folder_id` with `doc_id` and puts the item in that folder, refusing a target that is missing, not a folder, in the Trash or inside the item (`fichero-server/tests/unit/api/test_trash.py::TestPutBack`, run); a drop of the Trash's items on a sidebar folder calls `TrashStore.putBack(_:into:steps:)`, the same one step (`putBackOntoAFolderIsTheSameStepWithThatFolder`, `onlyThisTrashsItemsAreDraggedOut`; written without a build, not yet run). Not built: no click-around test drives the drag. Test (to write): TrashUITests (Step 3.5).
+- `safety.trash.every-read-leaves-it-out` [PARTIAL] (#5406) — a thing in the Trash appears in no list, count, search, graph or export. One seam hides it (`trash_visibility.py`) and a guardrail refuses a new read without it (`fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py`); 26 older reads are still listed in `scripts/check_trash_seam_reads_known_gaps.json`. Built: the artifact type list and the per-document artifact list leave a trashed document's artifacts out (`fichero-server/tests/unit/api/test_trash_hides_artifacts_5406.py::test_the_type_list_and_a_documents_artifact_list_leave_a_trashed_documents_artifacts_out`); the file now lists 23. Built: the graph metrics, the statements and the entities by language, and the similar statements leave out what rests only on the Trash; PageRank, communities, clustering, structural similarity and the graph's merge candidates are pinned against a trashed page and leave its entities out, because they rank the Trash-aware full graph (`fichero-server/tests/unit/api/test_trash_hides_library_wide_knowledge_reads_5406.py`); the guard cannot see that, so the five stay in the file, which now lists 19. Built: the alias map, the entity digest, the search metrics and an entity's inspector leave out what rests only on the Trash (same test file); the file now lists 15. Built: two reads that walk every document leave a trashed one out, the source list and the explained keyword search (`fichero-server/tests/unit/api/test_trash_hides_whole_library_document_walks_5406.py`). Built: a live folder's item columns leave out the rows of a page in the Trash under it (same test file); an item that is itself in the Trash keeps its own tree. Not built: 15 reads stay in the known list, in four slices (Steps 2.1, 3.7, 3.8, 3.9); Step 4.2 empties it. Test (to write): the known-gaps file is `{}` and `fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py` still passes.
+- `safety.trash.dependants-go-with-their-source` [PARTIAL] (#5406) — while a document is in the Trash its statements, search entries, segments, artifacts, annotations and notes are hidden, not deleted; a statement resting on another source too stays. Built for the lists (`fichero-server/tests/unit/api/test_trash_hides_artifacts_5406.py`); the reads of one trashed document's artifacts still answer. Test (to write): test_trash_hides_document_inspector_reads_5406 (Step 2.1).
+- `safety.trash.reads.segments-and-geo` [GAP] (Step 3.7) — a trashed document's segments list, statements by segment and geo list leave out its rows (`document/segments.py::list_document_segments`, `document/segment_readings.py::segment_statements`, `document/documents.py::list_document_geo`). Test (to write): test_trash_hides_segment_and_geo_reads_5406.
+- `safety.trash.reads.status-and-integrity` [GAP] (Step 3.8) — the conversion status and the data integrity check leave out a trashed document's rows (`system/conversion.py::conversion_status`, `system/migrations.py::data_integrity_check`). Test (to write): test_trash_hides_status_reads_5406.
+- `safety.trash.reads.ranking-is-pinned` [GAP] (Step 3.9) — the guard accepts a read that ranks the Trash-aware full graph when a test pins it, so the five graph reads (`pagerank`, `communities`, `clustering`, `similar`, `graph_candidates`) leave the known list. Test (to write): `fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py` gains the pinned-read case.
 - `safety.trash.empty-says-what-will-go` [OK] — Empty Trash first says what will go, in numbers: items, notes, stored files and their size. Tests: `fichero/Tests/Unit/general/Models/TrashStoreTests.swift`, `fichero-server/tests/unit/api/test_empty_trash_removes_only_its_own_files_5243.py`.
 - `safety.trash.empty-names-moved-items` [OK] — when the Trash holds items a move sent there, the question names them and says emptying makes those moves permanent; `GET /api/documents/trash/empty` answers it and changes nothing. Tests: `fichero-server/tests/unit/api/test_trash.py`, `fichero/Tests/Unit/general/Models/TrashStoreTests.swift`.
 - `safety.trash.empty-is-one-step` [OK] — Empty Trash is one recorded action over everything in the Trash, snapshot first, refused if the snapshot cannot be made (`POST /api/documents/trash/empty`). Test: `fichero-server/tests/unit/api/test_trash.py`.
@@ -187,14 +191,16 @@ segment versions (`source/source-model.md`); the sidebar delete that also remove
 - Size: M
 
 #### Step 1.5 — The Trash opens like any folder; the custom pane is deleted (#7253)
-- Behaviours: `safety.trash.opens-like-any-folder`, `safety.trash.lists-what-and-why`, `safety.trash.delete-one-for-good`
+- Behaviours: `safety.trash.listed-like-a-folder`
 - Tests: fichero/Tests/Unit/general/Models/TrashStoreTests.swift, fichero/Tests/Unit/general/Views/Sidebar/SidebarTrashNodeTests.swift
+- Note: built and landed; the three behaviours it left half built are Steps 3.2, 3.3 and 3.4.
 - Depends on: 1.4
 - Size: M
 
 #### Step 1.6 — One undo path in the windows: the canvas and the workflow canvas (#7254)
-- Behaviours: `undo.one-path.no-local-closures`
+- Behaviours: `undo.batches`
 - Tests: fichero/Tests/Unit/general/Models/UndoableChangeTests.swift, fichero/Tests/Unit/general/Models/WorkflowCanvasUndoBoundaryTests.swift
+- Note: the canvas card moves landed; the workflow canvas is Steps 3.1 and 4.1.
 - Size: M
 
 #### Step 1.7 — One undo door in the engine (#7255)
@@ -203,7 +209,7 @@ segment versions (`source/source-model.md`); the sidebar delete that also remove
 - Size: M
 
 #### Step 1.8 — A restore takes a snapshot of now; the set-aside copy is deleted (#7256)
-- Behaviours: `safety.snapshot.restore-can-be-taken-back`, `undo.steps-end`
+- Behaviours: `safety.snapshot.restore-can-be-taken-back`
 - Tests: fichero-server/tests/unit/db/test_storage_snapshots.py, fichero/Tests/Unit/general/Models/UndoableChangeTests.swift
 - Depends on: 1.1
 - Size: M
@@ -211,14 +217,17 @@ segment versions (`source/source-model.md`); the sidebar delete that also remove
 ### Stage 2 — Finish what is half built
 
 #### Step 2.1 — Every read leaves the Trash out (#5406)
-- Behaviours: `safety.trash.every-read-leaves-it-out`, `safety.trash.dependants-go-with-their-source`
-- Tests: fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py, fichero-server/tests/unit/api/test_trash_hides_artifacts_5406.py
-- Size: M
+- Behaviours: `safety.trash.dependants-go-with-their-source`
+- Files: fichero-server/src/fichero_server/api/routes/document/inspector.py, fichero-server/src/fichero_server/api/routes/system/views.py, scripts/check_trash_seam_reads_known_gaps.json
+- Tests: test_trash_hides_document_inspector_reads_5406, fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py
+- Done when: test_trash_hides_document_inspector_reads_5406.py passes and the five inspector.py and views.py entries are out of the known list
+- Size: S
 
 #### Step 2.2 — Put Back of a selection is one step (#7257)
-- Behaviours: `safety.trash.put-back`
+- Behaviours: `safety.trash.empty-is-one-step`
 - Tests: fichero/Tests/Unit/general/Models/TrashStoreTests.swift
 - Depends on: 1.5
+- Note: the one-step Put Back landed; the drag's click-around test is Step 3.5.
 - Size: S
 
 #### Step 2.3 — Undo's two unpinned rules get their tests (#7258)
@@ -228,9 +237,12 @@ segment versions (`source/source-model.md`); the sidebar delete that also remove
 
 #### Step 2.4 — The undo guard measures the helper (#5109)
 - Behaviours: `undo.one-path`
+- Files: scripts/check_undo_coverage.py, scripts/check_undo_coverage_known_gaps.json
+- After: audited-action-layer Step 1.7 (#7231)
 - Tests: fichero-server/tests/unit/scripts/test_check_undo_coverage.py
+- Done when: the route-axis baseline is below its 550 known gaps by what #7231 lands, and the guard's own tests pass
 - Depends on: 1.6
-- Size: M
+- Size: S
 
 #### Step 2.5 — Every changing answer names its rows in the contract (#7259)
 - Behaviours: `undo.one-path.every-answer-names-its-row`
@@ -240,6 +252,91 @@ segment versions (`source/source-model.md`); the sidebar delete that also remove
 #### Step 2.6 — The image editor has Redo (#7260)
 - Behaviours: `undo.edit-menu`
 - Tests: fichero/Tests/Unit/general/App/UndoRoutingPolicyTests.swift
+- Size: S
+
+### Stage 3 — Finish what is half built, in small parallel steps
+
+Wave 3 steps touch different files and run side by side; wave 4 steps wait on a wave 3 step.
+
+#### Step 3.1 — Saving a workflow writes an audit row
+- Behaviours: `undo.one-path.workflow-save-is-audited`
+- Files: fichero-server/src/fichero_server/api/routes/workflow/workflows.py
+- Tests: test_workflow_save_is_audited
+- Done when: test_workflow_save_is_audited.py passes and undoing the answer's audit rows restores the earlier workflow
+- Size: S
+
+#### Step 3.2 — The Trash list shows when, by whom, where from and why
+- Behaviours: `safety.trash.lists-what-and-why`
+- Files: fichero/fichero/Views/Library/LibraryView+ContentBranches.swift, fichero/fichero/Models/TrashStore.swift
+- Tests: fichero/Tests/Unit/general/Models/TrashStoreTests.swift
+- Done when: TrashStoreTests pins the four columns' values from a listing
+- Size: S
+
+#### Step 3.3 — Delete Immediately… in the folder view's context menu
+- Behaviours: `safety.trash.delete-one-for-good`
+- Files: fichero/fichero/App/Menus/FocusedCommands/FocusedCommandButtons+Trash.swift
+- Tests: fichero/Tests/Unit/general/Models/TrashStoreTests.swift
+- Done when: TrashStoreTests asserts the question, the snapshot-first call and the removal, and the menu reads Delete Immediately…
+- Size: S
+
+#### Step 3.4 — The Trash folder view is read-only, and its Reader opens
+- Behaviours: `safety.trash.opens-like-any-folder`
+- Files: LibraryTrashReadOnlyTests
+- Tests: LibraryTrashReadOnlyTests
+- Done when: the test drives delete, rename, New Folder, Import and drop on an open Trash and each is refused, and a Trash item opens in the Reader
+- Size: S
+
+#### Step 3.5 — Click-around: drag from the Trash to a folder
+- Behaviours: `safety.trash.put-back`
+- Files: TrashUITests
+- Tests: TrashUITests
+- Done when: TrashUITests deletes a page, opens the Trash, drags it onto a folder and finds it there
+- Size: S
+
+#### Step 3.6 — Run the Swift tests written without a build
+- Behaviours: `undo.steps-end`
+- Files: fichero/Tests/Unit/general/Models/BackupStoreTests.swift, fichero/Tests/Unit/general/Models/UndoableChangeTests.swift
+- Tests: fichero/Tests/Unit/general/Models/BackupStoreTests.swift, fichero/Tests/Unit/general/Models/UndoableChangeTests.swift, fichero/Tests/Unit/general/Models/TrashStoreTests.swift
+- Done when: BackupStoreTests, UndoableChangeTests and TrashStoreTests pass on a build; failures are fixed in the same step
+- Size: S
+
+#### Step 3.7 — Segment and geo reads leave out a trashed document
+- Behaviours: `safety.trash.reads.segments-and-geo`
+- Files: fichero-server/src/fichero_server/api/routes/document/segments.py, fichero-server/src/fichero_server/api/routes/document/segment_readings.py, fichero-server/src/fichero_server/api/routes/document/documents.py
+- Tests: test_trash_hides_segment_and_geo_reads_5406
+- Done when: the test passes and the three entries are out of the known list
+- Size: S
+
+#### Step 3.8 — Status and integrity reads leave out a trashed document
+- Behaviours: `safety.trash.reads.status-and-integrity`
+- Files: fichero-server/src/fichero_server/api/routes/system/conversion.py, fichero-server/src/fichero_server/api/routes/system/migrations.py
+- Tests: test_trash_hides_status_reads_5406
+- Done when: the test passes and the two entries are out of the known list
+- Size: S
+
+#### Step 3.9 — The guard accepts a pinned ranking read
+- Behaviours: `safety.trash.reads.ranking-is-pinned`
+- Files: scripts/check_trash_seam_reads.py
+- Tests: fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py
+- Done when: the guard test passes with the pinned-read case and the five graph entries are out of the known list
+- Size: S
+
+### Stage 4 — Close the loops
+
+#### Step 4.1 — The workflow canvas registers its step through the helper
+- Behaviours: `undo.one-path.no-local-closures`
+- Files: fichero/fichero/Views/Workflow/Canvas/WorkflowCanvasView.swift, fichero/fichero/Views/Workflow/Editor/WorkflowEditor.swift
+- After: Step 3.1
+- Tests: fichero/Tests/Unit/general/Models/WorkflowCanvasUndoBoundaryTests.swift
+- Done when: WorkflowUndoProxy is deleted, a workflow edit is one window step the engine's undo reverses, and check_undo_coverage lists no local closure
+- Size: M
+
+#### Step 4.2 — The Trash read guard has no known gaps
+- Behaviours: `safety.trash.every-read-leaves-it-out`
+- Files: scripts/check_trash_seam_reads_known_gaps.json
+- After: Step 2.1, Step 3.7, Step 3.8, Step 3.9
+- Tests: fichero-server/tests/unit/scripts/test_check_trash_seam_reads_5406.py
+- Done when: the known-gaps file is empty and the guard passes
 - Size: S
 
 ## Test matrix
@@ -275,6 +372,9 @@ changes words only.
 ## Decisions
 
 - 2026-12-01 owner: The tier 1 engine milestones are approved in intent: observable-data-layer, audited-action-layer, engine-startup-lifecycle, importer, undo-trash-rollback. undo-trash-rollback folds the safety specs into one current spec. (moved from the master plan of 2026-11-28, §0.1 (Q31), #8514)
+- 2026-12-27 manager: the route axis of `check_undo_coverage` (550 known gaps) belongs to `harness/audited-action-layer.md` Step 1.7 (#7231); Step 2.4 waits on it and does not rebuild it here.
+- 2026-12-27 manager: the 15 Trash-read gaps are four small slices by file, each with its own behaviour, so workers run them in parallel; Step 4.2 empties the known list last.
+- 2026-12-27 manager: Swift tests written without a build do not make a behaviour [OK]; `undo.steps-end` and `safety.trash.put-back` stay [PARTIAL] until Step 3.6 runs them on a build.
 
 ## Open questions for the creative director
 
