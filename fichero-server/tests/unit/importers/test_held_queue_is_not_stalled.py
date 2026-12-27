@@ -21,7 +21,6 @@ from fichero_server.models import DocType, Document, FileType, Status
 @pytest.fixture
 def lib(db, monkeypatch):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     monkeypatch.setattr(derivatives, "_emit_queue_progress", lambda *a, **k: None)
     monkeypatch.setattr(derivatives, "_emit_queue_activity", lambda *a, **k: None)
     monkeypatch.setattr(derivatives, "STALL_SECONDS", 0.3)

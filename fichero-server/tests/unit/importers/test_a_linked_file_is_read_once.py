@@ -58,7 +58,6 @@ class _Counting:
 @pytest.fixture
 def lib(db, monkeypatch, tmp_path):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     monkeypatch.setattr(derivatives, "_emit_queue_progress", lambda *a, **k: None)
     monkeypatch.setattr(derivatives, "_emit_queue_activity", lambda *a, **k: None)
     jobs.set_paused(True)

@@ -20,7 +20,6 @@ from fichero_server.models import DocType, Document, FileType, Status
 @pytest.fixture
 def held(db, monkeypatch):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     jobs.set_paused(True)
     yield db
     jobs.set_paused(False)

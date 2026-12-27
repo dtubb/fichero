@@ -38,7 +38,6 @@ def _run_queued(monkeypatch, db, cards, state="queued"):
     run_id = jobs._insert(db, runner.KIND, "import-run", None, "import")
     db.execute("UPDATE jobs SET state = ?, detail = ? WHERE id = ?", [state, json.dumps({"runs": cards}), run_id])
     monkeypatch.setattr(runner, "material_arrived", lambda _db, _ids: run_id)
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: True)
 
 
 def test_a_run_with_search_and_names_takes_the_embed_and_the_names_draft(db, pages, monkeypatch):
@@ -57,7 +56,7 @@ def test_a_run_without_search_keeps_the_import_embed(db, pages, monkeypatch):
 def test_a_refused_run_keeps_todays_import(db, pages, monkeypatch):
     _run_queued(monkeypatch, db, [READ, NAMES, SEARCH], state="failed")
     derivatives.queue_derivatives(pages, library_path=str(db.path), db=db)
-    assert (_count(db, EMBED_KIND), _count(db, NLP_KIND)) == (6, 6)
+    assert (_count(db, EMBED_KIND), _count(db, NLP_KIND)) == (6, 0)
 
 
 def test_searchs_embed_clears_a_pages_pending(db, pages, monkeypatch):
@@ -72,7 +71,6 @@ def test_searchs_embed_clears_a_pages_pending(db, pages, monkeypatch):
 def test_what_runs_by_itself_says_search_and_names_run_once_at_the_end(db, monkeypatch):
     monkeypatch.setattr(runner, "_why_no_recipe_on_add", lambda _db: None)
     monkeypatch.setattr(runner, "_plan", lambda _db: {"refusals": [], "runs": [READ, NAMES, SEARCH], "skipped": []})
-    monkeypatch.setattr("fichero_server.importers.nlp_draft.auto_nlp_enabled", lambda: True)
     on_add = {e["job"]: e for e in runner.what_runs_by_itself(db)["on_add"] if e["job"]}
     for kind in (EMBED_KIND, NLP_KIND):
         assert on_add[kind]["runs"] is False and "once at the end" in on_add[kind]["why"]

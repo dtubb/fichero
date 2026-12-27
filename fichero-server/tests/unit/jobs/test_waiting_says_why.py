@@ -47,7 +47,6 @@ def stages(monkeypatch):
     ran: list[tuple[str, str]] = []
     monkeypatch.setattr(derivatives, "_thumbnail_stage", lambda doc_id, library: ran.append(("thumbnail", doc_id)))
     monkeypatch.setattr(derivatives, "_embed_stage", lambda doc_id, library: ran.append(("embed", doc_id)))
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     return ran
 
 

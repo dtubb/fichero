@@ -19,7 +19,6 @@ PAGES = 5000  # a thumbnail row and an embed row each: 10,000 held rows
 @pytest.fixture
 def held(db, monkeypatch):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     jobs.load_kinds()
     jobs.set_paused(True)  # nothing runs: the rows stay where the test puts them
     pages = [f"page-{i}" for i in range(PAGES)]

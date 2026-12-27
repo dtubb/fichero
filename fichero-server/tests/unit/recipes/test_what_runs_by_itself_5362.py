@@ -48,7 +48,6 @@ def test_activity_auto_what_runs_by_itself__says_what_an_import_and_a_correction
     assert on_add["run-a-recipe"]["runs"] is False and "Start has not been pressed" in on_add["run-a-recipe"]["why"]
     on_correction = _by_job(before["on_correction"])
     assert on_correction["make-a-vector"]["runs"] is True
-    assert on_correction["read-names-again"]["runs"] == on_add["nlp-draft"]["runs"]
 
     _finished(client, _start(client))
     answers["automatic"] = {"runs": True, "steps": ["lines", "read"]}

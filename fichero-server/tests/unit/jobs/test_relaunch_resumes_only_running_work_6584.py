@@ -78,7 +78,6 @@ def test_a_deleted_row_never_comes_back(held):
 
 
 def test_a_document_whose_derivative_failed_is_not_queued_again_at_open(held, monkeypatch):
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     failed = Document(name="bad.md", doc_type=DocType.file, file_type=FileType.text, status=Status.pending,
                       page_content="x", metadata={"derivative_error": "PIL cannot open this file"})
     stranded = Document(name="ok.md", doc_type=DocType.file, file_type=FileType.text, status=Status.pending,

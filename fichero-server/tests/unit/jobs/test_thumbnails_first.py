@@ -55,7 +55,6 @@ def timeline(monkeypatch):
 
     monkeypatch.setattr(derivatives, "_thumbnail_stage", thumbnail)
     monkeypatch.setattr(derivatives, "_embed_stage", embed)
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     return events
 
 

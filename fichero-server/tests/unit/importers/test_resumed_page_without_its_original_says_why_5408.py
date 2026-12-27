@@ -42,7 +42,6 @@ def _thumbnail_rows(db):
 def test_a_resumed_page_whose_original_is_gone_fails_naming_the_file_and_the_one_that_is_there_is_made(
         test_package, tmp_path, monkeypatch):
     monkeypatch.setattr(jobs, "_scheduler", jobs._Scheduler())
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     db = db_manager.get_database(test_package)
     there = tmp_path / "notebook" / "SM_NPQ_C01_050.jpg"
     there.parent.mkdir()

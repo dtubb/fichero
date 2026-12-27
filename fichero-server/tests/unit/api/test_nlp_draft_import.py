@@ -16,9 +16,7 @@ import pytest
 
 from fichero_server.importers import derivatives
 from fichero_server.importers.nlp_draft import (
-    AUTO_NLP_SETTING_KEY,
     NlpDraftResult,
-    auto_nlp_enabled,
     needs_nlp,
     passes_draft_quality_gate,
     run_nlp_draft,
@@ -540,74 +538,6 @@ class TestNlpStageInDerivatives:
 
 
 # =============================================================================
-# Settings: OFF means not queued at all.
-# =============================================================================
-
-
-class TestSettingGatesQueueing:
-    def test_default_is_off_for_now(self, db, test_package):
-        """Temporary manager decision (S1, team-lead review): the ruling's
-        default is ON, but there is no Settings row yet and no way to take
-        rows back -- unset means OFF until both exist. See
-        `nlp_draft._DEFAULT_ENABLED`'s docstring."""
-        from fichero_server.db.app import get_app_db
-
-        get_app_db().delete_setting(AUTO_NLP_SETTING_KEY)
-
-        assert auto_nlp_enabled() is False
-
-    def test_explicit_on_setting_is_read(self, db, test_package):
-        from fichero_server.db.app import get_app_db
-
-        get_app_db().set_setting(AUTO_NLP_SETTING_KEY, "true")
-        try:
-            assert auto_nlp_enabled() is True
-        finally:
-            get_app_db().delete_setting(AUTO_NLP_SETTING_KEY)
-
-    def test_explicit_off_setting_is_read(self, db, test_package):
-        from fichero_server.db.app import get_app_db
-
-        get_app_db().set_setting(AUTO_NLP_SETTING_KEY, "false")
-        try:
-            assert auto_nlp_enabled() is False
-        finally:
-            get_app_db().delete_setting(AUTO_NLP_SETTING_KEY)
-
-    def test_setting_off_queues_no_nlp_stage(self, db, test_package, monkeypatch):
-        # Stub the real embed stage -- this doc's page_content makes it
-        # embedding-eligible too, and the real embedder pays a real
-        # first-model-load cost this test has no interest in (slow-test
-        # fix, team-lead review).
-        monkeypatch.setattr(type(db), "embed", lambda self, d: True)
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
-        called = []
-        monkeypatch.setattr(
-            derivatives, "_nlp_stage", lambda *a, **kw: called.append(a)
-        )
-        doc = _text_doc(db)
-
-        futures = derivatives.queue_derivatives([doc], library_path=test_package)
-        _drain(futures)
-
-        assert called == []
-
-    def test_setting_on_queues_the_nlp_stage(self, db, test_package, monkeypatch):
-        monkeypatch.setattr(type(db), "embed", lambda self, d: True)
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: True)
-        called = []
-        monkeypatch.setattr(
-            derivatives, "_nlp_stage", lambda doc_id, library: called.append(doc_id)
-        )
-        doc = _text_doc(db)
-
-        futures = derivatives.queue_derivatives([doc], library_path=test_package)
-        _drain(futures)
-
-        assert called == [doc.id]
-
-
-# =============================================================================
 # #4830: an import never reads names by itself, whatever the old setting says.
 # =============================================================================
 
@@ -615,7 +545,7 @@ class TestSettingGatesQueueing:
 def test_an_import_never_runs_name_finding_even_with_the_old_setting_on(db, test_package, monkeypatch):
     from fichero_server.db.app import get_app_db
 
-    get_app_db().set_setting(AUTO_NLP_SETTING_KEY, "true")
+    get_app_db().set_setting("ingestion.auto_nlp", "true")
     try:
         monkeypatch.setattr(type(db), "embed", lambda self, d: True)
         called = []
@@ -626,7 +556,7 @@ def test_an_import_never_runs_name_finding_even_with_the_old_setting_on(db, test
 
         assert called == []
     finally:
-        get_app_db().delete_setting(AUTO_NLP_SETTING_KEY)
+        get_app_db().delete_setting("ingestion.auto_nlp")
 
 
 # =============================================================================
@@ -770,44 +700,6 @@ class TestChangeEventIsCoalescedOncePerDocument:
         run_nlp_draft(db, doc, **_stubs())
 
         assert calls == []
-
-
-# =============================================================================
-# Runs on the local-model lane with the embeds: one heavy model at a time,
-# grouped by model, at background QoS -- no pool of its own.
-# =============================================================================
-
-
-class TestRunsOnTheModelLane:
-    def test_nlp_stage_runs_on_the_model_lane_grouped_apart_from_the_embeds(self, db, test_package, monkeypatch):
-        """WHY: spaCy is a model; run beside the embedder it would put two models in memory, and
-        interleaved with it would swap them page by page. Thumbnails are not models and keep
-        their own two-wide lane (#1400). Which group goes first is the lane's choice, not this
-        stage's: the model it used last runs first (`activity.lane.group-by-model`), so after a
-        spaCy job the drafts go before the embeds. Since the embeds wait for the thumbnails
-        (#5585) both groups are queued when the lane picks, so that choice now shows."""
-        import threading
-
-        from fichero_server.execution import jobs
-
-        seen = []
-
-        def stage(name):
-            return lambda doc_id, library: seen.append((name, threading.current_thread().name))
-
-        monkeypatch.setattr(derivatives, "_thumbnail_stage", stage("thumbnail"))
-        monkeypatch.setattr(derivatives, "_embed_stage", stage("embed"))
-        monkeypatch.setattr(derivatives, "_nlp_stage", stage("nlp"))
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: True)
-        docs = [_text_doc(db), _text_doc(db, "Pedro vendió la casa.")]
-
-        _drain(derivatives.queue_derivatives(docs, library_path=test_package))
-
-        model_lane = [name for name, thread in seen if thread == "fichero-jobs-embed"]  # embeds and drafts: the small-model lane
-        assert sorted(model_lane) == ["embed", "embed", "nlp", "nlp"]  # every model stage on the one lane
-        assert model_lane in (["embed", "embed", "nlp", "nlp"], ["nlp", "nlp", "embed", "embed"])  # never interleaved
-        assert {thread for name, thread in seen if name == "thumbnail"} <= {"fichero-jobs-images"}
-        assert derivatives.MAX_CONCURRENT_DERIVATIVES == jobs.LANES["images"] == 2  # unchanged ceiling
 
 
 # =============================================================================

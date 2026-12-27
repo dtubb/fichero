@@ -45,55 +45,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 logger = logging.getLogger(__name__)
 
-#: App-wide setting (Settings > General > Ingestion, beside auto-extract/
-#: auto-embed). The RATIFIED default is ON ("no toggle" reads as "always
-#: runs unless you turn it off", the same reading `auto_embed` already
-#: gets -- not "no way to turn it off at all"). Swift-side settings row is
-#: a separate (Swift-lane) piece; this key is what it would read/write.
-AUTO_NLP_SETTING_KEY = "ingestion.auto_nlp"
-
-# TEMPORARY MANAGER DECISION, reversible in one line: default is OFF for
-# now, even though the ruling's default is ON. Reason: this writes into
-# real research libraries on every import with no Settings row yet to turn
-# it off and no way to take the rows back (S3's purge action closes that
-# second gap). Flip `_DEFAULT_ENABLED` back to True once (a) a Settings row
-# exists and (b) draft output has been reviewed against real OCR'd/
-# handwritten material, not just clean stub text.
-_DEFAULT_ENABLED = False
-
-# Local copy of the small true/false vocabulary already duplicated this way
-# in security/multiuser.py, security/discovery.py, security/remote_backend.py
-# -- one tiny constant per settings module is this codebase's own precedent,
-# not worth centralizing for a fourth caller.
-_TRUE_VALUES = {"1", "true", "yes", "on"}
-_FALSE_VALUES = {"0", "false", "no", "off"}
-
-
-def auto_nlp_enabled() -> bool:
-    """Whether the free NLP draft stage should run at import.
-
-    See `_DEFAULT_ENABLED`'s comment for why the default is temporarily OFF
-    rather than the ruling's ON. An explicit value always wins either way --
-    this is a default, not a lockout.
-    """
-    from fichero_server.db.app import get_app_db
-
-    try:
-        value = get_app_db().get_setting(AUTO_NLP_SETTING_KEY)
-    except Exception as exc:  # pragma: no cover - defensive, matches the
-        # multiuser.py precedent: a setting read failure never blocks import.
-        logger.warning("Could not read %s setting: %s", AUTO_NLP_SETTING_KEY, exc)
-        return _DEFAULT_ENABLED
-    if value is None:
-        return _DEFAULT_ENABLED
-    normalized = value.strip().lower()
-    if normalized in _TRUE_VALUES:
-        return True
-    if normalized in _FALSE_VALUES:
-        return False
-    return _DEFAULT_ENABLED  # unrecognised value -> the default, not a guess
-
-
 def needs_nlp(doc: "Document") -> bool:
     """Same population as embedding (#4823 ruling: "like embeddings") --
     any page that actually has extracted text."""
@@ -390,8 +341,6 @@ def _write_draft(db, doc, entities, kept_proposals, text: str) -> tuple[list[str
 
 
 __all__ = [
-    "AUTO_NLP_SETTING_KEY",
-    "auto_nlp_enabled",
     "needs_nlp",
     "NlpDraftResult",
     "run_nlp_draft",

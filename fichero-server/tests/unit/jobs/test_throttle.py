@@ -118,7 +118,6 @@ def test_activity_throttle_power_heat_memory__the_images_lane_is_not_held(db, te
     signals["in_use"] = True
     monkeypatch.setattr(derivatives, "_thumbnail_stage", lambda doc_id, library: "thumb")
     monkeypatch.setattr(derivatives, "_embed_stage", lambda doc_id, library: None)
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     doc = Document(name="a.md", doc_type=DocType.file, file_type=FileType.text, status=Status.pending,
                    page_content="text")
     db.save(doc)
