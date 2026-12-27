@@ -259,7 +259,8 @@ extension DocumentInspectorInfoTab {
                     documentId: document.id,
                     language: document.language,
                     languageMeta: document.languageMeta,
-                    actionsService: currentLibrary?.actionsService
+                    actionsService: currentLibrary?.actionsService,
+                    search: currentLibrary.map { CodeSearch(client: $0.segmentService.client) }
                 )
             }
             if visibleAttributes.contains(.language) {

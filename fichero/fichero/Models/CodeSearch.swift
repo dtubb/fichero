@@ -1,0 +1,27 @@
+import FicheroAPIClient
+
+/// The engine's language and script search (`GET /api/recipes/languages`, `/scripts`): ISO 639-3 joined with
+/// Glottolog, ISO 15924. The one search every language or script chooser asks (#8401); no surface keeps a list.
+struct CodeSearch {
+    let client: FicheroClient
+
+    /// A languoid with no BCP 47 tag becomes a private-use tag carrying its glottocode, so nothing picked is lost.
+    func languages(_ query: String) async throws -> [RecipeSetupStore.CodeChoice] {
+        guard case .ok(let okResponse) = try await client.api.searchLanguagesApiRecipesLanguagesGet(
+            query: .init(q: query, limit: 8)) else { return [] }
+        return try okResponse.body.json.items.map { match in
+            let code = match.code ?? match.glottocode.map { "und-x-\($0)" } ?? match.name
+            let detail = [match.language.map { "dialect of \($0)" }, match.glottocode.map { "Glottolog \($0)" }]
+                .compactMap { $0 }.joined(separator: " · ")
+            return RecipeSetupStore.CodeChoice(
+                code: code, name: match.name, detail: detail.isEmpty ? nil : detail,
+                usualScript: match.script, usualScriptName: match.scriptName)
+        }
+    }
+
+    func scripts(_ query: String) async throws -> [RecipeSetupStore.CodeChoice] {
+        guard case .ok(let okResponse) = try await client.api.searchScriptsApiRecipesScriptsGet(
+            query: .init(q: query, limit: 8)) else { return [] }
+        return try okResponse.body.json.items.map { .init(code: $0.code, name: $0.name, detail: nil) }
+    }
+}
