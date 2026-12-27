@@ -174,9 +174,7 @@ extension ZoomableImagePreview {
                     isEditing: windowState?.isEditingSegments == true
                 ),
                 isAnnotating: isDrawingRegion,
-                onAnnotate: { box in
-                    createAnnotation(box: box, tool: pendingAnnotationTool)
-                },
+                onAnnotate: { box in createAnnotation(box: box, tool: pendingAnnotationTool) },
                 pointer: pointerFeed,
                 onMoveCommit: { index, bbox in commitRegionMove(index: index, bbox: bbox) },
                 onPromote: { name, index in
@@ -185,7 +183,9 @@ extension ZoomableImagePreview {
                 onOpenRegion: { index in openRegion(atIndex: index) },
                 onReshapeCommit: { index, target, points in reshapeSegment(index: index, target, to: points) },
                 drawKind: windowState?.shapeKind ?? .box,
-                onDrawShapeCommit: { kind, points in drawSegmentShape(kind, points: points) },
+                onDrawShapeCommit: { kind, pts in
+                    drawSegmentShape(kind, points: pts, selectingResult: windowState?.activeMarkupTool == .select)
+                },
                 onDrawBox: { box in drawBoxOfLastKind(box) },
                 onDrawRegionBox: { box in
                     drawSegmentShape(.polygon, points: SegmentShapes.corners(ofRect: box), selectingResult: true)

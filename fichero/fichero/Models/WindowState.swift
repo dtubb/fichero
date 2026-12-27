@@ -236,10 +236,12 @@ class WindowState {
     var knifeStroke: [[Double]] = []
 
     /// Close the drawing: its points, and it ends. Too few: nil, a notice why, points kept. None: nil.
-    func closeDrawing() -> [[Double]]? {
+    /// `kind` is what the points make when it is not the Shape tool's (a baseline ⌥-clicked in Select).
+    func closeDrawing(as kind: SegmentShapes.DrawKind? = nil) -> [[Double]]? {
+        let kind = kind ?? shapeKind
         guard !drawingPoints.isEmpty else { return nil }
-        guard drawingPoints.count >= shapeKind.minimumPoints else {
-            segmentNotice = shapeKind.tooFewWords
+        guard drawingPoints.count >= kind.minimumPoints else {
+            segmentNotice = kind.tooFewWords
             return nil
         }
         defer { drawingPoints = [] }
