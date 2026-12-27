@@ -163,3 +163,23 @@ def test_after_the_first_piece_lands_the_rest_is_handed_in_again_at_the_original
     rest = next(x for x in steps_of("lane-x") if x["step"] == "batch-2")
     assert rest["why"] == f"DONE {heads[-1]} (external)", rest
     assert any(r.get("event") == "queue" and r.get("state") == "rest-queued" for r in journal.read())
+
+
+def test_a_maintainer_lane_is_never_cut_or_refused_at_done(state, tmp_path):
+    """The bound skips a maintainer lane's batch (check_tool.diff_bound): a 50-file commit is handed in whole."""
+    wt = lane_repo(tmp_path)
+    head = commit(wt, [f"src/f{j}.py" for j in range(50)], "feat(x): big (#9)")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7", maintainer=True)
+    assert queue.done("lane-x") == ""
+    s = steps_of("lane-x")[0]
+    assert s["head"] == head and "rest" not in s, s
+
+
+def test_a_lane_whose_base_does_not_resolve_is_handed_in_whole(state, tmp_path, monkeypatch):
+    """With no origin/integration to measure from, done does not refuse for the missing base: the ladder judges the hand-in."""
+    wt = lane_repo(tmp_path)
+    head = commit(wt, [f"src/f{j}.py" for j in range(50)], "feat(x): big (#9)")
+    queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
+    monkeypatch.setattr(queue, "BASE_REF", "origin/no-such-branch")
+    assert queue.done("lane-x") == ""
+    assert steps_of("lane-x")[0]["head"] == head
