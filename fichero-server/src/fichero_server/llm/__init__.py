@@ -2913,7 +2913,7 @@ async def vision(
     # Content-addressed cache (#2224) — skip remote call for identical inputs.
     _cache_key = _vision_cache_key(config, prompt, images)
     with _LLM_RESULT_CACHE_LOCK:
-        if _cache_key in _LLM_RESULT_CACHE:
+        if _cache_key in _LLM_RESULT_CACHE and not provider_batch.strict_replay_on():  # a strict book is asked first
             return _LLM_RESULT_CACHE[_cache_key]
     # A step sent as a provider batch: its calls captured, then answered from the batch's lines (#5940).
     if (seamed := provider_batch.through_the_seam(_cache_key, prompt, images)) is not None:

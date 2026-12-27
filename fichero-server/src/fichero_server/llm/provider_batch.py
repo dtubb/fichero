@@ -359,6 +359,11 @@ def _strict_line(path: str, key: str) -> BatchLine:
     return line
 
 
+def strict_replay_on() -> bool:
+    """A strict replay book is set and no seam is active: the book answers a vision call before the result cache."""
+    return bool(os.environ.get(REPLAY_BOOK_ENV)) and _SEAM.get() is None
+
+
 def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLine | None:
     """`llm.vision`'s hook, at its cache lookup: a capture's stand-in text, the batch's line for this call, or None to go
     on as a plain call."""
