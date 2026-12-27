@@ -127,6 +127,34 @@ def _candidate(card: Any, job: str, *, picked: str | None, recommended: str | No
                          if card.cer_measured_here is not None else "not yet measured on your pages")}
 
 
+def offered_order(card: Any) -> tuple[int, int, str]:
+    """The person's cloud models top the list, likely the best readers (owner 2026-10-23), in their frontier family's
+    expected order (`frontier_rank`), then by provider; then the rest."""
+    from fichero_server.recipes.discovery import frontier_rank
+
+    runs_on = str(card.runs_on)
+    return (0, frontier_rank(card), runs_on.split(":", 1)[1]) if runs_on.startswith("cloud:") else (1, 0, "")
+
+
+def menu_order(cards: list[Any], a: Any) -> dict[str, Any]:
+    """The step menu's `fits` and `rank` (#8373): each card's script fit, and the order the candidates route numbers the
+    kept cards in, every other card one shared tail place. Empty when the project has no answers yet."""
+    if a is None:
+        return {}
+    from fichero_server.recipes.assemble import kept_order, script_fit
+
+    material = a.materials[0] if a.materials else "handwriting"
+    places: dict[str, dict[str, int]] = {}
+
+    def _place(j: str, c: Any) -> int:
+        if j not in places:
+            places[j] = {k.id: i for i, k in enumerate(kept_order(j, cards, a, material), 1)}
+        return places[j].get(c.id, len(places[j]) + 1)
+
+    return {"fits": lambda c: script_fit(c, a, material),
+            "rank": lambda j, c, picked: (c.id != picked, offered_order(c)[0] != 0, _place(j, c), offered_order(c), c.id)}
+
+
 def step_choices(recipe: dict[str, Any] | None, answers: dict[str, Any] | None, cards: list[Any], *, may_leave: bool,
                  pages: int | None = None, places_of: Callable[[Any], list[dict[str, Any]]] | None = None,
                  fits: Callable[[Any], str | None] | None = None,

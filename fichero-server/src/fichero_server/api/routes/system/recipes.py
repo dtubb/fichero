@@ -1732,6 +1732,7 @@ async def model_candidates(
     `q` keeps the candidates whose name, id or short name contains it (any case). `keys` (repeated, 50 at most) keeps the cards with those bookmark keys, each
     as it stands in the whole list (its rank, its place); an unknown key matches nothing. Refused (422), in words, for an unknown script, language, material or job."""
     from starlette.concurrency import run_in_threadpool
+    from fichero_server.recipes.step_choices import offered_order
     from fichero_server.recipes.assemble import (
         READ_MATERIALS, READING_JOBS, _refusal, kept_order, lists_project_languages, script_coverage, needs_permission, offered_to_compare, other_period, script_fit as card_script_fit)
     from fichero_server.recipes.discovery import (
@@ -1879,7 +1880,7 @@ async def model_candidates(
         link=model_link(c), other_period=other_period(c, a), compared_by_default=c.id in compared,
         bookmark_key=keys[c.id], bookmarked=bool(keys[c.id] and (kept.get(keys[c.id]) or {}).get("bookmarked")),
         cost=c.cost, made_by=made_by(c), period=period_words(c), material=sorted(c.material), script_fit=card_script_fit(c, a, material),
-    ) for c in sorted(cards, key=lambda c: (c.id != pick, _offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), _offered_order(c), c.id))]
+    ) for c in sorted(cards, key=lambda c: (c.id != pick, offered_order(c)[0] != 0, rank.get(c.id, len(rank) + 1), offered_order(c), c.id))]
     coverage = script_coverage(a, [i.script_fit for i in items])  # read before the search and the tier cap (#8373)
     if worth_only:  # the finder's list (owner 2026-10-23); without it every candidate, as Compare and the tests read it
         items = worth_listing(items, languages=tags)
@@ -1960,15 +1961,6 @@ def for_the_project(cards: list[Any], job: str, a: Any, material: str, chosen_id
         return c.languages is None or not a.languages or bool(c.languages & with_aliases(a.languages))
 
     return [c for c in cards if c.id == chosen_id or fits(c)]
-
-
-def _offered_order(card: Any) -> tuple[int, int, str]:
-    """The person's cloud models top the list, likely the best readers (owner 2026-10-23), in their frontier family's
-    expected order (`frontier_rank`), then by provider; then the rest."""
-    from fichero_server.recipes.discovery import frontier_rank
-
-    runs_on = str(card.runs_on)
-    return (0, frontier_rank(card), runs_on.split(":", 1)[1]) if runs_on.startswith("cloud:") else (1, 0, "")
 
 
 # =============================================================================
@@ -2332,7 +2324,7 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
                      clusters: list[str] | tuple[str, ...] = ()) -> list[dict[str, Any]]:
     """The plan's per-step candidates over every card the finder knows, local and cloud (`recipes/step_choices.py`). A project
     whose answers cannot be read has none (the plan says why elsewhere)."""
-    from fichero_server.recipes.step_choices import step_choices
+    from fichero_server.recipes.step_choices import menu_order, step_choices
 
     if not setup["recipe"]:
         return []
@@ -2345,23 +2337,10 @@ def _step_choices_of(setup: dict[str, Any], *, may_leave: bool, pages: Optional[
     from fichero_server.recipes.where_it_runs import places_it_can_run
 
     mac_gb, hf_ready = this_mac_memory_gb(), bool(remote_compute(price=False)["available"])  # never the network
-    from fichero_server.recipes.assemble import kept_order, script_fit  # the models finder's words and order (#8373)
-
-    material = a.materials[0] if a and a.materials else "handwriting"
     offered = _offered_cards(a)
-    # the candidates route's place: the kept cards numbered by the rules, every other card one shared tail place (#8373)
-    places: dict[str, dict[str, int]] = {}
-
-    def _place(j: str, c: Any) -> int:
-        if j not in places:
-            places[j] = {k.id: i for i, k in enumerate(kept_order(j, offered, a, material), 1)}
-        return places[j].get(c.id, len(places[j]) + 1)
-
     return step_choices(setup["recipe"], setup["answers"], offered, may_leave=may_leave, pages=pages,
                         places_of=lambda c: places_it_can_run(c, this_mac_gb=mac_gb, hf_ready=hf_ready, clusters=clusters),
-                        fits=(lambda c: script_fit(c, a, material)) if a is not None else None,
-                        rank=(lambda j, c, picked: (c.id != picked, _offered_order(c)[0] != 0, _place(j, c),
-                                                    _offered_order(c), c.id)) if a is not None else None)  # the candidates route's own order (#8373)
+                        **menu_order(offered, a))  # the candidates route's order and each card's script fit (#8373)
 
 
 def _reader_notes(runs: list[dict[str, Any]]) -> list[str]:
