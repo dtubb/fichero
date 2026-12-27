@@ -244,6 +244,15 @@ def run_nlp_draft(
 
     entity_ids, claim_ids = _write_draft(db, doc, gated_entities, kept, text)
 
+    # #1798: a page's text and its translation give one set of rows; each claim is tagged with the language the
+    # page's text was read in (`source_languages`), no marker in the page text itself.
+    from fichero_server.models.knowledge import KnowledgeClaim  # noqa: PLC0415
+
+    for claim_id in claim_ids:
+        claim = db.get(KnowledgeClaim, claim_id)
+        claim.source_languages = [lang]
+        db.save(claim)
+
     if entity_ids or claim_ids:
         from fichero_server.workflows.tools._workflow_change_emit import (
             emit_workflow_kg_changes_for_db,
