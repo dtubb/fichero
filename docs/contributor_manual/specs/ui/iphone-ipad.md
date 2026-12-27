@@ -156,9 +156,9 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
 
 - `ios.offline.capture-only` — **[PARTIAL]** (#3278, #2353) with no connection the phone captures (camera scan or
   Photos) into a queue kept on the device, shows the queue and its count, and uploads when the Mac is next reachable (the
-  connected edge calls `resumePendingUploads`, and each upload sends the capture's bytes to the engine, #3281;
-  `fichero/Tests/Unit/general/Models/MobileCaptureQueueTests.swift` and its siblings). It promises nothing else offline: no project of its own, no reading, no search. Owed: the same capture can
-  be imported twice (#5884); capture is not offered before the first pairing.
+  connected edge calls `resumePendingUploads`; `fichero/Tests/Unit/general/Models/MobileCaptureQueueTests.swift` and its
+  siblings). It promises nothing else offline: no project of its own, no reading, no search. Owed: the same capture can
+  be imported twice (#5884); capture is not offered before the first pairing. *Built 2026-12-27 (#3281):* each upload sends the capture's bytes to the engine (`POST /api/documents/import-batch`), never the phone's path.
 - `ios.offline.says-what-it-is` — **[GAP]** (#6754; its own issue → #6868) a phone opened with no connection says "Not connected to <Mac>" and
   that captures will wait, in place of an empty project. A paired device has no reference of its own
   (`ios.project.never-its-own-path`), so the workspace is drawn over none, with the recovery bar above it. Test (not yet written): with `ios.project.never-its-own-path`.

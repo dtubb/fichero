@@ -7,7 +7,7 @@ extension ImportService {
     func uploadFileBytes(_ url: URL, parentId: String?) async throws -> Document {
         let data = try Data(contentsOf: url)
         let part = OpenAPIRuntime.MultipartPart(
-            payload: Components.Schemas.Body_import_files_together_api_documents_import_batch_post.FilesPayload(
+            payload: Components.Schemas.BodyImportFilesTogetherApiDocumentsImportBatchPost.FilesPayload(
                 body: OpenAPIRuntime.HTTPBody(data)
             ),
             filename: url.lastPathComponent

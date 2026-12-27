@@ -1159,14 +1159,6 @@
     "spec": "no spec",
     "user": "an operator, from the CLI"
   },
-  "POST /api/documents/import-batch": {
-    "class": "app-todo",
-    "area": "sources",
-    "why": "a multi-file drop imported as one set so layout files pair with their pages",
-    "spec": "docs/contributor_manual/specs/importer/importer.md",
-    "surface": "drag and drop; File > Import",
-    "surface_home": "drafted"
-  },
   "POST /api/documents/pdfs/backfill-pages": {
     "class": "not-for-app",
     "area": "system",
