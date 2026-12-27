@@ -366,6 +366,8 @@ jobs:
         timeout-minutes: 60
         run: |
           set -o pipefail
+          # #8548: the FicheroCore package's tests must build on their own (a test using an app-only type broke it unseen)
+          (cd fichero/fichero-core && swift build --build-tests)
           # COMPILATION_CACHE_ENABLE_CACHING=NO: its store filled the disk (#8489)
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
