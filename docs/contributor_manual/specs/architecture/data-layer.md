@@ -86,14 +86,16 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
 
 ### Which store owns what
 
-- `data.store.duckdb-is-truth` [PARTIAL] — every fact a person made or accepted is a row in DuckDB; nothing is
+- `data.store.duckdb-is-truth` [OK] — every fact a person made or accepted is a row in DuckDB; nothing is
   only in LanceDB or only in a derived file, and any vector can be rebuilt from its row. Alias:
   `data.cross-store.duckdb-is-truth`. Code: `db/__init__.py:6862-6872` (a vector row is written from a document
   row); the embedders read DuckDB rows only. Guard: a test that deletes `vectors/` and finds every document, reading
-  and statement intact. Test: none found. Step 2.7, #8093.
+  and statement intact. Built: `fichero-server/tests/unit/db/test_vectors_are_derived.py::test_deleting_the_vectors_folder_loses_no_document_and_a_rebuild_restores_every_vector`
+  deletes `vectors/`, finds every document and statement, and a rebuild restores a vector for each. Step 2.7, #8093.
 - `data.store.lance-is-derived` [PARTIAL] — a project's `vectors/` folder can be deleted and rebuilt from its
-  database, and the app says search is rebuilding meanwhile. Code: re-embed and `db/vector_swap.py`. Test: none found
-  for the delete-and-rebuild path. Step 2.7, #8093.
+  database, and the app says search is rebuilding meanwhile. Code: re-embed and `db/vector_swap.py`. Built: the
+  delete-and-rebuild path is held by `fichero-server/tests/unit/db/test_vectors_are_derived.py`. Not yet: the app's
+  "search is rebuilding" notice is not tested. Step 2.7, #8093.
 - `data.store.one-process` [PARTIAL] — one engine process holds a project read-write; a second is refused in words
   naming the file (`db/__init__.py:1251-1262`). Behaviour measured on DuckDB 1.5.6 by the review. The wording is
   held with a mocked lock error by `test_connect_reports_actionable_library_lock_error` in
@@ -281,9 +283,11 @@ The two vector-lock lines of the database review are kept under their LanceDB id
 Measured by the LanceDB review with raw lancedb 0.42.1 following the code's call pattern; `fichero_server` was not
 imported and its tests were not run.
 
-- `data.lance.one-engine-process` [PARTIAL] — only the engine process that holds the DuckDB file opens the vector
+- `data.lance.one-engine-process` [OK] — only the engine process that holds the DuckDB file opens the vector
   folder. Built: `Database.__init__` opens DuckDB first, DuckDB holds the file exclusively, and the forked embed
-  child never touches Lance (`db/embed_process.py:255-274`). By reading; no test found. Step 2.7, #8093.
+  child never touches Lance (`db/embed_process.py:255-274`). Test: `fichero-server/tests/unit/db/test_one_engine_process.py::test_a_second_engine_process_is_refused_before_it_opens_the_vectors_folder`
+  runs a second real process against a project held by a first; it is refused and records no LanceDB connect.
+  Step 2.7, #8093.
 - `data.lance.one-writer-lock-per-package` [BROKEN] — every Lance write, compaction and index build on a package
   holds one process-wide lock, across every `Database` object for that project. Alias:
   `data.concurrency.lance-one-writer`. Today the lock is per `Database` object (`db/__init__.py:1144`), a library
@@ -297,7 +301,9 @@ imported and its tests were not run.
   `db/embeddings.py:854-855`, `:1709-1710`); 14 of 25 kills left 1 to 3 documents with no vectors. The one-commit
   form (`merge_insert`) was verified on the pinned versions. Step 2.2, #8057.
 - `data.lance.survives-kill` [PARTIAL] — a kill at any point leaves every table readable. Measured: 0 of 25 kills
-  during delete, add and optimize left an unreadable table. No test in the repository holds it. Step 2.7, #8093.
+  during delete, add and optimize left an unreadable table. Built: `fichero-server/tests/unit/db/test_lance_survives_kill.py::test_a_kill_during_writes_leaves_the_table_readable_and_searchable`
+  kills a writer at five moments during adds, deletes and optimize. Not yet: the test covers five kill moments, not
+  every point, and the 25-kill measurement is the review's, not a test. Step 2.7, #8093.
 - `data.lance.no-zero-grace-cleanup` [BROKEN] — old table versions are pruned only after a grace period, so a
   search or a write in flight is never broken by a compaction. Alias:
   `data.concurrency.lance-readers-keep-their-version`. Today a replace compacts with `grace=timedelta(0)`
@@ -323,7 +329,9 @@ imported and its tests were not run.
   included. Step 2.6, #8062 and #8063.
 - `data.lance.filters-are-escaped` [PARTIAL] — no caller value reaches a Lance filter unescaped. Built: every
   `.where` and `.delete` string is made in `db/__init__.py`, `db/embeddings.py` or `knowledge/entity_vectors.py`
-  with `'` doubled; six hostile values matched and deleted nothing, measured. No test in the repository holds it.
+  with `'` doubled; six hostile values matched and deleted nothing, measured. Built: `fichero-server/tests/unit/db/test_lance_filters_are_escaped.py`
+  holds the six hostile values through `delete_embedding`. Not yet: the other `.where` and `.delete` sites are not
+  tested.
   Step 2.7, #8093.
 - `data.lance.no-full-scan-per-search` [PARTIAL] — a search reads no whole column beyond the search itself. Today
   `assert_vector_table_model_compatible` (`db/embeddings.py:1508-1512`) reads every row's model id on every search
