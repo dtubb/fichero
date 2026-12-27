@@ -59,7 +59,7 @@ STALE_H: list = [dict(stale.HOURS)]  # [loop].stale_hours.<state> over the defau
 SENT_H: list = [3.0]  # [loop].sent_hours: a sent step this old with no row of its own is one alert (retry, park)
 SILENT_MIN: list = [30.0]  # [loop].silent_minutes: a sent step this old whose run log and pane have both been quiet this long has its run killed and restarts (0 = off)
 MAX_ROUNDS: list = [3]  # [loop].max_rounds: fix rounds a step is sent in all, across sessions and retries; past it the step is blocked with every finding (#7168)
-PER_STAGE: list = [False]  # [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
+PER_STAGE, WRITER_LADDER = [False], [()]  # WRITER_LADDER[0]: [loop].writer_ladder (#8216). PER_STAGE: [review].per_stage: a worker lane's steps wait `held` for one review of their build-order stage (local.speed.one-review-per-stage)
 CLOSE_IDLE: list = [False]  # [loop].close_idle_sessions: an idle session is closed once its handoff is written (local.flow.idle-sessions-close, #6887)
 IDLE_BLOCKED_S = 30 * 60  # a blocked step this old holds no session
 BLOCKED_H: list = [4.0]  # [loop].blocked_hours: a blocked step this old is retried once in a fresh session, then parked (#6466)
@@ -76,7 +76,7 @@ REWRITE = "rewrite that commit; a later commit does not clear it (history is pus
 
 
 TEST_PYTHON: list = [""]  # [check].python: the interpreter with pytest a worker runs its tests with (local.run.worker-knows-its-test-python)
-CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5, "small_builder": False, "writer_ladder": ()}  # [queue]; small_builder: [models].small_builder is declared: batching and session keeping
+CFG: dict = {"batch_max": 4, "session": "lane", "session_max_context": 0.70, "session_max_steps": 5, "small_builder": False}  # [queue]; small_builder: [models].small_builder is declared: batching and session keeping
 PART_HEAD = re.compile(r"(?m)^## PART (\d+) \(((?:#\d+(?:, )?)+)\)$")  # a batch brief's part heading: the part number and its issues
 
 
@@ -95,7 +95,7 @@ def load_cfg(root) -> None:
     CFG.update(cfg)
     toml = tomllib.loads(f.read_text()) if f.is_file() else {}
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
-    PER_STAGE[0], CFG["small_builder"], CFG["writer_ladder"] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {}), tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: writer_ladder[0] writes a step's first session
+    PER_STAGE[0], CFG["small_builder"], WRITER_LADDER[0] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {}), tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: writer_ladder[0] writes a step's first session
 
 
 def parts_of(text: str) -> dict[int, tuple[list[int], str]]:
@@ -441,7 +441,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
         lane["steps"].append({"step": step, "brief": str(brief), "issues": list(issues), "waits": list(waits or []), "state": "queued",
                               "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": _now(), **({"triage_only": True} if triage_only else {}),
                               **({"read_only": True} if read_only else {}), **({"model_role": model_role} if model_role else {}),
-                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"], ladder=CFG["writer_ladder"]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
+                              **({"milestone": milestone} if milestone else {}), "kind": models.kind_of(btext := Path(brief).read_text() if Path(brief).is_file() else ""), "sized": models.sized_start(btext, "sonnet", [x for y in lanes for x in y["steps"]], small=CFG["small_builder"], ladder=WRITER_LADDER[0]) if not model_role and (role or lane.get("role", "")) in ("", "builder") else ""})  # #7769: burn.continue_lane reads it when the lane lost its own
         save(lanes)
     journal.append("queue", lane=lane_id, step=step, state="queued", detail=f"after {', '.join(waits or []) or 'nothing'}", brief=str(brief), issues=list(issues), worktree=lane["worktree"])  # the parked sweep queues a lost step again from it (#8491)
     return ""

@@ -133,10 +133,10 @@ def test_writer_ladder_first_session_uses_haiku_a_named_model_wins(tmp_path, mon
     """local.models.writer-ladder (#8216): with [loop].writer_ladder, any step of a Sonnet lane starts on ladder[0]; a brief that names a model keeps it."""
     monkeypatch.setattr(journal, "STATE", tmp_path)
     (tmp_path / "harness.toml").write_text('[loop]\nwriter_ladder = ["haiku", "sonnet"]\n')
-    monkeypatch.setitem(queue.CFG, "writer_ladder", ())
+    monkeypatch.setattr(queue, "WRITER_LADDER", [()])
     queue.load_cfg(tmp_path)
-    assert queue.CFG["writer_ladder"] == ("haiku", "sonnet")
-    ladder = queue.CFG["writer_ladder"]
+    assert queue.WRITER_LADDER[0] == ("haiku", "sonnet")
+    ladder = queue.WRITER_LADDER[0]
     assert models.sized_start(FEATURE, "sonnet", [], ladder=ladder) == "haiku"
     assert models.sized_start(FEATURE, "sonnet", [], ladder=()) == "", "no ladder: the lane's model"
     assert models.sized_start(FEATURE + "\nModel: sonnet\n", "sonnet", [], ladder=ladder) == "", "a named model wins"
