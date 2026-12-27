@@ -1733,6 +1733,7 @@ class Database(DatabaseEmbeddingMixin):
         from fichero_server.models.campaigns import Campaign, CampaignMembership, ReadingCampaigns
         from fichero_server.models.rights import RightsRecord
         from fichero_server.models.signs import DeclaredSign, SignList
+        from fichero_server.models.identifications import Mark
         from fichero_server.models.readings import LibraryReadingLevel
         from fichero_server.models.transfer import TransferRecord
         from fichero_server.models import (
@@ -1848,7 +1849,7 @@ class Database(DatabaseEmbeddingMixin):
             # Slice 14 (#4935, #4953) and slice 9's signs (#4939): source-model records that were
             # created on first save and so missed the open-time schema (found sweeping after the
             # lead's review of PageLineMap). Declared, so a library gains them when it opens.
-            DeclaredSign, SignList,
+            DeclaredSign, SignList, Mark,
             EditorialFact,
             KgComment,
             Hand,

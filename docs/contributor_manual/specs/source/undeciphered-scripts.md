@@ -416,8 +416,9 @@ Seeing and correcting:
 - `decipher.see.selection-carries` — **[GAP]** (#5339) the same selection carries from view to view.
 
 Marks and identifications:
-- `decipher.mark.before-sign` — **[GAP]** (#5329) a mark can be recorded with only its shape and
+- `decipher.mark.before-sign` — **[PARTIAL]** (#5329) a mark can be recorded with only its shape and
   no identification, and is counted, compared and clustered as a mark.
+  **Built:** a mark is a segment recorded by `mark.record`, counted by `GET /api/signs/marks` with its unidentified count (`fichero-server/tests/unit/api/test_marks_5329.py`). **Not built:** comparing and clustering marks.
 - `decipher.ident.is-a-judgement` — **[GAP]** (#5329) identifying a mark as a sign is a claim
   with its maker, certainty, sign list and note, and never overwrites another identification.
 - `decipher.ident.rivals-coexist` — **[GAP]** (#5329) a mark can carry several identifications
