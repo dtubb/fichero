@@ -52,9 +52,7 @@ logger = logging.getLogger(__name__)
 
 def _safe_isoformat(value) -> str:
     """Return ISO string when value behaves like datetime, else now."""
-    return (
-        value.isoformat() if hasattr(value, "isoformat") else utc_now().isoformat()
-    )
+    return value.isoformat() if hasattr(value, "isoformat") else utc_now().isoformat()
 
 
 def _read_file_content(path: str | None, max_chars: int = 5000) -> str | None:
