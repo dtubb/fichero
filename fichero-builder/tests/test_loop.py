@@ -1122,7 +1122,7 @@ def test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a
     by = {x["step"]: x for x in steps_of("ext")}
     assert [h for h, _ in fake.landed_calls] == ["hbatch-1", "hbatch-3"], "pieces 1 and 3 land; piece 2 does not"
     assert by["batch-2"]["state"] == "blocked" and by["batch-3"]["state"] == "landed"
-    assert g(by["batch-3"]["land_tree"], "log", "--format=%s", "origin/integration..HEAD").splitlines() == ["p3 (#8553)"], "piece 3 alone"
+    assert g(by["batch-3"]["land_tree"], "log", "--format=%s", f"{heads[0]}..HEAD").splitlines() == ["p3 (#8553)"], "piece 3 alone, on piece 1's tip (the fake landing moved origin/integration: fe74c56667)"
     assert by["batch-3"]["piece_head"] == heads[2]
     assert by["batch-4"]["state"] == "done" and by["batch-4"]["waits_on"] == "batch-2" and "touches p2" in by["batch-4"]["why"]
     rows = [r for r in journal.read() if r.get("state") in ("piece-waits", "piece-goes-on")]
