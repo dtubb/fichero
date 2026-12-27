@@ -362,7 +362,7 @@ def _build_share_url(request: Request, object_type: str, object_id: str | None) 
 def _name_the_host_in_the_project(library_path: str, ctx: ActionContext) -> None:
     """Write `sharing-host.json` into the shared project's root: where its host is and which person to ask (#5898). The host's
     person is the sharer (else the owner). Never raises: sharing works without it."""
-    from fichero_server import sharing_host_file
+    from fichero_server.security import sharing_host_file
 
     try:
         app_db = get_app_db()

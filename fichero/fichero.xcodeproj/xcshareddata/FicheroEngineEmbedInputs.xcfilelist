@@ -237,6 +237,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/checking/job.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/line_check.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/tie_text.py
 $(SRCROOT)/../fichero-server/src/fichero_server/checking/verdicts.py
+$(SRCROOT)/../fichero-server/src/fichero_server/checking/verification_targets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/citations/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/citations/renderer.py
 $(SRCROOT)/../fichero-server/src/fichero_server/core/__init__.py
@@ -876,12 +877,12 @@ $(SRCROOT)/../fichero-server/src/fichero_server/security/remote_access_tls.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/remote_backend.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/revocation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/security_scoped_access.py
+$(SRCROOT)/../fichero-server/src/fichero_server/security/sharing_host_file.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/sharing_report.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/synced_host.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/tailscale_serve.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/url_security.py
 $(SRCROOT)/../fichero-server/src/fichero_server/security/xml_security.py
-$(SRCROOT)/../fichero-server/src/fichero_server/sharing_host_file.py
 $(SRCROOT)/../fichero-server/src/fichero_server/split_carry.py
 $(SRCROOT)/../fichero-server/src/fichero_server/startup_warnings.py
 $(SRCROOT)/../fichero-server/src/fichero_server/sync_folder.py
@@ -932,7 +933,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/transfer/membership.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/move.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/plan.py
 $(SRCROOT)/../fichero-server/src/fichero_server/transfer/remote.py
-$(SRCROOT)/../fichero-server/src/fichero_server/verification_targets.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/action_store.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/activity.py
