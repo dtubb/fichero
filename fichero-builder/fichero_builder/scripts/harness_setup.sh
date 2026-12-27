@@ -143,6 +143,7 @@ else as_worker "$GITBIN" config --global --add safe.directory "$WORKROOT/*"; fi
 say "6. the worker's clone, anonymous over https (no credential exists for this user)"
 if [ "$DRY" = 0 ] && sudo -n -u "$WUSER" -H test -d "$WORKROOT/clone/.git"; then echo "clone exists: skipped"
 else as_worker "$GITBIN" clone "$REPO_URL" "$WORKROOT/clone"; fi
+as_worker "$GITBIN" -C "$WORKROOT/clone" config core.sharedRepository group  # two users write this .git (#7761)
 
 run_probe
 
