@@ -97,6 +97,7 @@ class Config:
     remote: str = ""                    # "host:dir": the engine pytest runs go over ssh to that machine ("" = here); unreachable = an alert, then the next in `remotes`, then here
     remotes: tuple = ()                 # [check].remote as a LIST ("imac:~/g", "air:~/g"): tried in order; one alert per runner that is down
     remote_python: str = ""             # the interpreter there ("" = <dir>/venv/bin/python)
+    lock_venv: str = ""                 # #7766: the tree's uv.lock ("fichero-server/uv.lock"); a runner's Python rungs run in a venv synced from THAT lock, cached by its hash ("" = the gate venv as it is)
     pytest_workers: int = 0             # pytest-xdist workers for a test rung run HERE, at most this many (0 or 1 = one process)
     pytest_runner_spare: int = -1       # on a runner: pytest-xdist workers = its cores minus this (negative = one process)
     guard_inputs: dict = field(default_factory=dict)  # {guard stem: [path prefixes it reads]}: its cache key (speed 5); undeclared = the whole tree
@@ -209,7 +210,7 @@ def load(root) -> Config:
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
-        remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
+        remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python), lock_venv=c.get("lock_venv", d.lock_venv),
         pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
@@ -1213,6 +1214,18 @@ def _gate_python(cfg: Config, gate: str) -> str:
     return cfg.remote_python or f"{gate}/venv/bin/python"
 
 
+def lock_venv_script(py: str, gate: str, lock: str) -> str:
+    """#7766: shell that prints the python of a venv synced from the tree's own `lock`: `<gate>/lockvenv/<hash of the lock>`, built once
+    (the gate venv's packages first, so its test plugins stay, then `uv export --frozen --extra dev` of the lock on top, never the project
+    itself) and reused by every run of that lock. Any failed step exits non-zero with its output; a half-built venv is never the cached one."""
+    q = shlex.quote
+    return (f'set -e; L={q(lock)}; V={q(gate)}/lockvenv/$(shasum "$L" | cut -c1-12); export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH" UV_CACHE_DIR={q(gate)}/uvcache; '
+            f'if [ ! -x "$V/bin/python" ]; then rm -rf "$V.tmp"; mkdir -p "$(dirname "$V")"; uv venv -q --python {q(py)} "$V.tmp"; '
+            f'uv pip freeze --python {q(py)} > "$V.tmp.pins"; uv pip install -q --python "$V.tmp/bin/python" -r "$V.tmp.pins"; '
+            f'(cd "$(dirname "$L")" && uv export --frozen --extra dev --no-emit-project --no-hashes -q -o "$V.tmp.req"); '
+            f'uv pip install -q --python "$V.tmp/bin/python" -r "$V.tmp.req"; rm -f "$V.tmp.pins" "$V.tmp.req"; mv "$V.tmp" "$V"; fi; echo "$V/bin/python"')
+
+
 def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cwd, remote: str = "", workers: int | None = None,
                 slot: int | None = None) -> dict | None:
     """The same pytest command on [check].remote over the shipped tree: local paths become the copy's, the interpreter the
@@ -1226,6 +1239,12 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     except OSError as e:
         return _remote_down(cfg, str(e), remote)
     py = _gate_python(cfg, rdir.rsplit('/', 1)[0])
+    if cfg.lock_venv:  # #7766: the commit's own lock, not whatever the gate venv was last synced from
+        sy = _ssh(host, lock_venv_script(py, rdir.rsplit('/', 1)[0], f"{rdir}/{cfg.lock_venv}"), 1800)
+        out = sy.stdout.decode().strip().splitlines()
+        if sy.returncode or not out or not out[-1].startswith("/"):
+            return _remote_down(cfg, f"the lock venv could not be synced from {cfg.lock_venv}: {sy.stderr.decode(errors='replace').strip()[-300:]}", remote)
+        py = out[-1]
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
     cmd = [py if a == _py(cfg) else sub(a) for a in argv]
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
