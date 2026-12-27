@@ -135,7 +135,7 @@ fall, with today's number in the test.
   client, the CLI and the MCP tools, and edits every spec that names the old prefix in the same step. Acceptance: after a
   rename step the old prefix is in no path of the contract and in no file under `docs/contributor_manual/specs/`.
   *Test:* to write in `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`: the guard's scan of
-  the specs for a prefix its ledger records as replaced (`replaced_by`, `target`). (The file already holds the matrix tests of `data.store-wraps-app-endpoints`, #8141.)
+  the specs for a prefix its ledger records as replaced (`replaced_by`, `target`).
 
 ### C. Doors: one door per write
 

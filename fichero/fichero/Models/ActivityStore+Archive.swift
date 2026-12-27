@@ -183,16 +183,4 @@ extension ActivityStore {
             return ActivityJobsOutcome(skipped: ids.count, failure: error.localizedDescription)
         }
     }
-
-    /// Pause or resume all background work (the audited `background.pause`); the summary is read again at once so the
-    /// controls turn. Returns the engine's refusal, in its words, or nil.
-    func setBackgroundPaused(_ paused: Bool) async -> String? {
-        do {
-            _ = try await activityService.setBackgroundPaused(paused)
-            await refreshBackgroundJobs()
-            return nil
-        } catch {
-            return error.localizedDescription
-        }
-    }
 }

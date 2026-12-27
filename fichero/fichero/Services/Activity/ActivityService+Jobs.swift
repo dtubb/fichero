@@ -123,23 +123,6 @@ extension ActivityService {
         }
     }
 
-    /// Pause or resume all background work on this Mac (`activity.pause.background`): the audited `background.pause`
-    /// action. Returns whether the engine now holds background work paused.
-    func setBackgroundPaused(_ paused: Bool) async throws -> Bool {
-        let response = try await client.api.setBackgroundPausedApiActivityJobsPausedPut(
-            body: .json(.init(paused: paused))
-        )
-        switch response {
-        case .ok(let okResponse):
-            return try okResponse.body.json.paused
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw ActivityServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let statusCode, let payload):
-            throw await ActivityServiceError.failure(statusCode: statusCode, payload: payload)
-        }
-    }
-
     /// The window's global run controls (`activity.window.run-controls`, #6588): Pause All, Continue All (Play) and Stop All on
     /// this project, each the engine's audited action. Returns the ids it acted on.
     func runControl(_ control: ActivityRunControl) async throws -> [String] {

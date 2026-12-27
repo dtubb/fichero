@@ -58,6 +58,14 @@
     "surface": "Settings, General or Models",
     "surface_home": "drafted"
   },
+  "PUT /api/activity/jobs/paused": {
+    "class": "merge",
+    "area": "activity",
+    "why": "a second route to the pause that PUT /api/activity/jobs/mode already gives through ActivityStore.setBackgroundMode",
+    "spec": "docs/contributor_manual/specs/ui/activity-pane.md",
+    "target": "PUT /api/activity/jobs/mode",
+    "issue": "#8141"
+  },
   "POST /api/documents/{document_id}/readings/compare": {
     "class": "merge",
     "area": "readings",
