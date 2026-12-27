@@ -389,7 +389,7 @@ carries the builder's own figures: rung reliability, minutes and dollars per lan
 - `testbench.steps.every-runnable-job-has-a-case` — **[PARTIAL]** (#8272, #8267) every job the runner can run has a case scored
   by the metric in this spec's step table; a runnable job with no case, or an exempt job that became runnable, fails the
   coverage guard.
-  Built (#8267): `fichero-server/tests/perf/test_recipe_job_harness_coverage.py::test_every_runnable_recipe_job_has_harness_coverage`
+  Built: (#8267) `fichero-server/tests/perf/test_recipe_job_harness_coverage.py::test_every_runnable_recipe_job_has_harness_coverage`
   fails when a job in `recipes.start.START_JOBS` is neither mapped to a per-step harness test file nor in its
   `NOT_YET_COVERED` list, or a listed job is no longer runnable. Not built: a case scored by the step table's metric, a check
   that the mapped test runs the job, and a check that `NOT_YET_COVERED` only shrinks (twelve jobs are in it).
