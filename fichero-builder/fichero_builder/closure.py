@@ -34,7 +34,7 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     """`why` "done" (an explicit Fixes line, a done verdict, a `fixed` class) closes when no bullet owns the issue; when one does,
     the owning bullets' tags decide (`behaviours`, [(id, tag)]): every one [OK]/[BUILT], else it stays open (manager ruling
     2026-12-23). "owner" is the owner's tick (the one close of a needs-your-test issue); any other `why`
-    (not planned, duplicate, measured, the release of a `landed` issue) applies only the hold. `closing` False: the caller only
+    (not planned, duplicate, measured, the release of a `landed` issue) holds while an owning bullet is not done, else closes. `closing` False: the caller only
     reports progress. Visible work is never commented and never closed: complete, it gets the needs-your-test label. That the fix is on
     integration, the checks green and no step still owes it is the caller's gate: every closer acts on work already landed behind the green
     gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review)."""
@@ -42,6 +42,8 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     if HOLD_LABEL in labels and why != "owner":
         return Decision("hold")
     if why not in ("done", "owner"):
+        if closing and any(t not in DONE_TAGS for _, t in behaviours):  # plan.close.not-done-needs-no-open-bullet (#8622)
+            return Decision("hold")
         return Decision("close" if closing else "comment")
     if not closing:
         return Decision("hold" if visible else "comment")

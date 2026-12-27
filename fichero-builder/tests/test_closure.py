@@ -40,6 +40,15 @@ def test_when_a_bullet_owns_the_issue_its_tags_decide():
     assert closure.decide(labels=["needs-your-test"], why="owner").action == "close", "only the owner's tick closes it"
 
 
+def test_a_non_done_close_holds_while_an_owning_bullet_is_open():
+    """plan.close.not-done-needs-no-open-bullet (#8622, finding 5): a duplicate or not-planned close of an issue an open bullet
+    owns would break the spec's rule that an open bullet keeps an open issue, so it holds; with every owning bullet done, or none, it closes."""
+    assert closure.decide(labels=[], why="duplicate", behaviours=[("a.b", "[GAP]")]).action == "hold"
+    assert closure.decide(labels=[], why="not planned", behaviours=[("a.b", "[OK]"), ("a.c", "[PARTIAL]")]).action == "hold"
+    assert closure.decide(labels=[], why="not planned", behaviours=[("a.b", "[OK]")]).action == "close"
+    assert closure.decide(labels=[], why="duplicate").action == "close", "no owning bullet: the caller's reason stands"
+
+
 def test_owning_reads_the_primary_bullets_and_a_trailer_flip_reads_ok(tmp_path):
     d = tmp_path / "docs" / "contributor_manual" / "specs" / "h"
     d.mkdir(parents=True)
