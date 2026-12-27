@@ -69,7 +69,7 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
             frames = max(1, int(getattr(opened, "n_frames", 1)))  # a multi-page TIFF is every frame, not frame 0 only
             for frame in range(frames):
                 opened.seek(frame)
-                image = upright(opened.copy())  # held upright: a spread shot on its side is still wide
+                image = upright(opened)  # held upright: a spread shot on its side is still wide
                 if frame == 0 and outline is None and use_apple_vision:
                     from fichero_server.workflows.tools.vision_base import _apple_vision_call_sync
 
@@ -119,9 +119,9 @@ def store_gutter_proposals(inputs: dict[str, Any], state: State, results: list[d
     for result in results:
         details = result.get("details") or {}
         doc = _doc_for_source(by_path, result.get("source"))
-        if doc is None or not details:
+        if doc is None or result.get("error") or not details:  # a failed split has no decision to keep
             continue
-        unclear = next((d for d in (details.get("frames") or [details]) if d["decision"] == "proposed"), None)
+        unclear = next((d for d in (details.get("frames") or [details]) if d.get("decision") == "proposed"), None)
         proposal = None if unclear is None else {"x": unclear.get("gutter_x"), "confidence": unclear.get("gutter_confidence"),
                                                    "box": unclear.get("outline"), "words": [unclear["reason"]]}
         _propose(db, doc.id, "gutter", proposal, ctx)

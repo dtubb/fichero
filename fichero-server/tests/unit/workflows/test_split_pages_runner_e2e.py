@@ -122,3 +122,15 @@ def test_a_cut_child_region_says_it_was_measured_upright_and_a_later_frame_has_n
     part = {"bbox": [0, 0, 200, 300], "source_size": [600, 400], "frame": "upright", "tiff_frame": 0}
     assert _region_from_part(part, "split").model_dump()["frame"] == "upright"
     assert _region_from_part({**part, "tiff_frame": 1}, "split") is None
+
+
+def test_a_photo_whose_split_and_outline_both_failed_stores_no_proposal(db, tmp_path, test_package):
+    path = tmp_path / "broken.jpg"
+    path.write_bytes(b"not an image")
+    doc = Document(name=path.name, path=str(path), metadata={"source_path": str(path)})
+    db.save(doc)
+    failed = tool.split_pages_file(path, tmp_path / "out")
+    assert failed["error"] and failed["details"] == {}
+    failed["details"]["outline_error"] = "Apple Vision found no outline: boom"  # as split_pages adds it
+    inputs = {"files": [str(path)], "documents": [{"id": doc.id}], "library_path": str(test_package)}
+    assert tool.store_gutter_proposals(inputs, {}, [failed]) == []
