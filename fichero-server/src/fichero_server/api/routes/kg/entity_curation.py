@@ -35,14 +35,7 @@ from fichero_server.models.knowledge import (
 )
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
-
-
-def save_indexed(db, *rows):
-    """Save rows to the run index; the workflow tools package loads on first use, not at app import (#3950)."""
-    from fichero_server.workflows.tools._entity_run_index import save_indexed as _save_indexed
-
-    return _save_indexed(db, *rows)
-
+from fichero_server.api.routes.kg.run_index_access import save_indexed
 
 if TYPE_CHECKING:
     from fichero_server.knowledge.dedupe import EntityMergeGroup

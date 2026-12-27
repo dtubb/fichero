@@ -416,8 +416,8 @@ def test_a_link_between_two_lines_is_recorded_from_both_ends_for_the_app(db, cli
     of_second = client.get(f"/api/links/of/{second['id']}").json()
     types = client.get("/api/links/types").json()
     reference = client.get(f"/api/segments/{first['id']}/reference").json()
-    assert [(l["label"], l["inbound"]) for l in of_first["links"]] == [("Is continued by", True)]
-    assert [(l["label"], l["inbound"]) for l in of_second["links"]] == [("Continues", False)]
+    assert [(link["label"], link["inbound"]) for link in of_first["links"]] == [("Is continued by", True)]
+    assert [(link["label"], link["inbound"]) for link in of_second["links"]] == [("Continues", False)]
 
     stable_route = json.loads(ROUTE_FIXTURE.read_text())
     token = {s["anchor"]["rect"].__repr__(): s["id"] for s in stable_route["segments"]}
