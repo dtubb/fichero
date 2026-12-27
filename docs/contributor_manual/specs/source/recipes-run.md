@@ -410,10 +410,10 @@ replaces the Kraken figure before #6212 is coded.
   libraries split the rest, 256 MiB at least; below 12 GB of memory each instance runs 2 threads,
   `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_four_open_databases_on_16_gib_stay_within_the_budget`); a refused spill-directory switch
   ("Cannot switch temporary directory after the current one has been used") is logged once and never
-  skips the cap. Built (#8094): the budget's log line names what it leaves out, and an open-library count past the floors is warned. Was: `apply_memory_limit` set the spill directory first, the instance that had already
+  skips the cap. Was: `apply_memory_limit` set the spill directory first, the instance that had already
   spilled refused, the exception skipped the cap, and the instance ran at DuckDB's default of 80% of RAM
   (Ann's log: the warning 6,671 times); fixed in ef6ffa17e, the refusal now said at debug. Test:
-  `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_refused_spill_directory_does_not_stop_the_cap_from_applying`. Built (#8291): `core/duckdb_session.py` remembers the newest connections of one file, so a file reopened more than four times keeps its cap; test `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped`.
+  `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_refused_spill_directory_does_not_stop_the_cap_from_applying`. Built (#8291): `core/duckdb_session.py` remembers the newest connections of one file, so a file reopened more than four times keeps its cap; test `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped`. Built (#8094): the budget's log line names what it leaves out, and an open-library count past the floors is warned.
 - `recipes-run.memory.fits-a-small-mac-at-scale` — **[OK]** on an 8 GB Mac with four instances open, a library of about
   70,000 documents answers the document view, the Trash, the Start plan and a recipe's writes at once, with no
   out-of-memory and a median view under the test's bound. Those reads ask for the columns they use: the Trash reads the

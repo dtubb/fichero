@@ -467,11 +467,13 @@ The database review's `data.security.no-untrusted-pickle` is superseded: its rul
 
 - `data.memory.one-budget` [OK] — all open DuckDB instances share one budget scaled to the Mac
   (`core/duckdb_session.py:158-441`). Test: `fichero-server/tests/unit/core/test_duckdb_memory_budget.py`. Built (#8291): `core/duckdb_session.py` remembers the newest connections of one file, so a file reopened more than four times keeps its cap; test `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_a_file_reopened_more_times_than_the_remembered_connections_stays_capped`.
-- `data.memory.budget-names-what-it-leaves-out` [OK] — the budget's log line says LanceDB, the models and the app are
-  not in this budget, and an open-project count beyond what the floors allow is warned (the floor still applies, so
-  the budget is exceeded). Built in `core/duckdb_session.py` `_rebalance`. Tests:
+- `data.memory.budget-names-what-it-leaves-out` [PARTIAL] — the budget's log line says LanceDB and models are not in
+  it, and an open-project count beyond what the floors allow is refused or warned. Step 4.8, #8094. Built:
+  the log line names LanceDB, the models and the app as not in the budget, and `_rebalance` warns when the library
+  floors cannot all fit (`core/duckdb_session.py`). Tests:
   `fichero-server/tests/unit/core/test_duckdb_memory_budget.py::test_the_budget_line_names_what_it_leaves_out` and
-  `::test_open_libraries_beyond_the_floors_are_warned`. Step 4.8, #8094.
+  `::test_open_libraries_beyond_the_floors_are_warned`. Not yet: the app-evidence guard (`check_spec_app_evidence.py`)
+  asks an engine-only done line for a Swift test, so the tag waits for a ruling (the same question as #5890).
 
 ### Model files
 
