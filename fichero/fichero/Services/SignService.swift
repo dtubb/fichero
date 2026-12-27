@@ -182,4 +182,70 @@ struct SignService {
         let number = fields["number"] as? String ?? (fields["number"] as? Int).map(String.init) ?? ""
         return InspectorSigns.ListReference(authority: authority, number: number)
     }
+
+    /// How many marks there are and how many nobody has identified (`decipher.mark.before-sign`, #5329).
+    func markCounts() async throws -> (total: Int, unidentified: Int) {
+        let response = try await client.api.listMarksApiSignsMarksGet()
+        switch response {
+        case .ok(let okResponse):
+            let body = try okResponse.body.json
+            return (body.total, body.unidentified)
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// How many identifications one mark has (`decipher.identification.several`, #5329).
+    func identificationCount(markId: String) async throws -> Int {
+        let response = try await client.api.markIdentificationsApiSignsMarksMarkIdIdentificationsGet(path: .init(markId: markId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.items.count
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// Whether a mark has a counting identification (`decipher.identification.counting`, #5329).
+    func hasCountingIdentification(markId: String) async throws -> Bool {
+        let response = try await client.api.markCountingApiSignsMarksMarkIdCountingGet(path: .init(markId: markId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.identification != nil
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// The text derived from a line's identified marks (`decipher.text.derived-from-identifications`, #5329).
+    func derivedLineText(segmentId: String) async throws -> String {
+        let response = try await client.api.lineTextApiSignsMarksLinesSegmentIdTextGet(path: .init(segmentId: segmentId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.text
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+
+    /// The signs most disputed in a campaign, most-disputed first (`campaign.annotation.agreement`, #5329).
+    func mostDisputedSigns(campaignId: String) async throws -> [String] {
+        let response = try await client.api.campaignAgreementApiSignsCampaignsCampaignIdAgreementGet(path: .init(campaignId: campaignId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json.mostDisputed.map(\.sign)
+        case .unprocessableContent:
+            throw SegmentServiceError.unexpectedResponse(422)
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
 }
