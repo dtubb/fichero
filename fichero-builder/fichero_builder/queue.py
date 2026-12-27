@@ -1496,14 +1496,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             return block(s, f"WAITING: {row['waiting']}", ("send-back", "retry", "park"), quiet=(q := waiting.tool_retry(row, s, lane["id"]))) or q  # a quiet one is progress: the tick goes on to its retry
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
-        if s["step"].startswith("land-written") and procs.nothing_to_land(lane):  # #8649: a land-written lane with nothing over origin has nothing to land: done-empty, not a block
-            journal.append("queue", lane=lane["id"], step=s["step"], state="landed-nothing", detail="0 commits over origin by patch")
-            s["outcome"] = "done-empty"
-            lane["cursor"] += 1
-            end_session(lane, s, handles, procs)
-            moved_on(lane, s["step"])
-            move(s, "landed", "done-empty: the lane has no commit over origin to land; landed nothing")
-            return True
+        if s["step"].startswith("land-written") and procs.nothing_to_land(lane): return done_range.land_nothing(lane, s, lambda: (end_session(lane, s, handles, procs), moved_on(lane, s["step"])), move)  # noqa: E701  #8649: nothing over origin: done-empty, not a block
         if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
@@ -5190,7 +5183,6 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         procs.sleep(tick_s)
 
 
-
 FOLLOW_S = 120  # how often the loop compares its own checkout with the land branch's tip
 FOLLOWED_AT = [0.0]
 FOLLOWED = [False]  # this process followed the landed code: it re-execs at once, never waiting for a quiet tick
@@ -5438,7 +5430,6 @@ def build_head(root, lane_id: str, w=None) -> tuple[int, str]:
         return 0, f"{lane_id} at {head[:9]}: BUILD GREEN ({how}); the ladder's build rung will reuse it"
     errors = (res.get("errors") or res.get("stderr_tail") or res.get("stdout_tail") or "").strip()
     return 1, f"{lane_id} at {head[:9]}: BUILD RED{' (timed out)' if res.get('timed_out') else ''}\n{errors[-4000:]}\nlog: {res.get('log', '-')}"
-
 
 
 def touches_build(lane: dict, step: dict, root) -> bool:

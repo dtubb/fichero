@@ -38,3 +38,13 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
     """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)
     return r.returncode == 0 and int(r.stdout.strip() or 0) == 0
+
+
+def land_nothing(lane: dict, s: dict, end, move) -> bool:
+    """#8649: a land-written lane with no commit over origin lands as done-empty (journal row landed-nothing), not a block."""
+    journal.append("queue", lane=lane["id"], step=s["step"], state="landed-nothing", detail="0 commits over origin by patch")
+    s["outcome"] = "done-empty"
+    lane["cursor"] += 1
+    end()
+    move(s, "landed", "done-empty: the lane has no commit over origin to land; landed nothing")
+    return True
