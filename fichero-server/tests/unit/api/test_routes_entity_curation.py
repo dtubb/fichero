@@ -877,8 +877,10 @@ class TestLinkAuthorityAction:
     def test_link_authority_undoes_through_the_generic_undo_route(self, client, db):
         """`entity.link_authority` declares an inverse (#7819): taking the audited
         step back through `POST /api/actions/audit/{id}/undo` removes the link."""
+        from fichero_server.actions.registry import registry
         from fichero_server.knowledge.authorities import authority_links_of
 
+        assert registry._actions["entity.link_authority"].undoable is True
         entity = _make_entity(db, "Alice")
         _make_authority_snapshot(db)
         linked = client.post(
