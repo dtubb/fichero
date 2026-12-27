@@ -1846,9 +1846,8 @@ class Database(DatabaseEmbeddingMixin):
             # on another table's column. It sits with the other Library*
             # vocabulary tables so a reader finds them together.
             LibraryScript,
-            # Slice 14 (#4935, #4953) and slice 9's signs (#4939): source-model records that were
-            # created on first save and so missed the open-time schema (found sweeping after the
-            # lead's review of PageLineMap). Declared, so a library gains them when it opens.
+            # Slice 14 (#4935, #4953) and slice 9's signs (#4939): source-model records that were created
+            # on first save and so missed the open-time schema. Declared, so a library gains them on open.
             DeclaredSign, SignList, Mark, Identification, CountingRule, AnnotationCampaign,
             EditorialFact,
             KgComment,
