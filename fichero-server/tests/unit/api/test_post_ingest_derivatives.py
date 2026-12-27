@@ -565,7 +565,6 @@ class TestAPageWithoutTextGetsNoEmbedJob:
     def _queue(self, ingested_image, test_package, monkeypatch):
         from fichero_server.importers import derivatives
 
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
         derivatives._progress.pop(str(test_package), None)
         return queue_derivatives([ingested_image], library_path=test_package)
 
@@ -670,7 +669,6 @@ class TestImportQueuesNoModelWork:
         from fichero_server.importers import derivatives
         from fichero_server.llm import kraken_runtime
 
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(kraken_runtime, "runtime_status", lambda *a, **k: {"loads": True})
         queue_derivatives([ingested_image], library_path=test_package, db=db)
@@ -683,7 +681,6 @@ class TestImportQueuesNoModelWork:
         from fichero_server.importers import derivatives
         from fichero_server.llm import kraken_runtime
 
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(kraken_runtime, "runtime_status", lambda *a, **k: {"loads": True})
         queue_derivatives([ingested_image], library_path=test_package, db=db)
@@ -716,7 +713,6 @@ class TestImportQueuesNoModelWork:
         from fichero_server.importers import derivatives
         from fichero_server.llm import kraken_runtime
 
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
         monkeypatch.setattr(derivatives, "_progress_add", lambda *a, **k: None)
         monkeypatch.setattr(kraken_runtime, "runtime_status", lambda *a, **k: {"loads": False})
         queue_derivatives([ingested_image], library_path=test_package, db=db)

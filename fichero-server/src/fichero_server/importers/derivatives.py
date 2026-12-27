@@ -60,12 +60,6 @@ EDITED_KIND = "edited-picture"
 # produce an image anyway.
 DERIVATIVE_FILE_TYPES = frozenset({FileType.image, FileType.pdf})
 
-# #4823: the Settings ▸ General ▸ Ingestion toggle for the free NLP draft
-# stage. Imported at module scope (not lazily inside queue_derivatives) so a
-# test can monkeypatch this module's own name the same way other derivatives
-# tests already monkeypatch this module's other seams.
-from fichero_server.importers.nlp_draft import auto_nlp_enabled  # noqa: E402
-
 # Balanced background throttle ([[user-machine-always-useful]]): embedding is
 # the CPU-heavy stage, and its ONNX call already uses embed_threads() cores, so
 # we also bound how many embeds run AT ONCE. Default 1 → total embedding CPU ≈
@@ -80,14 +74,6 @@ _embed_gate = threading.Semaphore(embed_concurrency())
 def needs_derivative(doc: Document) -> bool:
     """True when this document should get an eager derivative."""
     return doc.file_type in DERIVATIVE_FILE_TYPES
-
-
-def needs_nlp(doc: Document) -> bool:
-    """True when this document should get a free NLP draft pass (#4823).
-    Delegates to ``importers.nlp_draft`` — same population as embedding."""
-    from fichero_server.importers.nlp_draft import needs_nlp as _needs_nlp
-
-    return _needs_nlp(doc)
 
 
 def needs_embedding(doc: Document) -> bool:
@@ -156,30 +142,19 @@ def queue_derivatives(
     # A page with no text has nothing to embed: its thumbnail landing is what ends `pending` and counts it.
     embed_queued = [] if EMBED_KIND in taken else [
         doc.id for doc in docs if needs_embedding(doc) and EMBED_KIND not in taken_by_page.get(doc.id, ())]
-    # #4823: gated separately from thumbnails/embeds by the Settings ▸
-    # General ▸ Ingestion toggle (default ON) -- OFF means not queued at
-    # all, never a stage that runs and no-ops. The run's names stage takes it as Search takes the embed.
-    nlp_queued = (
-        [doc.id for doc in docs if needs_nlp(doc) and NLP_KIND not in taken_by_page.get(doc.id, ())]
-        if auto_nlp_enabled() and NLP_KIND not in taken else []
-    )
+    # #4830: an import never reads names by itself. A recipe's names step queues the NLP stage, not this.
     futures: list[Future] = []
-    if not queued and not embed_queued and not nlp_queued:
+    if not queued and not embed_queued:
         return futures
     from fichero_server.execution import jobs
 
     register_job_kinds()
     db = db if db is not None else _library_db(library)
     # Thumbnails run on their own lane, so an image never waits behind a
-    # ~1.3s embed of an earlier page (user, live 2026-08-19). The NLP draft
-    # runs on the model lane with the embeds, never interleaved with them
-    # (the lane groups work by model, `activity.lane.group-by-model`, so
-    # either group may go first) and is not counted in `_progress_add`'s total: its
-    # per-document visibility is its job row and the `nlp_error` field.
+    # ~1.3s embed of an earlier page (user, live 2026-08-19).
     queued_jobs = (
         jobs.enqueue_many(db, THUMBNAIL_KIND, queued, held=not arrived)
         + jobs.enqueue_many(db, EMBED_KIND, embed_queued, held=not arrived)
-        + jobs.enqueue_many(db, NLP_KIND, nlp_queued, held=not arrived)
     )
 
     def committed() -> None:

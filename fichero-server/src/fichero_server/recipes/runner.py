@@ -252,19 +252,15 @@ def what_runs_by_itself(db: Any) -> dict[str, list[dict[str, Any]]]:
     whether it runs and why. Read from the same gates the import and the correction use: the derivative
     stages, the NLP setting, the recipe's first yes, purposes and What runs by itself, and the Start plan's
     runs and skipped steps. Reads only; nothing runs."""
-    from fichero_server.actions.page_text_cache import REEMBED_KIND, REREAD_NAMES_KIND
+    from fichero_server.actions.page_text_cache import REEMBED_KIND
     from fichero_server.importers.derivatives import EMBED_KIND, NLP_KIND, THUMBNAIL_KIND
-    from fichero_server.importers.nlp_draft import auto_nlp_enabled
-
     def entry(job: str, runs: bool, why: str, steps: list[str] | None = None) -> dict[str, Any]:
         return {"job": job, "name": jobs.kind_name(job), "runs": runs, "why": why, "steps": steps or []}
 
-    names = auto_nlp_enabled()
-    names_why = ("names are read automatically (Settings > General > Ingestion)" if names else
-                 "names are not read automatically (Settings > General > Ingestion is off)")
+    # #4830: an import never reads names by itself; only a recipe's names step does.
     on_add = [entry(THUMBNAIL_KIND, True, "every page added gets its picture"),
               entry(EMBED_KIND, True, "every page added is made searchable by meaning"),
-              entry(NLP_KIND, names, names_why)]
+              entry(NLP_KIND, False, "names are not read on an import; a recipe's names step reads them")]
     why_not = _why_no_recipe_on_add(db)
     if why_not is not None:
         on_add.append(entry(KIND, False, f"the project's recipe does not run on an import: {why_not}"))
@@ -285,8 +281,7 @@ def what_runs_by_itself(db: Any) -> dict[str, list[dict[str, Any]]]:
         for skipped in plan["skipped"]:
             on_add.append({"job": None, "name": skipped["step"], "runs": False, "why": skipped["why"],
                            "steps": [skipped["step"]]})
-    on_correction = [entry(REEMBED_KIND, True, "a corrected page is made searchable again"),
-                     entry(REREAD_NAMES_KIND, names, names_why)]
+    on_correction = [entry(REEMBED_KIND, True, "a corrected page is made searchable again")]
     return {"on_add": on_add, "on_correction": on_correction}
 
 

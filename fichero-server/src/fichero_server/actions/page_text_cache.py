@@ -12,7 +12,7 @@ undo and redo included -- and NOT from the individual reading actions. Two halve
   cache commit or roll back together;
 * `queue_reembed` queues, in the same transaction, one durable re-embed job per page on the
   engine's job scheduler (`execution/jobs.py`), so search matches the corrected text without a
-  correction waiting for the embedder, and one re-read of the page's names (`queue_reread_names`).
+  correction waiting for the embedder.
 
 Not refreshed: a page whose `page_content` a person edited directly (`page_content_is_user_edited`)
 -- the direct edit route is a second writer, still open -- and a page with no working pass.
@@ -418,8 +418,8 @@ def queue_reembed(db: Any, document_ids: list[str], *, run_id: str | None = None
     one is waiting are covered by it: one waiting job per page. Being a row, it shows in Activity,
     obeys the global pause, and survives quit (it used to be a daemon thread, lost on quit).
 
-    A line written under a live run (`run_id`, a recipe step's reading) queues neither the re-embed nor the names
-    re-read: the run's pages are collected and queued once, as plain background work, when the run settles
+    A line written under a live run (`run_id`, a recipe step's reading) queues no re-embed: the run's pages are
+    collected and queued once, as plain background work, when the run settles
     (`runner.local.embed-once-the-run-settles`, #8220). A correction by a person has no run and queues at once."""
     from fichero_server.execution import jobs
 
@@ -429,7 +429,7 @@ def queue_reembed(db: Any, document_ids: list[str], *, run_id: str | None = None
         from fichero_server.importers.embed_hold import hold_for_run
 
         where = library or str(Path(db.path).parent)
-        document_ids = [d for d in document_ids if not hold_for_run(run_id, d, db, where, names=True)]
+        document_ids = [d for d in document_ids if not hold_for_run(run_id, d, db, where)]
         if not document_ids:
             return
 
@@ -440,30 +440,6 @@ def queue_reembed(db: Any, document_ids: list[str], *, run_id: str | None = None
     after = utc_now() + timedelta(seconds=QUIET_SECONDS)
     for document_id in document_ids:
         jobs.enqueue(db, REEMBED_KIND, document_id, started_by="correction", run_after=after)
-    queue_reread_names(db, document_ids, after)
-
-
-#: The re-read of a corrected page's names and claims: a job of its own (#5361), so it shows in
-#: Activity, obeys the pause, survives a quit, and an embed failure never takes it down with it.
-REREAD_NAMES_KIND = "read-names-again"
-
-
-def queue_reread_names(db: Any, document_ids: list[str], run_after: Any, *, started_by: str = "correction") -> None:
-    """Queue, in the change's own transaction, one re-read of each corrected page's names
-    (`activity.auto.reextract-on-change`). Only where the library reads names automatically:
-    nothing is queued that the library did not ask for. The job reads the page's current text
-    when it runs, so a run of corrections to one page makes one job. It waits until `run_after`, the
-    re-embed's quiet period, and each new correction pushes it later (`activity.derived.coalesced`, #5360)."""
-    if not document_ids:
-        return
-    from fichero_server.importers.nlp_draft import auto_nlp_enabled
-
-    if not auto_nlp_enabled():
-        return
-    from fichero_server.execution import jobs
-
-    for document_id in document_ids:
-        jobs.enqueue(db, REREAD_NAMES_KIND, document_id, started_by=started_by, run_after=run_after)
 
 
 #: The subject of a batch job: `batch:<id>`; its pages are the job's detail (`{"documents": [...]}`).
@@ -549,24 +525,6 @@ def _register() -> None:
     from fichero_server.execution import jobs
 
     jobs.register_kind(REEMBED_KIND, _reembed, model="embedder", lane="embed")  # off the model lane (#5847)
-    jobs.register_kind(REREAD_NAMES_KIND, lambda db, doc_id: reread_names_after_commit(db, doc_id), model="spacy",
-                       name="Read names again after a correction", lane="embed")
 
 
 _register()
-
-
-def reread_names_after_commit(db: Any, document_id: str) -> None:
-    """Where the library reads names automatically, read the corrected page again so its
-    entities and claims follow the new text (#5361). Off where NLP is off: nothing is run that
-    the library did not ask for."""
-    from pathlib import Path
-
-    from fichero_server.importers.nlp_draft import auto_nlp_enabled
-
-    if not auto_nlp_enabled():
-        return
-    from fichero_server.importers.derivatives import _nlp_stage
-
-    # Never raises: a failure is recorded on the page as `nlp_error`.
-    _nlp_stage(document_id, str(Path(db.path).parent), after_correction=True)

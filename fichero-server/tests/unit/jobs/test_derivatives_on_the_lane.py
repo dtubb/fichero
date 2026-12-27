@@ -41,7 +41,6 @@ def stages(monkeypatch):
 
     monkeypatch.setattr(derivatives, "_thumbnail_stage", stage("thumbnail"))
     monkeypatch.setattr(derivatives, "_embed_stage", stage("embed"))
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     return ran
 
 
@@ -102,7 +101,6 @@ def test_thumbnails_run_two_at_a_time_never_three(db, test_package, monkeypatch)
 
     monkeypatch.setattr(derivatives, "_thumbnail_stage", thumbnail)
     monkeypatch.setattr(derivatives, "_embed_stage", lambda doc_id, library: None)
-    monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: False)
     for future in derivatives.queue_derivatives(_docs(db, 8), library_path=test_package):
         future.result(timeout=60)
     assert peak[0] == 2

@@ -71,14 +71,13 @@ def test_the_opens_recovery_queues_no_embed_or_names_draft_for_a_page_an_unfinis
         jobs._ensure(db)
         run_id = jobs._insert(db, runner.KIND, "held-run", None, "import")
         db.execute("UPDATE jobs SET state = 'paused', detail = ? WHERE id = ?", [json.dumps({"runs": cards, "documents": ids}), run_id])
-        monkeypatch.setattr(derivatives, "auto_nlp_enabled", lambda: True)
         derivatives.queue_derivatives(docs, library_path=str(db.path), db=db, arrived=False)
 
         def count(kind):
             return db.execute_fetchone("SELECT count(*) FROM jobs WHERE kind = ?", [kind])[0]
 
         assert count(THUMBNAIL_KIND) == 3
-        assert (count(EMBED_KIND), count(NLP_KIND)) == ((1, 1) if ids else (0, 0)), "only the run's own pages are left to it"
+        assert (count(EMBED_KIND), count(NLP_KIND)) == ((1, 0) if ids else (0, 0)), "only the run's own pages are left to it"
 
 
 def test_a_recipe_run_the_quit_stopped_names_its_paused_step_run_and_says_the_step_is_paused(quit_recipe, client):
