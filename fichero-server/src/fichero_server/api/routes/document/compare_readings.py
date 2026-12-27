@@ -631,7 +631,7 @@ def page_level_score(db: Database, page_id: str, working_pass_id: str, raw: list
     from fichero_server.models.segments import SegmentPass, made_by_a_person
     from fichero_server.recipes.bakeoff import TRANSCRIPTION_FORMATS
     from fichero_server.workflows.transcription_accuracy import (
-        DEFAULT_POLICY_NAME, character_error_rate, levenshtein_distance, normalize, resolve_policy)
+        DEFAULT_POLICY_NAME, character_error_rate, normalize, resolve_policy, word_error_rate)
 
     imported = [p for p in db.query(SegmentPass, document_id=page_id)
                 if p.id != working_pass_id and p.import_format in TRANSCRIPTION_FORMATS and not made_by_a_person(p)
@@ -654,15 +654,10 @@ def page_level_score(db: Database, page_id: str, working_pass_id: str, raw: list
     for line in raw:
         for reader, text, _rep in line["readings"]:
             texts.setdefault(reader, []).append(text)
-    words = lambda t: normalize(t, policy).split()  # noqa: E731
-    vocabulary: dict[str, str] = {}
-    code = lambda ws: "".join(vocabulary.setdefault(w, chr(0x4E00 + len(vocabulary))) for w in ws)  # noqa: E731
-    reference_words = words(truth)
     scored = []
     for reader, parts in texts.items():
         hypothesis = "\n".join(parts)
-        wer = (levenshtein_distance(code(reference_words), code(words(hypothesis))) / len(reference_words)
-               if reference_words else None)
+        wer = word_error_rate(truth, hypothesis, policy=policy)
         scored.append(PageReaderScore(reader_id=reader, cer=character_error_rate(truth, hypothesis, policy=policy).cer,
                                       wer=wer))
     return PageScore(ground_truth_pass_id=chosen.id, policy=policy.name, readers=scored) if scored else None
