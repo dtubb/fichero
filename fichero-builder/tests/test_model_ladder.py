@@ -133,7 +133,9 @@ def test_writer_ladder_first_session_uses_haiku_a_named_model_wins(tmp_path, mon
     """local.models.writer-ladder (#8216): with [loop].writer_ladder, any step of a Sonnet lane starts on ladder[0]; a brief that names a model keeps it."""
     monkeypatch.setattr(journal, "STATE", tmp_path)
     (tmp_path / "harness.toml").write_text('[loop]\nwriter_ladder = ["haiku", "sonnet"]\n')
-    monkeypatch.setattr(queue, "WRITER_LADDER", [()])
+    for name in ("WRITER_LADDER", "TEST_PYTHON", "PER_STAGE"):  # load_cfg writes these module lists: no state leaks to other tests
+        monkeypatch.setattr(queue, name, list(getattr(queue, name)))
+    monkeypatch.setattr(queue, "CFG", dict(queue.CFG))
     queue.load_cfg(tmp_path)
     assert queue.WRITER_LADDER[0] == ("haiku", "sonnet")
     ladder = queue.WRITER_LADDER[0]
@@ -141,14 +143,17 @@ def test_writer_ladder_first_session_uses_haiku_a_named_model_wins(tmp_path, mon
     assert models.sized_start(FEATURE, "sonnet", [], ladder=()) == "", "no ladder: the lane's model"
     assert models.sized_start(FEATURE + "\nModel: sonnet\n", "sonnet", [], ladder=ladder) == "", "a named model wins"
     assert models.sized_start(FEATURE, "opus", [], ladder=ladder) == ""
+    small = "Fix the guard in scripts/check_x.py\nModel: sonnet\n"
+    assert models.sized_start(small, "sonnet", [], ladder=ladder) == "" and models.sized_start(small, "sonnet", [], small=True) == "", "a named model wins over the small kinds too"
     b = tmp_path / "b.txt"
     b.write_text(FEATURE)
     queue.add("m1", str(tmp_path), "1.1", str(b), [7])
-    assert queue.load()[0]["steps"][0]["sized"] == "haiku"
+    s = queue.load()[0]["steps"][0]
+    assert (s["sized"], s["ladder"]) == ("haiku", ["haiku", "sonnet"])
 
 
 def test_writer_ladder_next_session_after_a_send_back_or_restart_uses_sonnet_and_stays():
-    s = {"sized": "haiku", "fix_rounds": 0, "rounds": 1, "head": "", "restarts": 0}
+    s = {"sized": "haiku", "ladder": ["haiku", "sonnet"], "fix_rounds": 0, "rounds": 1, "head": "", "restarts": 0}
     assert models.step_model(s, "sonnet") == "haiku"
     assert models.step_model({**s, "fix_rounds": 1}, "sonnet") == "sonnet"
     assert models.step_model({**s, "restarts": 1}, "sonnet") == "sonnet"
@@ -171,3 +176,17 @@ def test_the_landed_journal_row_carries_the_model_that_wrote_the_step(tmp_path, 
     run(fake, push=True)
     rows = [r for r in journal.read() if r["event"] == "queue" and r.get("state") == "landed" and r.get("step") == "1.1"]
     assert steps()["1.1"]["state"] == "landed" and rows and rows[0]["model"] == "haiku"
+
+
+def test_writer_ladder_climbs_the_configured_list():
+    s = {"sized": "haiku", "ladder": ["haiku", "opus"], "fix_rounds": 1}
+    assert models.step_model(s, "sonnet") == "opus", "the configured ladder, not the fixed one"
+    assert models.step_model({**s, "fix_rounds": 0}, "sonnet") == "haiku"
+
+
+def test_without_the_ladder_a_restart_or_a_higher_ran_on_keeps_the_old_step_model():
+    """local.pace.smallest-model-starts-the-step: with no writer ladder only a red or two empty rounds move a sized step up, so the
+    findings of a restarted small-kind step still go to its live Haiku session (queue.py loop-tell)."""
+    s = {"sized": "haiku", "fix_rounds": 0, "rounds": 1, "head": "", "restarts": 1, "ran_on": "haiku"}
+    assert models.step_model(s, "sonnet") == "haiku"
+    assert models.step_model({**s, "ran_on": "sonnet", "restarts": 0}, "sonnet") == "haiku"

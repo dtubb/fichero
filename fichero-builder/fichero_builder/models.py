@@ -108,7 +108,9 @@ def sized_start(text: str, lane_model: str, steps: list[dict], small: bool = Fal
     (a `Model: x` line). Otherwise:
     'small_builder' (when `small`: [models].small_builder is declared) or 'haiku' for a small kind of step on a Sonnet lane, else ''
     (the lane's model). A kind whose last 10 sized, landed steps were first-time-green under 60% of the time is not small any more."""
-    if ladder and "sonnet" in lane_model and not NAMED_MODEL.search(text):
+    if NAMED_MODEL.search(text):  # a brief that names its model is never sized: it runs on its lane's (role's) model
+        return ""
+    if ladder and "sonnet" in lane_model:
         return ladder[0]
     kind = kind_of(text)
     if kind not in SMALL_KINDS or not (small or "sonnet" in lane_model) or len(text) > SMALL_BRIEF or len(set(_FILE.findall(text))) > SMALL_FILES:
@@ -129,13 +131,17 @@ def step_role(step: dict) -> str:
 
 def step_model(step: dict, lane_model: str) -> str:
     """The model a sized step runs on now: its start model, one up once a check was red (`fix_rounds`) or two rounds went by with no commit;
-    never lower than the start, never past the top. An unsized step runs on its lane's model."""
-    start = step.get("sized")
-    if not start or start not in LADDER or "sonnet" not in lane_model or step.get("model_up"):
+    never lower than the start, never past the top. An unsized step runs on its lane's model.
+    A step queued under [loop].writer_ladder (its `ladder`, #8216) climbs that list instead, and a restart, or a `ran_on` already
+    above its start, also moves it up: a reset of its rounds or restarts never sends it back down."""
+    start, ladder = step.get("sized"), tuple(step.get("ladder") or LADDER)
+    if not start or start not in ladder or "sonnet" not in lane_model or step.get("model_up"):
         return lane_model
-    ran = step.get("ran_on")  # a step that already ran above its start stays there: a reset of restarts or rounds never sends it back down
-    up = bool(step.get("fix_rounds") or step.get("restarts") or (ran in LADDER and LADDER.index(ran) > LADDER.index(start)) or (step.get("rounds", 0) >= 2 and not step.get("head")))
-    return LADDER[min(LADDER.index(start) + up, len(LADDER) - 1)]
+    up = bool(step.get("fix_rounds") or (step.get("rounds", 0) >= 2 and not step.get("head")))
+    if step.get("ladder"):
+        ran = step.get("ran_on")
+        up = up or bool(step.get("restarts")) or (ran in ladder and ladder.index(ran) > ladder.index(start))
+    return ladder[min(ladder.index(start) + up, len(ladder) - 1)]
 
 
 def report(steps: list[dict]) -> list[dict]:
