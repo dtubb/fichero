@@ -92,6 +92,6 @@ struct LaunchPathNoModalTests {
     @Test("saved libraries materialize before the scene graph builds")
     func savedLibrariesMaterializeEarly() throws {
         let source = try Self.appSource("FicheroApp.swift")
-        #expect(source.contains("LibraryManager.shared.restoreSavedLibraries()"))
+        #expect(source.contains("LibraryManager.shared.restoreSavedLibrariesAtLaunch()"))
     }
 }
