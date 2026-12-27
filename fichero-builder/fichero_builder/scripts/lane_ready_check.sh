@@ -5,6 +5,7 @@
 # usage: scripts/lane_ready_check.sh [<rev>]       # default HEAD; compares against origin/integration
 #        scripts/lane_ready_check.sh --no-guards [<rev>]  # the Builder: its own guards rung runs them from the pinned copy
 #        scripts/lane_ready_check.sh --self-test   # proves each check can fail
+#        scripts/lane_ready_check.sh --pinned <dir> [rev]  # the presubmit's verdict over the pinned copy in <dir> (#8484)
 # exit 0 = READY, 1 = not ready (each failing check is printed)
 set -uo pipefail
 PKG=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)  # the fichero-builder dir this script ships in: its rungs are imported from there
