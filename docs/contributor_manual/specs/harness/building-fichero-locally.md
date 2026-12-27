@@ -7664,7 +7664,10 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   most 3 files. A small kind on the default Sonnet builder starts on Haiku; every other kind, and every role that asks for
   its model (opus-builder, opus-long, spec review), runs on its role's model. A kind whose last 10 sized, landed steps were
   first-time-green under 60% of the time starts one model up. After a red check, or two rounds with no commit, the step
-  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step.
+  runs one model up (Haiku, Sonnet, Opus); it never goes down mid-step. A restart of the step, or a `ran_on` already above
+  its start, also counts as up, so a reset of its rounds never sends it back down. With `[loop].writer_ladder` set
+  (`local.models.writer-ladder`) every kind on a Sonnet lane starts on the ladder's first model unless its brief has a
+  `Model:` line; this overrides the kind rule above.
   Tests: `fichero-builder/tests/test_model_ladder.py`. Serves: fast.
 - `local.pace.model-report-per-kind` [OK] (#8216, #8188) — `builder model-report` prints, for each step kind and model, the
   landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's
@@ -7702,7 +7705,8 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
 
 - `local.pace.starting-model-by-kind` [GAP] (#8216) — a step's starting model comes from its kind
   (`local.small.step-kind-is-recorded`) by one table in the rules file, `[models.kinds]`: `lint`, `mechanical` and
-  `tests` start on Haiku (the `haiku-trial` role), and `docs` and `feature` start on Sonnet (the `builder` role). No
+  `tests` start on Haiku (the `haiku-trial` role), and `docs` and `feature` start on Sonnet (the `builder` role); with
+  `[loop].writer_ladder` set (`local.models.writer-ladder`) that ladder's first model starts every kind instead. No
   kind maps to Opus or Fable: those models run only the roles that name them (the reviewers, the spec writers, the
   manager session) and the escalation of the next line. A `design` step goes to a spec-writer role. A kind on Haiku
   starts as the trial of `local.small.kind-has-its-lane-and-role` and stays or goes back by the figure of
