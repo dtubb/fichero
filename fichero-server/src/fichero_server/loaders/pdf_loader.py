@@ -61,10 +61,10 @@ class PDFLoader(MediaLoader):
         }
 
         try:
-            from fichero_server.media.pdf_text import PdfFile
+            from fichero_server.media.pdf_render import PdfPages
 
-            with PdfFile(path) as pdf:
-                metadata["page_count"] = pdf.page_count
+            with PdfPages(path) as pdf:
+                metadata["page_count"] = pdf.count
                 # the info dictionary under the PDF's own keys (`Title`, `Author`, ...)
                 metadata["pdf_metadata"] = pdf.metadata()
                 if self.extract_text:

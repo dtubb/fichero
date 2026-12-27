@@ -1,6 +1,6 @@
 """The tests' own PDF writer (#4609): a test builds its PDF with `tests.pdf_writer`, not with PyMuPDF.
 
-Each case reads the written file back through the engine's readers (`PdfPages` and `PdfFile`, both pypdfium2).
+Each case reads the written file back through the engine's readers (`PdfPages`, pypdfium2).
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import pytest
 
 from _scan_files import scan_rglob
 from fichero_server.media.pdf_render import PdfPages, PdfRenderError
-from fichero_server.media.pdf_text import PdfFile
 from tests.pdf_writer import PdfAnnotation, PdfPage, pdf_bytes, write_pdf
 
 def _imports_pymupdf(tree: ast.AST) -> bool:
@@ -80,7 +79,7 @@ def test_page_labels_the_outline_and_the_info_dictionary_are_written(tmp_path):
     )
     with PdfPages(path) as pdf:
         assert [pdf.label(index) for index in range(4)] == ["Front 1", "Front 2", "Front 3", "Front 4"]
-    with PdfFile(path) as pdf:
+    with PdfPages(path) as pdf:
         assert pdf.outline() == [(1, "Chapter 1", 1), (2, "Section 1.1", 2), (1, "Capítulo 2", 3)]
         assert pdf.metadata()["Title"] == "A Title" and pdf.metadata()["Author"] == "Jane Doe"
 

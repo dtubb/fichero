@@ -1,4 +1,4 @@
-"""``media/pdf_text.py`` and ``media/pdf_render.py`` read a PDF without PyMuPDF (#4609, `importer.no-agpl-pdf-dependency`).
+"""``media/pdf_render.py`` reads a PDF without PyMuPDF (#4609, `importer.no-agpl-pdf-dependency`).
 
 Real PDFs written by ``tests/pdf_writer.py``; nothing is mocked. No network, no model.
 """
@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from fichero_server.media.pdf_render import PdfPages, PdfRenderError
-from fichero_server.media.pdf_text import PdfFile
 from tests.pdf_writer import PdfPage, pdf_bytes, write_pdf
 
 
@@ -23,8 +22,8 @@ def _words_of(path: Path, index: int = 0):
 
 def test_the_page_count_and_each_pages_text_are_read(tmp_path: Path):
     path = write_pdf(tmp_path / "two.pdf", [PdfPage(texts=[(72, 100, "alpha beta")]), ""])
-    with PdfFile(path) as doc:
-        assert doc.page_count == 2
+    with PdfPages(path) as doc:
+        assert doc.count == 2
     with PdfPages(path) as pdf:
         assert pdf.text(0).split() == ["alpha", "beta"]
         assert pdf.text(1) == ""
@@ -32,7 +31,7 @@ def test_the_page_count_and_each_pages_text_are_read(tmp_path: Path):
 
 def test_the_info_dictionary_is_read_and_a_missing_key_is_empty(tmp_path: Path):
     path = write_pdf(tmp_path / "info.pdf", [""], info={"Title": "Atrato", "Author": "Ana"})
-    with PdfFile(path) as doc:
+    with PdfPages(path) as doc:
         info = doc.metadata()
     assert info["Title"] == "Atrato"
     assert info["Author"] == "Ana"
@@ -45,7 +44,7 @@ def test_the_outline_keeps_levels_and_pages_in_document_order(tmp_path: Path):
         [""] * 4,
         toc=[[1, "One", 1], [2, "One.a", 2], [1, "Two", 3], [2, "Two.a", 4]],
     )
-    with PdfFile(path) as doc:
+    with PdfPages(path) as doc:
         assert doc.outline() == [(1, "One", 1), (2, "One.a", 2), (1, "Two", 3), (2, "Two.a", 4)]
 
 
@@ -86,13 +85,13 @@ def test_a_file_that_is_not_a_pdf_raises(tmp_path: Path):
     path = tmp_path / "not.pdf"
     path.write_bytes(b"this is not a pdf")
     with pytest.raises(PdfRenderError):
-        PdfFile(path)
+        PdfPages(path)
 
 
 def test_a_password_protected_file_raises_rather_than_reading_nothing(tmp_path: Path):
     path = write_pdf(tmp_path / "locked.pdf", [""], user_password="secret")
     with pytest.raises(ValueError, match="needs a password"):
-        PdfFile(path)
+        PdfPages(path)
 
 
 def test_a_bookmark_pointing_past_the_last_page_is_left_out_of_the_outline(tmp_path: Path):
@@ -103,7 +102,7 @@ def test_a_bookmark_pointing_past_the_last_page_is_left_out_of_the_outline(tmp_p
     cut = b"/Kids [%s 0 R] /Count 1" % kids[1]
     gone = tmp_path / "dangling-cut.pdf"
     gone.write_bytes(data.replace(kids[0], cut.ljust(len(kids[0]))))
-    with PdfFile(gone) as doc:
+    with PdfPages(gone) as doc:
         assert [row[1] for row in doc.outline()] == ["Real"]
 
 
@@ -115,8 +114,8 @@ def test_the_metadata_outline_and_headings_are_read_without_pypdf(tmp_path: Path
     for name in ("pypdf", "fitz", "pymupdf"):
         monkeypatch.setitem(sys.modules, name, None)
     path = write_pdf(tmp_path / "book.pdf", [""] * 3, toc=[[1, "One", 1], [2, "One.a", 2]], info={"Title": "Atrato"})
-    with PdfFile(path) as doc:
-        assert (doc.page_count, doc.metadata()["Title"], doc.outline()) == (3, "Atrato", [(1, "One", 1), (2, "One.a", 2)])
+    with PdfPages(path) as doc:
+        assert (doc.count, doc.metadata()["Title"], doc.outline()) == (3, "Atrato", [(1, "One", 1), (2, "One.a", 2)])
     headed = write_pdf(tmp_path / "headed.pdf", [
         PdfPage(texts=[(72, 72, heading, 24)] * bool(heading)
                 + [(72, 300 + 20 * row, f"body line {row} of the page", 11) for row in range(4)])
