@@ -56,4 +56,13 @@ struct StageTryProgressTests {
         let shape = try #require(r.candidates?.first?.perPage?.first?.shapes?.first)
         #expect(shape.kind == "line" && shape.bbox == [0.1, 0.2, 0.5, 0.05] && shape.baseline?.count == 2)
     }
+
+    /// Stop (#5855): the in-place row offers it while the try runs and has a job, and not otherwise.
+    @Test func stopShowsWhileTheTryRunsAndNotAfter() throws {
+        #expect(try result(Self.twoModels).canStop)
+        #expect(try result(#"{"state":"waiting","job_id":"j1"}"#).canStop)
+        #expect(try result(#"{"state":"stopped","job_id":"j1"}"#).canStop == false)
+        #expect(try result(#"{"state":"done","job_id":"j1"}"#).canStop == false)
+        #expect(try result(#"{"state":"running"}"#).canStop == false, "no job, nothing to cancel")
+    }
 }

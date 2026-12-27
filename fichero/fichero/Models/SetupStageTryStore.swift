@@ -242,6 +242,9 @@ struct SetupStageTryResult: Decodable, Equatable {
 
     var isUnderWay: Bool { Self.underWay.contains(comparison?.state ?? state) }
 
+    /// Whether the in-place progress row offers Stop: a try under way that has a job to cancel (`try-progress-in-place`).
+    var canStop: Bool { isUnderWay && jobId != nil }
+
     private static let underWay: Set<String> = ["waiting", "running"]
 
     /// What a try under way says beside its spinner: the engine's reason for the wait (a run held behind the imported
