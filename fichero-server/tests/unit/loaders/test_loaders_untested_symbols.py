@@ -255,6 +255,16 @@ def test_pdf_loader_reads_text_count_and_info_without_pymupdf(monkeypatch):
     assert content.metadata["pdf_metadata"]["Title"] == ""
 
 
+def test_pdf_loader_reads_each_pages_text_as_the_import_does(tmp_path):
+    """The loader's page text comes from `PdfPages.text`, the import's reader (#4609): the drawn double space in
+    "gamma  delta" reads as one, as pdfium reads it."""
+    from tests.pdf_writer import PdfPage, write_pdf
+
+    pdf = write_pdf(tmp_path / "spaced.pdf", [PdfPage(texts=[(72, 100, "gamma  delta")])])
+    content = asyncio.run(PDFLoader(dpi=36).load(pdf))
+    assert content.text == "--- Page 1 ---\ngamma delta"
+
+
 def test_pdf_page_text_has_plain_line_ends():
     from fichero_server.media.pdf_render import PdfPages
 

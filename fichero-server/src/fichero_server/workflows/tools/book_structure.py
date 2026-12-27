@@ -119,10 +119,9 @@ def extract_book_structure_from_pdf(
             page_count=page_count,
             source_page_labels=[pdf.label(i) or str(i + 1) for i in range(page_count)],
         )
-    if nodes:
-        return nodes
-
-    pages = _page_texts_from_pdf(path)
+        if nodes:
+            return nodes
+        pages = _page_texts_from_pdf(path, pdf)
     if not pages:
         return []
     starts = _heading_starts_from_pages(pages) + _section_starts_from_pages(pages)
