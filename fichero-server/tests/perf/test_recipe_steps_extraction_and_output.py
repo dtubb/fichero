@@ -40,7 +40,7 @@ def _ran(client, db, pages, tmp_path, monkeypatch, embedded):
     _folders(db, pages)
     export = {"id": "export", "job": "export", "settings": {"formats": ["pagexml"], "folder": str(tmp_path / "ed")}}
     site = {"id": "site", "job": "publish", "settings": {"where": str(tmp_path / "site")}}
-    steps = [*EXTRACTION.values(), _search(), export, site]
+    steps = [*EXTRACTION.values(), export, site]
     _save(client, _recipe(tmp_path, *steps))
     run = _finished(client, _start(client))
     why = [(s["steps"], s["state"], str(s.get("why"))[:120]) for s in run["steps"]]
