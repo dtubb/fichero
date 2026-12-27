@@ -11,10 +11,8 @@ TUBB_SITE="$HOME/code/sites/tubb.ca"
 DEST="$TUBB_SITE/apps/fichero"
 BUILD_DIR="$ROOT_DIR/_site_build"
 
-if ! command -v mkdocs >/dev/null 2>&1; then
-  echo "error: mkdocs not found. Install with: pip install -r requirements-docs.txt" >&2
-  exit 1
-fi
+PROJECT_PY="$("$ROOT_DIR/scripts/find_project_python.sh" "$ROOT_DIR")"
+"$ROOT_DIR/scripts/check_site_mkdocs.sh" "$PROJECT_PY"
 
 if [ ! -d "$TUBB_SITE" ]; then
   echo "error: tubb.ca repo not found at $TUBB_SITE" >&2
@@ -35,7 +33,7 @@ python3 scripts/gen_site_releases.py
 python3 scripts/check_docs_publication.py
 
 echo "[1/3] Building MkDocs site → $BUILD_DIR"
-mkdocs build --strict
+"$PROJECT_PY" -m mkdocs build --strict
 
 echo "[2/3] Syncing built site to $DEST"
 mkdir -p "$DEST"
