@@ -884,6 +884,9 @@ class KnowledgeEntity(BaseModel):
     kinds: list[str] = Field(default_factory=list)
     source_word: str | None = None
     memberships: list[CategoryMembership] = Field(default_factory=list)
+    #: The document prototype whose card this entity carries (structured-data Step 2.1). Resolved by
+    #: `resolve_prototype_attributes`; nothing else holds a card for an entity.
+    prototype_key: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
     updated_at: datetime = Field(default_factory=utc_now)
 
