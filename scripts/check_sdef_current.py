@@ -57,8 +57,17 @@ def verb_for(action_name: str) -> str:
 def registered_actions() -> list[tuple[str, str, bool]]:
     """(name, description, undoable) for every registered action, sorted by name."""
     sys.path.insert(0, str(ENGINE_SRC))
-    import fichero_server.api.main  # noqa: F401  (importing the app registers every action)
+    import importlib
+    import pkgutil
+
+    import fichero_server.api.main  # noqa: F401
+    import fichero_server.api.routes as routes_pkg
     from fichero_server.actions.registry import registry
+
+    # A route group a tier hides loads lazily (`api/lazy_routes.py`), and its route module is what imports its
+    # actions; load every route module so the registry holds every action whatever the tier.
+    for module in pkgutil.walk_packages(routes_pkg.__path__, routes_pkg.__name__ + "."):
+        importlib.import_module(module.name)
 
     out = []
     for reg in registry.all():
