@@ -81,6 +81,7 @@
   "GET /api/search/keywords",
   "GET /api/segments",
   "GET /api/segments/document/{doc_id}/join-rows-preview",
+  "GET /api/signs/sequences/counts",
   "GET /api/sources",
   "GET /api/sources/{source_id}",
   "GET /api/taxonomy/kinds",
