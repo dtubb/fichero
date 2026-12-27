@@ -718,7 +718,7 @@ the rest belong to `ai-settings.md` or maintainer triage (folded there, not rest
   `fichero-server/tests/unit/security/test_llm_api_key_cache.py::TestKeychainWriteInvalidatesCache::test_set_api_key_invalidates_cache`,
   `::test_delete_api_key_invalidates_cache`,
   `fichero-server/tests/unit/security/test_supplied_provider_keys.py::test_supplying_a_key_busts_the_resolution_cache`.
-  Built: `get_api_key` now sits in `llm/__init__.py` beside the replay hooks' seam; the resolution is unchanged.
+  Built: the line range and the test paths above follow `get_api_key`'s current place; the resolution is unchanged.
 
 ### Test matrix
 

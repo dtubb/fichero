@@ -51,8 +51,8 @@ def split_pages_file(file_path: str | Path, output_dir: str | Path, *, direction
                      outline: page_split.Outline | None = None) -> dict[str, Any]:
     """Cut one photograph into its page(s). `outline` overrides detection (tests, a person's correction).
 
-    The image is read in its own pixel frame (no EXIF turn), the frame a child's `region_in_parent`
-    is measured against, as `split_images` does."""
+    The image is held upright (the EXIF turn applied) and every frame of a multi-page file is cut; each part is tagged
+    `frame: "upright"`, the frame its `region_in_parent` is measured on (`media/upright.py`)."""
     source, output_root = Path(file_path), Path(output_dir)
     try:
         if source.suffix.lower() not in _IMAGE_SUFFIXES:
@@ -123,7 +123,7 @@ def store_gutter_proposals(inputs: dict[str, Any], state: State, results: list[d
         proposal = None if unclear is None else {"x": unclear.get("gutter_x"), "confidence": unclear.get("gutter_confidence"),
                                                    "box": unclear.get("outline"), "words": [unclear["reason"]]}
         _propose(db, doc.id, "gutter", proposal, ctx)
-        if proposal is not None and not (doc.metadata or {}).get("prep_answered", {}).get("gutter"):
+        if proposal is not None and not ((doc.metadata or {}).get("prep_answered") or {}).get("gutter"):
             stored.append(doc.id)
     return stored
 
