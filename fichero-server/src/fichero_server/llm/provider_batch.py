@@ -371,6 +371,17 @@ def through_the_seam(key: str, prompt: str, images: list[str]) -> str | BatchLin
     return seam[1].get(key)
 
 
+def replayed(key: str) -> BatchLine | None:
+    """The hook of `chat`, `chat_structured` and `audio_transcription` (`_replayed` in `llm/__init__.py`): the
+    line the answers seam or the strict replay book holds under the call-kind key. A capture takes only vision (its
+    text steps would save stand-ins), so it answers none of these."""
+    seam = _SEAM.get()
+    if seam is None:
+        path = os.environ.get(REPLAY_BOOK_ENV)
+        return _strict_line(path, key) if path else None
+    return seam[1].get(key) if seam[0] == "answers" else None
+
+
 class AnswerBook:
     """The run's answered lines, on disk (one JSON line each), so what a provider answered is never asked again: a
     resume, a restart or a rerun reads it back, leaves its keys out of the next batch and answers the step from it
@@ -389,6 +400,9 @@ class AnswerBook:
             try:
                 row = json.loads(raw)
             except json.JSONDecodeError:  # a torn line (a crash mid-write, before keep() was atomic): asked again
+                continue
+            if row.get("why"):  # a recorded failure (a timeout, a 429): the call fails as the provider does
+                out[row["key"]] = BatchLine(row["key"], False, why=row["why"])
                 continue
             out[row["key"]] = BatchLine(row["key"], True, text=row["text"], usage=row.get("usage") or {},
                                         finish=row.get("finish"))

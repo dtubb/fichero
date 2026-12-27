@@ -255,6 +255,38 @@ def collect_usage() -> Iterator[list[dict[str, Any]]]:
         _usage_collector.reset(token)
 
 
+def _raise_line_fault(line: Any, config: "LLMConfig", kind: str) -> None:
+    """A recorded failure line fails as the provider does: `why` "timeout" or "429", or any other failed line."""
+    if line.why == "timeout":
+        raise asyncio.TimeoutError()
+    if line.why == "429":
+        raise ProviderQuotaError(config.provider, status_code=429, detail=line.why, model=config.model)
+    if not line.ok:
+        raise RuntimeError(f"the recorded {kind} call failed: {line.why}")
+
+
+def _replayed(kind: str, config: "LLMConfig", prompt: str, images: list[str] | None = None, schema: Any = None) -> Any:
+    """The recorded answer for a chat, structured or audio call (vision has its own hook below), before any egress check or client: from the
+    `provider_batch` seam's book or the strict replay book, keyed by the call kind plus `_vision_cache_key`. None when
+    no replay is on; a call with no recorded line raises `ReplayMiss`; a fault line (`why` "timeout" or "429", a
+    `content_filter` finish) fails as the provider does."""
+    from fichero_server.llm import provider_batch
+
+    line = provider_batch.replayed(f"{kind}|{_vision_cache_key(config, prompt, images or [])}")
+    if line is None:
+        return None
+    _raise_line_fault(line, config, kind)
+    if kind == "chat":
+        from fichero_server.llm.read_guard import ModelText
+
+        return ModelText(line.text or "", line.finish)
+    if line.finish == "content_filter":
+        raise RuntimeError("the provider stopped the answer: content_filter")
+    if kind == "structured":
+        return schema.model_validate_json(line.text or "")  # an empty or malformed line raises ValidationError
+    return line.text or ""
+
+
 def begin_usage_collection(
     bucket: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], Any]:
@@ -1961,10 +1993,8 @@ async def chat(
     """
     from langchain_core.messages import HumanMessage, SystemMessage
 
-    from fichero_server.llm import fake_cloud
-
-    if not stream and (faked := fake_cloud.answer("chat", config, prompt if isinstance(prompt, str) else str(prompt))) is not None:
-        return faked
+    if not stream and (replayed := _replayed("chat", config, prompt if isinstance(prompt, str) else str(prompt))) is not None:
+        return replayed
 
     _enforce_local_only_provider(config, kind="chat")
 
@@ -2873,11 +2903,6 @@ async def vision(
     Returns:
         Analysis text
     """
-    from fichero_server.llm import fake_cloud
-
-    if (faked := fake_cloud.answer("vision", config, prompt, images)) is not None:
-        return faked
-
     _enforce_local_only_provider(config, kind="vision")
 
     # Apple Vision recognizes; it does not answer. `_apple_vision_dispatch`
@@ -2930,6 +2955,7 @@ async def vision(
             return seamed
         from fichero_server.llm.read_guard import ModelText
 
+        _raise_line_fault(seamed, config, "vision")
         tokens = seamed.usage or {}
         if tokens:  # on the run's usage; the batch row already booked it against the cap, at its batch price
             _record_usage(config.provider, config.model, "vision", place=_place_of(config), method="batch",
@@ -2975,10 +3001,8 @@ async def audio_transcription(
     language: str | None = None,
 ) -> str:
     """Transcribe audio through LangChain's OpenAI-compatible parser."""
-    from fichero_server.llm import fake_cloud
-
-    if (faked := fake_cloud.answer("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None:
-        return faked
+    if (replayed := _replayed("audio", config, f"{prompt}\0{os.path.basename(file_path)}")) is not None:
+        return replayed
     from langchain_community.document_loaders.parsers.audio import OpenAIWhisperParser
     from langchain_core.document_loaders import Blob
 
@@ -3531,10 +3555,8 @@ async def chat_structured(
     extract_all + cleanup, where the model emitted free-form text we
     asked nicely to be JSON, then parsed and prayed.
     """
-    from fichero_server.llm import fake_cloud
-
-    if (faked := fake_cloud.answer("structured", config, prompt, schema=schema)) is not None:
-        return faked
+    if (replayed := _replayed("structured", config, f"{prompt}\0{schema.__name__}", schema=schema)) is not None:
+        return replayed
 
     _enforce_local_only_provider(config, kind="structured chat")
 
