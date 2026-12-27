@@ -70,3 +70,24 @@ def test_the_presubmit_and_lane_ready_check_give_the_same_verdict_on_the_same_fi
     ok, said = queue.presubmit("ext", _git(wt, "rev-parse", "HEAD"))
     assert (code == 0) == ok, (out, said)
     assert not ok and "FAIL: scripts/check_x.py" in said, said
+
+
+STALE = 'KNOWN = {"a", "b"}\nimport sys\nsys.exit(1 if "b" in KNOWN else 0)\n'
+RULES_AUTO = RULES + 'auto = ["allowlist-entries-only-removed"]\nbase_ref = "origin/integration"\n'
+
+
+def test_a_batch_that_only_removes_an_allowlist_entry_is_ready_in_the_lane_and_in_the_presubmit(tmp_path, monkeypatch):
+    """The pinned guard is red on its stale entry; head's copy with the entry removed judges (stricter_files), in both callers."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    pinned, wt = tmp_path / "pinned", tmp_path / "wt"
+    _repo(pinned, STALE)
+    (pinned / "harness.toml").write_text(RULES_AUTO), _git(pinned, "commit", "-qam", "rules")
+    _repo(wt, STALE)
+    (wt / "harness.toml").write_text(RULES_AUTO), _git(wt, "commit", "-qam", "rules")
+    _git(wt, "update-ref", "refs/remotes/origin/integration", "HEAD")
+    (wt / "scripts/check_x.py").write_text(STALE.replace('{"a", "b"}', '{"a"}')), _git(wt, "commit", "-qam", "drop the entry")
+    monkeypatch.setattr(queue, "PRESUBMIT_ROOT", [str(pinned)])
+    queue.add("ext", str(wt), "1.1", str(tmp_path / "b"), [7], kind="external")
+    code, out = _ready(wt, pinned)
+    ok, said = queue.presubmit("ext", _git(wt, "rev-parse", "HEAD"))
+    assert code == 0 and ok, (out, said)
