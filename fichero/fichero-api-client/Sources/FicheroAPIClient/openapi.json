@@ -28575,7 +28575,7 @@
           "documents"
         ],
         "summary": "Missing Originals",
-        "description": "Linked pages whose originals are not where the project says, with the folders they were in (#5672): what\nthe app shows with a Locate\u2026 button. None missing: `pages` 0 and how many were found; null when none is linked.",
+        "description": "Linked pages whose originals are not where the project says (#5672); always the object (#8609).",
         "operationId": "missing_originals_api_documents_missing_originals_get",
         "parameters": [
           {
@@ -28597,9 +28597,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MissingOriginals",
-                  "nullable": true,
-                  "title": "Response Missing Originals Api Documents Missing Originals Get"
+                  "$ref": "#/components/schemas/MissingOriginals"
                 }
               }
             }
@@ -96802,6 +96800,14 @@
             "type": "array",
             "title": "Ids"
           },
+          "linked_not_a_file": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Linked Not A File",
+            "description": "pages that link to a IIIF image and have no file: never missing"
+          },
           "sentence": {
             "type": "string",
             "title": "Sentence"
@@ -96812,6 +96818,7 @@
           "pages",
           "folders",
           "ids",
+          "linked_not_a_file",
           "sentence"
         ],
         "title": "MissingOriginals",
