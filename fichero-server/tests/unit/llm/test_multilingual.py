@@ -343,3 +343,46 @@ class TestABilingualPageIsOneSetOfRows:
         claims = db.query(KnowledgeClaim, source_document_id=doc.id)
         assert len(claims) == 2, f"{len(claims)} claims for two entities on one page, not two"
         assert all(claim.source_languages == ["en", "es"] for claim in claims)
+
+    def test_svo_claims_carry_the_language_of_their_block(self, db, test_package, monkeypatch):
+        """#1798: a statement's claim is tagged with the language of the block its sentence is in."""
+        from fichero_server.importers.nlp_draft import run_nlp_draft
+        from fichero_server.knowledge import spacy_ner
+        from fichero_server.knowledge.spacy_ner import EntitySpan
+        from fichero_server.knowledge.spacy_svo import ProposedTriple
+        from fichero_server.models import Document, DocType, FileType, Status
+        from fichero_server.models.knowledge import KnowledgeClaim
+
+        monkeypatch.setattr(spacy_ner, "is_pipeline_available", lambda lang: True)
+        spanish = ("Juan Perez firmó la escritura de compraventa en Madrid el primer día del mes de marzo, delante "
+                   "de los testigos que vinieron desde Sevilla para la ocasión.")
+        english = ("Juan Perez signed the deed of sale in Madrid on the first day of March, in front of the witnesses "
+                   "who had come from Seville for the occasion.")
+        text = f"{spanish}\n\n{english}"
+        spanish_at = 0
+        english_at = text.index(english)
+
+        def _ner(text, language=None):
+            return [EntitySpan(text="Juan Perez", fichero_type="person", start=pos, end=pos + 11, label="PERSON")
+                    for pos in (spanish_at, english_at)]
+
+        def _svo(text, language=None):
+            return [
+                ProposedTriple(subject="Juan Perez", verb="firmó", object="la escritura", sentence=spanish,
+                               char_start=spanish_at, char_end=len(spanish)),
+                ProposedTriple(subject="Juan Perez", verb="signed", object="the deed", sentence=english,
+                               char_start=english_at, char_end=len(text)),
+            ]
+
+        doc = Document(name="bilingual-svo.md", doc_type=DocType.file, file_type=FileType.text,
+                       status=Status.pending, page_content=text)
+        db.save(doc)
+
+        result = run_nlp_draft(db, doc, ner_fn=_ner, svo_fn=_svo,
+                               filter_fn=lambda proposals, text: (proposals, []))
+
+        assert result.error is None
+        spanish_claims = db.query(KnowledgeClaim, source_document_id=doc.id, predicate_verb="firmó")
+        english_claims = db.query(KnowledgeClaim, source_document_id=doc.id, predicate_verb="signed")
+        assert [c.source_languages for c in spanish_claims] == [["es"]]
+        assert [c.source_languages for c in english_claims] == [["en"]]
