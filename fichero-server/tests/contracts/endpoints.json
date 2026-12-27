@@ -12855,6 +12855,49 @@
       },
       {
         "method": "GET",
+        "path": "/signs/lists",
+        "operation_id": "list_sign_lists_api_signs_lists_get",
+        "summary": "List Sign Lists",
+        "path_params": [],
+        "query_params": [
+          {
+            "name": "limit",
+            "required": false,
+            "type": "integer"
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "type": "integer"
+          }
+        ],
+        "request_model": null,
+        "response_model": "SignListsResponse"
+      },
+      {
+        "method": "POST",
+        "path": "/signs/lists/import",
+        "operation_id": "import_sign_list_api_signs_lists_import_post",
+        "summary": "Import Sign List",
+        "path_params": [],
+        "query_params": [],
+        "request_model": "SignListImportParams",
+        "response_model": "ActionAnswer"
+      },
+      {
+        "method": "GET",
+        "path": "/signs/lists/{list_id}",
+        "operation_id": "get_sign_list_api_signs_lists__list_id__get",
+        "summary": "Get Sign List",
+        "path_params": [
+          "list_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "SignList"
+      },
+      {
+        "method": "GET",
         "path": "/signs/sequences/counts",
         "operation_id": "sign_counts_api_signs_sequences_counts_get",
         "summary": "Sign Counts",
