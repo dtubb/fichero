@@ -193,6 +193,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/migrations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/prepare_images.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/projects.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipe_scoped.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipe_start_models.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/recipes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/registries.py
@@ -664,6 +665,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/routes.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/run_view.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/runner.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/scoped.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml

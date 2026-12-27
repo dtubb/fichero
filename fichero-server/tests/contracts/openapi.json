@@ -25178,6 +25178,126 @@
         }
       }
     },
+    "/api/recipes/project/scoped": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Read Scoped",
+        "description": "The project's recipes for one language or script each, and the pages set by hand to one.",
+        "operationId": "read_scoped_api_recipes_project_scoped_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopedRecipes"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Save Scoped",
+        "description": "Save the project's scoped recipes whole, in one audited, undoable step.",
+        "operationId": "save_scoped_api_recipes_project_scoped_put",
+        "parameters": [
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScopedRecipes"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopedRecipes"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "a scope names nothing, or a page is set to a recipe the project does not have",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/recipes/project/scoped/plan": {
+      "get": {
+        "tags": [
+          "recipes"
+        ],
+        "summary": "Scoped Plan",
+        "description": "What a Start on this project's pages does before it starts: how many pages go to each recipe, and the pages no recipe\ncovers, which use the project's own recipe (\"no recipe for this language\").",
+        "operationId": "scoped_plan_api_recipes_project_scoped_plan_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScopedPlan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/topics": {
       "get": {
         "tags": [
@@ -98961,6 +99081,32 @@
         "title": "NextCandidate",
         "description": "The next entry of a step's chain, offered in place of a model that could not be had (#5352, #5758)."
       },
+      "NoRecipePages": {
+        "properties": {
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "page_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Page Ids"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pages",
+          "page_ids",
+          "words"
+        ],
+        "title": "NoRecipePages"
+      },
       "NodeCompareRequest": {
         "properties": {
           "workflow_id": {
@@ -111381,6 +111527,37 @@
         "title": "ScopeRelationsResponse",
         "description": "One page of each list: `limit` and `offset` apply to links, sets and orders alike."
       },
+      "ScopeRule": {
+        "properties": {
+          "language": {
+            "type": "string",
+            "nullable": true,
+            "title": "Language",
+            "description": "the pages' language, by name (Spanish, Latin)"
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "the pages' script, ISO 15924 (Latn, Hant)"
+          },
+          "hand": {
+            "type": "string",
+            "nullable": true,
+            "title": "Hand",
+            "description": "the pages' hand (secretary)"
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id",
+            "description": "a folder: every page under it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScopeRule"
+      },
       "ScopeTemplate": {
         "properties": {
           "columns": {
@@ -111413,6 +111590,139 @@
           "prototypes"
         ],
         "title": "ScopeTemplate"
+      },
+      "ScopedPlan": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/ScopedPlanRow"
+            },
+            "type": "array",
+            "title": "Recipes"
+          },
+          "no_recipe": {
+            "$ref": "#/components/schemas/NoRecipePages"
+          },
+          "why": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Why",
+            "description": "page id -> which recipe applies to it and why"
+          },
+          "words": {
+            "type": "string",
+            "title": "Words",
+            "description": "the plan in one sentence: how many pages go to each recipe"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipes",
+          "no_recipe",
+          "why",
+          "words"
+        ],
+        "title": "ScopedPlan"
+      },
+      "ScopedPlanRow": {
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "title": "Recipe Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "scope": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Scope"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "page_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Page Ids"
+          },
+          "cost_usd": {
+            "type": "number",
+            "nullable": true,
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "name",
+          "scope",
+          "pages",
+          "page_ids"
+        ],
+        "title": "ScopedPlanRow"
+      },
+      "ScopedRecipe": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "the recipe's name inside the project, unique"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "title": "Name",
+            "description": "what a person calls it"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeRule"
+          },
+          "recipe": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Recipe",
+            "description": "the recipe itself, as the project's own is"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "scope",
+          "recipe"
+        ],
+        "title": "ScopedRecipe"
+      },
+      "ScopedRecipes": {
+        "properties": {
+          "recipes": {
+            "items": {
+              "$ref": "#/components/schemas/ScopedRecipe"
+            },
+            "type": "array",
+            "title": "Recipes"
+          },
+          "pins": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Pins",
+            "description": "page id -> recipe id: a page set by hand to a recipe keeps it"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ScopedRecipes"
       },
       "ScopedSegmentListResponse": {
         "properties": {
