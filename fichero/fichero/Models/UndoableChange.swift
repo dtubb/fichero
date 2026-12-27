@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import Foundation
 
 /// The one way a person's change reaches ⌘Z (`undo.one-path`, #5658): run the change through the
@@ -82,5 +83,48 @@ struct DocumentDeleteActionParams: Encodable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case docId = "doc_id"
+    }
+}
+
+/// A document's language (BCP 47) and script (ISO 15924), set on one or more documents through the engine's
+/// audited `PATCH /api/documents/language-script` (#8460, `docs.set-language-script`). The step goes on the
+/// window's `UndoManager` through `WindowSteps`, so ⌘Z puts each document's earlier language and script back.
+@MainActor
+extension UndoableChange {
+    /// The engine's answer: the documents it changed and the audit row that reverses them.
+    struct LanguageScriptAnswer: Equatable {
+        let documentIds: [String]
+        let auditId: String?
+    }
+
+    @discardableResult
+    static func setLanguageScript(
+        documentIds: [String], language: String?, script: String?,
+        api: Client, undo: (service: (any UndoSetEngine)?, steps: WindowSteps?)
+    ) async throws -> LanguageScriptAnswer {
+        try await runLanguageScript(service: undo.service, steps: undo.steps) {
+            let response = try await api.setLanguageScriptDocumentsApiDocumentsLanguageScriptPatch(
+                body: .json(.init(documentIds: documentIds, language: language, script: script)))
+            switch response {
+            case .ok(let reply):
+                let body = try reply.body.json
+                return LanguageScriptAnswer(documentIds: body.documentIds, auditId: body.auditId)
+            case .unprocessableContent:
+                throw APIError.httpError(statusCode: 422, message: "The language or script is not known")
+            case .undocumented(let statusCode, _):
+                throw APIError.httpError(statusCode: statusCode, message: "The language and script were not set")
+            }
+        }
+    }
+
+    /// Run the change and register the audit row it answered as one step named in words.
+    @discardableResult
+    static func runLanguageScript(
+        service: (any UndoSetEngine)?, steps: WindowSteps?, _ change: () async throws -> LanguageScriptAnswer
+    ) async throws -> LanguageScriptAnswer {
+        try await run(
+            named: "Set Language and Script", service: service, steps: steps, change,
+            auditIds: { $0.auditId.map { [$0] } ?? [] }
+        )
     }
 }
