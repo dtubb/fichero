@@ -40,12 +40,11 @@ from fichero_server.api.routes.document.documents import (
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.security.provider_keys import has_api_key
 # NOTE: fichero_server.llm is imported inside _build_model below, not here (#3950).
-# It pulls langchain_core -> transformers, which the engine must not pay for
-# just to register this router at startup.
+# It pulls langchain_core -> transformers, which the engine must not pay for just to register this router at startup.
 from fichero_server.models.node_aliases import DanglingAliasError, is_alias, resolve_alias
 from fichero_server.llm.providers import get_provider_info
-from fichero_server.retrieval.graph_rag import GraphAwareRetriever
 from fichero_server.core.off_loop import off_loop
+GraphAwareRetriever = None  # the retriever class loads on the first chat (#8119); tests patch this name
 
 logger = logging.getLogger(__name__)
 
@@ -867,8 +866,9 @@ async def _chat(request: ChatRequest, db: Database, ctx: ActionContext, may_read
     kg_entities_used = 0
 
     try:
+        from fichero_server.retrieval import graph_rag  # lazy: off the app import (#8119)
         retrieval = await asyncio.to_thread(
-            GraphAwareRetriever(db, file_reader=_read_file_content).retrieve,
+            (GraphAwareRetriever or graph_rag.GraphAwareRetriever)(db, file_reader=_read_file_content).retrieve,
             query=request.message,
             max_sources=request.max_sources,
             include_sources=request.include_sources,
