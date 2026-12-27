@@ -2506,7 +2506,7 @@ def warm_supported_locales() -> None:
     """Load the Vision bundle and ask it, in the caller's thread (the engine does this at startup, off the loop)."""
     if sys.platform != "darwin":
         return  # Vision is macOS-only: nothing to warm and nothing to say
-    from fichero_server import startup_warnings
+    from fichero_server.core import startup_warnings
 
     try:
         _supported_vision_locales()

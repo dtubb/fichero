@@ -77,7 +77,7 @@ def test_a_folder_ingest_places_every_page_in_filed_order(client, db, box):
 def test_the_canvas_picture_has_no_page_not_placed(client, db, box):
     """WHY: the agent's picture of the board is how #5585 was seen. Its "not placed" strip lists
     children with no saved row; after an import it lists none."""
-    from fichero_server.canvas_picture import _strip_node_prefix
+    from fichero_server.media.canvas_picture import _strip_node_prefix
 
     _import(db, box)
     top = _folder(db, "Box 12")

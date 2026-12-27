@@ -144,7 +144,7 @@ def start(loop: asyncio.AbstractEventLoop, *, ping_seconds: float = PING_SECONDS
         pass
 
     def watch() -> None:
-        from fichero_server import startup_warnings
+        from fichero_server.core import startup_warnings
 
         startup_warnings.set_previous_stall(take_previous_stall())
         while not stop.wait(ping_seconds):

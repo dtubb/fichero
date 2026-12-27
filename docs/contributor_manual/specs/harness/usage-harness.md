@@ -271,6 +271,8 @@ the same Markdown file is shown on the Builder Console.
   their issues and new defaults, and is shown in the app and on the Builder Console with the states of "What the
   person sees".
 
+- `usage.exercise.passes-are-scenarios` — **[GAP]** (#8367) the exercise passes (import audit, inheritance, readers, entities, three routes, app smoke) run as scenarios of the one harness, with its records, budget and report. Test: to be written (Step 1.9).
+
 ## Build order
 
 ### Stage 1 — The runner, the watchers and the loop to issues
@@ -332,6 +334,15 @@ Waits for the measure views of #8298.
 - Size: M
 
 Waits for the model-quality loop's experiment record and gate, and for the cards of #8293.
+
+#### Step 1.9 — Exercise passes as scenarios of the one harness (#8367)
+- Behaviours: `usage.exercise.passes-are-scenarios`
+- Tests: test_exercise_passes_are_scenarios (new)
+- Depends on: 1.8
+- Size: M
+- Files: the usage harness scenario records, the import-audit, inheritance, readers, entities, three-routes and app-smoke pass scripts
+- After: Step 1.8
+- Done when: test_each_exercise_pass_runs_as_a_scenario, test_the_three_routes_pass_reports_through_the_one_harness
 
 ## Decisions
 
