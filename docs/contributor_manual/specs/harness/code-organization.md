@@ -1322,7 +1322,7 @@ images and wait for the owner's ruling on the question of section K. Each step i
 - Tests: (to write) `check_snapshot_fixture_provenance --self-test`
 - Depends on: 7.1
 - Size: S
-- Files: `scripts/check_snapshot_fixture_provenance.py`
+- Files: (to write) the guard `check_snapshot_fixture_provenance` under scripts
 - Done when: `check_snapshot_fixture_provenance --self-test` passes
 
 #### Step 7.5 — the doc screenshots copied from the references, at each release (#7513)
@@ -1330,7 +1330,7 @@ images and wait for the owner's ruling on the question of section K. Each step i
 - Tests: (to write) `check_doc_screenshots_current --self-test`
 - Depends on: 7.2, 7.4
 - Size: M
-- Files: `scripts/check_doc_screenshots_current.py`
+- Files: (to write) the guard `check_doc_screenshots_current` under scripts
 - Done when: `check_doc_screenshots_current --self-test` passes
 
 ## Decisions
