@@ -716,8 +716,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `disk-thinned` row with the free space before and after, and holds the lane only if the floor is still not met. A
   machine without `tmutil`, or a command that fails, is a row and the hold goes on as before. Today the hold in
   `queue.tick_lane` reads `procs.free_gb` and returns; on 2026-11-21 it wrote 934 `disk-hold` rows, and the same command
-  run by hand freed 10 to 14 GB twice. Test (owed): `test_loop.py`, a fake thin that frees space lets the lane start
-  with one `disk-thinned` row; one that frees nothing holds; a second low reading within the hour does not thin again.
+  run by hand freed 10 to 14 GB twice. Tests `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
+  `::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`, `::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
   Serves: reliable, with little supervision.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
   Built: `queue.tick_lane` calls `Procs.thin` (`queue.thin_snapshots`, `tmutil thinlocalsnapshots / <bytes> 4`) when the floor would hold a new lane and this low-disk episode has not thinned (`THIN_EPISODE`, cleared when a lane passes the floor) and none ran in the last hour (`THINNED_AT`), writes one `disk-thinned` `queue` row (free before and after, and the failure text when it failed), and measures again. Tests
@@ -1035,8 +1035,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   root after a pushed rules change goes through a verb that writes the `tree-moved` row. A move that is still an alert
   is one alert for the move, naming every step that saw it, not one a step. Today `queue.tree_check` excuses the jail
   root only for a `landed` row of step `jail-root`; on 2026-11-21 one hand refresh, clean on both sides, raised seven
-  alerts, one for each live step. Test (owed): `test_loop.py`, a jail root fast-forwarded to origin's tip raises
-  nothing; a `tree-moved` row excuses its tree; a dirty or off-origin jail root is one alert for three steps.
+  alerts, one for each live step. Tests `fichero-builder/tests/test_loop.py::test_a_jail_root_fast_forwarded_to_origins_tip_and_clean_raises_nothing`,
+  `::test_a_tree_moved_row_excuses_its_tree_at_the_state_it_recorded`, `::test_a_dirty_or_off_origin_jail_root_still_alerts`.
   Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.autofix.loop-applies-the-printed-fix` [OK] (#6589) — where a check prints the exact fix, the loop applies it
@@ -3073,9 +3073,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   --pane %N`, through `[loop].tell`) and, for the first three in a batch, is one `auto-send-back` row and no alert, then an alert (manager 2026-11-03); the lane fixes on its branch and runs `done` again, which re-takes from its new
   HEAD. Land: `landed --push` with full shas and the engine repo; then the lane is told `LANDED <sha>, rebase onto
   origin/<branch> at your next step boundary` and `land-<lane>` is swept (patch first). Console: an external lane row shows its
-  stage and the commits waiting since its last landing. Test (a file of that name exists; whether it covers this behaviour is owed a check, Phase 0): `fichero-builder/tests/test_loop.py` (done snapshots the
-  HEAD into land-<lane>, the lane's tree untouched; a red tells the pane and writes the findings; a re-done re-takes; the
-  thresholds take a finished step and never a held lane).
+  stage and the commits waiting since its last landing. Tests `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes`
+  (the HEAD snapshot into land-<lane>, the lane's tree untouched; a red tells the pane and writes the findings; a re-done re-takes)
+  and `::test_the_intake_takes_a_finished_step_past_its_thresholds_and_never_a_held_lane`.
   **Built** 2026-11-02 against fakes and real git: `builder done <lane> [sha|--sha S]` (land_tree, done), `queue add --hold
   --pane`, `[loop].intake_commits/intake_hours/tell`, findings + tell on any stop, LANDED + sweep after landing, commits
   waiting in the console. Tests `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes`,
