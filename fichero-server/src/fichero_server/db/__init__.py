@@ -7679,11 +7679,12 @@ class Database(DatabaseEmbeddingMixin):
                         search_stats["semantic_noise_ceiling"] = semantic_noise_ceiling
 
                     # Convert to SearchResult, filter by score
+                    eligible_ids = self._search_eligible_ids(
+                        [r.get("document_id") or r.get("id") for r in raw_results], self._get_embedded_doc_ids()
+                    )
                     for r in raw_results:
                         document_id = r.get("document_id") or r.get("id")
-                        if not self._is_active_document_id(document_id):
-                            continue
-                        if self._has_indexed_page_children(document_id):
+                        if document_id not in eligible_ids:
                             continue
 
                         # LanceDB returns _distance (L2; lower is better).
@@ -7800,11 +7801,13 @@ class Database(DatabaseEmbeddingMixin):
 
                         fulltext_candidates_capped = len(raw_fulltext_hits) >= candidate_limit
                         if raw_fulltext_hits:
+                            eligible_ids = self._search_eligible_ids(
+                                [row.get("document_id") or row.get("id") for row in raw_fulltext_hits],
+                                self._get_embedded_doc_ids(),
+                            )
                             for row in raw_fulltext_hits:
                                 document_id = row.get("document_id") or row.get("id")
-                                if not self._is_active_document_id(document_id):
-                                    continue
-                                if self._has_indexed_page_children(document_id):
+                                if document_id not in eligible_ids:
                                     continue
                                 folded_content = _fold_for_search(str(row.get("text") or ""))
                                 if not any(term and term in folded_content for term in folded_terms):
@@ -7865,11 +7868,14 @@ class Database(DatabaseEmbeddingMixin):
                             )
                             fulltext_docs["bm25"] = bm25_scores
 
-                            for _, row in fulltext_docs.sort_values("bm25", ascending=False).iterrows():
+                            ranked_rows = [row for _, row in fulltext_docs.sort_values("bm25", ascending=False).iterrows()]
+                            eligible_ids = self._search_eligible_ids(
+                                [row.get("document_id") or row.get("id") for row in ranked_rows],
+                                self._get_embedded_doc_ids(),
+                            )
+                            for row in ranked_rows:
                                 document_id = row.get("document_id") or row.get("id")
-                                if not self._is_active_document_id(document_id):
-                                    continue
-                                if self._has_indexed_page_children(document_id):
+                                if document_id not in eligible_ids:
                                     continue
 
                                 lexical_score = float(row.get("bm25", 0.0))

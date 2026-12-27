@@ -353,7 +353,7 @@ imported and its tests were not run.
   that does not exist. Step 2.3, #8059.
 - `data.cross-store.search-never-shows-a-ghost` [PARTIAL] — a search hit is shown only when its row exists and is
   not in the Trash or excluded. Alias: `data.cross-store.search-hides-orphans`. Built on every search leg by
-  `_is_active_document_id` (`db/__init__.py:7347`), by reading; no test was found that holds it, so it is not
+  `Database._search_eligible_ids` (`db/__init__.py`), by reading; no test was found that holds it, so it is not
   tagged [OK]. Entity and claim orphans are not hidden: a nearest-entity proposal can name an entity that no longer
   exists (`workflows/tools/_entity_writer.py:1975-2018`). Step 2.3, #8059.
 - `data.cross-store.snapshot-is-one-moment` [BROKEN] — a snapshot's vectors match its DuckDB copy and its

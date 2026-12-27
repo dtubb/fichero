@@ -113,7 +113,7 @@ One table, so a budget always names its scenario. The engine scenarios extend th
 - `speed.engine.search-checks-hits-in-one-query` **[OK]** (#6600 → #6898) — whether a candidate is live, excluded or
   superseded by its pages is asked once for the whole candidate set. *Measured:* `_is_active_document_id` and
   `_has_indexed_page_children` run two or three single-row reads **per candidate** (`Database.get`, then `query` by
-  parent): 3.8 s of a 12 s profiled query at 5,000 pages. Built in the content-scan branch: two statements per 500 candidates. Test:
+  parent): 3.8 s of a 12 s profiled query at 5,000 pages. Built on the vector, indexed-fulltext, passage-scan and content-scan legs: each asks `Database._search_eligible_ids` once, two statements per 500 candidates. Test:
   fichero-server/tests/perf/test_scale_search_perf.py, case test_statements_per_query_do_not_grow_with_hits.
 - `speed.engine.folder-figures-come-from-sql` **[GAP]** (#6600 → #6899) — a folder's rollup, outline and inspector
   cost the same in a library of 5,000 and of 50,000. Budget: **50 ms** each. *Measured:* rollup 165 ms and
