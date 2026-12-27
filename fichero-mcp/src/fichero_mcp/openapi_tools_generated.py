@@ -8874,6 +8874,33 @@ def fichero_signs_declare(
     return _rt.call("POST", "/api/signs", json=_rt.body({"code_point": code_point, "list_references": list_references, "name": name, "notes": notes, "picture_segment_id": picture_segment_id, "variant": variant, "variant_of": variant_of}))
 
 
+def fichero_signs_list_lists(
+    *,
+    limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    offset: Annotated[Optional[int], Field(description='Offset')] = None,
+) -> Any:
+    'List Sign Lists\n\nThe imported lists, without their entries (never read), by authority; one page.\n\nRoute: GET /api/signs/lists (toolset `signs`; reads).'
+    return _rt.call("GET", "/api/signs/lists", params={"limit": limit, "offset": offset})
+
+
+def fichero_signs_import_list(
+    *,
+    authority: Annotated[str, Field(description='Authority.')],
+    csv: Annotated[str, Field(description='Csv.')],
+    name: Annotated[str, Field(description='Name.')],
+) -> Any:
+    'Import Sign List\n\nRoute: POST /api/signs/lists/import (toolset `signs`; changes data, as the agent account when one exists).'
+    return _rt.call("POST", "/api/signs/lists/import", json=_rt.body({"authority": authority, "csv": csv, "name": name}))
+
+
+def fichero_signs_get_list(
+    *,
+    list_id: Annotated[str, Field(description='List Id')],
+) -> Any:
+    'Get Sign List\n\nRoute: GET /api/signs/lists/{list_id} (toolset `signs`; reads).'
+    return _rt.call("GET", f"/api/signs/lists/{list_id}")
+
+
 def fichero_signs_counts(
     *,
     document_ids: Annotated[list[str], Field(description='The pages whose lines are the corpus.')],
@@ -11115,6 +11142,9 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_settings_set_sparql_endpoints", "settings", "PUT", "/api/settings/sparql-endpoints", fichero_settings_set_sparql_endpoints),
     GeneratedTool("fichero_signs_list", "signs", "GET", "/api/signs", fichero_signs_list),
     GeneratedTool("fichero_signs_declare", "signs", "POST", "/api/signs", fichero_signs_declare),
+    GeneratedTool("fichero_signs_list_lists", "signs", "GET", "/api/signs/lists", fichero_signs_list_lists),
+    GeneratedTool("fichero_signs_import_list", "signs", "POST", "/api/signs/lists/import", fichero_signs_import_list),
+    GeneratedTool("fichero_signs_get_list", "signs", "GET", "/api/signs/lists/{list_id}", fichero_signs_get_list),
     GeneratedTool("fichero_signs_counts", "signs", "GET", "/api/signs/sequences/counts", fichero_signs_counts),
     GeneratedTool("fichero_signs_distribution", "signs", "GET", "/api/signs/sequences/distribution", fichero_signs_distribution),
     GeneratedTool("fichero_signs_list_instances", "signs", "GET", "/api/signs/{sign_id}/instances", fichero_signs_list_instances),

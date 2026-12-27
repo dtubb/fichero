@@ -18813,6 +18813,57 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
+    @target_app.command("list-lists")
+    def signs_list_lists_get(
+        ctx: typer.Context,
+        limit: Optional[int] = typer.Option(None, '--limit', help='Limit.'),
+        offset: Optional[int] = typer.Option(None, '--offset', help='Offset.'),
+    ) -> None:
+        """List Sign Lists (GET /api/signs/lists)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/signs/lists"
+            params = {
+                "limit": limit,
+                "offset": offset,
+            }
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
+    @target_app.command("import-list")
+    def signs_import_list_post(
+        ctx: typer.Context,
+        authority: str = typer.Option(..., '--authority', help='Authority.'),
+        csv: str = typer.Option(..., '--csv', help='Csv.'),
+        name: str = typer.Option(..., '--name', help='Name.'),
+    ) -> None:
+        """Import Sign List (POST /api/signs/lists/import)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = "/api/signs/lists/import"
+            params = None
+            payload = _build_json_payload({
+                "authority": authority,
+                "csv": csv,
+                "name": name,
+            }, {
+                "authority": {'type': 'string', 'minLength': 1, 'title': 'Authority', 'x-cli-required': True},
+                "csv": {'type': 'string', 'maxLength': 2000000, 'minLength': 1, 'title': 'Csv', 'x-cli-required': True},
+                "name": {'type': 'string', 'minLength': 1, 'title': 'Name', 'x-cli-required': True},
+            }, required=True)
+            return client.request("POST", endpoint_path, params=params, json=payload)
+        invoke(ctx, op_call)
+
+    @target_app.command("get-list")
+    def signs_get_list_get(
+        ctx: typer.Context,
+        list_id: str = typer.Argument(..., help='List Id'),
+    ) -> None:
+        """Get Sign List (GET /api/signs/lists/{list_id})."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/signs/lists/{list_id}"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("counts")
     def signs_counts_get(
         ctx: typer.Context,
