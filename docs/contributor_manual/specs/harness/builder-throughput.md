@@ -473,7 +473,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   one that never showed up, a cancelled job, a failed build job or a shard without a result is held (`NOT RUN`), never red.
   Measured (trial runs 49440687182 cold, 49450210117 and 49453197393 warm): a warm run is about 20 minutes, every test ran (9,498) with the
   single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh:
-  the dispatch arguments, the known-red subtraction, a red outside the selected suites is not new, a queued or timed-out run is a wait). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches).
+  the dispatch arguments, the known-red subtraction, a red outside the selected suites is not new, a queued or timed-out run is a wait; an id no built target declares is refused at once, naming it, #8638). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches).
 
 - `local.throughput.python-rungs-on-hosted-linux` [OK] (#7762) — `[ci].hosted_python` = `off` (default) | `report` | `rung`.
   `python-check.yml` (read-only token, no secrets, dispatched from the pinned `builder/guards` ref) takes `sha`, `base`, `paths`
