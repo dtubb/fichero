@@ -163,7 +163,7 @@ def test_after_the_first_piece_lands_the_rest_is_handed_in_again_at_the_original
         heads.append(commit(wt, [f"src/p{i}_{j}.py" for j in range(5)], f"fix(x): case {i} (#{100 + i})"))
     queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external", pane="%7")
     assert queue.done("lane-x") == ""
-    fake = Fake()
+    fake = Fake(moves_integration=True)
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None, once=True)
     assert len(fake.landed_calls) == 1, fake.landed_calls
     rest = next(x for x in steps_of("lane-x") if x["step"] == "batch-2")
@@ -207,7 +207,7 @@ def test_a_retake_of_a_cut_piece_at_a_head_that_fits_drops_the_old_rest(state, t
     assert queue.done("lane-x") == ""
     s = steps_of("lane-x")[0]
     assert s["head"] == new and "rest" not in s, s
-    queue.run(Fake().procs, workers_n=1, push=True, out=lambda s: None, once=True)
+    queue.run(Fake(moves_integration=True).procs, workers_n=1, push=True, out=lambda s: None, once=True)
     assert [x["step"] for x in steps_of("lane-x")] == ["batch-1"], steps_of("lane-x")
 
 
@@ -223,7 +223,7 @@ def test_a_rest_already_inside_a_later_hand_in_is_not_handed_in_again(state, tmp
     h2 = commit(wt, ["src/more.py"], "fix(x): more (#107)")
     assert queue.done("lane-x") == ""
     before = [(x["step"], x["why"]) for x in steps_of("lane-x")]
-    queue.run(Fake().procs, workers_n=1, push=True, out=lambda s: None, once=True)
+    queue.run(Fake(moves_integration=True).procs, workers_n=1, push=True, out=lambda s: None, once=True)
     after = steps_of("lane-x")
     assert [x["step"] for x in after] == [b[0] for b in before], (before, after)
     assert [x["step"] for x in after].count("batch-2") == 1, after
