@@ -10,6 +10,7 @@ import fichero_server.llm as llm
 
 from tests.unit.recipes.test_find_regions_inside_page import REGIONS
 from tests.unit.recipes.test_prepare_answers_per_folder import PREP, SPLIT
+from tests.unit.recipes.test_prepare_images_step import _faded_and_clear
 from tests.unit.recipes.test_recipe_execution_to_spec import (  # noqa: F401  (fixtures)
     _finished,
     _recipe,
@@ -25,8 +26,9 @@ STEPS = [SPLIT, PREP, REGIONS, LINES, LEAVE]
 COUNTED = ("sql", "cloud_calls", "input_tokens", "output_tokens")
 
 
-def _one_run(client, db, tmp_path, monkeypatch) -> list[dict]:
+def _one_run(client, db, pages, tmp_path, monkeypatch) -> list[dict]:
     rows = harness.record_steps(monkeypatch, db)
+    _faded_and_clear(db, pages, tmp_path)  # written pages: the 32 px fixture pages are hidden as blank
     _save(client, _recipe(tmp_path, *STEPS))
     run = _finished(client, _start(client))
     why = [(s["steps"], s["state"], str(s.get("why"))[:160]) for s in run["steps"]]
@@ -36,7 +38,7 @@ def _one_run(client, db, tmp_path, monkeypatch) -> list[dict]:
 
 def test_harness_records_deterministic_metrics_for_prepare_split_regions_lines_leave_out(
         client, db, pages, tmp_path, engine, monkeypatch, with_material):
-    first = _one_run(client, db, tmp_path, monkeypatch)
+    first = _one_run(client, db, pages, tmp_path, monkeypatch)
     by_step = {row["step"]: row for row in first}
     assert {s["id"] for s in STEPS} <= set(by_step), sorted(by_step)
     for step in STEPS:
