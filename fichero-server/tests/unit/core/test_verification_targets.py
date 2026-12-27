@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fichero_server.verification_targets import plan_backend_verification
+from fichero_server.checking.verification_targets import plan_backend_verification
 
 
 ROOT = Path(__file__).resolve().parents[4]
