@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import FicheroCore
 import OSLog
 import SwiftUI
@@ -70,8 +71,8 @@ struct DocumentLanguagePicker: View {
     /// This window's step stack: the change registers on it, so ⌘Z here takes it back (#5658).
     @Environment(WindowSteps.self) var windowSteps: WindowSteps?
 
-    /// The engine's language search for the chooser; nil when no library resolves.
-    let search: CodeSearch?
+    /// The library's engine client for the language search; nil when no library resolves.
+    let client: FicheroClient?
 
     /// Optimistic local mirror so the row reflects a write before the change
     /// stream round-trips (the same pattern `DocumentPrototypePicker` uses for
@@ -87,8 +88,8 @@ struct DocumentLanguagePicker: View {
         VStack(alignment: .leading, spacing: 8) {
             provenanceCaption
 
-            if let search {
-                LanguageScriptChooserView(search: search, scripts: false) { choice in
+            if let client {
+                LanguageScriptChooserView(search: CodeSearch(client: client), scripts: false) { choice in
                     Task { await setLanguage(choice.name) }
                 }
             }
