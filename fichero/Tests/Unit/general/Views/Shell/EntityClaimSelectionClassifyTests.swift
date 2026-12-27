@@ -11,7 +11,7 @@ import Testing
 /// The decision is a pure function of the id, so these tests run it on real composite ids
 /// (replacing the source scrapes of the handler, #5052).
 ///
-/// Spec: kg-entity-inspector `kg.entity.select.inspector-shows-entity`.
+/// spec: entities `kg.entity.select.inspector-shows-entity`.
 struct EntityClaimSelectionClassifyTests {
 
     @Test("an entity row focuses the BARE item id, never the composite outline id (#4850)")

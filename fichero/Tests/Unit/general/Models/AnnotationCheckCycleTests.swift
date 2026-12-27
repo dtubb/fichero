@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// spec: reading-markup-annotations markup.check.cycle — the reading "check" gesture cycles
+/// spec: reader-and-preview markup.check.cycle — the reading "check" gesture cycles
 /// ✓ → ✓✓ → ✓✓✓ → clear. This pins the ONE pure progression both interaction sites now use
 /// (ZoomableImagePreviewMac+Annotations, RegionInteractionLayer).
 struct AnnotationCheckCycleTests {

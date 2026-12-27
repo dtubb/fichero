@@ -12,4 +12,10 @@ paths:
   docs/contributor_manual/specs/kg/kg-entity-inspector.md: docs/contributor_manual/specs/kg/entities.md
   docs/contributor_manual/specs/kg/review-names-and-statements.md: docs/contributor_manual/specs/kg/entities.md
   docs/contributor_manual/specs/kg/project-gazetteer-and-names.md: docs/contributor_manual/specs/kg/entities.md
+  docs/contributor_manual/specs/ui/reader-view.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/preview-surface.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/preview-magnifier.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/reading-markup-annotations.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/source/editable-reader.md: docs/contributor_manual/specs/ui/reader-and-preview.md
+  docs/contributor_manual/specs/ui/reader-overlay-frame-identity.md: docs/contributor_manual/specs/ui/reader-and-preview.md
 ids: {}

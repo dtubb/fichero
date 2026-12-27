@@ -105,7 +105,7 @@ struct DocumentInspector: View {
             case .entity:
                 // No document is selected but an entity is focused (Entities
                 // collection / Knowledge Graph mode). Show that entity rather
-                // than "No selection". (spec: kg-entity-inspector, F2)
+                // than "No selection". (spec: entities, F2)
                 if let entityId = kgFocusState.focusedEntityId {
                     entityArm(entityId)
                 }
@@ -195,7 +195,7 @@ struct DocumentInspector: View {
     /// alongside it routes to that document's Entities tab, not away from it);
     /// with no document but a focused entity, the entity arm; otherwise the empty
     /// state. Pure so the rule is testable without a rendered inspector.
-    /// (spec: kg-entity-inspector, kg.entity.select.inspector-shows-entity — F2)
+    /// (spec: entities, kg.entity.select.inspector-shows-entity — F2)
     enum InspectorArm: Equatable { case document, entity, empty }
 
     static func inspectorArm(hasDocument: Bool, focusedEntityId: String?) -> InspectorArm {
@@ -207,7 +207,7 @@ struct DocumentInspector: View {
     /// shown via `EntityDigestContent` — the same entity surface the Entities tab
     /// renders inside a document, so statements + source click-through come for
     /// free. Re-keyed on `entityId` so a focus change re-fetches and the pane
-    /// belongs to the new entity. (spec: kg-entity-inspector, F2 / rekey.on-focus-change)
+    /// belongs to the new entity. (spec: entities, F2 / rekey.on-focus-change)
     private struct EntityInspectorArm: View {
         let entityId: String
         let entityService: EntityService

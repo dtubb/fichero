@@ -323,7 +323,7 @@ often the wrong subject; not multilingual.
   not merely preview it. The current silent `.reader` default is what makes today's "click loses
   your place" bug possible at all — this is the concrete mechanism behind
   `kg.read.lives-in-reader`'s "reveal without losing your place" property. Design/planning only
-  (code lane, 2026-09-18) — nothing built; app source is frozen while the maintainer tests.
+  (code lane, 2026-09-18) — nothing built; app source is frozen while the maintainer tests. Built note: `ClaimSourceRequestTests` cites its spec as `entities` since the merge (#8514).
 - `kg.read.span-reuses-existing-location-resolver` — **[BROKEN]** (#4834, retagged 2026-09-19
   from the maintainer's own test session) confirmed live: the highlight the resolver produces
   is not precise, consistent with `kg.read.source-request-declares-intent`'s finding above —

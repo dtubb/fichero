@@ -92,7 +92,7 @@ struct LibraryOutlineDeleteSkipTests {
 /// `GET /api/entities/<doc>:entity:<id>`. `parse` is the one place that
 /// splits an outline id back into its parts, from the RIGHT, so a
 /// colon-bearing document id ("container:<name>") never corrupts the split.
-/// Spec: kg-entity-inspector `kg.entity.select.inspector-shows-entity`.
+/// spec: entities `kg.entity.select.inspector-shows-entity`.
 @Suite("Outline node id parsing (#4850)")
 struct LibraryOutlineNodeParseTests {
 

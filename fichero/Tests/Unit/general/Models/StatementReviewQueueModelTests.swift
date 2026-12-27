@@ -1,7 +1,7 @@
 @testable import Fichero
 import XCTest
 
-/// spec: review-names-and-statements — the statement review queue (#4828).
+/// spec: entities — the statement review queue (#4828).
 @MainActor
 final class StatementReviewQueueModelTests: XCTestCase {
     private let queue = Data("""

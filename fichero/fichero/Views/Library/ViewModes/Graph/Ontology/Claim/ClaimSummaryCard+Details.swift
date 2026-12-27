@@ -571,7 +571,7 @@ extension ClaimSummaryCard {
         // producer so a statement jumps to the same place from every surface —
         // instead of forwarding a span AND a bbox together, which let the same
         // claim highlight differently in the card vs the inspector.
-        // (spec: kg-entity-inspector, kg.entity.source.one-anchor-builder / same-anchor)
+        // (spec: entities, kg.entity.source.one-anchor-builder / same-anchor)
         ClaimSourceRequest.request(for: claim, destination: destination)
     }
 

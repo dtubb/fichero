@@ -1,7 +1,7 @@
 @testable import Fichero
 import XCTest
 
-/// spec: kg-entity-inspector — `kg.entity.empty.no-claims` (D).
+/// spec: entities — `kg.entity.empty.no-claims` (D).
 ///
 /// The entity's statements list shows the spinner while loading, an
 /// entity-named "no statements" line once loaded with none, and the list

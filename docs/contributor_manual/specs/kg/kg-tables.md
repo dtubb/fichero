@@ -198,7 +198,7 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
   queue are read (the route's `limit` default); paging is not built.
   The older entity-scoped `ClaimReviewQueueSheet` (opened from the entity detail's Queue
   button) stays until `one-path.app.claim-review-sheets` (#7174) removes it; its source is read
-  by `ClaimStoreRoutingTests`.
+  by `ClaimStoreRoutingTests`. Built note: `StatementReviewQueueModelTests` cites its spec as `entities` since the merge (#8514).
 - `kg.entity.kind-chart` — **[GAP]** (#4828) `EntityKindChartView`, entity counts by kind. Not
   named before this pass.
 - `kg.claim.speaker-comparison` — **[GAP]** (#4828) `SpeakerComparisonView`, claims compared

@@ -61,7 +61,7 @@ struct ClaimSourceLabelTests {
         #expect(label == "Source doc-42…")
     }
 
-    // MARK: - Click-through reuse (spec: kg-entity-inspector source.one-anchor-builder)
+    // MARK: - Click-through reuse (spec: entities source.one-anchor-builder)
 
     /// The Source cell's click-through reuses the SAME producer the entity
     /// statements use — `ClaimSourceRequest.request(for:)` — so a claim with a
