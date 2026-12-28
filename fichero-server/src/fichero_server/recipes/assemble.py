@@ -746,6 +746,13 @@ def rank_key(job: str, card: Card, material: str, a: Answers | None = None) -> t
     return (*first, *_rank_key(card, material, a))
 
 
+def kept_order(job: str, cards: list[Card], a: Answers, material: str) -> list[Card]:
+    """The cards the rules keep for `job` for this project, best first by `rank_key`: the order the candidates route and
+    the step menu both number (#8373). A card not kept is not numbered."""
+    return sorted((c for c in cards if c.runs_here and not c.offered_only and _refusal(job, c, a, material) is None),
+                  key=lambda c: rank_key(job, c, material, a))
+
+
 def _choose(job: str, cards: list[Card], a: Answers, material: str | None = None) -> Choice:
     material = material or a.material
     cards = [c for c in cards if not c.offered_only]  # offered to compare, never chosen by the rules (#6588)
