@@ -672,6 +672,8 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/samples.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/script_sanity_step.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/cards.yaml
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/confusables.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/conventions.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/defaults-by-answers.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/feast-days.yaml
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/frontier-cloud-providers.txt
@@ -679,6 +681,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/glottolog.txt.gz
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/iso15924.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-autonyms.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/language-scripts.txt
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/mark-sets.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/not-a-default-words.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/open-weight-orgs.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/seed/openrouter-never.txt
