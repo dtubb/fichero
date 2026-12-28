@@ -6,7 +6,9 @@ nothing left to commit (`--quit` keeps HEAD). Every removal is a `git-lock` jour
 `git` is the jail's real git; `run(script) -> CompletedProcess` is work.as_worker; `procs() -> str` is the process list, one command per line."""
 from __future__ import annotations
 
+import os
 import shlex
+import signal
 import subprocess
 import time
 
@@ -15,6 +17,13 @@ from fichero_builder import journal
 MIN_AGE_S = 600
 # `fsmonitor--daemon` lives as long as the repository does: it holds no lock a rebase needs
 _DAEMON = "fsmonitor--daemon"
+# #8672: a stopped train's build-tree lock. The stable build trees this process made (check_tool._stable_build_tree adds them); the start of
+# the running train (train.run_train sets it: a lock older than it was left by an earlier train); the poll and the wait a live git gets.
+BUILD_TREES: set = set()
+TRAIN_SINCE: list = [None]
+WAIT_TICK_S = 5.0
+WAIT_S = 600.0
+STOP_WAIT_S = 30.0
 
 
 def process_list() -> str:
@@ -65,3 +74,66 @@ def clear(run, worktree: str, lane: str, now: float | None = None, procs=process
             journal.append("git-lock", lane=lane, state="quit", file=quit_[0], age_s=0, detail=f"an in-progress {verb} with nothing left to commit was quit; HEAD kept")
             done.append(quit_[0])
     return done
+
+
+def local(script: str) -> subprocess.CompletedProcess:
+    """A shell line run on this machine: the build trees are the builder's own, not a worker's jail."""
+    return subprocess.run(script, shell=True, capture_output=True, text=True)
+
+
+def process_table() -> str:
+    return subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout
+
+
+def end_children(tree: str, table=None, kill=os.kill, me: int | None = None) -> list[int]:
+    """SIGTERM each git process this process started (its parent is us) that names `tree`. Other processes' git is not ours to end."""
+    me = os.getpid() if me is None else me
+    ended = []
+    for line in (process_table() if table is None else table()).splitlines():
+        pid, _, rest = line.strip().partition(" ")
+        ppid, _, cmd = rest.strip().partition(" ")
+        words = cmd.split()
+        if not pid.isdigit() or ppid != str(me) or not words or words[0].rsplit("/", 1)[-1] != "git" or tree not in cmd:
+            continue
+        kill(int(pid), signal.SIGTERM)
+        ended.append(int(pid))
+    return ended
+
+
+def clear_build_tree(run, tree: str, lane: str, since: float, procs=None, sleep=time.sleep, clock=time.time, wait_s: float = WAIT_S,
+                     git: str = "git") -> list[str]:
+    """Remove the build tree's `index.lock` once no git process holds it and it predates `since` (the train's start): a train stopped at its
+    time limit left it, and the next train's checkout died on it as infra (#8672). A lock a live git holds, or one newer than `since`, is
+    waited for, `wait_s` at most; past that, RuntimeError. Returns [the lock] when it removed one, [] when none was there."""
+    q = shlex.quote
+    r = run(f"{q(git)} -C {q(tree)} rev-parse --path-format=absolute --git-dir --git-common-dir")
+    dirs = list(dict.fromkeys(r.stdout.split())) if r.returncode == 0 else []
+    if not dirs:
+        return []
+    lock = f"{dirs[0]}/index.lock"
+    deadline = clock() + wait_s
+    while True:
+        st = run(f"stat -f %m {q(lock)}")
+        if st.returncode:  # gone: its holder finished
+            return []
+        mtime = float(st.stdout.strip())
+        if not held(process_list() if procs is None else procs(), [tree, *dirs]) and mtime < since:
+            if run(f"rm -f {q(lock)}").returncode:
+                raise RuntimeError(f"could not remove {lock}")
+            journal.append("git-lock", lane=lane, state="removed", file=lock, age_s=round(clock() - mtime),
+                           detail=f"{lock} predates the train's start and no git process held the build tree: a stopped train left it")
+            return [lock]
+        if clock() >= deadline:
+            raise RuntimeError(f"{lock} is held by a live git or newer than the train's start after {wait_s:.0f} s")
+        sleep(WAIT_TICK_S)
+
+
+def end_stopped(since: float, lane: str = "train", sleep=time.sleep, clock=time.time) -> None:
+    """A train stopped at its time limit: end the git children it left on each stable build tree, then clear a leftover lock (#8672).
+    A lock still held after `STOP_WAIT_S` is left for the next train, which waits for it; the stop itself never raises."""
+    for tree in sorted(BUILD_TREES):
+        end_children(tree)
+        try:
+            clear_build_tree(local, tree, lane, since, sleep=sleep, clock=clock, wait_s=STOP_WAIT_S)
+        except RuntimeError as e:
+            journal.append("git-lock", lane=lane, state="kept", file=tree, age_s=0, detail=str(e))
