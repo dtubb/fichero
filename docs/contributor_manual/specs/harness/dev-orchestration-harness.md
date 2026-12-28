@@ -138,7 +138,7 @@ it token-efficiently with fabel/opus?
 - `runner-failover.smoke-falls-back` — **[OK]** a down `[nightly].smoke_machine` falls to the first reachable of `[nightly].smoke_fallbacks`,
   else `local`, and the preflight names no problem for it; with no list nothing moves. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.stale-done-holds-no-slot` — **[OK]** a step done or said-done for over `[loop].done_stale_hours` (default 6) is not counted
-  against `[loop].max_in_flight`; one alert names such steps. *Test:* `fichero-builder/tests/test_loop_lane_set.py`.
+  against `[loop].max_in_flight`; one alert names such steps. The cap counts per milestone rank (#8700): a step counts the steps of its own milestone and of the milestones before it in build order, so later milestones' WIP never holds a front milestone's step. *Test:* `fichero-builder/tests/test_loop_lane_set.py`.
   #8698: a blocked step also holds no writer slot (ruled 2026-12-28); the count this test asserts is 3, not 4.
 
 ## Rulings
