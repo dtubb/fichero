@@ -1413,8 +1413,10 @@ with a reader installed, Kraken segment on a real-size page on the 8 GB Mac, and
 - Tests: fichero-server/tests/unit/llm/test_kraken_in_its_own_child.py
 - Depends on: 6.1
 - Size: M
+- Files: fichero-server/src/fichero_server/llm/kraken_child.py, fichero-server/src/fichero_server/llm/kraken_runtime.py
+- Done when: a run's end leaves no child holding Kraken's model and a page past its deadline fails in words (item 1, built); the smaller search model (item 2) is not built.
 
-- test (to write): `test_kraken_in_its_own_child.py` in fichero-server/tests/unit/llm/ (a fake Kraken child: a run's
+- test: `test_kraken_in_its_own_child.py` in fichero-server/tests/unit/llm/ (a fake Kraken child: a run's
   end leaves no child holding the model; a page past its deadline kills the child, fails that page in words, and the
   next page reads in a new child; the parent imports no Kraken model)
 

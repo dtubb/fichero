@@ -25,6 +25,14 @@ logger = logging.getLogger(__name__)
 PAGE_TIMEOUT_SECONDS = 600.0
 
 
+#: The raw reads a page can ask of a child, by name (`kraken_runtime`'s functions).
+PAGE_OPS = {"segment": "_segment_raw", "recognize": "_recognize_raw", "read_given": "_read_given_raw"}
+
+#: Stands in `kraken_runtime._RESIDENT` for a model a child holds, so the memory guard, the embedder's release and the idle
+#: release see it.
+IN_A_CHILD = object()
+
+
 class KrakenChildFailed(RuntimeError):
     """The page's child did not answer; the message is for the person."""
 
@@ -47,7 +55,7 @@ def serve(conn: Any) -> None:
     embed_process._let_go_of_the_engines_files(conn.fileno())
     from fichero_server.llm import kraken_runtime as runtime
 
-    runtime._IN_CHILD = True
+    runtime._say_line_cap = lambda count: None  # the engine says it, from the page's result (`page_op`)
     try:
         while True:
             try:
@@ -62,8 +70,8 @@ def serve(conn: Any) -> None:
                 from fichero_server.core.compute_preferences import apply_to_this_thread
 
                 apply_to_this_thread(priority, lift_to_utility=lifted)
-                runtime._cap_torch_threads(threads)
-                reply: tuple = ("done", getattr(runtime, runtime.PAGE_OPS[name])(*args), dict(runtime._PAGE.notes))
+                cap_torch_threads(threads)
+                reply: tuple = ("done", getattr(runtime, PAGE_OPS[name])(*args), dict(runtime._PAGE.notes))
             except BaseException as exc:  # noqa: BLE001 -- the page fails; the child stays
                 reply = ("raised", _sendable(exc))
             try:
@@ -156,3 +164,45 @@ def close_all() -> None:
         gone, _IDLE[:] = list(_IDLE), []
     for child in gone:
         child.stop()
+
+
+def page_op(name: str, *args: Any) -> Any:
+    """One raw read, here or in a child: the engine's thread waits for the child, and what the child loaded is recorded in
+    `kraken_runtime._RESIDENT`. Called inside `kraken_runtime._kraken_call`, after it chose the threads and priority."""
+    from fichero_server.llm import kraken_runtime as rt
+
+    if not in_use():
+        return getattr(rt, PAGE_OPS[name])(*args)
+    priority, qos = str(rt._PAGE.get("priority", "balanced")), str(rt._PAGE.get("qos", ""))
+    result, notes = call(name, args, threads=int(rt._PAGE.get("threads") or 1), priority=priority,
+                         lifted=priority == "background" and qos == "utility", keep=rt._INFERENCE_LOCK.last_allowed or 1)
+    rt._PAGE.update(**notes)
+    for kind, key in rt._WANTED.get().items():
+        if key is not None:
+            rt._RESIDENT[kind] = (key, IN_A_CHILD)
+    if name == "segment" and len(result["lines"]) >= rt.LINE_CAP_NEAR:
+        rt._say_line_cap(len(result["lines"]))
+    return result
+
+
+def cap_torch_threads(threads: int) -> None:
+    """Bound torch's pool for the pages this process reads (the engine's, or a child's)."""
+    from fichero_server.llm import kraken_runtime as rt
+
+    rt.quiet_coreml_warning()  # before the first load: the warning is said while torch/kraken import (#5846)
+    try:
+        import torch
+
+        # Process-wide in torch: balanced never pegs the machine, fast may. Once per plan, not per page (#6229).
+        with rt._THREADS_LOCK:
+            if (rt._THREADS_SET_ON, rt._THREADS_NOW) != (torch, threads):
+                torch.set_num_threads(threads)
+                rt._THREADS_SET_ON, rt._THREADS_NOW = torch, threads
+        try:
+            torch.set_num_interop_threads(1)  # one page at a time: no inter-op parallelism to pay for
+        except RuntimeError:
+            pass  # torch allows it once, before any parallel work: a later call is already bound
+        rt.quiet_coreml_warning()
+    except (ImportError, RuntimeError):
+        # Narrow on purpose: a throttle that crashes the work is worse than an unthrottled page.
+        logger.warning("could not cap torch threads for kraken", exc_info=True)
