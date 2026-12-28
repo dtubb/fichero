@@ -21,7 +21,8 @@ extension ItemVerbsTarget {
                             using: library.documentService, refreshing: library.documentStore
                         )
                     } catch {
-                        crumbMenuLogger.error("exclude \(document.id, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
+                        let reason = error.localizedDescription
+                        crumbMenuLogger.error("exclude \(document.id, privacy: .public) failed: \(reason, privacy: .public)")
                     }
                 }
             }
