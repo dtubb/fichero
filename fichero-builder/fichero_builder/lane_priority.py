@@ -6,6 +6,13 @@ DEMAND: list = [False]  # set by order() at the start of each lanes phase: a pri
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long stops holding a writer slot
 ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
+SLOT_HOLDERS = ("sent", "fixing", "queued", "red")  # #8698 (ruling 2026-12-28): a blocked step waits for an answer and holds no writer slot; it counts again once written
+
+
+def load_orders(state) -> None:
+    """#8699: the tick's build order, read from the project_sync cache under `state`; never fetched from GitHub during the tick."""
+    from fichero_builder import project_sync
+    ORDERS[0] = project_sync.Cache(state / "project-sync.db").orders()
 
 
 def build_order(lane: dict) -> int | None:

@@ -711,15 +711,11 @@ DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done 
 STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
 
 
-SLOT_HOLDERS = ("sent", "fixing", "queued", "red")  # #8698 (ruling 2026-12-28): a blocked step waits for an answer and holds no slot; it counts again once written
-
-
 def _working(handles: dict) -> int:
-    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step holds a slot: sent or
-    fixing, queued for that session, or red (the window stays open). A blocked step holds none (#8698), nor does a step past DONE (checks,
-    review, the train), nor a window idle at a prompt (its steps landed, or its cursor step parked). The session of a blocked step is kept (#8491)."""
+    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step holds a slot (lane_priority.SLOT_HOLDERS, #8698: a blocked step holds none, its session is kept by #8491), nor a window idle at a prompt.
+    A step past DONE (checks, review, the train) holds none."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in SLOT_HOLDERS) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in lane_priority.SLOT_HOLDERS) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -4495,8 +4491,7 @@ TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the late
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     journal.STATE.mkdir(parents=True, exist_ok=True)
-    from fichero_builder import project_sync  # #8699: the build order is read from the sync's cache at the tick, never from GitHub
-    lane_priority.ORDERS[0] = project_sync.Cache(journal.STATE / "project-sync.db").orders()
+    lane_priority.load_orders(journal.STATE)  # #8699: the build order from the sync's cache at the tick, never from GitHub
     t0, stacks = time.monotonic(), journal.STATE / "tick-stack.txt"
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
