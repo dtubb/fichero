@@ -21,21 +21,23 @@ def slots(root, lanes_n: int) -> int:
     return 0 if w == 0 else max(w, lanes_n)
 
 
-def live(root, lanes_n: int, current: int) -> int:
+def _read(root, table: str, key: str, current: int, state: str, parse) -> int:
+    """The harness.toml value through `parse`, or `current` with one `loop` row when the file does not parse (a wrong type too)."""
     try:
-        return slots(root, lanes_n)
-    except (OSError, ValueError, tomllib.TOMLDecodeError) as e:
-        journal.append("loop", state="workers-refused", detail=str(e)[:300])
+        return parse(root)
+    except (OSError, ValueError, TypeError, AttributeError, tomllib.TOMLDecodeError) as e:
+        journal.append("loop", state=state, detail=f"[{table}].{key}: {e}"[:300])
         return current
+
+
+def live(root, lanes_n: int, current: int) -> int:
+    return _read(root, "queue", "workers", current, "workers-refused", lambda r: slots(r, lanes_n))
 
 
 def live_lanes(root, current: int) -> int:
-    try:
-        f = Path(root) / "harness.toml"
-        return max(1, int(tomllib.loads(f.read_text()).get("loop", {}).get("lanes", current))) if f.is_file() else current
-    except (OSError, ValueError, tomllib.TOMLDecodeError) as e:
-        journal.append("loop", state="lanes-refused", detail=str(e)[:300])
-        return current
+    f = Path(root) / "harness.toml"
+    return _read(root, "loop", "lanes", current, "lanes-refused",
+                 lambda r: max(1, int(tomllib.loads(f.read_text()).get("loop", {}).get("lanes", current))) if f.is_file() else current)
 
 
 def tick(root, chains: dict | None, lanes_n: int, workers_n: int) -> tuple[int, int]:

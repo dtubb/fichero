@@ -588,3 +588,19 @@ def test_raising_loop_lanes_grows_the_pool_at_the_next_tick(state, monkeypatch):
 def test_lowering_loop_lanes_starts_nothing_above_the_cap_and_leaves_running_steps(state, monkeypatch):
     """Shrinking lets the running chains finish: the cap drops, the chain gate (`free = cap - running`) starts no new one above it."""
     assert _lanes_run(state, monkeypatch, 4, 2) == [(4, 4), (2, 2)]
+
+
+@pytest.mark.parametrize("toml", ["[loop]\nlanes = [2]\n", "[loop]\nlanes = 'x'\n", "loop = 3\n", "[loop\n"])
+def test_a_lanes_value_that_is_not_a_count_keeps_the_last_count_and_is_a_row(state, toml):
+    """#8702: a file that does not parse, or holds a wrong type, never kills the loop: the last count stays, one `lanes-refused` row."""
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text(toml)
+    assert worker_count.live_lanes(str(state), 3) == 3
+    assert [r for r in journal.read() if r.get("state") == "lanes-refused"]
+
+
+def test_a_workers_value_of_the_wrong_type_keeps_the_last_count(state):
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text("[queue]\nworkers = [2]\n")
+    assert worker_count.live(str(state), 2, 7) == 7
+    assert [r for r in journal.read() if r.get("state") == "workers-refused"]

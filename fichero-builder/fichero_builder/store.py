@@ -125,6 +125,9 @@ def rebuild(db: Path, journal: Path) -> Store:
                 lines += 1
                 if (r := s._row(raw, lines)):
                     rows.append(r)
+                if len(rows) >= BATCH:  # a long history commits as it goes: the rotated rows are never all held at once
+                    s._apply(rows, lines)
+                    rows = []
     s._apply(rows, lines)
     s.sync(journal)  # the live journal: from offset 0, tracking its identity
     return s

@@ -251,12 +251,12 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
     t0 = git_locks.TRAIN_SINCE[0] = time.time()  # #8672: the next train clears a build-tree lock older than this
     try:
-        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
-                         touches_app, infra, python_at_once)
-        if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
-            flaky_passed(t0)
+        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress, touches_app, infra, python_at_once)
+        flaky_passed(t0) if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs) else None  # it ran cases
         return res
-    except OutOfTime as e: git_locks.end_stopped(t0); return _stopped(e, steps, clock)  # noqa: E701,E702  #8672: a stopped train ends its git children and clears the stale lock it left
+    except OutOfTime as e:  # #8672: a stopped train ends its git children and clears the stale lock it left
+        git_locks.end_stopped(t0)
+        return _stopped(e, steps, clock)
 
 
 def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:

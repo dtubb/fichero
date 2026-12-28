@@ -77,8 +77,8 @@ def clear(run, worktree: str, lane: str, now: float | None = None, procs=process
 
 
 def local(script: str) -> subprocess.CompletedProcess:
-    """A shell line run on this machine: the build trees are the builder's own, not a worker's jail."""
-    return subprocess.run(script, shell=True, capture_output=True, text=True)
+    """A command line (quoted with shlex, no shell) run on this machine: the build trees are the builder's own, not a worker's jail."""
+    return subprocess.run(shlex.split(script), capture_output=True, text=True)
 
 
 def process_table() -> str:

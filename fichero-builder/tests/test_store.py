@@ -91,3 +91,16 @@ def test_rebuild_replays_rotated_files_oldest_first_then_the_live_journal(tmp_pa
         f.write(_line("alert", id="a4"))
     assert s.sync(journal) == 1
     assert s.rows()[-1].line == 4
+
+
+def test_rebuild_commits_the_rotated_rows_in_batches(tmp_path, monkeypatch):
+    """A long rotated history is applied every BATCH rows, never held whole."""
+    monkeypatch.setattr(store, "BATCH", 2)
+    (tmp_path / "journal-2026-12-26.jsonl").write_bytes(b"".join(_line("alert", id=f"a{i}") for i in range(5)))
+    journal = tmp_path / "journal.jsonl"
+    journal.write_bytes(_line("alert", id="live"))
+    sizes = []
+    real = store.Store._apply
+    monkeypatch.setattr(store.Store, "_apply", lambda self, rows, lines, **m: (sizes.append(len(rows)), real(self, rows, lines, **m))[1])
+    s = store.rebuild(tmp_path / "s.sqlite", journal)
+    assert max(sizes) <= 2 and [r.body["id"] for r in s.rows()] == ["a0", "a1", "a2", "a3", "a4", "live"]
