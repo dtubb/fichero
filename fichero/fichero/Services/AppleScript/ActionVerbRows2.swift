@@ -19,6 +19,7 @@ enum ActionVerbRows2 {
         "entity restore": "entity.restore",
         "entity split": "entity.split",
         "entity take back run": "entity.take_back_run",
+        "entity unlink authority": "entity.unlink_authority",
         "entity unmerge": "entity.unmerge",
         "entity update": "entity.update",
         "entity withdraw geometry": "entity.withdraw_geometry",
@@ -151,8 +152,7 @@ enum ActionVerbRows2 {
         "page restore checked": "page.restore_checked",
         "page unmark checked": "page.unmark_checked",
         "pass choose working": "pass.choose_working",
-        "pass clear working": "pass.clear_working",
-        "pattern add claim": "pattern.add_claim"
+        "pass clear working": "pass.clear_working"
     ]
 }
 #endif

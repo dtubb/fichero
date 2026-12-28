@@ -126,13 +126,16 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/actions/test_action_registry.py` (`test_undo_reverses_merge`,
   `test_unmerge_undo_remerges_same_entities`).
 - `audit.undoable-actions-declare-a-real-inverse` — **[OK]** an action registered undoable
-  round-trips through that route (`entity.split` restores the aliases it moved). Pinned:
+  round-trips through that route (`entity.split` restores the aliases it moved;
+  `entity.link_authority` removes the links it made and restores a rejection it withdrew). Pinned:
   `fichero-server/tests/unit/api/test_routes_entity_curation.py`
-  (`test_split_is_undoable_via_the_existing_undo_endpoint`).
+  (`test_split_is_undoable_via_the_existing_undo_endpoint`,
+  `test_link_authority_undoes_through_the_generic_undo_route`),
+  `fichero-server/tests/unit/kg/test_kg_enrich_link_undo.py`.
 - `audit.non-undoable-actions-say-so` — **[OK]** an action with no inverse is registered not
-  undoable (`entity.link_authority`). Pinned:
+  undoable (`entity.batch_curation`). Pinned:
   `fichero-server/tests/unit/api/test_routes_entity_curation.py`
-  (`test_not_undoable_no_regression_from_bare_route`).
+  (`test_batch_curation_is_registered_not_undoable`).
 - `audit.one-operation-has-one-undo` — **[OK]** (#4864) `entity.delete`, `claim.delete` and
   `document.batch_exclude` write their `ActionAudit` row and no `MutationLog` row, and the older
   mutation undo refuses a row the action layer owns rather than restore half of it. Pinned:

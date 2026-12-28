@@ -388,7 +388,9 @@ $(SRCROOT)/../fichero-server/src/fichero_server/integrations/tinderbox.py
 $(SRCROOT)/../fichero-server/src/fichero_server/kept_export.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/_common.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/audit_record.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authorities.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/authority_unlink.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/calendars.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/check_set.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/cross_archive.py
@@ -433,6 +435,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triangulation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/triples.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/units.py
 $(SRCROOT)/../fichero-server/src/fichero_server/knowledge/wikidata_enrich.py
+$(SRCROOT)/../fichero-server/src/fichero_server/knowledge/wikipedia_snapshots.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_guided_schemas.py
 $(SRCROOT)/../fichero-server/src/fichero_server/llm/apple_translation.py
