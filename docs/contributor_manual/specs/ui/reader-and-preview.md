@@ -91,6 +91,7 @@ Knowledge tab), `PaneContentPlan.ReaderPageRoute`/`ReaderSubject`
   ReaderLensInventoryTests.swift`, suite `ReaderLensInventoryTests`):
   `ReaderLensInventoryTests.lensesAreAnInventory`,
   `ReaderLensInventoryTests.noLensGoesNowhere`.
+  Test file: `fichero/Tests/Unit/general/Views/Reader/ReaderLensInventoryTests.swift`.
 - `reader.lens.round-trips-tab-and-representation` — **[OK]** `ReaderLens.lens(for:
   representation:)` is the exact inverse of `.tab`/`.representation` — restoring saved state
   or a menu-bar selection lands on the same row the pane head shows, and every knowledge lens
@@ -99,11 +100,13 @@ Knowledge tab), `PaneContentPlan.ReaderPageRoute`/`ReaderSubject`
   `ReaderLensInventoryTests`): `ReaderLensInventoryTests.lensesDoNotCollide`,
   `ReaderLensInventoryTests.lensRoundTrips`,
   `ReaderLensInventoryTests.unknownRepresentationFallsBack`.
+  Test file: `fichero/Tests/Unit/general/Views/Reader/ReaderLensInventoryTests.swift`.
 - `reader.head.is-the-one-lens-selector` — **[OK]** the Reader's own top-tab bar was retired
   (R3, 2026-08-23) in favor of the pane head's lens selector — the head and the menu bar read
   ONE published lens, not two independent pickers that could disagree. Pinned (same file,
   suite `PaneHeadWiringGuardTests`): `PaneHeadWiringGuardTests.tabBarRetired`,
   `PaneHeadWiringGuardTests.oneBindingRenderedTwice`.
+  Test file: `fichero/Tests/Unit/general/Views/Reader/ReaderLensInventoryTests.swift`.
 
 ### B. Every Knowledge sub-mode is mounted, not a stub
 
@@ -464,6 +467,7 @@ segment hierarchy" (`source.editor.hierarchy.reader-shows-regions`, #5426).
   The engine's search reports every match on the page as an anchored excerpt (#5473), up to a
   ceiling of 500 for pathological pages (`PAGE_HIT_CEILING` in `db/__init__.py`); the row's snippet
   is still the first. Pinned through `POST /api/search` by `test_routes_search_page_hits.py`.
+  Test file: `fichero/Tests/Unit/general/Views/Reader/ReaderAllHitsTests.swift`.
 
 ## Content: one page by default, options in the bar, line by line, the order followed (owner 2026-11-13; #6579, #6576)
 
@@ -846,6 +850,7 @@ image and PDF documents," routing to `StorageDisplayImageCanvas`/`ZoomableImageP
   than an empty pane or a borrowed one. Pinned: `PaneContentPlanTests` (suite
   `PaneContentPlanTests`, case "modes with no dedicated rendition get the generic
   document-preview cell").
+  Test file: `fichero/Tests/Unit/general/Views/Shell/PaneContentPlanTests.swift`.
 - `preview.plan.open-affordance-for-missing-preview` — **[OK]** when the current selection's
   Preview cell is `.workflowCanvas` or `.nodeDetail` and no Preview pane is currently showing,
   a banner names what's hidden and offers ONE explicit action to add it back — "This opens in
@@ -856,6 +861,7 @@ image and PDF documents," routing to `StorageDisplayImageCanvas`/`ZoomableImageP
   (`ContentView+Navigation.swift:176-190`) reads `PaneContentPlan.missingPreviewSurface`
   exactly this way. Pinned:
   `PaneContentPlanTests.missingPreviewSurfaceFiresOnlyForNodeKindsWithoutAPreviewLeaf`.
+  Test file: `fichero/Tests/Unit/general/Views/Shell/PaneContentPlanTests.swift`.
 
 #### C. Reveal without losing your place (landed tonight, e71bb070b, #4834/#4852)
 
@@ -1185,6 +1191,7 @@ pane (`panes.magnifier.per-pane-open-state`, `panes.zoom.sync-across-panes`).
 - `magnifier.per-pane-switches` **[OK]** (#5015) — the magnifier, the loupe and their locks are each Preview pane's own
   (`@PaneOnlyStorage`), so closing the magnifier in one of two Previews leaves the other alone. The Zoom menu acts on
   the FOCUSED pane through `ImageZoomActions.magnifier` / `.loupe`, not a shared flag. Pinned by `PreviewMagnifierPerPaneShapeTests`. **Persistence**: a pane's on/off is kept under its pane id (saved with the pane list), and the last choice made in any pane is the START value of a pane that has none yet; the pane copies it on first appearance and then keeps its own, so a later change elsewhere never reaches it. Locks are not remembered. Pinned by `PreviewMagnifierPerPaneShapeTests`.
+  Test file: `fichero/Tests/Unit/general/Views/PreviewMagnifierPerPaneShapeTests.swift`.
 - `magnifier.parks-where-left` **[PARTIAL]** (#1461) (implemented, unpinned; #4806) — the loupe stays where you put it and does not ride the
   cursor; ⌥-click parks it at the click. (Daniel, 2026-09-01: "it should live where you leave it".)
   `TrackingImageView.swift`.
@@ -1286,24 +1293,32 @@ says how that layer is switched and shown on the canvases.
 - `markup.kinds.closed-vocabulary` **[OK]** — an annotation's `kind` is one of `highlight, note,
   rating, bookmark, comment, line, underline, strikethrough`; an unknown kind is rejected
   (`AnnotationKind`, knowledge.py:1328). Pinned: `test_annotation_list_schema.py`, `test_annotations.py`.
+  Test file: `fichero-server/tests/unit/api/test_annotation_list_schema.py`, `fichero-server/tests/unit/api/test_annotations.py`.
 - `markup.rating.bounded-1-5` **[OK]** — create/patch reject a `rating` outside `[1,5]`
   (annotations.py:69,254). Pinned: `test_annotations.py`, `test_routes_annotations_actions.py`.
+  Test file: `fichero-server/tests/unit/api/test_annotations.py`, `fichero-server/tests/unit/api/test_routes_annotations_actions.py`.
 - `markup.check.cycle` **[OK]** — checking a line with no rating creates `rating=1`; re-checking
   advances 1→2→3; a fourth check clears (deletes) the mark: ✓ → ✓✓ → ✓✓✓ → clear
   (ZoomableImagePreviewMac+Annotations.swift; RegionInteractionLayer.swift). Pinned:
   `AnnotationCheckCycleTests` (the pure progression `AnnotationCheckCycle.next`).
+  Test file: `fichero/Tests/Unit/general/Models/AnnotationCheckCycleTests.swift`.
 - `markup.rating.renders-as-check` **[OK]** — in the annotations representation a `rating` labels as
   "Check" and displays `"✓" * rating`, never a star (views.py:352,403). Pinned: `test_routes_views.py`.
+  Test file: `fichero-server/tests/unit/api/test_routes_views.py`.
 - `markup.review.grouped-by-page` **[OK]** — `?representation=annotations` returns entries grouped per
   page, in page order with a document-level group last, each cited "p. N" (views.py:361). Pinned:
   `TestAnnotationsRepresentation.test_entries_group_by_page_and_cite_it`.
+  Test file: `fichero-server/tests/unit/api/test_routes_views.py`.
 - `markup.list.min-rating-filter` **[OK]** — `GET …/annotations?min_rating=k` returns only annotations
   with `rating >= k` (annotations.py:212,232). Pinned: `test_annotations.py`.
+  Test file: `fichero-server/tests/unit/api/test_annotations.py`.
 - `markup.delete.soft-reversible` **[OK]** — deleting an annotation is soft and undoable via restore,
   round-tripping the same record (annotations.py:327,344). Pinned: `test_routes_annotations_actions.py`.
+  Test file: `fichero-server/tests/unit/api/test_routes_annotations_actions.py`.
 - `markup.promote-to-claim` **[OK]** — `POST …/annotations/{id}/promote-to-claim` yields a
   `KnowledgeClaim` while the annotation persists as a distinct surface mark (annotations.py:569).
   Pinned: `test_routes_annotations_actions.py`.
+  Test file: `fichero-server/tests/unit/api/test_routes_annotations_actions.py`.
 - `markup.promote-to-artifact` **[GAP]** (#579) an annotation (highlight, underline, margin
   note, pin-point) should also be promotable to a first-class, queryable, workflow-addressable
   `Artifact` — distinct from `markup.promote-to-claim` above, which promotes to a
@@ -1323,6 +1338,7 @@ says how that layer is switched and shown on the canvases.
   `api/routes/document/annotations.py:~211` (`tag: str | None = Query(...)` param) and `:~230`
   (`if tag is not None: rows = [r for r in rows if tag in (r.tags or [])]`). Pinned:
   `TestAnnotationList.test_list_filter_by_tag`.
+  Test file: `fichero-server/tests/unit/api/test_annotations.py`.
 - `markup.review.library-wide` **[GAP]** (#4718) — the per-document `annotations` representation exists, but a
   LIBRARY-WIDE review surface (all checked/rated lines across sources) is still queued (a
   ruling from the design doc's numbered list, not a GitHub issue number).
@@ -1339,6 +1355,7 @@ says how that layer is switched and shown on the canvases.
   Pinned: `AnnotationBoxGateTests` (4 cases: word-snap anchoring, line-only geometry anchoring,
   box-less-canvas refusal, empty-geometry refusal), `AnnotationCheckCycleTests` (the rating half,
   already cited above).
+  Test file: `fichero/Tests/Unit/general/Models/AnnotationCheckCycleTests.swift`.
 - `markup.inspector-bottom-tool-placement` **[GAP]** (#2038) — annotation/markup/rotate/image-edit
   tools should live as CONTEXTUAL TOOLS at the inspector's bottom, scoped to the shown object,
   rather than scattered across surfaces. Verified: the annotation tools that exist today
@@ -1756,6 +1773,7 @@ only as correct as the answer to "did this rendition re-frame?" — carried by `
 - `frame.same-frame-ops-draw` **[OK]** — enhance-family ops (`enhance`, `grayscale`, `denoise`,
   `remove_background`, `adaptive_binarize`, `sharpen`) keep the frame, so overlays keep drawing.
   Pinned: `RenditionEditStatesTests.frameHonesty`.
+  Test file: `fichero/Tests/Unit/general/Services/RenditionEditStatesTests.swift`.
 - `frame.engine-authoritative` **[GAP]** (#4681) — the client list is a hand-maintained MIRROR of the
   engine's op vocabulary (`api/routes/ingest/image_editing.py` for the op registry/validation,
   `media/image_ops.py` for the actual pixel dispatch — not `ingest/image_editing.py`, which doesn't
