@@ -113,7 +113,7 @@ def clear_build_tree(run, tree: str, lane: str, since: float, procs=None, sleep=
     lock = f"{dirs[0]}/index.lock"
     deadline = clock() + wait_s
     while True:
-        st = run(f"stat -f %m {q(lock)}")
+        st = run(f"date -r {q(lock)} +%s")  # the same on macOS and Linux
         if st.returncode:  # gone: its holder finished
             return []
         mtime = float(st.stdout.strip())

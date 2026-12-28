@@ -30,8 +30,8 @@ class Sh:
             rc = 0 if self.picking and "CHERRY_PICK_HEAD" in script else 1
         elif "status --porcelain" in script:
             out = " M f\n" if self.dirty else ""
-        elif script.startswith("stat -f %m "):  # #8672: the build tree's lock: its mtime, or gone
-            p = script.split()[-1]
+        elif script.startswith("date -r "):  # #8672: the build tree's lock: its mtime, or gone
+            p = script.split()[2]
             rc, out = (0, f"{self.locks[p]}") if p in self.locks else (1, "")
         elif script.startswith("rm -f "):
             self.locks.pop(script.split()[-1], None)
