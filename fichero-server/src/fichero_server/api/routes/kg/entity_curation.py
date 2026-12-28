@@ -33,6 +33,9 @@ from fichero_server.models.knowledge import (
     KnowledgeEntity,
     KnowledgeClaim,
 )
+from fichero_server.knowledge.wikipedia_snapshots import WIKIPEDIA_API, wikipedia_params, wikipedia_snapshots
+from fichero_server.knowledge.audit_record import audit_record, audit_record_response, new_audit_id
+from fichero_server.knowledge.authority_unlink import invert_link_authority  # also registers entity.unlink_authority
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
 from fichero_server.workflows.tools._entity_run_index import save_indexed
@@ -103,7 +106,7 @@ class ExternalAuthoritySettings(BaseModel):
 class AuthorityRefreshRequest(BaseModel):
     query: str = Field(min_length=1, max_length=200)
     limit: int = Field(default=10, ge=1, le=20)
-    authorities: list[Literal["wikidata", "viaf", "loc"]] = Field(
+    authorities: list[Literal["wikidata", "viaf", "loc", "wikipedia"]] = Field(
         default_factory=lambda: ["wikidata", "viaf", "loc"], min_length=1
     )
 
@@ -208,6 +211,10 @@ async def _fetch_loc_snapshots(query: str, limit: int) -> list[AuthoritySnapshot
     ]
 
 
+async def _fetch_wikipedia_snapshots(query: str, limit: int) -> list[AuthoritySnapshot]:
+    return wikipedia_snapshots(await _authority_json("Wikipedia", WIKIPEDIA_API, wikipedia_params(query, limit)))
+
+
 async def _fetch_authority_snapshots(
     query: str, limit: int, authorities: list[str]
 ) -> list[AuthoritySnapshot]:
@@ -215,14 +222,25 @@ async def _fetch_authority_snapshots(
         "wikidata": _fetch_wikidata_snapshots,
         "viaf": _fetch_viaf_snapshots,
         "loc": _fetch_loc_snapshots,
+        "wikipedia": _fetch_wikipedia_snapshots,
     }
-    snapshots: list[AuthoritySnapshot] = []
+    merged: dict[tuple[str, str], AuthoritySnapshot] = {}
     for authority in dict.fromkeys(authorities):
         # The refresh is sequential and bounded, keeping each explicit request
         # polite to public authorities without introducing a second scheduler.
-        snapshots.extend(await fetchers[authority](query, limit))
+        for snapshot in await fetchers[authority](query, limit):
+            key = (snapshot.authority, snapshot.authority_id)
+            kept = merged.setdefault(key, snapshot)
+            if kept is snapshot:
+                continue
+            # One Wikidata item is one candidate: the article only fills in what the record lacks.
+            if authority == "wikipedia":
+                kept.description = kept.description or snapshot.description
+            else:
+                snapshot.description = snapshot.description or kept.description
+                merged[key] = snapshot
         await asyncio.sleep(0.1)
-    return snapshots
+    return list(merged.values())
 
 
 def _cache_authority_snapshots(
@@ -234,6 +252,7 @@ def _cache_authority_snapshots(
         if previous is not None:
             snapshot.id = previous.id
         db.save(snapshot)
+        existing[(snapshot.authority, snapshot.authority_id)] = snapshot
     return snapshots
 
 
@@ -292,38 +311,6 @@ def search_entities_semantic_impl(
     return KGGraphListResponse(items=items, count=len(items))
 
 
-def _new_audit_id() -> str:
-    from uuid import uuid4
-
-    return uuid4().hex
-
-
-def _record(
-    operation_type: EntityMergeOperationType,
-    source_entity_ids: list[str],
-    target_entity_id: str,
-    alias_changes: dict[str, Any],
-    actor: str,
-    when: datetime,
-) -> dict[str, Any]:
-    """What one merge, split, link or undo changed: the `after["record"]` of its `ActionAudit` row."""
-    return {
-        "operation_type": operation_type.value,
-        "source_entity_ids": source_entity_ids,
-        "target_entity_id": target_entity_id,
-        "alias_changes": alias_changes,
-        "created_by": actor,
-        "created_at": when.isoformat(),
-    }
-
-
-def _record_response(
-    audit_id: str, record: dict[str, Any], *, reversal_id: str | None
-) -> dict[str, Any]:
-    """The `EntityAuditResponse` of a record the action has just written under `audit_id`."""
-    return {"id": audit_id, **record, "reversal_id": reversal_id}
-
-
 def merge_entities_impl(
     db: Database, request: EntityMergeRequest, actor: str = "human"
 ) -> tuple[dict[str, Any], list[str], list[str]]:
@@ -333,7 +320,7 @@ def merge_entities_impl(
     ``entity.merge`` action (EPIC #1848) drive the *same* code (iterate-not-
     replace: the algorithm is wrapped, never re-derived). Mutates + persists the
     absorber, absorbed entities, and re-pointed claims, and returns ``(record, absorbed_ids,
-    repointed_claim_ids)``; the record (see ``_record``) is what the calling action stores
+    repointed_claim_ids)``; the record (see ``audit_record``) is what the calling action stores
     in its ``ActionAudit`` row. Emission to the observable layer stays with the caller. Raises
     ``HTTPException`` on bad ids exactly as before.
 
@@ -457,7 +444,7 @@ def merge_entities_impl(
 
     # #4415: the record names who merged (`actor`), not a hardcoded "human": anything asking
     # "did a person curate this row?" reads it.
-    record = _record(
+    record = audit_record(
         EntityMergeOperationType.merge, [e.id for e in absorbed], absorber.id, alias_changes, actor, now
     )
     save_indexed(db, *absorbed, absorber)  # a merge inside a run (merge_dedup_only) updates the run's index (#8220)
@@ -590,7 +577,7 @@ def split_entity_impl(
         split_ids.append(sp.id)
         alias_changes["moved_to"][sp.id] = []
 
-    record = _record(EntityMergeOperationType.split, split_ids, primary.id, alias_changes, actor, now)
+    record = audit_record(EntityMergeOperationType.split, split_ids, primary.id, alias_changes, actor, now)
     save_indexed(db, primary)
     return record
 
@@ -647,7 +634,7 @@ def _record_to_undo(db: Database, audit_id: str) -> dict[str, Any]:
         )
     if legacy.reversal_id != legacy.id:
         raise already
-    return _record(
+    return audit_record(
         legacy.operation_type, list(legacy.source_entity_ids), legacy.target_entity_id,
         legacy.alias_changes, legacy.created_by, legacy.created_at,
     )
@@ -735,7 +722,7 @@ def undo_entity_operation_impl(
             save_indexed(db, claim)
             restored_claim_fields.append({"claim_id": claim.id, "field": field})
 
-        undo = _record(
+        undo = audit_record(
             EntityMergeOperationType.undo_merge,
             source_entity_ids,
             target_entity_id,
@@ -765,7 +752,7 @@ def undo_entity_operation_impl(
         primary.aliases = sorted(set(primary.aliases) | set(moved))
         primary.updated_at = now
         save_indexed(db, primary)
-        undo = _record(
+        undo = audit_record(
             EntityMergeOperationType.undo_split,
             source_entity_ids,
             target_entity_id,
@@ -1407,7 +1394,7 @@ def link_authority_impl(
     from fichero_server.knowledge.authorities import link_entity
     from fichero_server.models.knowledge import ProvenanceKind
 
-    from fichero_server.knowledge.authorities import DIFFERENT_FROM, same_as_links
+    from fichero_server.knowledge.authorities import DIFFERENT_FROM, SAME_AS, same_as_links
 
     link = {"authority": snapshot.authority, "authority_id": snapshot.authority_id}
     maker = provenance_kind or ProvenanceKind.human
@@ -1417,13 +1404,16 @@ def link_authority_impl(
     namesakes = [row for row in _external_authority_candidates(db, entity.id)
                  if row["authority"] == snapshot.authority and row["state"] == "proposed"
                  and row["authority_id"] != snapshot.authority_id]
+    live_before = {row.id for kind in (SAME_AS, DIFFERENT_FROM) for row in same_as_links(db, entity.id, kind)}
     chosen = link_entity(db, entity.id, snapshot.authority, snapshot.authority_id,
                          provenance_kind=maker, created_by=actor)
     # Choosing what was rejected earlier withdraws the rejection: the person's latest word stands.
+    withdrawn: list[str] = []
     for earlier in same_as_links(db, entity.id, DIFFERENT_FROM):
         if earlier.to_id == chosen.to_id:
             earlier.deleted_at = utc_now()
             db.save(earlier)
+            withdrawn.append(earlier.id)
     rejected = [
         link_entity(db, entity.id, row["authority"], row["authority_id"], provenance_kind=maker,
                     created_by=actor, note=f"another candidate was chosen: {chosen.to_id}",
@@ -1432,9 +1422,12 @@ def link_authority_impl(
     ]
     if rejected:
         link["rejected"] = rejected
+    live_after = {row.id for kind in (SAME_AS, DIFFERENT_FROM) for row in same_as_links(db, entity.id, kind)}
+    link["created_link_ids"] = sorted(live_after - live_before)
+    link["withdrawn_link_ids"] = withdrawn
     entity.updated_at = utc_now()
     db.save(entity)
-    return _record(
+    return audit_record(
         EntityMergeOperationType.authority_link, [], entity.id, {"authority_link": link}, actor, utc_now()
     )
 
@@ -1783,7 +1776,7 @@ def _action_merge_entities(
     touched = [params.absorbing_entity_id, *params.absorbed_entity_ids]
     before = _snapshot_entities(db, touched)
     record, entity_ids, repointed_claim_ids = merge_entities_impl(db, params, ctx.actor)
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     after = {
         "audit_id": audit_id,
         "record": record,
@@ -1799,7 +1792,7 @@ def _action_merge_entities(
         entity_ids=entity_ids,
         claim_ids=repointed_claim_ids,
     )
-    return _record_response(audit_id, record, reversal_id=audit_id), spec
+    return audit_record_response(audit_id, record, reversal_id=audit_id), spec
 
 
 @action(
@@ -1814,7 +1807,7 @@ def _action_unmerge_entities(
 ) -> tuple[dict, ChangeSpec]:
     undo = undo_entity_operation_impl(db, params.audit_id, ctx.actor)
     entity_ids = [undo["target_entity_id"], *undo["source_entity_ids"]]
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity", "claim"],
         target_ids=entity_ids,
@@ -1828,7 +1821,7 @@ def _action_unmerge_entities(
         emit_type="entity.split",
         entity_ids=entity_ids,
     )
-    return _record_response(audit_id, undo, reversal_id=params.audit_id), spec
+    return audit_record_response(audit_id, undo, reversal_id=params.audit_id), spec
 
 
 @action(
@@ -1849,7 +1842,7 @@ def _action_split_entity(
 ) -> tuple[dict, ChangeSpec]:
     record = split_entity_impl(db, params, ctx.actor)
     entity_ids = [record["target_entity_id"], *record["source_entity_ids"]]
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=entity_ids,
@@ -1858,19 +1851,16 @@ def _action_split_entity(
         emit_type="entity.split",
         entity_ids=entity_ids,
     )
-    return _record_response(audit_id, record, reversal_id=audit_id), spec
+    return audit_record_response(audit_id, record, reversal_id=audit_id), spec
 
 
 @action(
     "entity.link_authority",
     LinkAuthorityParams,
     domains=["entity"],
-    # No undo-* machinery exists for this operation type today:
-    # `undo_entity_operation_impl` (backing `entity.unmerge`) only handles
-    # `merge`/`split` and explicitly 409s on anything else -- authority_link
-    # included. Marking this `undoable=True` without real inverse logic
-    # would be a false promise the undo endpoint could not keep (#4829).
-    undoable=False,
+    # Taken back by `entity.unlink_authority` (#7819).
+    undoable=True,
+    invert=invert_link_authority,
 )
 def _action_link_authority(
     db: Database, params: LinkAuthorityParams, ctx: ActionContext
@@ -1878,7 +1868,7 @@ def _action_link_authority(
     from fichero_server.api.routes.document.segments import provenance_kind_from_ctx
 
     record = link_authority_impl(db, params, ctx.actor, provenance_kind_from_ctx(ctx))
-    audit_id = _new_audit_id()
+    audit_id = new_audit_id()
     spec = ChangeSpec(
         domains=["entity"],
         target_ids=[params.entity_id],
@@ -1887,7 +1877,7 @@ def _action_link_authority(
         emit_type="entity.updated",
         entity_ids=[params.entity_id],
     )
-    return _record_response(audit_id, record, reversal_id=None), spec
+    return audit_record_response(audit_id, record, reversal_id=None), spec
 
 
 @action(
