@@ -5,6 +5,14 @@ PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next
 DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long stops holding a writer slot
+ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
+
+
+def build_order(lane: dict) -> int | None:
+    """#8699: the lowest cached Order of the cursor step's issues; None when none of them has one in the cache."""
+    s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
+    vals = [ORDERS[0][n] for n in (s or {}).get("issues") or [] if n in ORDERS[0]]
+    return min(vals) if vals else None
 STARVED_S = 2 * 3600  # a queued head with no writer this long raises one alert naming what holds the slots
 
 
@@ -62,9 +70,14 @@ def holders(lanes: list, handles: dict, writing: tuple) -> list[str]:
 
 
 def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
-    """The lanes to tick, in order: only `ours` with work, a ready priority lane before every other, then by `key` (green-first)."""
+    """The lanes to tick, in order: only `ours` with work. #8699: by GitHub build order (the cursor step's lowest cached Order; a lane
+    with none sorts after every lane that has one), then a ready priority lane before the rest (it breaks ties only), then by `key`."""
     DEMAND[0] = demand(lanes, handles, PRIORITY[0])
-    return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=lambda x: (not priority_ready(x, handles, PRIORITY[0]), key(x)))
+
+    def rank(x):
+        b = build_order(x)
+        return (b is None, b or 0, not priority_ready(x, handles, PRIORITY[0]), key(x))
+    return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=rank)
 
 
 def starved_text(late: list, held: list, blocked: list | None = None, ids: list | None = None) -> str:

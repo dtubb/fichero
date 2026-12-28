@@ -4495,6 +4495,8 @@ TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the late
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     journal.STATE.mkdir(parents=True, exist_ok=True)
+    from fichero_builder import project_sync  # #8699: the build order is read from the sync's cache at the tick, never from GitHub
+    lane_priority.ORDERS[0] = project_sync.Cache(journal.STATE / "project-sync.db").orders()
     t0, stacks = time.monotonic(), journal.STATE / "tick-stack.txt"
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
