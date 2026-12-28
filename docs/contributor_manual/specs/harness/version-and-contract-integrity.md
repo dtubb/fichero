@@ -209,7 +209,7 @@ document is deliberate. `SourceAnchor.document_id` stays required.
 - `contract.kg-service-uses-typed-operations` — **[GAP]** (#4526) the first 16 of the 46 literals in `EntityService+KnowledgeGraph.swift` likewise. Test (to write): `KnowledgeGraphTypedOperationsATests.swift` (Step 1.8).
 - `contract.kg-service-uses-typed-operations-rest` — **[GAP]** (#4526) the next 15 likewise. Test (to write): `KnowledgeGraphTypedOperationsBTests.swift` (Step 2.2).
 - `contract.taxonomy-service-uses-typed-operations` — **[GAP]** (#4526) the 8 literals in `Taxonomy/EntityService+SwiftUI.swift` likewise. Test (to write): `TaxonomyTypedOperationsTests.swift` (Step 1.9).
-- `contract.rest-convention-offenders-fixed` — **[GAP]** (#4266) `POST /registry/update-access` becomes PATCH (its CLI caller `client.py` of the CLI follows; no Swift code calls it) and its `KNOWN_VIOLATIONS` entry goes; the `get_tool_prompt` operation (`POST /workflows/tools/{tool_name}/prompt`) keeps POST because it carries a JSON `config` body, which a GET cannot, and moves to `RULE_IS_WRONG` with that reason (the app calls it from `WorkflowService.swift`). Checked 2026-12-27: both entries are still in `KNOWN_VIOLATIONS` of `scripts/check_rest_conventions.py`. Test (to write): `check_rest_conventions.py` with an empty `KNOWN_VIOLATIONS` passes on the regenerated contract (Steps 1.1 and 1.10).
+- `contract.rest-convention-offenders-fixed` — **[GAP]** (#8894) the `get_tool_prompt` operation (`POST /workflows/tools/{tool_name}/prompt`) keeps POST because it carries a JSON `config` body, which a GET cannot, and moves to `RULE_IS_WRONG` with that reason (the app calls it from `WorkflowService.swift`). `POST /registry/update-access` is not converted: `source/libraries-and-registry.md` deletes it (Steps 2.1, 2.4), which retires the former Step 1.1 (#4266, closed as not planned) and removes its `KNOWN_VIOLATIONS` entry. Checked 2026-12-27: both entries are still in `KNOWN_VIOLATIONS` of `scripts/check_rest_conventions.py`. Test (to write): `check_rest_conventions.py` with an empty `KNOWN_VIOLATIONS` passes on the regenerated contract (Step 1.10, after the other spec's Step 2.1 lands).
 - `contract.docs-red-paths-documented` — **[GAP]** (#8895) the 12 public paths that are neither documented nor allowlisted (8 `/api/taxonomy/*`, 2 `/api/signs/sequences/*`, 2 `/api/mcp-servers/*secrets*`) are documented. Test (to write): `test_every_public_openapi_path_is_documented_or_allowlisted` passes (Step 1.11).
 - `contract.docs-allowlist-has-no-stale-entries` — **[GAP]** (#8897) the allowlist holds no path that is gone from the contract and none that is already documented. Test (to write): `test_an_allowlist_entry_for_a_gone_path_fails` (Step 1.13).
 - `contract.api-reference-documented-means-exact` — **[GAP]** (#8903) a path counts as documented only as an exact path with its method on a heading or table row, not as a substring of a longer path or a bare list. Test (to write): `test_a_path_inside_a_longer_path_is_not_documented` (Step 2.7).
@@ -281,17 +281,9 @@ Wave N is the steps numbered N.x. Each cites its behaviours, its tests and its i
 
 ### Wave 1
 
-#### Step 1.1 — `POST /registry/update-access` becomes PATCH (#4266)
-- Behaviours: `contract.rest-convention-offenders-fixed`
-- Files: `fichero-server/src/fichero_server/api/routes/library/registry.py` (update-access, line 1284), `fichero-cli/src/fichero_cli/client.py` (line 2501), `scripts/check_endpoint_coverage_matrix_known_gaps.json` (the ledger key; a manager-pinned file, so the manager lands this step), `scripts/check_rest_conventions.py` (drop its `KNOWN_VIOLATIONS` entry), the OpenAPI regen
-- Tests: test_check_rest_conventions.py (in fichero-server/tests/unit/scripts) (new)
-- Done when: `update-access` is PATCH in the regenerated contract, the CLI client calls it with PATCH, the ledger key follows, and `test_update_access_is_patch` passes; no Swift or MCP caller is left on the old verb
-- Size: S
-
 #### Step 1.2 — one test pins an owner for registry, debug and the workflow stream (#8859)
 - Behaviours: `contract.endpoint-ownership-decided`
 - Files: `fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py`
-- After: Step 1.1
 - Tests: fichero-server/tests/unit/scripts/test_check_endpoint_coverage_matrix.py
 - Done when: `test_registry_debug_and_stream_each_have_an_owner` passes (each of the three is Swift-reached or has a ledger entry with a class) and fails when the entry is removed
 - Size: S
@@ -349,9 +341,8 @@ Wave N is the steps numbered N.x. Each cites its behaviours, its tests and its i
 #### Step 1.10 — the tool-prompt route keeps POST and says why (#8894)
 - Behaviours: `contract.rest-convention-offenders-fixed`
 - Files: `scripts/check_rest_conventions.py` (`KNOWN_VIOLATIONS`, `RULE_IS_WRONG`)
-- After: Step 1.1
 - Tests: test_check_rest_conventions.py (in fichero-server/tests/unit/scripts)
-- Done when: `get_tool_prompt_api_workflows_tools__tool_name__prompt_post` is in `RULE_IS_WRONG` with the reason that it carries a JSON `config` body (a GET cannot), `KNOWN_VIOLATIONS` is empty and `test_no_known_violations_remain` passes on the regenerated contract
+- Done when: `get_tool_prompt_api_workflows_tools__tool_name__prompt_post` is in `RULE_IS_WRONG` with the reason that it carries a JSON `config` body (a GET cannot), `KNOWN_VIOLATIONS` holds no entry but update-access (which `source/libraries-and-registry.md` Step 2.1 deletes with its route) and `test_no_known_violations_remain` passes on the regenerated contract with that one exception, and with none once Step 2.1 has landed
 - Size: S
 
 #### Step 1.11 — the 12 paths that are neither documented nor allowlisted are documented (#8895)
