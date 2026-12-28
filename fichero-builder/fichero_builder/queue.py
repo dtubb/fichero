@@ -709,6 +709,20 @@ MAX_IN_FLIGHT: list = [0]  # [loop].max_in_flight; 0 = three times [loop].lanes
 IN_FLIGHT_SAID = [False]
 DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done this long without moving is not counted in flight
 STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
+ORDER: list = [()]  # the milestones in build order (milestones.txt), read each tick by _order_tick (#8700)
+
+
+def milestone_rank(x: dict) -> int:
+    """#8700: a lane's place in build order; a milestone ORDER does not list ranks after every listed one."""
+    names = ORDER[0]
+    return names.index(x["milestone"]) if x.get("milestone") in names else len(names)
+
+
+def _order_tick(procs) -> None:
+    """#8700: the build order the in-flight cap counts by, read from milestones.txt; a procs with no root keeps the order it has."""
+    from fichero_builder import roadmap
+    if root := getattr(procs, "root", ""):
+        ORDER[0] = tuple(roadmap.build_order(root)[0])
 
 
 def _working(handles: dict) -> int:
@@ -725,12 +739,16 @@ def never_checked(x: dict, st: dict) -> bool:
 
 
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
-    """Steps past DONE and not landed, over every lane, at `[loop].max_in_flight`: no new step starts, one row until it falls below.
-    A `done` step whose check never starts (never_checked) holds no place,
+    """Steps past DONE and not landed at `[loop].max_in_flight`: no new step starts, one row until it falls below. The count is per
+    milestone rank (#8700): a step counts the steps of its own milestone and of the milestones before it in build order, so a later
+    milestone's work never holds the front milestone. A `done` step whose check never starts (never_checked) holds no place,
     nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
-    old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
+    lanes = load()
+    old = [(x["id"], st["step"]) for x in lanes for st in x["steps"]
            if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
-    n = sum(1 for x in load() for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st)) - len(old)
+    rank = milestone_rank(lane)
+    n = sum(1 for x in lanes if milestone_rank(x) <= rank for st in x["steps"]
+            if st["state"] in PAST_DONE and not never_checked(x, st) and (x["id"], st["step"]) not in old)
     if (names := frozenset(f"{lid} {step}" for lid, step in old)) != STALE_DONE_SAID[0]:
         STALE_DONE_SAID[0] = names
         if names:
@@ -4510,6 +4528,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     DISK_HELD.clear(), PARKED.clear()
     _mark("sweeps")
     _safe(tip_tick, procs)
+    _safe(_order_tick, procs)  # #8700: the build order the in-flight cap counts by
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
