@@ -226,6 +226,14 @@ def _net_down(why: str, raises: bool) -> str:
     return f"{NETWORK_DOWN}: {why}"
 
 
+def _union_line(g: str, p: str) -> str:
+    """#8955: an append-only list's conflict as one shell line, run in the worktree: the three stages (base, integration's, the lane's)
+    merged by `git merge-file --union`, so both sides' lines are kept, then added. A missing base (no common ancestor) is empty."""
+    q = shlex.quote(p)
+    return (f"d=$(mktemp -d) && {{ {g} show :1:{q} > $d/base || : > $d/base; }} && {g} show :2:{q} > $d/ours && {g} show :3:{q} > $d/theirs && "
+            f"{g} merge-file -p --union $d/ours $d/base $d/theirs > {q}; rc=$?; rm -rf $d; [ $rc -eq 0 ] && {g} add -- {q}")
+
+
 def do_rebase(a, branch: str, raises: bool = False) -> str:
     """As the worker: fetch origin and rebase the worktree onto origin/<branch>, so a lane that lands after another is judged
     on the range that will land. '' = done; otherwise why (the rebase aborted, never resolved here).
@@ -279,14 +287,18 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         if r.returncode == 0:
             break
         conflicted = set(as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.split())
-        if not conflicted or not gen or not bake or not conflicted <= gen:
+        gen_hit, app_hit = conflicted & gen, conflicted & set(cfg.append_only)  # #8955: what this round resolves itself
+        if not (gen_hit or app_hit) or (gen_hit and not bake):  # a hand-written path is left: the worker's, with the rebase aborted below
             break
-        paths = " ".join(q(p) for p in sorted(conflicted))
-        fix = as_worker(a, f"cd {wt} && {g} checkout --ours -- {paths} && {bake} && {g} add -- {' '.join(q(p) for p in sorted(gen))}")
+        cmds = []
+        if gen_hit:
+            cmds.append(f"{g} checkout --ours -- {' '.join(q(p) for p in sorted(gen_hit))} && {bake} && {g} add -- {' '.join(q(p) for p in sorted(gen_hit))}")
+        cmds += [_union_line(g, p) for p in sorted(app_hit)]
+        fix = as_worker(a, f"cd {wt} && " + " && ".join(cmds))
         if fix.returncode:
             break
-        rebaked += 1
-        journal.append("rebake", lane=a.name, branch=branch, files=sorted(conflicted), detail="upstream's generated files taken and re-baked")
+        rebaked += bool(gen_hit)
+        journal.append("rebake", lane=a.name, branch=branch, files=sorted(gen_hit | app_hit), detail="upstream's generated files taken and re-baked; append-only lists keep both sides' lines")
         r = as_worker(a, f"cd {wt} && GIT_EDITOR=true {g} rebase --continue")
         if r.returncode and not as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.strip():
             r = as_worker(a, f"cd {wt} && {g} rebase --skip")  # the commit held nothing but the generated files: empty now
