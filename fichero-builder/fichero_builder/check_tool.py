@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -2839,7 +2839,7 @@ def _stable_build_tree(root, cfg: Config) -> str:
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     common = (_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or [""])[0]
     repo = str(Path(common).parent) if common.endswith("/.git") else common
-    tree = Path(_build_tree_path(cfg))
+    tree = Path(git_locks.ready_build_tree(_build_tree_path(cfg)))  # #8672: the lock a stopped train left is cleared before the checkout
     if not (tree / ".git").exists():
         tree.parent.mkdir(parents=True, exist_ok=True)
         _git(repo, "worktree", "prune")

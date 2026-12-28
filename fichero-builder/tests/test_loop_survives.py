@@ -542,3 +542,85 @@ def test_a_ladder_does_not_start_while_the_loop_drains(monkeypatch):
     assert work.DRAINING[0]() is True
     monkeypatch.setattr(queue, "DRAIN", [False])
     assert work.DRAINING[0]() is False
+
+
+def test_a_workers_change_in_harness_toml_is_used_by_the_next_tick_without_a_restart(state, monkeypatch):
+    """#8702: [queue].workers was read once at loop start, so raising it cost a graceful stop of up to 600 s. Each tick reads it again."""
+    (state / "harness.toml").write_text("[queue]\nworkers = 2\n")
+    seen = []
+
+    def tick(procs, handles, *, workers_n, push, out=print, chains=None):
+        seen.append(workers_n)
+        if len(seen) == 1:  # the owner raises the count while the first tick runs
+            (state / "harness.toml").write_text("[queue]\nworkers = 5\n")
+            return True
+        return False
+    monkeypatch.setattr(queue, "tick", tick)
+    fake = Fake()
+    fake.procs.root = str(state)
+    queue.run(fake.procs, workers_n=2, push=False, out=lambda s: None)
+    assert seen == [2, 5], "the second tick runs with the count the file now holds"
+
+
+def _lanes_run(state, monkeypatch, start, then):
+    """Runs two ticks; the owner edits [loop].lanes during the first. Returns (lanes the pool held, slots) per tick."""
+    (state / "harness.toml").write_text(f"[loop]\nlanes = {start}\n")
+    seen = []
+
+    def tick(procs, handles, *, workers_n, push, out=print, chains=None):
+        seen.append((chains["pool"]._max_workers, workers_n))
+        if len(seen) == 1:
+            (state / "harness.toml").write_text(f"[loop]\nlanes = {then}\n")
+            return True
+        return False
+    monkeypatch.setattr(queue, "tick", tick)
+    fake = Fake()
+    fake.procs.root = str(state)
+    queue.run(fake.procs, workers_n=start, push=False, lanes_n=start, out=lambda s: None)
+    return seen
+
+
+def test_raising_loop_lanes_grows_the_pool_at_the_next_tick(state, monkeypatch):
+    """#8702 owner ruling: [loop].lanes resizes the pool mid-run; growing starts new slots at the next tick."""
+    assert _lanes_run(state, monkeypatch, 2, 4) == [(2, 2), (4, 4)]
+
+
+def test_lowering_loop_lanes_starts_nothing_above_the_cap_and_leaves_running_steps(state, monkeypatch):
+    """Shrinking lets the running chains finish: the cap drops, the chain gate (`free = cap - running`) starts no new one above it."""
+    assert _lanes_run(state, monkeypatch, 4, 2) == [(4, 4), (2, 2)]
+
+
+@pytest.mark.parametrize("toml", ["[loop]\nlanes = [2]\n", "[loop]\nlanes = 'x'\n", "loop = 3\n", "[loop\n"])
+def test_a_lanes_value_that_is_not_a_count_keeps_the_last_count_and_is_a_row(state, toml):
+    """#8702: a file that does not parse, or holds a wrong type, never kills the loop: the last count stays, one `lanes-refused` row."""
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text(toml)
+    assert worker_count.live_lanes(str(state), 3) == 3
+    assert [r for r in journal.read() if r.get("state") == "lanes-refused"]
+
+
+def test_a_workers_value_of_the_wrong_type_keeps_the_last_count(state):
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text("[queue]\nworkers = [2]\n")
+    assert worker_count.live(str(state), 2, 7) == 7
+    assert [r for r in journal.read() if r.get("state") == "workers-refused"]
+
+
+def test_a_lanes_flag_keeps_its_count_over_the_file_at_every_tick(state):
+    """#8702 review: `--lanes 4` with `[loop].lanes = 2` in the file stays 4; without the flag the file wins."""
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text("[loop]\nlanes = 2\n")
+    assert worker_count.tick(str(state), None, 4, 4, lanes_flag=True)[0] == 4
+    assert worker_count.tick(str(state), None, 4, 4)[0] == 2
+
+
+@pytest.mark.parametrize("argv, flag, n", [(["--lanes", "4"], True, 4), ([], False, 1)])
+def test_queue_run_passes_whether_lanes_was_given_so_a_flag_keeps_its_count(state, monkeypatch, argv, flag, n):
+    """#8702 review: `queue run --lanes 4` with `[loop].lanes = 2` in the file stays 4; with no flag the file may resize."""
+    from fichero_builder import __main__ as cli
+    seen = {}
+    monkeypatch.setattr(queue, "real_procs", lambda root: Fake().procs)
+    monkeypatch.setattr(queue, "worker_slots", lambda root, lanes: lanes)
+    monkeypatch.setattr(queue, "run", lambda procs, **k: seen.update(k) or 0)
+    assert cli.main(["queue", "run", "--once", "--root", str(state), *argv]) == 0
+    assert (seen["lanes_flag"], seen["lanes_n"]) == (flag, n)

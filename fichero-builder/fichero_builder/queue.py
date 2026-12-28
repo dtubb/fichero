@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase, worker_count
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -389,14 +389,12 @@ def store(lane: dict, expect: tuple | None = None) -> bool:
 
 
 def workers(root) -> int:
-    f = Path(root) / "harness.toml"
-    return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers", 1)) if f.is_file() else 1
+    return worker_count.workers(root)
 
 
 def worker_slots(root, lanes_n: int) -> int:
     """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all."""
-    w = workers(root)
-    return 0 if w == 0 else max(w, lanes_n)
+    return worker_count.slots(root, lanes_n)
 
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
@@ -5061,7 +5059,7 @@ def reexec() -> None:  # the tests replace this
 
 
 def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: float = 30.0, once: bool = False, forever: bool = False,
-        heartbeat: bool = False, out=print, feed_milestones: bool = True) -> int:
+        heartbeat: bool = False, out=print, feed_milestones: bool = True, lanes_flag: bool = False) -> int:
     """Ticks until nothing can move without a person; `forever` (the verb) keeps ticking so a blocked or paused lane keeps its
     session and a resume from another shell is picked up. Each tick first takes build-order milestones up to `lanes_n`."""
     handles: dict = {}
@@ -5116,6 +5114,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
+            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
@@ -6774,9 +6773,9 @@ def main(a) -> int:
         except (OSError, KeyError, ValueError, tomllib.TOMLDecodeError, models.Question, jail.JailMissing) as e:
             print(f"REFUSED: the rules file cannot run the queue: {e}")
             return 1
-        lanes_n = max(1, a.lanes)
+        lanes_n = max(1, a.lanes or 1)
         return run(procs, workers_n=worker_slots(a.root, lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
-                   heartbeat=getattr(a, "heartbeat", False))
+                   heartbeat=getattr(a, "heartbeat", False), lanes_flag=a.lanes is not None)
     for row in table():
         print("\t".join(row))
     return 0
