@@ -229,7 +229,7 @@ def test_the_answer_sessions_own_answer_is_not_a_ruling(state):
     _question(state)
     answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nKIND: product\nTEXT: out of scope")
     assert not list((journal.STATE / "manager").glob("rulings-*"))
-    assert "for the manager:" in next(r["what"] for r in _rows("alert") if r["what"].startswith("for the manager:"))
+    assert any(r["what"].startswith("for the manager:") for r in _rows("alert"))
 
 
 def test_a_send_back_brief_carries_the_question_s_text_not_its_path(state):
