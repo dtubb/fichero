@@ -526,3 +526,37 @@ def test_behaviours_are_read_from_the_behaviours_section_only(tmp_path, monkeypa
         "test.one": "MISSING"
     }
     assert _run(tmp_path, BEHAVIOUR_IN_RULINGS, monkeypatch) == 0
+
+
+DONE_STEP_BESIDE_OPEN = """# Test Spec
+
+**Status: APPROVED**
+
+## Build order
+
+### Stage 0 — first stage
+
+#### Step 0.1 — landed in part
+- Status: done in part
+- Behaviours: `test.one`
+- Tests: test/one.py
+- Size: S
+
+#### Step 0.2 — finishes it
+- Behaviours: `test.one`
+- Tests: test/two.py
+- Size: S
+
+## Behaviors
+
+- `test.one` [PARTIAL] — half built
+"""
+
+
+def test_a_done_step_is_not_a_second_owner_beside_an_open_step(tmp_path, monkeypatch):
+    assert _run(tmp_path, DONE_STEP_BESIDE_OPEN, monkeypatch) == 0
+
+
+def test_two_open_steps_still_both_own_a_behaviour(tmp_path, monkeypatch):
+    two_open = DONE_STEP_BESIDE_OPEN.replace("- Status: done in part\n", "")
+    assert _run(tmp_path, two_open, monkeypatch) == 1

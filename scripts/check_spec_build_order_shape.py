@@ -16,7 +16,8 @@ A spec without a `## Build order` section is skipped silently.  For an APPROVED 
 (a `**Status: APPROVED` line in the header, the first 20 lines) the guard FAILS
 (exit 1, one line per problem naming the spec and the step) when:
 
-- a behaviour tagged [MISSING]/[GAP]/[BROKEN]/[PARTIAL] is in no step or in more than one;
+- a behaviour tagged [MISSING]/[GAP]/[BROKEN]/[PARTIAL] is in no step or in more than one (a step marked `- Status: done` does not
+  count as a second owner beside an open step);
 - the section has no readable `#### Step N.M` heading at all;
 - a step has no Behaviours or no Tests;
 - a step is Size L or lists more than five behaviours;
@@ -55,6 +56,7 @@ BEHAVIOURS_RE = re.compile(r"^-\s+Behaviours?:\s*(.*)$")
 TESTS_RE = re.compile(r"^-\s+Tests?:\s*(.*)$")
 DEPENDS_RE = re.compile(r"^-\s+Depends\s+on:\s*(.*)$")
 SIZE_RE = re.compile(r"^-\s+Size:\s*(\S+)")
+STATUS_DONE_RE = re.compile(r"^-\s+Status:\s*done\b", re.I)
 MAX_BEHAVIOURS_PER_STEP = 5
 
 
@@ -96,6 +98,7 @@ def _parse_build_order(text: str) -> dict | None:
                 "tests": [],
                 "depends_on": [],
                 "size": None,
+                "done": False,
             }
             stages[-1]["steps"].append(step)
         elif step is None:
@@ -108,6 +111,8 @@ def _parse_build_order(text: str) -> dict | None:
             step["depends_on"] = [d.strip() for d in m.group(1).split(",") if d.strip()]
         elif m := SIZE_RE.match(ln):
             step["size"] = m.group(1)
+        elif STATUS_DONE_RE.match(ln):
+            step["done"] = True
     return {"stages": stages}
 
 
@@ -154,7 +159,10 @@ def _check_spec(text: str) -> tuple[bool, list[str]] | None:
     for bid, tag in _get_all_behaviours_in_spec(text).items():
         if tag not in NEEDS_STEP:
             continue
-        owners = [s["number"] for s in steps if bid in s["behaviours"]]
+        # A `- Status: done` step is closed; it keeps citing what it built even when an open step finishes the behaviour,
+        # so it is not a second owner (it only owns the behaviour when no open step does).
+        open_owners = [s["number"] for s in steps if bid in s["behaviours"] and not s["done"]]
+        owners = open_owners or [s["number"] for s in steps if bid in s["behaviours"]]
         if not owners:
             problems.append(
                 f"behaviour `{bid}` [{tag}] is in no step of the build order"
