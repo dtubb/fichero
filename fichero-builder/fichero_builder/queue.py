@@ -725,12 +725,12 @@ def never_checked(x: dict, st: dict) -> bool:
 
 
 def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
-    """Steps past DONE and not landed at `[loop].max_in_flight`: no new step starts, one row until it falls below. Counted per milestone
-    rank (#8700): a step counts its own and earlier milestones' steps in build order. A `done` step whose check never starts (never_checked)
-    holds no place, nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
-    old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
-           if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
-    n = sum(1 for x in load() if roadmap.milestone_rank(x, ORDER[0]) <= roadmap.milestone_rank(lane, ORDER[0]) for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st) and (x["id"], st["step"]) not in old)
+    """Steps past DONE and not landed at `[loop].max_in_flight`: no new step starts, one row until it falls below; per milestone rank (#8700), a step counts
+    its own and earlier milestones' steps. A `done` step whose check never starts holds no place, nor does one done for over `[loop].done_stale_hours`."""
+    lanes, rank = load(), roadmap.milestone_rank(lane, ORDER[0])
+    old = {(x["id"], st["step"]) for x in lanes for st in x["steps"]
+           if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600}
+    n = sum(1 for x in lanes if roadmap.milestone_rank(x, ORDER[0]) <= rank for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st) and (x["id"], st["step"]) not in old)
     if (names := frozenset(f"{lid} {step}" for lid, step in old)) != STALE_DONE_SAID[0]:
         STALE_DONE_SAID[0] = names
         if names:
