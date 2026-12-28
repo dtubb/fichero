@@ -5,7 +5,7 @@
 >
 > Part of the source model (see `source-model.md`, the foundation). This file is the evidence:
 > what the standards can hold, what working philologists record, what the field's tools and
-> other document models do, and what we take from each. It has no behaviours of its own.
+> other document models do, and what we take from each. It has one behaviour of its own, a stored-data check (see Behaviours).
 > Everything here was checked against primary sources by research workers unless it is marked
 > "not verified". Web facts go stale: recheck before relying on a version number.
 
@@ -213,15 +213,26 @@ The survey has one behaviour of its own, triaged from the backlog (2026-10-04). 
 not a feature of the model.
 
 - `survey.box-libraries-commentary` — **[GAP]** (#4498) the #4496 commentary heuristic is re-run on the 4 Box-backed
-  libraries that timed out, with a network-appropriate timeout, so "archive is clean" covers them. *Built:* the
-  heuristic itself, `commentary_reason` in `fichero-server/src/fichero_server/workflows/tools/transcription_output.py`,
-  asserted by `test_commentary_reason_names_each_shape` in
-  `fichero-server/tests/unit/workflows/test_transcription_output.py`. *Not built:* a committed survey that walks the
-  libraries (the 29 local libraries were checked once by hand, and no script was kept), a per-library timeout, or a
-  per-library verdict. Acceptance: each library reports `clean` (count 0), `found` (count above 0) or `not_run`
-  (it could not finish); a library that times out reports `not_run` and never `clean`, the same distinction as
-  `produced_nothing` against `not_run` (#4284); the run exits non-zero if any library is `not_run`. *Test:* to write,
-  test_survey_commentary (fichero-server/tests/unit/scripts/). Build: Step 1.1 of #9038, a survey_commentary script in fichero-server/scripts calling `commentary_reason`; done when the test passes for a timing-out, a found and a clean library, and the counts from this Mac's libraries are in #4498.
+  libraries that timed out, with a network-appropriate timeout, so "archive is clean" covers them.
+  *Built:* the heuristic, `commentary_reason` in `fichero-server/src/fichero_server/workflows/tools/transcription_output.py`,
+  asserted by `test_commentary_reason_names_each_shape` in `fichero-server/tests/unit/workflows/test_transcription_output.py`.
+  *Not built:* the script survey_commentary.py (in fichero-server/scripts) (the 29 local libraries were checked once by hand,
+  no script kept). Rules: library paths are arguments, every path appears in the output, zero paths is an error; each
+  library is opened read-only (DuckDB `read_only=True`, as `db/storage_snapshots.py` does) and nothing is written in it;
+  each library is surveyed in its own child process killed at a per-library deadline (a read blocked in a File Provider
+  download cannot be interrupted by a thread or alarm); dataless files are not counted as read (`dataless_reason`) and
+  the script never requests a download; the rows are every reading of every `artifact_type="transcription"` artifact,
+  checked with the same two checks as `sanitize_transcription` (`strip_reasoning` leaving nothing is its own reason
+  "only reasoning", then `commentary_reason`); found artifacts are listed by library, document id, artifact id and reason.
+  Verdicts: `clean` (checked above 0, found 0), `found`, `not_run` (could not open, locked, schema too old, path missing,
+  dataless, timed out, or zero rows checked); a timeout after finds is `not_run` and prints "found so far N of M
+  checked". Exit 0 only if every library is `clean`; 1 if any `found`; 2 if any `not_run` (2 wins). A timeout is never
+  `clean`, the same distinction as `produced_nothing` against `not_run` (#4284). *Test (to write):*
+  test_survey_commentary.py (in fichero-server/tests/unit/scripts/; timing-out via an injected runner or deadline, no real
+  sleep; found; clean; empty = `not_run`; library bytes and mtime unchanged after a survey; zero paths errors).
+  Build: Step 1.1 of #9038 (the script, its test, a line in `fichero-server/scripts/README.md`; done when the tests pass;
+  does not close #4498). Step 1.2 (After 1.1, a manager action): run it on the Mac that mounts the Box libraries, post
+  the per-library table in #4498, close #4498 only then.
 
 ## Test matrix
 
@@ -237,6 +248,11 @@ not a feature of the model.
 - The survey is a script run by a maintainer, not an engine feature: no route, no screen (engineering call, 2026-12-27).
 - Timeout is a per-library setting with a longer default for network-backed storage; a library that still times out is
   reported `not_run`, never skipped (engineering call).
+
+- Findings of the independent Fable review (2026-12-27), all confirmed in the code and fixed above: read-only open,
+  tests-only done-when with the real run as Step 1.2, child-process timeout, verdict and exit rules, library discovery
+  by argument, parity with `sanitize_transcription`, header text, README and test file named. Rejected: none. The
+  report's claim that a Build order section was removed was wrong; none was ever there.
 
 ## Open questions for the owner
 
