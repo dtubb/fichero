@@ -112,6 +112,25 @@ def test_a_later_milestones_work_at_the_cap_never_holds_the_front_milestones_ste
     assert [s[0] for s in fake.starts] == ["front"], "milestone 1 starts; milestone 9 is held at the cap by its own WIP"
 
 
+def test_a_prefixed_github_milestone_title_ranks_by_its_plain_name(state, monkeypatch):
+    """#8700: GitHub titles carry a build-order prefix ("9 M9"); the rank compares plain names, so the front milestone still starts."""
+    monkeypatch.setattr(queue, "MAX_IN_FLIGHT", [2])
+    monkeypatch.setattr(queue, "IN_FLIGHT_SAID", [False])
+    monkeypatch.setattr(queue, "ORDER", [("M1", "M9")])
+    handles = _waiting_lanes(state, ["train", "train"], queued=False)
+    lanes = queue.load()
+    for x in lanes:
+        if x["id"] in ("w0", "w1"):
+            x["milestone"] = "9 M9"
+    queue.save(lanes)
+    queue.add("late", "/w/late", "1.1", str(state / "b"), [98], milestone="9 M9")
+    queue.add("front", "/w/front", "1.1", str(state / "b"), [99], milestone="1 M1")
+    fake = Fake()
+    fake.procs.alive = lambda h: True
+    queue.tick(fake.procs, handles, workers_n=5, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["front"], "milestone 1 starts; milestone 9 is held at the cap by its own WIP"
+
+
 def test_a_done_step_whose_check_never_starts_holds_no_in_flight_place(state, monkeypatch):
     """Speed review 12 (2026-12-01: 16 such steps held [loop].max_in_flight 01:21-06:35): a `done` step on a paused lane, or one not at its
     lane's cursor, is never checked, so it is counted out of the cap; a step its check will take still counts."""

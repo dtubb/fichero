@@ -17,9 +17,11 @@ from fichero_builder import target_milestones
 ROADMAP = Path(target_milestones.PATH)
 
 
-def milestone_rank(x: dict, names: tuple) -> int:
-    """#8700: a lane's place in the build order `names`; a milestone the order does not list ranks after every listed one."""
-    return names.index(x["milestone"]) if x.get("milestone") in names else len(names)
+def lane_rank(x: dict, names: tuple) -> int:
+    """#8700: a lane's place in the build order `names`, by plain milestone name (a GitHub title may carry "13 " in front, #8649); a
+    milestone the order does not list ranks after every listed one."""
+    at = target_milestones.find(x.get("milestone") or "", names)
+    return names.index(at) if at is not None else len(names)
 
 
 def order_tick(procs, order: list) -> None:
