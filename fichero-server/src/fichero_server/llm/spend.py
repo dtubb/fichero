@@ -19,10 +19,13 @@ import contextvars
 import json
 import math
 import os
+import logging
 import threading
 from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 CAP_KEY = "cloud_spend_cap_usd"
 #: The most the project may spend on cloud calls in all, across months (maintainer's ruling 2026-10-30); unset: no such limit.
@@ -44,6 +47,7 @@ DEFAULT_INPUT_TOKENS = 30_000
 
 _LOCK = threading.Lock()
 _RESERVED: dict[str, float] = {}  # library -> worst cases of the calls in flight
+_ASKED: set[tuple[str, str]] = set()  # (library, provider/model) an unpriced model was already asked about, in this engine
 _TIMEOUTS = (TimeoutError, asyncio.TimeoutError)  # one class from Python 3.11, two on 3.10 (pyproject allows it)
 _ESTIMATED: contextvars.ContextVar[bool] = contextvars.ContextVar("cloud_spend_estimated", default=False)
 _TICKET: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar("cloud_spend_ticket", default=None)
@@ -100,6 +104,7 @@ def set_accepted(library: str | Path, provider: str, model: str, accepted: bool)
     with _LOCK:
         kept = set(accepted_models(library))
         (kept.add if accepted else kept.discard)(model_key(provider, model))
+        _ASKED.discard((str(library), model_key(provider, model)))  # a withdrawn yes is asked about afresh
         return _write_accepted(library, kept)
 
 
@@ -454,6 +459,20 @@ def _cap_stop(library: str, worst: float, why: str) -> dict:
                                        if project_cap is not None and total + worst > project_cap + 1e-9 else None)}
 
 
+def _ask_once(library: str, provider: str, model: str) -> None:
+    """The question "run this unpriced model at an assumed price?" is asked once per project and model: the first refusal asks
+    the run it belongs to to wait for the answer and says so; the refusals after it, one per page, are the same answer
+    again and neither pause nor log (#8503)."""
+    with _LOCK:
+        key = (str(library), model_key(provider, model))
+        if key in _ASKED:
+            return
+        _ASKED.add(key)
+    _ask_run_to_pause()
+    logger.warning("asking whether %s may run at an assumed price: it has no listed price (accept with %s)",
+                   model_key(provider, model), CloudModelUnpriced.action)
+
+
 @contextlib.asynccontextmanager
 async def holding(config, library: str | None, *, input_tokens: int | None = None, calls: int = 1) -> AsyncIterator[None]:
     """Hold the call's worst case against the project's cap from the moment it is about to be sent until it ends, then
@@ -467,8 +486,13 @@ async def holding(config, library: str | None, *, input_tokens: int | None = Non
     if cap is None or (config is not None and provider_is_free(config.provider, None)):
         yield
         return
+    if config is not None and config.provider == "openrouter":
+        from fichero_server.llm import openrouter_listing_prices
+
+        await asyncio.to_thread(openrouter_listing_prices.refresh)  # OpenRouter's own price is read before a model is called unpriced (#8503)
     unpriced = config is not None and not has_listed_price(config.provider, config.model)
     if unpriced and model_key(config.provider, config.model) not in accepted_models(library):
+        _ask_once(library, config.provider, config.model)
         raise CloudModelUnpriced(
             f"{config.model} ({config.provider}) has no listed price, so its cost cannot be held to this project's cloud "
             "spending cap. Accept running it in this project (it is counted at an assumed price, and listed apart), or choose "
@@ -554,6 +578,10 @@ def plan_line(library: str, *, estimate_usd: float | None, cloud_models: list[tu
     project_remaining = None if project_cap is None else max(0.0, project_cap - total)
     day_cap, today = daily_cap_usd(library), daily_booked_usd(library)
     day_remaining = None if day_cap is None else max(0.0, day_cap - today)
+    if any(provider == "openrouter" for provider, _ in cloud_models or []):
+        from fichero_server.llm import openrouter_listing_prices
+
+        openrouter_listing_prices.refresh()  # OpenRouter's published price, before the plan says which models are unpriced (#8503)
     if any(provider == "huggingface" for provider, _ in cloud_models or []):
         from fichero_server.llm import hf_listing_prices
 
