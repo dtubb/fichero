@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from fichero_builder import git_locks, journal, runner_wait, swift_reach, work
+from fichero_builder.train_files import failure_line as _failure_line  # noqa: F401  (read as train._failure_line)
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -251,8 +252,10 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
     t0 = git_locks.TRAIN_SINCE[0] = time.time()  # #8672: the next train clears a build-tree lock older than this
     try:
-        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress, touches_app, infra, python_at_once)
-        flaky_passed(t0) if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs) else None  # it ran cases
+        res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
+                         touches_app, infra, python_at_once)
+        if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
+            flaky_passed(t0)
         return res
     except OutOfTime as e:  # #8672: a stopped train ends its git children and clears the stale lock it left
         git_locks.end_stopped(t0)
@@ -687,13 +690,6 @@ def _suite_name(case: str) -> str:
         return re.sub(r"^-\[(?:\w+\.)?(\w+) .*$", r"\1", c)
     parts = re.split(r"[/.]", c)
     return parts[-2] if len(parts) >= 2 else c
-
-
-def _failure_line(case: str, out: str) -> str:
-    test = case.removesuffix("()").replace("/", ".").split(".")[-1]
-    lines = [ln.strip() for ln in out.splitlines() if test in ln]
-    hits = [ln for ln in lines if re.search(r"error:|XCTAssert|Issue recorded|Expectation failed", ln)] or [ln for ln in lines if "fail" in ln.lower()]
-    return hits[-1][:300] if hits else ""  # the assertion's own line first, `Test Case ... failed` only when there is none
 
 
 def _test_file(suite: str) -> str:

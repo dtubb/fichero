@@ -1,6 +1,7 @@
-"""local.train.files-are-the-candidates-diff: the files a train judges are what its merge changes, not each head's diff from its merge base."""
+"""local.train.files-are-the-candidates-diff: the files a train judges are what its merge changes, not each head's diff from its merge base. `failure_line` is the train text helper that moved here to keep train.py inside its size ratchet."""
 from __future__ import annotations
 
+import re
 import subprocess
 
 from fichero_builder import land_tool
@@ -43,3 +44,10 @@ def run_train(run, steps: list[dict], present, *, tid: str, **kw):
         if res.result in ("green", "red"):
             res.landed = [s["key"] for s in steps if s["key"] in here or s["key"] in res.landed]
     return res
+
+
+def failure_line(case: str, out: str) -> str:
+    test = case.removesuffix("()").replace("/", ".").split(".")[-1]
+    lines = [ln.strip() for ln in out.splitlines() if test in ln]
+    hits = [ln for ln in lines if re.search(r"error:|XCTAssert|Issue recorded|Expectation failed", ln)] or [ln for ln in lines if "fail" in ln.lower()]
+    return hits[-1][:300] if hits else ""  # the assertion's own line first, `Test Case ... failed` only when there is none
