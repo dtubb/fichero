@@ -3825,7 +3825,7 @@ is the answer; the grey line says both.
   `setdefault`, so only the first value ever holds. The per-page log line keeps saying the threads the page ran with.
   *Test:* `fichero-server/tests/unit/llm/test_torch_threads_set_once_per_plan_6229.py` (a fake torch
   records every `set_num_threads` call: two pages through the gate under one plan make one call; a plan change makes
-  one more).
+  one more). #7197: the test now patches `kraken_runtime._kraken_call` and `_shim_cross_for_2d` too, so it never reaches the real kraken package.
 - `activity.lane.embedder-forks-before-threads` — **[PARTIAL]** (#6237; proposed 2026-10-27, decision 3 of the review)
   a worker process the engine needs (the search embedder first; Apple Vision's worker the same way) is forked from a
   seed process that the engine forks once at start, before uvicorn's loop, LanceDB's background loop or any other

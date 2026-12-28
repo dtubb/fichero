@@ -139,6 +139,7 @@ it token-efficiently with fabel/opus?
   else `local`, and the preflight names no problem for it; with no list nothing moves. *Test:* `fichero-builder/tests/test_runner_failover_swift.py`.
 - `runner-failover.stale-done-holds-no-slot` — **[OK]** a step done or said-done for over `[loop].done_stale_hours` (default 6) is not counted
   against `[loop].max_in_flight`; one alert names such steps. *Test:* `fichero-builder/tests/test_loop_lane_set.py`.
+  #8698: a blocked step also holds no writer slot (ruled 2026-12-28); the count this test asserts is 3, not 4.
 
 ## Rulings
 
