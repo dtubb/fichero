@@ -4,6 +4,8 @@
 > Manual: TBD — the "Libraries" section needs a page "Opening and closing a library": what a library is on disk, the
 > list of known libraries, open, close and release, and what happens when two libraries have the same name.
 
+> **Groomed 2026-12-27** against the code at `c3f8b8ff67` (Spec track: libraries-and-registry): tags re-read with the tests run
+> (224 of 225 pass; the one red is named under `open-is-live`), the build order cut into waves of small steps.
 > **Status: DRAFT 2026-12-10, awaiting the owner's approval.** Proposed by the Fichero Server surface review of
 > 2026-12-10 (its Spec coverage section, new spec 3): the registry and library operations had no owning spec, four of
 > them were named in no spec, and the thing a person opens is called library, registry and project by turns. Written
@@ -98,8 +100,11 @@ Activity window.
 - `libraries.registry.known-is-global` — **[OK]** (#1131) the list of known libraries is kept by Fichero Server
   itself, outside every library, so it answers with no library named, and two libraries see the same list.
   *Test:* `fichero-server/tests/unit/db/test_library_registry.py`.
-- `libraries.registry.open-is-live` — **[OK]** (#1131) the list of open libraries is the connections held now, read
-  without opening anything and never stored. *Test:* `fichero-server/tests/unit/db/test_library_registry.py`.
+- `libraries.registry.open-is-live` — **[PARTIAL]** (#1131) the list of open libraries is the connections held now, read
+  without opening anything and never stored. *Built:* all of that; each entry now also carries `volume_kind` and
+  `volume_warning`. *Not asserted:* the test names the old four-key entry and fails on the two new keys
+  (`test_open_inventory_reflects_live_manager_handles`, red at `c3f8b8ff67`). Test (to write): the same test updated to
+  the six keys, nothing else loosened. Step 1.2. *Test:* `fichero-server/tests/unit/db/test_library_registry.py`.
 - `libraries.registry.add-makes-known-and-ready` — **[OK]** (#5464) adding a library records it (or stamps its last
   access when known), opens its connection, and, when the owner on this Mac asks, lets Fichero Server serve that
   exact package wherever it is; a path that does not exist or is not a `.fichero` package is refused. *Test:*
@@ -109,8 +114,9 @@ Activity window.
   the package is untouched. *Test:* `fichero-server/tests/unit/api/test_nfc_path_boundaries.py`.
 - `libraries.registry.three-verbs` — **[PARTIAL]** (#5563, #7174) open, release and close are three acts with three
   names on every surface. *Built:* the three operations (add, release, delete) and the CLI's `close`. *Not built:*
-  the CLI has `remove` and `close` for one act and an `open` that closes (below); the operation for open is named
-  add and the one for close is a DELETE on the registry; release has no command in the app. Acceptance: each surface
+  the CLI has `remove` and `close` for one act and an `open` that closes (below; Step 1.4); the operation for open is
+  named add and the one for close is a DELETE on the registry; release has no command in the app (the engine's names
+  stay; the app half is owed to `harness/engine-startup-lifecycle.md`). Acceptance: each surface
   has exactly open, release and close for a library, each documented by what stays listed and what stops. *Tests:*
   `fichero-server/tests/unit/api/test_release_project.py`, `fichero-server/tests/unit/cli/test_cli_commands.py`.
 - `libraries.registry.resolve-by-name` — **[OK]** (#5567) a library can be found by the name a person sees: an exact
@@ -123,7 +129,10 @@ Activity window.
   CLI's `library open`, and that operation first closes the library's connection, so the command named open stops
   the library's work. Acceptance: `library open` leaves the library in the open list with its last access stamped,
   and the contract has no update-access operation. *Test:* to write, test_open_stamps_recency_and_keeps_it_open
-  (`fichero-server/tests/unit/api/`).
+  (`fichero-server/tests/unit/api/`). Steps 1.1 and 2.1.
+- `libraries.registry.one-operation-for-open` — **[GAP]** (#1131) the contract, the generated client, the CLI client and
+  the MCP tools carry no `update-access` operation; `add` is the one that opens and stamps. Test (to write):
+  `test_registry_has_no_update_access_operation.py` (`fichero-server/tests/unit/api/`). Step 2.1.
 
 ### C. One name, two Unicode forms
 
@@ -146,8 +155,12 @@ Activity window.
   pair, the window says so in an alert that names both and offers Merge…, Keep Both and Cancel; Keep Both is
   remembered for that pair. Today only the CLI's `library unicode-collisions` shows a pair, and nothing offers the
   merge. Acceptance: opening the second of a synthetic pair shows the alert once; Merge… leaves one library open
-  holding both sets of sources and one package renamed aside. *Test:* to write, UnicodeLibraryCollisionAlertTests
-  (fichero/Tests/Unit/general/Views/Library/).
+  holding both sets of sources and one package renamed aside. Test (to write): UnicodeLibraryCollisionDecisionTests
+  (the pair found on open, shown once, Keep Both remembered; Step 2.2) and UnicodeLibraryCollisionAlertTests (the
+  alert's three buttons and the merge call; Step 3.3), in `fichero/Tests/Unit/general/Views/Library/`.
+- `libraries.unicode.the-open-finds-the-pair` — **[GAP]** (#3076) the app asks the collision scan when a library is
+  opened and keeps the answer for that pair; nothing in the app calls the scan today. Test (to write):
+  UnicodeLibraryCollisionDecisionTests. Step 2.2.
 
 ### D. The word
 
@@ -159,42 +172,119 @@ Activity window.
   paths, the set-up and facts schemas, the words resolve and release answer in) are kept, listed in one allowlist
   that only shrinks, and no new path or schema adds one. Acceptance: a scan of the app's strings finds "library" in
   no sentence a person reads and "project" for nothing but the library; a scan of the contract finds "project" for
-  the library only in the allowlist. *Test:* to write, with the naming guard of `architecture/server-api.md`.
+  the library only in the allowlist. Test (to write): `ProjectWordScanTests.swift` (the app's strings, with a list
+  that only shrinks; Step 3.2) and the allowlist test of `libraries.word.engine-allowlist`.
+- `libraries.word.engine-allowlist` — **[GAP]** (#7174) the engine's paths and schemas that say project for the library
+  are listed once, in a data file that only shrinks, and a new path or schema that says project for the library fails.
+  Test (to write): `test_contract_project_word_allowlist.py` (`fichero-server/tests/unit/api/`). Step 3.1.
 
 ### E. In the app
 
 - `libraries.surface.known-and-open-lists` — **[PARTIAL]** (#1131, #5652) the File menu's Open Recent and the
   sidebar are read from Fichero Server's known and open lists, a library is noted when a window opens it and again
   after a reconnect, and Close takes it off both. *Built:* the store, the note on open and on reconnect, Close.
-  *Not built:* a library missing from disk is not shown dimmed with where it was; the empty state of a first window.
-  *Tests:* `fichero/Tests/Unit/general/Transport/ChangeStreamReconnectRegistersLibraryTests.swift`,
+  *Not built:* a library missing from disk is not shown dimmed with where it was (Open Recent already survives Close:
+  it is the app's own `LibraryRecents`, not the registry; Step 1.5); the empty state of a first window (`libraries.surface.first-window-is-empty`, Step 2.3).
+  Open Recent is dimmed when it is empty (built, no test). Test (to write): `LibraryRecentsMissingTests` (Step 1.5);
+  `FirstWindowEmptyStateTests` (Step 2.3). *Tests:* `fichero/Tests/Unit/general/Transport/ChangeStreamReconnectRegistersLibraryTests.swift`,
   `fichero/Tests/Unit/general/App/ProjectNamingTests.swift`.
+
+- `libraries.surface.first-window-is-empty` — **[GAP]** (#7499) a first window with no known library shows the system's
+  empty-content view with New Library… and Open…, not a blank window. Test (to write): `FirstWindowEmptyStateTests`
+  (`fichero/Tests/Unit/general/App/`). Step 2.3.
 
 ## Build order
 
 Not here: release (`harness/engine-startup-lifecycle.md`), snapshots (`safety/undo-trash-rollback.md`), the path
-renames (`architecture/server-api.md`).
+renames (`architecture/server-api.md`). A wave is Step N.x; a step never depends on a later wave, and steps in one
+wave that touch one file say After.
 
-### Stage 1 — The three verbs
+### Stage 1 — Wave 1: the three verbs, the merge answer, the missing library
 
-#### Step 1.1 — Opening records recency; open, release and close have one name each (#1131)
-- Behaviours: `libraries.registry.opening-records-recency`, `libraries.registry.three-verbs`
-- Tests: test_open_stamps_recency_and_keeps_it_open (fichero-server/tests/unit/api/, to write); fichero-server/tests/unit/cli/test_cli_commands.py (changed)
+#### Step 1.1 — `library open` records recency and keeps the library open (#7497)
+- Behaviours: `libraries.registry.opening-records-recency`
+- Tests: test_open_stamps_recency_and_keeps_it_open (fichero-server/tests/unit/api/, to write)
+- Files: `fichero-cli/src/fichero_cli/__main__.py` (`library_open` calls the add operation, not update-access), `fichero-cli/src/fichero_cli/client.py` (call site only), `test_open_stamps_recency_and_keeps_it_open.py` (in `fichero-server/tests/unit/api/`) (new)
+- Done when: test_open_stamps_recency_and_keeps_it_open (after `library open` the library is in `/api/registry/open` and its last access is later than before)
 - Size: S
 
-### Stage 2 — Two libraries with one name
+#### Step 1.2 — the open-inventory test names the current entry (#9047)
+- Behaviours: `libraries.registry.open-is-live`
+- Tests: fichero-server/tests/unit/db/test_library_registry.py (changed)
+- Files: `test_library_registry.py` (in `fichero-server/tests/unit/db/`)
+- Done when: test_open_inventory_reflects_live_manager_handles passes with the entry's keys `id`, `path`, `is_open`, `synced_host`, `volume_kind`, `volume_warning`, and no other assertion in the file is loosened
+- Size: S
 
-#### Step 2.1 — The merge has a declared answer and a tested refusal; the person is told (#3076)
-- Behaviours: `libraries.unicode.merge-is-safe`, `libraries.unicode.the-person-is-told`
-- Tests: fichero-server/tests/unit/api/test_unicode_library_merge_action.py (extended); UnicodeLibraryCollisionAlertTests (fichero/Tests/Unit/general/Views/Library/, to write)
+#### Step 1.3 — the merge answer has a declared shape and a tested refusal (#7498)
+- Behaviours: `libraries.unicode.merge-is-safe`
+- Tests: fichero-server/tests/unit/api/test_unicode_library_merge_action.py (extended)
+- Files: `src: api/routes/library/registry.py` (`response_model` on the merge route only), `src: models/__init__.py` (the answer model), `fichero-server/tests/unit/api/test_unicode_library_merge_action.py`, `fichero-server/tests/contracts/openapi.json` (regenerated)
+- Done when: test_unicode_merge_route_refuses_a_remote_caller (403), test_unicode_merge_route_answer_has_the_declared_shape (status, winner, loser, journal path); the existing merge tests still pass
+- Size: S
+
+#### Step 1.4 — the CLI has one command for closing a library (#9048)
+- Behaviours: `libraries.registry.three-verbs`
+- Tests: fichero-server/tests/unit/cli/test_cli_commands.py (changed)
+- Files: `fichero-cli/src/fichero_cli/__main__.py` (`library remove` kept as a hidden alias of `library close`; help says what stays listed and what stops), `fichero-server/tests/unit/cli/test_cli_commands.py`
+- After: Step 1.1 (one file)
+- Done when: test_library_close_and_remove_are_one_act (both name the same operation; `remove` is hidden from `--help`), test_library_open_help_says_what_stays_listed
+- Size: S
+
+#### Step 1.5 — a library missing from disk is shown in Open Recent, dimmed, with where it was (#7499)
+- Behaviours: `libraries.surface.known-and-open-lists`
+- Tests: LibraryRecentsMissingTests (fichero/Tests/Unit/general/App/, to write)
+- Files: `fichero/fichero/Models/LibraryRecents.swift` (an `isMissing` read of each entry), `fichero/fichero/App/Menus/FileMenuCommands.swift` (the row dimmed, help text with the path), `LibraryRecentsMissingTests.swift` (in `fichero/Tests/Unit/general/App/`) (new), `scripts/add-swift-file.rb` (run for the new file)
+- Done when: LibraryRecentsMissingTests: testAnEntryWhoseFolderIsGoneIsMarkedMissing, testItsHelpNamesWhereItWas, testAnEntryThatExistsIsNotMissing
+- Size: S
+
+### Stage 2 — Wave 2: one operation to open, the app finds the pair, the first window
+
+#### Step 2.1 — the contract has no update-access operation (#9049)
+- Behaviours: `libraries.registry.one-operation-for-open`
+- Tests: test_registry_has_no_update_access_operation.py (fichero-server/tests/unit/api/, to write)
+- Files: `src: api/routes/library/registry.py` (the route removed), `fichero-cli/src/fichero_cli/client.py` (`update_library_access` removed), `fichero-server/tests/contracts/openapi.json` and `endpoints.json` (regenerated), `docs/contributor_manual/api-reference/openapi.json` (regenerated), `fichero-mcp/src/fichero_mcp/openapi_tools_generated.py` (regenerated), `fichero-server/tests/unit/security/test_holds_close_6320.py` (the one path removed from its list)
+- After: Step 1.1, Step 1.3
+- Done when: test_registry_has_no_update_access_operation; every endpoint-coverage and contract guard still passes and no baseline rises (entries for the route are removed)
 - Size: M
 
-### Stage 3 — The word and the lists (after the owner's answer to question 1)
+#### Step 2.2 — the app asks the collision scan when a library is opened (#9050)
+- Behaviours: `libraries.unicode.the-open-finds-the-pair`
+- Tests: UnicodeLibraryCollisionDecisionTests (fichero/Tests/Unit/general/Views/Library/, to write)
+- Files: `UnicodeLibraryCollisionDecision.swift` (in `fichero/fichero/Models/`) (new; the pure rule: the pair that holds this library, once per pair, Keep Both remembered), `fichero/fichero/Models/KnownLibraryRegistryStore.swift` (a call to the collisions operation after `noteOpenedLibrary`), `UnicodeLibraryCollisionDecisionTests.swift` (in `fichero/Tests/Unit/general/Views/Library/`) (new), `scripts/add-swift-file.rb`
+- After: Step 1.3
+- Done when: UnicodeLibraryCollisionDecisionTests: testOpeningTheSecondOfAPairYieldsThePair, testAPairIsOfferedOnce, testKeepBothIsRemembered, testALibraryInNoPairYieldsNothing
+- Size: S
 
-#### Step 3.1 — Library is the one word; a missing library is shown; the first window's empty state (#7174)
-- Behaviours: `libraries.word.library-everywhere`, `libraries.surface.known-and-open-lists`
-- Tests: the naming guard's test (with architecture/server-api.md); fichero/Tests/Unit/general/App/ProjectNamingTests.swift (changed)
-- Depends on: 1.1
+#### Step 2.3 — the first window with no library has an empty state (#9051)
+- Behaviours: `libraries.surface.first-window-is-empty`
+- Tests: FirstWindowEmptyStateTests (fichero/Tests/Unit/general/App/, to write)
+- Files: `LibraryWindowEmptyState.swift` (in `fichero/fichero/App/`) (new; the system's empty-content view with New Library… and Open…), `fichero/fichero/App/LibraryWindow.swift` (one call site), `FirstWindowEmptyStateTests.swift` (in `fichero/Tests/Unit/general/App/`) (new), `scripts/add-swift-file.rb`
+- Done when: FirstWindowEmptyStateTests: testNoKnownLibraryShowsTheEmptyState, testAKnownLibraryDoesNot, testItsTwoButtonsAreNewAndOpen
+- Size: S
+
+### Stage 3 — Wave 3: the alert, the one word
+
+#### Step 3.1 — the engine's project-for-library names are an allowlist that only shrinks (#9052)
+- Behaviours: `libraries.word.engine-allowlist`
+- Tests: test_contract_project_word_allowlist.py (fichero-server/tests/unit/api/, to write)
+- Files: `test_contract_project_word_allowlist.py` (in `fichero-server/tests/unit/api/`) (new), `fichero-server/tests/contracts/project_word_allowlist.json` (new; the seven `/api/recipes/project` paths and the set-up and facts schemas)
+- Done when: test_a_new_path_that_says_project_for_the_library_fails, test_the_allowlist_has_no_entry_the_contract_lacks (it shrinks only)
+- Size: S
+
+#### Step 3.2 — the app says project for the library and never library to a person (#9053)
+- Behaviours: `libraries.word.library-everywhere`
+- Tests: ProjectWordScanTests (fichero/Tests/Unit/general/App/, to write)
+- Files: `ProjectWordScanTests.swift` (in `fichero/Tests/Unit/general/App/`) (new), `fichero/Tests/Unit/general/App/project_word_known_strings.json` (new; every sentence found today, which only shrinks), `scripts/add-swift-file.rb`
+- After: Step 3.1
+- Done when: ProjectWordScanTests: testNoNewSentenceSaysLibraryToAPerson, testTheKnownListHasNoStaleEntry
+- Size: M
+
+#### Step 3.3 — the alert offers Merge…, Keep Both and Cancel (#9054)
+- Behaviours: `libraries.unicode.the-person-is-told`
+- Tests: UnicodeLibraryCollisionAlertTests (fichero/Tests/Unit/general/Views/Library/, to write)
+- Files: `UnicodeLibraryCollisionAlert.swift` (in `fichero/fichero/Views/Library/`) (new; names both, size, sources, date, which is kept, says a snapshot of each is taken first), `fichero/fichero/Models/KnownLibraryRegistryStore.swift` (the merge call), `fichero/fichero/App/LibraryWindow.swift` (one call site), `UnicodeLibraryCollisionAlertTests.swift` (in `fichero/Tests/Unit/general/Views/Library/`) (new), `scripts/add-swift-file.rb`
+- After: Step 1.3, Step 2.2
+- Done when: UnicodeLibraryCollisionAlertTests: testTheAlertNamesBothAndWhichIsKept, testMergeCallsTheMergeOperation, testKeepBothChangesNothing, testAFailedSnapshotIsSaidAndNothingChanges
 - Size: M
 
 ## Project and library (owner, 2026-12-13; paraphrased)
@@ -240,21 +330,26 @@ internal and are left.
 | App (Swift) | y | the collision alert, Open Recent and the sidebar, the words | `fichero/Tests/Unit/general/Views/Library/`, `fichero/Tests/Unit/general/App/` |
 | CLI and MCP | y | open, release and close, one command each | `fichero-server/tests/unit/cli/` |
 
+## Decisions
+
+- 2026-12-27 manager (engineering): question 2 (Close in the app) is answered by the code: Open Recent is the app's own
+  `LibraryRecents`, which survives Close; only the registry's known list loses the library. Nothing to build for it; a
+  per-row Remove from Recents is not planned (Clear Menu forgets all).
+- 2026-12-27 manager (engineering): question 3 (which library a merge keeps): the rule stays (composed form, else the
+  larger) and the alert names the one kept (Step 3.3); choosing the other is not built until a person asks.
+- 2026-12-27 manager (engineering): the word is settled by the owner's 2026-12-13 ruling; the work is the two guards
+  (Steps 3.1, 3.2), not a rename.
+- 2026-12-27 manager (engineering): the GitHub milestone is `libraries-and-registry` (Build order 5), but the header
+  keeps `engine-startup-lifecycle` until the builder regenerates `milestones.txt` with the new name (that file is
+  generated, never hand-edited); then the header is changed in one line. Release stays owned by
+  `harness/engine-startup-lifecycle.md`.
+
 ## Open questions for the owner
 
-1. **The word.** Ruled by the owner on 2026-12-13 (paraphrased): the app says project, and a project is the library
-   in the sidebar. The engine is renamed to library only if that is not complex; it is not, and is left
-   ("Project and library", above). Whatever else the app or the engine calls a project gets a better name; the
-   names proposed above are for the owner to choose.
-2. **Close in the app.** Close Project takes a library off the known list, so it leaves Open Recent as well as the
-   sidebar. Should a closed library stay in Open Recent? Recommended: yes; close keeps it known and not open, and a
-   separate Remove from Recents forgets it.
-3. **Which library a merge keeps.** Today the one written in the composed form, else the larger. Recommended: the
-   alert names the one that will be kept and lets the person choose the other.
-4. **The CLI's `library reset` and `library delete`.** One clears the whole known list, the other deletes a package
-   from disk. Recommended: delete goes through the Trash rules of `safety/undo-trash-rollback.md` or goes; reset stays
-   for operators.
-5. **The names for the other things called a project.** Dossier for the set of items inside a library, and
+1. **The CLI's `library reset` and `library delete`.** One clears the whole known list, the other deletes a package
+   from disk. Recommended: delete goes through the Trash rules of `safety/undo-trash-rollback.md`; reset stays for
+   operators.
+2. **The names for the other things called a project.** Dossier for the set of items inside a library, and
    Investigation for a piece of research. Recommended: both, and "open-source software" in the credits.
 
 
