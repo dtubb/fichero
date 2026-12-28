@@ -26,7 +26,10 @@ extension PageContentPane {
             let drawn = highlightSpans(for: content)
             VStack(alignment: .leading, spacing: 4) {
                 if drawn.unplaced > 0 {
-                    Text("\(drawn.unplaced) highlight(s) could not be re-found after an edit")
+                    Text(String(
+                        localized: "\(drawn.unplaced) highlights could not be re-found after an edit",
+                        comment: "Reader caption: %lld highlights the engine could not place again after the text changed; vary by plural"
+                    ))
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
