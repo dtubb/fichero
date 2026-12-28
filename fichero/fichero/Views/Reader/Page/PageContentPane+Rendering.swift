@@ -23,11 +23,19 @@ extension PageContentPane {
         } else {
             // Normal reading: AppKit-backed selectable text that draws saved
             // highlights and reports the selection for the annotation toolbar.
-            AnnotatableTextView(
-                text: content,
-                highlights: highlightRanges(for: content),
-                selection: $selectionRange
-            )
+            let drawn = highlightSpans(for: content)
+            VStack(alignment: .leading, spacing: 4) {
+                if drawn.unplaced > 0 {
+                    Text("\(drawn.unplaced) highlight(s) could not be re-found after an edit")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                AnnotatableTextView(
+                    text: content,
+                    highlights: drawn.spans,
+                    selection: $selectionRange
+                )
+            }
         }
     }
 
