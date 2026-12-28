@@ -724,8 +724,6 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`,
   `fichero-builder/tests/test_loop.py::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
-  Tests: `fichero-builder/tests/test_loop.py::test_a_thin_that_frees_space_starts_the_lane_with_one_disk_thinned_row`,
-  `::test_a_thin_that_frees_nothing_holds_and_the_same_low_disk_episode_never_thins_again`, `::test_a_thin_that_fails_is_a_row_and_the_hold_goes_on`.
 - `local.run.waiting-is-one-ask-alert` [OK] (#6855, #8259) — a worker whose last line is `WAITING: <question>` is one ask alert
   for the manager. A kind may follow the word, `WAITING: <dependency|tool|brief|owner>: <question>`: `dependency` is work that has
   not landed and is set aside like `BLOCKED:` with no alert; `tool` is a tool or environment failure, blocked with no alert and
@@ -1041,8 +1039,6 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   nothing; a `tree-moved` row excuses its tree; a dirty or off-origin jail root is one alert for three steps.
   Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-  Tests: `fichero-builder/tests/test_loop.py::test_a_jail_root_fast_forwarded_to_origins_tip_and_clean_raises_nothing`,
-  `::test_a_tree_moved_row_excuses_its_tree_at_the_state_it_recorded`, `::test_a_dirty_or_off_origin_jail_root_still_alerts`.
 - `local.autofix.loop-applies-the-printed-fix` [OK] (#6589) — where a check prints the exact fix, the loop applies it
   to a managed lane, commits and checks again; no worker is asked. The classes are opted in by name in
   `[check].autofix` (an unknown name refuses the rules file). The fix runs in the lane's worktree as the worker, the
@@ -3080,8 +3076,6 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   stage and the commits waiting since its last landing. Test (a file of that name exists; whether it covers this behaviour is owed a check, Phase 0): `fichero-builder/tests/test_loop.py` (done snapshots the
   HEAD into land-<lane>, the lane's tree untouched; a red tells the pane and writes the findings; a re-done re-takes; the
   thresholds take a finished step and never a held lane).
-  Tests: `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes`
-  and `::test_the_intake_takes_a_finished_step_past_its_thresholds_and_never_a_held_lane`.
   **Built** 2026-11-02 against fakes and real git: `builder done <lane> [sha|--sha S]` (land_tree, done), `queue add --hold
   --pane`, `[loop].intake_commits/intake_hours/tell`, findings + tell on any stop, LANDED + sweep after landing, commits
   waiting in the console. Tests `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes`,
