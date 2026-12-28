@@ -22,8 +22,11 @@ def child_mode(monkeypatch):
     monkeypatch.setattr(kr, "set_page_priority", lambda person: ("balanced", "utility", 1))
     monkeypatch.setattr(kraken_child, "cap_torch_threads", lambda threads: None)
     kr._RESIDENT.clear()
+    wanted, megapixels = kr._WANTED.get(), kr._PAGE_MEGAPIXELS.get()
     yield
     kr.release_resident_models("test over")
+    kr._WANTED.set(wanted)  # a page's notes live in the caller's context: leave it as found
+    kr._PAGE_MEGAPIXELS.set(megapixels)
 
 
 def _alive(pid: int) -> bool:
