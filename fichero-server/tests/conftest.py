@@ -1469,3 +1469,13 @@ def hashed_text_embedder(monkeypatch):
     monkeypatch.setattr(embeddings, "_EMBEDDER_CACHE", {})
     embeddings.forget_load_failures()
     yield
+
+
+@pytest.fixture(autouse=True)
+def _no_openrouter_listing_fetched_in_tests(monkeypatch):
+    """OpenRouter's price listing (#8503) is read when a call is held; a test never reaches the network for it, and what one
+    test puts in the table is not there for the next. A test of the fetch itself patches `urlopen` or `parse`'s input."""
+    from fichero_server.llm import openrouter_listing_prices
+
+    monkeypatch.setattr(openrouter_listing_prices, "refresh", lambda: None)
+    monkeypatch.setattr(openrouter_listing_prices, "_PRICES", {})
