@@ -581,10 +581,11 @@ Open questions from the review of 2026-11-20:
    read) alone, or also `TextRegion@type` where PAGE's own list has a match?
 
 Each format (one import and one export behaviour each)
-- `source.format.pagexml-in` · `source.format.pagexml-out` — **[OK]** (→ #4944). `pagexml-in` is pinned by
+- `source.format.pagexml-in` · `source.format.pagexml-out` — **[PARTIAL]** (→ #4944). `pagexml-in` is pinned by
   `test_pagexml_real_file.py::TestReadingARealFile` (13 tests) against **OCR-D ground truth**, not a
   file we wrote: a lookalike would test our idea of the format. Reading 2013 and 2019 namespaces,
   writing 2019 (the choice is empirical — see the note at the writer).
+  Not yet: #8630, PAGE export answers 422 for a reading order named with a space (source-model Step 13.1); `pagexml-in` is OK. Test (to write): test_pagexml_reading_order_name_8630.py.
 - `source.format.alto-in` — **[PARTIAL]** (→ #4944), pinned by `test_alto.py::TestReadingARealAltoFile` against a
   real file from the ALTO project's own corpus, in the **v2** namespace with `MeasurementUnit`
   `mm10`. Normalised coordinates are unit-free (the page declares its size in the same unit); a

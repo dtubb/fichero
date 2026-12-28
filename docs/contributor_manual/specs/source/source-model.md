@@ -421,7 +421,7 @@ level it was made for.
   document's date, an entry's date, a catalogue's lists, map points and per-section artifacts are
   read from the mentions, statements and attribute values, never written beside them. Today a date has
   up to six homes and a name two (problem 1).
-- `source.extract.names-as-mentions` — **[OK]** (#5488, #4932) a name found is a mention: a segment,
+- `source.extract.names-as-mentions` — **[PARTIAL]** (#5488, #4932) a name found is a mention: a segment,
   a reading and a character span, joined to its entity; a spaCy span is kept, a model's name is found
   in the reading and tied the same way, and an unfound name is kept as unanchored and says so.
   *Built (#5488): each place the page text writes the name is a supporting source on the entity with
@@ -441,6 +441,7 @@ level it was made for.
   Pinned by `fichero-server/tests/unit/workflows/test_names_as_mentions.py` (8 tests; the line-by-line
   page by `test_a_name_rests_on_the_line_that_carries_its_own_words`, the page with no lines by
   `test_a_name_on_no_line_keeps_its_span_and_no_anchor`).*
+  Not yet: a spaCy draft name's span is the whole page text, not the name (#8633; `test_names_as_mentions.py::test_spacys_statements_rest_on_their_lines` is red; Step 1.10).
 - `source.extract.statements-on-segments` — **[PARTIAL]** (#4932) *Built: the read from a segment
   (`GET /api/segments/{id}/statements`) and the Inspector section; every claim written through
   `_write_kg_rows` whose words are found on the page (exactly or by the closest real span) fills
@@ -1356,8 +1357,10 @@ that day). How to read it:
 
 #### Step 0.3 — The store stays small: words packed per line (#5395)
 - Behaviours: `source.words.packed-per-line`
-- Tests: fichero-server/tests/unit/models/test_words_packed_per_line_5395.py
+- Tests: fichero-server/tests/unit/models/test_words_packed_per_line_5395.py, test_counting_a_pass_does_not_unpack_words_8631.py (to write, in fichero-server/tests/unit/models/)
 - Lines in: `segments-and-geometry.md`
+- Files: `fichero-server/src/fichero_server/models/packed_words.py`
+- Done when: the packed-words test stays green; counting a pass's words reads the packed count and does not unpack any line's words (#8631, first half; the query scoping is Step 13.2)
 - Size: S
 
 #### Step 0.4 — Linked originals stay reachable after a restart, and say why when they are not (#6307, #6308, #6306, #5966)
@@ -1365,6 +1368,22 @@ that day). How to read it:
 - Tests: tests/unit/api/test_display_404_names_why_unreachable_original.py, fichero-server/tests/unit/core/test_export_unreadable_image_5966.py, LaunchLoadOrderTests.swift, OriginalsGrantSweepTests.swift, OriginalUnreachableTests.swift, OriginalsReconnectTests.swift, LostFolderGrantTests.swift, SmallCopyBadgeTests.swift, test_export_service.py
 - Lines in: `engine-silent-failures.md`, `models-chains-and-projects.md`
 - Size: M
+
+#### Step 0.5 — Splitting a page keeps a person's correction: copied readings remap their references (#8624)
+- Behaviours: `source.split.carries-readings-over`
+- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_split_remaps_reading_references_8624.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `models-chains-and-projects.md`
+- Files: `fichero-server/src/fichero_server/split_carry.py`
+- Done when: after a page split every reading reference (`corrects_representation_id`) inside a carried line points at the copied ids; a strict project keeps the person's corrected text
+- Size: S
+
+#### Step 0.6 — Segment edits stay valid: merge refuses a repeated id, update refuses a bad parent (#8628, #8629)
+- Behaviours: `source.editor.crud-one-action-each-every-door`, `source.editor.edits-are-actions`
+- Tests: test_segment_edit_refusals_8628.py (to write, in fichero-server/tests/unit/api/), tests/unit/api/test_segments_route.py
+- Lines in: `segment-editor.md`
+- Files: `segment_parent_checks.py` (new, in the same folder as segments.py), `fichero-server/src/fichero_server/api/routes/document/segments.py`
+- Done when: merge [A,B,B] is refused (422) and changes nothing; update refuses a parent that is the segment itself, its descendant or deleted, as reparent does; the parent checks shared with reparent live in segment_parent_checks.py and segments.py (at its size cap) gains no line
+- Size: S
 
 ### Stage 1 — The foundation
 
@@ -1424,6 +1443,15 @@ that day). How to read it:
 - Tests: fichero-server/tests/unit/llm/test_vision_empty_line_says_so_5901.py, fichero-server/tests/unit/llm/test_kraken_batch_bounded_5758.py, fichero-server/tests/unit/core/test_threads_fit_the_machine_5953.py, fichero-server/tests/unit/llm/test_kraken_two_pages_at_once.py
 - Lines in: `source-model.md`, `models-chains-and-projects.md`
 - Size: M
+
+#### Step 1.10 — A spaCy name keeps its span (#8633)
+- Behaviours: `source.extract.names-as-mentions`
+- Tests: fichero-server/tests/unit/workflows/test_names_as_mentions.py
+- Lines in: `source-model.md`
+- Files: `fichero-server/src/fichero_server/importers/nlp_draft.py`, `fichero-server/src/fichero_server/workflows/tools/extractors.py`
+- Done when: test_spacys_statements_rest_on_their_lines is green with the test unweakened: a spaCy name claim's span is the name ("Ruiz"), not the page text; the names-as-mentions tag goes back to [OK] only then
+- Depends on: 1.3
+- Size: S
 
 ### Stage 2 — Identity and storage (slices 1 to 6 and 8b)
 
@@ -1516,13 +1544,17 @@ that day). How to read it:
 - Behaviours: `source.dir.per-segment`, `source.dir.ttb-lr`, `source.dir.above-the-line`, `source.dir.logical-order-stored`
 - Tests: tests/unit/llm/test_direction_cascade.py, tests/unit/api/test_many_languages_per_page.py, fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, fichero-server/tests/unit/llm/test_direction_ttb_lr_5173.py, tests/unit/formats/test_pagexml_read.py
 - Lines in: `languages-scripts-signs.md`
+- Files: `fichero-server/src/fichero_server/llm/language_policy.py`, `segment_direction.py` (new, in the same folder as segments.py), `fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py`
+- Done when: Inspector, Reader and composer report the same direction for a line under an rtl region (#8626; the ancestors are passed by one helper in segment_direction.py, segment_readings.py at its size cap gains no line); the stale assertion at test_a_line_without_letters_takes_its_pages_direction.py:140 expects the folder-naming basis (`recorded on the folder "..."`) as pinned by #8352, value and level assertions unchanged (#8633; a spec-cited test correction, not a weakening)
 - Depends on: 5.1
 - Size: S
 
 #### Step 5.3 — Composing a line: order follows the resolved direction, words compose the line, separators kept (#5433, #8185)
 - Behaviours: `source.dir.order-follows-the-resolved-direction`, `source.reading.line-from-its-words`, `source.reading.composed-keeps-the-separators`
-- Tests: test_order_follows_the_resolved_direction_8185.py (to write), fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py (to write)
+- Tests: test_order_follows_the_resolved_direction_8185.py (to write), fichero-server/tests/unit/formats/test_a_line_reads_from_its_words.py, test_composed_keeps_the_separators_8185.py (to write), test_composition_uses_the_script_separator_8625.py (to write, in fichero-server/tests/unit/formats/)
 - Lines in: `languages-scripts-signs.md`, `formats-and-training.md`
+- Files: `line_composition.py` (new, in the same folder as segments.py)
+- Done when: a line composed from its words uses the script's separator, so a CJK or Thai line composes with no spaces (#8625); the composition code lives in line_composition.py and segment_readings.py (at its size cap, 2373 lines) gains no line; test_composition_uses_the_script_separator_8625.py (to write, fichero-server/tests/unit/formats/) is green
 - Depends on: 5.2
 - Size: S
 
@@ -1578,8 +1610,10 @@ that day). How to read it:
 
 #### Step 6.2 — ALTO in and round trip; malformed geometry refused (#4944, #8185)
 - Behaviours: `source.format.alto-in`, `source.format.round-trip-alto`, `source.format.alto-refuses-malformed-geometry`
-- Tests: tests/unit/formats/test_alto.py, test_alto_malformed_geometry_8185.py (to write)
+- Tests: tests/unit/formats/test_alto.py, test_alto_malformed_geometry_8185.py (to write, in fichero-server/tests/unit/formats/)
 - Lines in: `formats-and-training.md`
+- Files: `fichero-server/src/fichero_server/formats/alto.py`
+- Done when: a zero-width page, an odd POINTS list and NaN are each reported with a reason per element and the rest of the file imports (#8627, #8185)
 - Depends on: 6.1
 - Size: S
 
@@ -1778,58 +1812,42 @@ that day). How to read it:
 
 ### Stage 13 — Defects found by the macro review of 2026-12-25 and the manager's log review of 2026-12-27 (wave 13)
 
-Each step cites behaviour ids that already exist; none adds a behaviour. Steps 13.1, 13.2, 13.3 and 13.6 touch different files and run together; 13.4 follows 13.2 and 13.5 follows 13.4 (they share split_carry.py and the readings path).
+Each step cites behaviour ids that already exist; none adds a behaviour. The defects that lose data went to Stage 0 (Steps 0.5, 0.6); the ones that share a behaviour with an open step went into that step (#8625 into 5.3, #8626 and the direction test of #8633 into 5.2, #8627 into 6.2, the packed-words half of #8631 into 0.3, the name span of #8633 into 1.10). What no step owned is here. Steps 13.1, 13.2 and 13.4 touch different files and run together; 13.3 follows Step 0.5 (both change split_carry.py).
 
-#### Step 13.1 — Segment edits stay valid: merge refuses a repeated id, update refuses a bad parent (#8628, #8629)
-- Behaviours: `source.editor.crud-one-action-each-every-door`, `source.editor.edits-are-actions`
-- Tests: test_segment_edit_refusals_8628.py (to write), tests/unit/api/test_segments_route.py
-- Lines in: `editor`
-- Files: `fichero-server/src/fichero_server/api/routes/document/segments.py`
-- Done when: merge [A,B,B] is refused (422) and changes nothing; update refuses a parent that is the segment itself, its descendant or deleted, as reparent does
-- Size: S
-
-#### Step 13.2 — One direction resolver and script-aware line composition; the two red tests (#8625, #8626, #8633)
-- Behaviours: `source.dir.per-segment`, `source.dir.order-follows-the-resolved-direction`, `source.reading.line-from-its-words`, `source.reading.composed-keeps-the-separators`
-- Tests: fichero-server/tests/unit/api/test_a_line_without_letters_takes_its_pages_direction.py, test_composition_uses_the_script_separator_8625.py (to write)
-- Lines in: `languages-scripts-signs.md`, `formats-and-training.md`
-- Files: `fichero-server/src/fichero_server/api/routes/document/segment_readings.py, fichero-server/src/fichero_server/llm/language_policy.py`
-- Done when: Inspector, Reader and composer report the same direction for a line under an rtl region; a CJK line composes with no spaces; test_a_direction_stated_on_the_source_reaches_a_line_without_letters is green with the test unweakened (it expects 'recorded on this source' today and fails)
-- Size: S
-
-#### Step 13.3 — ALTO and PAGE: malformed geometry refused per element; a reading order's name exported as caption (#8627, #8630)
-- Behaviours: `source.format.alto-refuses-malformed-geometry`, `source.format.round-trip-pagexml`, `source.format.pagexml-out`
-- Tests: test_alto_malformed_geometry_8185.py (to write), test_pagexml_reading_order_name_8630.py (to write)
+#### Step 13.1 — PAGE export: a reading order's name is exported as a caption, not an id (#8630)
+- Behaviours: `source.format.round-trip-pagexml`, `source.format.pagexml-out`
+- Tests: test_pagexml_reading_order_name_8630.py (to write, in fichero-server/tests/unit/formats/)
 - Lines in: `formats-and-training.md`
-- Files: `fichero-server/src/fichero_server/formats/alto.py, fichero-server/src/fichero_server/formats/pagexml.py`
-- Done when: a zero-width page, an odd POINTS list and NaN are each reported with a reason and the rest of the file imports; a reading order named with spaces exports and re-imports with its name
+- Files: `fichero-server/src/fichero_server/formats/pagexml.py`
+- Done when: a reading order named with spaces exports (no 422) and re-imports with its name; `pagexml-out` goes back to [OK]
 - Size: S
 
-#### Step 13.4 — Splitting a page keeps a person's correction: copied readings remap their references (#8624)
-- Behaviours: `source.editor.split-and-edit-points-are-audited`
-- Tests: fichero-server/tests/unit/api/test_readings_across_split_and_merge.py, test_split_remaps_reading_references_8624.py (to write)
-- Lines in: `source-model.md`
-- Files: `fichero-server/src/fichero_server/split_carry.py`
-- Done when: after a split every reading reference inside a carried line points at the copied ids; a strict project keeps the corrected text
-- Depends on: 13.2
-- After: 13.2
-- Size: S
-
-#### Step 13.5 — Speed: scoped, batched reads for segment queries, resolve-many, page export and split carry (#8631, #8632)
+#### Step 13.2 — Speed: a segment query is scoped to its document or pass (#8631, second half)
 - Behaviours: `source.words.packed-per-line`
-- Tests: test_words_packed_per_line_5395.py, test_segment_reads_are_batched_8631.py (to write)
-- Lines in: `source-model.md`
-- Files: `fichero-server/src/fichero_server/models/packed_words.py, fichero-server/src/fichero_server/api/routes/document/source_settings.py, fichero-server/src/fichero_server/export_service.py`
-- Done when: query-count tests stay flat as the pass or library grows; a parent_segment_id query touches only its document; counting a pass does not unpack words
-- Depends on: 13.4
-- After: 13.4
+- Tests: test_segment_reads_are_batched_8631.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `segments-and-geometry.md`
+- Files: `fichero-server/src/fichero_server/api/routes/document/word_readings.py`
+- Done when: a parent_segment_id query touches only its own document's lines, and a query-count test stays flat as the library grows
+- After: 0.3
+- Depends on: 0.3
 - Size: S
 
-#### Step 13.6 — Document view page: GET /view/document/{id} no longer returns 500 (#8642)
-- Behaviours: `source.extract.views-read-the-record`
-- Tests: test_document_view_page_8642.py (to write)
+#### Step 13.3 — Speed: resolve-many, page export and split carry read once, not per segment (#8632)
+- Behaviours: `source.store.authoritative-record`
+- Tests: test_resolve_many_reads_once_8632.py (to write, in fichero-server/tests/unit/api/)
 - Lines in: `source-model.md`
-- Files: `fichero-server/src/fichero_server/api/templates/document_view.html and the document view route`
-- Done when: fetching /view/document/{id} for a page of an imported PDF returns 200; the unpack error is found and covered
+- Files: `fichero-server/src/fichero_server/api/routes/document/source_settings.py`, `fichero-server/src/fichero_server/export_service.py`, `fichero-server/src/fichero_server/split_carry.py`
+- Done when: query-count tests stay flat as the pass or the library grows: resolve-many does not walk the whole pass per segment, page export does not read every entity in the library per page, split carry batches its reads
+- After: 0.5
+- Depends on: 0.5
+- Size: M
+
+#### Step 13.4 — Document view page: GET /view/document/{id} no longer returns 500 (#8642)
+- Behaviours: `source.extract.views-read-the-record` (the nearest view behaviour; none says the document view answers for a page with several renditions, so this is a defect fix and adds none)
+- Tests: test_document_view_page_8642.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `source-model.md`
+- Files: `fichero-server/src/fichero_server/api/routes/system/views.py`
+- Done when: fetching /view/document/{id} for a page of an imported PDF returns 200; the unpack error is found and covered; more than one row for the id is logged with the id and the count, never a 500
 - Size: S
 
 ## Behaviour tests
@@ -1848,8 +1866,11 @@ Each step cites behaviour ids that already exist; none adds a behaviour. Steps 1
 - 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
 - 2026-12-01 owner (#4830): The NLP draft is off until the purge UI exists. (moved from the master plan of 2026-11-28, §0.1 (Q48), #8514)
-- 2026-12-27 manager (engineering, #9045): the defect issues of the macro review (#8624 to #8633) and #8642 were on the milestone with no step; they are Stage 13 (wave 13, Steps 13.1 to 13.6), each citing behaviours that already exist. 13.4 follows 13.2 and 13.5 follows 13.4 (same files). The direction test that is red on integration (#8633) is fixed in code to the spec, never by weakening the test; the direction behaviours stay [PARTIAL] until it is green.
-- 2026-12-27 manager: tags checked against the test run: the Step 5.2 test files pass (80 of 81) except test_a_direction_stated_on_the_source_reaches_a_line_without_letters, so `source.dir.per-segment` stays [PARTIAL]; no tag raised.
+- 2026-12-27 manager (engineering, #9045; Fable review applied): the defect issues of the macro review (#8624 to #8633) and #8642 were on the milestone with no step. The data-loss ones are Steps 0.5 (#8624) and 0.6 (#8628, #8629), wave 0, no dependency; the rest were folded into the open step that owns the behaviour (5.2, 5.3, 6.2, 0.3) or kept in Stage 13 (13.1 to 13.4) or Step 1.10. Each defect issue is a sub-issue of its step issue. Steps that add code to segments.py or segment_readings.py (both at the size-ratchet cap) put it in a helper module, net zero lines in the capped file.
+- 2026-12-27 manager (#8633, engineering): the red direction test is stale, not the code. The basis wording `recorded on the folder "..."` is deliberate (`language_policy._source_owner`, #8352, pinned by test_folder_settings_are_inherited_8352.py), so Step 5.2 updates the one assertion at test_a_line_without_letters_takes_its_pages_direction.py:140 to that wording, citing #8352 and `source.lang.one-route-resolves-and-puts`; value and level assertions stay. A spec-cited test correction, not a weakening. The second red test (a spaCy name span) is Step 1.10.
+- 2026-12-27 manager: tags checked against the test run (run from the main checkout's venv, because this worktree's own .venv has no pytest): the Step 5.2 test files pass (80 of 81) except the direction-basis test, so `source.dir.per-segment` stays [PARTIAL]. Lowered: `source.extract.names-as-mentions` to [PARTIAL] (test_spacys_statements_rest_on_their_lines is red) and `source.format.pagexml-out` to [PARTIAL] (#8630: export answers 422 for a reading order named with a space); each goes back to [OK] when its step lands. The tag count in the first report (16 OK, 21 PARTIAL, 14 GAP) was wrong; the file holds 12 OK, 21 PARTIAL, 13 GAP and 4 BROKEN in bold tags.
+- 2026-12-27 manager (owner rulings of 12-26 apply): delete goes to the Trash; 'project' everywhere; no Dossier or Investigation renames; a merge asks which copy is kept; Remove from Recents. Synced folder: a mounted network share is the first storage backend, an S3-compatible store only when a project asks.
+- 2026-12-27 manager: open milestone issues with no step. Moved to their spec's milestone: #5323 (iiif), #5156 (segment-editor), #6012 (read-any-hand). Made sub-issues of the step that owns them: #7116 (Step 0.4), #5627 (Step 10.5). Left here because their spec has no milestone yet, to be assigned by that spec's gate: #7182, #6438, #6141, #5723, #5710, #5709, #5675, #5665, #5482, #5365, #5364, #5328, #5217, #4949, #4947.
 
 ## Test matrix
 
