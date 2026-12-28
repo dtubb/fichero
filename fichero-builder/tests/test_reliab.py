@@ -167,7 +167,7 @@ def test_blocked_and_red_windows_keep_their_slot(state):
     queue.add("q0", "/w/q0", "1.1", str(state / "b1.1"), [100])
     fake = Fake()
     _tick(fake, handles, workers_n=2)
-    assert not fake.starts, "two live blocked sessions fill a cap of two"
+    assert [s[0] for s in fake.starts] == ["q0"], "#8698: two blocked sessions hold no slot, so q0 starts at a cap of two"
     assert not fake.stops
 
 

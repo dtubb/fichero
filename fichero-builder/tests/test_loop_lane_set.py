@@ -77,7 +77,7 @@ def test_a_step_waiting_for_its_check_or_the_train_holds_no_writer_so_the_next_q
     fake.procs.alive = lambda h: True
     queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
     assert [s[0] for s in fake.starts] == ["q"], "two lanes past DONE, lanes = 2: q still starts"
-    assert queue._working(_waiting_lanes(state, ["sent", "red", "fixing", "blocked"], pre="x", queued=False)) == 4, "writers keep their slot"
+    assert queue._working(_waiting_lanes(state, ["sent", "red", "fixing", "blocked"], pre="x", queued=False)) == 3, "#8698: sent, fixing and red keep their slot; a blocked step holds none"
 
 
 def test_no_step_starts_past_max_in_flight_and_one_row_says_so(state, monkeypatch):

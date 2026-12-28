@@ -167,7 +167,7 @@ def test_a_step_blocked_for_less_than_the_threshold_still_holds_its_slot(state):
     _blocked_pair(state, 5 * 60)
     fake = Fake()
     queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)
-    assert fake.starts == []
+    assert [s[0] for s in fake.starts] == ["head"], "#8698: a blocked step holds no slot, whatever its age"
 
 
 def test_the_blocked_threshold_is_a_per_tick_key_and_defaults_to_twenty(state):
@@ -210,3 +210,24 @@ def test_the_starved_alert_says_how_many_holders_are_blocked_and_lists_their_ale
     assert got == ["starved"]
     row = [r for r in journal.read() if r["event"] == "alert" and r["step"] == "starved"][0]
     assert "1 of them blocked on the manager" in row["what"] and aid in row["what"]
+
+
+def test_blocked_steps_hold_no_slot_so_a_priority_lane_starts_when_every_worker_is_blocked(state):
+    """#8698 (ruling 2026-12-28): with workers=2 and both workers' steps blocked on an answer, a queued lane first in [loop].priority starts."""
+    _blocked_pair(state, 0)
+    queue.apply_loop_cfg({"priority": ["head"]})
+    fake = Fake()
+    queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["head"]
+
+
+def test_a_blocked_step_counts_against_the_slots_again_once_it_resumes_writing(state):
+    """#8698: a blocked session holds no slot; the moment its step is written again it counts."""
+    _blocked_pair(state, 0)
+    handles = {"b1": "proc-0", "b2": "proc-1"}
+    assert queue._working(handles) == 0, "both steps blocked on an answer: no slot held"
+    for lane in queue.load():
+        if lane["id"] == "b1":
+            lane["steps"][0].update(state="fixing", entered_at=queue._now())
+            queue.store(lane)
+    assert queue._working(handles) == 1, "b1 writes again and holds a slot; b2 is still blocked"
