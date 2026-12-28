@@ -612,3 +612,15 @@ def test_a_lanes_flag_keeps_its_count_over_the_file_at_every_tick(state):
     (state / "harness.toml").write_text("[loop]\nlanes = 2\n")
     assert worker_count.tick(str(state), None, 4, 4, lanes_flag=True)[0] == 4
     assert worker_count.tick(str(state), None, 4, 4)[0] == 2
+
+
+@pytest.mark.parametrize("argv, flag, n", [(["--lanes", "4"], True, 4), ([], False, 1)])
+def test_queue_run_passes_whether_lanes_was_given_so_a_flag_keeps_its_count(state, monkeypatch, argv, flag, n):
+    """#8702 review: `queue run --lanes 4` with `[loop].lanes = 2` in the file stays 4; with no flag the file may resize."""
+    from fichero_builder import __main__ as cli
+    seen = {}
+    monkeypatch.setattr(queue, "real_procs", lambda root: Fake().procs)
+    monkeypatch.setattr(queue, "worker_slots", lambda root, lanes: lanes)
+    monkeypatch.setattr(queue, "run", lambda procs, **k: seen.update(k) or 0)
+    assert cli.main(["queue", "run", "--once", "--root", str(state), *argv]) == 0
+    assert (seen["lanes_flag"], seen["lanes_n"]) == (flag, n)

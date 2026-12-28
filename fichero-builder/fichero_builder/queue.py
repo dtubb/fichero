@@ -6773,9 +6773,9 @@ def main(a) -> int:
         except (OSError, KeyError, ValueError, tomllib.TOMLDecodeError, models.Question, jail.JailMissing) as e:
             print(f"REFUSED: the rules file cannot run the queue: {e}")
             return 1
-        lanes_n = max(1, a.lanes)
+        lanes_n = max(1, a.lanes or 1)
         return run(procs, workers_n=worker_slots(a.root, lanes_n), push=a.push, lanes_n=lanes_n, tick_s=a.tick, once=a.once, forever=not a.once,
-                   heartbeat=getattr(a, "heartbeat", False))
+                   heartbeat=getattr(a, "heartbeat", False), lanes_flag=a.lanes is not None)
     for row in table():
         print("\t".join(row))
     return 0
