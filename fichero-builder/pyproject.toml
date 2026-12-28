@@ -1,6 +1,6 @@
 # The builder as an installable package: standard library only. `builder` is `python -m fichero_builder`.
 # The live loop still runs from this folder with PYTHONPATH=. and is unaffected by this file.
-# pi/, agents/ and prompts/ are read relative to this folder (pi_rpc, profiles, review), so the install is editable: `pip install -e fichero-builder`.
+# agents/ and prompts/ are read relative to this folder (pi_rpc, profiles, review), so the install is editable: `pip install -e fichero-builder`.
 [build-system]
 requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
