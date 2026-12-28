@@ -11,7 +11,7 @@ import SwiftUI
 /// stored char spans; the selection binding drives the annotation toolbar.
 struct AnnotatableTextView: NSViewRepresentable {
     let text: String
-    var highlights: [Range<Int>]
+    var highlights: [AnnotationHighlight.Span]
     @Binding var selection: Range<Int>?
     /// Reader text font scale (#3681) — this is a Reader surface. A change
     /// re-invokes `updateNSView`, which re-applies the scaled font in place.
@@ -109,7 +109,7 @@ struct AnnotatableTextView: NSViewRepresentable {
         private let selection: Binding<Range<Int>?>
         weak var textView: NSTextView?
         private var lastText: String?
-        private var lastHighlights: [Range<Int>] = []
+        private var lastHighlights: [AnnotationHighlight.Span] = []
         private var lastFontPointSize: CGFloat = 0
 
         init(selection: Binding<Range<Int>?>) { self.selection = selection }
@@ -121,7 +121,7 @@ struct AnnotatableTextView: NSViewRepresentable {
         /// every caller (`makeNSView`/`updateNSView`) already runs on the main
         /// actor, so this only makes the existing isolation explicit (#3977).
         @MainActor
-        func apply(text: String, highlights: [Range<Int>], font: NSFont) {
+        func apply(text: String, highlights: [AnnotationHighlight.Span], font: NSFont) {
             guard let textView, let storage = textView.textStorage else { return }
             let textChanged = lastText != text
             if textChanged {
@@ -137,15 +137,29 @@ struct AnnotatableTextView: NSViewRepresentable {
             storage.addAttribute(.font, value: font, range: full)
             storage.addAttribute(.foregroundColor, value: NSColor.labelColor, range: full)
             storage.removeAttribute(.backgroundColor, range: full)
-            let color = NSColor.systemYellow.withAlphaComponent(0.35)
-            for range in highlights {
-                let nsRange = NSRange(location: range.lowerBound, length: range.count)
-                if NSMaxRange(nsRange) <= full.length {
-                    storage.addAttribute(.backgroundColor, value: color, range: nsRange)
+            storage.removeAttribute(.underlineStyle, range: full)
+            storage.removeAttribute(.underlineColor, range: full)
+            for span in highlights {
+                let nsRange = NSRange(location: span.range.lowerBound, length: span.range.count)
+                guard NSMaxRange(nsRange) <= full.length else { continue }
+                storage.addAttribute(.backgroundColor, value: Self.wash(for: span), range: nsRange)
+                if span.isLost {
+                    // The engine could not re-find these words after an edit: drawn where they were, marked.
+                    let dashed = NSUnderlineStyle.patternDash.union(.single)
+                    storage.addAttribute(.underlineStyle, value: dashed.rawValue, range: nsRange)
+                    storage.addAttribute(.underlineColor, value: NSColor.systemRed, range: nsRange)
                 }
             }
             storage.endEditing()
             lastHighlights = highlights
+        }
+
+        /// The person's colour at wash strength; the default yellow when none was chosen.
+        private static func wash(for span: AnnotationHighlight.Span) -> NSColor {
+            guard let rgb = AnnotationHighlight.rgb(hex: span.colorHex) else {
+                return NSColor.systemYellow.withAlphaComponent(0.35)
+            }
+            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 0.35)
         }
 
         func textViewDidChangeSelection(_ notification: Notification) {
@@ -168,7 +182,7 @@ import UIKit
 /// remote iOS client can still read and add page-scoped notes.
 struct AnnotatableTextView: View {
     let text: String
-    var highlights: [Range<Int>]
+    var highlights: [AnnotationHighlight.Span]
     @Binding var selection: Range<Int>?
     /// Reader text font scale (#3681). Scales the semantic `.body` base (which
     /// already tracks Dynamic Type) — never a hardcoded size.

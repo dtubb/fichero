@@ -65,12 +65,17 @@ protocol AnnotationWireRow {
     var updatedAt: Date? { get }
     /// Where `anchor` points now (#4990); nil on the shapes that never carry it.
     var resolvedAnchor: Components.Schemas.ResolvedAnchor? { get }
+    /// True when the engine flagged the mark's offsets as stale (`metadata.reanchor`, #8405).
+    var reanchorFlagged: Bool { get }
 }
 
 extension Components.Schemas.Annotation: AnnotationWireRow {
     var resolvedAnchor: Components.Schemas.ResolvedAnchor? { nil }
+    var reanchorFlagged: Bool { metadata?.additionalProperties.value.keys.contains("reanchor") ?? false }
 }
-extension Components.Schemas.AnnotationRead: AnnotationWireRow {}
+extension Components.Schemas.AnnotationRead: AnnotationWireRow {
+    var reanchorFlagged: Bool { metadata?.additionalProperties.value.keys.contains("reanchor") ?? false }
+}
 
 extension AnnotationService {
     /// A document-scoped annotation, or nil when the row is not one.
@@ -167,7 +172,8 @@ extension AnnotationService {
             linkedNoteIds: generated.linkedNoteIds ?? [],
             createdBy: generated.createdBy,
             createdAt: generated.createdAt?.ISO8601Format(),
-            updatedAt: generated.updatedAt?.ISO8601Format()
+            updatedAt: generated.updatedAt?.ISO8601Format(),
+            needsReanchor: generated.reanchorFlagged
         )
     }
 }
