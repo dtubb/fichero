@@ -14,7 +14,7 @@ from fichero_builder import answer_session, journal, queue
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "root" / "docs" / "contributor_manual" / "specs").mkdir(parents=True)
-    (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\nmanager = { provider = "claude-code", model = "haiku" }\n')
+    (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\nmanager = { provider = "claude-code", model = "haiku" }\nreviewer_fast = { provider = "claude-code", model = "sonnet" }\n')
     (tmp_path / "b1").write_text("brief: see docs/contributor_manual/specs/x.md")
     (tmp_path / "root" / "docs" / "contributor_manual" / "specs" / "x.md").write_text("the workflow editor is off screen")
     queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b1"), [7])
@@ -45,9 +45,9 @@ def test_a_question_a_ruling_covers_is_sent_back_with_the_answer(state):
 
     def ask(root, prompt, model):
         prompts.append((prompt, model))
-        return "ACTION: send-back\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
+        return "ACTION: send-back\nKIND: engineering\nTEXT: out of scope, the editor is off screen (ruling 2026-11-28)"
     assert answer_session.sweep(state / "root", ask=ask) == [aid]
-    assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "haiku", "#8219: the answer session runs on the manager role, not the reviewer"
+    assert "workflow canvas" in prompts[0][0] and "off screen" in prompts[0][0] and prompts[0][1] == "sonnet", "#8954: the answerer runs on Sonnet (reviewer_fast), not the manager role (haiku, #8219)"
     row = _rows("answer")[0]
     assert (row["id"], row["action"]) == (aid, "send-back") and "ruling 2026-11-28" in row["text"]
     assert (next(r for r in _rows("alert-answer") if r["id"] == aid)["action"]) == "send-back"
@@ -145,8 +145,8 @@ def test_an_open_question_alert_on_a_step_that_is_not_blocked_is_judged_once_wit
 
 
 def test_answer_session_routes_manager_role_by_provider_and_records_model(state, monkeypatch):
-    """local.models.headless-dispatch-by-provider: the manager role on omlx goes over OpenAI-compatible HTTP (endpoint and key from
-    pi_agent_dir/models.json); claude is never spawned; the answer row records provider and model."""
+    """local.models.headless-dispatch-by-provider: the answerer's role (reviewer_fast, #8954) on omlx goes over OpenAI-compatible HTTP (endpoint
+    and key from pi_agent_dir/models.json); claude is never spawned; the answer row records provider and model."""
     import json
     import threading
     from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -160,7 +160,7 @@ def test_answer_session_routes_manager_role_by_provider_and_records_model(state,
 
         def do_POST(self):
             seen.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
-            out = json.dumps({"choices": [{"message": {"role": "assistant", "content": "ACTION: send-back\nTEXT: out of scope (local)"}}]}).encode()
+            out = json.dumps({"choices": [{"message": {"role": "assistant", "content": "ACTION: send-back\nKIND: engineering\nTEXT: out of scope (local)"}}]}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(out)))
@@ -173,7 +173,7 @@ def test_answer_session_routes_manager_role_by_provider_and_records_model(state,
     (agent / "models.json").write_text(json.dumps({"providers": {"omlx": {"baseUrl": f"http://127.0.0.1:{srv.server_port}/v1", "apiKey": "k-123",
                                                                           "models": [{"id": "qwen-local"}]}}}))
     (state / "root" / "harness.toml").write_text(f'[models]\nproviders = ["claude-code", "omlx"]\npi_agent_dir = "{agent}"\n'
-                                                 'manager = { provider = "omlx", model = "qwen-local" }\n')
+                                                 'reviewer_fast = { provider = "omlx", model = "qwen-local" }\n')
 
     def no_claude(*a, **k):
         raise AssertionError("claude was spawned")
@@ -224,9 +224,12 @@ def test_a_ruling_for_the_builder_is_saved_for_every_lane(state):
 
 
 def test_the_answer_sessions_own_answer_is_not_a_ruling(state):
+    """#8954 (ruled 2026-12-28): an engineering answer IS a lane ruling naming its answerer (see
+    test_an_engineering_answer_is_sent_back_at_once_and_recorded_as_a_ruling_naming_the_answerer). A product answer is not: it escalates."""
     _question(state)
-    answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nTEXT: out of scope")
+    answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nKIND: product\nTEXT: out of scope")
     assert not list((journal.STATE / "manager").glob("rulings-*"))
+    assert "for the manager:" in next(r["what"] for r in _rows("alert") if r["what"].startswith("for the manager:"))
 
 
 def test_a_send_back_brief_carries_the_question_s_text_not_its_path(state):
@@ -277,3 +280,57 @@ def test_the_rulings_a_brief_carries_are_capped_newest_first(state):
     assert kept[-1].endswith("answer 12") and "11 older rulings" in lines[-1], "the dropped ones are counted, never silently gone"
     (journal.STATE / "manager" / "rulings-lane-ln.md").write_text("".join(f"- 2026-12-{d:02d} ln 1.{d}: q? -> {'x' * 900}\n" for d in range(1, 9)))
     assert len(waiting.rulings_for("ln").encode()) <= waiting.RULINGS_BYTES + 200
+
+
+def test_an_engineering_answer_is_sent_back_at_once_and_recorded_as_a_ruling_naming_the_answerer(state):
+    """#8954: a test-approach question is answered at once by the answerer (Sonnet), the step resumes with no manager action, and the answer is
+    one lane ruling that names who answered it."""
+    aid = _question(state)
+    assert answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nKIND: engineering\nTEXT: test the canvas off screen, the spec says out of scope") == [aid]
+    row = _rows("answer")[0]
+    assert (row["id"], row["action"], row["ok"]) == (aid, "send-back", True) and row["provider"] == "claude-code" and row["model"] == "sonnet"
+    s = next(s for s in queue.load()[0]["steps"] if s["step"] == "1.1")
+    assert s["state"] != "blocked", "the step resumes with the answer, no manager action"
+    ruling = (journal.STATE / "manager" / "rulings-lane-ln.md").read_text()
+    assert "is the workflow canvas in scope?" in ruling and "test the canvas off screen" in ruling and "answerer claude-code sonnet" in ruling
+
+
+def test_a_product_question_is_escalated_with_its_recommended_answer_and_no_ruling(state):
+    """#8954: a question that changes what the owner sees or risks their data is not answered by the answerer: it goes to the manager with the
+    answerer's recommended answer, the step stays blocked, and no ruling is saved."""
+    _question(state)
+    assert answer_session.sweep(state / "root", ask=lambda root, prompt, model: "ACTION: send-back\nKIND: product\nTEXT: Recommended: drop the canvas for this release") == []
+    mid = next(r for r in _rows("alert") if r["what"].startswith("for the manager:"))
+    assert "Recommended: drop the canvas for this release" in mid["what"]
+    assert _rows("answer")[0]["action"] == "to-manager" and _rows("answer")[0]["ok"] is False
+    assert "Recommended: drop the canvas" in (journal.STATE / "manager" / "questions-pending.md").read_text()
+    assert not list((journal.STATE / "manager").glob("rulings-*"))
+    s = next(s for s in queue.load()[0]["steps"] if s["step"] == "1.1")
+    assert s["state"] == "blocked"
+
+
+def test_the_answerer_is_given_the_steps_diff(state, tmp_path):
+    """#8954: the answerer's prompt carries the step's diff against the land branch, not only the brief and the spec."""
+    repo = tmp_path / "land"
+    subprocess.run(["git", "init", "-q", "-b", "lane", str(repo)], check=True)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(repo), "-c", "user.name=a", "-c", "user.email=a@b", *a], check=True, capture_output=True)
+    (repo / "canvas.txt").write_text("old\n")
+    g("add", "."), g("commit", "-qm", "base")
+    g("update-ref", "refs/remotes/origin/integration", "HEAD")
+    (repo / "canvas.txt").write_text("the canvas is drawn at night\n")
+    g("commit", "-qam", "lane")
+    head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0].update(state="blocked", land_tree=str(repo), head=head)
+        queue.save(lanes)
+    _question(state)
+    prompts = []
+
+    def ask(root, prompt, model):
+        prompts.append(prompt)
+        return "ACTION: send-back\nKIND: engineering\nTEXT: ok"
+    answer_session.sweep(state / "root", ask=ask)
+    assert "the canvas is drawn at night" in prompts[0] and "DIFF" in prompts[0]

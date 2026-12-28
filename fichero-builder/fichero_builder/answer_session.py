@@ -1,7 +1,8 @@
 """local.queue.auto-answer-questions: an alert a rule answers is answered by the builder, not a person. Two kinds:
-- a worker's question (`WAITING: ...`): one answer session (the [models].reviewer model) reads the question, the step's brief, the spec the
-  brief cites, the linked issues and the rulings files, and answers send-back with a text, retry or park. When nothing covers the question it
-  goes to manager/questions-pending.md (the owner's batch) and the step parks, so the lane moves on.
+- a worker's question (`WAITING: ...`): one answer session (the [models].reviewer_fast model, Sonnet, #8954) reads the question, the step's
+  brief, the spec the brief cites, the step's diff, the linked issues and the rulings files. It answers KIND: engineering (a test approach,
+  a reading the spec settles) at once: send-back, recorded as a lane ruling naming the answerer. KIND: product (what the owner sees or
+  risks their data), or no answer, goes to manager/questions-pending.md with the answerer's recommended answer, and the step stays blocked.
 - a guard-data alert whose changed files only lower a ratchet number, or are byte-identical to origin/integration's copy: approved.
 Each answer is one `answer` row (alert id, action, text)."""
 from __future__ import annotations
@@ -10,9 +11,10 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import journal, models, queue
+from fichero_builder import journal, models, queue, waiting
 
 CAP = 12000  # characters of one file in the session's prompt
+DIFF_CAP = 20000  # characters of the step's diff in the session's prompt
 SPEC = re.compile(r"docs/contributor_manual/specs/[\w./-]+\.md")
 
 
@@ -65,18 +67,37 @@ def rulings(root) -> list[Path]:
     return out + sorted((journal.STATE / "manager").glob("rulings*"))
 
 
-def prompt_of(root, a: dict, s: dict) -> str:
+def _diff(lane: dict, s: dict) -> str:
+    """The step's diff against the land branch (#8954), '' when the step has no head or the repo cannot say."""
+    repo, head = s.get("land_tree") or lane.get("worktree", ""), s.get("head", "")
+    if not repo or not head:
+        return ""
+    r = subprocess.run(["git", "-C", repo, "diff", f"{queue.BASE_REF}...{head}"], capture_output=True, text=True)
+    return r.stdout[:DIFF_CAP] if r.returncode == 0 else ""
+
+
+def prompt_of(root, a: dict, s: dict, diff: str = "") -> str:
     brief = _read(s.get("brief", ""))
     specs = [p for p in dict.fromkeys(SPEC.findall(brief))]
     parts = [f"A worker on step {a['step']} of lane {a['lane']} asked a question.\n\nQUESTION:\n{_read(a.get('evidence', '')) or a['what']}",
              f"STEP BRIEF:\n{brief}", f"ISSUES LINKED TO THE STEP: {', '.join(f'#{n}' for n in s.get('issues') or ()) or 'none'}"]
+    if diff:
+        parts.append(f"DIFF OF THE STEP (against {queue.BASE_REF}):\n{diff}")
     parts += [f"SPEC {p}:\n{_read(Path(root) / p)}" for p in specs]
     parts += [f"RULINGS {p.name}:\n{_read(p)}" for p in rulings(root)]
-    parts.append("Answer only from the spec, the rulings and the issues above; never guess. Reply in exactly this form:\n"
-                 "ACTION: send-back | retry | park | none\nTEXT: the answer the worker gets (for none: what is missing)\n"
+    parts.append("Answer only from the spec, the rulings, the diff and the issues above; never guess. Reply in exactly this form:\n"
+                 "ACTION: send-back | retry | park | none\nKIND: engineering | product\nTEXT: the answer the worker gets (for none: what is missing)\n"
                  "send-back gives the worker your TEXT; retry runs the step again unchanged; park sets the step aside; "
-                 "none means nothing above covers the question, and a person decides.")
+                 "none means nothing above covers the question.\n"
+                 "KIND engineering: a test approach or a reading the spec settles; you answer it. KIND product: the answer changes what the owner "
+                 "sees or risks their data; TEXT is then your recommended answer for the owner's manager to decide.")
     return "\n\n".join(parts)
+
+
+def kind_of_reply(reply: str) -> str:
+    """#8954: `engineering` only when the answerer says so; a reply with no KIND line is a product question (a person decides)."""
+    m = re.search(r"(?m)^KIND:\s*(engineering|product)\s*$", reply)
+    return m.group(1) if m else "product"
 
 
 def parse(reply: str) -> tuple[str, str]:
@@ -164,12 +185,16 @@ def sweep(root, ask=None) -> list[str]:
                 journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                 continue
             try:
-                m = models.for_role(models.load(root), "manager")
-                reply = ask_role(ask, root, prompt_of(root, a, s), m)
+                m = models.for_role(models.load(root), "reviewer_fast")  # #8954: the answerer is Sonnet; was the manager role (haiku, #8219)
+                reply = ask_role(ask, root, prompt_of(root, a, s, _diff(lane, s)), m)
             except (RuntimeError, subprocess.SubprocessError, models.Question) as e:
                 journal.append("answer", id=a["id"], action="none", text=f"the answer session failed: {e}"[:300], ok=False)
                 continue
             action, text = parse(reply)
+            kind = kind_of_reply(reply)
+            rec = text if action != "none" and kind == "product" else ""  # #8954: a product question's answer is a recommendation for the manager
+            if kind == "product":
+                action = "none"
             if action == "none":
                 with journal.Lock("queue"):  # a person may have answered, or the step moved, during the session
                     now = queue.load()
@@ -181,7 +206,8 @@ def sweep(root, ask=None) -> list[str]:
                         journal.append("answer", id=a["id"], action="none", text="the step is no longer blocked", ok=False)
                         continue
                     _pending(a, text)  # owner 2026-12-23 (#8491): the manager decides; the step stays blocked and keeps its session
-                    mid = queue.alert(a["lane"], a["step"], f"for the manager: no ruling covers the question; {a['what'].removeprefix('WAITING:').strip()[:300]}",
+                    recommended = f" Recommended answer: {rec[:300]}" if rec else ""
+                    mid = queue.alert(a["lane"], a["step"], f"for the manager: no ruling covers the question; {a['what'].removeprefix('WAITING:').strip()[:300]}{recommended}",
                                       a.get("evidence", ""), ["send-back", "retry", "park"])
                     journal.append("alert-answer", id=a["id"], action="to-manager", ok=True, detail=f"passed to the manager as {mid}")
                 journal.append("answer", id=a["id"], action="to-manager", text=text[:500], ok=False, provider=m.provider, model=m.model)
@@ -189,6 +215,8 @@ def sweep(root, ask=None) -> list[str]:
             elif not _open(a):
                 continue
             code, _ = queue.answer(a["id"], action, text=text)
-            journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model)
+            if code == 0 and action == "send-back" and kind == "engineering":  # #8954: an engineering answer is a lane ruling naming its answerer
+                waiting.save_ruling(a["id"], f"{text} (answerer {m.provider} {m.model})")
+            journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model, kind=kind)
             out.append(a["id"])
     return out
