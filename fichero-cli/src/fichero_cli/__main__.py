@@ -23,7 +23,7 @@ import typer
 
 from fichero_cli import run_failure, FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
-from fichero_cli.commands.evaluation import evaluation_app
+from fichero_cli.commands import annotations_app, evaluation_app
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
@@ -68,9 +68,7 @@ app.add_typer(providers_app, name="providers")
 app.add_typer(devices_app, name="devices")
 app.add_typer(compare_app, name="compare")
 app.add_typer(auth_app, name="auth")
-annotations_app = typer.Typer(help="List, create, update, delete and export marks (highlights, notes).", no_args_is_help=True)
-app.add_typer(annotations_app, name="annotations")
-app.add_typer(evaluation_app, name="evaluation")
+_ = [app.add_typer(sub, name=name) for sub, name in ((evaluation_app, "evaluation"), (annotations_app, "annotations"))]
 # `fichero export <format> -o PATH` (#4471). The GENERATED surface also
 # mounts commands onto this same group (as `<format>-route`, raw endpoint
 # form) via existing_apps below — one group, two spellings, one server-side
@@ -618,11 +616,10 @@ register_generated_openapi_commands(
     app,
     _invoke,
     existing_apps={
-        "evaluation": evaluation_app, "claims": claim_app,
+        "evaluation": evaluation_app, "annotations": annotations_app, "claims": claim_app,
         "documents": docs_app, "entities": entity_app,
         "hermeneutics": interpretation_app,
         "auth": auth_app,
-        "annotations": annotations_app,
         "artifacts": artifacts_app,
         "kg": kg_app,
         "library": library_app,
@@ -634,41 +631,6 @@ register_generated_openapi_commands(
         "export": export_app,
     },
 )
-
-@annotations_app.command("update", help="Change a mark's text, colour, tags or rating (PATCH /api/annotations/{id}).")
-def annotations_update(
-    ctx: typer.Context,
-    annotation_id: str = typer.Argument(..., help="The mark's id."),
-    text: str | None = typer.Option(None, "--text", help="New body."),
-    color: str | None = typer.Option(None, "--color", help="New hex colour, e.g. #FFD60A."),
-    tags: list[str] | None = typer.Option(None, "--tags", help="Replace the tags (repeat the flag)."),
-    rating: int | None = typer.Option(None, "--rating", min=1, max=5, help="New rating, 1 to 5."),
-) -> None:
-    body = {k: v for k, v in {"text": text, "color": color, "tags": tags, "rating": rating}.items() if v is not None}
-    if not body:
-        raise typer.BadParameter("name at least one of --text, --color, --tags, --rating")
-    _invoke(ctx, lambda c: c.request("PATCH", f"/api/annotations/{annotation_id}", json=body))
-
-
-@annotations_app.command("export", help="Export a document's marks as a W3C Web Annotation page (JSON-LD).")
-def annotations_export(
-    ctx: typer.Context,
-    doc_id: str = typer.Argument(..., help="The document or page id."),
-    output: str | None = typer.Option(None, "--output", "-o", help="Write to this file; default: print."),
-) -> None:
-    try:
-        with _client(ctx) as client:
-            page = client.request("GET", f"/api/documents/{doc_id}/annotations.jsonld")
-    except FicheroError as exc:
-        _report_fichero_error(ctx, exc)
-    text = json.dumps(page, indent=2, ensure_ascii=False)
-    if output:
-        target = Path(output).expanduser()
-        target.write_text(text + "\n", encoding="utf-8")
-        typer.echo(f"wrote {target}")
-    else:
-        typer.echo(text)
-
 
 wrap_recipe_commands(app, lambda c: _client(c), lambda c, e: _report_fichero_error(c, e))  # late-bound: tests patch _client
 
