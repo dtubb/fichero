@@ -143,6 +143,9 @@ struct DocumentAnnotation: Codable, Identifiable, Hashable {
     var createdBy: String?
     var createdAt: String?
     var updatedAt: String?
+    /// The engine re-found this highlight's words after a text change and could not place them
+    /// (`metadata.reanchor`, #5077): its offsets are stale. Shown, never dropped (#8405).
+    var needsReanchor: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -256,8 +259,10 @@ struct DocumentAnnotation: Codable, Identifiable, Hashable {
         linkedNoteIds: [String] = [],
         createdBy: String? = nil,
         createdAt: String? = nil,
-        updatedAt: String? = nil
+        updatedAt: String? = nil,
+        needsReanchor: Bool = false
     ) {
+        self.needsReanchor = needsReanchor
         self.id = id
         self.documentId = documentId
         self.pageId = pageId
