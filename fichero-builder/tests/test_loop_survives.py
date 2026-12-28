@@ -560,3 +560,31 @@ def test_a_workers_change_in_harness_toml_is_used_by_the_next_tick_without_a_res
     fake.procs.root = str(state)
     queue.run(fake.procs, workers_n=2, push=False, out=lambda s: None)
     assert seen == [2, 5], "the second tick runs with the count the file now holds"
+
+
+def _lanes_run(state, monkeypatch, start, then):
+    """Runs two ticks; the owner edits [loop].lanes during the first. Returns (lanes the pool held, slots) per tick."""
+    (state / "harness.toml").write_text(f"[loop]\nlanes = {start}\n")
+    seen = []
+
+    def tick(procs, handles, *, workers_n, push, out=print, chains=None):
+        seen.append((chains["pool"]._max_workers, workers_n))
+        if len(seen) == 1:
+            (state / "harness.toml").write_text(f"[loop]\nlanes = {then}\n")
+            return True
+        return False
+    monkeypatch.setattr(queue, "tick", tick)
+    fake = Fake()
+    fake.procs.root = str(state)
+    queue.run(fake.procs, workers_n=start, push=False, lanes_n=start, out=lambda s: None)
+    return seen
+
+
+def test_raising_loop_lanes_grows_the_pool_at_the_next_tick(state, monkeypatch):
+    """#8702 owner ruling: [loop].lanes resizes the pool mid-run; growing starts new slots at the next tick."""
+    assert _lanes_run(state, monkeypatch, 2, 4) == [(2, 2), (4, 4)]
+
+
+def test_lowering_loop_lanes_starts_nothing_above_the_cap_and_leaves_running_steps(state, monkeypatch):
+    """Shrinking lets the running chains finish: the cap drops, the chain gate (`free = cap - running`) starts no new one above it."""
+    assert _lanes_run(state, monkeypatch, 4, 2) == [(4, 4), (2, 2)]

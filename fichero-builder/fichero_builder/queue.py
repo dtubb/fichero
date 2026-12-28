@@ -5114,7 +5114,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
-            workers_n = worker_count.live(root, lanes_n, workers_n)  # #8702: [queue].workers is read each tick
+            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
