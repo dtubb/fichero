@@ -70,3 +70,16 @@ def test_lines_follow_the_reading_order_of_their_regions():
     ]
     merged = region_lines.replace_lines_in_regions([], lines, ["left", "right"], ordered)
     assert [line["id"] for line in merged] == ["r1", "r2", "l1"]
+
+
+def test_the_page_finder_is_given_only_the_chosen_regions(monkeypatch):
+    from fichero_server.db import db_manager
+    from fichero_server.workflows.tools import page_source
+
+    regions = [_region("a", 0.0, 0.0, 0.5, 0.5), _region("b", 0.5, 0.0, 0.5, 0.5)]
+    monkeypatch.setattr(page_source, "page_direction", lambda library_path, doc_id: {})
+    monkeypatch.setattr(db_manager, "get_database", lambda library_path: None)
+    monkeypatch.setattr(region_lines, "person_regions", lambda db, doc_id: regions)
+
+    kw = page_source.page_finder_kw("/lib", "doc", region_ids=["b"])
+    assert [r["id"] for r in kw["regions"]] == ["b"]
