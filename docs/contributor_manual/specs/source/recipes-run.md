@@ -891,12 +891,19 @@ The behaviours this adds:
 
 Left by the review and the 2026-11-19 runner measure, filed by the audit of 2026-11-21:
 
-- `recipes-run.memory.kraken-in-its-own-child` — **[GAP]** (#6861; after #6860's figures) Kraken reads in a
+- `recipes-run.memory.kraken-in-its-own-child` — **[PARTIAL]** (#6861; after #6860's figures) Kraken reads in a
   seed-forked child of the engine, as the search model does (`db/embed_process.py`), so its memory leaves when a run
   ends and a page that runs away (the line vectoriser is unbounded on a noisy page, kraken issue #765) is killed with its
   child, failing that page in words, never the engine. A smaller search model (fp16 or int8, up to 1 GB less) is the
   same issue's second half; it costs a re-embed of every library, so it waits for the owner's choice on #6861.
   Source: `docs/contributor_manual/reviews/2026-11-19-runner-measured.md`, issues 4 and 5.
+  *Built:* the first half. With the engine's seed (`db/embed_process.start_seed`) and without `FICHERO_KRAKEN_IN_PROCESS=1`,
+  `kraken_runtime`'s three raw reads run in a seed-forked child (`llm/kraken_child.py`), one page at a time per child; the
+  engine imports no Kraken model. `release_resident_models` (idle, the embedder's load, another model's load) ends the
+  children; a page past `kraken_child.PAGE_TIMEOUT_SECONDS` (10 min) kills its child and fails in words, and the next page
+  starts a new child. Without a seed (tests, a dev server without `main`) pages read in the engine as before. The child does
+  not yet report its own peak memory to the guard. *Not built:* the smaller search model.
+  Test: `fichero-server/tests/unit/llm/test_kraken_in_its_own_child.py`.
 - `recipes-run.timing.search-step-measured-on-a-quiet-mac` — **[GAP]** (#6863) the Search step's time a page is
   measured on a Mac with nothing else running, so the figure belongs to the code and not the machine. Measured under
   load (section 14): 25 s for 5 pages on one run, then 132 s and 394 s for 5 and 3 pages, with the embedder's runtime
@@ -1403,11 +1410,13 @@ with a reader installed, Kraken segment on a real-size page on the 8 GB Mac, and
 
 #### Step 6.2 — Kraken in its own child; the smaller search model (#6861)
 - Behaviours: `recipes-run.memory.kraken-in-its-own-child`
-- Tests: test_kraken_in_its_own_child.py (not yet written)
+- Tests: fichero-server/tests/unit/llm/test_kraken_in_its_own_child.py
 - Depends on: 6.1
 - Size: M
+- Files: fichero-server/src/fichero_server/llm/kraken_child.py, fichero-server/src/fichero_server/llm/kraken_runtime.py
+- Done when: a run's end leaves no child holding Kraken's model and a page past its deadline fails in words (item 1, built); the smaller search model (item 2) is not built.
 
-- test (to write): `test_kraken_in_its_own_child.py` in fichero-server/tests/unit/llm/ (a fake Kraken child: a run's
+- test: `test_kraken_in_its_own_child.py` in fichero-server/tests/unit/llm/ (a fake Kraken child: a run's
   end leaves no child holding the model; a page past its deadline kills the child, fails that page in words, and the
   next page reads in a new child; the parent imports no Kraken model)
 
