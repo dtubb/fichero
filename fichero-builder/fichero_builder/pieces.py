@@ -27,6 +27,19 @@ def bounced(lane: dict, sha: str) -> dict | None:
                  and _git(lane["worktree"], "merge-base", "--is-ancestor", x.get("piece_head") or x["head"], sha).returncode == 0), None)
 
 
+def past_cut(lane: dict, sha: str, now: float) -> dict | None:
+    """#6589: `sha` descends from the cursor's cut piece still waiting (`done` with a `rest`): done measured it from that piece, so it is the
+    next piece, a new `batch-N` step behind it (re-taking the piece would hand in the piece and `sha` together, over the bound). None otherwise."""
+    cur = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else {}
+    if not (cur.get("rest") and cur["state"] == "done" and cur.get("head")) or sha == (cur.get("piece_head") or cur["head"]) or _git(
+            lane["worktree"], "merge-base", "--is-ancestor", cur.get("piece_head") or cur["head"], sha).returncode:
+        return None
+    step = queued(f"batch-{batch_n(lane['steps'])}", cur["brief"], [], now, "done")
+    step["land_tree"] = f"land-{lane['id']}-{step['step'].removeprefix('batch-')}"  # its own tree (tree_n reads the name); done sets the path
+    lane["steps"].append(step)
+    return step
+
+
 def held(lane: dict, sha: str) -> bool:
     """True when `sha` is already inside a step at or after the cursor (an ancestor of its head or piece_head): handing it in again would queue a duplicate."""
     return any(_git(lane["worktree"], "merge-base", "--is-ancestor", sha, h).returncode == 0

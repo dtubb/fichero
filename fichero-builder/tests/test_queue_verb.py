@@ -15,8 +15,8 @@ from fichero_builder import console, journal, queue
 class Fake:
     """Each step's row appears once its brief is out; chain results are scripted per step, in order."""
 
-    def __init__(self, chains=None, landed_rc=0, rebase="", moved=True):
-        self.chains, self.landed_rc, self.rebase_why, self.moved = chains or {}, landed_rc, rebase, moved
+    def __init__(self, chains=None, landed_rc=0, rebase="", moved=True, moves_integration=False):
+        self.chains, self.landed_rc, self.rebase_why, self.moved, self.moves_integration = chains or {}, landed_rc, rebase, moved, moves_integration
         self.starts, self.sent, self.landed_calls, self.stops, self.seqs = [], [], [], [], set()
         self.alive_now, self.end = True, "gone"
         self.procs = queue.Procs(start=self.start, alive=lambda h: self.alive_now, send=self.send, rebase=lambda lane: self.rebase_why,
@@ -43,7 +43,7 @@ class Fake:
 
     def landed(self, lane, head, push):
         self.landed_calls.append((head, push))
-        if self.landed_rc == 0:  # a real landing moves origin/integration to the snapshot it landed: the loop sees the land (no re-take)
+        if self.landed_rc == 0 and self.moves_integration:  # as a real landing, origin/integration moves to the snapshot landed (the split tests: no re-take)
             s = lane["steps"][lane["cursor"]] if lane.get("steps") and lane["cursor"] < len(lane["steps"]) else {}
             tree = s.get("land_tree", "")
             sha = subprocess.run(["git", "-C", tree, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip() if tree else ""
