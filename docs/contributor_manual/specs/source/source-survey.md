@@ -207,5 +207,37 @@ cannot edit polygons; how well Kraken handles vertical text; which ALTO release 
 direction and reading order; hOCR's polygon and flow properties. The IIIF Georeference
 extension and Allmaps do exist and are the right prior art for maps.
 
-## Triaged from the backlog (2026-10-04)
-- `survey.box-libraries-commentary` — **[GAP]** (#4498) the #4496 commentary heuristic is re-run on the 4 Box-backed libraries that timed out, with a network-appropriate timeout, so "archive is clean" covers them.
+## Behaviours
+
+The survey has one behaviour of its own, triaged from the backlog (2026-10-04). It is a check on stored data,
+not a feature of the model.
+
+- `survey.box-libraries-commentary` — **[GAP]** (#4498) the #4496 commentary heuristic is re-run on the 4 Box-backed
+  libraries that timed out, with a network-appropriate timeout, so "archive is clean" covers them. *Built:* the
+  heuristic itself, `commentary_reason` in `fichero-server/src/fichero_server/workflows/tools/transcription_output.py`,
+  asserted by `test_commentary_reason_names_each_shape` in
+  `fichero-server/tests/unit/workflows/test_transcription_output.py`. *Not built:* a committed survey that walks the
+  libraries (the 29 local libraries were checked once by hand, and no script was kept), a per-library timeout, or a
+  per-library verdict. Acceptance: each library reports `clean` (count 0), `found` (count above 0) or `not_run`
+  (it could not finish); a library that times out reports `not_run` and never `clean`, the same distinction as
+  `produced_nothing` against `not_run` (#4284); the run exits non-zero if any library is `not_run`. *Test:* to write,
+  test_survey_commentary (fichero-server/tests/unit/scripts/). Build: Step 1.1 of #9038, a survey_commentary script in fichero-server/scripts calling `commentary_reason`; done when the test passes for a timing-out, a found and a clean library, and the counts from this Mac's libraries are in #4498.
+
+## Test matrix
+
+| Layer | Needed | What | Where |
+|---|---|---|---|
+| Pure rule (Python) | y | the per-library verdict and the timeout rule | `fichero-server/tests/unit/scripts/` |
+| API (Python) | n | a script, no route | - |
+| App (Swift) | n | no screen | - |
+| CLI and MCP | n | a maintainer script, not a user operation | - |
+
+## Decisions
+
+- The survey is a script run by a maintainer, not an engine feature: no route, no screen (engineering call, 2026-12-27).
+- Timeout is a per-library setting with a longer default for network-backed storage; a library that still times out is
+  reported `not_run`, never skipped (engineering call).
+
+## Open questions for the owner
+
+None. The sections above are evidence and need no ruling.
