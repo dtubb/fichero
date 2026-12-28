@@ -11,7 +11,8 @@
     "provenance_kind": "human",
     "created_by": "owner",
     "certainty": null,
-    "entry_count": 16
+    "entry_count": 16,
+    "is_default": false
    },
    "last_segment_id": "seg-0018",
    "last_page_id": "doc-0001",
