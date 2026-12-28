@@ -1702,6 +1702,8 @@ It is the picture the manual uses.
 
 ### UX completeness
 
+The Reader opens in a pane when a document is selected in the sidebar, and its lens is chosen in the pane head. A comparison column is empty where its reader has no reading of the line. While the display image is still loading, or its load failed, the pane shows the cached thumbnail and the capsule says "Showing thumbnail — original unavailable" with Retry (the error state). The acceptance is each behaviour's pinned test, named in its bullet.
+
 | Control (a11y id) | Label | Tooltip/help text | Localized key | Verified by |
 |---|---|---|---|---|
 | `reader.readOnlyReason` | the reason itself | none | [MISSING] | [MISSING] |
