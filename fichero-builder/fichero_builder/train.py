@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from fichero_builder import git_locks, journal, runner_wait, swift_reach, work
-from fichero_builder.train_files import failure_line as _failure_line  # noqa: F401  (read as train._failure_line)
+from fichero_builder.train_files import failure_line as _failure_line
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
