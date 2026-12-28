@@ -10,9 +10,9 @@ extension PageContentPane {
         return annotationStore?.annotations.filter { $0.pageId == id || $0.documentId == id } ?? []
     }
 
-    /// In-bounds UTF-16 highlight ranges for the current content.
-    func highlightRanges(for content: String) -> [Range<Int>] {
-        AnnotationHighlight.ranges(
+    /// The highlights to draw for the current content, and how many flagged ones no longer fit it.
+    func highlightSpans(for content: String) -> (spans: [AnnotationHighlight.Span], unplaced: Int) {
+        AnnotationHighlight.spans(
             for: pageAnnotations,
             inUTF16Count: (content as NSString).length
         )
@@ -40,7 +40,8 @@ extension PageContentPane {
                 text: quoted,
                 charStart: range.lowerBound,
                 charEnd: range.upperBound,
-                kind: .highlight
+                kind: .highlight,
+                color: AnnotationHighlight.defaultColorHex
             )
         }
     }
