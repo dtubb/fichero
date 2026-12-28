@@ -234,6 +234,12 @@ def _union_line(g: str, p: str) -> str:
             f"{g} merge-file -p --union $d/ours $d/base $d/theirs > {q}; rc=$?; rm -rf $d; [ $rc -eq 0 ] && {g} add -- {q}")
 
 
+def _append_only(root) -> set:
+    """#8955: [check].append_only from <root>/harness.toml, the lists a rebase merges by keeping both sides' lines; none = empty."""
+    f = Path(root) / "harness.toml"
+    return set(tomllib.loads(f.read_text()).get("check", {}).get("append_only", ())) if f.is_file() else set()
+
+
 def do_rebase(a, branch: str, raises: bool = False) -> str:
     """As the worker: fetch origin and rebase the worktree onto origin/<branch>, so a lane that lands after another is judged
     on the range that will land. '' = done; otherwise why (the rebase aborted, never resolved here).
@@ -287,7 +293,7 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         if r.returncode == 0:
             break
         conflicted = set(as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.split())
-        gen_hit, app_hit = conflicted & gen, conflicted & set(cfg.append_only)  # #8955: what this round resolves itself
+        gen_hit, app_hit = conflicted & gen, conflicted & _append_only(a.pinned)  # #8955: what this round resolves itself
         if not (gen_hit or app_hit) or (gen_hit and not bake):  # a hand-written path is left: the worker's, with the rebase aborted below
             break
         cmds = []
