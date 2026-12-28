@@ -8,7 +8,7 @@
 # On a cluster (as the person, no root):
 #   apptainer pull fichero-worker.sif docker://ghcr.io/<owner>/fichero-worker:<tag>
 # Pinned: bump the digest and uv deliberately (docker buildx imagetools inspect python:3.12-slim).
-FROM python:3.12-slim@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+FROM python:3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
 
 # libgl/glib: pillow + kraken pull these at runtime on slim.
 RUN apt-get update \
