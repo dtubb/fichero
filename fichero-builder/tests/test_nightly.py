@@ -599,3 +599,48 @@ def test_the_perf_interpreter_is_the_check_remote_gate_of_the_host_never_the_nig
     (tmp_path / "harness.toml").write_text('[check]\nremote = ["imac:~/gate1"]\nremote_python = "/opt/py/bin/python"\n')
     nightly.real_runners(tmp_path, cfg, "integration", tmp_path / "s").perf("c" * 40)
     assert "/opt/py/bin/python scripts/perf_engine_run.py" in seen[0]
+
+
+def _hosted_fakes(monkeypatch, got):
+    from fichero_builder import actions, ci
+    made, calls = [], []
+
+    class H:
+        def __init__(self, cfg, root):
+            made.append((cfg, root))
+
+        def jobs(self, run):
+            calls.append(("jobs", self, run))
+            return [{"id": 5, "conclusion": "failure"}, {"id": 6, "conclusion": "success"}]
+
+        def failed_log(self, run, job):
+            calls.append(("log", self, job))
+            return f"log {job}"
+
+    def fetch(root, sha, branch, land, mode, only, timeout_s, h=None, **k):
+        calls.append(("fetch", h, branch, mode))
+        return got
+    monkeypatch.setattr(ci, "Hosted", H)
+    monkeypatch.setattr(actions, "fetch_swift", fetch)
+    monkeypatch.setattr(nightly.subprocess, "run", lambda *a, **k: type("P", (), {"returncode": 0, "stdout": "git@x:o/r.git\n", "stderr": ""})())
+    return made, calls
+
+
+def test_the_nightly_hosted_swift_uses_one_client_from_the_loaded_ci_table(monkeypatch, tmp_path):
+    (tmp_path / "harness.toml").write_text('[land]\nbranch = "integration"\n[ci]\nnightly = true\nrepo = "o/r"\nremote = "up"\n')
+    made, calls = _hosted_fakes(monkeypatch, {"state": "red", "run": 9})
+    r = nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s")
+    assert r.hosted_swift is not None
+    assert r.hosted_swift("c" * 40, "n") == ("red", "9", "log 5")
+    fetch = next(c for c in calls if c[0] == "fetch")
+    assert fetch[2:] == ("nightly", "tests") and fetch[1] is not None
+    h_cfg = next(cfg for cfg, _ in made if cfg.wait_min == 100)
+    assert (h_cfg.repo, h_cfg.remote, h_cfg.start_min) == ("o/r", "up", 100)
+    assert {id(c[1]) for c in calls} == {id(fetch[1])}, "the push, the jobs and the logs go through the same client"
+    assert [c[0] for c in calls] == ["fetch", "jobs", "log"]
+
+
+def test_the_nightly_hosted_swift_is_off_when_the_ci_nightly_is_off(monkeypatch, tmp_path):
+    (tmp_path / "harness.toml").write_text('[land]\nbranch = "integration"\n[ci]\nnightly = false\n')
+    _hosted_fakes(monkeypatch, {"state": "green", "run": 1})
+    assert nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s").hosted_swift is None
