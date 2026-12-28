@@ -542,3 +542,21 @@ def test_a_ladder_does_not_start_while_the_loop_drains(monkeypatch):
     assert work.DRAINING[0]() is True
     monkeypatch.setattr(queue, "DRAIN", [False])
     assert work.DRAINING[0]() is False
+
+
+def test_a_workers_change_in_harness_toml_is_used_by_the_next_tick_without_a_restart(state, monkeypatch):
+    """#8702: [queue].workers was read once at loop start, so raising it cost a graceful stop of up to 600 s. Each tick reads it again."""
+    (state / "harness.toml").write_text("[queue]\nworkers = 2\n")
+    seen = []
+
+    def tick(procs, handles, *, workers_n, push, out=print, chains=None):
+        seen.append(workers_n)
+        if len(seen) == 1:  # the owner raises the count while the first tick runs
+            (state / "harness.toml").write_text("[queue]\nworkers = 5\n")
+            return True
+        return False
+    monkeypatch.setattr(queue, "tick", tick)
+    fake = Fake()
+    fake.procs.root = str(state)
+    queue.run(fake.procs, workers_n=2, push=False, out=lambda s: None)
+    assert seen == [2, 5], "the second tick runs with the count the file now holds"

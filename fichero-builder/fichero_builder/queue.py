@@ -5116,6 +5116,8 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
+            if (n := _safe(worker_slots, root, lanes_n)) is not None:  # #8702: [queue].workers is read each tick; a refused file keeps the last count
+                workers_n = n
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
