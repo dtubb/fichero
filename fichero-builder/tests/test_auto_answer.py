@@ -334,3 +334,27 @@ def test_the_answerer_is_given_the_steps_diff(state, tmp_path):
         return "ACTION: send-back\nKIND: engineering\nTEXT: ok"
     answer_session.sweep(state / "root", ask=ask)
     assert "the canvas is drawn at night" in prompts[0] and "DIFF" in prompts[0]
+
+
+def test_the_answerer_is_given_the_linked_issues_text_and_says_so_when_one_cannot_be_read(state, monkeypatch):
+    """#8954: the prompt carries each linked issue's title and body, and names an issue gh could not read."""
+    from fichero_builder import brief_tool
+    with journal.Lock("queue"):
+        lanes = queue.load()
+        lanes[0]["steps"][0]["issues"] = [8954, 7]
+        queue.save(lanes)
+    _question(state)
+
+    def fetch(n, **kw):
+        if n == 7:
+            raise RuntimeError("gh could not read issues/7")
+        return {"number": n, "title": "Answer in minutes", "body": "Only product calls reach the owner.", "comments": []}
+    monkeypatch.setattr(brief_tool, "fetch_issue", fetch)
+    prompts = []
+
+    def ask(root, prompt, model):
+        prompts.append(prompt)
+        return "ACTION: send-back\nKIND: engineering\nTEXT: ok"
+    answer_session.sweep(state / "root", ask=ask)
+    assert "#8954 Answer in minutes" in prompts[0] and "Only product calls reach the owner." in prompts[0]
+    assert "#7: not read (gh could not read issues/7)" in prompts[0]
