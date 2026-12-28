@@ -177,6 +177,7 @@ and a new file for the rollback. Serves: reliable.
   refuse as today. Behind `[loop].follow_before_refuse` (unset = today). Test: owed, in the builder's follow tests (a
   pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
   step, the slot count unchanged; a key no code knows still refuses). *Tests:* `fichero-builder/tests/test_follow_landed.py`, `fichero-builder/tests/test_loop_survives.py`.
+- `local.loop.workers-reread-each-tick` [OK] (#8702; built 2026-12-27) — `[queue].workers` is read again on every tick (`run` takes `worker_slots` from harness.toml after `reload_rules`), so raising it starts the new slots at the next tick with no graceful stop; a file that does not parse keeps the last count. *Test:* `fichero-builder/tests/test_loop_survives.py::test_a_workers_change_in_harness_toml_is_used_by_the_next_tick_without_a_restart`.
 - `local.safe.drain-has-a-short-clock` [OK] (#7762) — a drain (new code on disk, `DRAIN`) ends by a re-exec at the
   first of: no chain is running, or `[loop].drain_grace_s` seconds have passed (unset = 900, today's `DRAIN_MAX_S`
   behaviour; the manager sets 120). A check cut by that re-exec goes again from `queue.json` with its remembered rung
