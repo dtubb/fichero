@@ -20,7 +20,7 @@ def child_mode(monkeypatch):
     monkeypatch.setattr(kr, "require_installed", lambda: None)
     monkeypatch.setattr(kr, "assert_memory_available_for_kraken", lambda *a, **k: None)
     monkeypatch.setattr(kr, "set_page_priority", lambda person: ("balanced", "utility", 1))
-    monkeypatch.setattr(kr, "_cap_torch_threads", lambda threads: None)
+    monkeypatch.setattr(kraken_child, "cap_torch_threads", lambda threads: None)
     kr._RESIDENT.clear()
     yield
     kr.release_resident_models("test over")

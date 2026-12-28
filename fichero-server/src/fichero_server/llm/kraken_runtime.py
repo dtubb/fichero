@@ -84,6 +84,7 @@ from typing import Any, Callable, TypeVar
 from fichero_server.core.atomic_json import card_lock, write_json_atomic
 from fichero_server.db.paths import model_store_root
 from fichero_server.execution.throttle import MemoryShortError
+from fichero_server.llm import kraken_child
 from fichero_server.media.ocr_geometry import (
     OCRGeometryBox,
     OCRGeometryLevel,
@@ -1135,8 +1136,8 @@ def _kraken_call_once(op: Callable[[], _T]) -> _T:
             # The other thread pools (OpenMP, the BLAS libraries) read these when torch first loads, so they are
             # bound before the import: `set_num_threads` below only bounds torch's own pool (#5846).
             bound_native_thread_pools(threads)
-            if not _reads_in_child():  # a child caps its own torch (`kraken_child.serve`): the engine imports none
-                _cap_torch_threads(threads)
+            if not kraken_child.in_use():  # a child caps its own torch (`kraken_child.serve`): the engine imports none
+                kraken_child.cap_torch_threads(threads)
             began = time.perf_counter()
             result = op()
             _log_page(time.perf_counter() - began)
@@ -1153,29 +1154,6 @@ def _kraken_call_once(op: Callable[[], _T]) -> _T:
     if not ok:
         raise value  # type: ignore[misc]
     return value  # type: ignore[return-value]
-
-
-def _cap_torch_threads(threads: int) -> None:
-    global _THREADS_NOW, _THREADS_SET_ON
-    quiet_coreml_warning()  # before the first load: the warning is said while torch/kraken import (#5846)
-    try:
-        import torch
-
-        # Process-wide in torch: balanced never pegs the machine, fast may. Once per plan, not per page (#6229).
-        with _THREADS_LOCK:
-            if (_THREADS_SET_ON, _THREADS_NOW) != (torch, threads):
-                torch.set_num_threads(threads)
-                _THREADS_SET_ON, _THREADS_NOW = torch, threads
-        try:
-            torch.set_num_interop_threads(1)  # one page at a time: no inter-op parallelism to pay for
-        except RuntimeError:
-            pass  # torch allows it once, before any parallel work: a later call is already bound
-        quiet_coreml_warning()
-    except (ImportError, RuntimeError):
-        # Narrow on purpose: a throttle that crashes the work is
-        # worse than an unthrottled page, but nothing else may be
-        # hidden here.
-        logger.warning("could not cap torch threads for kraken", exc_info=True)
 
 
 def _note_threads_chosen(threads: int, pipelines: int) -> None:
@@ -1248,8 +1226,6 @@ LINE_CAP_NEAR = 180
 
 
 def _say_line_cap(count: int) -> None:
-    if _IN_CHILD:  # the engine says it, from the page's result (`_in_child`)
-        return
     from fichero_server.execution import jobs
 
     jobs.note_call_log(line_cap_words(count))  # a no-op outside a job's slot
@@ -1291,42 +1267,6 @@ def text_direction(direction: str | None) -> dict[str, str]:
 
 
 from fichero_server.media.upright import FRAME_UPRIGHT, mark, open_in_frame, upright, upright_size  # noqa: E402,F401  (one frame; media/upright.py)
-
-
-#: True in a Kraken child (`kraken_child.serve`): its notes for the person are the engine's to say.
-_IN_CHILD = False
-
-#: The raw reads a page can ask of a child, by name.
-PAGE_OPS = {"segment": "_segment_raw", "recognize": "_recognize_raw", "read_given": "_read_given_raw"}
-
-#: Stands in `_RESIDENT` for a model a child holds, so the memory guard, the embedder's release and the idle release see it.
-_IN_A_CHILD = object()
-
-
-def _reads_in_child() -> bool:
-    from fichero_server.llm import kraken_child
-
-    return kraken_child.in_use()
-
-
-def _page_op(name: str, *args: Any) -> Any:
-    """One raw read, here or in a Kraken child (`kraken_child`): the engine's thread waits for the child, and what the child
-    loaded is recorded in `_RESIDENT` so the guards and releases see it."""
-    if not _reads_in_child():
-        return globals()[PAGE_OPS[name]](*args)
-    from fichero_server.llm import kraken_child
-
-    priority, qos = str(_PAGE.get("priority", "balanced")), str(_PAGE.get("qos", ""))
-    result, notes = kraken_child.call(
-        name, args, threads=int(_PAGE.get("threads") or 1), priority=priority,
-        lifted=priority == "background" and qos == "utility", keep=_INFERENCE_LOCK.last_allowed or 1)
-    _PAGE.update(**notes)
-    for kind, key in _WANTED.get().items():
-        if key is not None:
-            _RESIDENT[kind] = (key, _IN_A_CHILD)
-    if name == "segment" and len(result["lines"]) >= LINE_CAP_NEAR:  # type: ignore[index]
-        _say_line_cap(len(result["lines"]))  # type: ignore[index]
-    return result
 
 
 def _segment_raw(image_path: str | Path, direction: str | None = None) -> dict[str, object]:
@@ -1466,8 +1406,6 @@ def release_resident_models(reason: str = "unspecified") -> None:
 
         model_unloaded("kraken")
     _RESIDENT.clear()
-    from fichero_server.llm import kraken_child
-
     kraken_child.close_all()  # the models a child holds leave with it
     gc.collect()
     torch = sys.modules.get("torch")
@@ -1729,7 +1667,7 @@ def segment_lines(
     token = _WANTED.set({"segment": "blla"})
     size_token = _PAGE_MEGAPIXELS.set(_page_megapixels(image_path))
     try:
-        return caller(lambda: _page_op("segment", image_path, direction))
+        return caller(lambda: kraken_child.page_op("segment", image_path, direction))
     except (KrakenRuntimeMissingError, KrakenMemoryUnavailableError, ModelWorkInGet):  # a GET's refusal keeps its own words
         # Both are already the plain-language, non-programmer-actionable
         # message #4987/#4959 want on screen — wrapping either as "Kraken
@@ -1767,7 +1705,7 @@ def recognize_lines(
     caller = run_call or _kraken_call
     token = _WANTED.set({"segment": "blla", "read": model_path})
     try:
-        return caller(lambda: _page_op("recognize", image_path, model_path, direction))
+        return caller(lambda: kraken_child.page_op("recognize", image_path, model_path, direction))
     except (KrakenRuntimeMissingError, KrakenMemoryUnavailableError, ModelWorkInGet):  # a GET's refusal keeps its own words
         raise
     except Exception as exc:
@@ -1827,7 +1765,7 @@ def read_given_lines(
     caller = run_call or _kraken_call
     token = _WANTED.set({"read": model_path})
     try:
-        return caller(lambda: _page_op("read_given", image_path, model_path, lines, frame))
+        return caller(lambda: kraken_child.page_op("read_given", image_path, model_path, lines, frame))
     except (KrakenRuntimeMissingError, KrakenMemoryUnavailableError, ModelWorkInGet):  # a GET's refusal keeps its own words
         raise
     except Exception as exc:
