@@ -32,6 +32,12 @@ from fichero_server.security import authz
 INGEST_PATH_OUTSIDE_ALLOWED = "library_outside_allowed_locations"
 
 logger = logging.getLogger(__name__)
+
+
+def queue_derivatives(*args, **kwargs):
+    from fichero_server.importers.derivatives import queue_derivatives as queue  # lazy: off the app import (#8119); tests patch this name
+    return queue(*args, **kwargs)
+
 router = APIRouter()
 
 # In-memory task tracking. Terminal tasks are short-lived so a long-running
@@ -478,8 +484,6 @@ def _import_manifest_folder(
         except Exception:
             logger.exception("Could not write entity-merge proposals")
 
-    from fichero_server.importers.derivatives import queue_derivatives
-
     queue_derivatives(docs, library_path=package_path, db=db)
     logger.info(
         "Manifest folder import: %s -> %d documents, %d entities, %d skipped",
@@ -600,8 +604,6 @@ def import_folder_impl(
     plan = _interchange_plan(path, request.recursive) if ctx is not None else None
 
     def on_saved(saved):
-        from fichero_server.importers.derivatives import queue_derivatives
-
         queue_derivatives(saved, library_path=package_path, db=db)
 
     docs = do_ingest(
@@ -1431,8 +1433,6 @@ def _action_import_file(
     import_file_as_pages(db, doc, stored, ctx)
     # Thumbnails and the embedding happen AFTER the row is final, on their own lane (#4225): queued only now, so
     # a file that became a document of its pages is never embedded as its raw XML (2026-10-11, the Genji chapter).
-    from fichero_server.importers.derivatives import queue_derivatives
-
     queue_derivatives([doc], library_path=package_path, db=db)
     _upsert_sidecar_entities(db, [doc], ctx)
     _apply_sidecar_renditions(db, [doc], package_path)
