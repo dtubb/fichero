@@ -2,7 +2,6 @@
 
 import json
 
-import httpx
 from typer.main import get_command
 from typer.testing import CliRunner
 
