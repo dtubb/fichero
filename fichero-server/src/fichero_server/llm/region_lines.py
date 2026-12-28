@@ -32,11 +32,13 @@ def choose_regions(regions: list[dict[str, Any]], ids: list[str] | str | None) -
     "all" (the choice "all regions") is every region. An id that is not one of `regions` is refused, by name."""
     if ids is None or ids == "all":
         return list(regions)
-    by_id = {r["id"]: r for r in regions}
-    missing = [i for i in ids if i not in by_id]
+    if isinstance(ids, str):  # a lone id is a list of one; a string is never read letter by letter
+        raise ValueError(f"region ids are a list or \"all\", not {ids!r}")
+    wanted = set(ids)
+    missing = [i for i in ids if i not in {r["id"] for r in regions}]
     if missing:
         raise ValueError(f"no region {', '.join(missing)} on this page")
-    return [r for r in regions if r["id"] in set(ids)]
+    return [r for r in regions if r["id"] in wanted]
 
 
 def ordered_regions(regions: list[dict[str, Any]], direction: str | None = None) -> list[dict[str, Any]]:
