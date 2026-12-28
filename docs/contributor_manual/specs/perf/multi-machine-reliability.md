@@ -181,6 +181,11 @@ it. Spec-change: owner 2026-11-20.
   Macs (its step 2): spaCy's two language models come only from there. Kraken and htrmopo come only from the bundle's own
   install step, which needs a built bundle, so the runners have neither; a test that needs them starts with
   `pytest.importorskip`, as the suite's other Kraken tests do (the Macs' venv has them, `setup_venv.sh` fails without).
+  A test that only mocks Kraken patches `kraken_runtime._kraken_call` and `_shim_cross_for_2d` as well, so it never
+  reaches the package (`test_kraken_speed_instrument_2026_10_19.py`, `test_torch_threads_set_once_per_plan_6229.py`,
+  `test_kraken_never_waits_on_use_or_build_5819.py`, `test_kraken_runtime.py`); only a test that really exercises Kraken
+  gets `@pytest.mark.skipif(importlib.util.find_spec('kraken') is None, reason='kraken not installed on the hosted runner')`.
+  Ruled 2026-12-27 (#7197, wave-builder-3).
   An engine started with `$FICHERO_BASE_PATH` (every test engine) makes nothing under the home's Application Support: on a
   runner with no `~/Library/Application Support/Fichero`, each engine start in run 45676804358 made it and the real-state
   guard (#5530) failed 109 tests. No engine module imports an Apple framework at import time (each import is inside the function that

@@ -200,6 +200,7 @@ create table if not exists meta(k text primary key, v text);
 create table if not exists milestones(number integer primary key, title text, description text, state text);
 create table if not exists issues(number integer primary key, node_id text, state text, title text, labels text, milestone integer, updated_at text);
 create table if not exists items(number integer primary key, item_id text, vals text);
+create table if not exists orders(number integer primary key, order_value integer);
 """
 
 
@@ -237,6 +238,21 @@ class Cache:
 
     def items(self) -> dict[int, dict]:
         return {n: dict(item_id=i, vals=json.loads(v)) for n, i, v in self.db.execute("select * from items")}
+
+    def orders(self) -> dict[int, int]:
+        """#8699: the Order each issue had at the last sync (only the issues that have one: open, in an open milestone with a rank)."""
+        return {n: v for n, v in self.db.execute("select number, order_value from orders")}
+
+    def set_orders(self, orders: dict[int, int]):
+        """Replaces the whole set: an issue that has no Order at this sync has none in the cache either."""
+        self.db.execute("begin")
+        try:
+            self.db.execute("delete from orders")
+            self.db.executemany("insert into orders values(?,?)", list(orders.items()))
+            self.db.execute("commit")
+        except Exception:
+            self.db.execute("rollback")
+            raise
 
     def set_item(self, number: int, item_id: str, vals: dict):
         self.db.execute("insert or replace into items values(?,?,?)", (number, item_id, json.dumps(vals)))
@@ -508,6 +524,7 @@ def _run(client, repo, owner, number, cache, lanes, dry_run, full, budget, now, 
             from fichero_builder import queue
             lanes = queue.load()
         want, report = desired(cache, proj["fields"], lanes)
+        cache.set_orders({n: w["Order"] for n, w in want.items() if "Order" in w})  # #8699: the tick reads these, never GitHub
         items = cache.items()
         adds = [Op("add", i["number"], content_id=i["node_id"]) for i in cache.issues() if i["number"] in want and i["number"] not in items and i["node_id"]]
         sets = []

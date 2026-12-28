@@ -31,14 +31,11 @@ PREFIX = "fichero-tests-"
 
 
 def _conftest_module():
-    """Load the sweep helpers without re-importing the whole conftest."""
-    import importlib.util
+    """The sweep helpers, from ``tests/_temp_sweep.py``: importing them does not re-run conftest.py (its app middleware
+    cannot be registered twice once the app has started)."""
+    from tests import _temp_sweep
 
-    path = Path(__file__).resolve().parents[1] / "conftest.py"
-    spec = importlib.util.spec_from_file_location("_conftest_under_test", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return _temp_sweep
 
 
 class TestTheSweepIsSelective:

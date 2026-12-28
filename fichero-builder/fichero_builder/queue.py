@@ -712,11 +712,10 @@ STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already n
 
 
 def _working(handles: dict) -> int:
-    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step is a writer: sent or
-    fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
-    nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
+    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step holds a slot (lane_priority.SLOT_HOLDERS, #8698: a blocked step holds none, its session is kept by #8491), nor a window idle at a prompt.
+    A step past DONE (checks, review, the train) holds none."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles) - sum(1 for x in lanes.values() if lane_priority.freed(x, handles, _now()))  # local.flow.priority-admission; #8635 blocked on a person
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in lane_priority.SLOT_HOLDERS) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
@@ -4492,6 +4491,7 @@ TICK_STACK_MAX = 1 << 20  # tick-stack.txt starts again past 1 MB: only the late
 
 def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     journal.STATE.mkdir(parents=True, exist_ok=True)
+    lane_priority.load_orders(journal.STATE)  # #8699: the build order from the sync's cache at the tick, never from GitHub
     t0, stacks = time.monotonic(), journal.STATE / "tick-stack.txt"
     with open(stacks, "w" if stacks.exists() and stacks.stat().st_size > TICK_STACK_MAX else "a") as f:
         faulthandler.dump_traceback_later(TICK_MAX_S, file=f)
