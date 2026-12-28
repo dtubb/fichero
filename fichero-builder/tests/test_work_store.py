@@ -55,11 +55,49 @@ def test_a_gh_failure_is_an_error_not_an_empty_answer():
         s.issues("Builder")
 
 
-def test_the_store_is_chosen_by_name_and_an_unbuilt_or_unknown_name_refuses():
+def test_the_store_is_chosen_by_name_and_an_unknown_name_refuses(tmp_path):
     assert isinstance(work_store.open_store("github", run=FakeGh()), work_store.GithubStore)
-    for name in ("github-private", "fichero", "nope"):
-        with pytest.raises(work_store.StoreError, match=name):
-            work_store.open_store(name)
+    assert isinstance(work_store.open_store("github-private", run=FakeGh(), repo="o/r", token="t"), work_store.GithubStore)
+    assert isinstance(work_store.open_store("fichero", path=tmp_path / "w.db"), work_store.FicheroStore)
+    with pytest.raises(work_store.StoreError, match="nope"):
+        work_store.open_store("nope")
+
+
+def test_the_private_github_store_needs_a_repo_and_a_token_and_passes_them_to_gh(tmp_path):
+    for kw in ({"repo": "o/r"}, {"token": "t"}):
+        with pytest.raises(work_store.StoreError, match="github-private"):
+            work_store.open_store("github-private", **kw)
+    env = work_store.private_env("o/r", "tok")
+    assert env == {"GH_REPO": "o/r", "GH_TOKEN": "tok"}
+
+
+def test_the_fichero_store_keeps_items_and_answers_the_same_rows_as_the_interface(tmp_path):
+    s = work_store.open_store("fichero", path=tmp_path / "w.db")
+    assert isinstance(s, work_store.WorkStore)
+    n = s.create("M1", "first", "body", ["step:1.1"])
+    assert s.issues("M1") == [{"number": n, "title": "first", "body": "body", "labels": ["step:1.1"]}]
+    assert s.milestone_of(n) == "M1" and s.milestone_of(999) == ""
+    s.label(n, add=["x"], remove=["step:1.1"])
+    s.comment(n, "hi")
+    assert s.issues("M1")[0]["labels"] == ["x"]
+    assert s.milestones() == [{"number": 1, "title": "M1", "open": 1, "closed": 0}]
+    s.close(n, "landed")
+    assert s.issues("M1") == [] and s.milestones()[0]["closed"] == 1
+    assert work_store.open_store("fichero", path=tmp_path / "w.db").milestones()[0]["closed"] == 1  # one file, kept
+
+
+def test_the_fichero_store_holds_a_needs_your_test_issue_like_the_github_store(tmp_path):
+    s = work_store.open_store("fichero", path=tmp_path / "w.db")
+    n = s.create("M1", "t", "b", ["needs-your-test"])
+    with pytest.raises(ValueError, match="hold"):
+        s.close(n, "landed")
+    assert len(s.issues("M1")) == 1
+
+
+def test_the_setting_names_the_store_and_defaults_to_github(tmp_path):
+    assert work_store.configured_name(tmp_path) == "github"
+    (tmp_path / "harness.toml").write_text('[project]\nwork_store = "fichero"\n')
+    assert work_store.configured_name(tmp_path) == "fichero"
 
 
 def test_the_store_reads_the_labels_and_never_closes_a_needs_your_test_issue():

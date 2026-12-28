@@ -3723,7 +3723,7 @@ after its one retry on another runner, as held: none is sent back. A train whose
   state (§ A.3, the step states, ages and runs) is never in the work store; only the items are. A store that is unreachable
   makes the loop keep working from its last copy and raises one alert, never stops a lane. Acceptance (fake stores): the
   loop runs a lane to landed on the GitHub store and on the in-Fichero store with the same rows; an unreachable store
-  yields one alert and the lane goes on. Test: fichero-builder/tests/test_work_store.py. Built: `work_store.py` with the `WorkStore` interface, `GithubStore` (over `gh`), `open_store` and `LastCopyStore` (reads from the last copy when the store is unreachable, one alert per outage; writes raise). Not built: the private-GitHub and in-Fichero stores, `[project].work_store`, the callers (`console.py`, `milestone.py`, `landed.py` still run `gh`), the loop wiring `LastCopyStore` in.
+  yields one alert and the lane goes on. Test: fichero-builder/tests/test_work_store.py. Built: `work_store.py` with the `WorkStore` interface, `GithubStore` (over `gh`), `open_store` and `LastCopyStore` (reads from the last copy when the store is unreachable, one alert per outage; writes raise), the private-GitHub store (`open_store('github-private', repo=, token=)`, `gh` run with `GH_REPO` and `GH_TOKEN`), the in-Fichero store (`FicheroStore`, one SQLite file; `open_store('fichero', path=)`) and `work_store.configured_name` (reads `[project].work_store`, default `github`; an unknown name refuses). Not built: the callers (`console.py`, `milestone.py`, `landed.py` still run `gh`), the loop wiring `LastCopyStore` in.
 
 #### B. One state and an age per step; stale work is surfaced and acted on
 

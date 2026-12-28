@@ -1,10 +1,14 @@
 """builder-console.work-store.host-agnostic: milestones, issues, comments and labels through one interface, `WorkStore`.
-Only the GitHub implementation exists; no verb calls it yet (`console.py`, `milestone.py` and `landed.py` still run `gh`)."""
+Three implementations: GitHub (public), GitHub with a token and repo (private), and `FicheroStore`, a SQLite file inside Fichero."""
 from __future__ import annotations
 
 import json
+import os
 import re
+import sqlite3
 import subprocess
+import tomllib
+from pathlib import Path
 from typing import Callable, Protocol, runtime_checkable
 
 from fichero_builder import closure
@@ -25,10 +29,11 @@ class WorkStore(Protocol):
     def create(self, milestone: str, title: str, body: str, labels: list[str]) -> int: ...
 
 
-def _gh(gh: str = "gh", cwd=None) -> Callable[..., str]:
+def _gh(gh: str = "gh", cwd=None, env: dict | None = None) -> Callable[..., str]:
     def run(*args: str) -> str:
         try:
-            r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120, cwd=cwd)
+            r = subprocess.run([gh, *args], capture_output=True, text=True, timeout=120, cwd=cwd,
+                               env={**os.environ, **env} if env else None)
         except (subprocess.TimeoutExpired, OSError) as e:
             raise StoreError(f"gh {' '.join(args[:2])}: {e}") from None
         if r.returncode:
@@ -38,8 +43,8 @@ def _gh(gh: str = "gh", cwd=None) -> Callable[..., str]:
 
 
 class GithubStore:
-    def __init__(self, run: Callable[..., str] | None = None, gh: str = "gh", cwd=None):
-        self.run = run or _gh(gh, cwd)
+    def __init__(self, run: Callable[..., str] | None = None, gh: str = "gh", cwd=None, env: dict | None = None):
+        self.run = run or _gh(gh, cwd, env)
 
     def milestones(self) -> list[dict]:
         rows = json.loads(self.run("api", "repos/{owner}/{repo}/milestones?state=all&per_page=100", "--paginate") or "[]")
@@ -76,6 +81,66 @@ class GithubStore:
         if not m:
             raise StoreError("gh issue create printed no issue url")
         return int(m.group(1))
+
+
+class FicheroStore:
+    """The private store inside Fichero: items in one SQLite file, the same rows `GithubStore` answers."""
+
+    def __init__(self, path):
+        self.db = sqlite3.connect(str(path))
+        self.db.execute("CREATE TABLE IF NOT EXISTS items (number INTEGER PRIMARY KEY AUTOINCREMENT, milestone TEXT, title TEXT,"
+                        " body TEXT, labels TEXT, open INTEGER DEFAULT 1)")
+        self.db.execute("CREATE TABLE IF NOT EXISTS comments (issue INTEGER, text TEXT)")
+        self.db.commit()
+
+    def milestones(self) -> list[dict]:
+        rows = self.db.execute("SELECT milestone, SUM(open), SUM(1-open) FROM items GROUP BY milestone ORDER BY MIN(number)").fetchall()
+        return [{"number": i, "title": t, "open": o, "closed": c} for i, (t, o, c) in enumerate(rows, 1)]
+
+    def issues(self, milestone: str) -> list[dict]:
+        rows = self.db.execute("SELECT number, title, body, labels FROM items WHERE milestone=? AND open=1 ORDER BY number", (milestone,))
+        return [{"number": n, "title": t, "body": b, "labels": json.loads(lb)} for n, t, b, lb in rows]
+
+    def milestone_of(self, issue: int) -> str:
+        r = self.db.execute("SELECT milestone FROM items WHERE number=?", (issue,)).fetchone()
+        return r[0] if r else ""
+
+    def _labels(self, issue: int) -> list[str]:
+        r = self.db.execute("SELECT labels FROM items WHERE number=?", (issue,)).fetchone()
+        if not r:
+            raise StoreError(f"no item #{issue}")
+        return json.loads(r[0])
+
+    def comment(self, issue: int, text: str) -> None:
+        self._labels(issue)
+        self.db.execute("INSERT INTO comments VALUES (?, ?)", (issue, text))
+        self.db.commit()
+
+    def label(self, issue: int, add: list[str] = (), remove: list[str] = ()) -> None:
+        names = [n for n in self._labels(issue) if n not in remove] + [n for n in add if n not in self._labels(issue)]
+        self.db.execute("UPDATE items SET labels=? WHERE number=?", (json.dumps(names), issue))
+        self.db.commit()
+
+    def close(self, issue: int, residue: str) -> None:
+        closure.close_argv(issue, closure.decide(labels=self._labels(issue), why="work store"), comment=residue)  # #8414: a hold raises
+        self.comment(issue, residue)
+        self.db.execute("UPDATE items SET open=0 WHERE number=?", (issue,))
+        self.db.commit()
+
+    def create(self, milestone: str, title: str, body: str, labels: list[str]) -> int:
+        cur = self.db.execute("INSERT INTO items (milestone, title, body, labels) VALUES (?, ?, ?, ?)", (milestone, title, body, json.dumps(labels)))
+        self.db.commit()
+        return cur.lastrowid
+
+
+def private_env(repo: str, token: str) -> dict:
+    return {"GH_REPO": repo, "GH_TOKEN": token}
+
+
+def configured_name(root) -> str:
+    """`[project].work_store` of the root's harness.toml; `github` when the file or the key is absent."""
+    f = Path(root) / "harness.toml"
+    return (tomllib.loads(f.read_text()).get("project", {}).get("work_store") if f.is_file() else None) or "github"
 
 
 class LastCopyStore:
@@ -122,7 +187,16 @@ class LastCopyStore:
 
 
 def open_store(name: str, **kw) -> WorkStore:
-    """`[project].work_store`: `github` is built; the private-GitHub and in-Fichero stores are not."""
+    """`[project].work_store`: `github`, `github-private` (needs `repo` and `token`) or `fichero` (needs `path`)."""
     if name == "github":
         return GithubStore(**kw)
-    raise StoreError(f"work store {name!r} is not built (only 'github')")
+    if name == "github-private":
+        repo, token = kw.pop("repo", ""), kw.pop("token", "")
+        if not (repo and token):
+            raise StoreError("work store 'github-private' needs a repo and a token")
+        return GithubStore(env=private_env(repo, token), **kw)
+    if name == "fichero":
+        if "path" not in kw:
+            raise StoreError("work store 'fichero' needs a path")
+        return FicheroStore(kw["path"])
+    raise StoreError(f"work store {name!r} is unknown (github, github-private, fichero)")
