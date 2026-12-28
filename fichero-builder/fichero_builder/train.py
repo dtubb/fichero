@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import journal, runner_wait, swift_reach, work
+from fichero_builder import git_locks, journal, runner_wait, swift_reach, work
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
 
@@ -250,6 +250,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     reported again with `resumed`, so the step's owed whole-tests dirs still count. `touches_app(head)`: the step changes a
     [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
     t0 = time.time()
+    git_locks.TRAIN_SINCE[0] = t0  # #8672: the next train clears a build-tree lock older than this
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
                          touches_app, infra, python_at_once)
@@ -257,6 +258,7 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
             flaky_passed(t0)
         return res
     except OutOfTime as e:
+        git_locks.end_stopped(t0)  # #8672: a stopped train ends its git children and clears the stale lock it left
         return _stopped(e, steps, clock)
 
 

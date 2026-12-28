@@ -167,3 +167,17 @@ def test_a_stop_ends_the_git_children_then_clears_the_leftover_lock(tmp_path, mo
     monkeypatch.setattr(git_locks, "local", sh)
     git_locks.end_stopped(since=NOW, lane="train", clock=lambda: NOW, sleep=lambda s: None)
     assert sh.ran("rm -f") and any(r["state"] == "removed" for r in _rows())
+
+
+def test_a_train_stopped_at_its_time_limit_ends_its_git_children_with_its_own_start(monkeypatch):
+    """#8672: the stop of a train past its deadline calls end_stopped with the train's start, which the next train's build-tree check compares
+    the leftover lock's mtime with."""
+    import time as _t
+    from fichero_builder import train
+    seen = []
+    monkeypatch.setattr(git_locks, "end_stopped", lambda since, lane="train", **kw: seen.append(since))
+    monkeypatch.setattr(git_locks, "TRAIN_SINCE", [None])
+    res = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), tid="t", rungs_for=lambda hs: ["build"],
+                          rung=lambda n, c, only=(): (True, "ok"), deadline=_t.time() - 1)
+    assert res.result == "timeout"
+    assert len(seen) == 1 and seen[0] == git_locks.TRAIN_SINCE[0] and seen[0] <= _t.time()
