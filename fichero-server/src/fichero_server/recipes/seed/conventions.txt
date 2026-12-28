@@ -1,0 +1,3 @@
+# Transcription conventions of a document: name;the mark sets (mark-sets.txt) it allows, comma-separated, empty for none;what it is.
+diplomatic-medieval-latin;long-s,latin-ext-d;diplomatic edition: the abbreviation marks and the long s stay as written
+normalised-edition;;normalised edition: abbreviations expanded, long s as s
