@@ -77,6 +77,8 @@ def _stable(body: dict) -> dict:
         s["document_id"] = tokens[s["document_id"]]
         s["parent_segment_id"] = token(s.get("parent_segment_id"), "seg")
         s["anchor"]["document_id"] = tokens.get(s["anchor"].get("document_id"), s["anchor"].get("document_id"))
+        if s.get("updated_at"):
+            s["updated_at"] = "2026-09-27T12:00:00Z"
         s["box_index"] = per_pass.setdefault(s["pass_id"], 0)
         per_pass[s["pass_id"]] += 1
         out_segments.append(s)
@@ -297,7 +299,7 @@ SIGNS_FIXTURE = FIXTURES / "mufi_clm13027-38r.signs.json"
 def _stabilizer(ids: dict):
     def stable(value):
         if isinstance(value, dict):
-            return {k: ("2026-09-27T12:00:00Z" if k == "created_at" and v else stable(v)) for k, v in value.items()}
+            return {k: ("2026-09-27T12:00:00Z" if k in ("created_at", "updated_at") and v else stable(v)) for k, v in value.items()}
         if isinstance(value, list):
             return [stable(v) for v in value]
         return ids.get(value, value) if isinstance(value, str) else value
@@ -414,8 +416,8 @@ def test_a_link_between_two_lines_is_recorded_from_both_ends_for_the_app(db, cli
     of_second = client.get(f"/api/links/of/{second['id']}").json()
     types = client.get("/api/links/types").json()
     reference = client.get(f"/api/segments/{first['id']}/reference").json()
-    assert [(l["label"], l["inbound"]) for l in of_first["links"]] == [("Is continued by", True)]
-    assert [(l["label"], l["inbound"]) for l in of_second["links"]] == [("Continues", False)]
+    assert [(link["label"], link["inbound"]) for link in of_first["links"]] == [("Is continued by", True)]
+    assert [(link["label"], link["inbound"]) for link in of_second["links"]] == [("Continues", False)]
 
     stable_route = json.loads(ROUTE_FIXTURE.read_text())
     token = {s["anchor"]["rect"].__repr__(): s["id"] for s in stable_route["segments"]}

@@ -38,7 +38,7 @@ from fichero_server.knowledge.audit_record import audit_record, audit_record_res
 from fichero_server.knowledge.authority_unlink import invert_link_authority  # also registers entity.unlink_authority
 from fichero_server.models import EntityAuditListResponse, KGGraphListResponse
 from fichero_server.core.off_loop import off_loop
-from fichero_server.workflows.tools._entity_run_index import save_indexed
+from fichero_server.api.routes.kg.run_index_access import save_indexed
 
 if TYPE_CHECKING:
     from fichero_server.knowledge.dedupe import EntityMergeGroup
