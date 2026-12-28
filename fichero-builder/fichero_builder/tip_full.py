@@ -89,6 +89,8 @@ def run_hosted(hosted: Callable[[str, str], tuple], sha: str, night: str, tree: 
         state, run_id, log = hosted(sha, night)
     except (RuntimeError, OSError, ValueError, ci.Down, subprocess.SubprocessError) as e:
         state, run_id, log = "none", "", f"{type(e).__name__}: {e}"
+    if state == "red" and not log.strip():  # GitHub's failed log not ready: no case is named, so no step is filed for a made-up one
+        state, log = "none", f"swift.yml run {run_id}: failed log not had"
     if state == "none":
         return journal.append("tip-full", plan=GITHUB, sha=sha, night=night, tests=0, failed=1, seconds=round(clock() - t0), rc=1, log="", steps=[],
                              detail=f"GitHub gave no result: {log}"[:300], run=run_id)
