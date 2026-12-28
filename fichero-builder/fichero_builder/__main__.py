@@ -225,6 +225,10 @@ def main(argv=None) -> int:
     tr_.add_argument("--swift-tests", nargs="*", default=None, help="the Swift unit tests (FicheroTests, or the given FicheroTests/Suite[/test] ids) on xcode-27")
     tr_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), tr_.add_argument("--wait-min", type=float, default=try_run.WAIT_MAX_MIN, help="minutes to wait, at most 9 (the worker shell ends a command at 10)")
     tr_.add_argument("--collect", action="store_true", help="send nothing: wait for the result of this HEAD's try already sent")
+    sw_ = sub.add_parser("swift", help="#8956: `builder swift build` builds the macOS app and its tests; `builder swift test [--only TestClass]` runs the Swift unit tests; both on GitHub's xcode-27 runner through the try path, and the compiler errors or failing tests come back as text")
+    sw_.add_argument("what", choices=["build", "test"]), sw_.add_argument("--only", action="append", default=[], help="a Swift test class (FicheroTests/<Class>); repeat for more")
+    sw_.add_argument("--lane", default=""), sw_.add_argument("--root", default=".")
+    sw_.add_argument("--state", default="", help="the shared state dir; default <[jail].workroot>/state"), sw_.add_argument("--wait-min", type=float, default=try_run.WAIT_MAX_MIN, help="minutes to wait, at most 9 (the worker shell ends a command at 10)")
     hv = sub.add_parser("heavy", help="run a heavy command (xcodebuild, a full pytest run) under the machine's one-heavy-job lock; waits, and says who holds it after 30 s: builder heavy -- <cmd>")
     hv.add_argument("--state", help="where the journal and the lock live"), hv.add_argument("argv", nargs=argparse.REMAINDER)
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
@@ -484,6 +488,8 @@ def main(argv=None) -> int:
             return subprocess.run(argv, env={**os.environ, journal.HEAVY_ENV: "1"}).returncode
     if a.cmd == "try":
         return _try(a)
+    if a.cmd == "swift":
+        return _swift(a)
     if a.cmd == "worker-swift-test":
         journal.STATE = Path(a.state) if a.state else journal.STATE
         import tomllib
@@ -999,6 +1005,13 @@ def main(argv=None) -> int:
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base, resume=a.resume)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
+
+
+def _swift(a) -> int:
+    """`builder swift build|test` (#8956): the same request as `builder try --compile` / `--swift-tests`, with the suites named by --only."""
+    as_try = argparse.Namespace(tests=[], guards=[], lane=a.lane, root=a.root, compile=a.what == "build", swift_tests=None if a.what == "build" else [f"FicheroTests/{o}" for o in a.only],
+                                state=a.state, wait_min=a.wait_min, collect=False)
+    return _try(as_try)
 
 
 def _try(a) -> int:
