@@ -68,12 +68,27 @@ extension EntityStore {
     /// The response is an audit record, not the entity, so it cannot patch the
     /// row by itself. Re-fetch the one row that changed, exactly as `merge`
     /// does for its survivor, rather than reloading a list to recover it.
-    func linkAuthority(entityId: String, authority: String, authorityId: String) async throws {
-        _ = try await entityService.linkAuthority(
+    /// Returns the audit id of the step (nil when the answer carries none), so the sheet can offer
+    /// to take the link back with `undoAuthorityLink` (#7819).
+    @discardableResult
+    func linkAuthority(entityId: String, authority: String, authorityId: String) async throws -> String? {
+        let answer = try await entityService.linkAuthority(
             entityId: entityId,
             authority: authority,
             authorityId: authorityId
         )
+        let auditId = (try? JSONSerialization.jsonObject(with: answer) as? [String: Any])?["id"] as? String
+        await refreshLinkedEntity(entityId)
+        return auditId
+    }
+
+    /// Take back one link step (the audited, undoable `entity.link_authority`), then re-read the entity.
+    func undoAuthorityLink(entityId: String, auditId: String) async throws {
+        try await entityService.undoEntityAudit(auditId)
+        await refreshLinkedEntity(entityId)
+    }
+
+    private func refreshLinkedEntity(_ entityId: String) async {
         // Best-effort, and deliberately not `try`. The link is already
         // persisted; if the re-fetch fails, throwing here would report "Link
         // failed" for a link that succeeded, and the sheet would tell the user
