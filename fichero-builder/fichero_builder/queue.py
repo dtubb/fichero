@@ -708,7 +708,7 @@ PAST_DONE = ("said-done", "done", "checking", "reviewing", "done-not-landed", "t
 MAX_IN_FLIGHT: list = [0]  # [loop].max_in_flight; 0 = three times [loop].lanes
 IN_FLIGHT_SAID = [False]
 DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done this long without moving is not counted in flight
-STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
+STALE_DONE_SAID, ORDER = [frozenset()], [()]  # the stale steps the one alert already named; the milestones in build order (#8700)
 
 
 def _working(handles: dict) -> int:
@@ -730,7 +730,7 @@ def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     holds no place, nor does a step done for over `[loop].done_stale_hours` (one alert names those)."""
     old = [(x["id"], st["step"]) for x in load() for st in x["steps"]
            if st["state"] in ("done", "said-done") and not never_checked(x, st) and _now() - st.get("entered_at", 0.0) > DONE_STALE_H[0] * 3600]
-    n = sum(1 for x in load() if roadmap.milestone_rank(x) <= roadmap.milestone_rank(lane) for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st) and (x["id"], st["step"]) not in old)
+    n = sum(1 for x in load() if roadmap.milestone_rank(x, ORDER[0]) <= roadmap.milestone_rank(lane, ORDER[0]) for st in x["steps"] if st["state"] in PAST_DONE and not never_checked(x, st) and (x["id"], st["step"]) not in old)
     if (names := frozenset(f"{lid} {step}" for lid, step in old)) != STALE_DONE_SAID[0]:
         STALE_DONE_SAID[0] = names
         if names:
@@ -4509,7 +4509,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     busy = False
     DISK_HELD.clear(), PARKED.clear()
     _mark("sweeps")
-    _safe(tip_tick, procs), _safe(roadmap.order_tick, procs)  # #8700: the build order the in-flight cap counts by
+    _safe(tip_tick, procs), _safe(roadmap.order_tick, procs, ORDER)  # #8700: the build order the in-flight cap counts by
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
