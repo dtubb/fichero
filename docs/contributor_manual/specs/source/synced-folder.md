@@ -264,6 +264,7 @@ Out
 - `source.sync.one-mechanism-many-folders` — **[PARTIAL]** (#4952, #4640) *Built: several folders, each naming its formats, one mechanism; a folder of part of a project is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* a project or one of its
   folders can have several synced folders, each the destination of an export step naming its
   formats, all through the same mechanism.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder.py` ties a folder of the project (not the whole project) and checks the folder's outputs hold only that folder's sources.
 - `source.sync.writes-the-record-or-says-so` — **[OK]** (#4952) *Built: the working pass is written, each line with its counted reading; the lines whose reading a machine made and nobody chose are counted in the file (`fichero-machine-made-lines`), in its loss report and in the export's choices (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* the folder holds the working pass
   and chosen readings; an unchosen machine reading written there is marked machine-made in the
   file and its loss report.
@@ -283,6 +284,7 @@ Out
 - `source.sync.paused-with-background-work` — **[PARTIAL]** (#4952) *Built for writing; intake is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* writing and intake stop under Pause
   Background Work and catch up when it is resumed.
   Built (re-read 2026-11-30): intake exists now and runs as the folder's read job (`fichero-server/src/fichero_server/sync_folder.py`, `_queue_read`), queued like the write jobs; no test pins that nothing is taken in while background work is paused.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder_intake.py` pauses background work, puts an image in an intake-on folder, and checks nothing is taken in until resume.
 
 In
 - `source.sync.intake-is-opt-in` — **[OK]** (#4952) *Built in the engine: intake is off for a made folder until `PUT /api/sync-folders/{id}/intake`, after `GET` of the same gives what it would bring in, by kind (images, and files by format); an adopted folder has it on. **Built 2026-10-05 (app), not yet seen** (#5480): the folder's Inspector and setup's Your material show what intake would bring in, by format, with Take In and Leave (`PUT .../intake` on and off; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`) (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* taking files in from the folder is switched on
@@ -292,19 +294,24 @@ In
   through the same import path as any other import.
 - `source.sync.new-images-come-in` — **[PARTIAL]** (#4952, #5495) *Built: with intake on, the folder is watched while the engine runs, and an image put in it becomes a source, linked where it was put, with the project's automatic work as any import has it. Built 2026-10-07 (#5495): it lands in the project folder of the folder it was put in (the one importing the folder made, then its subfolders by name, made where missing), not at the project's root; a made folder, which no project folder came from, still lands its arrivals where any import does. The recipe of the subfolder it lands in is not built (`fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py`, `fichero-server/tests/unit/jobs/test_synced_folder_restart.py`).* images added to the folder become sources and
   run the recipe of the folder they land in.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py` puts an image in a subfolder that has its own recipe and checks that recipe, not the root's, runs on it.
 - `source.sync.read-back-formats` — **[PARTIAL]** (#4952) *Built: a file that arrives in another format is listed (`not_read_back`) and not taken in; a synced folder writes no out-only format yet, so "the next rewrite asks first" has nothing to ask about (`fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py`).* only files in a format Fichero can import
   (PAGE, ALTO, TEI) are read back; a change to any other file is listed as "changed outside; not
   read back", and the next rewrite of it asks first. Amended (owner 2026-12-19, #8125): a vault's Markdown is read
   back too, as proposals (`source.sync.vault.edits-come-back-as-proposals`); other Markdown stays out only.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py` changes an out-only file outside, checks it is listed "changed outside; not read back", and that the next rewrite asks before replacing it.
 - `source.sync.outside-edits-are-passes` — **[PARTIAL]** (#4952) *Built for files Fichero wrote or adopted: a changed one comes in through `format.import` as a new pass made by "edited outside Fichero", named with the file's time, which the working-pass ladder passes over until a person chooses it. The folder is watched while the engine runs, and read when the library opens, when intake is switched on, and when a write finds a file changed (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* a changed or new read-back file comes
   in as a new pass with provenance ("edited outside Fichero", the file's time) and overwrites
   nothing.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder_intake.py` puts a brand-new read-back file in the folder and checks it arrives as a pass made by "edited outside Fichero", with the file's time.
 - `source.sync.conflicts-kept-both` — **[PARTIAL]** (#4952) *Built: both changed since the last write is found by two checksums (the file's and the exporter's output); the file's version comes in as a pass beside the project's, the file is no longer written, and `GET /api/sync-folders` lists it under `conflicts`. The Inspector and settling a conflict are not built (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* when project and file both changed since
   Fichero last wrote it, both are kept as passes and the conflict is shown in the source's
   Inspector.
+  Test (to write): `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift` checks the source's Inspector lists both passes of a conflict and that choosing one settles it.
 - `source.sync.deleted-outside` — **[PARTIAL]** (#4952) *Built: a deleted file deletes nothing, is listed, and is written again on the next change to its source; Rebuild Folder is not built (`fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* a file deleted in the folder deletes nothing in
   the project; it is listed, and written again on the next change to its source or on Rebuild
   Folder.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder_intake.py` deletes a file, runs Rebuild Folder, and checks the file is written again.
 - `source.sync.rescan-after-downtime` — **[OK]** (#4952, #5495) *Built: on library open, files changed or deleted while the engine was off are found and reported; with intake on they are handled as though seen live (an edit comes in as a pass). Fixed 2026-10-07 (#5495): a file that is already a document's own file (live, or in the trash) is never taken in again, however the folder is kept; before, an Index folder records rows only for the layout files it read, so every restart took each of its files in again as a new document at the project's root. A file added while the engine was off comes in once, in its folder (`fichero-server/tests/unit/jobs/test_synced_folder.py`, `fichero-server/tests/unit/jobs/test_synced_folder_intake.py`, `fichero-server/tests/unit/jobs/test_synced_folder_restart.py`).* on engine start the folder is compared
   with the recorded checksums, and changes made while the engine was off are handled as though
   seen live; nothing the project already holds comes in again.
@@ -318,19 +325,29 @@ Ownership and layout
 - `source.sync.fixed-layout` — **[OK]** (#4952) *Built: one subfolder per format, `<title>--<lasting id><extension>` (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* a made folder's layout is chosen by Fichero and is
   the same for every project.
 - `source.sync.four-ways-in` — **[PARTIAL]** (#4952) *Built: the engine's folder import takes `mode: index`, which leaves the originals in place, changes no file and adopts the folder (`fichero-server/tests/unit/jobs/test_adopted_folder.py`). Built 2026-10-04 (app): setup's Your Material screen asks the way in (Link, Copy, Move, Index, each saying what it does to the originals; Link the default), saves it with the project's answers, and its Add a Folder… imports with it, `index` sent as `index` (`IngestMode.index`, `RecipeSetupStore.addFolder`; `fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift`). Default taken 2026-10-04 (design lead), awaiting the maintainer's ruling: Index is a folder way in; loose files chosen with Index are linked. Not built: the import menus and drops still offer Link, Copy and Move only, and do not start from the project's saved choice.* setup and import offer Link, Copy, Move and Index with what each does to the originals; Link, Copy and Move are built (ingest `mode`). A fifth way, **Keep arranged** (ruled 2026-10-05, #5480), and setup's use of `/api/sync-folders` for Index are specified once in `models-chains-and-projects.md` section 7b (`source.onboard.five-ways-in`, `source.onboard.index-ties-the-folder`, `source.onboard.keep-arranged`).
+  Test (to write): `fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift` checks the import menus and drops offer Index and start from the project's saved way in.
 - `source.sync.adopt-existing-folder` — **[PARTIAL]** (#4952) *Built: an Index import of PAGE or ALTO files paired with their images adopts the folder in its own layout and records each file's checksum at read; a change to the page is written back into the same file in the same format, only while it is unchanged since; a file changed meanwhile is left and reported. Adopting turns intake on: edits made in the folder come in as passes, and a conflict keeps both. Not built: the match shown for correction, and a TEI file spanning several images (`fichero-server/tests/unit/jobs/test_adopted_folder.py`, `fichero-server/tests/unit/jobs/test_synced_folder_intake.py`).* importing a folder of TEI, ALTO or PAGE XML
   can make it the synced folder: it keeps its own layout, each file is matched to its source (the
   match shown for correction), work in Fichero is written back into the same file in the same
   format, edits made in the folder come in as passes, and a file changed since it was read is a
   conflict with both kept.
+  Test (to write): `fichero-server/tests/unit/jobs/test_adopted_folder.py` adopts a TEI file naming several images and checks each match is listed for correction.
 - `source.sync.folder-is-a-projection` — **[GAP]** (#4952) the folder can be deleted and remade from
   the project with Rebuild Folder.
 - `source.sync.untie-leaves-files` — **[PARTIAL]** (#4952) *Built: untying stops writing and leaves the files; intake is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`). **Built 2026-10-05 (app), not yet seen** (#5480): Untie… in the folder's Inspector asks, then `DELETE /api/sync-folders/{id}`, saying the files stay (`fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`).* untying a folder stops writing and intake and
   leaves its files on disk.
   Built (re-read 2026-11-30): intake exists now, and `untie` stops the folder's watcher as well as its writes (`fichero-server/src/fichero_server/sync_folder.py`, `untie` calls `_unwatch`); no test pins that a file put in an untied folder is not taken in.
+  Test (to write): `fichero-server/tests/unit/jobs/test_synced_folder.py` unties a folder, puts an image in it, and checks nothing is taken in.
 - `source.sync.status-in-inspector` — **[PARTIAL]** (#4952) *Built: `GET /api/sync-folders` gives place, formats, last write, pending, and files written, in the way, changed and deleted outside, conflicts, and whether intake is on; the Inspector is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`). **Built 2026-10-05 (app), not yet seen** (#5480): a folder's Inspector (Source › Info) shows that it is synced (its own layout or Fichero's), its place, formats, files waiting to be written, conflicts, files changed or deleted outside, files in the way and files not read back, with Untie…; a folder that is not synced shows nothing (`SyncFolderStore`, `SyncedFolderSection`; `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift`). **Built 2026-10-05 (app), not yet seen** (#5480): the section shows how the folder is kept, Index or Keep arranged, and switches it; Keep arranged first shows the dry run (how many files would move, three of the new paths, or the engine's refusal) with Arrange and Cancel, and nothing moves until Arrange (`SyncFolderStore.choose`, `confirmKeepArranged`; `fichero/Tests/Unit/general/Models/KeepArrangedTests.swift`). *Not built: last write shown.* the Inspector shows each synced folder's
   place, formats, last write, pending files, conflicts, files changed or deleted outside, and files
   in the way that Fichero did not write.
+  Test (to write): `fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift` checks the Inspector shows the folder's last write.
+
+Storage beyond the local disk (#7248)
+- `source.sync.storage-backend` — **[GAP]** (#7248) originals can live on a network share or an object store instead of the
+  local disk: the engine reads and writes them through one storage interface (the local disk is its first backend), a share
+  that is offline is reported as unavailable and never treated as files deleted outside, and a backend never copies an
+  original that is meant to stay linked. Test (to write): `test_original_storage.py`.
 
 The project as text (the vault, #8125)
 - `source.sync.vault.one-more-synced-folder` — **[GAP]** (#8125) the vault is a synced folder of format `vault`,
@@ -392,59 +409,91 @@ The project as text (the vault, #8125)
 The engine's code is `fichero-server/src/fichero_server/sync_folder.py` and its routes; the app's is `SyncFolderStore`
 and the folder's Inspector section. Step 2.2 also needs the exporter's one filter for restricted material
 (`source.rights.exports-leave-out` in `rights-and-access.md`), which is that spec's step, not this one's.
+Step N.x is wave N: a wave depends only on earlier waves, and steps of one wave that share a file say `After:`.
 
 ### Stage 1 — The built halves are finished and pinned
 
 #### Step 1.1 — Intake stops under Pause Background Work and after untying, and catches up on resume (#4952)
+- Status: open
 - Behaviours: `source.sync.paused-with-background-work`, `source.sync.untie-leaves-files`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero-server/tests/unit/jobs/test_synced_folder.py (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero-server/tests/unit/jobs/test_synced_folder_intake.py, fichero-server/tests/unit/jobs/test_synced_folder.py
+- Done when: test_synced_folder_intake.py: an image put in an intake-on folder while background work is paused is not taken in until resume; test_synced_folder.py: an image put in an untied folder is never taken in
 - Size: S
 
 #### Step 1.2 — Rebuild Folder writes a deleted file, or the whole folder, again from the project (#4952)
+- Status: open
 - Behaviours: `source.sync.folder-is-a-projection`, `source.sync.deleted-outside`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero/fichero/Models/SyncFolderStore.swift, fichero-server/tests/unit/jobs/test_synced_folder.py, fichero-server/tests/unit/jobs/test_synced_folder_intake.py, fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift
+- After: Step 1.1 (shares sync_folder.py and both test files)
+- Done when: test_synced_folder.py: a folder deleted from disk is written whole again by Rebuild Folder, and a file in the way that Fichero did not write is left and reported; SyncFolderStoreTests.swift: the Inspector's Rebuild Folder calls the engine
 - Size: M
 
 #### Step 1.3 — A new read-back file comes in as a pass with its provenance, and a changed out-only file is asked about before it is rewritten (#4952)
+- Status: open
 - Behaviours: `source.sync.outside-edits-are-passes`, `source.sync.read-back-formats`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero-server/tests/unit/jobs/test_synced_folder_intake.py, fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py
+- After: Step 1.2 (shares sync_folder.py and test_synced_folder_intake.py)
+- Done when: test_synced_folder_intake.py: a new PAGE file in the folder is a pass made by "edited outside Fichero" with the file's time; test_synced_folder_arrivals.py: a changed out-only file is listed "changed outside; not read back" and its next rewrite asks first
 - Size: M
 
 ### Stage 2 — A folder of part of a project, and what stays out
 
 #### Step 2.1 — A folder of the project has its own synced folder, and an image that lands in a subfolder runs that subfolder's recipe (#4952)
+- Status: open
 - Behaviours: `source.sync.one-mechanism-many-folders`, `source.sync.new-images-come-in`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended), fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero-server/tests/unit/jobs/test_synced_folder.py, fichero-server/tests/unit/jobs/test_synced_folder_arrivals.py
+- Done when: test_synced_folder.py: a folder of the project tied to its own synced folder writes only that folder's sources; test_synced_folder_arrivals.py: an image put in a subfolder runs that subfolder's recipe
 - Size: M
 
 #### Step 2.2 — Restricted material is left out of the folder unless deliberately included (#4952)
+- Status: open
 - Behaviours: `source.sync.restricted-stays-out`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder.py (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero-server/tests/unit/jobs/test_synced_folder.py
+- After: Step 2.1 (shares sync_folder.py and test_synced_folder.py)
 - Depends on: 2.1
+- Done when: test_synced_folder.py: a restricted page is absent from the written folder unless the folder deliberately includes restricted material, and the loss report names what was left out
 - Size: S
 
 ### Stage 3 — Adopted folders and conflicts
 
 #### Step 3.1 — Adopting shows each file's match for correction, and adopts a TEI file that spans several images (#4952)
+- Status: open
 - Behaviours: `source.sync.adopt-existing-folder`
 - Tests: fichero-server/tests/unit/jobs/test_adopted_folder.py (extended), fichero/Tests/Unit/general/Models/ (to write: the match shown for correction)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero-server/tests/unit/jobs/test_adopted_folder.py
+- Done when: test_adopted_folder.py: a TEI file naming several images adopts, and each file's match to its source is listed for correction
 - Size: M
 
 #### Step 3.2 — A conflict is shown in the source's Inspector with both passes side by side, and a person settles it (#4952)
+- Status: open
 - Behaviours: `source.sync.conflicts-kept-both`
 - Tests: fichero-server/tests/unit/jobs/test_synced_folder_intake.py (extended), fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Files: fichero-server/src/fichero_server/sync_folder.py, fichero/fichero/Models/SyncFolderStore.swift, fichero/fichero/Views/Inspector/Source/Folder/SyncedFolderSection.swift, fichero-server/tests/unit/jobs/test_synced_folder_intake.py, fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift
+- After: Step 3.1 (shares sync_folder.py)
+- Done when: SyncFolderStoreTests.swift: a conflict lists both passes and choosing one settles it; test_synced_folder_intake.py: settling writes the chosen pass and keeps the other
 - Size: M
 
 ### Stage 4 — The app's remaining pieces
 
 #### Step 4.1 — The folder's Inspector shows when the folder was last written (#4952)
+- Status: open
 - Behaviours: `source.sync.status-in-inspector`
 - Tests: fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift (extended)
+- Files: fichero/fichero/Models/SyncFolderStore.swift, fichero/fichero/Views/Inspector/Source/Folder/SyncedFolderSection.swift, fichero/Tests/Unit/general/Models/SyncFolderStoreTests.swift
+- Done when: SyncFolderStoreTests.swift: the folder's Inspector section shows the last write time the engine reports
 - Size: S
 
 #### Step 4.2 — The import menus and drops offer Index and start from the project's saved way in (#4952)
+- Status: open
 - Behaviours: `source.sync.four-ways-in`
 - Tests: fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift (extended)
+- Files: fichero/fichero/Models/RecipeSetupStore.swift, fichero/fichero/Views/Sidebar/ItemRow/SidebarItemRow+DropHandlers.swift, fichero/Tests/Unit/general/Models/RecipeSetupFlowTests.swift
+- Done when: RecipeSetupFlowTests.swift: the import menus and drops offer Index and start from the project's saved way in
 - Size: S
 
 ### Stage 5 — The project as text: the vault (#8125)
@@ -453,46 +502,85 @@ Each step is about one day. The vault's writer is one more format behind the syn
 record stream; Step 5.1 also gives `export/open-standards-profile.md` its `profile.views.vault-is-a-view`.
 
 #### Step 5.1 — The vault written: a file per record, wikilinks, images referenced, statements anchored, private left out (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.one-more-synced-folder`, `source.sync.vault.file-per-record`, `source.sync.vault.images-referenced`, `source.sync.vault.statement-anchor-and-citations`, `source.sync.vault.private-by-default`
 - Tests: test_vault_written.py (not yet written)
+- Files: vault.py (to write), fichero-server/src/fichero_server/sync_folder.py, test_vault_written.py (to write)
 - Depends on: 2.2
+- Done when: test_vault_written.py: a fixture project gives one file per record in its folder, every reference is a wikilink, no image is copied, a restricted page is absent and named in the loss report
 - Size: M
 
 #### Step 5.2 — The same project writes the same bytes, and the folder opens as Markdown (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.deterministic`, `source.sync.vault.opens-as-markdown`
 - Tests: test_vault_deterministic.py (not yet written), test_vault_opens_as_markdown.py (not yet written)
+- Files: vault.py, test_vault_deterministic.py (to write), test_vault_opens_as_markdown.py (to write)
+- After: Step 5.1 (shares vault.py)
 - Depends on: 5.1
+- Done when: test_vault_deterministic.py: two writes, and one from records loaded in another order, give the same bytes and a no-op write leaves every file's time alone; test_vault_opens_as_markdown.py: every file parses and every wikilink resolves
 - Size: S
 
 #### Step 5.3 — Vault edits come back as proposals: the round trip vault to database and back (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.edits-come-back-as-proposals`, `source.sync.read-back-formats`
 - Tests: test_vault_edits_are_proposals.py (not yet written)
+- Files: vault_readback.py (to write), fichero-server/src/fichero_server/sync_folder.py, test_vault_edits_are_proposals.py (to write)
+- After: Step 1.3 (shares sync_folder.py)
 - Depends on: 5.2, 1.3
+- Done when: test_vault_edits_are_proposals.py: an edited label is one proposal, accepted it writes the edited file back byte for byte, and a broken front matter proposes nothing
 - Size: M
 
-#### Step 5.4 — A field changed on both sides is a contradiction in the review list (#8125)
+### Stage 6 — Storage beyond the local disk (#7248)
+
+#### Step 6.1 — Originals are read and written through one storage interface, the local disk its first backend (#7248)
+- Status: open
+- Behaviours: `source.sync.storage-backend`
+- Tests: test_original_storage.py (not yet written)
+- Files: storage.py (to write), fichero-server/src/fichero_server/sync_folder.py, test_original_storage.py (to write)
+- After: Step 5.3 (shares sync_folder.py)
+- Done when: test_original_storage.py: the synced folder reads and writes through the interface with the local disk behind it, with every existing synced-folder test still passing, and a backend that reports itself offline is listed as unavailable and not as files deleted outside
+- Size: M
+
+### Stage 7 — The vault's later halves
+
+#### Step 7.1 — A field changed on both sides is a contradiction in the review list (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.conflict-is-a-contradiction`
 - Tests: test_vault_conflict_contradiction.py (not yet written)
+- Files: vault_readback.py, test_vault_conflict_contradiction.py (to write)
 - Depends on: 5.3
+- Done when: test_vault_conflict_contradiction.py: a field changed in both record and file is one contradiction row with both values shown and the file unchanged until decided
 - Size: S
 
-#### Step 5.5 — Optional local git: one commit per write, no remote, no push (#8125)
+#### Step 7.2 — Optional local git: one commit per write, no remote, no push (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.git-optional-and-local`
 - Tests: test_vault_git_local.py (not yet written)
+- Files: vault_git.py (to write), test_vault_git_local.py (to write)
 - Depends on: 5.2
+- Done when: test_vault_git_local.py: one commit per write containing only the files Fichero wrote, no repository made unasked, no remote and no push
 - Size: S
 
-#### Step 5.6 — Branches as interpretations, and a findings train as a merge (#8125)
-- Behaviours: `source.sync.vault.branches-are-interpretations`, `source.sync.vault.findings-train-is-a-merge`
-- Tests: test_vault_git_branches.py (not yet written), test_vault_findings_train.py (not yet written)
-- Depends on: 5.3, 5.5
-- Size: M
-
-#### Step 5.7 — Tinderbox writes and reads the vault's model (#8125)
+#### Step 7.3 — Tinderbox writes and reads the vault's model (#8125)
+- Status: open
 - Behaviours: `source.sync.vault.tinderbox-same-model`
 - Tests: test_tinderbox_maps_vault_model.py (not yet written)
+- Files: vault_tinderbox.py (to write), test_tinderbox_maps_vault_model.py (to write)
 - Depends on: 5.3
+- Done when: test_tinderbox_maps_vault_model.py: the AppleScript built for a fixture record names its front matter keys and links, and a second export updates the note holding that id
 - Size: S
+
+### Stage 8 — Branches as interpretations
+
+#### Step 8.1 — Branches as interpretations, and a findings train as a merge (#8125)
+- Status: open
+- Behaviours: `source.sync.vault.branches-are-interpretations`, `source.sync.vault.findings-train-is-a-merge`
+- Tests: test_vault_git_branches.py (not yet written), test_vault_findings_train.py (not yet written)
+- Files: vault_git.py, test_vault_git_branches.py (to write), test_vault_findings_train.py (to write)
+- After: Step 7.2 (shares vault_git.py)
+- Depends on: 5.3, 7.2
+- Done when: test_vault_git_branches.py: another branch checked out means no write and the status says so, and a marked branch's changes are proposals grouped under its name; test_vault_findings_train.py: three findings are three commits on the lead's branch and landing is one merge commit
+- Size: M
 
 ## Test matrix
 
@@ -508,11 +596,11 @@ adoption of a TEI folder written by another tool); a load test on a folder of th
    readings; then it joins the read-back formats with no change here. **Changed for the vault** (owner
    2026-12-19, #8125): a vault's Markdown comes back, as proposals through the review list, never straight to the
    record (`source.sync.vault.edits-come-back-as-proposals`); any other Markdown stays out only.
-4. **Open** (#8125). **A vault file's name: label and id, or id alone?** `<label>--<id>.md` reads well in Obsidian
+4. **Ruled** (manager 2026-12-27, engineering; the owner may change it): label and id, as recommended. **A vault file's name: label and id, or id alone?** `<label>--<id>.md` reads well in Obsidian
    but renaming a name renames its file and rewrites every file that links it; `<id>.md` with the label in the
    front matter's `aliases` keeps diffs small but shows ids as titles. *Recommend:* label and id, as the fixed
    layout does.
-5. **Open** (#8125). **Branches as interpretations: only marked branches, or every branch?** *Recommend:* only a
+5. **Ruled** (manager 2026-12-27, engineering; the owner may change it): only marked branches, as recommended. **Branches as interpretations: only marked branches, or every branch?** *Recommend:* only a
    branch the person marks in the folder's status as an interpretation (as written); other branches are the
    person's own drafts and are left alone.
 2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: "edited outside Fichero", never assumed to be a person's. **Who made an outside edit, in a relaxed project?** A file's edit carries no author.
@@ -521,6 +609,10 @@ adoption of a TEI folder written by another tool); a load test on a folder of th
 3. **Answered** (design lead 2026-10-04, applying the spec's lean): The same quiet period Activity uses after a correction. **How long is the quiet period before a rewrite?** *Recommend:* the same quiet period the
    activity system uses for re-extraction after a correction, so a run of corrections makes one
    write.
+
+6. **Open** (#7248, owner). **Which storage backends first: a mounted network share (SMB or NFS), or an S3-compatible object store?**
+   *Recommend:* the mounted share first (Step 6.1's interface plus a path on a mount, no credentials in Fichero), and an
+   S3-compatible store only when a project asks for it, with its keys kept in the Keychain.
 
 Older questions: see `source-model.md`.
 
