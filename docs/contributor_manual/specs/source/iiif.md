@@ -537,7 +537,7 @@ In, by reference:
   collection, image, annotation page, and each redirect) is https, with no credentials, on a name
   that resolves only to global addresses; a manifest larger than 64 MB is refused. *Built, pinned by
   `fichero-server/tests/unit/importers/test_iiif_fetch_is_safe_and_polite.py`: `media/iiif_engine.py::safe_get` checks every
-  address and redirect, and `media/iiif_fetch.py::urllib_get_once` refuses a body over 64 MB. Not built: the cluster runner (`remote_read/runner.py`, which fetches `iiif_service` URLs on a login node) uses the plain `urllib_get`, so redirects are followed unchecked with no https, public-address or 64 MB check; and `safe_get` resolves the name and lets urllib resolve it again, so a rebinding name passes. Test (to write): in `test_iiif_fetch_is_safe_and_polite.py` and `remote_read/test_reading_at_scale.py` (the runner refuses a loopback service, a plain-http redirect, a 65 MB body and a rebinding name).*
+  address and redirect, and `media/iiif_fetch.py::urllib_get_once` refuses a body over 64 MB. Not built: the cluster runner (`remote_read/runner.py`, which fetches `iiif_service` URLs on a login node) uses the plain `urllib_get`, so redirects are followed unchecked with no https, public-address or 64 MB check; and `safe_get` resolves the name and lets urllib resolve it again, so a rebinding name passes. Test (a case to add): in `test_iiif_fetch_is_safe_and_polite.py` and `remote_read/test_reading_at_scale.py` (the runner refuses a loopback service, a plain-http redirect, a 65 MB body and a rebinding name).*
 - `iiif.fetch.polite-per-host` — **[PARTIAL]** (#5671 → #6921) one fetcher serves the engine: at most four requests in
   flight to a host, at most two of them background work; `429` and `503` slow the whole host for
   the `Retry-After`; failures back off with jitter; the User-Agent names Fichero. *Built:
@@ -729,7 +729,7 @@ Out:
   `/api/iiif/iiif/manifest/{id}` (measured again 2026-11-21: its own id answers `404`). A served
   manifest takes its base from the request; one written to a file or a site takes it from where
   it is published (`iiif.publish.static`).
-  **Built:** (#6806; `fichero-server/tests/unit/api/test_iiif_export_a_viewer_can_open_6806.py`) the served manifest, lines page and local image service take their base from the request, the manifest's `id` is the address that answers, and `info.json` carries an absolute id. **Not built:** a manifest written to a file or a site. Test (to write): test_iiif_presentation_tree.py (every id of a served folder manifest and collection is absolute and answers).
+  **Built:** (#6806; `fichero-server/tests/unit/api/test_iiif_export_a_viewer_can_open_6806.py`) the served manifest, lines page and local image service take their base from the request, the manifest's `id` is the address that answers, and `info.json` carries an absolute id. **Not built:** a manifest written to a file or a site. Test (a case to add): test_iiif_presentation_tree.py (every id of a served folder manifest and collection is absolute and answers).
 - `iiif.export.every-line-with-its-outline` — **[PARTIAL]** (#5326, #6806) the lines page carries every line of the working
   pass: its outline as an SVG selector when it has one (the box as the `xywh` fallback), its
   baseline, and a body only when it has a reading. Today a line with no reading is left out
@@ -789,7 +789,7 @@ Server:
   *Built: one manifest per document. Not built: folders, collections, the library, the new addresses.*
 - `iiif.serve.release-tier` — **[GAP]** (#5327 → #6932) importing from IIIF and the image and presentation routes are
   in every build that has sharing, not only a dev build (`scripts/gen_feature_tiers.py`'s source;
-  today `'/api/iiif': 'dev'`). The menu item is not shown where the route is not. Not built: beta first, once Stages 1 and 2 are in and access control (`iiif.serve.only-what-may-be-read`) holds (Step 2.8); release with Stage 4 (Step 4.8). Test (to write): test_iiif_routes_are_in_a_released_build.py.
+  today `'/api/iiif': 'dev'`). The menu item is not shown where the route is not. Not opened yet: beta first, once Stages 1 and 2 are in and the access-control step holds (Step 2.8); release with Stage 4 (Step 4.8). Test (to write): test_iiif_routes_are_in_a_released_build.py.
 - `iiif.serve.only-what-may-be-read` — **[GAP]** (#5327 → #9009) only what the asking account may read is served;
   withheld material is absent from manifests and a `404` from the image service; the routes take
   the same token as every other route.
