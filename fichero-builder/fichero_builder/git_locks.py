@@ -128,6 +128,13 @@ def clear_build_tree(run, tree: str, lane: str, since: float, procs=None, sleep=
         sleep(WAIT_TICK_S)
 
 
+def ready_build_tree(tree: str) -> str:
+    """#8672: a stable build tree is registered for a stop to end its git children, and a stale lock it holds is cleared before its checkout."""
+    BUILD_TREES.add(tree)
+    clear_build_tree(local, tree, "train", since=TRAIN_SINCE[0] or time.time())
+    return tree
+
+
 def end_stopped(since: float, lane: str = "train", sleep=time.sleep, clock=time.time) -> None:
     """A train stopped at its time limit: end the git children it left on each stable build tree, then clear a leftover lock (#8672).
     A lock still held after `STOP_WAIT_S` is left for the next train, which waits for it; the stop itself never raises."""

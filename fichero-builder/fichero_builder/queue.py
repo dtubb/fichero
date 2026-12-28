@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase, worker_count
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -389,14 +389,12 @@ def store(lane: dict, expect: tuple | None = None) -> bool:
 
 
 def workers(root) -> int:
-    f = Path(root) / "harness.toml"
-    return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers", 1)) if f.is_file() else 1
+    return worker_count.workers(root)
 
 
 def worker_slots(root, lanes_n: int) -> int:
     """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all."""
-    w = workers(root)
-    return 0 if w == 0 else max(w, lanes_n)
+    return worker_count.slots(root, lanes_n)
 
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
@@ -5116,8 +5114,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
-            if (n := _safe(worker_slots, root, lanes_n)) is not None:  # #8702: [queue].workers is read each tick; a refused file keeps the last count
-                workers_n = n
+            workers_n = worker_count.live(root, lanes_n, workers_n)  # #8702: [queue].workers is read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))

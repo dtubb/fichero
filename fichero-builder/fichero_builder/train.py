@@ -249,17 +249,14 @@ def run_train(steps: list[dict], *, merge: Callable, rung: Callable, rungs_for: 
     `resume={"candidate", "passed": {rung: row}, "conflicts"}`: no merge, and a rung that passed on it is not run again; its saved row is
     reported again with `resumed`, so the step's owed whole-tests dirs still count. `touches_app(head)`: the step changes a
     [check].build_paths file; on a swift-tests NOT RUN those steps are set aside and the rest lands (dev-workflows.check.swift-tests-command)."""
-    t0 = time.time()
-    git_locks.TRAIN_SINCE[0] = t0  # #8672: the next train clears a build-tree lock older than this
+    t0 = git_locks.TRAIN_SINCE[0] = time.time()  # #8672: the next train clears a build-tree lock older than this
     try:
         res = _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swift, on_candidate, touches, side_by_side, resume, on_progress,
                          touches_app, infra, python_at_once)
         if any(r.get("name") == "swift-tests" and r.get("phase") == "train" and not r.get("held") for r in res.rungs):  # it ran cases
             flaky_passed(t0)
         return res
-    except OutOfTime as e:
-        git_locks.end_stopped(t0)  # #8672: a stopped train ends its git children and clears the stale lock it left
-        return _stopped(e, steps, clock)
+    except OutOfTime as e: git_locks.end_stopped(t0); return _stopped(e, steps, clock)  # noqa: E701,E702  #8672: a stopped train ends its git children and clears the stale lock it left
 
 
 def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:

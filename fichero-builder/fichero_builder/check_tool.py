@@ -2839,9 +2839,7 @@ def _stable_build_tree(root, cfg: Config) -> str:
     sha = (_lines(root, "rev-parse", "HEAD") or [""])[0]
     common = (_lines(root, "rev-parse", "--path-format=absolute", "--git-common-dir") or [""])[0]
     repo = str(Path(common).parent) if common.endswith("/.git") else common
-    tree = Path(_build_tree_path(cfg))
-    git_locks.BUILD_TREES.add(str(tree))  # #8672: a stopped train ends its git children and clears this tree's lock
-    git_locks.clear_build_tree(git_locks.local, str(tree), "train", since=git_locks.TRAIN_SINCE[0] or time.time())  # #8672: a stale lock is cleared, a live one waited for
+    tree = Path(git_locks.ready_build_tree(_build_tree_path(cfg)))  # #8672: the lock a stopped train left is cleared before the checkout
     if not (tree / ".git").exists():
         tree.parent.mkdir(parents=True, exist_ok=True)
         _git(repo, "worktree", "prune")
