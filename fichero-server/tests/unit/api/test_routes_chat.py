@@ -214,6 +214,7 @@ class TestChatWithSources:
                 "char_end": 50,
                 "claim_id": None,
                 "page_number": None,
+                "page_label": None,
             }
         ]
         assert data["model_used"] == "openai/gpt-4o-mini"
@@ -275,6 +276,7 @@ class TestChatWithSources:
                 "char_end": 27,
                 "claim_id": None,
                 "page_number": None,
+                "page_label": None,
             }
         ]
 
@@ -552,6 +554,7 @@ class TestChatWithSources:
                 "char_end": None,
                 "claim_id": None,
                 "page_number": None,
+                "page_label": None,
             }
         ]
 
