@@ -836,6 +836,53 @@ def test_a_guard_data_approval_narrower_than_the_batch_proposes_the_widened_appr
     assert "widened" in out and "the check is red" not in out
 
 
+def test_a_guard_data_change_that_landed_on_origin_after_the_pin_is_no_part_of_a_rebased_batch(tmp_path):
+    """#8799: origin/integration shrank a guard data file after the pin. The lane's local integration ref lags origin, and the batch is
+    rebased onto origin. A diff against the local ref counts the shrink as the batch's own, so the batch was held as 'guard data changed
+    by the batch'. The batch's guard data is what it changed from its merge base with origin/integration: the shrink is no part of it."""
+    up, origin, lane = tmp_path / "up", tmp_path / "origin.git", tmp_path / "lane"
+    cfg = ("-c", "user.name=t", "-c", "user.email=t@e")
+    subprocess.run(["git", "init", "-q", "-b", "integration", str(up)], check=True)
+    (up / "scripts").mkdir()
+    (up / "scripts" / "check_x_known_gaps.json").write_text('["GET /a", "GET /b"]\n')
+    (up / "pkg").mkdir()
+    (up / "pkg" / "a.py").write_text("1\n")
+    _g(up, *cfg, "add", ".")
+    _g(up, *cfg, "commit", "-qm", "base")
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    _g(up, "push", "-q", str(origin), "integration")
+    _g(origin, "symbolic-ref", "HEAD", "refs/heads/integration")
+    subprocess.run(["git", "clone", "-q", str(origin), str(lane)], check=True)
+    _g(lane, "checkout", "-q", "-b", "wave")
+    (lane / "pkg" / "a.py").write_text("2\n")
+    _g(lane, *cfg, "commit", "-qam", "batch")
+    (up / "scripts" / "check_x_known_gaps.json").write_text('["GET /a"]\n')  # the shrink lands on origin; the lane's local integration stays behind
+    _g(up, *cfg, "commit", "-qam", "shrink")
+    _g(up, "push", "-q", str(origin), "integration")
+    _g(lane, "fetch", "-q", "origin")
+    _g(lane, *cfg, "rebase", "-q", "origin/integration")
+    shrink = "scripts/check_x_known_gaps.json"
+    assert shrink in work.lane_diff(str(lane), work.r_since(str(lane), "integration"), "HEAD", "--name-only").split(), "the old diff counts the shrink as the batch's"
+    assert work.batch_files(str(lane), "origin/integration", "HEAD") == ["pkg/a.py"]
+
+
+def test_a_guard_data_shrink_that_landed_on_origin_is_not_blamed_on_a_rebased_batch(chain, monkeypatch, capsys):
+    """#8799: the local integration ref lags origin. Against it the batch's diff counts the shrink of a guard data file that landed on
+    origin after the pin; against origin/integration it is the batch's own code only. A red ladder must not be held as 'guard data
+    changed by the batch' for a file the worker never touched."""
+    (chain.tmp / "harness.toml").write_text(RULES.replace('[check]\n', '[check]\ncheck_paths = ["scripts/"]\n'))
+    monkeypatch.setattr(work, "r_since", lambda repo, branch: "b" * 40)
+
+    def git(repo, *args):
+        onto_origin = any(a.startswith("origin/integration...") for a in args)
+        out = "pkg/a.py\n" if onto_origin else "pkg/a.py\nscripts/check_x_known_gaps.json\n"
+        return types.SimpleNamespace(stdout=out, returncode=0, stderr="")
+    monkeypatch.setattr(work, "_git", git)
+    monkeypatch.setattr(work, "do_check", lambda a, repo, since, head, ladder: {"ok": False, "failed": "guards", "rungs": []})
+    chain()
+    assert "guard data changed by the batch" not in capsys.readouterr().out
+
+
 BAKE = "import hashlib, pathlib; pathlib.Path('ident.txt').write_text(hashlib.sha256(pathlib.Path('contract.json').read_bytes()).hexdigest() + chr(10))"
 
 
