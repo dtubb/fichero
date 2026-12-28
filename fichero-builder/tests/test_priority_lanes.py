@@ -163,7 +163,7 @@ def test_two_steps_blocked_on_a_person_past_the_threshold_free_their_slots_for_a
     assert [s[0] for s in fake.starts] == ["head"]
 
 
-def test_a_step_blocked_for_less_than_the_threshold_still_holds_its_slot(state):
+def test_a_step_blocked_for_less_than_the_threshold_holds_no_slot(state):
     _blocked_pair(state, 5 * 60)
     fake = Fake()
     queue.tick(fake.procs, {"b1": "proc-0", "b2": "proc-1"}, workers_n=2, push=False, out=lambda s: None)

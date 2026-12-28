@@ -1017,7 +1017,10 @@ def _done_swift_gate(root: Path, sha: str) -> str | None:
     import io
     import subprocess
     land = client.land_branch(root)
-    names = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{land}...{sha}"], capture_output=True, text=True).stdout.split()
+    diff = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{land}...{sha}"], capture_output=True, text=True)
+    if diff.returncode != 0:
+        return f"git diff {land}...{sha} failed, so the Swift gate cannot tell whether this is a Swift diff: {diff.stderr.strip()[-500:]}"
+    names = diff.stdout.split()
     if not any(n.endswith(".swift") for n in names):
         return None
     buf = io.StringIO()

@@ -4,7 +4,7 @@ IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
-BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long stops holding a writer slot
+BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long is named by the starved alert as freed; since #8698 a blocked step holds no slot at all
 ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
 SLOT_HOLDERS = ("sent", "fixing", "queued", "red")  # #8698 (ruling 2026-12-28): a blocked step waits for an answer and holds no writer slot; it counts again once written
 
