@@ -15,6 +15,19 @@ from pathlib import Path
 from fichero_builder import target_milestones
 
 ROADMAP = Path(target_milestones.PATH)
+ORDER: list = [()]  # the milestones in build order (milestones.txt), read each tick by order_tick (#8700)
+
+
+def milestone_rank(x: dict) -> int:
+    """#8700: a lane's place in build order; a milestone ORDER does not list ranks after every listed one."""
+    names = ORDER[0]
+    return names.index(x["milestone"]) if x.get("milestone") in names else len(names)
+
+
+def order_tick(procs) -> None:
+    """#8700: the build order the in-flight cap counts by, read from milestones.txt; a procs with no root keeps the order it has."""
+    if root := getattr(procs, "root", ""):
+        ORDER[0] = tuple(build_order(root)[0])
 
 
 class Missing(RuntimeError):
