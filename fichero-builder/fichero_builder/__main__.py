@@ -196,6 +196,7 @@ def main(argv=None) -> int:
     dn.add_argument("lane"), dn.add_argument("sha", nargs="?", default=""), dn.add_argument("--sha", dest="sha_opt", default="")
     dn.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     dn.add_argument("--no-presubmit", action="store_true", help="skip the lane's ready check with guards (the manager's call, e.g. a known-red guard)")
+    dn.add_argument("--root", default=".", help="the lane's worktree: a Swift diff there gets `builder swift build` before DONE (#8956)")
     cl = sub.add_parser("check-lane", help="the console's Run check (owner 2026-11-02): the pinned ladder over a lane's HEAD now, beside the loop; lands nothing")
     cl.add_argument("lane"), cl.add_argument("--root", default="."), cl.add_argument("--state", help="where the queue and the journal live")
     pc = sub.add_parser("precheck", help="the ladder's guards (every pinned guard the guards rung runs, the contract and since guards) over a worktree's HEAD in a scratch tree with the pinned copies laid over it, as the ladder does; each red with its exact fix when it is mechanical; lands nothing")
@@ -579,6 +580,9 @@ def main(argv=None) -> int:
                 return 1
             if said.startswith(("presubmit skipped", "presubmit green but")):
                 print(said.splitlines()[0])
+        if (swift_why := _done_swift_gate(Path(a.root).resolve(), a.sha_opt or a.sha or "HEAD")):
+            print(f"REFUSED: {swift_why}")
+            return 1
         why = queue.done(a.lane, a.sha_opt or a.sha)
         paused = not why and any(x["id"] == a.lane and x.get("paused") for x in queue.load())
         print(f"REFUSED: {why}" if why else f"{a.lane}: DONE at {(a.sha_opt or a.sha or 'its HEAD')[:12]}, snapshot in land-{a.lane}; "
@@ -1005,6 +1009,21 @@ def main(argv=None) -> int:
                       tick_s=a.tick, procs=procs, handoff=a.handoff, feed=a.feed, seq=a.seq, role=a.role, rules=a.rules,
                       provider=a.provider if a.kind == "pi" else cli_worker.PROVIDER.get(a.kind, "claude-code"), attach=a.attach, outstanding=not a.idle, base_sha=a.base, resume=a.resume)
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
+
+
+def _done_swift_gate(root: Path, sha: str) -> str | None:
+    """#8956: a Swift diff gets `builder swift build` before its DONE is recorded. Returns the refusal text (the compiler errors), or None."""
+    import contextlib
+    import io
+    import subprocess
+    land = client.land_branch(root)
+    names = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{land}...{sha}"], capture_output=True, text=True).stdout.split()
+    if not any(n.endswith(".swift") for n in names):
+        return None
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = _swift(argparse.Namespace(what="build", only=[], lane="", root=str(root), state="", wait_min=try_run.WAIT_MAX_MIN))
+    return None if rc == 0 else f"the Swift build is red; fix it, then done again:\n{buf.getvalue()[-3000:]}"
 
 
 def _swift(a) -> int:
