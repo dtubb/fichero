@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, clone_health, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -343,8 +343,8 @@ def rules_problems(root) -> list[str]:
             out.append(f"harness.toml [check].{name} is not declared")
     if c.python and not Path(c.python).is_absolute():
         out.append(f"[check].python {c.python!r} must be an absolute path (no PATH lookup, no shim)")
-    if c.engine_repo:
-        out += clone_health.problems(c.engine_repo)
+    if c.engine_repo and not (Path(c.engine_repo) / ".git").exists():  # first real check 2026-11-01: a tree under ~ is unreadable to the jailed user
+        out.append(f"[check].engine_repo {c.engine_repo!r} is not a git repository (clone the owner's repo there, readable by the jailed user)")
     land = tomllib.loads(f.read_text()).get("land", {})
     if unknown := sorted(set(land) - {"branch", "boundary", "pinned_dir", "worktree_grace_hours", "repo", "release_branch", "review_generated"}):
         out.append(f"harness.toml [land]: unknown keys {unknown}")
