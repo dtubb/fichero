@@ -26,11 +26,20 @@ final class SelectPointerTests: XCTestCase {
     }
 
     /// Host a layer over `lines` (all shown) and play `script` through the feed; returns the selection.
-    private func play(_ script: [PreviewPointerEvent], onDrawBox: (([Double]) -> Void)? = nil) async throws -> RegionSelection {
+    private func play(_ script: [PreviewPointerEvent], onDrawBox: (([Double]) -> Void)? = nil,
+                      onDrawBaseline: (([[Double]]) -> Void)? = nil, shaped: Bool = false,
+                      onReshape: ((SegmentShapes.Target, [[Double]]) -> Void)? = nil) async throws -> RegionSelection {
         let selection = RegionSelection()
+        var shown = lines
+        if shaped {  // a selected square polygon: ⌥ on a corner handle removes that vertex
+            var square = OCRGeometryBox(text: "d", bbox: [0.2, 0.5, 0.4, 0.4], level: "line", confidence: nil)
+            square.shapes = [.polygon([[0.2, 0.5], [0.6, 0.5], [0.6, 0.9], [0.4, 0.95], [0.2, 0.9]])]
+            shown.append(square)
+            selection.select(shown.count - 1, artifactId: "art", documentId: "page", in: shown)
+        }
         let feed = PreviewPointerFeed()
         var layer = RegionInteractionLayer(
-            boxes: lines.enumerated().map { (index: $0.offset, box: $0.element) }, allBoxes: lines,
+            boxes: shown.enumerated().map { (index: $0.offset, box: $0.element) }, allBoxes: shown,
             visible: CGRect(x: 0, y: 0, width: 1, height: 1), artifactId: "art",
             documentId: "page", marquees: nil, imagePixelSize: nil, isAddingRegion: false,
             drawsSelection: false, pointer: feed,
@@ -39,11 +48,15 @@ final class SelectPointerTests: XCTestCase {
         if let onDrawBox {
             layer.drawsSegments = true
             layer.onDrawBox = onDrawBox
+            layer.onDrawShapeCommit = onDrawBaseline.map { commit in { _, points in commit(points) } }
         }
+        layer.onReshapeCommit = onReshape.map { commit in { _, target, points in commit(target, points) } }
+        let state = WindowState(libraryId: UUID())
+        state.isEditingSegments = shaped
         let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: 100, y: 100), size: size),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         let host = NSHostingView(
-            rootView: layer.environment(WindowState(libraryId: UUID())).frame(width: size.width, height: size.height)
+            rootView: layer.environment(state).frame(width: size.width, height: size.height)
         )
         window.contentView = host
         defer { window.contentView = nil }
@@ -117,6 +130,40 @@ final class SelectPointerTests: XCTestCase {
         let selection = try await play(loopRoundC(option: true, control: false, release: (0.95, 0.85)), onDrawBox: { drawn.append($0) })
         XCTAssertEqual(drawn.count, 1, "one box is drawn")
         XCTAssertTrue(selection.indices.isEmpty, "and nothing is lassoed")
+    }
+
+    /// `source.editor.make-new-in-the-preview`: ⌥-clicks on empty page in Select place the points of a baseline,
+    /// and a ⌥-double-click finishes it; no box is drawn.
+    func testOptionClicksPlaceABaselineAndADoubleClickFinishesIt() async throws {
+        var boxes: [[Double]] = []
+        var baselines: [[[Double]]] = []
+        func optionClick(_ across: Double, _ down: Double) -> [PreviewPointerEvent] {
+            [event(.pressed, across, down, option: true), event(.released, across, down, option: true)]
+        }
+        var second = PreviewPointerEvent(phase: .pressed, point: CGPoint(x: 0.5, y: 0.92), shift: false, clickCount: 2)
+        second.option = true
+        let script = optionClick(0.1, 0.9) + optionClick(0.3, 0.91) + optionClick(0.5, 0.92)
+            + [second, event(.released, 0.5, 0.92, option: true)]
+        _ = try await play(script, onDrawBox: { boxes.append($0) }, onDrawBaseline: { baselines.append($0) })
+        XCTAssertTrue(boxes.isEmpty, "a click is not a box")
+        XCTAssertEqual(baselines.count, 1, "one baseline is made")
+        XCTAssertEqual(baselines.first?.count, 3, "with the three points clicked")
+    }
+
+    /// A ⌥-click on a selected shape's corner handle, on the part outside its box, removes the vertex: it does
+    /// not start a box or a baseline point (Reshape runs before `handleBoxDraw`).
+    func testOptionClickOnAHandleRemovesTheVertexNotStartsABox() async throws {
+        var boxes: [[Double]] = []
+        var baselines: [[[Double]]] = []
+        var removed: [[Double]] = []
+        let corner = (0.605, 0.5)  // just outside the box's top-right corner, within the handle's reach
+        _ = try await play(
+            [event(.pressed, corner.0, corner.1, option: true), event(.released, corner.0, corner.1, option: true)],
+            onDrawBox: { boxes.append($0) }, onDrawBaseline: { baselines.append($0) }, shaped: true,
+            onReshape: { _, points in removed = points }
+        )
+        XCTAssertEqual(removed.count, 4, "the corner vertex is removed")
+        XCTAssertTrue(boxes.isEmpty && baselines.isEmpty, "and no box or baseline point is started")
     }
 }
 #endif
