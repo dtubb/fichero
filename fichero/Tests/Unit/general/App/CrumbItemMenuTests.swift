@@ -1,5 +1,5 @@
-import Foundation
 @testable import Fichero
+import Foundation
 import Testing
 
 /// #8404: right-clicking the item name in the window toolbar, or a crumb of a pane's breadcrumb, opens that item's
