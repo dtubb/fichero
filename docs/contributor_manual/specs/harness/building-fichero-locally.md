@@ -7554,6 +7554,13 @@ Swift checks in minutes:
   `fichero-builder/tests/test_try_run.py::test_a_full_share_queues_and_never_spills_into_the_workers_tree_unless_the_managers_switch_is_on`,
   `fichero-builder/tests/test_try_run.py::test_a_queued_try_answers_not_run_before_the_clis_wait_ends_even_when_the_loop_picks_it_up_late`. Measure: minutes from a try's request to its verdict, per
   route; the share of Swift tries that end NOT RUN. Serves: fast.
+- `local.pace.swift-command` [PARTIAL] (#8956) — a worker runs `builder swift build` (the app and its tests) or
+  `builder swift test [--only TestClass]` (the named Swift suites) on a runner through the same try path, and the
+  compiler errors or failing tests come back as text into its tree. `builder done` runs the build for a diff that
+  touches a `.swift` file and refuses the DONE when it is red. Built: `fichero-builder/fichero_builder/__main__.py`
+  (`_swift`, `_done_swift_gate`), `fichero-builder/tests/test_swift_command.py`, `fichero-builder/tests/test_done_swift_gate.py`.
+  Not built: the Swift unit tests in `builder done` (they need named suites); the Swift tests a diff touches are the worker's call.
+  Serves: fast.
 
 Less waiting on people and on reds:
 
