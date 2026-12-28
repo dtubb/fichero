@@ -226,12 +226,20 @@ def _net_down(why: str, raises: bool) -> str:
     return f"{NETWORK_DOWN}: {why}"
 
 
+def _union_line(g: str, p: str) -> str:
+    """#8955: an append-only list's conflict as one shell line, run in the worktree: the three stages (base, integration's, the lane's)
+    merged by `git merge-file --union`, so both sides' lines are kept, then added. A missing base (no common ancestor) is empty."""
+    q = shlex.quote(p)
+    return (f"d=$(mktemp -d) && {{ {g} show :1:{q} > $d/base || : > $d/base; }} && {g} show :2:{q} > $d/ours && {g} show :3:{q} > $d/theirs && "
+            f"{g} merge-file -p --union $d/ours $d/base $d/theirs > {q}; rc=$?; rm -rf $d; [ $rc -eq 0 ] && {g} add -- {q}")
+
+
 def do_rebase(a, branch: str, raises: bool = False) -> str:
     """As the worker: fetch origin and rebase the worktree onto origin/<branch>, so a lane that lands after another is judged
     on the range that will land. '' = done; otherwise why (the rebase aborted, never resolved here).
-    The one conflict it resolves itself (manager 2026-11-04: every landing made the other lanes' batches conflict ONLY on the generated
-    contract identity, redone by hand): when every conflicted path is one of `[check].generated`, upstream's copy is taken and
-    `[check].rebake` re-bakes it from the merged sources, then the rebase goes on; any other conflict aborts as before. After such a
+    What it resolves itself (manager 2026-11-04, #8955): a conflicted path in `[check].generated` takes upstream's copy and `[check].rebake`
+    re-bakes it from the merged sources; one in `[check].append_only` keeps both sides' lines (git merge-file --union); then the rebase
+    goes on, also when a hand-written path conflicts beside them. A hand-written conflict aborts the rebase and is the worker's. After such a
     rebase the identity is re-baked once more at HEAD and, if that changed it, committed citing `[check].rebake_issue` with the
     lane's own trailers. One `rebake` journal row each."""
     q, g, wt = shlex.quote, shlex.quote(jail_git()), shlex.quote(str(a.worktree))
@@ -279,14 +287,18 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         if r.returncode == 0:
             break
         conflicted = set(as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.split())
-        if not conflicted or not gen or not bake or not conflicted <= gen:
+        gen_hit, app_hit = conflicted & gen, conflicted & set(cfg.append_only)  # #8955: what this round resolves itself
+        if not (gen_hit or app_hit) or (gen_hit and not bake):  # a hand-written path is left: the worker's, with the rebase aborted below
             break
-        paths = " ".join(q(p) for p in sorted(conflicted))
-        fix = as_worker(a, f"cd {wt} && {g} checkout --ours -- {paths} && {bake} && {g} add -- {' '.join(q(p) for p in sorted(gen))}")
+        cmds = []
+        if gen_hit:
+            cmds.append(f"{g} checkout --ours -- {' '.join(q(p) for p in sorted(gen_hit))} && {bake} && {g} add -- {' '.join(q(p) for p in sorted(gen_hit))}")
+        cmds += [_union_line(g, p) for p in sorted(app_hit)]
+        fix = as_worker(a, f"cd {wt} && " + " && ".join(cmds))
         if fix.returncode:
             break
-        rebaked += 1
-        journal.append("rebake", lane=a.name, branch=branch, files=sorted(conflicted), detail="upstream's generated files taken and re-baked")
+        rebaked += bool(gen_hit)
+        journal.append("rebake", lane=a.name, branch=branch, files=sorted(gen_hit | app_hit), detail="upstream's generated files taken and re-baked; append-only lists keep both sides' lines")
         r = as_worker(a, f"cd {wt} && GIT_EDITOR=true {g} rebase --continue")
         if r.returncode and not as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.strip():
             r = as_worker(a, f"cd {wt} && {g} rebase --skip")  # the commit held nothing but the generated files: empty now

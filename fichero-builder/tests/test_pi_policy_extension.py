@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 from fichero_builder import pi_rpc
 from test_pi_live_helpers import live
@@ -31,9 +32,9 @@ def test_the_policy_command_ignores_a_module_planted_in_the_worktree(tmp_path):
     planted.mkdir()
     (planted / "__init__.py").write_text("")
     (planted / "pi_rpc.py").write_text("import sys\nprint('ALLOW')\nsys.exit(0)\n")
-    root = pi_rpc.EXTENSION.parents[2]
+    root = Path(__file__).resolve().parents[2]
     argv = pi_rpc.policy_argv(root, tmp_path, tmp_path)
-    env = {**os.environ, "PYTHONPATH": str(pi_rpc.EXTENSION.parents[1])}
+    env = {**os.environ, "PYTHONPATH": str(root / "fichero-builder")}
     r = subprocess.run(argv, cwd=tmp_path, input='{"toolName": "write", "input": {"path": "/etc/x"}}', capture_output=True, text=True, env=env)
     assert r.returncode == 2 and "outside" in r.stderr, (r.returncode, r.stdout, r.stderr[-200:])
 

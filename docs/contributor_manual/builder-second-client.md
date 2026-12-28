@@ -126,7 +126,7 @@ Context: an earlier open-model trial (2026-10-18) did not match the Haiku/Sonnet
 **Done (verified):**
 
 - `P/pi_rpc.py`: `pi --mode rpc`, `prompt`/`steer`/`abort`/`get_session_stats`, a `Procs` set for `run` (`pi_procs`, line 175), a refusal when the model has no price (`priced`, line 163).
-- `pi/policy.ts`: a `tool_call` extension that sends each call to `pi_rpc policy`, which reuses `policy_hook.check`. It fails closed on a crash, a timeout or any answer except `ALLOW`. Pi's tool names map to the policy's; unknown names are refused.
+- `agents/adapters/pi/policy.ts`: a `tool_call` extension that sends each call to `pi_rpc policy`, which reuses `policy_hook.check`. It fails closed on a crash, a timeout or any answer except `ALLOW`. Pi's tool names map to the policy's; unknown names are refused.
 - `P/session.py:parse_session` reads Pi and Claude JSONL, including Pi's per-turn `cost`.
 - `P/budget.py:refusals` exempts Pi from the price table, because Pi sessions carry their own price.
 - `pipeline/pi-agent/models.json` declares an `omlx` provider (`qwen3.5-9b`, a local OpenAI-compatible endpoint, context 65536, cost 0).
@@ -157,7 +157,7 @@ Context: an earlier open-model trial (2026-10-18) did not match the Haiku/Sonnet
 
 | Step | What | Done when |
 |---|---|---|
-| `client-1` | `fichero-builder/pyproject.toml` (stdlib only, console script `builder`, package data for `console.html` and `pi/policy.ts`) | `pip install -e` works in a scratch venv, and `PYTHONPATH=. python -m fichero_builder` still runs from the old path (the live loop runs that way). |
+| `client-1` | `fichero-builder/pyproject.toml` (stdlib only, console script `builder`, package data for `console.html`; `agents/adapters/pi/policy.ts` is read from the folder) | `pip install -e` works in a scratch venv, and `PYTHONPATH=. python -m fichero_builder` still runs from the old path (the live loop runs that way). |
 | `client-2` | The eight hooks in section 2's table, each defaulting to today's literal. `work.py`'s direct `engine_repo`/`pinned_dir` reads refuse with a message instead of `KeyError`. | Per hook, one test that the default reproduces today's value and one that a set value is used. The existing tests are unchanged and green. |
 | `client-3` | `harness_*.py`, `lane_ready_check.sh` and the other `parents[2]/scripts` lookups move into the package, found through `[harness].scripts_dir` (default: the package's copy). Thin wrappers stay at the old `scripts/` paths. | Guards and the ready check are green. A test finds the scripts from an install outside a Fichero checkout. |
 

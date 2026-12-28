@@ -17,6 +17,17 @@ from fichero_builder import target_milestones
 ROADMAP = Path(target_milestones.PATH)
 
 
+def milestone_rank(x: dict, names: tuple) -> int:
+    """#8700: a lane's place in the build order `names`; a milestone the order does not list ranks after every listed one."""
+    return names.index(x["milestone"]) if x.get("milestone") in names else len(names)
+
+
+def order_tick(procs, order: list) -> None:
+    """#8700: the build order the in-flight cap counts by, read from milestones.txt into order[0]; a procs with no root keeps the order it has."""
+    if root := getattr(procs, "root", ""):
+        order[0] = tuple(build_order(root)[0])
+
+
 class Missing(RuntimeError):
     """The plan cannot be read (no milestones file, or a YAML file it needs with no PyYAML)."""
 

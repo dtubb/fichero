@@ -881,6 +881,48 @@ def test_a_rebase_with_any_other_conflict_beside_the_identity_is_aborted_as_befo
     assert why.startswith("rebase onto origin/integration stopped on a conflict in f") and work.REBASE_CONFLICT in why and not (scratch.wt / ".git" / "rebase-merge").exists()
 
 
+OPENAPI_BAKE = "import pathlib; pathlib.Path('openapi.json').write_text('baked' + chr(10))"
+
+
+def _openapi_world(scratch, append_only=()):
+    """#8955: a generated openapi.json (re-baked from contract.json) and a hand-written f, both changed on each side."""
+    (scratch.tmp / "pin" / "harness.toml").write_text(
+        f'[jail]\nuser = "wuser"\nworkroot = "{scratch.tmp}/wr"\n[check]\npython = "/py/python"\ngenerated = ["openapi.json"]\n'
+        f'append_only = {list(append_only)!r}\nrebake = ["python3", "-c", "{OPENAPI_BAKE}"]\nrebake_issue = "#4705"\n')
+    return OPENAPI_BAKE
+
+
+def test_a_rebase_conflict_in_a_generated_file_resolves_itself_and_a_hand_written_one_goes_to_the_worker(scratch):
+    """#8955 (2026-12-26..27: 217 rebases stopped on generated and append-only files): the openapi.json conflict is taken from integration
+    and re-baked; the hand-written f conflict is left, the rebase is aborted, and only f is named for the worker."""
+    _openapi_world(scratch)
+    (scratch.engine / "openapi.json").write_text("v0\n"), _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "base openapi")
+    _g(scratch.wt, "pull", "-q")
+    (scratch.wt / "openapi.json").write_text("mine\n"), (scratch.wt / "f").write_text("mine")
+    _g(scratch.wt, "add", "."), _g(scratch.wt, "commit", "-qm", "mine: openapi and f")
+    (scratch.engine / "openapi.json").write_text("theirs\n"), (scratch.engine / "f").write_text("theirs")
+    _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "theirs: openapi and f")
+    why = work.do_rebase(scratch.a, "integration")
+    assert why.startswith("rebase onto origin/integration stopped on a conflict in f") and work.REBASE_CONFLICT in why, why
+    assert "openapi" not in why.split(work.REBASE_CONFLICT)[0], "the generated file is not the worker's"
+    assert not (scratch.wt / ".git" / "rebase-merge").exists(), "the rebase is aborted, not left for a person"
+    rows = [r for r in journal.read() if r["event"] == "rebake"]
+    assert rows and "openapi.json" in rows[0]["files"], "the generated file was resolved and re-baked"
+
+
+def test_a_rebase_conflict_in_an_append_only_file_keeps_both_sides_lines(scratch):
+    """#8955: an append-only list (both sides added a line) resolves to both lines, and the rebase goes on."""
+    (scratch.tmp / "pin" / "harness.toml").write_text(
+        f'[jail]\nuser = "wuser"\nworkroot = "{scratch.tmp}/wr"\n[check]\npython = "/py/python"\nappend_only = ["notes.txt"]\n')
+    (scratch.engine / "notes.txt").write_text("a\n"), _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "base notes")
+    _g(scratch.wt, "pull", "-q")
+    (scratch.wt / "notes.txt").write_text("a\nmine\n"), _g(scratch.wt, "commit", "-qam", "mine: a note")
+    (scratch.engine / "notes.txt").write_text("a\ntheirs\n"), _g(scratch.engine, "commit", "-qam", "theirs: a note")
+    assert work.do_rebase(scratch.a, "integration") == ""
+    assert sorted((scratch.wt / "notes.txt").read_text().splitlines()) == ["a", "mine", "theirs"]
+    assert _g(scratch.wt, "status", "--porcelain") == "" and not (scratch.wt / ".git" / "rebase-merge").exists()
+
+
 def test_a_pinned_copy_removed_before_the_rebase_is_pinned_again_and_the_error_names_the_file_it_read(tmp_path):
     """batch-25, 2026-11-05 00:50: another lane's landing removed the older pinned copies while this chain held no ladder slot, and the
     rebase read [jail] from the gone copy. `_jail` pins again from the current base; with no way to, it names the file it read."""
