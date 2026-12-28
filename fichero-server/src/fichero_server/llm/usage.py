@@ -238,13 +238,24 @@ def _registry_entry(model: str, provider: str = "") -> dict[str, Any] | None:
     match. An unfound model stays unpriced rather than borrowing a price from
     a model that merely looks similar.
     """
-    from fichero_server.llm.model_types import _resolve_entry
-
     name = (model or "").strip()
     if not name:
         return None
-    candidates = [name]
     prefix = (provider or "").strip().lower()
+    if prefix == "openrouter":  # OpenRouter's own listing is its price; the static table is the fallback (#8503)
+        from fichero_server.llm import openrouter_listing_prices
+
+        listed = openrouter_listing_prices.price_entry(name)
+        if listed:
+            return {**(_static_entry(name, prefix) or {}), **listed}
+    return _static_entry(name, prefix) or _hf_entry(name, prefix)
+
+
+def _static_entry(name: str, prefix: str) -> dict[str, Any] | None:
+    """The price table's row for a model, the provider's own prefix tried after the bare name."""
+    from fichero_server.llm.model_types import _resolve_entry
+
+    candidates = [name]
     if prefix and not name.lower().startswith(f"{prefix}/"):
         candidates.append(f"{prefix}/{name}")
     for candidate in candidates:
@@ -254,7 +265,11 @@ def _registry_entry(model: str, provider: str = "") -> dict[str, Any] | None:
             return None
         if entry:
             return entry
-    if (provider or "").strip().lower() == "huggingface":  # a serverless model the registry does not price: the listing's price
+    return None
+
+
+def _hf_entry(name: str, prefix: str) -> dict[str, Any] | None:
+    if prefix == "huggingface":  # a serverless model the registry does not price: the listing's price
         from fichero_server.llm import hf_listing_prices
 
         return hf_listing_prices.price_entry(name)
