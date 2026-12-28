@@ -711,12 +711,15 @@ DONE_STALE_H: list = [6.0]  # [loop].done_stale_hours: a step done or said-done 
 STALE_DONE_SAID: list = [frozenset()]  # the stale steps the one alert already named
 
 
+SLOT_HOLDERS = ("sent", "fixing", "queued", "red")  # #8698 (ruling 2026-12-28): a blocked step waits for an answer and holds no slot; it counts again once written
+
+
 def _working(handles: dict) -> int:
-    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step is a writer: sent or
-    fixing, queued for that session, or blocked/red (the window stays open). A step past DONE (checks, review, the train) holds none,
-    nor does a window idle at a prompt (its steps landed, or its cursor step parked)."""
+    """#6589 reliab-1 + local.flow.writers-are-not-capped-by-checks: the lanes with a live session whose cursor step holds a slot: sent or
+    fixing, queued for that session, or red (the window stays open). A blocked step holds none (#8698), nor does a step past DONE (checks,
+    review, the train), nor a window idle at a prompt (its steps landed, or its cursor step parked). The session of a blocked step is kept (#8491)."""
     lanes = {x["id"]: x for x in load()}
-    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in WRITING) - lane_priority.waiting_continuations(list(lanes.values()), handles) - sum(1 for x in lanes.values() if lane_priority.freed(x, handles, _now()))  # local.flow.priority-admission; #8635 blocked on a person
+    return sum(1 for k in handles if (x := lanes.get(k)) and x["cursor"] < len(x["steps"]) and x["steps"][x["cursor"]]["state"] in SLOT_HOLDERS) - lane_priority.waiting_continuations(list(lanes.values()), handles)  # local.flow.priority-admission
 
 
 def never_checked(x: dict, st: dict) -> bool:
