@@ -685,6 +685,7 @@ Marks and descriptions
   **Built:** one mark over two lines of a page, one of them a stretch of its reading, and its undo
   (`fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_highlight_on_two_selected_lines_keeps_them_and_is_drawn_over_both`,
   `fichero-server/tests/unit/api/test_marks_on_a_selection.py::test_a_mark_on_a_selection_undoes`).
+  Built note (#8405): a mark made on selected lines also records their pass in `metadata.pass_id` (`test_a_mark_on_a_selection_records_the_pass_its_lines_belong_to`).
 - `source.picture.described` — **[GAP]** (#4937) a non-text segment has descriptions and classifications as
   readings, with authors; one is chosen.
 
