@@ -40,8 +40,10 @@ def live_lanes(root, current: int) -> int:
                  lambda r: max(1, int(tomllib.loads(f.read_text()).get("loop", {}).get("lanes", current))) if f.is_file() else current)
 
 
-def tick(root, chains: dict | None, lanes_n: int, workers_n: int) -> tuple[int, int]:
-    lanes_n = live_lanes(root, lanes_n)
+def tick(root, chains: dict | None, lanes_n: int, workers_n: int, lanes_flag: bool = False) -> tuple[int, int]:
+    """`lanes_flag`: `--lanes` was given on the command line; it wins over [loop].lanes for the life of the loop (#8702 review)."""
+    if not lanes_flag:
+        lanes_n = live_lanes(root, lanes_n)
     if chains is not None:
         chains["pool"]._max_workers = lanes_n
     return lanes_n, live(root, lanes_n, workers_n)

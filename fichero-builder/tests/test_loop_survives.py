@@ -604,3 +604,11 @@ def test_a_workers_value_of_the_wrong_type_keeps_the_last_count(state):
     (state / "harness.toml").write_text("[queue]\nworkers = [2]\n")
     assert worker_count.live(str(state), 2, 7) == 7
     assert [r for r in journal.read() if r.get("state") == "workers-refused"]
+
+
+def test_a_lanes_flag_keeps_its_count_over_the_file_at_every_tick(state):
+    """#8702 review: `--lanes 4` with `[loop].lanes = 2` in the file stays 4; without the flag the file wins."""
+    from fichero_builder import worker_count
+    (state / "harness.toml").write_text("[loop]\nlanes = 2\n")
+    assert worker_count.tick(str(state), None, 4, 4, lanes_flag=True)[0] == 4
+    assert worker_count.tick(str(state), None, 4, 4)[0] == 2

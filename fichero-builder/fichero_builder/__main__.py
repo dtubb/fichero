@@ -670,7 +670,7 @@ def main(argv=None) -> int:
         # worker on steps lane-sharing had landed: the lanes are named in [loop].only, and milestones are taken only when feed_milestones is on
         queue.apply_loop_cfg(cfg)  # and again at every tick (#6589)
         return queue.run(procs, workers_n=queue.worker_slots(a.root, lanes_n), push=True, lanes_n=lanes_n, tick_s=a.tick, forever=True, heartbeat=True,
-                         feed_milestones=bool(cfg.get("feed_milestones", False)))
+                         feed_milestones=bool(cfg.get("feed_milestones", False)), lanes_flag=bool(a.lanes))
     if a.cmd == "queue":
         from fichero_builder import queue
 

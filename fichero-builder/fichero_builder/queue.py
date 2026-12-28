@@ -5059,7 +5059,7 @@ def reexec() -> None:  # the tests replace this
 
 
 def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: float = 30.0, once: bool = False, forever: bool = False,
-        heartbeat: bool = False, out=print, feed_milestones: bool = True) -> int:
+        heartbeat: bool = False, out=print, feed_milestones: bool = True, lanes_flag: bool = False) -> int:
     """Ticks until nothing can move without a person; `forever` (the verb) keeps ticking so a blocked or paused lane keeps its
     session and a resume from another shell is picked up. Each tick first takes build-order milestones up to `lanes_n`."""
     handles: dict = {}
@@ -5114,7 +5114,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             _safe(reload_rules, root)  # #6589
-            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n)  # #8702: [loop].lanes and [queue].workers are read each tick
+            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
