@@ -248,8 +248,9 @@ class PageReport:
 
     @property
     def by_script(self) -> Counter[str]:
-        """Flags that name a foreign script (`outside-script`, `confusable`), counted by that script."""
-        return Counter(c for line in self.lines for f in line if f.kind in ("outside-script", "confusable") for c in f.scripts)
+        """Flags that name a foreign script (`outside-script`, `confusable`), counted by that script, a character once per script."""
+        seen = {(i, f.index, c) for i, line in enumerate(self.lines) for f in line if f.kind in ("outside-script", "confusable") for c in f.scripts}
+        return Counter(c for _i, _at, c in seen)
 
     @property
     def flagged_chars(self) -> int:
