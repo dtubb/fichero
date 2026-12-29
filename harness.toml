@@ -819,17 +819,19 @@ tailnet_hosts = ["imac-m4.tail677e72.ts.net"]
 
 # #8639 (local.queue.auto-rule-at-raise; owner 2026-12-27): an alert a routine rule covers is answered in code, with no model, by the
 # sweep right after it is raised. Each table: `what` is a regex on the alert's text; `lane` (exact) and `state` ("key=value" on the
-# step) narrow it; `action` is the verb queue.answer gives; `once = "head"` retries once per head; `then` is the action for a second
+# step) narrow it; `action` is the verb queue.answer gives; `only` lists the step states the verb may act on (judged again under the queue lock); `once = "head"` retries once per head; `then` is the action for a second
 # alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/auto/inbox.txt, whatever a rule matches.
 [auto_rule.rebase-conflict]
 what = "rebase onto origin/\\S+ stopped on a conflict"
 action = "retry"
 once = "head"
+only = ["blocked", "parked"]
 
 [auto_rule.empty-range]
 what = "is empty: nothing to check"
 action = "retry"
 then = "park"
+only = ["blocked", "parked"]
 
 [auto_rule.land-sweep]
 lane = "land"
@@ -844,10 +846,12 @@ action = "dismiss"
 what = "has waited [0-9.]+ h for .* \\(held by"
 action = "release"
 holders = "landed"
+only = ["train"]
 
 [auto_rule.red-on-base]
 state = "approve_kind=red-on-base"
 action = "approve"
+only = ["blocked", "parked"]
 
 [auto_rule.never]
 what = "baseline|guard|pinned|harness\\.toml|owner"

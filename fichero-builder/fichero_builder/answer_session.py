@@ -170,14 +170,18 @@ def _open(a: dict) -> bool:
 ROWS = (b'"event": "alert', b'"event": "answer"')
 
 
-def _by_rule(a: dict, s: dict | None, hit: tuple[str, str, str]) -> bool:
+def _row(a: dict, s: dict | None, action: str, text: str, ok: bool, rule: str) -> None:
+    journal.append("answer", id=a["id"], action=action, text=text[:500], ok=ok, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""), head=(s or {}).get("head", ""))
+
+
+def _by_rule(root, a: dict, s: dict | None, hit: tuple[str, str, str]) -> bool:
     """#8639: a rule's action, given as queue.answer gives it, and one `answer` row naming the rule; a person who answered meanwhile is not overruled."""
     rule, action, text = hit
     if not _open(a):
         return False
-    code, _ = queue.answer(a["id"], action)
-    journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""),
-                   head=(s or {}).get("head", ""))
+    only = tuple(auto_rule.table(root).get(rule, {}).get("only", ())) if action != "dismiss" else ()
+    code, _ = queue.answer(a["id"], action, only=only)  # the step's state is judged again under the queue lock
+    _row(a, s, action, text, code == 0, rule)
     return code == 0
 
 
@@ -186,8 +190,7 @@ def _escalate(a: dict, s: dict | None, why: str, rule: str) -> None:
     if not _open(a):
         return
     auto_rule.escalate(a, why)
-    journal.append("answer", id=a["id"], action="to-manager", text=why[:500], ok=False, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""),
-                   head=(s or {}).get("head", ""))
+    _row(a, s, "to-manager", why, False, rule)
 
 
 def sweep(root, ask=None) -> list[str]:
@@ -198,13 +201,18 @@ def sweep(root, ask=None) -> list[str]:
     done = {r.get("id") for r in rows if r.get("event") == "answer" or (r.get("event") == "alert-answer" and r.get("ok"))}
     todo = [r for r in rows if r.get("event") == "alert" and r.get("id") and r["id"] not in done]
     lanes = queue.load() if todo else []
+    tbl = auto_rule.table(root) if todo else {}
     out = []
     for a in todo:
         lane = next((x for x in lanes if x["id"] == a.get("lane")), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == a.get("step")), None)
-        if s is None:  # #8639: a step the loop no longer holds: only a rule that needs no step answers it
-            if (hit := auto_rule.decide(root, a, s, lane)) and hit[1] != "escalate" and _by_rule(a, s, hit):
-                out.append(a["id"])
+        if s is None:  # #8639: a step the loop no longer holds: only a step-less rule (a dismiss) answers it, else the inbox once
+            hit = auto_rule.decide(tbl, a, s)
+            if hit and hit[1] != "escalate":
+                if _by_rule(root, a, s, hit):
+                    out.append(a["id"])
+            else:
+                _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")
             continue
         if s.get("approve_kind") == "guard-data" and "approve" in a.get("actions", []):
             if why := guard_data_reason(a, s, lane):
@@ -252,8 +260,8 @@ def sweep(root, ask=None) -> list[str]:
                 waiting.save_ruling(a["id"], f"{text} (answerer {m.provider} {m.model})")
             journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model, kind=kind)
             out.append(a["id"])
-        elif (hit := auto_rule.decide(root, a, s, lane)) is not None and hit[1] != "escalate":  # #8639: a routine rule answers in code, no model
-            if _by_rule(a, s, hit):
+        elif (hit := auto_rule.decide(tbl, a, s)) is not None and hit[1] != "escalate":  # #8639: a routine rule answers in code, no model
+            if _by_rule(root, a, s, hit):
                 out.append(a["id"])
         else:  # what no rule covers, and a never-class alert, goes to the manager's inbox once; the alert stays open for a person
             _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")

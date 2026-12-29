@@ -10,10 +10,7 @@ from pathlib import Path
 
 from fichero_builder import journal
 
-INBOX = ("manager", "auto", "inbox.txt")  # under the state dir: the manager's inbox, one line per alert
-
-
-def table(root) -> dict:
+def table(root: Path | str) -> dict:
     """The `[auto_rule]` tables of harness.toml, by rule name."""
     return tomllib.loads((Path(root) / "harness.toml").read_text()).get("auto_rule", {})
 
@@ -43,11 +40,11 @@ def _prior(rule: str, lane: str, step: str) -> list[dict]:
             and r.get("lane") == lane and r.get("step") == step and r.get("ok")]
 
 
-def decide(root, a: dict, s: dict | None, lane: dict | None) -> tuple[str, str, str] | None:
+def decide(tbl: dict, a: dict, s: dict | None) -> tuple[str, str, str] | None:
     """(rule, action, text) for an open alert a rule answers; (`never`, `escalate`, text) for a never-class alert; None when
     nothing covers it. `s` is the step the alert names (None when the loop holds no such step)."""
     what = a.get("what", "")
-    t = table(root)
+    t = tbl
     if (never := t.get("never", {})).get("what") and re.search(never["what"], what):
         return ("never", "escalate", "a never-class alert: a person decides")
     actions = a.get("actions", [])
@@ -59,6 +56,8 @@ def decide(root, a: dict, s: dict | None, lane: dict | None) -> tuple[str, str, 
         if r.get("once") == "head" and any(x.get("head") == head for x in _prior(name, lane_id, step)):
             continue  # retried once for this head already: the next conflict on it is a person's
         action = r["action"]
+        if action != "dismiss" and (s is None or ("only" in r and s["state"] not in r["only"])):
+            continue  # a verb that acts on a step needs the step still where the alert left it (queue.answer re-judges it under the lock)
         if r.get("then") and _prior(name, lane_id, step):
             action = r["then"]  # the second alert of this rule on this step
         if action != "dismiss" and action not in actions:
@@ -68,8 +67,7 @@ def decide(root, a: dict, s: dict | None, lane: dict | None) -> tuple[str, str, 
 
 
 def escalate(a: dict, why: str) -> None:
-    """One line to the manager's inbox for an alert no rule answers (or a never-class one)."""
-    f = journal.STATE.joinpath(*INBOX)
-    f.parent.mkdir(parents=True, exist_ok=True)
-    with f.open("a") as fh:
-        fh.write(f"- {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]\n")
+    """One message to the manager's inbox (manager/inbox.jsonl, the console's own: it also writes the `owner-message` row) for an alert
+    no rule answers, or a never-class one."""
+    from fichero_builder import console
+    console.message(f"alert {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]", "builder")

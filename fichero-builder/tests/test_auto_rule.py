@@ -2,6 +2,7 @@
 a never-class or uncovered alert is appended once to the manager's inbox. The tests use the real harness.toml table."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -25,7 +26,7 @@ def state(tmp_path, monkeypatch):
     return tmp_path
 
 
-def _set(state, step_index: int = 0, **fields):
+def _set(tmp, step_index: int = 0, **fields):
     with journal.Lock("queue"):
         lanes = queue.load()
         lanes[0]["steps"][step_index].update(fields)
@@ -45,8 +46,8 @@ def _answers() -> list[dict]:
 
 
 def _inbox() -> list[str]:
-    f = journal.STATE / "manager" / "auto" / "inbox.txt"
-    return f.read_text().splitlines() if f.exists() else []
+    f = journal.STATE / "manager" / "inbox.jsonl"  # the console's own manager inbox
+    return [json.loads(x)["text"] for x in f.read_text().splitlines()] if f.exists() else []
 
 
 def test_the_table_names_the_five_rules_and_the_never_class(state):
@@ -57,27 +58,30 @@ def test_the_table_names_the_five_rules_and_the_never_class(state):
 
 
 def test_a_rebase_conflict_is_retried_once_per_head(state):
-    _set(state, head="a" * 40)
+    _set(state, head="a" * 40, state="blocked")
     aid = _alert(REBASE, ["retry", "park"])
     assert _sweep(state) == [aid]
     row = _answers()[-1]
     assert (row["id"], row["action"], row["rule"], row["head"]) == (aid, "retry", "rebase-conflict", "a" * 40)
 
+    _set(state, state="blocked")
     _alert(REBASE, ["retry", "park"])  # the same head conflicts again: a person's call
     assert _sweep(state) == []
     assert _answers()[-1]["action"] == "to-manager" and _answers()[-1]["rule"] == ""
 
-    _set(state, head="b" * 40)  # a new head gets its one retry
+    _set(state, head="b" * 40, state="blocked")  # a new head gets its one retry
     third = _alert(REBASE, ["retry", "park"])
     assert _sweep(state) == [third]
     assert (_answers()[-1]["action"], _answers()[-1]["rule"], _answers()[-1]["head"]) == ("retry", "rebase-conflict", "b" * 40)
 
 
 def test_the_empty_range_is_retried_first_and_parked_second_on_the_same_step(state):
+    _set(state, state="blocked")
     first = _alert(EMPTY, ["retry", "park"])
     assert _sweep(state) == [first]
     assert (_answers()[-1]["action"], _answers()[-1]["rule"]) == ("retry", "empty-range")
 
+    _set(state, state="blocked")  # the retry moved the step on; the second raise blocks it again
     second = _alert(EMPTY, ["retry", "park"])
     assert _sweep(state) == [second]
     assert (_answers()[-1]["action"], _answers()[-1]["rule"]) == ("park", "empty-range")
@@ -92,19 +96,21 @@ def test_a_land_sweep_or_simplify_note_alert_is_dismissed(state):
 
 
 def test_a_wait_on_a_step_that_has_landed_is_released(state):
+    _set(state, 1, state="train")
     aid = _alert("ln/1.2 has waited 5.0 h for ln/1.1 (landed) (held by train-1)", ["resume", "release"], step="1.2")
     assert _sweep(state) == [aid]
     assert (_answers()[-1]["action"], _answers()[-1]["rule"]) == ("release", "waited-landed")
 
 
 def test_a_wait_on_a_step_still_in_flight_is_not_released(state):
+    _set(state, 1, state="train")
     aid = _alert("ln/1.2 has waited 5.0 h for ln/1.1 (queued) (held by train-1)", ["resume", "release"], step="1.2")
     assert _sweep(state) == []
     assert _answers()[-1]["id"] == aid and _answers()[-1]["action"] == "to-manager"
 
 
 def test_a_red_on_base_step_is_approved(state):
-    _set(state, approve_kind="red-on-base")
+    _set(state, approve_kind="red-on-base", state="blocked")
     aid = _alert("ln 1.1 is red: tests/test_x.py::test_y", ["approve", "send-back"])
     assert _sweep(state) == [aid]
     assert (_answers()[-1]["action"], _answers()[-1]["rule"]) == ("approve", "red-on-base")
@@ -131,3 +137,27 @@ def test_an_uncovered_alert_is_appended_once_to_the_manager_inbox(state):
     assert _sweep(state) == []
     lines = [line for line in _inbox() if aid in line]
     assert len(lines) == 1 and "something new went wrong" in lines[0]
+
+
+def test_a_rule_never_acts_on_a_step_that_moved_on_since_the_alert(state):
+    _set(state, head="a" * 40, state="running")
+    aid = _alert(REBASE, ["retry", "park"])
+    assert _sweep(state) == []
+    assert queue.load()[0]["steps"][0]["state"] == "running", "the running step is not reset"
+    assert _answers()[-1]["id"] == aid and _answers()[-1]["action"] == "to-manager"
+
+
+def test_a_state_that_changes_between_the_decision_and_the_answer_is_refused_under_the_lock(state, monkeypatch):
+    _set(state, head="a" * 40, state="blocked")
+    aid = _alert(REBASE, ["retry", "park"])
+    real = queue.answer
+    monkeypatch.setattr(queue, "answer", lambda *a, **k: (_set(state, state="running"), real(*a, **k))[1])
+    assert _sweep(state) == []
+    assert queue.load()[0]["steps"][0]["state"] == "running"
+    assert [r for r in _answers() if r["id"] == aid][-1]["ok"] is False
+
+
+def test_an_alert_of_a_step_the_loop_no_longer_holds_is_escalated_once_not_judged_every_sweep(state):
+    aid = queue.alert("gone", "9.9", "something odd happened", "", ["retry"])
+    assert _sweep(state) == [] and _sweep(state) == []
+    assert len([x for x in _inbox() if aid in x]) == 1
