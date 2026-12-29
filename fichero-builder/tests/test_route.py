@@ -474,7 +474,7 @@ def test_a_configured_gate_with_no_interpreter_is_not_a_red_the_run_goes_to_the_
     assert [r["state"] for r in journal.read() if r["event"] == "check"] == ["gate-no-interpreter"]
 
 
-def test_a_host_over_its_load_keeps_one_train_slot_while_another_host_is_under(monkeypatch):
+def test_a_host_over_its_load_keeps_one_train_slot_while_another_host_is_under():
     """#8592 train-slot-reserved (ruled 2026-12-29): a host over `runner_max_load` keeps one slot for a train while another host is
     under its load; it gives no ladder slot otherwise. A fake load row: air at load 99 on 8 cores, imac and m4 idle."""
     cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
@@ -485,7 +485,7 @@ def test_a_host_over_its_load_keeps_one_train_slot_while_another_host_is_under(m
     assert check_tool.runner_slots(rows, cfg, 1000.0, 30.0)[0] == 2, "not a train: a ladder is refused over load, as before"
 
 
-def test_when_every_host_is_over_its_load_only_the_slots_min_floor_counts(monkeypatch):
+def test_when_every_host_is_over_its_load_only_the_slots_min_floor_counts():
     """#8592 train-slot-reserved (ruled 2026-12-29): with every host over `runner_max_load` the count is the `slots_min` floor and
     no reserve is added on top: one ladder by default, `slots_min` when set (test_route.py:131 and :133 pin the same)."""
     cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
@@ -493,3 +493,11 @@ def test_when_every_host_is_over_its_load_only_the_slots_min_floor_counts(monkey
     assert check_tool.runner_slots(loaded, cfg, 1000.0, 30.0)[0] == 1, "the floor, not three reserves"
     assert check_tool.runner_slots(loaded, replace(cfg, slots_min=3), 1000.0, 30.0)[0] == 3, "the floor is slots_min"
     assert check_tool.runner_slots(loaded, cfg, 1000.0, 30.0, train=True)[0] == 1, "a train still gets the floor, not three reserves"
+
+
+def test_a_train_gets_no_reserve_when_every_other_host_is_unfit_for_another_reason():
+    """#8592: the reserve holds only while another host is under its load; one over its load beside hosts that are unreachable or short of memory gets the floor."""
+    cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
+    rows = {"air:~/g": _row("air:~/g", load=99.0), "imac:~/g": _row("imac:~/g", reachable=False), "m4:~/g": _row("m4:~/g", free_ram_gb=0.1)}
+    n, why = check_tool.runner_slots(rows, cfg, 1000.0, 30.0, train=True)
+    assert n == 1 and "keeps its one train slot" not in why["air:~/g"], "no host under its load: the floor alone"
