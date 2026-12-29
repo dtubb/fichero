@@ -536,7 +536,7 @@ Spec-change: owner 2026-11-20.
   none. Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
   Built (#8703): `fichero-builder/tests/test_loop.py::test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes` now asserts
-  that `builder done` refuses a head already on origin/integration ("nothing to land") before taking a new piece; the test had expected an empty string.
+  that `builder done` refuses a head already on origin/integration ("nothing to land") before taking a new piece; the test had expected an empty string. (#9175 added review-round tests to the same test file; they change nothing this bullet states.)
 - `local.approve-remembered-per-head-and-reason` [PARTIAL] (#6589) — an approve is remembered for the head and the reason
   it was given, so the same head is not blocked again for the same reason. Built: the content bindings of
   `dev-workflows.ladder.approve-is-fingerprinted` and `dev-workflows.run.loop-approval-by-diff`; for red-on-base,

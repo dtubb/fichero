@@ -367,7 +367,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count. #8562 added a SIGTERM test to the
   same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
   it is not this bullet's test, which is still owed. #8703 updated two stale expectations in that file, `test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes` (the landed head is refused as #8649 and 9ce7e5d0319 refuse it) and `test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it` (piece 3 is checked from piece 1's tip); neither changes a round count. #8496 added two land-tree tests to the same file
-  (`dev-workflows.run.loop-external-land-writable`); they change no round count either. #8484 added two tell tests there (`local.queue.tell-names-its-step`), likewise no round count. #8565 added three tests there for `local.no-commit-is-never-landed` (a step whose work is already on origin), none of them this bullet's test, which is still owed.
+  (`dev-workflows.run.loop-external-land-writable`); they change no round count either. #8484 added two tell tests there (`local.queue.tell-names-its-step`), likewise no round count. #8565 added three tests there for `local.no-commit-is-never-landed` (a step whose work is already on origin), none of them this bullet's test, which is still owed. (#9175 added review-round tests to the same test file; they change nothing this bullet states.)
 
 ### Phase 4. Take out what does not pay
 
