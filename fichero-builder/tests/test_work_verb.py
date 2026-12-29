@@ -875,35 +875,10 @@ def test_a_rebase_whose_only_conflict_is_the_generated_identity_re_bakes_it_and_
 
 def test_a_rebase_with_any_other_conflict_beside_the_identity_is_aborted_as_before(scratch):
     _generated_world(scratch)
-    (scratch.wt / "f").write_text("mine"), _g(scratch.wt, "commit", "-qam", "mine f")
-    (scratch.engine / "f").write_text("theirs"), _g(scratch.engine, "commit", "-qam", "theirs f")
+    (scratch.wt / "f").write_text("mine"), _g(scratch.wt, "commit", "-qa", "--amend", "--no-edit")  # f and the identity conflict in one round
+    (scratch.engine / "f").write_text("theirs"), _g(scratch.engine, "commit", "-qa", "--amend", "--no-edit")
     why = work.do_rebase(scratch.a, "integration")
-    assert why.startswith("rebase onto origin/integration stopped on a conflict in f") and work.REBASE_CONFLICT in why and not (scratch.wt / ".git" / "rebase-merge").exists()
-
-
-OPENAPI_BAKE = "import pathlib; pathlib.Path('openapi.json').write_text('baked' + chr(10))"
-
-
-def _openapi_world(scratch):
-    """#8955: a generated openapi.json (re-baked by a command) and a hand-written f, both changed on each side."""
-    (scratch.tmp / "pin" / "harness.toml").write_text(
-        f'[jail]\nuser = "wuser"\nworkroot = "{scratch.tmp}/wr"\n[check]\npython = "/py/python"\ngenerated = ["openapi.json"]\n'
-        f'rebake = ["python3", "-c", "{OPENAPI_BAKE}"]\nrebake_issue = "#4705"\n')
-
-
-def test_a_hand_written_conflict_beside_a_generated_one_aborts_and_names_both_with_no_rebake_row(scratch):
-    """#8955 (2026-12-26..27: 217 rebases stopped on generated and append-only files): a hand-written f conflicts beside openapi.json: the rebase is
-    aborted, both paths are named for the worker, and no rebake row claims a resolution."""
-    _openapi_world(scratch)
-    (scratch.engine / "openapi.json").write_text("v0\n"), _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "base openapi")
-    _g(scratch.wt, "pull", "-q")
-    (scratch.wt / "openapi.json").write_text("mine\n"), (scratch.wt / "f").write_text("mine")
-    _g(scratch.wt, "add", "."), _g(scratch.wt, "commit", "-qm", "mine: openapi and f")
-    (scratch.engine / "openapi.json").write_text("theirs\n"), (scratch.engine / "f").write_text("theirs")
-    _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "theirs: openapi and f")
-    why = work.do_rebase(scratch.a, "integration")
-    assert why.startswith("rebase onto origin/integration stopped on a conflict in f, openapi.json") and work.REBASE_CONFLICT in why, why
-    assert not (scratch.wt / ".git" / "rebase-merge").exists(), "the rebase is aborted, not left for a person"
+    assert why.startswith("rebase onto origin/integration stopped on a conflict in f, ident.txt") and work.REBASE_CONFLICT in why and not (scratch.wt / ".git" / "rebase-merge").exists()
     assert not [r for r in journal.read() if r["event"] == "rebake"], "nothing was resolved, so no row says so"
 
 
