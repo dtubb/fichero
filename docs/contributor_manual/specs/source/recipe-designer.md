@@ -1029,12 +1029,12 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
   over each page's counting readings against the project's saved scripts (else the scripts found in the readings) and
   the step's `pua_sets`, keeps the flags by line on the step's account (`script_sanity`: `lines`, `counts`, `share`,
   `reason`), and writes no reading (`test_script_sanity_step.py`). Left: the app showing the flags on the line, and the
-  model test taking `share` and `reason` as its penalty (step 3).
-  Built (#8598, items 1-2): the document's transcription convention (`recipes/seed/conventions.txt`, `mark-sets.txt`) adds the
+  model test taking `share` and `reason` as its penalty (step 3).*
+  **Built (#8598, items 1-2):** the document's transcription convention (`recipes/seed/conventions.txt`, `mark-sets.txt`) adds the
   marks it allows and Unicode confusables (`recipes/seed/confusables.txt`) give the lookalikes; `check_line(convention=, drawable=)` adds `outside-convention`, `confusable`, `not-nfc`,
   `combining-stack`, `invisible` and `undrawable` (pinned by `test_script_sanity.py`: diplomatic Latin with ꝑ ſ clean,
   the same text as a normalised edition flagged, Cyrillic а in a Latin word). Left: the read-step routing, the compare
-  column, training hygiene, the ground-truth audit, search folding and the library report.*
+  column, training hygiene, the ground-truth audit, search folding and the library report.
 - `designer.filter.ruling-b-every-local-page-reader` [PARTIAL] (#6052) — every page reader on this Mac
   (Apple's recognition, the MLX vision model, and Tesseract where its card names only the page job) is
   measured and listed on the page-reading step only, never on `read-a-line`; `does_the_step` is the one
