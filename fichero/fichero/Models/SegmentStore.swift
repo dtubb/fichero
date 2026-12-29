@@ -114,7 +114,7 @@ final class SegmentStore {
             return
         }
         if force {
-            let task = Task { [weak self] in await self?.performLoad(documentId: documentId, force: true) }
+            let task = Task { await performLoad(documentId: documentId, force: true) }
             forcedLoads[documentId] = task
             await task.value
             forcedLoads[documentId] = nil
