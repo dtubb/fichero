@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// A language question's field: type to find any language (by its name in English or its own, with or without
@@ -7,7 +8,7 @@ struct StageLanguageField: View {
     let store: RecipeSetupStore
     @Binding var answer: StageAnswer?
     @State private var query = ""
-    @State private var matches: [RecipeSetupStore.CodeChoice] = []
+    @State private var matches: [CodeChoice] = []
 
     private var chosen: String? { if case .text(let tag) = answer, !tag.isEmpty { tag } else { nil } }
 
