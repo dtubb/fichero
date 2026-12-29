@@ -1102,3 +1102,17 @@ def test_a_spec_status_flip_without_a_behaviour_trailer_is_found(tmp_path, monke
     _g(tmp_path, "commit", "-qam", "docs: flip x.two\n\nBehaviour: x.two")
     got = landed.untrailed_spec_flips(tmp_path, landed.commits_of(tmp_path, base, "HEAD"))
     assert got == [(_g(tmp_path, "rev-parse", "HEAD~1")[:7], "x.one")]
+
+
+def test_a_builder_only_issue_closes_after_its_last_part_and_an_app_issue_keeps_manager_check(tmp_path):
+    """#9180: part 1 of 2 closes nothing (closes_on_landing); the last part closes a builder-only issue with its shas, an app one is labelled."""
+    gh, log = _ghv(tmp_path, {})
+    def mk(files):
+        return {"sha": "abcdef1234", "subject": "fix: x", "tests": [], "files": files, "message": ""}
+
+    cited = [{"kind": "fixes", "number": 7, "rest": "", "commit": mk(["fichero-builder/a.py"])}, {"kind": "fixes", "number": 8, "rest": "", "commit": mk(["fichero/A.swift"])}]
+    landed.update_issues(gh, cited, "integration", "abcdef1234", {7, 8}, {7, 8}, "t-1", root=tmp_path)
+    calls = log.read_text().splitlines()
+    assert any(x.startswith("issue close 7 ") and "abcdef1" in x for x in calls), calls
+    assert "issue edit 8 --add-label manager-check" in calls and not any(x.startswith("issue close 8") for x in calls)
+    assert landed.closes_on_landing([cited[0]], ({7}, set(), True), [])[0] == set(), "part 1 of 2"

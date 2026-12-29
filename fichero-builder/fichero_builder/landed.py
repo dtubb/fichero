@@ -479,7 +479,10 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
+        builder = closure.builder_only(f for c in cs for f in c["commit"].get("files", []))  # #9180
+        unchecked = closure.unchecked_items(_gh(gh, "issue", "view", str(n), "--json", "body", "--jq", ".body")) if builder and n in closes else 0
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
+                           builder=builder, unchecked=unchecked,
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if d.action == "hold":
             done.append(f"#{n} held: " + (f"{next(lab for lab in closure.HOLD_LABELS if lab in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
