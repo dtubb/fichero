@@ -65,9 +65,10 @@ def drop_disjoint(after: dict, waiting: list, procs) -> dict:
 def refuse_beside_sent(lane: dict, f: dict, s: dict, busy, save) -> bool:
     """#8484: one outstanding step per lane. True when another step `busy` says is in flight holds the lane: it takes the cursor (only the
     cursor's step is ever adopted or restarted, so a dead session of a step off the cursor would hang the lane), a row names it, and
-    `save` writes the file; the next tick recovers it like any sent step."""
+    `save` writes the file; the next tick recovers it like any sent step. A queued step is never in flight (#9170): it holds no lane,
+    so two queued steps (one with a fix round reads as `fixing`) cannot refuse each other in turn."""
     steps = lane["steps"]
-    if (b := next((x for x in steps if x is not f and busy(x)), None)) is None:
+    if (b := next((x for x in steps if x is not f and x["state"] != "queued" and busy(x)), None)) is None:
         return False
     lane["cursor"] = min(lane["cursor"], steps.index(b))
     steps.insert(lane["cursor"], steps.pop(steps.index(b)))
