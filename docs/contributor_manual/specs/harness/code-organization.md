@@ -620,7 +620,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   test mirror, inside the package), `check_dead_files`, `check_swift_one_type_per_file`, `check_file_placement`,
   `check_comment_hygiene`, SwiftLint with the one root config, the per-file lint ratchet, and the guard inputs in
   `harness.toml` (`[check.guard_inputs]`), which name the package so a diff there runs them (#1944; issue to file).
-  Test (to write): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
+  Test (built): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
   temp tree with one offending file under the package, reports it).
   Built (#8787): `check_swift_one_type_per_file`, `check_folder_organization`, `check_dead_files` and `check_comment_hygiene` scan `fichero/fichero-core/Sources` too (core keys are prefixed `fichero-core/Sources/`); the pytest `fichero-server/tests/unit/scripts/test_swift_guards_scan_the_core_package.py` proves each one. Not yet: SwiftLint and the per-file lint ratchet, and the `harness.toml` `[check.guard_inputs]` entries (standing ruling 3 keeps `harness.toml` off this lane, so a core-only diff does not yet run these four guards by its inputs).
 - `code-org.core.hostless-share` [PARTIAL] — One number says how far this has gone: the share of Swift unit test
