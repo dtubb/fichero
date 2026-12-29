@@ -560,6 +560,11 @@ A move is a move: no behaviour changes in the batch that moves a file.
   pytest for the routing decision table (package-only: `swift test`, no build, no lock, no hosted run; public-interface
   change, migration commit and mixed train: compile-only `build-for-testing`; mixed: hosted run kept; no runner
   result: red).
+  Built (#8788): the route is `package_only.decide`, computed by `package_only.route_for` in `train.rungs_for` and read by
+  `train.names_for`: a package-only train drops the `build` rung, and one whose `swift-core` rung is not named is marked red
+  (`Route.red`) and keeps it; a public (or `open`) declaration change or a migration keeps it too. Tests in
+  `fichero-builder/tests/test_train_package_only_skips_hosted.py`. Not built: `Route.red` only keeps the `build` rung (`train.names_for`); nothing turns the train red or fails its verdict yet. The build lock and the hosted run are not read
+  from the route (`Route.lock`, `Route.hosted` are only tested), so the bullet stays PARTIAL. Limit: a change to a parameter line of a multi-line `public` signature is not seen as a public change.
 - `code-org.core.one-import-line` [OK] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,
