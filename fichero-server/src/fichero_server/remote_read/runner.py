@@ -90,11 +90,11 @@ def _segmenter() -> Any:
     return vgsl.TorchVGSLModel.load_model(resources.files("kraken").joinpath("blla.mlmodel"))
 
 
-def find_lines(image: Any) -> list[dict[str, Any]]:
-    """The lines step: Kraken's line finder on the page, its lines in reading order, no text."""
+def find_lines(image: Any, device: str) -> list[dict[str, Any]]:
+    """The lines step: Kraken's line finder on the page, on the node's device, its lines in reading order, no text."""
     from kraken import blla
 
-    return [line for line in _raw_lines(blla.segment(image, model=_segmenter())) if line["polygon"]]
+    return [line for line in _raw_lines(blla.segment(image, model=_segmenter(), device=device)) if line["polygon"]]
 
 
 def lines_in(found: Path) -> list[dict[str, Any]]:
@@ -123,7 +123,7 @@ def kraken_reader(package: Path, step: dict[str, Any], device: str) -> Callable[
 
     def read(image: Any, found: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
         if found is None:
-            segmentation = blla.segment(image, model=_segmenter())
+            segmentation = blla.segment(image, model=_segmenter(), device=device)
             lines = _raw_lines(segmentation)
         else:  # the lines step's lines, read as they were found
             segmentation, lines = _segmentation(found), [dict(line) for line in found]
@@ -162,7 +162,7 @@ def vlm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[...
         return parsed[0] if parsed else None
 
     def read(image: Any, found: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-        lines = find_lines(image) if found is None else found
+        lines = find_lines(image, device) if found is None else found
         kept = []
         for line in lines:
             text = ask(crop_line(image, line["polygon"], line.get("orientation")))
@@ -198,7 +198,7 @@ def vllm_reader(package: Path, step: dict[str, Any], device: str) -> Callable[..
     ask = vllm_batch_asker(step)
 
     def read(image: Any, found: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-        lines = find_lines(image) if found is None else found
+        lines = find_lines(image, device) if found is None else found
         texts = ask([crop_line(image, line["polygon"], line.get("orientation")) for line in lines]) if lines else []
         return [{**line, "text": text} for line, text in zip(lines, texts) if text is not None]
 
@@ -239,7 +239,7 @@ def run_shard(package: Path, shard: int, out: Path, *, reader: Callable[..., lis
     outcome = json.loads(outcome_path.read_text(encoding="utf-8")) if outcome_path.exists() else {"sources": {}}
     fetcher = PoliteFetcher(get=get or urllib_get, sleep=sleep)
     read = reader or reader_for(step)(package, step, device)
-    find = lines_finder or find_lines
+    find = lines_finder or functools.partial(find_lines, device=device)
     started = time.time()
     images = package
     if (package / f"shards/shard-{shard:05d}.tar").exists():  # staged as a tar: unpack to the node's own disk
