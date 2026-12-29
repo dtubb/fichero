@@ -533,6 +533,26 @@ def test_a_step_never_lands_from_a_train_that_did_not_run_its_owed_dirs(world):
     assert states()["l1"] == "landed"
 
 
+def test_a_hosted_green_on_the_rung_covers_the_owed_dirs_and_leaves_no_lockout(world):
+    """#9171 fix 1: a hosted green on a train's whole-tests rung covers the dirs the step owes, so the step lands with no owed_wait_until."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
+    t.chain = lambda lane, step, stage: {"ok": True, "head": "h" + step["step"], "why": "", "findings": "", **({"owed": ["pkg/tests"]} if step["step"] == "1" else {})}
+    t.fake.procs.chain = t.chain
+
+    def run_train(spec, tid):
+        t.trains.append([x["key"] for x in spec])
+        return train.Result(id=tid, candidate="c", steps=[x["key"] for x in spec], landed=[x["key"] for x in spec], result="green",
+                            rungs=[{"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"]}])
+    t.fake.procs.train_run = run_train
+    queue.TRAIN_SIZE[0] = 0
+    hs: dict = {}
+    for _ in range(6):
+        queue.tick(t.fake.procs, hs, workers_n=2, push=True, out=lambda s: None)
+    assert states()["l1"] == "landed" and states()["l2"] == "landed", "a hosted green that covers the owed dirs does not hold the step"
+    assert not any(r.get("state") == "owed-not-run" for r in journal.read())
+    assert not any("owed_wait_until" in st for x in queue.load() for st in x["steps"])
+
+
 def test_a_boarded_steps_owed_tests_ride_in_the_train_spec(world):
     """local.train.whole-tests-against-base: the step's `owed` goes into the spec the train runs, so its Python selection holds them."""
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(min_steps=2))
