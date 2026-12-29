@@ -29,10 +29,6 @@ from fichero_server.security.provider_keys import (
     has_api_key,
     supply_api_key,
 )
-from fichero_server.llm.provider_validation import (
-    validate_provider_config,
-    ProviderValidationError,
-)
 from fichero_server.api.routes.ai.provider_models import (  # noqa: F401 (re-exported for tests)
     ProviderCatalogResponse,
     ProviderCatalogListResponse,
@@ -50,6 +46,8 @@ from fichero_server.api.routes.ai.provider_models import (  # noqa: F401 (re-exp
 )
 from fichero_server.api.routes.ai.provider_keys import router as keys_router
 from fichero_server.core.off_loop import off_loop
+from fichero_server.api.lazy_routes import lazy_function
+validate_provider_config = lazy_function("fichero_server.llm.provider_validation", "validate_provider_config")
 # NOTE: fichero_server.llm is imported inside the one handler that probes the
 # Apple Intelligence bridge (#3950) — it pulls langchain_core at startup.
 
@@ -312,6 +310,7 @@ def create_provider_impl(
     ``provider.create`` undo uses it to know whether deleting the row is a safe
     inverse. Raises ``HTTPException`` on bad input exactly as the route did.
     """
+    from fichero_server.llm.provider_validation import ProviderValidationError  # on first use: off the app import (#7225)
     try:
         ptype = ProviderType(request.provider_type)
     except ValueError:

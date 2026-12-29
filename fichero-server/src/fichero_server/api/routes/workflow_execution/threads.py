@@ -35,9 +35,11 @@ from fichero_server.workflows.run_status import (
     is_terminal,
     normalize_status,
 )
-from fichero_server.execution.cancellation import recipe_step_run, request_cancellation
 from .schemas import ThreadListResponse, workflow_internal_error
 from .core import get_thread_status
+from fichero_server.api.lazy_routes import lazy_function
+recipe_step_run = lazy_function("fichero_server.execution.cancellation", "recipe_step_run")
+request_cancellation = lazy_function("fichero_server.execution.cancellation", "request_cancellation")
 
 # Resolved on first access, not at import (#3950): checkpointer.py pulls
 # langgraph, and this router is imported at engine startup.

@@ -25,7 +25,6 @@ from pydantic import BaseModel, Field
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
 from fichero_server.db.storage import settings as storage_settings
-from fichero_server.media.rendition_order import order_renditions
 from fichero_server.models import Document, Rendition, RenditionListResponse
 from fichero_server.security.path_security import resolve_document_source_path
 from fichero_server.api.errors import ErrorDetail as _RefusalBody
@@ -77,6 +76,7 @@ async def list_renditions(
     An existing node with no renditions is a legitimate empty list — folders
     have none, and neither does a node whose bytes were never materialised.
     """
+    from fichero_server.media.rendition_order import order_renditions  # on first use: off the app import (#7225)
     if db.get(Document, document_id) is None:
         raise HTTPException(status_code=404, detail=f"Document not found: {document_id}")
     items = order_renditions(db.query(Rendition, document_id=document_id))

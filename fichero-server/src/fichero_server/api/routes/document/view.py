@@ -31,7 +31,6 @@ from pydantic import BaseModel
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
 from fichero_server.db.node_levels import NodeLevel, resolve_level
-from fichero_server.media.rendition_order import order_renditions
 from fichero_server.models import Artifact, Document, Rendition
 from fichero_server.models.knowledge import Annotation, KnowledgeEntity
 from fichero_server.core.perf import perf_span
@@ -94,6 +93,7 @@ def _ancestor_rows(db: Database, anchor: Document) -> list[Document]:
 
 
 def _anchor_attachments(db: Database, doc_id: str) -> DocumentViewAttachments:
+    from fichero_server.media.rendition_order import order_renditions  # on first use: off the app import (#7225)
     renditions = order_renditions(db.query(Rendition, document_id=doc_id))
     artifacts = [
         _artifact_response(db, a) for a in db.query(Artifact, document_id=doc_id)

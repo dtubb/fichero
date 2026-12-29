@@ -23,10 +23,10 @@ from fichero_server.api.main import (
     LibraryAccessDeniedError, _is_allowed_local_path, db_manager, get_library_database_for_write,
 )
 from fichero_server.db import Database
-from fichero_server.importers.merge_proposals import write_merge_proposals
-from fichero_server.importers.sources_folder import import_parent_id
 from fichero_server.models import Document, Status
 from fichero_server.security import authz
+from fichero_server.api.lazy_routes import lazy_function
+import_parent_id = lazy_function("fichero_server.importers.sources_folder", "import_parent_id")
 
 #: The 403 code for a path outside every allowed root and grant (#5219).
 INGEST_PATH_OUTSIDE_ALLOWED = "library_outside_allowed_locations"
@@ -480,6 +480,8 @@ def _import_manifest_folder(
     # a failure here must never cost a completed import.
     if summary.alias_merge_proposals or summary.alias_ambiguous:
         try:
+            from fichero_server.importers.merge_proposals import write_merge_proposals  # on first use: off the app import (#7225)
+
             write_merge_proposals(db, docs, summary)
         except Exception:
             logger.exception("Could not write entity-merge proposals")

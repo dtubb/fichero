@@ -17,10 +17,14 @@ from fichero_server.api.library_header import require_library_path
 from fichero_server.api.main import owner_check
 from pydantic import BaseModel
 
-from fichero_server.integrations.base import get_integration_registry
 from fichero_server.models import IntegrationListResponse
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
+
+
+def get_integration_registry():
+    from fichero_server.integrations.base import get_integration_registry as registry  # on first use: off the app import (#7225)
+    return registry()
 
 
 # Response Models

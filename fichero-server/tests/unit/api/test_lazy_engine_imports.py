@@ -535,3 +535,28 @@ def test_the_import_route_does_not_pull_the_w3c_or_iiif_format_modules_at_app_im
         """
     )
     assert out.strip() == "none", out
+
+
+def test_the_route_modules_load_what_they_call_on_first_use_not_at_app_import() -> None:
+    """#7225: these modules were read at the top of a route module and put on the start-up path;
+    each loads when its route first calls it, and the name stays an attribute of the route module."""
+    lazy = (
+        "fichero_server.execution.runner",
+        "fichero_server.execution.cancellation",
+        "fichero_server.export_service",
+        "fichero_server.page_export",
+        "fichero_server.llm.provider_validation",
+        "fichero_server.workflows.cache",
+        "fichero_server.importers.sources_folder",
+        "fichero_server.importers.merge_proposals",
+    )
+    out = _run(
+        f"""
+        import sys
+        import fichero_server.api.main  # noqa: F401
+        from fichero_server.api.routes.ingest import export
+        assert callable(export.export_jsonl)
+        print(",".join(m for m in {lazy!r} if m in sys.modules) or "none")
+        """
+    )
+    assert out.strip() == "none", out
