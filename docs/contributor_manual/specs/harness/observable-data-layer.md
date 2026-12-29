@@ -103,7 +103,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   reload are deleted; the Reader and `ReadingOrderStore` follow `SegmentStore`'s revision for their page, and a
   `source_setting` event for a folder now names every page below it. *Tests:*
   `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`,
-  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`,
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift::testADirectionSetItsUndoAndItsRedoLeaveTheReReadToTheStore`, Built note (#8119): the first-line statements test follows the engine's recorded answer, which carries no claim confidence now (`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`).
   `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
   `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the two names and `SegmentChangeObserver` are gone (`OneRefreshRouteScanTests` scans for those three names). Two forced reloads remain beside the stream: `CorrectThisLine.save` calls `SegmentStore.load(documentId:force: true)` after `correctLine`, and `ReadingOrderList+Unordered` reloads after an audited edit. Step 7.12 (#8823); Test (a case to add to the existing `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`): a scan that no view calls `load(force: true)` after an audited edit.
@@ -196,7 +196,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `BatchStore.runFolderBatch` and `WorkspaceStore.save` splice the one row they changed.
   **Built 2026-12-15 (#7238):** all eight. `GET /api/actions/audit` takes repeated `ids`; `AuditStore.undo` reads the step and the row the undo wrote (the
   answer's `audit_id`) in one request, replaces the step where it is and puts the new row first. *Tests:*
-  `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`,
+  `fichero-server/tests/unit/api/test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`, Built note (#8436): the audit ids bound test takes `get_library_database` from `actions_registry`, so a reload of `api.main` by an earlier test file does not turn its answer into a 403 (`fichero-server/tests/unit/api/test_action_undo.py`).
   `fichero/Tests/Unit/general/Models/AuditStoreTests.swift` (written; the Swift tests were not built or run).
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): all eight are built; six are tested (`StoreMutatorSpliceTests`, `AuditStoreTests`, `BatchStoreTests`, `test_action_undo.py::TestAuditLogEndpoint::test_ids_answer_only_the_named_rows`). No test asserts `importAction` or `WorkspaceStore.save` splices one row. Step 6.8 (#8808); Test (to write) in `fichero/Tests/Unit/general/Models/StoreMutatorSpliceTests`: `testImportActionSplicesOneRowWithNoListRequest`. Built note (#8436): `test_more_than_fifty_ids_are_refused` takes `get_library_database` from `actions_registry`, so a reload of `api.main` by an earlier test file does not turn its answer into a 403 (`fichero-server/tests/unit/api/test_action_undo.py`).
 - `observable.people-and-library-store-mutators-splice` — **[PARTIAL]** (#7239) `UsersStore.createUser`,

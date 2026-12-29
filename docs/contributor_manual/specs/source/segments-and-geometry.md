@@ -854,7 +854,7 @@ Passes, orders, links
   is an open question in `segment-editor.md`). On the diary page with
   two passes, Preview, the Segments list and a line the Reader names are the same pass, and a newer pass
   the engine did not mark does not take Preview. Pinned by
-  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` Built note (#8119): the first-line statements test follows the engine's recorded answer, which carries no claim confidence now (`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`).
   (`testPreviewTheSegmentsListAndTheReaderNameTheSamePassOnAPageWithTwoPasses`,
   `testANewerPassDoesNotTakeThePreviewButAFocusedArtifactDoes`). Residue, not
   ruled here: a pass read from a PDF's own text layer still ranks above the newest. **The ENGINE half is proven by the citation above. The claim that "the Reader, search

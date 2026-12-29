@@ -989,7 +989,7 @@ What exists today, read from the code on 2026-09-28 and not yet run to confirm:
   becomes the working pass while the page is open, the list re-reads that page's orders, without reopening
   the page and without touching any other page. Built 2026-10-05: `SegmentStore.workingSegments` is the one
   pass-filtered read, and `ReadingOrderStore.loadFollowing` re-reads when the working pass changes. Pinned
-  through the real pane in the library window's tree by `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`
+  through the real pane in the library window's tree by `fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift` Built note (#8119): the first-line statements test follows the engine's recorded answer, which carries no claim confidence now (`fichero/Tests/Unit/general/Models/ImportedPageDrawsItsBoxesTests.swift`).
   (`testPreviewTheSegmentsListAndTheReaderNameTheSamePassOnAPageWithTwoPasses`,
   `testAPassChangeEventMovesThatPagesSegmentsListToTheNewWorkingPassInPlace`). PARTIAL until seen on
   screen: a Detect Segments run finishing on an open page.
