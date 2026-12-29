@@ -1,0 +1,75 @@
+"""code-org.core.train-skips-hosted: a diff wholly under the two Swift packages runs `swift test` and nothing else; a public change
+or a migration adds the app's compile-only build; a mixed train keeps the hosted run; a package-only train with no swift-core result is red."""
+from __future__ import annotations
+
+from fichero_builder import package_only, train
+
+CORE, API = "fichero/fichero-core", "fichero/fichero-api-client"
+PKGS = (CORE, API)
+BUILD_PATHS = ("fichero/",)
+NO_UI = lambda files: False  # noqa: E731
+CORE_FILE = f"{CORE}/Sources/FicheroCore/Foo.swift"
+INTERNAL = "+func helper() -> Int { 1 }\n"
+PUBLIC_ADDED = "+public func fetch() -> Int { 1 }\n"
+PUBLIC_REMOVED = "-    public var limit: Int { 3 }\n"
+GREEN = {"ok": True, "skipped": False, "results": [{"name": "swift-core", "ok": True}]}
+
+
+def _route(files, diff="", renames=(), core_result=None):
+    return package_only.decide(files, PKGS, diff=diff, renames=renames, core_result=core_result)
+
+
+def test_package_only_train_runs_swift_test_with_no_build_and_no_hosted_run():
+    r = _route([CORE_FILE], diff=INTERNAL, core_result=GREEN)
+    assert r.kind == "package-only"
+    assert (r.build, r.hosted, r.lock, r.red) == (False, False, False, False)
+    names = train.names_for([CORE_FILE], BUILD_PATHS, NO_UI, core=PKGS, core_run=True, route=r)
+    assert "swift-core" in names and "build" not in names and "swift-tests" not in names
+
+
+def test_without_a_route_a_package_diff_still_runs_the_build_rung_as_before():
+    assert "build" in train.names_for([CORE_FILE], BUILD_PATHS, NO_UI, core=PKGS, core_run=True)
+
+
+def test_public_interface_change_adds_the_compile_only_build_for_testing():
+    for diff in (PUBLIC_ADDED, PUBLIC_REMOVED):
+        r = _route([CORE_FILE], diff=diff, core_result=GREEN)
+        assert r.kind == "compile-only", diff
+        assert (r.build, r.hosted, r.lock) == (True, False, True), diff
+        assert "build" in train.names_for([CORE_FILE], BUILD_PATHS, NO_UI, core=PKGS, core_run=True, route=r)
+
+
+def test_a_migration_commit_adds_the_compile_only_build_for_testing():
+    moved = [("fichero/fichero/Models/Foo.swift", CORE_FILE)]  # a file renamed into a package's Sources/
+    r = _route([CORE_FILE], diff=INTERNAL, renames=moved, core_result=GREEN)
+    assert r.kind == "compile-only"
+    assert r.build and not r.hosted
+
+
+def test_a_rename_inside_the_package_is_not_a_migration():
+    r = _route([CORE_FILE], diff=INTERNAL, renames=[(f"{CORE}/Sources/FicheroCore/Old.swift", CORE_FILE)], core_result=GREEN)
+    assert r.kind == "package-only"
+
+
+def test_a_mixed_train_keeps_the_hosted_run():
+    r = _route([CORE_FILE, "fichero/fichero/Views/A.swift"], diff=INTERNAL, core_result=GREEN)
+    assert r.kind == "mixed"
+    assert r.build and r.hosted and r.lock
+
+
+def test_an_app_only_diff_keeps_the_rules_as_they_were():
+    r = _route(["fichero/fichero/Views/A.swift"], diff=INTERNAL)
+    assert r.kind == "app"
+    assert r.build and r.hosted
+
+
+def test_a_package_only_train_with_no_swift_core_result_is_red():
+    assert _route([CORE_FILE], diff=INTERNAL, core_result=None).red
+    assert not _route([CORE_FILE], diff=INTERNAL, core_result=GREEN).red
+
+
+def test_a_public_declaration_is_found_in_added_or_removed_lines_and_a_comment_is_not():
+    assert package_only.public_change(PUBLIC_ADDED)
+    assert package_only.public_change(PUBLIC_REMOVED)
+    assert not package_only.public_change("+// a public note\n+func helper() {}\n")
+    assert not package_only.public_change("+++ b/x.swift\n+private func helper() {}\n")
