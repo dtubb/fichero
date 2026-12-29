@@ -575,7 +575,7 @@ hosted_python = "rung"
 # 2026-12-19 10:58 raised 4 -> 8: since 06:00 hosted tries were 8 green tests, 5 green Swift, every red a real worker red, and 31 fell back to the iMac with the share of 4 full).
 max_concurrent = 20
 try_share = 14  # manager 2026-12-21 OWNER more on GitHub: 125 tries waited 10 min on a full share of 8. Was 8
-hosted_whole = "report"  # manager 2026-12-21 agy night plan: train whole-tests also on hosted Linux, report-only
+hosted_whole = "rung"  # #9171: train whole-tests take the first green of GitHub or the Macs (was "report", manager 2026-12-21)
 daily_hosted = ["ios-sim", "tests"]  # manager 2026-12-21 agy night plan: daily builds took 95 min of the iMac 15:53-17:29; swift.yml on xcode-27 instead
 hosted_swift = "report-yml"  # manager 2026-12-19: owner-approved Swift trains-on-GitHub, report-only
 # #8262: off = a Python try queues on GitHub's capacity and never runs in the worker's tree (the fallback grew the Mac's swap);

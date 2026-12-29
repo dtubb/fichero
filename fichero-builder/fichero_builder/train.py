@@ -1418,7 +1418,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
-                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()))
+                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()), facts=facts)
             if name == "security":
                 return scans_on(name, tree, cand, files)
             if name == "guards":

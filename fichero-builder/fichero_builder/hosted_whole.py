@@ -7,7 +7,8 @@ The candidate is not public: it holds step commits no one has pushed. It goes to
 base..candidate is clean (push_gate.gitleaks_scan, in a scratch tree of its own, on a runner); anything else is a `not-run` row with
 the reason, and nothing is pushed. It goes to `builder/train-<id>`, a ref no workflow's push trigger names (actions.HEAD_PREFIX), and
 python-check.yml is dispatched from builder/guards at the pinned sha, as a check's hosted Python rung is. A train reports once, for
-its first whole-tests run: the step searches and bisects that follow are the Macs' alone."""
+its first whole-tests run: the step searches and bisects that follow are the Macs' alone. In `rung` mode (#9171) every whole-tests
+run of the train that reaches `beside` (its first, and each later one; not the step search) races GitHub against the Macs; the Macs' run stays on the train's own thread."""
 from __future__ import annotations
 
 import threading
@@ -57,9 +58,79 @@ def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str,
     return res
 
 
-def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, start=threading.Thread) -> tuple:
+def race(hosted, local, *, key: str) -> tuple[str, tuple]:
+    """local.train.whole-tests-first-green-wins (#9171): `hosted()` runs on a worker thread and `local()` on the calling thread, so the
+    Macs' run keeps the train's per-thread state (limits, key, judge, facts) and the tree and jail outlive it. Each returns (ok, why)
+    with ok True, False (red) or None (no verdict). A hosted verdict puts `key` in check_tool.CANCELLED: the Macs' commands end at their
+    next poll (check_tool.cancel_requested, which marks the key hit) and, when one did stop for that reason, the hosted verdict answers. A Mac red that was not a
+    stop, and a hosted red, hold the train. With no verdict from the Macs, the hosted answer is waited for. Returns (winner, (ok, why))."""
+    from fichero_builder import check_tool
+    got, done, lock, closed = {}, threading.Event(), threading.Lock(), []
+
+    def run_hosted():
+        try:
+            r = hosted()
+        except Exception as e:  # noqa: BLE001 - a runner that raised proved nothing: no verdict, never a green
+            r = (None, f"github: NOT RUN: {type(e).__name__}: {e}"[:300])
+        got["r"] = r
+        with lock:  # a verdict after the race closed must not cancel the train's later runs under the same key
+            if r[0] is not None and key and not closed:  # no key, no cancel: the Macs' run then ends on its own
+                check_tool.CANCELLED[key] = False
+        done.set()
+
+    threading.Thread(target=run_hosted, name="whole-tests-github", daemon=True).start()
+    try:
+        r = local()
+    except Exception as e:  # noqa: BLE001
+        r = (None, f"mac: NOT RUN: {type(e).__name__}: {e}"[:300])
+    with lock:
+        closed.append(1)
+        stopped = check_tool.CANCELLED.pop(key, False)
+    if stopped and got.get("r", (None,))[0] is not None:
+        return "github", got["r"]
+    if r[0] is False or (r[0] is True and got.get("r", (None,))[0] is not False):
+        return "mac", r
+    if r[0] is True:  # the Macs are green and GitHub already said red: a red from any is a red
+        return "github", got["r"]
+    done.wait(LOCAL_WAIT_S)  # the Macs had no verdict: GitHub's own bounded wait decides
+    return ("github", got["r"]) if "r" in got else ("mac", r)
+
+
+def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, facts) -> tuple:
+    """`[ci].hosted_whole = "rung"`: the hosted run and the Macs' rung race; the first green answers (a hosted green sets the dirs it
+    covered on `facts`, so an owed step is not held back as not run). Journals which runner answered and what GitHub said."""
+    paths = sorted(dirs)
+    if not paths or not all(p.startswith(PREFIXES) for p in paths):  # python-check.yml runs only those: the Macs' rung alone
+        journal.append("ci", state="train-python-rung", train=tid, sha=cand, hosted="not-run",
+                       why=f"a whole-tests path outside {PREFIXES}: python-check.yml runs only those", paths=paths)
+        return local(tree, cand, files)
+    hosted_row: dict = {}
+
+    def github():
+        row = {"train": tid, "sha": cand, "paths": paths}
+        try:
+            row.update(_hosted(repo, pinned, tid, base, cand, paths, cfg))
+        except Exception as e:  # noqa: BLE001 - an error here is a not-run answer; the Macs still run
+            row.update(hosted="not-run", why=f"{type(e).__name__}: {e}"[:300])
+        hosted_row.update(row)
+        verdict = {"green": True, "red": False}.get(row["hosted"])
+        return verdict, f"hosted whole-tests {row['hosted']} on GitHub (run {row.get('run', '')})"
+
+    from fichero_builder import check_tool
+    name, res = race(github, lambda: local(tree, cand, files), key=check_tool._KEY[0] or "")
+    journal.append("ci", state="train-python-rung", train=tid, sha=cand, paths=paths, winner=name, hosted=hosted_row.get("hosted", "none"),
+                   run=hosted_row.get("run", ""), ok=res[0])
+    if res[0] is True and name == "github" and facts is not None:
+        facts.last = {**getattr(facts, "last", {}), "dirs": list(dirs)}  # the hosted run covered every dir the steps owe
+    return res
+
+
+def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, start=threading.Thread, facts=None) -> tuple:
     """`local(tree, cand, files)`, the Macs' whole-tests rung, unchanged and returned as it ends; in report mode, the first time for
-    `tid`, the hosted run starts first in a thread (`start`) and journals the agreement once both have a verdict."""
+    `tid`, the hosted run starts first in a thread (`start`) and journals the agreement once both have a verdict. In rung mode the
+    hosted run and the Macs race and the first green answers (`_first_green`)."""
+    if mode(pinned) == "rung" and cand:
+        return _first_green(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=dirs, facts=facts)
     if mode(pinned) != "report" or tid in REPORTED or not cand:
         return local(tree, cand, files)
     REPORTED.add(tid)

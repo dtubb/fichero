@@ -44,7 +44,7 @@ class Cfg:
     workflow: str = "tests.yml"
     hosted_swift: str = "off"  # off | report | rung (swift-shards.yml) | report-yml (swift.yml, the train's own selection: local.train.swift-rung-also-on-github)
     hosted_python: str = "off"  # off | report | rung: the Python test rungs of a check on hosted Linux (local.throughput.python-rungs-on-hosted-linux)
-    hosted_whole: str = "off"  # off | report: a train's whole-tests also on hosted Linux, journalled beside the Macs' (hosted_whole.py, #8091)
+    hosted_whole: str = "off"  # off | report: a train's whole-tests also on hosted Linux, journalled beside the Macs' (hosted_whole.py, #8091) | rung: the first green of GitHub or the Macs answers (#9171)
     python_shards: int = 8  # ci.python-sharded-on-linux: the head legs a hosted whole Python run is dealt to, by test count (1 to 12)
     max_concurrent: int = 20  # GitHub's concurrent-job cap for the account (more on a paid plan): a worker's try waits under it (try_run.py)
     try_share: int = 0  # the most of those jobs the workers' tries hold at once; 0 = tries off
@@ -77,8 +77,8 @@ def load(rules: dict) -> Cfg:
         raise ValueError(f"harness.toml [ci].daily_hosted names daily builds swift.yml cannot build: {bad} (it builds {sorted(HOSTED_DAILY)})")
     if not 0 <= cfg.try_share <= cfg.max_concurrent:
         raise ValueError("harness.toml [ci].try_share is between 0 and [ci].max_concurrent")
-    if cfg.hosted_whole not in ("off", "report"):
-        raise ValueError('harness.toml [ci].hosted_whole is "off" or "report"')
+    if cfg.hosted_whole not in ("off", "report", "rung"):
+        raise ValueError('harness.toml [ci].hosted_whole is "off", "report" or "rung"')
     if not 1 <= cfg.python_shards <= 12:
         raise ValueError("harness.toml [ci].python_shards is 1 to 12")
     if cfg.hosted_python not in ("off", "report", "rung"):

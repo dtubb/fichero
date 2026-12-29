@@ -448,6 +448,7 @@ def _kill_group(p, jailed) -> None:
         subprocess.run([jailed.sudo, "-n", "-u", jailed.user, "/bin/kill", "-KILL", "--", f"-{p.pid}"], capture_output=True, timeout=30)
 
 
+CANCELLED: dict = {}  # in-process cancel (#9171): ladder key -> hit (cancel_requested answered True); the hosted whole-tests verdict sets it
 TRAIN_LIMIT = threading.local()  # .at: a train rung's thread must end every command by this clock value ([train].max_run_min); .no_local: no engine test falls back to this Mac
 
 
@@ -536,16 +537,17 @@ def cancel_file(head: str) -> Path:
 def sweep_cancels(max_age_s: float = 86400) -> None:
     """A cancel marker outlives its ladder when `builder done` wrote it after the old check had ended: drop the old ones."""
     for p in journal.STATE.glob("cancel-*"):
-        try:
+        with contextlib.suppress(OSError):
             if time.time() - p.stat().st_mtime > max_age_s:
                 p.unlink()
-        except OSError:
-            pass
 
 
 def cancel_requested() -> bool:
-    """The running ladder's head (its key ends `..<head9>`) has a cancel marker: its batch was superseded."""
+    """The ladder's head (key ends `..<head9>`) has a cancel marker (superseded), or its key is in CANCELLED (#9171; True marks it hit)."""
     key = _KEY[0] or ""
+    if key in CANCELLED:
+        CANCELLED[key] = True
+        return True
     return ".." in key and cancel_file(key.rsplit("..", 1)[1]).exists()
 
 
@@ -1921,12 +1923,10 @@ def _guard_cache_load() -> dict:
 
 def _guard_cache_save(cache: dict) -> None:
     if GUARD_CACHE[0]:
-        try:
+        with contextlib.suppress(OSError):
             tmp = Path(f"{GUARD_CACHE[0]}.{threading.get_ident()}")  # two ladders at once: never a half-written file
             tmp.write_text(json.dumps(dict(list(cache.items())[-2000:])))
             tmp.replace(GUARD_CACHE[0])
-        except OSError:
-            pass
 
 
 def contract_current(root, changed: list[str], cfg: Config, timeout_s: float = 300) -> dict:
