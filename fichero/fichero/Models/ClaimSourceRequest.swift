@@ -138,4 +138,24 @@ enum ClaimSourceRequest {
         }
         return request
     }
+
+    /// The request an answer's source button posts: the same flattened
+    /// builder a claim row uses, so a citation and a claim row open the same
+    /// passage. A statement source carries its claim id; a page source has none.
+    static func request(
+        for source: DocumentSource,
+        destination: SourceDestination = .reader
+    ) -> ClaimSourceNavigationRequest? {
+        guard var request = request(
+            claimId: source.claimId ?? "",
+            claimText: source.excerpt,
+            sourceDocumentId: source.documentId,
+            pageLabel: source.pageLabel,
+            charStart: source.charStart,
+            charEnd: source.charEnd,
+            destination: destination
+        ) else { return nil }
+        if source.claimId == nil { request.claimId = nil }
+        return request
+    }
 }

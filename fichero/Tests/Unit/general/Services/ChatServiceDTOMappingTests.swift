@@ -25,6 +25,19 @@ final class ChatServiceDTOMappingTests: XCTestCase {
         XCTAssertEqual(api.id, "doc-1")             // id == documentId
     }
 
+    func testDocumentSourceAPIDecodesThePassageFields() throws {
+        let json = Data("""
+        {"document_id": "d", "document_name": "N", "excerpt": "e", "relevance_score": 0.1,
+         "kind": "statement", "claim_id": "c1", "page_label": "iv", "char_start": 3, "char_end": 9}
+        """.utf8)
+        let source = try JSONDecoder().decode(DocumentSourceAPI.self, from: json).toDocumentSource()
+        XCTAssertEqual(source.id, "c1")
+        XCTAssertEqual(source.claimId, "c1")
+        XCTAssertEqual(source.pageLabel, "iv")
+        XCTAssertEqual(source.charStart, 3)
+        XCTAssertEqual(source.charEnd, 9)
+    }
+
     func testDocumentSourceAPIMapsToLocalModel() {
         let api = DocumentSourceAPI(documentId: "doc-9", documentName: "Notes",
                                     excerpt: "snippet", relevanceScore: 0.5)

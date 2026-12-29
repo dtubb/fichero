@@ -51,9 +51,7 @@ logger = logging.getLogger(__name__)
 
 def _safe_isoformat(value) -> str:
     """Return ISO string when value behaves like datetime, else now."""
-    return (
-        value.isoformat() if hasattr(value, "isoformat") else utc_now().isoformat()
-    )
+    return value.isoformat() if hasattr(value, "isoformat") else utc_now().isoformat()
 
 
 def _read_file_content(path: str | None, max_chars: int = 5000) -> str | None:
@@ -139,6 +137,7 @@ class DocumentSource(BaseModel):
     char_end: Optional[int] = None
     claim_id: Optional[str] = None  # the statement a "statement" source is
     page_number: Optional[int] = None  # 1-based; set for a page source whose document is a page
+    page_label: Optional[str] = None  # the page's own numbering, as the reader shows it
 
 
 class ChatRequest(BaseModel):
