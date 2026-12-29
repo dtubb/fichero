@@ -911,6 +911,12 @@ def app_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) and f not in CONTRACT_OUTPUTS for f in files)
 
 
+def in_train_slot(tid: str, n: int, run):
+    """#8592: a train holds one ladder slot while it runs (any free one; the TRAIN_RESERVE slots are only its own)."""
+    with ladder_slot(f"train {tid}", [], n, by_file=False, train=True):
+        return run()
+
+
 def train_enabled(root) -> bool:
     """`[train].enabled` of the rules at `root` (the pinned copy): the merge train judges steps that share a file together."""
     from fichero_builder import train
