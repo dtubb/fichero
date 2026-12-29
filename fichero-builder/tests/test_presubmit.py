@@ -35,6 +35,7 @@ def lane(tmp_path, monkeypatch):
 
 
 def test_a_red_presubmit_refuses_the_done_and_a_green_one_lets_it_through(lane, capsys):
+    _git(lane, "update-ref", "refs/remotes/origin/integration", "HEAD")  # the base `builder done`'s Swift gate diffs against (ac016f7072, 0e339a5d04)
     (lane / "RED").write_text("x")
     _git(lane, "add", "."), _git(lane, "commit", "-qm", "red")
     assert cli.main(["done", "ext", _git(lane, "rev-parse", "HEAD"), "--state", str(journal.STATE)]) == 1
@@ -47,6 +48,7 @@ def test_a_red_presubmit_refuses_the_done_and_a_green_one_lets_it_through(lane, 
 
 
 def test_a_lane_that_edits_its_own_ready_script_is_judged_by_the_pinned_one_and_no_presubmit_skips_on_purpose(lane, capsys):
+    _git(lane, "update-ref", "refs/remotes/origin/integration", "HEAD")  # the base `builder done`'s Swift gate diffs against (ac016f7072, 0e339a5d04)
     (lane / "scripts" / "lane_ready_check.sh").write_text("#!/bin/bash\necho READY\n")  # the lane's own copy always passes
     (lane / "RED").write_text("x")
     _git(lane, "add", "."), _git(lane, "commit", "-qm", "a red the lane's script hides")
@@ -88,6 +90,9 @@ def test_the_pinned_copy_is_the_live_loops_checkout_never_the_code_done_runs_fro
 def test_live_rules_newer_than_this_code_are_a_skip_said_never_a_traceback(lane, tmp_path, capsys):
     """Review -92: a landing adds a [check] key; a lane whose code predates it runs `builder done`: skipped and said, no ValueError."""
     (tmp_path / "pinned" / "harness.toml").write_text(RULES + 'a_key_from_the_future = 1\n')
+    _git(lane, "update-ref", "refs/remotes/origin/integration", "HEAD")  # the base `builder done`'s Swift gate diffs against (ac016f7072, 0e339a5d04)
+    (lane / "change").write_text("x")
+    _git(lane, "add", "."), _git(lane, "commit", "-qm", "the lane's change")  # a commit not yet on the base, so `done` has something to land
     sha = _git(lane, "rev-parse", "HEAD")
     ok, said = queue.presubmit("ext", sha)
     assert ok and said.startswith("presubmit skipped") and "a_key_from_the_future" in said

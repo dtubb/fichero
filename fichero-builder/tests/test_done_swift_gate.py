@@ -44,3 +44,18 @@ def test_a_diff_with_no_swift_file_never_runs_the_swift_build(tmp_path, monkeypa
     _done_stubs(monkeypatch, "fichero-builder/fichero_builder/queue.py\n", 1, "should not print", calls)
     assert cli.main(["done", "lane-x", "abc123", "--state", str(tmp_path / "s")]) == 0
     assert not any(c[0] == "swift" for c in calls)
+
+
+def test_the_gate_diffs_against_the_fetched_land_branch_when_no_local_one_exists(tmp_path, monkeypatch):
+    """A worker's worktree has `origin/integration` but no local `integration` branch: the gate still reads the diff (no refusal)."""
+    monkeypatch.setattr(cli.client, "land_branch", lambda root: "integration")
+
+    def git(*a: str) -> str:
+        return subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()
+    git("init", "-q", "-b", "lane-x")
+    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "base")
+    git("update-ref", "refs/remotes/origin/integration", "HEAD")
+    (tmp_path / "queue.py").write_text("x = 1\n")
+    git("add", ".")
+    git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "change")
+    assert cli._done_swift_gate(tmp_path / "root", git("rev-parse", "HEAD"), tmp_path) is None

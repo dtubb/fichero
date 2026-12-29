@@ -7577,6 +7577,8 @@ Swift checks in minutes:
   compiler errors or failing tests come back as text into its tree. `builder done` runs the build for a diff that
   touches a `.swift` file and refuses the DONE when it is red. Built: `fichero-builder/fichero_builder/__main__.py`
   (`_swift`, `_done_swift_gate`), `fichero-builder/tests/test_swift_command.py`, `fichero-builder/tests/test_done_swift_gate.py`.
+  The gate diffs the queued lane's worktree against `origin/<land>`, as the presubmit does (a worker's worktree has no local land
+  branch): `fichero-builder/tests/test_done_swift_gate.py::test_the_gate_diffs_against_the_fetched_land_branch_when_no_local_one_exists`.
   Not built: the Swift unit tests in `builder done` (they need named suites); the Swift tests a diff touches are the worker's call.
   Serves: fast.
 
