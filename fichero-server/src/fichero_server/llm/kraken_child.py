@@ -11,6 +11,7 @@ imports no Kraken model. Without a seed (a test, a dev server started without `m
 """
 from __future__ import annotations
 
+import copy
 import logging
 import multiprocessing
 import os
@@ -83,9 +84,12 @@ def serve(conn: Any) -> None:
 
 
 def _sendable(exc: BaseException) -> BaseException:
-    """The exception itself when it survives a pipe, else its words."""
+    """The exception itself when it survives a pipe, else its words. `pickle.dumps` proves its parts pickle; `copy.copy`
+    rebuilds it from the same reduce tuple the engine's unpickling calls (`type(*args)` then its state), so one whose
+    `__init__` will not take its own args is told by its text instead of failing inside the engine's `recv`."""
     try:
-        pickle.loads(pickle.dumps(exc))
+        pickle.dumps(exc)
+        copy.copy(exc)
         return exc
     except Exception:  # noqa: BLE001 -- an exception that will not pickle is told by its text
         return RuntimeError(f"{type(exc).__name__}: {exc}")

@@ -103,3 +103,24 @@ def test_without_a_seed_the_engine_reads_in_process_as_before(monkeypatch, tmp_p
     monkeypatch.setattr(kraken_child, "in_use", REAL_IN_USE)  # the real check: no seed was made in this process
     monkeypatch.setattr(kr, "_segment_raw", lambda image_path, direction=None: _page())
     assert kr.segment_lines(tmp_path / "a.png")["pid"] == os.getpid()
+
+
+class _NeedsTwoArgs(Exception):
+    """Pickles, but cannot be rebuilt from its args: unpickling it in the engine would raise inside `recv`."""
+
+    def __init__(self, what, why):
+        super().__init__(f"{what}: {why}")
+
+
+def test_an_error_that_cannot_be_rebuilt_in_the_engine_reaches_the_caller_in_words_and_the_child_stays(monkeypatch, tmp_path):
+    def fake_segment(image_path, direction=None):
+        if "bad" in str(image_path):
+            raise _NeedsTwoArgs("the line finder", "a torn page")
+        return _page()
+
+    monkeypatch.setattr(kr, "_segment_raw", fake_segment)
+    before = kr.segment_lines(tmp_path / "fine.png")["pid"]
+    with pytest.raises(RuntimeError, match=r"_NeedsTwoArgs: the line finder: a torn page") as failed:
+        kr.segment_lines(tmp_path / "bad.png")
+    assert not isinstance(failed.value, _NeedsTwoArgs), "the unrebuildable error itself crossed the pipe"
+    assert kr.segment_lines(tmp_path / "fine2.png")["pid"] == before, "the child was replaced after a page's own error"
