@@ -6400,12 +6400,12 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   passes it no GitHub token (`jail.argv` starts from an empty environment). Tests:
   `fichero-builder/tests/test_milestone_verb.py`. Serves: fast.
 
-- `local.flow.trailer-order-fixed` [OK] (#7313; built 2026-12-28; the guard and fix landed with f2a15e257b and 69f08e01ad; review-checklist item 10 no longer names the last line as the reviewer's to check; test `fichero-builder/tests/test_trailer_order.py::test_trailer_order_guard_catches_each_bad_order_and_the_fix_moves_only_trailers`) — a worker's commits end with `Written-By:` as the last line and a
+- `local.flow.trailer-order-fixed` [OK] (#7313; built 2026-12-28; the guard and fix landed with f2a15e257b and 69f08e01ad; review-checklist item 10 no longer names the last line as the reviewer's to check; test `fichero-builder/tests/test_autofix.py::test_trailer_order_is_judged_and_fixed_by_moving_only_trailer_lines`) — a worker's commits end with `Written-By:` as the last line and a
   `Spec-change:` line, when there is one, directly above it. `lane_ready_check.sh` refuses any other order, and the
   worker's done prediction (`run._predict_red`) first rewrites the commits of its range with only those trailer lines
   moved (`autofix.fix_trailer_order`): trees, authors, dates and every other message line stay, and one `trailer-order`
   journal row names the commits. The reviewer's checklist leaves the order to this step. Tests:
-  `fichero-builder/tests/test_autofix.py`, `fichero-builder/tests/test_trailer_order.py`. Serves: fast.
+  `fichero-builder/tests/test_autofix.py`. Serves: fast.
 
 - `local.flow.idle-sessions-close` [GAP] (#6887, #7312; the train case is always on, the rest is behind
   `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
