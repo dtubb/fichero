@@ -354,7 +354,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   explains whole (`autofix.plan` returns a fix for every failing line) is fixed by the loop in one commit and checked
   again before anything is sent to the worker, and counts as no fix round, for a red at the step's check and for a
   red a train sent back alike. A red with a printed remedy but no class (`autofix.fix_hints`) goes to the worker with
-  the command first in the finding, as today. Test: owed, in `fichero-builder/tests/test_autofix.py` (which also holds the trailer-order cases, #7313) (a train
+  the command first in the finding, as today. Test: owed, in `fichero-builder/tests/test_autofix.py` (a train
   send-back that is only a stale allowlist entry: one autofix commit, one check, `fix_rounds` unchanged, no `sent`
   row).
 - `local.rework.two-rounds-then-set-aside` [GAP] (#7762) — the committed rules carry `[loop].max_rounds = 2` (the code

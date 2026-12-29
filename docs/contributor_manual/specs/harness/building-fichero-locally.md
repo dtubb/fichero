@@ -6408,7 +6408,7 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `fichero-builder/tests/test_autofix.py`. Serves: fast.
 
 - `local.flow.idle-sessions-close` [PARTIAL] (#6887, #7312; the train case is always on, the rest is behind
-  `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
+  `[loop].close_idle_sessions`, on in `harness.toml` since 2026-12-07) — a step waiting in a train has no live session: it closes at once, with no flag and
   no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
   head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
   HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
