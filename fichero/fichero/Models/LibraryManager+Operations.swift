@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import OSLog
 import SwiftUI
 
