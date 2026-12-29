@@ -4680,7 +4680,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
                     check_tool._DEAD.pop(name, None)
                     check_tool._remote_back(name)
     if not cfg.slots_from_runners:  # the count stays [check].parallel; the rows still come, every RUNNER_ROW_S
-        work.SLOTS[0] = 0
+        work.SLOTS[0], work.TRAIN_RESERVE[0] = 0, 0
         if t_now - PROBED_AT[0] >= RUNNER_ROW_S and (PROBING[0] is None or not PROBING[0].is_alive()):
             PROBED_AT[0] = t_now
             PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
@@ -4693,7 +4693,9 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         PROBING[0].start()
         if fake:
             PROBING[0].join()  # a test's fake probe: the rows are there at once
-    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s), train=bool(_waiting_for_train()))  # #8592: a host over its load keeps one slot while a train waits
+    at, tick = now if now is not None else time.time(), max(tick_s, measured_s)
+    n, why = check_tool.runner_slots(RUNNERS, cfg, at, tick)
+    work.TRAIN_RESERVE[0] = check_tool.runner_slots(RUNNERS, cfg, at, tick, train=True)[0] - n if _waiting_for_train() else 0  # #8592: the slot a host over its load keeps goes to the train's own ladder_slot only
     if SLOT_WHY[0] != (n, why):
         SLOT_WHY[0] = (n, why)
         journal.append("slots", slots=n, runners=why, tick_s=max(tick_s, measured_s), detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
@@ -6347,7 +6349,8 @@ def real_procs(root) -> Procs:
         progress("pinned", Path(pinned).name)  # local.reliable.train-pin-is-in-use: at once, so no landing during the train prunes it
         # ponytail: a second train (base) writes no record; it shares the first train's pin, made a moment before
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
-            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
+            with work.ladder_slot(f"train {tid}", [], check_tool.load(pinned).parallel, by_file=False, train=True):  # #8592: the train holds a slot; the reserve is its alone
+                res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
                 spec, getattr(rung, "present", None), merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
                 side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),

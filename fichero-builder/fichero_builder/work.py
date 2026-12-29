@@ -921,22 +921,25 @@ def train_enabled(root) -> bool:
 
 
 SLOTS: list = [0]  # local.flow.check-slots-from-runners: the loop's count from the runners this tick; 0 = [check].parallel
+TRAIN_RESERVE: list = [0]  # #8592: the slots after SLOTS[0] that only a train's own ladder_slot(train=True) takes (count_slots sets it)
 
 
 @contextlib.contextmanager
-def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True):
+def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True, train: bool = False):
     """Speed 3 (manager 2026-11-02): up to n ladders at once ([check].parallel), never two whose batches share a file (an
     unknown file list shares every file). The slot's files sit beside its lock while it runs; a slot whose lock is free is
     not running, whatever file it left. A wait over Lock.WARN_S is one row, like the single lock's.
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
-    file together): any free slot is taken, whatever files the running ladders hold."""
+    file together): any free slot is taken, whatever files the running ladders hold.
+    `train=True` (#8592): the train's own run may also take the TRAIN_RESERVE slots past the ordinary count; a check never does."""
+    reserve = TRAIN_RESERVE[0] if train and SLOTS[0] else 0
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
     SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
                 free, clash, shared, busy = None, "", set(), []
-                for slot in journal.ladder_slots(SLOTS[0] or n):
+                for slot in journal.ladder_slots((SLOTS[0] or n) + reserve):
                     lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
                     try:
                         lk.__enter__()
@@ -977,7 +980,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
         SLOT_WAITING.pop(name, None)
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
-    prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n)).index(free[0])  # the slot's own runner first
+    prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n) + reserve).index(free[0])  # the slot's own runner first
     check_tool.HELD.add(check_tool.SLOT[0])
     try:
         yield free[0]
