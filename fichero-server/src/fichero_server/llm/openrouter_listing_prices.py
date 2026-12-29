@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import threading
 import time
 import urllib.request
@@ -48,6 +49,8 @@ def refresh() -> None:
     """Fetch the listing when the table is older than an hour. A failed fetch keeps the table as it was, so a model stays
     priced by the static table or unpriced rather than priced from nothing."""
     global _PRICES, _FETCHED_AT, _FETCHED_ON
+    if os.environ.get("PYTEST_CURRENT_TEST"):  # a test never reaches the network for prices (as `reasoning_policy` does)
+        return
     from fichero_server.core.egress import EgressRefused, check_egress
     from fichero_server.core.tls import https_context
 
