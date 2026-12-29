@@ -343,3 +343,17 @@ def test_the_real_client_reads_rate_limit_and_parses_items_and_mutation_errors()
     m = ps.GhClient("t", reply({"data": {"m0": {"item": {"id": "I9"}}, "m1": None, "rateLimit": {"remaining": 9, "resetAt": None, "cost": 1}},
                                 "errors": [{"path": ["m1"], "message": "nope"}]})).mutate("P", [ps.Op("add", 1, content_id="N"), ps.Op("clear", 2, item_id="I", field_id="F")])
     assert m.body == {"item_ids": {0: "I9", 1: None}, "failed": {1: "nope"}} and m.remaining == 9
+
+
+def test_a_mutation_error_with_no_alias_path_is_reported_once_and_the_aliased_results_are_kept():
+    # #9111: an error whose path is ['mutation'] used to crash mutate() on int('ation'); it must be reported, not fatal
+    import io
+    import json
+
+    class R(io.BytesIO):
+        status, headers = 200, {"ETag": "e"}
+    body = {"data": {"m0": {"item": {"id": "I0"}}, "m1": None, "rateLimit": {"remaining": 5, "resetAt": None, "cost": 1}},
+            "errors": [{"path": ["mutation"], "message": "x"}, {"path": ["m1"], "message": "y"}]}
+    m = ps.GhClient("t", lambda req, timeout=0: R(json.dumps(body).encode())).mutate(
+        "P", [ps.Op("add", 1, content_id="N"), ps.Op("clear", 2, item_id="I", field_id="F")])
+    assert m.body == {"item_ids": {0: "I0", 1: None}, "failed": {1: "y"}, "errors": ["x"]}
