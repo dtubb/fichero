@@ -1723,7 +1723,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         issue_actions_landed(procs, lane, r["head"])
         return True
     if r.get("kind") == "already-landed" and (lane.get("kind") == "external" or (sha := procs.origin_landing(lane, s))):  # #6466 (run.loop-already-landed) an external lane's batch lands as it is; #8565 a worker step whose work is on origin too; a worker step with neither is blocked (#6589, catalogue-1)
-        return done_range.land_on_origin(lane, s, "" if lane.get("kind") == "external" else sha, r["why"], move, fresh_stop)
+        return done_range.land_on_origin(lane, s, "" if lane.get("kind") == "external" else sha, r["why"] if lane.get("kind") == "external" else "a commit there cites the step's issue", move, fresh_stop)
     if r.get("kind") == "needs-maintainer" and lane.get("maintainer") and APPROVED_PINNED[0] and r.get("approvals", ["maintainer"]) == ["maintainer"]:
         files = pinned_files(r.get("evidence", ""))  # run.loop-auto-approve-pinned: every file the diff names, by blob, never by name alone
         if files and all(APPROVED_PINNED[0].get(f, "?") == procs.blob(lane, s, f) for f in files):
