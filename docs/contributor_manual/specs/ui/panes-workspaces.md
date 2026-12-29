@@ -1404,7 +1404,7 @@ also show the path (`ContentView+RootLayout.swift:311-317`).
   A relaunch restore's reveal does not reopen, so it keeps the restored Library pick. Pinned by
   `BreadcrumbOpensFolderTests`.
 - `panes.pin.in-the-pane-list` — **[GAP]** (#5437) a pane's pin is stored once, in the pane list
-  (`PaneScope.isPinned`, `fichero-core/Sources/FicheroCore/Panes/PaneScope.swift:69`, today never read), and read by every kind.
+  (`PaneScope.isPinned`, `fichero-core/Sources/FicheroCore/Panes/PaneScope.swift:22`, today never read), and read by every kind.
   Today pin is per-view `@State` in five places (`LibraryPanePin`, `ContentView+Navigation.swift:402`;
   `PreviewPanePin`, `ContentView+DetailLayout.swift:666-690`; a second, separate PDF pin,
   `PDFPageWithToolbar.swift:69-74`; the Reader, `ReadingPaneView.swift:179-183`; Chat).

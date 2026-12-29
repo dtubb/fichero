@@ -89,7 +89,6 @@ def land_on_origin(lane: dict, s: dict, sha: str, why: str, move, end) -> bool:
     answered, the cursor moves on, and one moves-on row is written. Nothing is sent."""
     from fichero_builder import queue  # queue imports this module: the alert and moves-on helpers are looked up at call time
     note = f"already on origin at {sha[:9]}" if sha else "already on origin"
-    why = "a commit there cites the step's issue" if sha else why
     queue.close_alerts(lane["id"], s["step"], note)
     if sha:
         s["head"] = sha
