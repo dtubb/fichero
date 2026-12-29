@@ -3850,6 +3850,18 @@ def one_page_at_a_time(vision_mode: str | None):
     return (lambda: _KRAKEN_PAGE_GATE) if vision_mode == "kraken" else contextlib.nullcontext
 
 
+def page_gate_and_slot_kind(vision_mode, lines_read_by, kraken_recognition_model, llm_config):
+    """(page gate factory, whether the page takes a remote slot). A hosted model's page takes a remote slot and never waits on
+    Kraken's memory gate (`vision_slot(remote=)`). Reading onto Kraken's lines with a hosted model (`lines_read_by="model"`, no
+    local recognition model) runs nothing local per page, so it is not held to the Kraken page gate either."""
+    from fichero_server.workflows.builder import _is_remote_model
+
+    remote = _is_remote_model(llm_config)
+    cloud_lines = vision_mode == "kraken" and lines_read_by == "model" and not kraken_recognition_model and remote
+    local_kraken = vision_mode == "kraken" and not cloud_lines
+    return one_page_at_a_time("kraken" if local_kraken else None), (vision_mode != "kraken" or cloud_lines) and remote
+
+
 def note_who_started_the_run(task_id: str | None, library_path: str | None) -> None:
     """The gate and the seam ask who started the RUN (`person_waits_on`): a workflow thread has no job of its own, so
     its thread-local says nobody (review 344). Set for this context; its tasks and `to_thread` calls inherit it."""
@@ -6107,7 +6119,7 @@ async def process_vision(
     # to `files`. Files are scheduled in bounded windows so a huge `files` list
     # never materialises an unbounded number of coroutines at once (peak overlap
     # is still the semaphore cap, not the window size).
-    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore, _is_remote_model
+    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore
     from fichero_server.workflows.builder import vision_slot
 
     # `_vision_sem` is still the raw semaphore, handed to call_with_breaker so
@@ -6151,10 +6163,8 @@ async def process_vision(
 
     # Kraken reads one page at a time (its own lock already serialises the reading; this stops four pages at once
     # loading and decoding images beside it, #5846).
-    _page_gate = one_page_at_a_time(vision_mode)
-    # A hosted model's page takes a remote slot and never waits on Kraken's memory gate (`vision_slot(remote=)`).
-    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)
-    if vision_mode == "kraken":
+    _page_gate, _remote = page_gate_and_slot_kind(vision_mode, lines_read_by, kraken_recognition_model, llm_config)
+    if vision_mode == "kraken" and not _remote:
         note_who_started_the_run(task_id, library_path)
 
     async def _run_one(file_index: int, file_path: str) -> dict:
