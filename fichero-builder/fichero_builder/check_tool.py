@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, train_slots, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
 @dataclass(frozen=True)
@@ -855,7 +855,7 @@ def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
     return "" if daily_window.in_hours(cur, a, b) else f"outside its hours {span}"
 
 
-def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
+def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float, train: bool = False) -> tuple[int, dict]:
     # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
@@ -870,7 +870,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
-    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")})  # one CPU a host (#8091)
+    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")}) + (train_slots.reserve(why) if train else 0)  # one CPU a host (#8091); #8592 a waiting train's reserve
     return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
@@ -1179,10 +1179,10 @@ def _drop_remote(cfg: Config, marks: bool = True) -> None:
 
 _LOCK_CODE = (
     "import fcntl, os, signal, subprocess, sys, time\n"
-    "f, t = open(sys.argv[1], 'a'), time.time()\n"
-    "wait = float(sys.argv[3]) if sys.argv[3] else None\n"
+    "t = time.time(); wait = float(sys.argv[3]) if sys.argv[3] else None\n"
     "limit = float(sys.argv[4]) if sys.argv[4] else None\n"
-    "while True:\n"
+    "for f in (files := [open(p, 'a') for p in sys.argv[1:2] + sys.argv[5:6] if p]):\n"  # the gate's lock, then the host-wide one (#8592 fix 4)
+    "  while True:\n"
     "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if wait is not None else 0))\n        break\n"
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
@@ -1197,14 +1197,14 @@ LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock
 LOCK_HELD_TOO_LONG = 76  # the script held the lock past the wrapper's limit: its process group was killed and the lock freed
 
 
-def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None) -> str:
+def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None, host: str = "") -> str:
     """`script` on the remote under that machine's own one-heavy-job lock (a flock file in its gate dir, held while the script runs;
     macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine. With `wait_s`,
     a lock still held after that long exits LOCK_BUSY and the script does not run. With `limit_s` (counted from the wrapper's start,
     waiting included) the script runs in its own session and a run still going at the limit has its whole process group killed, the
     lock freed, and exits LOCK_HELD_TOO_LONG; without `wait_s` the wait ends at `limit_s` too."""
     wait = wait_s if wait_s is not None else limit_s
-    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}"])
+    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}", host])
 
 
 SECURITY_PATH = ("/opt/homebrew/bin", "~/.local/bin")  # semgrep and gitleaks (brew), bandit (a uv tool); overridden by `[check.security].path`
@@ -2417,7 +2417,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase.rsplit('/', 1)[0]}/{TEST_HOST_LOCK}", script, wait_s=lock_wait_s,
                                limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", script, wait_s=lock_wait_s,
-                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0), host="" if lock == "heavy-ios.lock" or BUILD_SLOT[0] is not None else f"{rbase.rsplit('/', 1)[0]}/xcode-host.lock")  # #8592 fix 4: one Xcode build per host, beside the gate dirs; the side-by-side iOS compile and a declared build slot keep their own lock only
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
     log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"

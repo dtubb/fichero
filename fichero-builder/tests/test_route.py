@@ -472,3 +472,129 @@ def test_a_configured_gate_with_no_interpreter_is_not_a_red_the_run_goes_to_the_
     got = check_tool._remote_run("pytest", ["python", "-m", "pytest", "a.py"], tmp_path, 60, THREE, None, None, "m4:~/g")
     assert got is None and check_tool._dead("m4:~/g")
     assert [r["state"] for r in journal.read() if r["event"] == "check"] == ["gate-no-interpreter"]
+
+
+def test_a_host_over_its_load_keeps_one_train_slot_while_another_host_is_under():
+    """#8592 train-slot-reserved (ruled 2026-12-29): a host over `runner_max_load` keeps one slot for a train while another host is
+    under its load; it gives no ladder slot otherwise. A fake load row: air at load 99 on 8 cores, imac and m4 idle."""
+    cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
+    rows = {"air:~/g": _row("air:~/g", load=99.0), "imac:~/g": _row("imac:~/g"), "m4:~/g": _row("m4:~/g")}
+    n, why = check_tool.runner_slots(rows, cfg, 1000.0, 30.0, train=True)
+    assert n == 3, "the two idle hosts count one each; the over-loaded host keeps its train reserve of one"
+    assert why["air:~/g"].startswith("load 99"), "the reason still says why air gives no ladder of its own"
+    assert check_tool.runner_slots(rows, cfg, 1000.0, 30.0)[0] == 2, "not a train: a ladder is refused over load, as before"
+
+
+def test_when_every_host_is_over_its_load_only_the_slots_min_floor_counts():
+    """#8592 train-slot-reserved (ruled 2026-12-29): with every host over `runner_max_load` the count is the `slots_min` floor and
+    no reserve is added on top: one ladder by default, `slots_min` when set (test_route.py:131 and :133 pin the same)."""
+    cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
+    loaded = {n_: _row(n_, load=99.0) for n_ in ("air:~/g", "imac:~/g", "m4:~/g")}
+    assert check_tool.runner_slots(loaded, cfg, 1000.0, 30.0)[0] == 1, "the floor, not three reserves"
+    assert check_tool.runner_slots(loaded, replace(cfg, slots_min=3), 1000.0, 30.0)[0] == 3, "the floor is slots_min"
+    assert check_tool.runner_slots(loaded, cfg, 1000.0, 30.0, train=True)[0] == 1, "a train still gets the floor, not three reserves"
+
+
+def test_a_train_gets_no_reserve_when_every_other_host_is_unfit_for_another_reason():
+    """#8592: the reserve holds only while another host is under its load; one over its load beside hosts that are unreachable or short of memory gets the floor."""
+    cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
+    rows = {"air:~/g": _row("air:~/g", load=99.0), "imac:~/g": _row("imac:~/g", reachable=False), "m4:~/g": _row("m4:~/g", free_ram_gb=0.1)}
+    n, why = check_tool.runner_slots(rows, cfg, 1000.0, 30.0, train=True)
+    assert n == 1, "no host under its load: the floor alone"
+
+
+def test_the_train_reserve_slot_goes_only_to_a_train_ladder_not_to_the_next_check(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-61): count_slots keeps the ordinary count in work.SLOTS and the reserve in work.TRAIN_RESERVE; ladder_slot
+    hands the reserve only to reserve=(base, n). Real locks, tmp state: one ordinary slot taken, a check waits beside a train."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    with work.ladder_slot("held", ["a"], 4):
+        waited = []
+
+        def sleep(_):
+            waited.append(1)
+            raise TimeoutError
+        try:
+            with work.ladder_slot("next-check", ["b"], 4, sleep=sleep):
+                raise AssertionError("a check took the train's reserved slot")
+        except TimeoutError:
+            assert waited, "the check waited for an ordinary slot"
+        with work.ladder_slot("train", [], 4, by_file=False, reserve=(1, 1)) as slot:
+            assert slot == "ladder-2", "the train takes the reserved slot"
+
+
+def test_a_train_with_no_reserve_takes_no_ordinary_slot_and_holds_back_no_check(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-64): with TRAIN_RESERVE at 0 the train runs at once and holds no ladder slot; with a reserve it takes
+    only the reserve slot, never an ordinary one."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [0])
+    with work.ladder_slot("busy-check", ["a"], 1):  # the one ordinary slot is busy: a train still runs at once
+        assert work.in_train_slot("t1", 1, lambda: "ran") == "ran"
+
+    def check_during_train():
+        with work.ladder_slot("check-during-train", ["b"], 1) as slot:
+            return slot
+
+    assert work.in_train_slot("t2", 1, check_during_train) == "ladder"  # no train slot held: the ordinary one is free
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    with work.ladder_slot("busy-check", ["a"], 1):
+        assert work.in_train_slot("t3", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, ladder-2
+
+
+def test_a_check_does_not_clash_with_a_train_slot_when_the_ordinary_count_grows_over_it(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-67): the train's reserve slot has an empty file list; if SLOTS grows over it mid-train a check still gets
+    a free ordinary slot and does not read the train's slot as a clash."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+
+    def during_train():
+        monkeypatch.setattr(work, "SLOTS", [2])  # the host's load dropped: the train's slot is now inside the ordinary range
+        with work.ladder_slot("check", ["b"], 4, sleep=lambda _: (_ for _ in ()).throw(TimeoutError)) as slot:
+            return slot
+
+    assert work.in_train_slot("t", 1, during_train) == "ladder"  # the free ordinary slot, not a wait on the train
+
+
+def test_a_train_keeps_the_reserve_it_entered_with_when_count_slots_zeroes_it_while_it_waits(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-67): in_train_slot reads SLOTS and TRAIN_RESERVE once; ladder_slot never rescans the ordinary slots."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    real = work.ladder_slot
+
+    def zeroed_first(*a, **k):  # count_slots runs between in_train_slot's read and ladder_slot's
+        monkeypatch.setattr(work, "TRAIN_RESERVE", [0])
+        monkeypatch.setattr(work, "SLOTS", [0])
+        return real(*a, **k)
+
+    monkeypatch.setattr(work, "ladder_slot", zeroed_first)
+    with real("busy", ["a"], 1):
+        assert work.in_train_slot("t", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, not an ordinary one
+
+
+def test_a_train_whose_reserve_slot_is_busy_runs_holding_none_and_never_registers_as_waiting(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-71): SLOTS grew over the train's index, a check holds it: the train does one pass, takes no slot and
+    never sets SLOT_WAITING, so no check chain is held back and the train does not wait."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [2])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    with work.ladder_slot("c1", ["a"], 2), work.ladder_slot("c2", ["b"], 2) as held:  # both ordinary slots busy
+        assert held == "ladder-2"
+        seen = []
+        slept = []
+        with work.ladder_slot("train", [], 2, by_file=False, reserve=(1, 1), sleep=slept.append) as slot:  # index 1 is c2's slot
+            seen.append((slot, dict(work.SLOT_WAITING)))
+        assert seen == [(None, {})] and not slept

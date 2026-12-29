@@ -4680,7 +4680,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
                     check_tool._DEAD.pop(name, None)
                     check_tool._remote_back(name)
     if not cfg.slots_from_runners:  # the count stays [check].parallel; the rows still come, every RUNNER_ROW_S
-        work.SLOTS[0] = 0
+        work.SLOTS[0], work.TRAIN_RESERVE[0] = 0, 0
         if t_now - PROBED_AT[0] >= RUNNER_ROW_S and (PROBING[0] is None or not PROBING[0].is_alive()):
             PROBED_AT[0] = t_now
             PROBING[0] = threading.Thread(target=run, daemon=True, name="runner-probe")
@@ -4693,11 +4693,11 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         PROBING[0].start()
         if fake:
             PROBING[0].join()  # a test's fake probe: the rows are there at once
-    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s))
+    n, why = check_tool.runner_slots(*(args := (RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s))))
     if SLOT_WHY[0] != (n, why):
         SLOT_WHY[0] = (n, why)
         journal.append("slots", slots=n, runners=why, tick_s=max(tick_s, measured_s), detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))
-    work.SLOTS[0] = n
+    work.SLOTS[0], work.TRAIN_RESERVE[0] = n, (check_tool.runner_slots(*args, train=True)[0] - n if _waiting_for_train() else 0)  # #8592: the host-over-load slot goes to the train's own ladder_slot only
     return n
 
 
@@ -6347,12 +6347,12 @@ def real_procs(root) -> Procs:
         progress("pinned", Path(pinned).name)  # local.reliable.train-pin-is-in-use: at once, so no landing during the train prunes it
         # ponytail: a second train (base) writes no record; it shares the first train's pin, made a moment before
         try:  # the checks are read while the train branch still exists (a re-run needs it); it goes however the train ends
-            res = ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
+            res = work.in_train_slot(tid, check_tool.load(pinned).parallel, lambda: ci.with_train(cicfg, hosted, tid, lambda on_candidate: ci.land_on_checks(train_files.run_train(train.run_train,
                 spec, getattr(rung, "present", None), merge=merge, rung=rung, rungs_for=lambda heads: ci.local_rungs(cicfg, rungs_for(heads)), tid=tid, deadline=deadline,
                 touches_swift=getattr(rung, "touches_swift", None), touches=getattr(rung, "touches", None), on_candidate=on_candidate,
                 side_by_side=TRAIN[0].side_by_side, resume=resume, on_progress=progress, touches_app=getattr(rung, "touches_app", None),
                 infra=TRAIN[0].infra_is_not_red, python_at_once=TRAIN[0].python_at_once), cicfg, hosted, base_sha, tell,
-                run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches)))
+                run_local=lambda c: rung("unit", c), search=lambda r, cases: train.search(r, spec, cases, merge, rung, rung.touches))))
             if hosted is not None:
                 ci.daily(cicfg, tell)
             return train_rebase.restart_on_tip(res, tid, [x["head"] for x in spec], dict(rec["passed"]), lambda: _runners(spec, tid, base, area, deadline)[2:4], train_rebase.again(train_run, spec, tid, base, area, deadline))  # #8567: a train a landing cancelled restarts on the tip, its unreached green rungs passed

@@ -911,6 +911,16 @@ def app_changed(files: list[str], build_paths: tuple) -> bool:
     return bool(build_paths) and any(f.startswith(tuple(build_paths)) and f not in CONTRACT_OUTPUTS for f in files)
 
 
+def in_train_slot(tid: str, n: int, run):
+    """#8592: a train holds a ladder slot only when TRAIN_RESERVE is above 0, and then only a reserve slot (past the ordinary count), so
+    a check never waits behind a train and a train never waits behind checks. With no reserve the train runs at once, holding none."""
+    base, reserve = SLOTS[0], TRAIN_RESERVE[0]  # read once: count_slots may change either while the train waits, so ladder_slot gets this pair
+    if not (reserve and base):
+        return run()
+    with ladder_slot(f"train {tid}", [], n, by_file=False, reserve=(base, reserve)):
+        return run()
+
+
 def train_enabled(root) -> bool:
     """`[train].enabled` of the rules at `root` (the pinned copy): the merge train judges steps that share a file together."""
     from fichero_builder import train
@@ -921,22 +931,26 @@ def train_enabled(root) -> bool:
 
 
 SLOTS: list = [0]  # local.flow.check-slots-from-runners: the loop's count from the runners this tick; 0 = [check].parallel
+TRAIN_RESERVE: list = [0]  # #8592: the slots after SLOTS[0] that only a train's own ladder_slot(reserve=...) takes (count_slots sets it)
 
 
 @contextlib.contextmanager
-def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True):
+def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True, reserve: tuple[int, int] | None = None):
     """Speed 3 (manager 2026-11-02): up to n ladders at once ([check].parallel), never two whose batches share a file (an
     unknown file list shares every file). The slot's files sit beside its lock while it runs; a slot whose lock is free is
     not running, whatever file it left. A wait over Lock.WARN_S is one row, like the single lock's.
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
-    file together): any free slot is taken, whatever files the running ladders hold."""
+    file together): any free slot is taken, whatever files the running ladders hold.
+    `reserve=(base, n)` (#8592): the train's own run takes only the n slots past the base ordinary count; a check never does."""
+    base, reserve = reserve or (SLOTS[0], 0)
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
-    SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
+    if not reserve:  # a train never waits for its reserve slot, so it never holds back the queue
+        SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
                 free, clash, shared, busy = None, "", set(), []
-                for slot in journal.ladder_slots(SLOTS[0] or n):
+                for slot in journal.ladder_slots((base or n) + reserve)[base if reserve else 0:]:  # a train takes only the reserve slots
                     lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
                     try:
                         lk.__enter__()
@@ -947,6 +961,8 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                             o = json.loads(other.read_text())
                         except (OSError, ValueError):
                             o = {"name": "?", "files": []}
+                        if o.get("train"):  # a train's reserve slot is no clash: its empty file list would read as every file
+                            continue
                         if by_file and (not files or not o["files"] or (both := (set(files) & set(o["files"])) - GENERATED_CLASH_FREE)):
                             clash, shared = o["name"], (both if files and o["files"] else {"(an unknown file list)"})
                         continue
@@ -956,7 +972,8 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                         lk.__exit__()
                 # 2026-12-03: a chain held by a file clash while a slot was free held every other ready chain for 2 h; only a
                 # wait for a busy slot is one another chain would share
-                SLOT_WAITING[name]["busy"] = free is None
+                if not reserve:
+                    SLOT_WAITING[name]["busy"] = free is None
                 if free and clash:
                     free[1].__exit__()
                     free = None
@@ -965,8 +982,8 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                         journal.append("lock", state="clash", name="ladder", holder=clash, what=f"the check of {name}", pid=os.getpid(),
                                        detail=f"a ladder slot is free, but its batch shares {', '.join(sorted(shared))} with the check of {clash}")
                 if free:
-                    (state / f"{free[0]}.files").write_text(json.dumps({"name": name, "files": files}))
-            if free:
+                    (state / f"{free[0]}.files").write_text(json.dumps({"name": name, "files": files, "train": bool(reserve)}))
+            if free or reserve:  # one pass only for a train: a busy reserve slot means it runs holding none
                 break
             if not said and time.time() - t0 > journal.Lock.WARN_S:
                 why = f"its batch shares files with the check of {clash}" if clash else f"all {n} ladder slot(s) are busy"
@@ -975,9 +992,12 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
             sleep(1)
     finally:
         SLOT_WAITING.pop(name, None)
+    if free is None:
+        yield None
+        return
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
-    prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, SLOTS[0] or n)).index(free[0])  # the slot's own runner first
+    prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, base or n) + reserve).index(free[0])  # the slot's own runner first
     check_tool.HELD.add(check_tool.SLOT[0])
     try:
         yield free[0]
