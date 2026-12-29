@@ -144,12 +144,12 @@ jobs:
           if [ "$MODE" = "ios-sim" ]; then
             xcodebuild build -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -destination 'generic/platform=iOS Simulator' \
               -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" -skipPackagePluginValidation -skipMacroValidation \
-              CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
+              CODE_SIGNING_ALLOWED=NO COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_CODE_COVERAGE=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -n 200
           else
             xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
               -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
               -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
-              COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
+              COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_CODE_COVERAGE=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -n 200
           fi
           echo "BUILD_END=$(date +%s)" >> "$GITHUB_ENV"
       - name: Swift unit tests

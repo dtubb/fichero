@@ -9,6 +9,14 @@
 set -u
 free_gb() { df -g / | awk 'NR==2 {print $4}'; }
 before="$(free_gb)"
+# #9184: the cleanup costs 2-3 minutes; a runner that already has room (the xcode-27 image starts near 42 GB) skips it
+min="${CI_FREE_DISK_MIN_GB:-30}"
+if [ "${before:-0}" -ge "$min" ]; then
+  echo "free disk: ${before} GB, at least ${min} GB: no cleanup"
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "- free disk: ${before} GB (no cleanup, at least ${min} GB)" >> "$GITHUB_STEP_SUMMARY"
+  [ -n "${GITHUB_OUTPUT:-}" ] && echo "free=${before}" >> "$GITHUB_OUTPUT"
+  exit 0
+fi
 keep="$(cd "$(xcode-select -p)/../.." 2>/dev/null && pwd -P)"
 for app in /Applications/Xcode*.app; do
   [ -d "$app" ] && [ ! -L "$app" ] && [ -n "$keep" ] && [ "$(cd "$app" && pwd -P)" != "$keep" ] && sudo rm -rf "$app" &
