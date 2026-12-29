@@ -23,6 +23,7 @@ public struct CodeChoice: Hashable, Sendable {
 
 /// The engine's language and script search (`GET /api/recipes/languages`, `/scripts`): ISO 639-3 joined with
 /// Glottolog, ISO 15924. The one search every language or script chooser asks (#8401); no surface keeps a list.
+@MainActor
 public struct CodeSearch {
     public let client: FicheroClient
 
