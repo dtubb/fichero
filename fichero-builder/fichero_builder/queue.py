@@ -6475,7 +6475,7 @@ def precheck(root, worktree: str, head: str = "HEAD", pinned: str = "") -> tuple
     try:
         diff = subprocess.run(g + ["diff", "-z", "--name-only", "--no-renames", base, want], capture_output=True, text=True).stdout.split("\0")
         rungs = [("guards", check_tool.guards(tree, cfg, [n for n in diff if n] if cfg.guards_by_diff else None)), ("contract-current", check_tool.contract_current(tree, names, cfg)),
-                 ("since-guards", check_tool.since_guards(tree, base, names, cfg))]
+                 ("since-guards", check_tool.since_guards(tree, base, names, cfg, repo=worktree, head=want))]
         rdy = check_tool.ready(tree, cfg)  # the ladder's first rung, over the same scratch tree (local.speed.worker-predicts-red-before-done)
     finally:
         check_tool.drop_tree(worktree, tree)

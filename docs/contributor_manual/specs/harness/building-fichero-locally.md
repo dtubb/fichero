@@ -4425,15 +4425,16 @@ browser (the report file above); and whether 20 MB of history is enough.
   item), holds `scripts/xcode_warning_baseline.json` = `{platform: {kind: count}}` EXACTLY: a batch that adds a warning
   of any kind on any platform is red naming the platform, the kind, the file and line, and both counts; a batch that
   removes one lowers the baseline in the same batch or the land step lowers it (`baseline-falls-every-batch`); a raised
-  baseline in a diff is refused (`--check-baseline` exists as a command-line flag; no rung or guard calls it yet, so
-  the refusal is [GAP]). The rung runs it over the mac build's bundle on every batch that touches `fichero/`;
+  baseline in a diff is refused (`--check-baseline <new> --was <old>`, called by the ladder's since-guards rung when the
+  diff edits `scripts/xcode_warning_baseline.json`: `check_tool.baseline_not_raised`, #8712; tests in
+  `fichero-builder/tests/test_xcode_baseline_guard.py`). The rung runs it over the mac build's bundle on every batch that touches `fichero/`;
   the iOS count is held by the daily build (red there is an alert plus the ratchet's red lines); the iPad count waits
   for an iPad scheme (`ipad-sim` was removed). A warning
   that moves file is not new (counts are per kind, not per file, the SwiftLint ratchet's netting rule). Acceptance: a
   bundle with one more `Sendable` warning than the baseline is red naming it; one fewer is green and prints the lower
   count; a baseline edit that raises a count is refused; `--since` over a fixture pair reports only the item's own new
   lines. Test: test_check_xcode_warning_ratchet (a new test file), case test_the_count_per_kind_and_platform_may_only_fall_and_since_names_the_item_s_lines. Built: the ratchet and the remote build rung's hold, tested in fichero-server/tests/unit/scripts/test_check_xcode_warning_ratchet.py and fichero-builder/tests/test_perf_sweep.py.
-  Baseline: `scripts/xcode_warning_baseline.json` holds no kind for `mac` and `ios` (#6610: the existing warnings were fixed in source, so any warning on either platform refuses a land); the first build after this batch confirms it. Done-check 2026-12-27: `--check-baseline` exists but no rung or guard calls it, so a baseline edit that raises a count is not refused: #8712.
+  Baseline: `scripts/xcode_warning_baseline.json` holds no kind for `mac` and `ios` (#6610: the existing warnings were fixed in source, so any warning on either platform refuses a land); the first build after this batch confirms it. Done-check 2026-12-27 found that no rung called `--check-baseline` (#8712); built since: the since-guards rung refuses a baseline edit that raises a count, or deletes the baseline.
 - `perf-sweep.warnings.ranked-list-and-issues` [PARTIAL] (#6610) — one list for all three warning sources: the xcode ratchet's
   kinds, `check_swiftlint_warning_ratchet.py`'s per-rule counts (`TOP_N_RULES` already computed there; the script gains
   `--json <out>` and nothing else) and ruff's per-rule counts where the quality stream holds them, written to
