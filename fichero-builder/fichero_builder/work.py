@@ -1084,7 +1084,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         if getattr(a, "after_fetch", None):  # the queue's premerge against the steps waiting for the train (local.check.conflict-told-at-done)
             a.after_fetch(head)
         try:
-            since_now = stacked or r_since(repo, branch)
+            since_now = check_since(a, repo, branch, head) or branch  # #8799: origin's tip when the local land ref lags it, so a guard data file landed since the pin is no part of the batch
             files = lane_diff(repo, since_now, head, "--name-only").split()
         except (RuntimeError, OSError):
             since_now, files = "", []  # unknown: shares every file, so it runs alone
