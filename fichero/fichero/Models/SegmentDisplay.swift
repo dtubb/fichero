@@ -38,6 +38,19 @@ enum SegmentDisplay {
         let passId: String
     }
 
+    /// What the overlay shows after a reload, and whether the boxes it still draws may be out of date.
+    struct Reloaded {
+        let shown: Selected?
+        let stale: Bool
+    }
+
+    /// A reload that fails (a busy engine, a 404 while a pass is rewritten) keeps the boxes already drawn and
+    /// marks them stale; one that succeeds replaces them, whatever pass it names, and clears the mark
+    /// (`source.app.overlays-keep-on-failed-reload`, #8463).
+    nonisolated static func afterReload(kept: Selected?, loadFailed: Bool, loaded: Selected?) -> Reloaded {
+        loadFailed ? Reloaded(shown: kept, stale: kept != nil) : Reloaded(shown: loaded, stale: false)
+    }
+
     /// What a selection of the shown boxes is scoped to (#5152): the artifact the pass came from, or
     /// -- for a pass with no artifact, which is every IMPORTED pass -- the pass itself. Selection needs
     /// a scope (box indices mean nothing across two geometries), and requiring an ARTIFACT for it left
