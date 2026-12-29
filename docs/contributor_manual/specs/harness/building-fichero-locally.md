@@ -6341,10 +6341,13 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   this Mac at most `[check].pytest_workers` (2); the count is read on the machine that runs the tests
   (`FICHERO_CHECK_PYTEST_WORKERS`, removed before any test sees it). pytest-xdist is an engine dev dependency and one of the
   packages `builder machines sync` installs into a runner venv. Each xdist worker of the engine suite takes its own
-  `FICHERO_BASE_PATH` (the run's one base path would share `app.duckdb` and its lock). Tests:
+  `FICHERO_BASE_PATH` (the run's one base path would share `app.duckdb` and its lock). pytest-xdist is pinned (`==3.8.0`) in the
+  `dev` extra of `fichero-server/pyproject.toml` and resolved in `fichero-server/uv.lock`, so each runner's gate venv, synced
+  from the candidate's lock (bb-7766), has it; `test_the_lock_and_the_dev_extra_carry_pytest_xdist` holds that. Tests:
   `fichero-builder/tests/test_runner_cores.py`, `fichero-server/tests/unit/test_conftest_base_path.py::test_an_xdist_worker_takes_its_own_base_path_not_the_one_it_inherited`.
-  Open: the serial and `-n` runs of the whole suite at one sha are not yet compared on a runner, nor the whole-tests minutes
-  before and after; pytest's temp stays the system's (a spaced external-disk TMPDIR turned 38 builder tests red and engine imports
+  Open: the whole-tests rung minutes before (`-n 1`) and after (xdist) are NOT measured: the step's worker took no runner
+  run and read no runner timing journal, so no figure is recorded here; the serial and `-n` runs of the whole suite at one sha
+  are not yet compared on a runner. pytest's temp stays the system's (a spaced external-disk TMPDIR turned 38 builder tests red and engine imports
   403, test_remote_tmpdir.py), so the runners' internal disks still hold it.
   Measure (2026-12-03): line 6 of "Landing velocity". The two runners were 38% and 31% busy over 95.3 h; the targets are
   50%, then over 70% while work waits, with the Mac that lands under 100%.

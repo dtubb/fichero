@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import subprocess
+from pathlib import Path
 import sys
 import types
 
@@ -90,3 +91,16 @@ def test_the_small_flag_turns_xdist_off_even_where_cores_allow_it(monkeypatch):
         ns = {"os": fake, "a": ["-q", "t.py"], "SMALL": small}
         exec(check_tool.XDIST_CODE, ns)  # noqa: S102
         assert ns["a"][:-2] == words
+
+
+def test_the_lock_and_the_dev_extra_carry_pytest_xdist():
+    """#7212: the runners' gate venvs are synced from the candidate's uv.lock (bb-7766), so the dev extra must pin
+    pytest-xdist and the lock must resolve it; a lock without it leaves the runner's pytest one process."""
+    import tomllib
+
+    root = Path(__file__).resolve().parents[2]
+    dev = tomllib.loads((root / "fichero-server" / "pyproject.toml").read_text())["project"]["optional-dependencies"]["dev"]
+    assert any(d.replace(" ", "").startswith("pytest-xdist==") for d in dev), dev
+    lock = tomllib.loads((root / "fichero-server" / "uv.lock").read_text())
+    locked = [p["name"] for p in lock["package"] if p["name"] == "pytest-xdist"]
+    assert locked == ["pytest-xdist"]
