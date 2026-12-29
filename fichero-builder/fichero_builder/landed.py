@@ -482,7 +482,7 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if d.action == "hold":
-            done.append(f"#{n} held: " + (f"{next(l for l in closure.HOLD_LABELS if l in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
+            done.append(f"#{n} held: " + (f"{next(lab for lab in closure.HOLD_LABELS if lab in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
         elif d.action == "close":
             _gh(gh, *closure.close_argv(n, d, comment=body))
             done.append(f"#{n} closed: {note}")
