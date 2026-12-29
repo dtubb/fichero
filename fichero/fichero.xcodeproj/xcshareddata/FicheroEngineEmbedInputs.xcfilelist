@@ -216,7 +216,6 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/ca
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/comparison.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/schemas.py
-$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/state_json.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/visualization.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/tcp_transport.py
