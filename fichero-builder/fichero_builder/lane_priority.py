@@ -60,6 +60,29 @@ def reserved_for(lane: dict) -> int:
     return 0 if lane["id"] in PRIORITY[0] else RESERVED[0]
 
 
+def keep_handoff(state, lane: dict, s: dict, text: str) -> None:
+    """A closing session's handoff text is kept under `state` for the step's next session (the tree's HANDOFF.md is that session's to rewrite)."""
+    keep = state / f"handoff-{lane['id']}-{s['step']}.md"
+    keep.write_text(text)
+    s["handoff"] = str(keep)
+
+
+def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
+    """#9156: a priority head waits and every worker is held: the lowest-priority sent holder idle at its prompt or between pieces (a handoff
+    newer than its last write; a session mid tool call has none) is closed and its step queued to resume from that handoff. One lane a tick.
+    `q` is the queue module."""
+    if not RESERVED[0] or q._working(handles) < workers_n:
+        return
+    for lane in reversed(ordered):
+        s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else {}
+        if lane["id"] in handles and reserved_for(lane) and lane.get("kind") != "external" and s.get("state") == "sent" and (text := procs.handoff_of(lane)):
+            keep_handoff(q.journal.STATE, lane, s, text)
+            q._close_idle(lane, s, handles, procs, "a priority head waits for the slot")
+            q._reopen_brief(lane, s)
+            s.update(state="queued", why="its slot went to a priority head: it resumes from its handoff", entered_at=q._now())
+            return q.store(lane)
+
+
 def waiting_continuations(lanes: list, handles: dict) -> int:
     """Retained non-priority sessions whose step waits queued for its next brief or fix round: under demand they hold no slot."""
     return sum(1 for x in lanes if queued_head(x) and yields(x, handles))
@@ -91,8 +114,8 @@ def holders(lanes: list, handles: dict, writing: tuple) -> list[str]:
 def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     """The lanes to tick, in order: only `ours` with work. #8699: by GitHub build order (the cursor step's lowest cached Order; a lane
     with none sorts after every lane that has one), then a ready priority lane before the rest (it breaks ties only), then by `key`."""
-    DEMAND[0] = demand(lanes, handles, PRIORITY[0])
     RESERVED[0] = sum(1 for x in lanes if priority_ready(x, handles, PRIORITY[0]) and not x.get("paused"))
+    DEMAND[0] = RESERVED[0] > 0
 
     def rank(x):
         b = build_order(x)

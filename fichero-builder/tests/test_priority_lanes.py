@@ -285,3 +285,28 @@ def test_with_no_priority_head_waiting_no_low_lane_yields(state):
     handles = {"lo1": "proc-a", "lo2": "proc-b"}
     queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
     assert fake.stops == [] and set(handles) == {"lo1", "lo2"}
+
+
+def test_the_lowest_priority_idle_holder_is_the_one_that_closes(state):
+    """#9156: of two idle low lanes, the one later in the tick order (the lowest priority) closes."""
+    _sent_low_lane(state, "lo1")
+    _sent_low_lane(state, "lo2")
+    queue.add("wave", "/w/wave", "1.1", str(state / "b"), [3])
+    queue.apply_loop_cfg({"priority": ["wave"]})
+    fake = Fake()
+    fake.procs.handoff_of = lambda lane: "handoff text"
+    last = [x["id"] for x in lane_priority.order(queue.load(), {"lo1": 1, "lo2": 2}, queue._green_first, queue._ours, queue.needs_clean_up) if x["id"] != "wave"][-1]
+    queue.tick(fake.procs, {"lo1": "proc-a", "lo2": "proc-b"}, workers_n=2, push=False, out=lambda s: None)
+    assert fake.stops == [last]
+
+
+def test_a_low_lane_start_leaves_the_one_free_slot_to_a_waiting_priority_head(state, monkeypatch):
+    """#9156: workers=2, one slot held, one free: an earlier-ordered low lane with a queued head does not take it while a priority head waits."""
+    _sent_low_lane(state, "holder")
+    queue.add("early", "/w/early", "1.1", str(state / "b"), [1])
+    queue.add("wave", "/w/wave", "1.1", str(state / "b"), [3])
+    queue.apply_loop_cfg({"priority": ["wave"]})
+    monkeypatch.setattr(lane_priority, "load_orders", lambda st: lane_priority.ORDERS.__setitem__(0, {1: 1, 3: 2}))  # build order: early (issue 1) ticks before wave (issue 3)
+    fake = Fake()
+    queue.tick(fake.procs, {"holder": "proc-a"}, workers_n=2, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["wave"], "the slot went to the priority head, not to the earlier low lane"
