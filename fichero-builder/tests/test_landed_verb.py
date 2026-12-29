@@ -1102,3 +1102,48 @@ def test_a_spec_status_flip_without_a_behaviour_trailer_is_found(tmp_path, monke
     _g(tmp_path, "commit", "-qam", "docs: flip x.two\n\nBehaviour: x.two")
     got = landed.untrailed_spec_flips(tmp_path, landed.commits_of(tmp_path, base, "HEAD"))
     assert got == [(_g(tmp_path, "rev-parse", "HEAD~1")[:7], "x.one")]
+
+
+def test_a_builder_only_issue_closes_after_its_last_part_and_an_app_issue_keeps_manager_check(tmp_path):
+    """#9180: part 1 of 2 closes nothing (closes_on_landing); the last part closes a builder-only issue with its shas, an app one is labelled."""
+    gh, log = _ghv(tmp_path, {})
+    def mk(files):
+        return {"sha": "abcdef1234", "subject": "fix: x", "tests": [], "files": files, "message": ""}
+
+    cited = [{"kind": "fixes", "number": 7, "rest": "", "commit": mk(["fichero-builder/a.py"])}, {"kind": "fixes", "number": 8, "rest": "", "commit": mk(["fichero/A.swift"])}]
+    landed.update_issues(gh, cited, "integration", "abcdef1234", {7, 8}, {7, 8}, "t-1", root=tmp_path)
+    calls = log.read_text().splitlines()
+    assert any(x.startswith("issue close 7 ") and "abcdef1" in x for x in calls), calls
+    assert "issue edit 8 --add-label manager-check" in calls and not any(x.startswith("issue close 8") for x in calls)
+    part_of = [{**cited[0], "kind": "part of"}]
+    assert landed.closes_on_landing(part_of, ({7}, set(), True), [])[0] == set(), "part 1 of 2"
+    assert landed.closes_on_landing(part_of, ({7}, set(), False), [])[0] == {7}, "the last part closes"
+
+
+def test_a_builder_only_landing_never_closes_visible_work_or_an_issue_whose_earlier_part_touched_the_app(tmp_path, monkeypatch):
+    """#9180 review: `from-user`, a "What the person sees" owner, an earlier Swift part and an app spec edit all keep the manager-check path."""
+    gh, log = _ghv(tmp_path, {9: "from-user"})
+    spec = tmp_path / "docs" / "contributor_manual" / "specs" / "app" / "x.md"
+    spec.parent.mkdir(parents=True)
+    spec.write_text("# What the person sees\n- `x.one` [OK] (#10) — a\n")
+    monkeypatch.setattr("fichero_builder.release_issues.ROOT", tmp_path)
+    personal: set[int] = set()
+    assert landed.visible_issues(gh, [9, 10, 11], ["fichero-builder/a.py"], personal) == {9, 10} == personal, "label and spec owner, not the builder-only range"
+    cited = [{"kind": "fixes", "number": n, "rest": "", "commit": {"sha": "abcdef1234", "subject": "fix: x", "tests": [], "files": files, "message": ""}}
+             for n, files in ((9, ["fichero-builder/a.py"]), (10, ["fichero-builder/a.py"]), (11, ["docs/contributor_manual/specs/app/x.md"]))]
+    landed.update_issues(gh, cited, "integration", "abcdef1234", {9, 10, 11}, {9, 10, 11}, "t-1", root=tmp_path, personal=personal)
+    calls = log.read_text().splitlines()
+    assert not any(x.startswith("issue close") for x in calls), calls
+    assert all(f"issue edit {n} --add-label manager-check" in calls for n in (10, 11)), calls
+
+
+def test_earlier_files_reads_the_commits_an_earlier_landing_comment_names(tmp_path, monkeypatch):
+    """#9180 review: an issue whose earlier part changed Swift is judged by that part too; an unknown sha is skipped."""
+    for k, v in {"GIT_CONFIG_GLOBAL": "/dev/null", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@e", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@e"}.items():
+        monkeypatch.setenv(k, v)
+    _g(tmp_path, "init", "-q", "-b", "main")
+    (tmp_path / "A.swift").write_text("x")
+    _g(tmp_path, "add", "."), _g(tmp_path, "commit", "-qm", "swift")
+    short = _g(tmp_path, "rev-parse", "--short=7", "HEAD")
+    assert landed._earlier_files(tmp_path, f"landed on integration at 1234567: {short} fix") == ["A.swift"]
+    assert landed._earlier_files(tmp_path, "") == []

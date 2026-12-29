@@ -14,6 +14,20 @@ HOLD_LABELS = (MANAGER_CHECK, OWNER_TEST, OLD_LABEL)  # the labels readers hold 
 DONE_TAGS = ("[OK]", "[BUILT]")
 
 
+BUILDER_PATHS = ("fichero-builder/", "scripts/", "harness.toml", "docs/contributor_manual/specs/harness/")  # #9180: what a builder-only issue may touch
+
+
+def builder_only(files) -> bool:
+    """True when `files` is not empty and every one is under `BUILDER_PATHS`: such an issue closes on landing, never waiting for a manager-check."""
+    files = list(files)
+    return bool(files) and all(f.startswith(BUILDER_PATHS) for f in files)
+
+
+def unchecked_items(body: str) -> int:
+    """How many `- [ ]` task items the issue body still has."""
+    return sum(1 for line in body.splitlines() if line.lstrip().startswith(("- [ ]", "* [ ]")))
+
+
 @dataclass(frozen=True)
 class Decision:
     action: str  # "hold" (do nothing), "comment", "label-test" (add manager-check, no comment, stays open), "close"
@@ -34,14 +48,15 @@ def owning(root=None, flipped=()) -> dict[int, list[tuple[str, str]]]:
 
 
 def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = False, behaviours=(), sha: str = "", test: str = "",
-           train: str = "", said: str = "") -> Decision:
+           train: str = "", said: str = "", builder: bool = False, unchecked: int = 0) -> Decision:
     """`why` "done" (an explicit Fixes line, a done verdict, a `fixed` class) closes when no bullet owns the issue; when one does,
     the owning bullets' tags decide (`behaviours`, [(id, tag)]): every one [OK]/[BUILT], else it stays open (manager ruling
     2026-12-23). "owner" is the owner's tick (the one close of a needs-your-test issue); any other `why`
     (not planned, duplicate, measured, the release of a `landed` issue) holds while an owning bullet is not done, else closes. `closing` False: the caller only
     reports progress. Visible work is never commented and never closed: complete, it gets the manager-check label. That the fix is on
     integration, the checks green and no step still owes it is the caller's gate: every closer acts on work already landed behind the green
-    gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review)."""
+    gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review). `builder` (#9180): the landed diffs touch only builder
+    paths, so the issue is not visible work: it closes with its commits as evidence, or one comment says how many items of its body are unchecked."""
     labels = set(labels)
     if labels & set(HOLD_LABELS) and why != "owner":
         return Decision("hold")
@@ -51,7 +66,9 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
         return Decision("close" if closing else "comment")
     if not closing:
         return Decision("hold" if visible else "comment")
+    visible = visible and not builder
     left = ["it is labelled residue: part is still owed"] if "residue" in labels else []
+    left += [f"{unchecked} item(s) in the issue body are unchecked"] if builder and unchecked else []
     left += [f"{b} is {t}, not complete" for b, t in behaviours if t not in DONE_TAGS]
     if left:
         text = "Not closed: " + "; ".join(left) + "."

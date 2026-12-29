@@ -416,10 +416,11 @@ def done_when_missing_message(repo, commits: list[dict], rev: str = "HEAD") -> s
     return ("a commit flips a spec behaviour to [OK]/[BUILT] but a test its step's `Done when:` names is not on the branch: " + ", ".join(f"Step {n} ({Path(f).name}) {t}" for f, n, t in bad)) if bad else ""
 
 
-def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
+def visible_issues(gh: str, numbers, files: list[str], personal: set[int] | None = None) -> set[int]:
     """Owner ruling 2026-12-17: the issues the person sees (label `from-user`, or the range changes a Swift file, or a spec file citing
     the number has a "What the person sees" part) close with the release that carries them; the rest close on landing. A gh that cannot
-    say makes the issue visible: when unsure, it is (b)."""
+    say makes the issue visible: when unsure, it is (b). `personal`, when given, is filled with the ones visible by label or spec alone, not by
+    the range's Swift files (#9180: a builder-only landing may close the rest).""" 
     from fichero_builder import release_issues
     swift = any(f.endswith(".swift") for f in files)
     sees = release_issues.visible_numbers()
@@ -429,14 +430,32 @@ def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
             names = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
         except Red:
             out.add(n)
+            if personal is not None:
+                personal.add(n)
             continue
-        if swift or "from-user" in names or n in sees:
+        if "from-user" in names or n in sees:
+            out.add(n)
+            if personal is not None:
+                personal.add(n)
+        elif swift:
             out.add(n)
     return out
 
 
+def _earlier_files(root, said: str) -> list[str]:
+    """The files of the commits earlier landing comments on an issue name by short sha (a sha git does not know is skipped); [] when none.
+    An issue with no earlier landing gives []."""
+    from fichero_builder import release_issues
+    out: list[str] = []
+    for sha in sorted(set(re.findall(r"\b[0-9a-f]{7}\b", said))):
+        r = _git(root or release_issues.ROOT, "show", "--name-only", "--format=", sha)
+        if r.returncode == 0:
+            out += r.stdout.split()
+    return out
+
+
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "",
-                  root=None) -> list[str]:
+                  root=None, personal: set[int] = frozenset()) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
     close or label as below, `Part of` comments (or closes, when it is in `closes`), `Already built`
     comments the proving test and labels the issue manager-check. A commit whose short sha an earlier comment on the issue already
@@ -445,7 +464,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
     #8414: every issue goes through `closure.decide`: a held label (manager-check, owner-test, old needs-your-test) is never commented, labelled or closed; one in `closes` closes
     (the commits, the evidence, the train) only when every spec bullet under `root` naming it as primary is [OK]/[BUILT] (a
     `Behaviour:` trailer of this landing counts as [OK]), else one comment says what remains; one in `visible` gets manager-check
-    when complete and no comment. `closes` None: every `Fixes`/`Closes` issue."""
+    when complete and no comment. #9180: an issue not in `personal` (a `from-user` label or a "What the person sees" owner, from
+    `visible_issues`) whose landed commits, and those earlier landing comments name, touch only builder paths is not visible work: it closes. `closes` None: every `Fixes`/`Closes` issue."""
     done = []
     note = f"landed on {branch} at {sha[:7]}" + (f" (train {train})" if train else "")
     if closes is None:
@@ -479,7 +499,11 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
+        builder = (closure.builder_only(f for c in cs for f in c["commit"].get("files", [])) and n not in personal
+                   and (not (before := _earlier_files(root, said)) or closure.builder_only(before)))  # #9180: never over visible work, nor over earlier parts that touched the app
+        unchecked = closure.unchecked_items(_gh(gh, "issue", "view", str(n), "--json", "body", "--jq", ".body")) if builder and n in closes else 0
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
+                           builder=builder, unchecked=unchecked,
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if d.action == "hold":
             done.append(f"#{n} held: " + (f"{next(lab for lab in closure.HOLD_LABELS if lab in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
@@ -738,9 +762,10 @@ def main(a) -> int:
         closes, owed = closes_on_landing(cited, view, commits)
         owed += [e for e in behaviour_issues(a.root, commits) if e["number"] not in {c["number"] for c in cited}]  # #8622
         closes |= {e["number"] for e in owed if e["kind"] == "behaviour"}
-        fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]]))
+        personal: set[int] = set()
+        fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]], personal))
         cited.extend(owed)
-        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root)) or "no issue cited"
+        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root, personal)) or "no issue cited"
 
     def specs():
         # manager 2026-11-04: never a write into the loop's root (twice its tree was left dirty with [OK] flips origin had not taken,
