@@ -722,11 +722,13 @@ def test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on
     """#8565 review: step 1 landed at the `Part of #8565` commit on origin; step 2 commits nothing and reports `already-landed` with the
     tree at origin's tip: that older commit is step 1's, so step 2 stays blocked with one alert."""
     wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x\n\nPart of #8565")
+    first = g(wt, "rev-parse", "HEAD")
+    g(wt, "commit", "-q", "--allow-empty", "-m", "chore: unrelated")  # origin's tip is past step 1's commit, so the tree's HEAD is not step 1's head
     g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
     queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
     queue.add("lane-x", str(wt), "1.2", str(state / "b1.2"), [8565])
     lanes = queue.load()
-    lanes[0]["steps"][0].update(state="landed", head=g(wt, "rev-parse", "HEAD"))
+    lanes[0]["steps"][0].update(state="landed", head=first)
     lanes[0]["cursor"] = 1
     queue.save(lanes)
     fake = Fake(chains={"1.2": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
