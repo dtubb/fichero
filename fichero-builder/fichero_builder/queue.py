@@ -882,9 +882,7 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
             store(lane)
             journal.append("queue", lane=lane["id"], step=s["step"], state="idle-kept", detail=f"{why}, but its session wrote no handoff after its last write: it stays open")
         return False
-    keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"  # the tree's HANDOFF.md is the next session's to rewrite
-    keep.write_text(text)
-    s["handoff"] = str(keep)
+    lane_priority.keep_handoff(journal.STATE, lane, s, text)
     s.pop("idle_kept", None)
     _close_idle(lane, s, handles, procs, why)
     store(lane)
@@ -897,9 +895,7 @@ def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     if lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: a step in fix rounds keeps its window, so send_fix reaches it
         return
     if text := procs.handoff_of(lane):
-        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
-        keep.write_text(text)
-        s["handoff"] = str(keep)
+        lane_priority.keep_handoff(journal.STATE, lane, s, text)
     _close_idle(lane, s, handles, procs, "its step waits in a train")
     store(lane)
 
@@ -4515,7 +4511,9 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
+    ordered = lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up)
+    lane_priority.yield_idle(ordered, handles, procs, workers_n, importlib.import_module(__name__))
+    for lane in ordered:
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
