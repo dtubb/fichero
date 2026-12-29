@@ -3980,7 +3980,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
-    waiting = _under_first(sorted(waiting, key=lambda p: (p[1].get("train_rides", 0), p[1].get("train_since", 0))))
+    waiting = _under_first(sorted(waiting, key=lambda p: (lane_priority.step_order(p[1]) is None, lane_priority.step_order(p[1]) or 0, p[1].get("train_rides", 0), p[1].get("train_since", 0))))  # #8701: the cached GitHub Order first (#8699; no Order sorts last), so a later step never takes a seat from an earlier one
     if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
         first = next((p for p in sorted(waiting, key=lambda p: p[1].get("waits_for") != "swift-runner") if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
