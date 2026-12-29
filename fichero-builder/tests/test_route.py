@@ -598,3 +598,21 @@ def test_a_train_whose_reserve_slot_is_busy_runs_holding_none_and_never_register
         with work.ladder_slot("train", [], 2, by_file=False, reserve=(1, 1), sleep=slept.append) as slot:  # index 1 is c2's slot
             seen.append((slot, dict(work.SLOT_WAITING)))
         assert seen == [(None, {})] and not slept
+
+
+def test_with_slots_from_runners_off_a_train_starts_with_zero_free_slots(tmp_path, monkeypatch):
+    """#8592 (reviewer): SLOTS at 0 is slots_from_runners off; every ladder slot busy, the train still runs at once, holds no slot and
+    is never in SLOT_WAITING while it runs. A sleep that raises makes a train that waits fail instead of hang."""
+    from fichero_builder import journal, work
+
+    def no_sleep(_):
+        raise AssertionError("the train waited for a ladder slot")
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "ladder_slot", lambda *a, _slot=work.ladder_slot, **k: _slot(*a, **{"sleep": no_sleep, **k}))  # its `sleep` default is bound at definition
+    monkeypatch.setattr(work, "SLOTS", [0])
+    for reserve in (0, 1):  # a reserve with the count off (the `and base` half of the guard) is ignored too
+        monkeypatch.setattr(work, "TRAIN_RESERVE", [reserve])
+        with work.ladder_slot("busy-check", ["a"], 1, sleep=no_sleep):
+            held = (work.check_tool.SLOT[0], set(work.check_tool.HELD))
+            assert work.in_train_slot("t1", 1, lambda: (dict(work.SLOT_WAITING), work.check_tool.SLOT[0], set(work.check_tool.HELD))) == ({}, *held), "the train neither waits nor holds a slot"
