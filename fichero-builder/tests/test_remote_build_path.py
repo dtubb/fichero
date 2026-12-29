@@ -128,6 +128,8 @@ def test_the_mac_and_ios_builds_run_side_by_side_and_a_red_mac_still_returns_the
     assert out["results"][0]["ok"] is False and out["results"][1]["ok"] is True
     locks = {n: shlex.split(a[-1])[3] for n, a in fake.argvs if n in ("build", "build-ios")}
     assert locks == {"build": f"{REAL}/heavy.lock", "build-ios": f"{REAL}/heavy-ios.lock"}
+    hosts = {n: shlex.split(a[-1])[7] for n, a in fake.argvs if n in ("build", "build-ios")}
+    assert hosts == {"build": "/Volumes/Ext Disk/xcode-host.lock", "build-ios": ""}  # #8592: the side-by-side iOS compile is not held by the host lock
 
 
 def test_a_build_on_one_host_also_takes_the_host_wide_xcode_lock_beside_the_gate_dirs(tmp_path, monkeypatch):

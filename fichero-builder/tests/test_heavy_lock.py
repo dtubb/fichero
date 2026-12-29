@@ -776,3 +776,18 @@ def test_two_gate_dirs_on_one_host_run_one_xcodebuild_at_a_time(tmp_path):
     lines = log.read_text().split()
     first = lines[0].split("-")[0]
     assert lines == [f"{first}-start", f"{first}-end", f"{'g2' if first == 'g1' else 'g1'}-start", f"{'g2' if first == 'g1' else 'g1'}-end"], lines
+
+
+def test_a_build_with_no_host_lock_runs_beside_one_holding_the_host_lock(tmp_path):
+    """#8592 fix 4: the side-by-side iOS compile passes host="" and so is not held by the Mac build's xcode-host.lock."""
+    host, log = str(tmp_path / "xcode-host.lock"), tmp_path / "log"
+    mac = subprocess.Popen(["sh", "-c", check_tool._remote_heavy(sys.executable, str(tmp_path / "heavy.lock"),
+                                                                  f"echo mac-start >> {log}; sleep 3; echo mac-end >> {log}", host=host)])
+    for _ in range(100):
+        if log.exists():
+            break
+        time.sleep(0.1)
+    ios = subprocess.run(["sh", "-c", check_tool._remote_heavy(sys.executable, str(tmp_path / "heavy-ios.lock"), f"echo ios >> {log}",
+                                                                wait_s=1, limit_s=30)], timeout=30)
+    assert ios.returncode == 0 and mac.wait(timeout=30) == 0
+    assert log.read_text().split() == ["mac-start", "ios", "mac-end"]
