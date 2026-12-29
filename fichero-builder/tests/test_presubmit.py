@@ -48,6 +48,7 @@ def test_a_red_presubmit_refuses_the_done_and_a_green_one_lets_it_through(lane, 
 
 
 def test_a_lane_that_edits_its_own_ready_script_is_judged_by_the_pinned_one_and_no_presubmit_skips_on_purpose(lane, capsys):
+    _git(lane, "update-ref", "refs/remotes/origin/integration", "HEAD")  # the base `builder done`'s Swift gate diffs against (ac016f7072, 0e339a5d04)
     (lane / "scripts" / "lane_ready_check.sh").write_text("#!/bin/bash\necho READY\n")  # the lane's own copy always passes
     (lane / "RED").write_text("x")
     _git(lane, "add", "."), _git(lane, "commit", "-qm", "a red the lane's script hides")
