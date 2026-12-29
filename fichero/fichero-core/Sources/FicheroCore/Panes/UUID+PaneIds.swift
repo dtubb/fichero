@@ -35,4 +35,3 @@ extension UUID {
 // This file is the PURE model only — Codable, value-typed, no SwiftUI. Nothing wires
 // it into the renderer yet (that is the next F7 step, done with the design lead); it
 // exists so the composition logic can be unit-tested off-view first.
-
