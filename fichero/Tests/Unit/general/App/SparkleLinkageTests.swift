@@ -2,31 +2,31 @@ import Foundation
 import Testing
 
 struct SparkleLinkageTests {
+    private static func findRepoRoot(startingAt startURL: URL) -> URL {
+        var current = startURL
+        let fileManager = FileManager.default
+
+        while true {
+            let candidate = current.appendingPathComponent("fichero")
+            let project = candidate.appendingPathComponent("fichero.xcodeproj")
+            let pbxproj = project.appendingPathComponent("project.pbxproj")
+            if fileManager.fileExists(atPath: pbxproj.path) {
+                return current
+            }
+
+            let next = current.deletingLastPathComponent()
+            if next.path == current.path {
+                return startURL
+            }
+            current = next
+        }
+    }
+
     @Test("Sparkle is linked only for macOS and updater code is macOS-gated")
     func sparkleLinkageIsMacOnly() throws {
-        func findRepoRoot(startingAt startURL: URL) -> URL {
-            var current = startURL
-            let fileManager = FileManager.default
-
-            while true {
-                let candidate = current.appendingPathComponent("fichero")
-                let project = candidate.appendingPathComponent("fichero.xcodeproj")
-                let pbxproj = project.appendingPathComponent("project.pbxproj")
-                if fileManager.fileExists(atPath: pbxproj.path) {
-                    return current
-                }
-
-                let next = current.deletingLastPathComponent()
-                if next.path == current.path {
-                    return startURL
-                }
-                current = next
-            }
-        }
-
         let fileURL = try AppSource.root()
             .deletingLastPathComponent()   // fichero/ (product dir)
-        let repoRoot = findRepoRoot(startingAt: fileURL.deletingLastPathComponent())
+        let repoRoot = Self.findRepoRoot(startingAt: fileURL.deletingLastPathComponent())
 
         // The app target lives at <repoRoot>/fichero/fichero/ (sources) beside
         // <repoRoot>/fichero/fichero.xcodeproj (project). The updater, app entry,
