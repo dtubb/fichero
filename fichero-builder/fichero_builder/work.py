@@ -917,7 +917,7 @@ def in_train_slot(tid: str, n: int, run):
     base, reserve = SLOTS[0], TRAIN_RESERVE[0]  # read once: count_slots may change either while the train waits, so ladder_slot gets this pair
     if not (reserve and base):
         return run()
-    with ladder_slot(f"train {tid}", [], n, by_file=False, train=(base, reserve)):
+    with ladder_slot(f"train {tid}", [], n, by_file=False, reserve=(base, reserve)):
         return run()
 
 
@@ -931,18 +931,18 @@ def train_enabled(root) -> bool:
 
 
 SLOTS: list = [0]  # local.flow.check-slots-from-runners: the loop's count from the runners this tick; 0 = [check].parallel
-TRAIN_RESERVE: list = [0]  # #8592: the slots after SLOTS[0] that only a train's own ladder_slot(train=True) takes (count_slots sets it)
+TRAIN_RESERVE: list = [0]  # #8592: the slots after SLOTS[0] that only a train's own ladder_slot(reserve=...) takes (count_slots sets it)
 
 
 @contextlib.contextmanager
-def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True, train: bool = False):
+def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: bool = True, reserve: tuple[int, int] | None = None):
     """Speed 3 (manager 2026-11-02): up to n ladders at once ([check].parallel), never two whose batches share a file (an
     unknown file list shares every file). The slot's files sit beside its lock while it runs; a slot whose lock is free is
     not running, whatever file it left. A wait over Lock.WARN_S is one row, like the single lock's.
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
     file together): any free slot is taken, whatever files the running ladders hold.
-    `train=True` (#8592): the train's own run takes only the TRAIN_RESERVE slots past the ordinary count; a check never does."""
-    base, reserve = train if isinstance(train, tuple) else (SLOTS[0], TRAIN_RESERVE[0] if train and SLOTS[0] else 0)
+    `reserve=(base, n)` (#8592): the train's own run takes only the n slots past the base ordinary count; a check never does."""
+    base, reserve = reserve or (SLOTS[0], 0)
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
     SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:

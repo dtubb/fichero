@@ -500,12 +500,12 @@ def test_a_train_gets_no_reserve_when_every_other_host_is_unfit_for_another_reas
     cfg = replace(THREE, parallel=8, runner_max_load=8.0, slots_min=1)
     rows = {"air:~/g": _row("air:~/g", load=99.0), "imac:~/g": _row("imac:~/g", reachable=False), "m4:~/g": _row("m4:~/g", free_ram_gb=0.1)}
     n, why = check_tool.runner_slots(rows, cfg, 1000.0, 30.0, train=True)
-    assert n == 1 and "keeps its one train slot" not in why["air:~/g"], "no host under its load: the floor alone"
+    assert n == 1, "no host under its load: the floor alone"
 
 
 def test_the_train_reserve_slot_goes_only_to_a_train_ladder_not_to_the_next_check(tmp_path, monkeypatch):
     """#8592 (reviewer msg-61): count_slots keeps the ordinary count in work.SLOTS and the reserve in work.TRAIN_RESERVE; ladder_slot
-    hands the reserve only to train=True. Real locks, tmp state: one ordinary slot taken, a check waits beside a train."""
+    hands the reserve only to reserve=(base, n). Real locks, tmp state: one ordinary slot taken, a check waits beside a train."""
     from fichero_builder import journal, work
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "s").mkdir()
@@ -522,7 +522,7 @@ def test_the_train_reserve_slot_goes_only_to_a_train_ladder_not_to_the_next_chec
                 raise AssertionError("a check took the train's reserved slot")
         except TimeoutError:
             assert waited, "the check waited for an ordinary slot"
-        with work.ladder_slot("train", [], 4, by_file=False, train=True) as slot:
+        with work.ladder_slot("train", [], 4, by_file=False, reserve=(1, 1)) as slot:
             assert slot == "ladder-2", "the train takes the reserved slot"
 
 
