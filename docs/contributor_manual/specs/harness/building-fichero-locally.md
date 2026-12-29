@@ -6413,10 +6413,12 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
   HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
   handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions and the
-  console shows them. Built 2026-12-06 (#7312, `bda3a7192a`): the train case and the send-back session.
-  Owed: the live-session count from a real train run (the tick row's `sessions=`, the measure is under 4 while trains
-  run). This worker can run no train and cannot read that journal, so the count is not read here and the bullet stays
-  `[PARTIAL]`. Tests: `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
+  console shows them. Built 2026-12-06 (#7312; commits `bda3a7192a` and `540e87161f`): a step in `train` has no
+  session, and a send-back starts one with the findings and the branch head. Tests:
+  `fichero-builder/tests/test_idle_sessions.py`. Owed: the idle-sessions measure (under 4 while trains run, no step
+  losing work) is not read from a real train run's tick row (`sessions=`), because `[loop].close_idle_sessions` was not
+  run on a train from this worker, which can reach neither a train nor that journal. The loop or the owner reads the
+  count on a train run; until then the bullet stays `[PARTIAL]`. Serves: fast.
 
 - `local.queue.waiting-keeps-session` [GAP → #8491] (owner 2026-12-23: most urgent, saves tokens; an answer to a WAITING
   step went to a fresh session that re-read the brief and the code, about 54 min from sent to done) — a step that is
