@@ -5,7 +5,7 @@ an hour the loop keeps the newest KEEP copies and every copy something may still
 Kept: the newest KEEP by commit date, and the copies in use NOW (12-18 16:23: "every name in any state json of the last 24 h"
 kept 338 names and 112 copies, the disk hit its floor): a name in a running process's command line; a running train's record
 (run-train-*.json); a check's ladder json written in the last ACTIVE_H hours; the current step's `pinned` and the `session_pin` of a
-lane with a step not yet landed (its writer session may be attached and run from it, #8591). Anything else is made again when it is next needed
+lane with a step not yet finished (its writer session may be attached and run from it, #8591). Anything else is made again when it is next needed
 (work.ensure_pinned, landed.pin)."""
 from __future__ import annotations
 
@@ -30,16 +30,14 @@ def _names(text: str) -> set[str]:
 
 def referenced(now: float | None = None, ps: str | None = None) -> set[str]:
     """Every pin name in use now (the docstring's list but the newest KEEP)."""
-    from fichero_builder import queue
+    from fichero_builder import landed, queue
     now, out = now or time.time(), set()
     for lane in queue.load():
         steps, cur = lane.get("steps", []), lane.get("cursor", 0)
         if cur < len(steps):
             if steps[cur].get("pinned"):
                 out.add(Path(steps[cur]["pinned"]).name)
-        # #8591: a lane with a step not landed may still have its writer session attached, running from its session_pin, whatever
-        # its cursor says; a lane whose steps have all landed holds nothing.
-        if lane.get("session_pin") and any(s.get("state") != "landed" for s in steps):
+        if landed.session_pin_live(lane):  # #8591: the one rule landed.pins_in_use uses too
             out.add(Path(lane["session_pin"]).name)
     if ps is None:
         ps = subprocess.run(["ps", "-axww", "-o", "command="], capture_output=True, text=True).stdout

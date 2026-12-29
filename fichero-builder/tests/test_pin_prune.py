@@ -122,3 +122,14 @@ def test_a_pin_no_live_writer_session_runs_from_is_removed_by_a_rotation(world, 
     monkeypatch.setattr(queue, "load", lambda: [{"id": "done", "session_pin": str(pins / oldest), "cursor": 1, "steps": [{"state": "landed"}]}])
     gone, _b = pin_prune.prune(str(repo), pins, pin_prune.referenced(ps=""), newest=1)
     assert oldest in gone and not (pins / oldest).exists()
+
+
+@pytest.mark.parametrize("state", ["parked", "dropped", "retired", "closed-out"])
+def test_a_lane_whose_only_step_is_finished_without_landing_loses_its_pin_on_rotation(world, monkeypatch, state):
+    """#8591 review: a parked or dropped step is no work in flight, so its lane's session_pin must not hold the copy forever."""
+    repo, pins, names, root = world
+    oldest, *_ = names
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "p", "session_pin": str(pins / oldest), "cursor": 0, "steps": [{"state": state}]}])
+    assert oldest not in pin_prune.referenced(ps="")
+    gone, _b = pin_prune.prune(str(repo), pins, pin_prune.referenced(ps=""), newest=1)
+    assert oldest in gone and not (pins / oldest).exists()
