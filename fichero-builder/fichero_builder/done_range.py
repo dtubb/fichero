@@ -57,14 +57,17 @@ def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) ->
     head = step["head"]
     if head in other_heads:
         return ""
-    cites = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)).stdout.split()  # one pass: several --grep are ORed
-    if not cites:
+    greps = ["-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)]  # several --grep are ORed
+    if not _git(worktree, "log", origin, "--format=%H", *greps).stdout.split():
         return ""
-    if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and any(
-            _git(worktree, "merge-base", "--is-ancestor", c, head).returncode == 0 for c in cites):
+    if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and _git(worktree, "log", head, "--format=%H", "-1", *greps).stdout.strip():
         return head
     mine = _patch_id(worktree, head)
-    return next((c for c in cites if mine and _patch_id(worktree, c) == mine), "")
+    if not mine:
+        return ""
+    log = _git(worktree, "log", "-p", "--no-merges", origin, "--format=commit %H", *greps)  # every citing commit's patch-id in one pass
+    r = subprocess.run(["git", "patch-id", "--stable"], input=log.stdout, capture_output=True, text=True)
+    return next((c for pid, c in (ln.split() for ln in r.stdout.splitlines() if len(ln.split()) == 2) if pid == mine), "")
 
 
 def _git(worktree: str, *a) -> subprocess.CompletedProcess:
