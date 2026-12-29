@@ -6,7 +6,7 @@ import json
 import pytest
 from PIL import Image
 
-from fichero_server.llm import line_reader
+from fichero_server.llm import line_reader, reading_prompt
 from fichero_server.models import DocType, Document
 from fichero_server.training.kraken_set import export_training_set
 from fichero_server.training.line_pairs import PAIRS, lines_of, write_line_pairs
@@ -53,4 +53,4 @@ def test_the_line_reader_still_asks_the_same_question():
     """WHY: the prompt was moved into `prompt_for` so the reader and the training pairs share it; the
     reader's batch question must be unchanged by that move."""
     assert line_reader.prompt_for(3, None) == line_reader.PROMPT.format(n=3, language="", page=line_reader.page_words(None))
-    assert line_reader.prompt_for(1, "es") == line_reader.PROMPT.format(n=1, language=" (in es)", page=line_reader.page_words(None))
+    assert line_reader.prompt_for(1, "es") == line_reader.PROMPT.format(n=1, language=reading_prompt.source_hint("es"), page=line_reader.page_words(None)) + reading_prompt.guide_note("es")
