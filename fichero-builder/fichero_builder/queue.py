@@ -5126,6 +5126,9 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 from fichero_builder import answer_session
                 ANSWERING[0] = threading.Thread(target=_safe, args=(answer_session.sweep, root), daemon=True)
                 ANSWERING[0].start()
+        if root:  # #8653: the wave lanes are fed from the plan every FEED_EVERY_S seconds, on their own thread
+            from fichero_builder import waves
+            _safe(waves.loop_tick, root)
         if root and heartbeat:  # local.queue.nothing-stays-parked: hourly, on its own thread, never inside a tick
             from fichero_builder import sweep_parked
             _safe(sweep_parked.when_due, root)
