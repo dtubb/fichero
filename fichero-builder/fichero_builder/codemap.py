@@ -10,6 +10,7 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import threading
@@ -135,8 +136,13 @@ def owner_binary(root) -> str:
 def _mcp(binary: str, timeout_s: float, env: dict | None = None):
     """A stdio MCP session with the server `binary`: yields `call(method, params) -> result`, the handshake done. A server that
     has not finished by `timeout_s` is killed (a hung server costs a grep, never the verb). Raises OSError when it cannot start or closes its output."""
-    p = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
-    guard = threading.Timer(timeout_s, p.kill)
+    p = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env, start_new_session=True)
+
+    def kill_group():  # the server's children hold its output pipe open, so the whole group goes (local.reliable.index-timeout-kills-the-group)
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(p.pid, signal.SIGKILL)
+
+    guard = threading.Timer(timeout_s, kill_group)
     guard.start()
     n = [0]
 
@@ -157,7 +163,7 @@ def _mcp(binary: str, timeout_s: float, env: dict | None = None):
         yield call
     finally:
         guard.cancel()
-        p.kill()
+        kill_group()
         p.wait()
 
 

@@ -6948,6 +6948,7 @@ No unbounded wait:
   rule 2. Test (to write):
   `fichero-builder/tests/test_codemap.py`, case `test_a_hung_index_child_is_killed_with_its_group_within_three_seconds`:
   a wrapper whose child sleeps 300 s, `timeout_s=1`; today the call returns after the child's own exit. Done-check 2026-12-27: open defect or owed test: #8715 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built (#8715): `_mcp` starts the server in its own session and kills the group at its limit and on exit; the test `fichero-builder/tests/test_codemap.py::test_a_hung_index_child_is_killed_with_its_group_within_three_seconds` passes.
 - `local.reliable.silent-run-is-whole` [BROKEN] (#6589; test review C2 to C5 and C7; the watchdog stopped silent steps
   at 131 to 225 minutes, once at 1,591) — `local.run.silent-run-restarts` holds for every lane and is proven on real
   processes. A sent step on a runner-hosted lane that is quiet past `[loop].silent_minutes` raises one alert naming the
