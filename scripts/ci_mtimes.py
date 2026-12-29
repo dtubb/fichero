@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Source mtimes for a cached Xcode build: `save <manifest>` writes (blob, mtime, path) per tracked file; `restore <manifest>` gives a
-file whose blob is unchanged its old mtime back, since a fresh checkout stamps every file with now and Xcode would rebuild everything."""
+file whose blob is unchanged its old mtime back, since a fresh checkout stamps every file with now and Xcode would rebuild everything.
+Nanoseconds (#9184): Xcode's build database keeps each input's full-precision mtime, so a seconds-only restore still made every file
+look changed and every cache hit rebuilt from scratch. A legacy seconds manifest (values under 10**12) is restored as seconds."""
 import os
 import subprocess
 import sys
@@ -15,7 +17,7 @@ def save(manifest: str) -> None:
     with open(manifest, "w", encoding="utf-8") as out:
         for blob, path in tracked():
             if os.path.isfile(path) and not os.path.islink(path):
-                out.write(f"{blob}\t{int(os.stat(path).st_mtime)}\t{path}\n")
+                out.write(f"{blob}\t{os.stat(path, follow_symlinks=False).st_mtime_ns}\t{path}\n")
 
 
 def restore(manifest: str) -> None:
@@ -31,7 +33,8 @@ def restore(manifest: str) -> None:
         o = old.get(path)
         if o and o[0] == blob and os.path.exists(path):
             if not os.path.islink(path):
-                os.utime(path, (o[1], o[1]), follow_symlinks=False)
+                ns = o[1] if o[1] >= 10**12 else o[1] * 10**9  # a legacy seconds manifest
+                os.utime(path, ns=(ns, ns), follow_symlinks=False)
             same += 1
         else:
             changed += 1

@@ -73,7 +73,8 @@ def test_each_python_tier_is_its_own_job_with_cached_uv_and_the_engine_job_keeps
     assert all(f"--with '{req}'" in runs["builder"] for req in history), "the history index's tests need the builder's history extra"
     for name in ("engine", "engine-macos", "contracts", "cli-mcp", "builder"):
         uv = next(s for s in jobs[name]["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
-        assert uv["with"]["enable-cache"] is True, name
+        # #9184: the all-extras tiers pull ~3.3 GB of CUDA wheels; that one cache evicted the Swift caches under the 10 GB repo cap
+        assert uv["with"]["enable-cache"] is (name == "builder"), name
         tier = {"builder": "builder", "cli-mcp": "cli"}.get(name, "engine")
         mac = (" && (github.event_name != 'push' || startsWith(github.ref, 'refs/heads/train/')) && !inputs.python_only"
                " && github.event.schedule != '17 * * * *'") if name == "engine-macos" else ""  # never on a lane push or the hourly Python run
@@ -467,6 +468,7 @@ def test_hosted_swift_jobs_free_the_disk_before_the_cache_restores():
     script = (ROOT / "scripts/ci_free_disk.sh").read_text()
     assert "Library/Android" in script and "simctl runtime delete" in script and "keep-simulators" in script and "pwd -P" in script
     assert "exit 0" in script, "best effort: the clean-up never fails the job"
+    assert 'CI_FREE_DISK_MIN_GB:-30' in script, "#9184: a runner that already has 30 GB free skips the 2-3 minute clean-up"
     for name, job_id, _ in _SWIFT_BUILD_JOBS:
         steps = _workflow(name)["jobs"][job_id]["steps"]
         free = [i for i, s in enumerate(steps) if "scripts/ci_free_disk.sh" in s.get("run", "")]

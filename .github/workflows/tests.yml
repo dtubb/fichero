@@ -112,7 +112,7 @@ jobs:
           ref: ${{ inputs.head || (github.event_name == 'schedule' && 'integration' || '') }}
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: false  # #9184: the all-extras env pulls ~3.3 GB of CUDA wheels; its cache evicted the Swift caches (10 GB repo cap)
           cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
@@ -167,7 +167,7 @@ jobs:
           ref: ${{ inputs.head || (github.event_name == 'schedule' && 'integration' || '') }}
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: false  # #9184: the all-extras env pulls ~3.3 GB of CUDA wheels; its cache evicted the Swift caches (10 GB repo cap)
           cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
@@ -202,7 +202,7 @@ jobs:
           ref: ${{ inputs.head || (github.event_name == 'schedule' && 'integration' || '') }}
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: false  # #9184: the all-extras env pulls ~3.3 GB of CUDA wheels; its cache evicted the Swift caches (10 GB repo cap)
           cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
@@ -236,7 +236,7 @@ jobs:
           ref: ${{ inputs.head || (github.event_name == 'schedule' && 'integration' || '') }}
       - uses: astral-sh/setup-uv@v7
         with:
-          enable-cache: true
+          enable-cache: false  # #9184: the all-extras env pulls ~3.3 GB of CUDA wheels; its cache evicted the Swift caches (10 GB repo cap)
           cache-dependency-glob: fichero-server/uv.lock
           python-version: '3.12'
       - name: Install the engine
@@ -372,7 +372,7 @@ jobs:
           xcodebuild build-for-testing -project fichero/fichero.xcodeproj -scheme "Fichero (Dev Local)" -testPlan fichero \
             -destination 'platform=macOS' -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath "$PACKAGES" \
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
-            COMPILATION_CACHE_ENABLE_CACHING=NO | tail -n 200
+            COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_CODE_COVERAGE=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -n 200
       - name: Swift unit tests
         id: tests
         if: steps.xcode.outputs.available == 'true'
