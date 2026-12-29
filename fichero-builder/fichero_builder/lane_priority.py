@@ -64,7 +64,7 @@ def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
         return
     for lane in reversed(ordered):
         s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else {}
-        if lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and s.get("state") == "sent" and (text := procs.handoff_of(lane)):
+        if yields(lane, handles) and s.get("state") == "sent" and (text := procs.handoff_of(lane)):
             keep_handoff(q.journal.STATE, lane, s, text)
             q._close_idle(lane, s, handles, procs, "a priority head waits for the slot")
             q._reopen_brief(lane, s)
