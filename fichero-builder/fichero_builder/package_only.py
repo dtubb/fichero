@@ -56,6 +56,12 @@ def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | li
                  why="package-only: swift test on the candidate, no build, no lock, no hosted run")
 
 
+def route_for(repo, base: str, heads, files: list[str], core: tuple) -> Route:
+    """The route of a train over `files` from `base` to `heads`: `diff_facts` read, then `decide`."""
+    diff, renames = diff_facts(repo, base, heads, core)
+    return decide(files, core, diff=diff, renames=renames)
+
+
 def diff_facts(repo, base: str, heads, core: tuple) -> tuple[str, list[tuple[str, str]]]:
     """The unified zero-context diff of the package files and the (old, new) renames from `base` to each head (`git diff`, read-only)."""
     diff, renames = [], []

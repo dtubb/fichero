@@ -546,7 +546,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   package and not for a diff under `Views/`; it is routed to a runner that reports no screen session; a missing kept
   folder is built once and kept).
   Built: `check_tool.swift_core` and the `swift-core` entry of `RUNG_ORDER` in `train.py` run `swift test` of the packages a diff touches, host-less, and journal a `swift-core-time` row per run. Test: fichero-builder/tests/test_swift_core_rung.py.
-- `code-org.core.train-skips-hosted` [PARTIAL] — Built (#8788): the route is `package_only.decide`, computed in `train.rungs_for` and read by `train.names_for`; tests in `fichero-builder/tests/test_train_package_only_skips_hosted.py`. The build lock is not yet skipped, so the bullet stays PARTIAL. The one rule for a change that lies wholly under the two packages (it
+- `code-org.core.train-skips-hosted` [PARTIAL] — The one rule for a change that lies wholly under the two packages (it
   replaces the earlier text here and the "no app build" text of `local.pace.core-package-first`, which now point here).
   A *package-only* change is a Swift diff wholly under `fichero/fichero-core` and `fichero/fichero-api-client` that
   changes no `public` declaration and renames no file out of the target. Judged by `swift test` of the packages it
@@ -560,6 +560,9 @@ A move is a move: no behaviour changes in the batch that moves a file.
   pytest for the routing decision table (package-only: `swift test`, no build, no lock, no hosted run; public-interface
   change, migration commit and mixed train: compile-only `build-for-testing`; mixed: hosted run kept; no runner
   result: red).
+  Built (#8788): the route is `package_only.decide`, computed by `package_only.route_for` in `train.rungs_for` and read by
+  `train.names_for`; tests in `fichero-builder/tests/test_train_package_only_skips_hosted.py`. Not built: the build lock is
+  still taken on a package-only train, so the bullet stays PARTIAL.
 - `code-org.core.one-import-line` [OK] — A move edits the moved files and nothing that calls them. The target sees
   the package through one line, `@_exported import FicheroCore`, in one file (`CoreModule`, under `App/`), and
   `FicheroTests` the same way (it imports the module and does not link the product; its symbols come from the host app,
