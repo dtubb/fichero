@@ -31,8 +31,6 @@ from fichero_server.api.main import (
 )
 from fichero_server.models import Workflow
 from fichero_server.workflows.activity import get_activity_tracker
-from fichero_server.workflows.run_progress import summarize_run_state
-from fichero_server.workflows.run_scope import PATH_WRITING_TOOLS
 from fichero_server.workflows.workflow_store import WorkflowStore
 
 
@@ -48,12 +46,10 @@ from .schemas import (
     format_sse,
     workflow_internal_error,
 )
-from fichero_server.execution.runner import (
-    WorkflowEventHub,
-    _get_workflow_state,
-    _run_workflow_in_background,
-    _set_workflow_state,
-)
+from fichero_server.api.lazy_routes import lazy_function
+_get_workflow_state = lazy_function("fichero_server.execution.runner", "_get_workflow_state")
+_run_workflow_in_background = lazy_function("fichero_server.execution.runner", "_run_workflow_in_background")
+_set_workflow_state = lazy_function("fichero_server.execution.runner", "_set_workflow_state")
 
 # NOTE: checkpointer / runtime / builder / validation are imported at CALL time,
 # not here (#3950). Between them they pull langgraph and every tool (Quartz,
@@ -252,6 +248,7 @@ async def stream_workflow_events(thread_id: str, http_request: Request) -> Strea
     Returns:
         StreamingResponse with SSE events
     """
+    from fichero_server.execution.runner import WorkflowEventHub  # on first use: off the app import (#7225)
     # Check if workflow is being tracked
     state = _get_workflow_state(thread_id)
     if not state:
@@ -589,6 +586,7 @@ async def run_tool_alone(
     """Run ONE tool alone on the selected pages: a one-step run named for the tool, so the Activity window shows one row
     (`recipe-tools.surface.run-alone-from-the-bar-and-the-menu`). It starts through `start_run`, as `/execute` does; the
     tool's recipe is made here and kept nowhere. Refused (400), in words, for a tool whose kind of model is not installed."""
+    from fichero_server.workflows.run_scope import PATH_WRITING_TOOLS  # on first use: off the app import (#7225)
     from fichero_server.api.routes.workflow.workflows import model_kind  # noqa: PLC0415
     from fichero_server.workflows.registry import get_tool_def  # noqa: PLC0415
     from fichero_server.workflows.selection import SelectionRefused, selection_document_ids  # noqa: PLC0415
@@ -669,6 +667,7 @@ async def resume_workflow(
         404: Thread not found
         500: Resume error
     """
+    from fichero_server.execution.runner import WorkflowEventHub  # on first use: off the app import (#7225)
     try:
         # Get checkpointer
         # Imported here rather than at module scope: pulls langgraph (#3950).
@@ -842,6 +841,7 @@ async def get_thread_status(
     Raises:
         404: Thread not found
     """
+    from fichero_server.workflows.run_progress import summarize_run_state  # on first use: off the app import (#7225)
     try:
         # Get checkpointer
         # Imported here rather than at module scope: pulls langgraph (#3950).

@@ -68,8 +68,6 @@ from pathlib import Path
 from textwrap import dedent
 from typing import Any
 
-import yaml
-
 _PROMPTS_DIR = (
     # prompts.py moved into fichero/llm/ (#2566); resources/ stays a
     # shared top-level package (fichero/resources/), so go up one more
@@ -158,6 +156,8 @@ def _parse_prompt_file(path: Path, tool: str) -> Prompt:
         raise ValueError(
             f"Prompt file missing YAML frontmatter: {path}"
         )
+    import yaml  # imported on first use: the app import does not load PyYAML
+
     metadata_dict = yaml.safe_load(m.group("yaml")) or {}
     body = m.group("body").strip()
 

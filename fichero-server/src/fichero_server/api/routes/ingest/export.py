@@ -18,16 +18,15 @@ from fichero_server.api.main import (
     assert_library_reads_every, documents_under, get_library_database, write_check,
     get_library_database_for_write)
 from fichero_server.db import Database
-from fichero_server.export_service import (
-    export_catalogue_xlsx,
-    export_eleventy_site,
-    export_excel_xlsx,
-    export_jsonl,
-    export_parquet,
-    export_markdown_folder,
-    export_word_docx,
-    export_word_transcripts,
-)
+from fichero_server.api.lazy_routes import lazy_function
+export_catalogue_xlsx = lazy_function("fichero_server.export_service", "export_catalogue_xlsx")
+export_eleventy_site = lazy_function("fichero_server.export_service", "export_eleventy_site")
+export_excel_xlsx = lazy_function("fichero_server.export_service", "export_excel_xlsx")
+export_jsonl = lazy_function("fichero_server.export_service", "export_jsonl")
+export_parquet = lazy_function("fichero_server.export_service", "export_parquet")
+export_markdown_folder = lazy_function("fichero_server.export_service", "export_markdown_folder")
+export_word_docx = lazy_function("fichero_server.export_service", "export_word_docx")
+export_word_transcripts = lazy_function("fichero_server.export_service", "export_word_transcripts")
 
 router = APIRouter(prefix="/export", tags=["export"])
 

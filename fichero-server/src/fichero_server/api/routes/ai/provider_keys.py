@@ -33,10 +33,8 @@ from fichero_server.security.provider_keys import (
     has_supplied_api_key,
     supply_api_key,
 )
-from fichero_server.llm.provider_validation import (
-    validate_provider_config,
-    ProviderValidationError,
-)
+from fichero_server.api.lazy_routes import lazy_function
+validate_provider_config = lazy_function("fichero_server.llm.provider_validation", "validate_provider_config")
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,6 +86,7 @@ class APIKeyRequest(BaseModel):
 def check_provider_api_key(provider_type: str, api_key: str) -> None:
     """The guards a key must pass, with NO keychain write (#5257): the provider exists, is not
     local, and the key's format is valid. Raises ``HTTPException`` exactly as the write path does."""
+    from fichero_server.llm.provider_validation import ProviderValidationError  # on first use: off the app import (#7225)
     info = get_provider_info(provider_type)
     if not info:
         raise HTTPException(

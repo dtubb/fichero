@@ -27,12 +27,6 @@ from pydantic import BaseModel
 
 from fichero_server.api.main import get_library_database
 from fichero_server.db import Database
-from fichero_server.workflows.library_sync_db import (
-    DB_IMAGE_REL,
-    build_db_image,
-    image_cache_path,
-)
-from fichero_server.workflows.library_sync_io import build_package_manifest
 
 router = APIRouter()
 
@@ -89,6 +83,8 @@ def get_sync_manifest(
     and stable while the library is unchanged, so a clone can pin one generation
     and resume against it across restarts.
     """
+    from fichero_server.workflows.library_sync_io import build_package_manifest  # on first use: off the app import (#7225)
+    from fichero_server.workflows.library_sync_db import build_db_image  # on first use: off the app import (#7225)
     root = _library_root(db)
     library_id = _resolved_library_id(db)
     db_object = build_db_image(root)
@@ -125,6 +121,7 @@ def get_sync_object(
     served from the consistent cached copy, built on demand so the bytes match
     the hash the manifest advertised.
     """
+    from fichero_server.workflows.library_sync_db import DB_IMAGE_REL, build_db_image, image_cache_path  # on first use: off the app import (#7225)
     root = _library_root(db).resolve()
     if rel == DB_IMAGE_REL:
         db_object = build_db_image(root)

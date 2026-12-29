@@ -12,8 +12,9 @@ from fichero_server.workflows.workflow_store import WorkflowStore
 # runtime -> builder -> langgraph + every tool. build_graph below was
 # already deferred this way.
 
-from fichero_server.execution.runner import _generate_workflow_python_code
 from .schemas import workflow_internal_error
+from fichero_server.api.lazy_routes import lazy_function
+_generate_workflow_python_code = lazy_function("fichero_server.execution.runner", "_generate_workflow_python_code")
 
 logger = logging.getLogger(__name__)
 # Passthrough wrappers (#3950).
