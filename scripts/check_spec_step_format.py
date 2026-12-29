@@ -4,7 +4,7 @@
 
 A ratchet: only a step added or edited since the base ref is judged, in a spec the diff touches; a spec not touched is never failed, and
 `_`-prefixed scaffolds are skipped. The base is argv[2], else $FICHERO_SPEC_BASE, else `git merge-base HEAD origin/integration` like
-the other spec ratchets (none: the land branch itself, nothing to compare); a named base that cannot be read FAILS.
+the other spec ratchets; a base that cannot be read, named or found, FAILS (#4382: never a clean read of nothing).
 
 Run: python scripts/check_spec_step_format.py [ROOT [BASE]]
 """
@@ -71,8 +71,9 @@ def main() -> int:
     root = Path(sys.argv[1] if len(sys.argv) > 1 else ".")
     base = (sys.argv[2] if len(sys.argv) > 2 else "") or os.environ.get("FICHERO_SPEC_BASE") or _git(root, "merge-base", "HEAD", "origin/integration").stdout.strip()
     if not base:
-        print("check_spec_step_format: OK (no base: nothing to compare)")
-        return 0
+        print("FAIL: no base: origin/integration cannot be read here, so the step format has nothing to ratchet against (#4382)")
+        print("check_spec_step_format: 1 step(s) off the format")
+        return 1
     found = problems(root, base)
     for p in found:
         print(f"FAIL: {p}")

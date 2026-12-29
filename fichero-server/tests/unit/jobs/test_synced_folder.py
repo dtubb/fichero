@@ -279,6 +279,8 @@ def test_source_sync_untie_leaves_files__untying_stops_writing_and_leaves_the_fi
     assert path.read_text(encoding="utf-8") == before
 
 
+@pytest.mark.macos_only(reason="QoS classes are a macOS (Darwin) scheduling concept; off macOS the thread's QoS reads "
+                               "as None, so the utility-vs-background assert cannot hold (#7197)")
 def test_activity_throttle_watched_first__a_corrected_pages_rewrite_goes_first_at_utility_qos(
         client, db, page, tmp_path, monkeypatch):
     """Behaviour `activity.throttle.watched-first`: "a job a person is waiting on goes first in its

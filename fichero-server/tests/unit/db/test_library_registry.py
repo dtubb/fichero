@@ -330,7 +330,7 @@ class TestGlobalRegistryHeaderless:
             )
             entry = next(library for library in body["libraries"] if library["path"] == str(library_path))
             # the shape is pinned: a new field on a route a paired device reads must be added here on purpose (## 943)
-            assert set(entry) == {"id", "path", "is_open", "synced_host"}
+            assert set(entry) == {"id", "path", "is_open", "synced_host", "volume_kind", "volume_warning"}
             assert entry["id"] == str(library_path) and entry["is_open"] is True
             # a project nobody synced from a host names none (`sharing.synced-project-names-its-host`, #5898): the field is there, null
             assert entry["synced_host"] is None
@@ -571,6 +571,8 @@ class TestGlobalRegistryHeaderless:
         audits = [row for row in global_db.all(ActionAudit) if row.action_name == "library.unicode_merge"]
         assert len(audits) == 1
 
+    @pytest.mark.macos_only(reason="APFS folds the NFC and NFD spellings of one name to one file; a Linux runner's file "
+                                   "system does not, so the NFD record names a path with no database (#7197)")
     def test_unicode_collision_report_surfaces_document_count_error(
         self, global_client, tmp_path, monkeypatch, caplog
     ):

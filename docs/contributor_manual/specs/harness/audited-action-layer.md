@@ -131,7 +131,7 @@ Earlier documents, now folded in or kept as the manual:
   `fichero-server/tests/unit/api/test_routes_entity_curation.py`
   (`test_split_is_undoable_via_the_existing_undo_endpoint`,
   `test_link_authority_undoes_through_the_generic_undo_route`),
-  `fichero-server/tests/unit/kg/test_kg_enrich_link_undo.py`.
+  `fichero-server/tests/unit/knowledge/test_kg_enrich_link_undo.py`.
 - `audit.non-undoable-actions-say-so` — **[OK]** an action with no inverse is registered not
   undoable (`entity.batch_curation`). Pinned:
   `fichero-server/tests/unit/api/test_routes_entity_curation.py`
