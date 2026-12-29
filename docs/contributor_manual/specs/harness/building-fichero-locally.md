@@ -6407,14 +6407,16 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   journal row names the commits. The reviewer's checklist leaves the order to this step. Tests:
   `fichero-builder/tests/test_autofix.py`. Serves: fast.
 
-- `local.flow.idle-sessions-close` [GAP] (#6887, #7312; the train case is always on, the rest is behind
-  `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
+- `local.flow.idle-sessions-close` [PARTIAL] (#6887, #7312; the train case is always on, the rest is behind
+  `[loop].close_idle_sessions`, on in `harness.toml` since 2026-12-07) — a step waiting in a train has no live session: it closes at once, with no flag and
   no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
   head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
   HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
   handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions and the
-  console shows them. Gap: the flag is off until the manager turns it on and reads the count. Tests:
-  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
+  console shows them. Built 2026-12-06 (#7312, `bda3a7192a`): the train case and the send-back session.
+  Owed: the live-session count from a real train run (the tick row's `sessions=`, the measure is under 4 while trains
+  run). This worker can run no train and cannot read that journal, so the count is not read here and the bullet stays
+  `[PARTIAL]`. Tests: `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
 
 - `local.queue.waiting-keeps-session` [GAP → #8491] (owner 2026-12-23: most urgent, saves tokens; an answer to a WAITING
   step went to a fresh session that re-read the brief and the code, about 54 min from sent to done) — a step that is
