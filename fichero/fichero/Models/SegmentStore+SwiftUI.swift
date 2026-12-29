@@ -43,7 +43,7 @@ extension SegmentStore: ChangeEventConsumer {
         }
     }
 
-    private static let log = Logger(subsystem: "app.fichero.fichero", category: "SegmentStore")
+    nonisolated private static let log = Logger(subsystem: "app.fichero.fichero", category: "SegmentStore")
 
     /// An event may name every line of a pass. Up to this many held lines of one page are read one by one; more than
     /// that, the page is read once (`segments.refresh-bounded`, #8461).
