@@ -176,6 +176,8 @@ def test_each_action_calls_its_existing_verb_and_writes_rows_naming_who(live):
     assert _wait(lambda: sum(1 for r in journal.read() if r["event"] == "console" and r["state"] == "ended") == 8)
     rows = [r for r in journal.read() if r["event"] == "console"]
     assert all(r["who"].endswith("@console") for r in rows) and {r["verb"] for r in rows} >= {"pause", "build", "loop-start"}
+    for verb in ("pause", "resume", "stop"):
+        assert [r["state"] for r in rows if r["verb"] == verb] == ["started", "ended"], (verb, rows)
 
 
 def test_a_missing_token_a_foreign_host_and_an_unlisted_verb_or_a_flag_value_are_refused_with_a_row(live):
