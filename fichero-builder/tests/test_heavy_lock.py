@@ -642,7 +642,8 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
     yields to a waiting train, so the train builds between daily steps; the daily builds log a start and an end row."""
     import threading
     cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"), build_remote="air:fg", daily_builds={"sim": ("x",), "tests": ("y",)})
-    order, first_in, let_first_go = [], threading.Event(), threading.Event()
+    order, first_in, let_first_go, train_in = [], threading.Event(), threading.Event(), threading.Event()
+    wait_s = 30  # each wait ends the moment its event fires; the ceiling only outlasts a loaded machine (a 26 s run went red on a fixed 5 s count)
     monkeypatch.setattr(check_tool, "BUILD_YIELD_S", 0.05)
     monkeypatch.setattr(check_tool, "TRAIN_LINGER_S", 0.5)  # the train's linger (#8107) holds the next daily step a little longer
 
@@ -651,31 +652,29 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
             order.append(f"daily {name}")
             if name == "sim":
                 first_in.set()
-                let_first_go.wait(5)
+                let_first_go.wait(wait_s)
         if name == "sim":  # #8592 defers a daily step that starts while a train still WAITS: the next step starts once the train holds the lock, and queues behind it
-            for _ in range(250):
-                if "train" in order:
-                    break
-                time.sleep(0.02)
+            assert train_in.wait(wait_s)
         return {"state": "green"}
     monkeypatch.setattr(check_tool, "_remote_build", remote)
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: subprocess.CompletedProcess([], 0, b"2048\n", b""))
     d = threading.Thread(target=check_tool.daily_builds, args=(str(tmp_path), cfg))
     d.start()
-    assert first_in.wait(5)
+    assert first_in.wait(wait_s)
 
     def train():
         with check_tool.build_lock(cfg, train=True):
             order.append("train")
+            train_in.set()
             time.sleep(0.3)  # the daily builds' next step must not slip in while the train builds
     tr = threading.Thread(target=train)
     tr.start()
-    for _ in range(100):  # the train's want file is down before the first daily step lets go
-        if list(tmp_path.glob("build.lock.train-*")):
-            break
+    until = time.time() + wait_s
+    while not list(tmp_path.glob("build.lock.train-*")) and time.time() < until:  # the train's want file is down before the first daily step lets go
         time.sleep(0.02)
+    assert list(tmp_path.glob("build.lock.train-*")), "the train waits for the lock before the first daily step lets go"
     let_first_go.set()
-    d.join(10), tr.join(10)
+    d.join(wait_s), tr.join(wait_s)
     assert order == ["daily sim", "train", "daily tests"]
     rows = [r for r in journal.read() if r.get("event") == "daily-builds"]
     assert [r["state"] for r in rows] == ["start", "end"] and rows[0]["builds"] == ["sim", "tests"] and rows[1]["took_s"] >= 0 and rows[1]["freed_mb"] == 2
