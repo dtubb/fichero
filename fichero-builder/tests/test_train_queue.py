@@ -9,7 +9,7 @@ import types
 
 import pytest
 
-from fichero_builder import area_trains, check_tool, ci, journal, queue, queue_after, train, train_areas, train_rebase, work
+from fichero_builder import area_trains, check_tool, ci, journal, lane_priority, queue, queue_after, train, train_areas, train_rebase, work
 from test_queue_verb import Fake
 
 
@@ -292,22 +292,15 @@ def test_a_train_takes_at_most_size_steps_in_order_and_the_rest_wait(world):
     assert set(states().values()) == {"landed"}
 
 
-def test_a_train_with_room_for_one_takes_the_earlier_milestone_though_the_later_one_queued_first(world):
-    """#8701 (owner 2026-12-27): ready steps from milestones 1 and 9 with room for one: GitHub Order (milestone first, then the
-    step's N.M) decides, so milestone 1's step boards even though milestone 9's step was queued first."""
+def test_a_train_with_room_for_one_takes_the_earlier_milestone_though_the_later_one_queued_first(world, monkeypatch):
+    """#8701 (owner 2026-12-27): two ready steps with room for one: the cached GitHub Order of their issues (#8699) decides, so
+    the step with the lower Order boards even though the other was queued first."""
     tmp, _clock = world
-    specs = tmp / "docs" / "contributor_manual" / "specs"
-    specs.mkdir(parents=True)
-    (specs / "milestones.txt").write_text("m1\nm9\n")
     (tmp / "harness.toml").write_text((tmp / "harness.toml").read_text() + "[train]\nmax_steps = 1\n")
     t = Trained(*world, ["9", "1"], cfg=train.Cfg(max_steps=1))
-    lanes = queue.load()
-    for x in lanes:
-        x["milestone"] = "m9" if x["id"] == "l9" else "m1"
-    queue.save(lanes)
-    t.fake.procs.root = str(tmp)
+    monkeypatch.setattr(lane_priority, "load_orders", lambda state: lane_priority.ORDERS.__setitem__(0, {9: 20, 1: 10}))  # the tick's cache read
     t.go(2)
-    assert t.trains[0] == ["l1/1"], f"milestone 1 boards first: {t.trains}"
+    assert t.trains[0] == ["l1/1"], f"the lower Order boards first: {t.trains}"
     assert t.trains[1] == ["l9/9"]
 
 

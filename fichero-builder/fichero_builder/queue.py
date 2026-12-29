@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase, worker_count, train_order
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, train_rebase, worker_count
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -3980,7 +3980,7 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # 2026-11-27 07:05-10:15: trains of 1-2 (the size halves after each non-green) took the same front steps in queue order every time
     # (bug-7077, nav-3, unresolved again and again) while training 1b, seg-select-1, 0.3, seg-batch-6 and 3.1 waited 3-5 h. The fewest
     # rides first, then the longest wait; a stacked step still follows its base
-    waiting = _under_first(sorted(waiting, key=lambda p: (train_order.github_order(getattr(procs, "root", ""), p), p[1].get("train_rides", 0), p[1].get("train_since", 0))))  # #8701: GitHub Order first, so a later step never takes a seat from an earlier one
+    waiting = _under_first(sorted(waiting, key=lambda p: (lane_priority.step_order(p[1]) is None, lane_priority.step_order(p[1]) or 0, p[1].get("train_rides", 0), p[1].get("train_since", 0))))  # #8701: the cached GitHub Order first (#8699; no Order sorts last), so a later step never takes a seat from an earlier one
     if app and not held:  # Swift is back, recovering: the first app step boards first, the other app steps wait for the next trains
         first = next((p for p in sorted(waiting, key=lambda p: p[1].get("waits_for") != "swift-runner") if f"{p[0]['id']}/{p[1]['step']}" in app), None)
         waiting = ([first] if first else []) + [p for p in waiting if f"{p[0]['id']}/{p[1]['step']}" not in app]
