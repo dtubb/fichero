@@ -100,7 +100,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
     waves: dict[str, int] = {}  # the lowest step major with open issues, per track
     for i in open_:
         st, t = step_of(i), tm[i["number"]]
-        if st and not any(l in NEVER for l in i.get("labels", [])) and (t not in waves or st[0] < waves[t]):
+        if st and not any(lab in NEVER for lab in i.get("labels", [])) and (t not in waves or st[0] < waves[t]):
             waves[t] = st[0]
     claimed: dict[str, int] = {}  # file -> issue number holding it
     for n in sorted(held):
@@ -111,7 +111,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
     cyc = _cycle_members(by_num)
     for i in sorted(open_, key=lambda x: _order_key(x, track_names, tm)):
         n, labels = i["number"], i.get("labels", [])
-        if n in held or any(l in ("standing", "spec-parent") for l in labels):
+        if n in held or any(lab in ("standing", "spec-parent") for lab in labels):
             continue
         why = ""
         if "needs-spec" in labels:
@@ -136,7 +136,7 @@ def plan(issues: list[dict], workers: int, held: set[int] | frozenset = frozense
             claimed.setdefault(f, n)
     summary = []
     for t in track_names:
-        mine = [i for i in open_ if tm[i["number"]] == t and step_of(i) and not any(l in NEVER for l in i.get("labels", []))]
+        mine = [i for i in open_ if tm[i["number"]] == t and step_of(i) and not any(lab in NEVER for lab in i.get("labels", []))]
         summary.append({"spec": t, "wave": waves.get(t), "open": len(mine), "handout": [n for n in handout if tm[n] == t and step_of(by_num[n])]})
     return {"handout": handout, "waiting": waiting, "tracks": summary}
 
@@ -248,18 +248,18 @@ def read_milestone(title: str, client=None) -> list[dict]:
     out, parent_of = [], {}
     raws = client.get(f"issues?milestone={m['number']}&state=open&per_page=100", paginate=True)
     for raw in raws:
-        if any((l["name"] if isinstance(l, dict) else l) == "spec-parent" for l in raw.get("labels", [])):
+        if any((lab["name"] if isinstance(lab, dict) else lab) == "spec-parent" for lab in raw.get("labels", [])):
             for c in client.get(f"issues/{raw['number']}/sub_issues?per_page=100", paginate=True):
                 parent_of[c["number"]] = raw["number"]
     for raw in raws:
         if "pull_request" in raw:
             continue
         n = raw["number"]
-        labels = [l["name"] if isinstance(l, dict) else l for l in raw.get("labels", [])]
+        labels = [lab["name"] if isinstance(lab, dict) else lab for lab in raw.get("labels", [])]
         deps = client.get(f"issues/{n}/dependencies/blocked_by", paginate=True)
         blockers = [d["number"] for d in deps if d.get("state") != "closed"]
         files: list[str] = []
-        if not any(l in NEVER for l in labels):
+        if not any(lab in NEVER for lab in labels):
             cs = client.get(f"issues/{n}/comments?per_page=100", paginate=True)
             files = issue_files(raw.get("body") or "", [c.get("body") or "" for c in cs])
         out.append({"number": n, "title": raw["title"], "labels": labels, "blocked_by": blockers, "files": files, "state": raw.get("state", "open"),
