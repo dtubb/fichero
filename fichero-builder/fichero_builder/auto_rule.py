@@ -10,6 +10,7 @@ from pathlib import Path
 
 from fichero_builder import journal
 
+
 def table(root: Path | str) -> dict:
     """The `[auto_rule]` tables of harness.toml, by rule name."""
     return tomllib.loads((Path(root) / "harness.toml").read_text()).get("auto_rule", {})
@@ -67,7 +68,16 @@ def decide(tbl: dict, a: dict, s: dict | None) -> tuple[str, str, str] | None:
 
 
 def escalate(a: dict, why: str) -> None:
-    """One message to the manager's inbox (manager/inbox.jsonl, the console's own: it also writes the `owner-message` row) for an alert
-    no rule answers, or a never-class one."""
-    from fichero_builder import console
-    console.message(f"alert {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]", "builder")
+    """One line to the manager's inbox (`manager/auto/inbox.txt` in the state dir, #8639 item 3), labelled as the builder's, never the owner's voice."""
+    f = journal.STATE / "manager" / "auto" / "inbox.txt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with f.open("a") as fh:
+        fh.write(f"from: builder auto-rule | {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]\n")
+
+
+def at_raise(what: str) -> tuple[str, str] | None:
+    """(rule, detail) of the first `at_raise` rule of this checkout's harness.toml whose pattern matches the alert's text, else None."""
+    for name, r in table(Path(__file__).resolve().parents[2]).items():
+        if r.get("at_raise") and re.search(r["what"], what.strip()):
+            return name, r.get("detail", "")
+    return None

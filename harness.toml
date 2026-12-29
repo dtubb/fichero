@@ -820,7 +820,7 @@ tailnet_hosts = ["imac-m4.tail677e72.ts.net"]
 # #8639 (local.queue.auto-rule-at-raise; owner 2026-12-27): an alert a routine rule covers is answered in code, with no model, by the
 # sweep right after it is raised. Each table: `what` is a regex on the alert's text; `lane` (exact) and `state` ("key=value" on the
 # step) narrow it; `action` is the verb queue.answer gives; `only` lists the step states the verb may act on (judged again under the queue lock); `once = "head"` retries once per head; `then` is the action for a second
-# alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/inbox.jsonl (console.message), whatever a rule matches.
+# alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/auto/inbox.txt, whatever a rule matches.
 [auto_rule.rebase-conflict]
 what = "rebase onto origin/\\S+ stopped on a conflict"
 action = "retry"
@@ -852,6 +852,32 @@ only = ["train"]
 state = "approve_kind=red-on-base"
 action = "approve"
 only = ["blocked", "parked"]
+
+# The raise-time rules (`at_raise = true`): queue.alert answers these by `dismiss` the moment it raises the alert (`detail` is why a person
+# is not needed). A pattern is matched from the start of the alert's text.
+[auto_rule.hosted-ci]
+at_raise = true
+what = "^(?:hosted CI check \\S+ at \\S+ failed on its infrastructure|the merge train \\S+ is red on hosted CI)"
+action = "dismiss"
+detail = "hosted CI's own state: the train's steps wait again and the next run judges them"
+
+[auto_rule.runner-down]
+at_raise = true
+what = "^the check runner \\S+ is unreachable"
+action = "dismiss"
+detail = "the check ran on the next runner or here; the outage ends with a runner-back row"
+
+[auto_rule.outside-tree-moved]
+at_raise = true
+what = "^a tree outside the step's own moved: "
+action = "dismiss"
+detail = "the step went on (the stray write was not in its tree); the move stays in the journal and the same move is not alerted again"
+
+[auto_rule.watchdog]
+at_raise = true
+what = "^watchdog (?!.*no live session)"
+action = "dismiss"
+detail = "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"
 
 [auto_rule.never]
 what = "baseline|guard|pinned|harness\\.toml|owner"

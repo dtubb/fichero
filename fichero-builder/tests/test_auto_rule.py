@@ -2,7 +2,6 @@
 a never-class or uncovered alert is appended once to the manager's inbox. The tests use the real harness.toml table."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import pytest
@@ -46,8 +45,8 @@ def _answers() -> list[dict]:
 
 
 def _inbox() -> list[str]:
-    f = journal.STATE / "manager" / "inbox.jsonl"  # the console's own manager inbox
-    return [json.loads(x)["text"] for x in f.read_text().splitlines()] if f.exists() else []
+    f = journal.STATE / "manager" / "auto" / "inbox.txt"
+    return f.read_text().splitlines() if f.exists() else []
 
 
 def test_the_table_names_the_five_rules_and_the_never_class(state):
@@ -161,3 +160,10 @@ def test_an_alert_of_a_step_the_loop_no_longer_holds_is_escalated_once_not_judge
     aid = queue.alert("gone", "9.9", "something odd happened", "", ["retry"])
     assert _sweep(state) == [] and _sweep(state) == []
     assert len([x for x in _inbox() if aid in x]) == 1
+
+
+def test_an_escalation_is_labelled_the_builders_and_never_reaches_the_owners_thread(state):
+    aid = _alert("something new went wrong in the loop", ["retry"])
+    _sweep(state)
+    assert [x for x in _inbox() if aid in x][0].startswith("from: builder auto-rule | ")
+    assert not (journal.STATE / "manager" / "inbox.jsonl").exists()

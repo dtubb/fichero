@@ -2191,20 +2191,10 @@ def alert(lane_id: str, step: str, why: str, evidence: str, actions: list[str], 
 
 
 def _answer_by_rule(aid: str, why: str) -> None:
-    """An alert a rule can answer is answered by the rule, in the journal (the first rule whose pattern matches)."""
-    for rule, pattern, detail in AUTO_RULES:
-        if pattern.match(why.strip()):
-            journal.auto_answer(aid, rule, "dismiss", detail)
-            break
-
-
-# (rule, what-pattern, why a person is not needed): the alerts overnight 2026-12-01 that a rule answered 65-70% of
-AUTO_RULES = (
-    ("hosted-ci", re.compile(r"hosted CI check \S+ at \S+ failed on its infrastructure|the merge train \S+ is red on hosted CI"), "hosted CI's own state: the train's steps wait again and the next run judges them"),
-    ("runner-down", re.compile(r"the check runner \S+ is unreachable"), "the check ran on the next runner or here; the outage ends with a runner-back row"),
-    ("outside-tree-moved", re.compile(r"a tree outside the step's own moved: "), "the step went on (the stray write was not in its tree); the move stays in the journal and the same move is not alerted again"),
-    ("watchdog", re.compile(r"watchdog (?!.*no live session)"), "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"),
-)
+    """An alert a rule can answer is answered by the rule, in the journal (the first `at_raise` rule of harness.toml [auto_rule] that matches)."""
+    from fichero_builder import auto_rule
+    if hit := auto_rule.at_raise(why):
+        journal.auto_answer(aid, hit[0], "dismiss", hit[1])
 
 
 def patch_id(diff_path: str) -> str:
