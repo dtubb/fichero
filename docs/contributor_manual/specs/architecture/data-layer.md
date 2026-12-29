@@ -140,6 +140,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `slow` and `nightly`) and the load leg `fichero-server/tests/perf/test_kill_matrix_load_perf.py`; re-run
   2026-12-27: passes, 6 xfail. Not built: the cases for `sessions`, `mcp_servers` and `invites` are `xfail(strict)`
   because the setup's DROP COLUMN fails with DuckDB's DependencyException. Step 1.12, #8675.
+  Built: each shape test asserts what reopens means: the database opens, the committed rows are present, `extra` is there only after an ALTER, and every id is distinct (#8048).
 - `data.durability.release-gate-runs-the-built-engine` [PARTIAL] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
