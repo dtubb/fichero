@@ -123,8 +123,12 @@ def test_the_workload_table_loads_and_refuses_an_undeclared_corpus_or_budget():
     assert [w["drivers"] for w in table[5:]] == [[f"FICHERO_PERF_WORKLOAD=w{i}"] for i in range(6, 11)]
     # the seven perf tests are regrouped, none dropped, none run twice
     drivers = " ".join(d for w in table[:5] for d in w["drivers"])
+    # #8709: the per-step recorder's self-test is named by no workload (harness.toml is not edited for it); it is
+    # the one explicit exception, and the exception itself must exist, so it cannot quietly grow or go stale.
+    not_a_workload = {"test_recipe_step_harness.py"}
     for f in sorted((REPO / "fichero-server" / "tests" / "perf").glob("test_*.py")):
-        assert drivers.count(f.name) == 1, f.name
+        assert drivers.count(f.name) == (0 if f.name in not_a_workload else 1), f.name
+    assert all((REPO / "fichero-server" / "tests" / "perf" / n).is_file() for n in not_a_workload)
 
     def broken(name, **drop):
         r = json.loads(json.dumps(rules))
