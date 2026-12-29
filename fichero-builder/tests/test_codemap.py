@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import types
 
 import pytest
@@ -197,6 +198,25 @@ def test_the_index_does_not_answer_when_the_server_is_silent_exits_or_lacks_the_
     assert codemap.answers(world.root, timeout_s=10) is False
     _wrapper(world, MCP_SERVER.replace("TOOL", "other"))
     assert codemap.answers(world.root, timeout_s=10) is False
+
+
+def _alive(pid: int) -> bool:
+    out = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(out) and not out.startswith("Z")
+
+
+def test_a_hung_index_child_is_killed_with_its_group_within_three_seconds(world, tmp_path):  # local.reliable.index-timeout-kills-the-group
+    pidfile = tmp_path / "child.pid"
+    _wrapper(world, f"#!/bin/sh\nsleep 300 &\necho $! > {pidfile}\nwait\n")
+    start = time.monotonic()
+    assert codemap.answers(world.root, timeout_s=1) is False
+    assert time.monotonic() - start < 3, "the call returns at its limit, not when the child exits"
+    child = int(pidfile.read_text())
+    for _ in range(20):
+        if not _alive(child):
+            break
+        time.sleep(0.1)
+    assert not _alive(child), "the child of the hung server is killed with its group"
 
 
 def test_no_provided_index_is_not_an_answer(tmp_path):
