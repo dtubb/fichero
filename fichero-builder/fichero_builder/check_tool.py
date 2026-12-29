@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,7 @@ class Config:
     remote: str = ""                    # "host:dir": the engine pytest runs go over ssh to that machine ("" = here); unreachable = an alert, then the next in `remotes`, then here
     remotes: tuple = ()                 # [check].remote as a LIST ("imac:~/g", "air:~/g"): tried in order; one alert per runner that is down
     remote_python: str = ""             # the interpreter there ("" = <dir>/venv/bin/python)
+    lock_venv: str = ""                 # #7766: the tree's uv.lock ("fichero-server/uv.lock"); a runner's pytest rungs run in a venv synced from it, cached by its hash ("" = off)
     pytest_workers: int = 0             # pytest-xdist workers for a test rung run HERE, at most this many (0 or 1 = one process)
     pytest_runner_spare: int = -1       # on a runner: pytest-xdist workers = its cores minus this (negative = one process)
     guard_inputs: dict = field(default_factory=dict)  # {guard stem: [path prefixes it reads]}: its cache key (speed 5); undeclared = the whole tree
@@ -209,7 +210,7 @@ def load(root) -> Config:
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
         remote=(c["remote"][0] if c["remote"] else "") if isinstance(c.get("remote"), list) else c.get("remote", d.remote),
-        remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python),
+        remotes=tuple(c["remote"]) if isinstance(c.get("remote"), list) else d.remotes, remote_python=c.get("remote_python", d.remote_python), lock_venv=c.get("lock_venv", d.lock_venv),
         pytest_workers=int(c.get("pytest_workers", d.pytest_workers)), pytest_runner_spare=int(c.get("pytest_runner_spare", d.pytest_runner_spare)),
         remote_guards=c.get("remote_guards", d.remote_guards), guard_inputs=dict(c.get("guard_inputs", {})), guards_by_diff=bool(c.get("guards_by_diff", d.guards_by_diff)), remote_min_free_gb=c.get("remote_min_free_gb", d.remote_min_free_gb), run_keep_h=float(c.get("run_keep_h", d.run_keep_h)),
         rungs=tuple(c.get("rungs", d.rungs)), rung=tuple(dict(x) for x in c.get("rung", d.rung)),
@@ -1218,14 +1219,13 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     """The same pytest command on [check].remote over the shipped tree: local paths become the copy's, the interpreter the
     remote's, the env the rung's own keys (a fresh base dir there). None when the remote cannot be reached: one alert row,
     and the caller runs it here (progress never waits on that machine). ponytail: the remote runs the tests unjailed as the
-    ssh user; that machine holds nothing but its gate dir."""
-    remote = remote or cfg.remote
-    host, _, base = remote.partition(":")
+    ssh user; that machine holds nothing but its gate dir. [check].lock_venv: the interpreter is the commit's lock venv (lock_venv.py)."""
+    host = (remote := remote or cfg.remote).partition(":")[0]
     try:
         rdir = _ship(root, cfg, remote)
+        py = lock_venv.python(_ssh, host, _gate_python(cfg, gate := rdir.rsplit('/', 1)[0]), gate, cfg.lock_venv and f"{rdir}/{cfg.lock_venv}")  # #7766
     except OSError as e:
         return _remote_down(cfg, str(e), remote)
-    py = _gate_python(cfg, rdir.rsplit('/', 1)[0])
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731
     cmd = [py if a == _py(cfg) else sub(a) for a in argv]
     env = {k: sub(v) for k, v in _env(root, cfg, extra).items() if k not in ("HOME", "PATH", "TERM", cfg.base_path_env)}
