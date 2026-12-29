@@ -1029,7 +1029,7 @@ How the steps are worked (rewritten 2026-12-27 for the wave model of #8649; the 
 - Files: fichero-builder/fichero_builder/check_tool.py, fichero-builder/fichero_builder/train.py, fichero-builder/fichero_builder/swift_core_timing.py, fichero-builder/tests/test_swift_core_rung.py
 - Done when: `test_swift_core_rung`, `test_an_env_red_swift_core_row_carries_what_the_test_run_printed_after_its_build_not_the_build`
 - Tests: `test_swift_core_rung`, `test_an_env_red_swift_core_row_carries_what_the_test_run_printed_after_its_build_not_the_build`
-- State: built (`check_tool.swift_core`, the `swift-core` entry of `RUNG_ORDER`, a `swift-core-time` journal row per package run). The one piece the issue named and did not do, bringing the three `Package.resolved` files to one set of pins, is Step 0.7.
+- State: built (`check_tool.swift_core`, the `swift-core` entry of `RUNG_ORDER`, a `swift-core-time` journal row per package run). The one piece the issue named and did not do, bringing the three `Package.resolved` files to one set of pins, is Step 0.7. Verified on `4f5ad8d595`: `fichero-builder/tests/test_swift_core_rung.py`, 16 passed (landed by `fa9d8d8777` and `cec7a8b46c`, #7513); the Builder's step for #9127 needed no code change.
 Tests: <fichero-builder/tests/test_swift_core_rung.py>
 
 #### Step 0.2 — the package, the move tool and the first cluster (#7319, closed as a duplicate of #7513)
