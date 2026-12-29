@@ -5,7 +5,8 @@ import asyncio
 
 from fichero_server.llm import LLMConfig
 from fichero_server.workflows.builder import vision_slot
-from fichero_server.workflows.tools.vision_base import _KRAKEN_PAGE_GATE, page_gate_and_slot_kind
+from fichero_server.workflows.tools.vision_base import _KRAKEN_PAGE_GATE
+from fichero_server.workflows.tools.vision_page_gate import page_gate_and_slot_kind
 
 CLOUD = LLMConfig(provider="anthropic", model="claude-sonnet-5-5")
 
