@@ -51,3 +51,27 @@ def test_nothing_to_train_on_fails_the_job(tmp_path, monkeypatch):
 def test_pairs_are_read_as_line_pairs_writes_them(tmp_path):
     (tmp_path / "pairs.jsonl").write_text(json.dumps({"image": "lines/a.jpg", "prompt": "p", "answer": "[]"}) + "\n")
     assert trainer.load_pairs(str(tmp_path)) == [{"image": "lines/a.jpg", "prompt": "p", "answer": "[]"}]
+
+
+def test_the_answer_starts_after_the_last_assistant_header_found_in_the_ids():
+    """WHY: the boundary comes from the one processor call's own ids, so a sample is preprocessed once, not twice."""
+    header = [7, 8]
+    ids = [1, 7, 8, 5, 6, 7, 8, 21, 22]
+    assert trainer.prompt_length(ids, header) == 7
+    assert trainer.answer_only(ids, trainer.prompt_length(ids, header)) == [-100] * 7 + [21, 22]
+    with pytest.raises(ValueError, match="no assistant header"):
+        trainer.prompt_length([1, 2, 3], header)
+
+
+def test_a_micro_batch_pads_ids_mask_and_labels_and_joins_the_pictures():
+    """WHY: lines have different lengths; padding must not put loss on the pad (-100) or attention on it (0)."""
+    torch = pytest.importorskip("torch")
+    one = {"input_ids": torch.tensor([[1, 2, 3]]), "attention_mask": torch.ones(1, 3, dtype=torch.long),
+           "labels": torch.tensor([[-100, 2, 3]]), "pixel_values": torch.zeros(4, 2)}
+    two = {"input_ids": torch.tensor([[4, 5]]), "attention_mask": torch.ones(1, 2, dtype=torch.long),
+           "labels": torch.tensor([[-100, 5]]), "pixel_values": torch.ones(6, 2)}
+    batch = trainer.pad_batch([one, two], pad_id=0)
+    assert batch["input_ids"].tolist() == [[1, 2, 3], [4, 5, 0]]
+    assert batch["attention_mask"].tolist() == [[1, 1, 1], [1, 1, 0]]
+    assert batch["labels"].tolist() == [[-100, 2, 3], [-100, 5, -100]]
+    assert batch["pixel_values"].shape == (10, 2)

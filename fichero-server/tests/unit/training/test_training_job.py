@@ -268,6 +268,8 @@ def test_the_vision_card_trains_on_line_pairs_and_lands_through_the_local_lane(d
     (sent,) = hub.sent
     assert "pairs.jsonl" in sent and any(name.startswith("SM_NPQ_C10_001_") for name in sent)
     assert not any("SM_NPQ_C10_002" in name for name in sent), "held-out pages never leave"
+    assert all(name.endswith(".json") or name.endswith(".jsonl") or name.startswith("SM_NPQ_C10_001_") for name in sent), \
+        f"only pairs.jsonl, the manifest and the line crops are sent, no full-page scan or PAGE XML: {sent}"
     submitted = hub.submitted[0]
     assert submitted["script"] == hf_jobs.LORA_TRAINER and submitted["timeout"] == "8h"
     assert "Qwen/Qwen3-VL-8B-Instruct" in submitted["script_args"], "Qwen3-VL 8B is the default base"

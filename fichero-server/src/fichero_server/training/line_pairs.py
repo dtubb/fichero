@@ -125,6 +125,22 @@ def arms_for(line_id: str, text: str, language: str | None, traces: dict[str, di
     return arms
 
 
+def drop_page_scans(set_dir: str | Path) -> int:
+    """Delete the page photographs and PAGE XML a set holds once its line pictures are cut: the vision trainer reads
+    only `pairs.jsonl` and `lines/`, so the send carries those and not gigabytes of full-page scans. Returns the
+    number of files removed; the manifest stays."""
+    root = Path(set_dir)
+    manifest = json.loads((root / MANIFEST).read_text(encoding="utf-8"))
+    removed = 0
+    for page in manifest["pages"]:
+        for name in (page["image"], page["xml"]):
+            path = root / name
+            if path.is_file():
+                path.unlink()
+                removed += 1
+    return removed
+
+
 def write_line_pairs(set_dir: str | Path, *, language: str | None = None, traces: dict[str, dict] | None = None,
                      reviews: dict[str, dict] | None = None, max_trace_cer: float = MAX_TRACE_CER) -> int:
     """Add `lines/` and `pairs.jsonl` to a training set; returns the number of pairs.
