@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from fichero_builder import __main__ as cli
-from fichero_builder import console, journal, queue
+from fichero_builder import console, journal, queue, watchdog
 
 
 def pin_daily_window(monkeypatch) -> None:
@@ -1090,17 +1090,17 @@ def _wd_world(state, monkeypatch, tick_ago, restarts_ago=()):
 
 def test_the_watchdog_restarts_a_loop_with_no_tick_for_10_min_once_with_one_row_and_one_push_and_9_min_does_nothing(state, monkeypatch):
     ev, kw = _wd_world(state, monkeypatch, 660)
-    assert queue.watchdog_restart("/r", 30.0, **kw) == "restarted"
+    assert watchdog.watchdog_restart("/r", 30.0, **kw) == "restarted"
     assert ev.starts == ["/r"] and len(ev.pushes) == 1 and ev.dumps == [999999]
     assert [r["state"] for r in journal.read()].count("restarted-by-watchdog") == 1
     ev2, kw2 = _wd_world(state, monkeypatch, 540)
-    assert queue.watchdog_restart("/r", 30.0, **kw2) == "ok" and not ev2.starts and not ev2.pushes
+    assert watchdog.watchdog_restart("/r", 30.0, **kw2) == "ok" and not ev2.starts and not ev2.pushes
 
 
 def test_a_fourth_watchdog_restart_in_the_hour_pages_once_and_restarts_nothing(state, monkeypatch):
     ev, kw = _wd_world(state, monkeypatch, 700, restarts_ago=(3000, 2000, 1000))
-    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up" and not ev.starts and len(ev.pushes) == 1
-    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up-quiet" and len(ev.pushes) == 1
+    assert watchdog.watchdog_restart("/r", 30.0, **kw) == "gave-up" and not ev.starts and len(ev.pushes) == 1
+    assert watchdog.watchdog_restart("/r", 30.0, **kw) == "gave-up-quiet" and len(ev.pushes) == 1
 
 
 def test_a_page_that_cannot_be_sent_is_not_marked_sent_and_is_tried_again(state, monkeypatch):
@@ -1108,9 +1108,9 @@ def test_a_page_that_cannot_be_sent_is_not_marked_sent_and_is_tried_again(state,
 
     def broken(msg):
         raise RuntimeError("FICHERO_NIGHTLY_TEXT_TO names nobody to text")
-    assert queue.watchdog_restart("/r", 30.0, **{**kw, "push": broken}) == "page-failed"
+    assert watchdog.watchdog_restart("/r", 30.0, **{**kw, "push": broken}) == "page-failed"
     assert not any(r.get("state") == "watchdog-gave-up" for r in journal.read())
-    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up" and len(ev.pushes) == 1
+    assert watchdog.watchdog_restart("/r", 30.0, **kw) == "gave-up" and len(ev.pushes) == 1
 
 
 def test_the_heartbeat_agent_restarts_a_silent_loop_and_runs_at_load(state):

@@ -590,14 +590,14 @@ def main(argv=None) -> int:
               + ("the lane is PAUSED: the head is recorded and waits for `builder queue resume`" if paused else "the loop checks it next tick"))
         return 1 if why else 0
     if a.cmd == "heartbeat":
-        from fichero_builder import queue
+        from fichero_builder import queue, watchdog
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         aid = queue.heartbeat_check(a.tick, a.ticks)
         if aid:
             print(f"ALERT {aid}: the loop's heartbeat is stale")
         if a.restart:  # #9172: its own rule, not once per alert: no tick for 10 min, at most 3 restarts an hour
-            print(f"watchdog: {queue.watchdog_restart(a.restart, a.tick)}")
+            print(f"watchdog: {watchdog.watchdog_restart(a.restart, a.tick)}")
         return 1 if aid else 0
     if a.cmd == "selftest":
         import subprocess

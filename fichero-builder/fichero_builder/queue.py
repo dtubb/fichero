@@ -2606,60 +2606,6 @@ def restart_loop(root, tick_s: float = 30.0) -> int:
     return p.pid
 
 
-WATCHDOG_STALE_S, WATCHDOG_WINDOW_S, WATCHDOG_MAX = 600.0, 3600.0, 3  # #9172: no tick this long restarts the loop; this many restarts in the window page instead
-
-
-def _dump_loop_stacks(pid: int, to: Path) -> None:
-    """The stuck loop's stacks, best effort: a process that is gone has none."""
-    try:
-        subprocess.run(["/usr/bin/sample", str(pid), "3", "-file", str(to)], capture_output=True, timeout=60)
-    except (OSError, subprocess.SubprocessError):
-        pass
-
-
-def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=None, dump=_dump_loop_stacks) -> str:
-    """#9172, run by `builder heartbeat --restart ROOT` (its launchd job, a process apart from the loop) at load and every few ticks.
-    No `loop tick` row for WATCHDOG_STALE_S (or none at all: a reboot, a power return) dumps the loop's stacks, ends it and its tree and starts
-    a new one (`restart_loop`: loop.pid names it, so a KeepAlive loop refuses to run beside it), with one `loop restarted-by-watchdog` row and
-    one push. WATCHDOG_MAX restarts inside an hour restart nothing more: one push and a `watchdog-gave-up` row, written only once the push went
-    out (a push that failed is a `page-failed` row and is tried again). Returns ok, restarted, refused, gave-up, gave-up-quiet or page-failed."""
-    t = time.time() if now is None else now
-    ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
-    rows = journal.read_cached(markers=(b'"event": "loop"',), cap=journal.KEY_CAP)
-    ticks = [ts(r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"]
-    if ticks and t - ticks[-1] < WATCHDOG_STALE_S:
-        return "ok"
-    why = f"no loop tick for {int(t - ticks[-1])} s" if ticks else "no loop tick in the journal"
-    send = push or __import__("fichero_builder.nightly", fromlist=["text_owner"]).text_owner
-    recent = [ts(r) for r in rows if r.get("state") == "restarted-by-watchdog" and t - ts(r) < WATCHDOG_WINDOW_S]
-    if len(recent) >= WATCHDOG_MAX:
-        if any(r.get("state") == "watchdog-gave-up" and ts(r) >= min(recent) for r in rows):
-            return "gave-up-quiet"
-        msg = f"builder loop: {why}; {len(recent)} watchdog restarts in the last hour, not restarting again"
-        try:
-            send(msg)
-        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-            journal.append("loop", state="page-failed", detail=f"{type(e).__name__}: {e}"[:300])
-            return "page-failed"
-        journal.append("loop", state="watchdog-gave-up", detail=msg)
-        return "gave-up"
-    try:
-        old = int((journal.STATE / "loop.pid").read_text().strip())
-    except (OSError, ValueError):
-        old = 0
-    if old:
-        dump(old, journal.STATE / f"loop-stacks-{int(t)}-{old}.txt")
-    pid = restart_loop(root, tick_s)
-    if not pid:
-        return "refused"
-    journal.append("loop", state="restarted-by-watchdog", detail=why, pid=pid, was=old)
-    try:
-        send(f"builder loop restarted by the watchdog: {why}")
-    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
-        journal.append("loop", state="page-failed", detail=f"{type(e).__name__}: {e}"[:300])
-    return "restarted"
-
-
 def agent_label(name: str, root) -> str:
     """The launchd label of one of the builder's agents: [harness].label_prefix (default local.builder) and the agent's name."""
     return f"{client.label_prefix(root)}.{name}"
@@ -2677,7 +2623,7 @@ def launch_agents(root, out, *, branch: str | None = None, state=None, tick_s: f
     logs = Path(state) if state else journal.STATE
     st = ["--state", str(state)] if state else []
     jobs = {"loop": (["loop", "--root", str(root), "--tick", f"{tick_s:g}", *st], {"KeepAlive": True, "RunAtLoad": True, "AbandonProcessGroup": True}),
-            "heartbeat": (["heartbeat", "--tick", f"{tick_s:g}", "--restart", str(root), *st], {"StartInterval": int(3 * tick_s), "RunAtLoad": True}),  # #9172: also ends and restarts a loop with no tick for 10 min
+            "heartbeat": (["heartbeat", "--tick", f"{tick_s:g}", "--restart", str(root), *st], {"StartInterval": int(3 * tick_s), "RunAtLoad": True}),  # #9172
             "console": (["status", "--port", str(port), "--root", str(root), *st], {"KeepAlive": True, "RunAtLoad": True}),
             "release": (["release", "--root", str(root), "--branch", branch, *st], {"StartCalendarInterval": {"Hour": 3, "Minute": 0}})}  # #6726: the nightly release; no model runs while it is green
     out.mkdir(parents=True, exist_ok=True)
