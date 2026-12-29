@@ -829,23 +829,15 @@ def regen_shown(cfg) -> tuple:
     return tuple(x.replace("{python}", ".venv/bin/python") for x in cfg.regen)
 
 
-def r_since(repo: str, branch: str) -> str:
-    return land_tool.resolve_branch(repo, branch) or branch
+def r_since(repo: str, branch: str, head: str = "") -> str:
+    """The land branch's sha; with `head`, origin's tip of it when the local branch lags it and `head` holds it (`land_tool.review_base`)."""
+    return (land_tool.review_base(repo, branch, head) if head else land_tool.resolve_branch(repo, branch)) or branch
 
 
 def lane_diff(repo: str, since: str, head: str, *opts: str, paths: tuple = ()) -> str:
     """git diff of what the lane changed: `since...head` compares with the merge-base, so a file the base moved and the lane did
     not touch is no part of it (#6853: `since head` showed it reversed, and a pinned-checks refusal named it)."""
     return _git(repo, "diff", *opts, f"{since}...{head}", *(["--", *paths] if paths else [])).stdout
-
-
-def batch_files(repo: str, base_ref: str, head: str) -> list[str]:
-    """The files the batch changed, from its merge base with the land branch on origin (`base_ref`). The lane's local land ref can lag
-    origin: a diff against it counts a guard data file that landed on origin after the pin as the batch's own (#8799)."""
-    r = _git(repo, "diff", "--name-only", f"{base_ref}...{head}")
-    if r.returncode:
-        raise RuntimeError(f"could not diff {head[:9]} against {base_ref}: {r.stderr.strip()}")
-    return r.stdout.split()
 
 
 MOVES = 6  # ponytail: a busier landing branch than six moves in one chain is a row for a person; a kept rebase costs one rung, not a ladder
@@ -1093,7 +1085,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         if getattr(a, "after_fetch", None):  # the queue's premerge against the steps waiting for the train (local.check.conflict-told-at-done)
             a.after_fetch(head)
         try:
-            since_now = stacked or r_since(repo, branch)
+            since_now = stacked or r_since(repo, branch, head)  # #8799: origin's tip when the local land ref lags it, so a guard data file landed since the pin is no part of the batch
             files = lane_diff(repo, since_now, head, "--name-only").split()
         except (RuntimeError, OSError):
             since_now, files = "", []  # unknown: shares every file, so it runs alone
@@ -1167,11 +1159,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                     cfg_now = check_tool.load(a.pinned)
                     have = tuple(getattr(a, "guard_data", ()) or ())
                     stricter = check_tool.stricter_files(repo, since_now, head, cfg_now, a.pinned)  # only entries removed: judged by head's copy already
-                    try:  # #8799: a shrink that landed on origin after the pin is no part of the batch; a stacked step's range starts at the step under it, whose files are not its own
-                        batch = files if stacked else batch_files(repo, cfg_now.base_ref or "origin/integration", head)
-                    except RuntimeError:  # the land ref is unknown here: the batch's diff as it was (the same fallback as the lane's own diff above)
-                        batch = files
-                    data = [f for f in batch if f.endswith(".json") and f.startswith(tuple(cfg_now.check_paths)) and f not in stricter]
+                    data = [f for f in files if f.endswith(".json") and f.startswith(tuple(cfg_now.check_paths)) and f not in stricter]
                     more = [f for f in data if f not in have]
                     if more and "guard-data-added-routes" in cfg_now.auto and not any(check_tool.known_gaps_added_only(repo, since_now, head, f, cfg_now) for f in more):
                         for f in more:  # speed: the rule decides; head's copy of exactly these files under the pinned guards, then the ladder again
