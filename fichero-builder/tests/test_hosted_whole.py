@@ -136,7 +136,7 @@ def test_the_key_is_off_or_report_and_the_repo_leaves_it_off():
     with pytest.raises(ValueError):  # #9171: "rung" is a value now (test_the_rung_key_loads...); any other word is still refused
         ci.load({"ci": {"hosted_whole": "on"}})
     rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
-    assert ci.load(rules).hosted_whole == "report", "manager 2026-12-21 agy night plan: train whole-tests also run on hosted Linux, report-only (was off)"
+    assert ci.load(rules).hosted_whole == "rung", "#9171: the committed harness.toml sets hosted_whole = \"rung\" (was \"report\", the 2026-12-21 agy night plan)"
 
 
 # ci.python-sharded-on-linux
