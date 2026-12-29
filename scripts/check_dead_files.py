@@ -29,6 +29,8 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
+CORE_SOURCES = ROOT / "fichero" / "fichero-core" / "Sources"
+CORE_PREFIX = "fichero-core/Sources/"  # keys of files under the core package
 TEST_ROOT = ROOT / "fichero" / "Tests"
 RULE_DOC = "AGENTS.md"
 
@@ -96,7 +98,20 @@ def code_only(text: str) -> str:
 
 
 def swift_files() -> list[Path]:
-    return sorted(scan_rglob(SWIFT_ROOT, "*.swift"))
+    return sorted([*scan_rglob(SWIFT_ROOT, "*.swift"), *scan_rglob(CORE_SOURCES, "*.swift")])
+
+
+def _key(path: Path) -> str:
+    """The name a finding is reported under: relative to the app tree, or CORE_PREFIX + the core path."""
+    if path.is_relative_to(CORE_SOURCES):
+        return CORE_PREFIX + path.relative_to(CORE_SOURCES).as_posix()
+    return path.relative_to(SWIFT_ROOT).as_posix()
+
+
+def _path(key: str) -> Path:
+    if key.startswith(CORE_PREFIX):
+        return CORE_SOURCES / key[len(CORE_PREFIX):]
+    return SWIFT_ROOT / key
 
 
 def primary_types(path: Path, source: str) -> list[str]:
@@ -109,7 +124,7 @@ def is_preview_type(name: str) -> bool:
 
 
 def is_entry_or_generated(path: Path, source: str, names: list[str]) -> bool:
-    rel = path.relative_to(SWIFT_ROOT).as_posix()
+    rel = _key(path)
     if "@main" in source:
         return True
     if rel.startswith("App/") or path.name in {"FicheroApp.swift"}:
@@ -166,8 +181,7 @@ def scan() -> dict[str, list[str]]:
             continue
 
         if unreferenced and len(unreferenced) == len(names):
-            rel = path.relative_to(SWIFT_ROOT).as_posix()
-            found[rel] = [f"primary type(s) only declared here: {', '.join(unreferenced)}"]
+            found[_key(path)] = [f"primary type(s) only declared here: {', '.join(unreferenced)}"]
 
     return found
 
@@ -187,7 +201,7 @@ def test_only_types(prod: dict[str, str], tests: dict[str, str]) -> dict[str, li
     found: dict[str, list[str]] = {}
     for rel, src in prod.items():
         names = [n for n in primary_types(Path(rel), src) if "Preview" not in n]
-        if not names or is_entry_or_generated(SWIFT_ROOT / rel, src, names):
+        if not names or is_entry_or_generated(_path(rel), src, names):
             continue
         if all(total[n] == own[rel][n] for n in names) and any(in_tests[n] for n in names):
             found[rel] = [n for n in names if in_tests[n]]
@@ -200,7 +214,7 @@ def main() -> int:
         return 0
 
     if "--test-only" in sys.argv[1:]:
-        prod = {p.relative_to(SWIFT_ROOT).as_posix(): p.read_text(errors="ignore") for p in swift_files()}
+        prod = {_key(p): p.read_text(errors="ignore") for p in swift_files()}
         tests = {p.relative_to(TEST_ROOT).as_posix(): p.read_text(errors="ignore") for p in scan_rglob(TEST_ROOT, "*.swift")}
         found = test_only_types(prod, tests)
         print(f"Production types named only by fichero/Tests ({len(found)} files):")
