@@ -51,7 +51,7 @@ final class InspectorPaneWidthTests: XCTestCase {
     func testTheColumnBoundsAreTheLastModifierOnTheInspectorContent() throws {
         // The `.inspector` closure's content moved into ContentViewColumnInspector (#8515); the root mounts it.
         let root = try AppSource.text("Views/Shell/ContentView/Layout/ContentView+RootLayout.swift")
-        XCTAssertTrue(root.contains("ContentViewColumnInspector(host: self)"))
+        XCTAssertNotNil(root.range(of: "ContentViewColumnInspector(host: self)"))
         let column = try AppSource.text("Views/Shell/ContentView/Layout/Compact/ContentViewColumnInspector.swift")
         let recorded = try XCTUnwrap(column.range(of: ".recordsPaneFrame(UIPane.inspector.frameKey, in: windowState)"))
         let bounds = try XCTUnwrap(column.range(of: ".inspectorColumnBounds()"))
