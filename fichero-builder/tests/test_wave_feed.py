@@ -191,3 +191,24 @@ def test_two_files_of_one_name_in_different_folders_do_not_hold_each_other_back(
     q = FakeQueue([lane("wave-builder-1"), lane("wave-builder-2")])
     waves.run_feed(tmp_path, FakeClient({}), q, fetch=_fetch, cluster=_cluster)
     assert sorted(a[4][0] for a in q.added) == [5, 6]
+
+
+def test_one_unreadable_issue_is_held_and_the_rest_of_the_round_is_still_queued(tmp_path, monkeypatch):
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = ""\n')
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    rows = []
+    monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append(k))
+    monkeypatch.setattr(waves, "open_milestone_titles", lambda client: ["M1"])
+    monkeypatch.setattr(waves, "read_milestone", lambda title, client=None: [_issue(5, "five", ["a.py"]), _issue(6, "six", ["b.py"])])
+
+    def fetch(n):
+        if n == 5:
+            raise RuntimeError("gh could not read issues/5")
+        return _fetch(n)
+
+    q = FakeQueue([lane("wave-builder-1"), lane("wave-builder-2")])
+    waves.run_feed(tmp_path, FakeClient({}), q, fetch=fetch, cluster=_cluster)
+    assert [a[4] for a in q.added] == [[6]]
+    assert any(r.get("state") == "held" and r.get("issue") == 5 and "could not read" in r.get("why", "") for r in rows)
+    assert any(r.get("state") == "handout" and r.get("issue") == 6 for r in rows)
+    assert not any(r.get("state") == "handout" and r.get("issue") == 5 for r in rows)

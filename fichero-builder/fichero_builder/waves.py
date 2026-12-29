@@ -371,8 +371,12 @@ def run_feed(root, client, queue, fetch=None, cluster=None) -> dict:
     fetch = fetch or brief_tool.fetch_issue
     for lane_id, n in r["assigned"]:
         planned = {"clusters": [{"step": f"wb-{n}", "issues": [{"number": n}], "waits": []}]}
-        path, = milestone.write_briefs(planned, out=journal.STATE / "wave-briefs" / lane_id, repo_dir=worktrees[lane_id], base="", rules=rules, fetch=fetch,
-                                       cluster=cluster or brief_tool.cluster_for(worktrees[lane_id]), lane=lane_id)
+        try:
+            path, = milestone.write_briefs(planned, out=journal.STATE / "wave-briefs" / lane_id, repo_dir=worktrees[lane_id], base="", rules=rules, fetch=fetch,
+                                           cluster=cluster or brief_tool.cluster_for(worktrees[lane_id]), lane=lane_id)
+        except (brief_tool.Refused, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as e:  # one oversized or unreadable issue never stops the round
+            journal.append("waves", state="held", issue=n, why=f"brief not written: {e}", milestone=milestone_title)
+            continue
         queue.add(lane_id, worktrees[lane_id], f"wb-{n}", str(path), [n])
         journal.append("waves", state="handout", lane=lane_id, issue=n, milestone=milestone_title)
     for n, why in r["held"]:
