@@ -76289,6 +76289,11 @@
             ],
             "title": "Kind"
           },
+          "out_of_range": {
+            "$ref": "#/components/schemas/OutOfRangeRate",
+            "nullable": true,
+            "description": "the reader's out-of-range rate on this page's lines; null in a Try"
+          },
           "measure": {
             "$ref": "#/components/schemas/CompareMeasure",
             "nullable": true,
@@ -79530,6 +79535,20 @@
             "type": "array",
             "title": "Against Corrected",
             "description": "where a person's correction of this line exists: each reader's error rate against it; empty otherwise"
+          },
+          "out_of_range": {
+            "items": {
+              "$ref": "#/components/schemas/OutOfRangeReading"
+            },
+            "type": "array",
+            "title": "Out Of Range",
+            "description": "each reader whose reading of this line has characters outside the document's allowed set (`script_sanity`), with the kinds"
+          },
+          "routed_to_review": {
+            "type": "boolean",
+            "title": "Routed To Review",
+            "description": "the line goes to the reviewer with the disagreements: a reader wrote an out-of-range character in it",
+            "default": false
           },
           "words": {
             "items": {
@@ -100353,6 +100372,56 @@
           "artifacts_deleted"
         ],
         "title": "OrphanCleanupResponse"
+      },
+      "OutOfRangeRate": {
+        "properties": {
+          "rate": {
+            "type": "number",
+            "title": "Rate"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "by_script": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Script"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rate"
+        ],
+        "title": "OutOfRangeRate",
+        "description": "A reader's out-of-range characters over its lines (#8598), from `script_sanity`: the share of its characters flagged,\nthe flags by kind and the foreign scripts behind them."
+      },
+      "OutOfRangeReading": {
+        "properties": {
+          "reader": {
+            "type": "string",
+            "title": "Reader"
+          },
+          "kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Kinds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reader",
+          "kinds"
+        ],
+        "title": "OutOfRangeReading",
+        "description": "One reader's out-of-range characters on a line (#8598): the kinds `script_sanity` found in its reading."
       },
       "OutputMappingRequest": {
         "properties": {
