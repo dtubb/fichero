@@ -1304,11 +1304,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     journal.append("queue", lane=lane["id"], step=s["step"], state="night-hold", detail=why)
                 return False
         s.pop("held", None)
-        if s.get("head") and (sha := procs.origin_landing(lane, s)):  # #8565: before a session is sent, a step with a writer's recorded head whose work is on origin is landed (never the tree's HEAD: a tree level with origin is a step not yet started)
-            return done_range.land_on_origin(lane, s, sha, "a commit there cites the step's issue", move, fresh_stop)
         try:
             if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
                 return True
+            if s.get("head") and (sha := procs.origin_landing(lane, s)):  # #8565: before a session is sent, a step with a writer's recorded head whose work is on origin is landed (never the tree's HEAD: a tree level with origin is a step not yet started)
+                return done_range.land_on_origin(lane, s, sha, "a commit there cites the step's issue", move, fresh_stop)
             if h is None:
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
                         and not THIN_EPISODE[0] and _now() - THINNED_AT[0] >= THIN_EVERY_S:  # local.disk.thin-snapshots-before-holding: what a sweep freed may be pinned by a snapshot
