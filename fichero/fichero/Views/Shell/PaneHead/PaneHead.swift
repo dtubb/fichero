@@ -45,6 +45,9 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// and droppable") — the SAME LibraryItemDrag a library row exports, so
     /// a crumb drops anywhere a row does. nil disables dragging.
     var crumbDragPayload: ((PaneCrumb) -> LibraryItemDrag?)?
+    /// The menu a crumb opens on right-click (#8404): the crumb's own item, its verbs from the shared registry. nil
+    /// leaves a crumb without a menu.
+    var crumbMenu: ((PaneCrumb) -> AnyView?)?
     /// What the LEAF crumb — the pane's proxy icon — drags, when the pane
     /// wants something other than the library item (Daniel, 2026-09-01:
     /// "dragging the reader's proxy icon should drag the reader TEXT as
@@ -398,8 +401,14 @@ struct PaneHead<Selector: View, Controls: View, Tools: View>: View {
     /// (click = go there), whose primary click navigates to the node itself —
     /// the Xcode jump bar. Without children: a plain navigate button. Without
     /// wiring: text.
-    @ViewBuilder
+    /// One crumb with its right-click menu (#8404), when the host supplies one.
     private func crumbSegment(_ crumb: PaneCrumb, isLeaf: Bool) -> some View {
+        draggableCrumbSegment(crumb, isLeaf: isLeaf)
+            .contextMenu { if let menu = crumbMenu?(crumb) { menu } }
+    }
+
+    @ViewBuilder
+    private func draggableCrumbSegment(_ crumb: PaneCrumb, isLeaf: Bool) -> some View {
         // The leaf is the PROXY ICON: when the pane supplies its own payload
         // it wins, because what the pane is showing is not always the file it
         // came from. Ancestors keep the library payload either way.

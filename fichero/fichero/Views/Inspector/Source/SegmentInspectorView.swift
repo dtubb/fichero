@@ -366,10 +366,13 @@ extension SegmentInspectorView {
 extension SegmentInspectorView {
     private var pathHead: some View {
         HStack(spacing: 4) {
+            // Right-click a part = its own item's menu (#8404): the page's item menu, or the segment's verbs.
             crumb("Page", selected: inspected == nil) { level = .page }
+                .contextMenu { pageItemMenu }
             ForEach(path?.crumbs ?? []) { crumb in
                 Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.tertiary)
                 self.crumb(crumb.label, selected: inspected == crumb.segmentId) { level = .segment(crumb.segmentId) }
+                    .contextMenu { SegmentVerbMenu(ids: [crumb.segmentId], documentId: documentId) }
             }
             Spacer(minLength: 0)
             addMenu
@@ -388,6 +391,15 @@ extension SegmentInspectorView {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Path")
+    }
+
+    /// The Page crumb's menu: the page's own item menu, from the shared registry (#8404). Empty when the page is not
+    /// in the library's store.
+    @ViewBuilder private var pageItemMenu: some View {
+        if let libraryId = windowState?.libraryId, let library = LibraryManager.shared.getLibrary(id: libraryId),
+           let document = library.documentStore.resolveDocument(documentId) {
+            ItemVerbsMenuContent(target: .forCrumb(document, libraryId: libraryId, library: library))
+        }
     }
 
     private func crumb(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
