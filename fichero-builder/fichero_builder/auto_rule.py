@@ -5,15 +5,34 @@ The answer is an action queue.answer gives (retry, dismiss, release, approve); t
 from __future__ import annotations
 
 import re
+import time
 import tomllib
 from pathlib import Path
 
 from fichero_builder import journal
 
 
+MAX_ACTS = 20  # rule answers and inbox lines one sweep gives (sweep_parked caps itself the same)
+MAX_AGE_S = 6 * 3600  # an alert older than this is not "at raise": a person or sweep_parked has it
+INBOX_LINES = 500  # the inbox keeps its newest lines
+_CACHE: dict = {}  # harness.toml path -> (mtime, table)
+
+
 def table(root: Path | str) -> dict:
-    """The `[auto_rule]` tables of harness.toml, by rule name."""
-    return tomllib.loads((Path(root) / "harness.toml").read_text()).get("auto_rule", {})
+    """The `[auto_rule]` tables of harness.toml, by rule name (parsed again only when the file changed)."""
+    p = Path(root) / "harness.toml"
+    mtime = p.stat().st_mtime_ns
+    if _CACHE.get(p, (None,))[0] != mtime:
+        _CACHE[p] = (mtime, tomllib.loads(p.read_text()).get("auto_rule", {}))
+    return _CACHE[p][1]
+
+
+def recent(a: dict) -> bool:
+    """True when the alert was raised within MAX_AGE_S (an alert with no readable time is old)."""
+    try:
+        return time.time() - time.mktime(time.strptime(a["ts"], "%Y-%m-%dT%H:%M:%S")) <= MAX_AGE_S
+    except (KeyError, ValueError, TypeError):
+        return False
 
 
 def _holders_all(what: str, word: str) -> bool:
@@ -45,11 +64,10 @@ def decide(tbl: dict, a: dict, s: dict | None) -> tuple[str, str, str] | None:
     """(rule, action, text) for an open alert a rule answers; (`never`, `escalate`, text) for a never-class alert; None when
     nothing covers it. `s` is the step the alert names (None when the loop holds no such step)."""
     what = a.get("what", "")
-    t = tbl
-    if (never := t.get("never", {})).get("what") and re.search(never["what"], what):
+    if (never := tbl.get("never", {})).get("what") and re.search(never["what"], what):
         return ("never", "escalate", "a never-class alert: a person decides")
     actions = a.get("actions", [])
-    for name, r in t.items():
+    for name, r in tbl.items():
         if name == "never" or not _matches(r, a, s, what):
             continue
         lane_id, step = a.get("lane", ""), a.get("step", "")
@@ -71,8 +89,9 @@ def escalate(a: dict, why: str) -> None:
     """One line to the manager's inbox (`manager/auto/inbox.txt` in the state dir, #8639 item 3), labelled as the builder's, never the owner's voice."""
     f = journal.STATE / "manager" / "auto" / "inbox.txt"
     f.parent.mkdir(parents=True, exist_ok=True)
-    with f.open("a") as fh:
-        fh.write(f"from: builder auto-rule | {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]\n")
+    line = f"from: builder auto-rule | {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]\n"
+    lines = (f.read_text().splitlines(keepends=True) if f.exists() else [])[-(INBOX_LINES - 1):]
+    f.write_text("".join(lines) + line)
 
 
 def at_raise(what: str) -> tuple[str, str] | None:

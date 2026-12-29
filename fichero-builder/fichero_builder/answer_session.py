@@ -180,8 +180,10 @@ def _by_rule(tbl: dict, a: dict, s: dict | None, hit: tuple[str, str, str]) -> b
     if not _open(a):
         return False
     only = tuple(tbl.get(rule, {}).get("only", ())) if action != "dismiss" else ()
-    code, _ = queue.answer(a["id"], action, only=only)  # the step's state is judged again under the queue lock
+    code, why = queue.answer(a["id"], action, only=only)  # the step's state is judged again under the queue lock
     _row(a, s, action, text, code == 0, rule)
+    if code != 0 and _open(a):  # refused (the step moved on): the alert goes to the manager's inbox, never reset
+        auto_rule.escalate(a, f"the step moved on: {why}")
     return code == 0
 
 
@@ -203,10 +205,15 @@ def sweep(root, ask=None) -> list[str]:
     lanes = queue.load() if todo else []
     tbl = auto_rule.table(root) if todo else {}
     out = []
+    acts = 0  # #8639: rule answers and inbox lines this sweep gives, capped (an old backlog is never worked through at once)
     for a in todo:
+        fresh = acts < auto_rule.MAX_ACTS and auto_rule.recent(a)
         lane = next((x for x in lanes if x["id"] == a.get("lane")), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == a.get("step")), None)
         if s is None:  # #8639: a step the loop no longer holds: only a step-less rule (a dismiss) answers it, else the inbox once
+            if not fresh:
+                continue
+            acts += 1
             hit = auto_rule.decide(tbl, a, s)
             if hit and hit[1] != "escalate":
                 if _by_rule(tbl, a, s, hit):
@@ -260,9 +267,13 @@ def sweep(root, ask=None) -> list[str]:
                 waiting.save_ruling(a["id"], f"{text} (answerer {m.provider} {m.model})")
             journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model, kind=kind)
             out.append(a["id"])
+        elif not fresh:  # #8639: an old alert, or past the sweep's cap: left as it was
+            continue
         elif (hit := auto_rule.decide(tbl, a, s)) is not None and hit[1] != "escalate":  # #8639: a routine rule answers in code, no model
+            acts += 1
             if _by_rule(tbl, a, s, hit):
                 out.append(a["id"])
         else:  # what no rule covers, and a never-class alert, goes to the manager's inbox once; the alert stays open for a person
+            acts += 1
             _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")
     return out

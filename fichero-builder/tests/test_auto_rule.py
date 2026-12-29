@@ -49,7 +49,7 @@ def _inbox() -> list[str]:
     return f.read_text().splitlines() if f.exists() else []
 
 
-def test_the_table_names_the_five_rules_and_the_never_class(state):
+def test_the_table_names_the_six_rules_and_the_never_class(state):
     from fichero_builder import auto_rule
     table = auto_rule.table(state / "root")
     assert {"rebase-conflict", "empty-range", "land-sweep", "simplify-note", "waited-landed", "red-on-base"} <= set(table)
@@ -154,6 +154,7 @@ def test_a_state_that_changes_between_the_decision_and_the_answer_is_refused_und
     assert _sweep(state) == []
     assert queue.load()[0]["steps"][0]["state"] == "running"
     assert [r for r in _answers() if r["id"] == aid][-1]["ok"] is False
+    assert any(aid in x and "the step moved on" in x for x in _inbox()), "a refusal under the lock reaches the inbox"
 
 
 def test_an_alert_of_a_step_the_loop_no_longer_holds_is_escalated_once_not_judged_every_sweep(state):
@@ -167,3 +168,16 @@ def test_an_escalation_is_labelled_the_builders_and_never_reaches_the_owners_thr
     _sweep(state)
     assert [x for x in _inbox() if aid in x][0].startswith("from: builder auto-rule | ")
     assert not (journal.STATE / "manager" / "inbox.jsonl").exists()
+
+
+def test_an_old_alert_is_left_alone_and_one_sweep_acts_on_a_capped_number(state, monkeypatch):
+    from fichero_builder import auto_rule
+    _set(state, head="a" * 40, state="blocked")
+    old = _alert(REBASE, ["retry", "park"])
+    monkeypatch.setattr(auto_rule, "MAX_AGE_S", -1)
+    assert _sweep(state) == [] and not [r for r in _answers() if r["id"] == old] and queue.load()[0]["steps"][0]["state"] == "blocked"
+    monkeypatch.setattr(auto_rule, "MAX_AGE_S", 3600)
+    monkeypatch.setattr(auto_rule, "MAX_ACTS", 2)
+    ids = [queue.alert("gone", "9.9", f"odd thing {i}", "", []) for i in range(5)]
+    _sweep(state)
+    assert len([r for r in _answers() if r["id"] in ids + [old]]) == 2, "the cap counts the retry of the earlier alert too"
