@@ -820,7 +820,7 @@ tailnet_hosts = ["imac-m4.tail677e72.ts.net"]
 # #8639 (local.queue.auto-rule-at-raise; owner 2026-12-27): an alert a routine rule covers is answered in code, with no model, by the
 # sweep right after it is raised. Each table: `what` is a regex on the alert's text; `lane` (exact) and `state` ("key=value" on the
 # step) narrow it; `action` is the verb queue.answer gives; `only` lists the step states the verb may act on (judged again under the queue lock); `once = "head"` retries once per head; `then` is the action for a second
-# alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/auto/inbox.txt, whatever a rule matches.
+# alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/inbox.jsonl (console.message), whatever a rule matches.
 [auto_rule.rebase-conflict]
 what = "rebase onto origin/\\S+ stopped on a conflict"
 action = "retry"

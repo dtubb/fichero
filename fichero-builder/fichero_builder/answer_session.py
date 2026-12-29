@@ -174,12 +174,12 @@ def _row(a: dict, s: dict | None, action: str, text: str, ok: bool, rule: str) -
     journal.append("answer", id=a["id"], action=action, text=text[:500], ok=ok, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""), head=(s or {}).get("head", ""))
 
 
-def _by_rule(root, a: dict, s: dict | None, hit: tuple[str, str, str]) -> bool:
+def _by_rule(tbl: dict, a: dict, s: dict | None, hit: tuple[str, str, str]) -> bool:
     """#8639: a rule's action, given as queue.answer gives it, and one `answer` row naming the rule; a person who answered meanwhile is not overruled."""
     rule, action, text = hit
     if not _open(a):
         return False
-    only = tuple(auto_rule.table(root).get(rule, {}).get("only", ())) if action != "dismiss" else ()
+    only = tuple(tbl.get(rule, {}).get("only", ())) if action != "dismiss" else ()
     code, _ = queue.answer(a["id"], action, only=only)  # the step's state is judged again under the queue lock
     _row(a, s, action, text, code == 0, rule)
     return code == 0
@@ -209,7 +209,7 @@ def sweep(root, ask=None) -> list[str]:
         if s is None:  # #8639: a step the loop no longer holds: only a step-less rule (a dismiss) answers it, else the inbox once
             hit = auto_rule.decide(tbl, a, s)
             if hit and hit[1] != "escalate":
-                if _by_rule(root, a, s, hit):
+                if _by_rule(tbl, a, s, hit):
                     out.append(a["id"])
             else:
                 _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")
@@ -261,7 +261,7 @@ def sweep(root, ask=None) -> list[str]:
             journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model, kind=kind)
             out.append(a["id"])
         elif (hit := auto_rule.decide(tbl, a, s)) is not None and hit[1] != "escalate":  # #8639: a routine rule answers in code, no model
-            if _by_rule(root, a, s, hit):
+            if _by_rule(tbl, a, s, hit):
                 out.append(a["id"])
         else:  # what no rule covers, and a never-class alert, goes to the manager's inbox once; the alert stays open for a person
             _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")
