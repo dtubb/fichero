@@ -3,7 +3,7 @@
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase (an eligible, not paused priority head waits with no session of its own): a priority head was waiting then, so the whole phase yields to it even after it starts
-RESERVED: list = [0]  # #9156: set by order(): how many priority heads are waiting; a lower lane's start leaves that many slots free
+RESERVED: list = [0]  # #9156: set by order(): how many priority heads are waiting
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long is named by the starved alert as freed; since #8698 a blocked step holds no slot at all
 ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
@@ -50,11 +50,6 @@ def yields(lane: dict, handles: dict) -> bool:
     return lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and DEMAND[0]
 
 
-def reserved_for(lane: dict) -> int:
-    """#9156: the slots a lower lane leaves to the waiting priority heads; a priority lane reserves none."""
-    return 0 if lane["id"] in PRIORITY[0] else RESERVED[0]
-
-
 def keep_handoff(state, lane: dict, s: dict, text: str) -> None:
     """A closing session's handoff text is kept under `state` for the step's next session (the tree's HANDOFF.md is that session's to rewrite)."""
     keep = state / f"handoff-{lane['id']}-{s['step']}.md"
@@ -70,7 +65,7 @@ def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
         return
     for lane in reversed(ordered):
         s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else {}
-        if lane["id"] in handles and reserved_for(lane) and lane.get("kind") != "external" and s.get("state") == "sent" and (text := procs.handoff_of(lane)):
+        if lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and s.get("state") == "sent" and (text := procs.handoff_of(lane)):
             keep_handoff(q.journal.STATE, lane, s, text)
             q._close_idle(lane, s, handles, procs, "a priority head waits for the slot")
             q._reopen_brief(lane, s)
