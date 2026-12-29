@@ -2623,7 +2623,7 @@ def launch_agents(root, out, *, branch: str | None = None, state=None, tick_s: f
     logs = Path(state) if state else journal.STATE
     st = ["--state", str(state)] if state else []
     jobs = {"loop": (["loop", "--root", str(root), "--tick", f"{tick_s:g}", *st], {"KeepAlive": True, "RunAtLoad": True, "AbandonProcessGroup": True}),
-            "heartbeat": (["heartbeat", "--tick", f"{tick_s:g}", *st], {"StartInterval": int(3 * tick_s)}),
+            "heartbeat": (["heartbeat", "--tick", f"{tick_s:g}", "--restart", str(root), *st], {"StartInterval": int(3 * tick_s), "RunAtLoad": True}),  # #9172
             "console": (["status", "--port", str(port), "--root", str(root), *st], {"KeepAlive": True, "RunAtLoad": True}),
             "release": (["release", "--root", str(root), "--branch", branch, *st], {"StartCalendarInterval": {"Hour": 3, "Minute": 0}})}  # #6726: the nightly release; no model runs while it is green
     out.mkdir(parents=True, exist_ok=True)
