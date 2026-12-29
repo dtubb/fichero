@@ -44,4 +44,11 @@ command += ["train", "-f", "page", "-q", "early", "-N", "50", "--min-epochs", "5
             "--schedule", "constant", "-B", str(args.batch), "-p", "0.9", "-o", os.path.join(args.out, args.name)]
 if args.base:
     command += ["-i", os.path.join(args.data, "base", args.base), "--resize", "union"]
-subprocess.run([*command, *pages], check=True)
+# The pages go on the command line, so a CalledProcessError would repeat every filename: report the exit code,
+# the page count and the output's tail instead (#8310).
+done = subprocess.run([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+sys.stdout.write(done.stdout)
+sys.stdout.flush()
+if done.returncode:
+    tail = "\n".join(done.stdout.splitlines()[-20:])[-2000:]
+    sys.exit(f"ketos train exited {done.returncode} on {len(pages)} pages; last output:\n{tail}")
