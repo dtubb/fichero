@@ -123,7 +123,17 @@ def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid:
         verdict = {"green": True, "red": False}.get(row["hosted"])
         return verdict, f"hosted whole-tests {row['hosted']} on GitHub (run {row.get('run', '')})"
 
-    name, res = race([("github", github), ("mac", lambda cancel: local(tree, cand, files))])
+    mac_facts: dict = {}
+
+    def mac(cancel):
+        r = local(tree, cand, files)
+        if facts is not None:  # `facts` is a threading.local: the Macs' rung wrote its dirs, infra and base marks on this race thread
+            mac_facts.update(getattr(facts, "last", {}))
+        return r
+
+    name, res = race([("github", github), ("mac", mac)])
+    if name == "mac" and facts is not None:  # carried to the calling thread, which the rung row and the train greens read
+        facts.last = {**getattr(facts, "last", {}), **mac_facts}
     journal.append("ci", state="train-python-rung", train=tid, sha=cand, paths=paths, winner=name, hosted=hosted_row.get("hosted", "none"),
                    run=hosted_row.get("run", ""), ok=res[0])
     if res[0] is True and name == "github" and facts is not None:

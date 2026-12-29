@@ -285,3 +285,23 @@ def test_no_hosted_answer_and_a_mac_red_is_the_macs_red(world, monkeypatch):
     _rung_world(world)
     _hosted_says(monkeypatch, "not-run")
     assert _rung(world, lambda *a: (False, "mac red")) == (False, "mac red")
+
+
+def test_a_mac_green_in_rung_mode_hands_its_facts_to_the_calling_thread(world, monkeypatch):
+    """#9171: `facts` is a threading.local; the Macs' rung writes its dirs on the race thread, and the caller's `facts.last` must carry them."""
+    import threading
+    _rung_world(world)
+    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
+    never = threading.Event()
+    monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: (never.wait(), {"hosted": "not-run"})[1])
+    facts = threading.local()
+    facts.last = {}
+
+    def local(*a):
+        facts.last = {"dirs": list(RUNG_DIRS), "reach": "r"}
+        return True, "mac green"
+    try:
+        assert _rung(world, local, facts=facts) == (True, "mac green")
+    finally:
+        never.set()
+    assert facts.last == {"dirs": list(RUNG_DIRS), "reach": "r"}, "a Mac green keeps the dirs it covered: no owed-not-run lockout"
