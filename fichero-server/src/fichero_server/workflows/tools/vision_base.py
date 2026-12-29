@@ -6107,7 +6107,7 @@ async def process_vision(
     # to `files`. Files are scheduled in bounded windows so a huge `files` list
     # never materialises an unbounded number of coroutines at once (peak overlap
     # is still the semaphore cap, not the window size).
-    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore, _is_remote_model
+    from fichero_server.workflows.builder import VISION_FAN_OUT_CONCURRENCY, _get_vision_semaphore
     from fichero_server.workflows.builder import vision_slot
 
     # `_vision_sem` is still the raw semaphore, handed to call_with_breaker so
@@ -6151,10 +6151,10 @@ async def process_vision(
 
     # Kraken reads one page at a time (its own lock already serialises the reading; this stops four pages at once
     # loading and decoding images beside it, #5846).
-    _page_gate = one_page_at_a_time(vision_mode)
-    # A hosted model's page takes a remote slot and never waits on Kraken's memory gate (`vision_slot(remote=)`).
-    _remote = vision_mode != "kraken" and _is_remote_model(llm_config)
-    if vision_mode == "kraken":
+    from fichero_server.workflows.tools.vision_page_gate import page_gate_and_slot_kind
+
+    _page_gate, _remote = page_gate_and_slot_kind(vision_mode, lines_read_by, kraken_recognition_model, llm_config)
+    if vision_mode == "kraken" and not _remote:
         note_who_started_the_run(task_id, library_path)
 
     async def _run_one(file_index: int, file_path: str) -> dict:
