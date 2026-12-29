@@ -615,13 +615,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.second-wave.workflow` [GAP] (#8685) — The same for `Views/Workflow` (`WorkflowStore`). Test: `check_swift_layer_direction` and `check_swift_hostless_share` baselines moved; swift test green in the rung.
 - `code-org.core.second-wave.sidebar` [GAP] (#8686) — The same for `Views/Sidebar` (`SidebarItem`). Test: `check_swift_layer_direction` and `check_swift_hostless_share` baselines moved; swift test green in the rung.
 - `code-org.core.second-wave.rest` [GAP] (#8687) — The same for the remaining view files `check_swift_layer_direction --list` names. Test: `check_swift_layer_direction` and `check_swift_hostless_share` baselines moved; swift test green in the rung.
-- `code-org.core.guards-scan-the-package` [GAP] — Every Swift guard that reads `fichero/fichero` reads
+- `code-org.core.guards-scan-the-package` [PARTIAL] — Every Swift guard that reads `fichero/fichero` reads
   `fichero/fichero-core` too, so a moved file keeps its rules: `check_folder_organization` (the 18-file cap and the
   test mirror, inside the package), `check_dead_files`, `check_swift_one_type_per_file`, `check_file_placement`,
   `check_comment_hygiene`, SwiftLint with the one root config, the per-file lint ratchet, and the guard inputs in
   `harness.toml` (`[check.guard_inputs]`), which name the package so a diff there runs them (#1944; issue to file).
   Test (to write): the pytest `test_swift_guards_scan_the_core_package` (the engine's `tests/unit/scripts/`) (each guard, given a
   temp tree with one offending file under the package, reports it).
+  Built (#8787): `check_swift_one_type_per_file`, `check_folder_organization`, `check_dead_files` and `check_comment_hygiene` scan `fichero/fichero-core/Sources` too (core keys are prefixed `fichero-core/Sources/`); the pytest `fichero-server/tests/unit/scripts/test_swift_guards_scan_the_core_package.py` proves each one. Not yet: SwiftLint and the per-file lint ratchet, and the `harness.toml` `[check.guard_inputs]` entries (standing ruling 3 keeps `harness.toml` off this lane, so a core-only diff does not yet run these four guards by its inputs).
 - `code-org.core.hostless-share` [PARTIAL] — One number says how far this has gone: the share of Swift unit test
   declarations that run with no app host (both packages' tests over all unit tests), printed with the two counts by
   `check_swift_hostless_share` and held in a committed baseline that never falls; a batch that moves a test back into

@@ -42,6 +42,8 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
+CORE_SOURCES = ROOT / "fichero" / "fichero-core" / "Sources"
+CORE_PREFIX = "fichero-core/Sources/"  # keys of folders under the core package
 TEST_ROOT = ROOT / "fichero" / "Tests" / "Unit"
 LAYER_NAMES = frozenset({"Models", "Services", "Views", "Helpers", "Utils", "Misc", "Common", "Shared"})
 MIRROR_LAYERS = ("Views", "Models", "Services", "App", "Intents")
@@ -119,28 +121,40 @@ def direct_swift_files(directory: Path) -> list[Path]:
     return sorted(p for p in directory.iterdir() if p.is_file() and p.suffix == ".swift")
 
 
+def _folder(key: str) -> Path:
+    """The directory a scan key names: an app folder, or a core one under CORE_PREFIX."""
+    if key.startswith(CORE_PREFIX):
+        return CORE_SOURCES / key[len(CORE_PREFIX):]
+    return SWIFT_ROOT / key
+
+
 def scan() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
-    for directory in sorted(p for p in scan_rglob(SWIFT_ROOT, "*") if p.is_dir()):
-        rel = directory.relative_to(SWIFT_ROOT).as_posix()
-        files = direct_swift_files(directory)
-        reasons: list[str] = []
-        if len(files) > MAX_DIRECT_SWIFT_FILES:
-            reasons.append(
-                f"{len(files)} Swift files directly in one directory "
-                f"(limit: {MAX_DIRECT_SWIFT_FILES})"
-            )
-        if rel in MIXED_CONCERN_DIRS:
-            reasons.append(MIXED_CONCERN_DIRS[rel])
-        if rel.startswith("Views/"):
-            has_subfolder = any(p.is_dir() and not p.name.startswith(".") for p in directory.iterdir())
-            if len(files) == 1 and not has_subfolder:
-                reasons.append("one Swift file and no subfolder: fold it into the feature that opens it")
-            if directory.name in LAYER_NAMES:
-                reasons.append(f"a folder named for a layer ({directory.name}): name it for the feature")
-        if reasons:
-            found[rel] = reasons
+    for base, prefix in ((SWIFT_ROOT, ""), (CORE_SOURCES, CORE_PREFIX)):
+        for directory in sorted(p for p in scan_rglob(base, "*") if p.is_dir()):
+            _scan_folder(directory, base, prefix, found)
     return found
+
+
+def _scan_folder(directory: Path, base: Path, prefix: str, found: dict[str, list[str]]) -> None:
+    rel = directory.relative_to(base).as_posix()
+    files = direct_swift_files(directory)
+    reasons: list[str] = []
+    if len(files) > MAX_DIRECT_SWIFT_FILES:
+        reasons.append(
+            f"{len(files)} Swift files directly in one directory "
+            f"(limit: {MAX_DIRECT_SWIFT_FILES})"
+        )
+    if rel in MIXED_CONCERN_DIRS:
+        reasons.append(MIXED_CONCERN_DIRS[rel])
+    if rel.startswith("Views/"):
+        has_subfolder = any(p.is_dir() and not p.name.startswith(".") for p in directory.iterdir())
+        if len(files) == 1 and not has_subfolder:
+            reasons.append("one Swift file and no subfolder: fold it into the feature that opens it")
+        if directory.name in LAYER_NAMES:
+            reasons.append(f"a folder named for a layer ({directory.name}): name it for the feature")
+    if reasons:
+        found[prefix + rel] = reasons
 
 
 def _test_dirs() -> list[Path]:
@@ -195,7 +209,7 @@ def scan_shared_state() -> dict[str, str]:
 
 def print_list(found: dict[str, list[str]]) -> None:
     print(f"Folder-organization offenders ({len(found)} directories):\n")
-    for rel, reasons in sorted(found.items(), key=lambda item: (-len(direct_swift_files(SWIFT_ROOT / item[0])), item[0])):
+    for rel, reasons in sorted(found.items(), key=lambda item: (-len(direct_swift_files(_folder(item[0]))), item[0])):
         tag = "known" if rel in KNOWN_VIOLATIONS else "NEW"
         print(f"  [{tag}] {rel}")
         for reason in reasons:
@@ -206,7 +220,7 @@ def print_list(found: dict[str, list[str]]) -> None:
 
 
 def file_count(rel: str) -> int:
-    return len(direct_swift_files(SWIFT_ROOT / rel))
+    return len(direct_swift_files(_folder(rel)))
 
 
 def over_baseline(found: dict[str, list[str]]) -> dict[str, str]:
