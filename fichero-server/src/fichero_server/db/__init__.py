@@ -3202,14 +3202,12 @@ class Database(DatabaseEmbeddingMixin):
             ClassificationValue,
         )
 
-        existing = {
-            value.key: value
-            for value in self.query(
-                ClassificationValue,
-                dimension=ClassificationDimension.document_prototype,
-            )
-        }
-        missing = []
+        from fichero_server.models.shipped_prototypes import shipped_prototypes
+
+        wanted = [seed["key"] for seed in _BUILTIN_DOCUMENT_PROTOTYPE_SEEDS] + [proto["key"] for proto in shipped_prototypes()]
+        existing = {v.key: v for v in self.query_in(ClassificationValue, "key", wanted)  # never the project's own (#8310)
+                    if v.dimension == ClassificationDimension.document_prototype}
+        missing, changed_rows = [], []
         for seed in _BUILTIN_DOCUMENT_PROTOTYPE_SEEDS:
             value = existing.get(seed["key"])
             if value is None:
@@ -3249,7 +3247,8 @@ class Database(DatabaseEmbeddingMixin):
                 changed = True
             if changed:
                 value.updated_at = utc_now()
-                self.save(value)
+                changed_rows.append(value)
+        self.save_many(changed_rows)  # the changed ones in one batch, not a save a row (#8310)
         self.save_many(missing, new=True)  # the new ones in one statement, not two a row (#6221)
         self._seed_shipped_document_prototypes(existing)
 
@@ -3274,8 +3273,7 @@ class Database(DatabaseEmbeddingMixin):
                 value.attributes = dict(proto["attributes"])
                 value.updated_at = utc_now()
                 changed.append(value)
-        for value in changed:
-            self.save(value)
+        self.save_many(changed)
         self.save_many(new, new=True)
 
     def _seed_builtin_node_classes(self) -> None:
