@@ -973,7 +973,7 @@ def test_a_sweep_alert_id_is_new_even_when_old_alerts_are_past_the_row_cap(world
 
 
 def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carry_no_pinned(world):
-    """#8488: a lane's `session_pin` (a live session's hooks point there) is never removed, even with no step `pinned`."""
+    """#8488: a lane's `session_pin` (a live session's hooks point there) is not removed while the lane has a step not finished (`landed.session_pin_live`), even with no step `pinned`."""
     shas = []
     for i in range(6):
         (world.seed / f"s{i}").write_text(str(i))
@@ -993,6 +993,26 @@ def test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carr
     left = {p.name for p in world.pinned_dir.glob("pinned-*")}
     assert {f"pinned-{shas[0][:7]}", f"pinned-{shas[1][:7]}"} <= left, left
     assert f"pinned-{shas[2][:7]}" not in left, left  # an older pin no session or step names is pruned
+
+
+def test_a_pin_prune_removes_the_session_pin_of_a_lane_whose_steps_all_finished(world):
+    """#8591: a lane whose steps all landed, parked or dropped holds no copy; one with a step left still does."""
+    shas = []
+    for i in range(6):
+        (world.seed / f"f{i}").write_text(str(i))
+        _g(world.seed, "add", f"f{i}")
+        env = {**os.environ, "GIT_COMMITTER_DATE": f"2026-11-0{i + 1}T00:00:00"}
+        subprocess.run(["git", "-C", str(world.seed), "commit", "-qm", f"f{i}"], env=env, check=True)
+        shas.append(_g(world.seed, "rev-parse", "HEAD"))
+    _g(world.engine, "fetch", "-q", str(world.seed), "+refs/heads/lane:refs/heads/work-f")
+    world.pinned_dir.mkdir(exist_ok=True)
+    for s in shas[:-1]:
+        landed.pin(world.engine, s, world.pinned_dir, keep_others=True)
+    lanes = [{"id": "d", "cursor": 1, "session_pin": str(world.pinned_dir / f"pinned-{shas[0][:7]}"), "steps": [{"step": "a", "state": "dropped", "brief": ""}]},
+             {"id": "m", "cursor": 0, "session_pin": str(world.pinned_dir / f"pinned-{shas[1][:7]}"), "steps": [{"step": "b", "state": "queued", "brief": ""}]}]
+    landed.pin(world.engine, shas[-1], world.pinned_dir, keep=landed.pins_in_use(lanes))
+    left = {p.name for p in world.pinned_dir.glob("pinned-*")}
+    assert f"pinned-{shas[1][:7]}" in left and f"pinned-{shas[0][:7]}" not in left, left
 
 
 def _behaviour_world(tmp_path, spec_text, said=""):

@@ -871,7 +871,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   parked names (the copy its session started from, recorded as the step's `pinned`, or its brief's `(base <sha>)`) nor the newest
   three by commit date. Tests: `fichero-builder/tests/test_landed_verb.py::test_a_pin_prune_keeps_the_newest_three_and_every_pin_a_live_or_queued_step_names`,
   `::test_a_pin_prune_keeps_the_pin_a_lanes_session_runs_from_when_its_steps_carry_no_pinned`
-  (and `::test_a_second_landing_replaces_the_previous_pinned_branch_and_worktree`, now keeping the previous pin). Built (#8488): the prune also keeps a lane's `session_pin`; a session whose pinned copy is gone anyway is restarted fresh on the current pin.
+  (and `::test_a_second_landing_replaces_the_previous_pinned_branch_and_worktree`, now keeping the previous pin). Built (#8488): the prune also keeps a lane's `session_pin` while the lane has a step not finished (`landed.session_pin_live`; #8591: not landed, parked, retired, dropped or closed-out), and `::test_a_pin_prune_removes_the_session_pin_of_a_lane_whose_steps_all_finished` shows a finished lane's goes; a session whose pinned copy is gone anyway is restarted fresh on the current pin.
 - `local.pin.hourly-prune` [OK] (#8091; manager 2026-12-18: 169 pinned copies, ~24 GB, the disk at its floor) — at most once an hour
   the loop removes every `pinned-<sha>` copy (worktree, branch, bare dir) but the newest 30 by commit date and every one something may
   read: the ones `local.pin.prune-keeps-live-pins` keeps, a lane's `session_pin` while the lane has a step not finished (not landed,
