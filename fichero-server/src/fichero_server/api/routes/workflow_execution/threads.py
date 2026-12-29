@@ -1,7 +1,6 @@
 """Workflow thread management routes — history, list, delete, and run data."""
 
 import base64
-import json
 import logging
 from dataclasses import asdict
 from pathlib import Path
@@ -37,6 +36,7 @@ from fichero_server.workflows.run_status import (
 )
 from .schemas import ThreadListResponse, workflow_internal_error
 from .core import get_thread_status
+from .state_json import sanitize_state_for_json
 from fichero_server.api.lazy_routes import lazy_function
 recipe_step_run = lazy_function("fichero_server.execution.cancellation", "recipe_step_run")
 request_cancellation = lazy_function("fichero_server.execution.cancellation", "request_cancellation")
@@ -246,32 +246,6 @@ class WorkflowRunStepResponse(BaseModel):
 # =============================================================================
 # Helpers
 # =============================================================================
-
-
-def _sanitize_state_for_json(state: Any) -> dict[str, Any]:
-    """
-    Sanitize state values for JSON serialization.
-
-    Removes non-serializable objects and converts complex types to strings.
-    """
-    if not isinstance(state, dict):
-        return {"value": str(state) if state else None}
-
-    result = {}
-    for key, value in state.items():
-        try:
-            # Try to serialize - if it works, keep it
-            json.dumps(value)
-            result[key] = value
-        except (TypeError, ValueError):
-            # If not serializable, convert to string representation
-            if hasattr(value, "__dict__"):
-                result[key] = str(value)
-            elif isinstance(value, (list, tuple)):
-                result[key] = [str(v) for v in value]
-            else:
-                result[key] = str(value)
-    return result
 
 
 def _iso(v: Any) -> str | None:
@@ -647,8 +621,8 @@ async def get_thread_history(
                 step=metadata.get("step", step),
                 timestamp=timestamp,
                 node_name=node_name,
-                state_values=_sanitize_state_for_json(channel_values),
-                writes=_sanitize_state_for_json(writes),
+                state_values=sanitize_state_for_json(channel_values),
+                writes=sanitize_state_for_json(writes),
                 next_nodes=next_nodes,
             )
             checkpoints.append(snapshots)

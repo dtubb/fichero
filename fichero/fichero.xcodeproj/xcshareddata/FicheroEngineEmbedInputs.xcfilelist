@@ -216,6 +216,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/ca
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/comparison.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/schemas.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/state_json.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/threads.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/workflow_execution/visualization.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/tcp_transport.py
@@ -361,6 +362,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/importers/cloud_link_import.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/dataless.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/derivatives.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/embed_hold.py
+$(SRCROOT)/../fichero-server/src/fichero_server/importers/first_image_hint.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/http_client.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/iiif_import.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/iiif_source.py

@@ -461,13 +461,15 @@ def _import_manifest_folder(
         doc for doc in docs if doc.doc_type == _DocType.page and not doc.path
     ]
     if pathless:
+        from fichero_server.importers.first_image_hint import first_image_hint  # on first use
+
         raise HTTPException(
             status_code=500,
             detail=(
                 f"Import left {len(pathless)} of {len(docs)} pages with no file "
                 "path, so they would render blank. The engine could not verify "
                 "the source files — usually the folder grant does not cover "
-                f"where the images actually live (e.g. {_first_image_hint(pathless[0])}). "
+                f"where the images actually live (e.g. {first_image_hint(pathless[0])}). "
                 "Grant access to that location and drop the folder again; the "
                 "import is idempotent and will repair in place."
             ),
@@ -481,7 +483,6 @@ def _import_manifest_folder(
     if summary.alias_merge_proposals or summary.alias_ambiguous:
         try:
             from fichero_server.importers.merge_proposals import write_merge_proposals  # on first use: off the app import (#7225)
-
             write_merge_proposals(db, docs, summary)
         except Exception:
             logger.exception("Could not write entity-merge proposals")
@@ -495,15 +496,6 @@ def _import_manifest_folder(
         summary.documents_skipped,
     )
     return docs
-
-
-def _first_image_hint(document) -> str:
-    """A concrete path from a pathless document, for the error message."""
-    from fichero_server.importers.manifest_import import preferred_image
-
-    images = (document.metadata or {}).get("images") or []
-    image = preferred_image({"images": images})
-    return str(image.get("source_path")) if image else "an unrecorded location"
 
 
 def _convert_legacy_10_archive(path: Path) -> Path | None:
