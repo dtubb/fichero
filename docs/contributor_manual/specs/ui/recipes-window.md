@@ -533,12 +533,12 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
   before it starts; Use This, with Undo, only when a candidate passed the gate, the same press after Fine-tune… and
   after Distil… (the `training-window.switch.*` lines below still call it Switch… and Switch Back); and Show All
   Results. *Test (to write):* TeachTabTests, eachStateHasItsWordsAndSwitchShowsOnlyAfterAPass.
-- `recipes-window.teach.view-holds-the-long-parts` — **[GAP]** (#5941, #6052; app; ruled by the owner
+- `recipes-window.teach.view-holds-the-long-parts` — **[PARTIAL]** (#5941, #6052; app; ruled by the owner
   2026-12-18, Recipes question 4) Show All Results, or the toolbar's Teach control, opens the step's Teach view in
   the editor: the list of corrected examples with links to where each is corrected, the trend over evaluations, the
   full table of the current model and every candidate on the same held-out examples, and the history of switches
   with Switch Back.
-  *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep.
+  *Test (to write):* TeachViewTests, showAllResultsOpensTheTeachViewOnThatStep. **Built** (#7714): the Teach choice of a step's toolbar opens `RecipesTeachView` in the editor, with the trend and the step's measure; test `TeachViewTests`; **not built**: Show All Results, the list of corrected examples with links, the full table and the history of switches with Switch Back.
 - `recipes-window.teach.train-a-model-opens-here` — **[GAP]** (#5652, #6052; app) Project › Train › Train a Model…
   opens the Recipes window on the project's recipe, not Set Up; Set Up's train offers stay and open the step here.
   Today the item opens Set Up (pinned by ProjectTrainMenuTests). *Test (to write):* ProjectTrainMenuTests,
@@ -546,34 +546,34 @@ corrections, so a step under My Recipes, Built-in or Steps shows the one line gi
 
 The tree, the truth and the trend (Fichero Server):
 
-- `training-window.tree.one-read` — **[GAP]** (#5941; Fichero Server) one read returns the project's training tree:
+- `training-window.tree.one-read` — **[PARTIAL]** (#5941; Fichero Server) one read returns the project's training tree:
   recipes with their steps in run order, steps that stand alone, and each tool that runs a model, every row carrying
   its loop answer (`distill.loop.one-answer-per-step`) and its contract (`stepcontract.every-step-declares-six`); a
   row that cannot be trained carries its reason. The read is bounded and paged, and the Recipes window reads it joined
   to its library read (`recipes-window.library.one-read`). Test:
-  `test_training_tree.py::test_a_recipe_and_a_lone_workflow_read_back_as_one_tree`.
-- `training-window.tree.row-state-is-the-engines` — **[GAP]** (#5941; Fichero Server) each row's state is one of a
+  `test_training_tree.py::test_a_recipe_and_a_lone_workflow_read_back_as_one_tree`. **Built** (#7712): `GET /api/training/tree` (paged, 100 a page); a workflow that is not a step of a recipe is a row that cannot be trained, with its reason; **not built**: the tools that run a model, and the join to the library read.
+- `training-window.tree.row-state-is-the-engines` — **[PARTIAL]** (#5941; Fichero Server) each row's state is one of a
   fixed list worked out in Fichero Server (enough to train, below the minimum with count and need, up to date,
   candidate ready, running with its phase, cannot be trained), from the kind's minimum
   (`training.propose.greyed-until-enough`) and editor-corrected examples only. Test:
-  `test_training_tree.py::test_thirty_nine_corrected_of_forty_needed_is_below_the_minimum`.
-- `training-window.truth.editors-only` — **[GAP]** (#5404, #5941; Fichero Server) the ground truth a step trains on
+  `test_training_tree.py::test_below_the_minimum_says_the_count_and_the_need`. **Built** (#7712): `enough`, `below-minimum` and `cannot-be-trained`, at the bake-off's minimum (100 lines on 2 pages for a reader, 2 pages for regions); **not built**: `up-to-date`, `candidate ready` and `running`, which need the loop answer of a step (`distill.loop.one-answer-per-step`).
+- `training-window.truth.editors-only` — **[PARTIAL]** (#5404, #5941; Fichero Server) the ground truth a step trains on
   and is measured against is the answers of the project's named editors; other people's answers are returned beside
   it, counted, with who gave each, and are in no training set and no held-out set. Test:
-  `test_editor_truth.py::test_a_non_editors_correction_is_listed_and_trains_nothing`.
-- `training-window.trend.from-kept-evaluations` — **[GAP]** (#5441; Fichero Server) a step's trend is its kept
+  `test_editor_truth.py::test_a_non_editors_correction_is_listed_and_trains_nothing`. **Built** (#7712) in the tree's counts: an editor is a person with the library role editor or owner; a library with no roles, and an answer naming no author, count as the owner's; **not built**: the training sets and held-out sets themselves still read every person-made pass (`kraken_set`, `held_out`), so a non-editor's answer still trains there.
+- `training-window.trend.from-kept-evaluations` — **[PARTIAL]** (#5441; Fichero Server) a step's trend is its kept
   evaluations (`distill.eval.stored-on-the-model-node`) in time order on the same held-out set, each with the model,
   date, examples and range, and the points where the step's model was switched; an evaluation on a different held-out
-  set starts a new line and says so. Test: `test_training_trend.py::test_a_changed_held_out_set_starts_a_new_line`.
+  set starts a new line and says so. Test: `test_training_trend.py::test_a_changed_held_out_set_starts_a_new_line`. **Built** (#7713): `GET /api/training/steps/{step_id}/trend` for Kraken readers, one line per held-out set; **not built**: a vision model's card, and the trend per hand.
 
 A step in the Teach tab and the Teach view (app):
 
-- `training-window.stage.truth-listed-with-links` — **[GAP]** (#5404, #5941; app) the step's Teach view lists its
+- `training-window.stage.truth-listed-with-links` — **[PARTIAL]** (#5404, #5941; app) the step's Teach view lists its
   ground truth: the count in the step's unit, held out, new since the last training, and each example with its picture
   or text, its editor and date, and train or held out; a click opens the example on the surface where it is corrected;
   non-editors' answers are one line beneath, "kept, not ground truth", with their count. Test:
-  `TrainingStagePaneTests.swift::aTruthRowOpensItsLineInTheReader`.
-- `training-window.stage.measure-fits-the-stage` — **[GAP]** (#5441; app) the measure shown is the one the step's
+  `TrainingStagePaneTests.swift::aTruthRowOpensItsLineInTheReader`. **Built** (#7714): the count in lines and pages by the editors and the others' one line, "kept, not ground truth" (`TeachViewTests.theTruthIsTheEditorsOnlyAndTheOthersAreOneLineBeneath`); **not built**: the list of examples with their links, held out and new since the last training (the tree read gives counts only).
+- `training-window.stage.measure-fits-the-stage` — **[PARTIAL]** (#5441; app) the measure shown is the one the step's
   contract declares, by Fichero Server's scorer for it (`training.eval.one-scorer`, `training.eval.wer-beside-cer`,
   `training.eval.layout-overlap`, `training.eval.lines-found`, `training.eval.names-precision-recall`,
   `training.eval.boundaries`, `training.eval.fields-exact-and-cer`): one figure with its range
@@ -581,22 +581,22 @@ A step in the Teach tab and the Teach view (app):
   rests on and whether that is enough (rules 2 and 4 of "How a score is shown"; #8124), and a sentence, never a
   dash, when the step has too few corrected examples to score (rule 8). A rate that is not an error is never shown as one
   (`measure.rates-are-not-errors`). Test:
-  `TrainingStagePaneTests.swift::aSegmenterShowsOverlapAndAReaderShowsCharacterAndWordError`.
-- `training-window.stage.trend` — **[GAP]** (#5441; app) the measure's trend is a line of the step's evaluations with
+  `TrainingStagePaneTests.swift::aSegmenterShowsOverlapAndAReaderShowsCharacterAndWordError`. **Built** (#7714): the contract's measure of the latest kept evaluation with its range, examples and date, and a sentence when there is none (`TeachViewTests.theMeasureIsTheContractsWithItsRangeAndWhatItRestsOn`); **not built**: the scorer per kind other than the engine's error per step, and the plain-words sufficiency of rule 4.
+- `training-window.stage.trend` — **[PARTIAL]** (#5441; app) the measure's trend is a line of the step's evaluations with
   a mark at each switch; hovering a point names its model, date, examples and range; a new held-out set starts a new
-  line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`.
-- `training-window.stage.teacher-and-students` — **[GAP]** (#4951, #5941; app) one table shows the step's current
+  line with its reason. Test: `TrainingStagePaneTests.swift::theTrendMarksWhereTheModelChanged`. **Built** (#7714): a chart line per held-out set with the reason a new line began, a hover naming model, date, examples and range, and the switches listed beneath (`TeachViewTests.theTrendKeepsWhereTheModelChangedAndWhyANewLineBegan`); **not built**: the mark drawn on the chart at each switch.
+- `training-window.stage.teacher-and-students` — **[PARTIAL]** (#4951, #5941; app) one table shows the step's current
   model and each candidate on the same held-out ground truth, headed by the one sentence of the result (rule 1 of
   "How a score is shown"; #8124): score and range in words (rule 2), difference from the current model,
   speed and cost per unit (rule 5), memory, where it can run, how it was made, and the gate's verdict in words
   (`distill.gate.one-rule`); it is the A/B table's data and order (`training.ab.same-pages-one-scorer`,
   `training.ab.cost-and-time-beside`, `training.ab.fixed-order`); a candidate that lost stays, marked; a row opens its
-  card in Models. Test: `TrainingStagePaneTests.swift::aCandidateRowShowsScoreCostSpeedAndVerdictBesideTheTeacher`.
-- `training-window.stage.worst-first` — **[GAP]** (#5441; app) Show Errors lists the held-out examples the chosen
+  card in Models. Test: `TrainingStagePaneTests.swift::aCandidateRowShowsScoreCostSpeedAndVerdictBesideTheTeacher`. **Built** (#7715): the Teach view's table of the step's current model and each candidate of the latest held-out line, headed by one sentence, with score and range in words, the difference from the current model and the gate's verdict, a loser kept and marked (`TeachTableTests.aCandidateRowShowsScoreDifferenceAndVerdictBesideTheCurrentModel`); **not built**: speed, cost, memory, where it can run, how it was made, and a row opening its card in Models (the trend carries none of them).
+- `training-window.stage.worst-first` — **[PARTIAL]** (#5441; app) Show Errors lists the held-out examples the chosen
   model got most wrong, ten at first, each with its picture and under it the editor's answer and the model's, one
   above the other with every differing character marked in both (`training.errors.worst-lines`; rule 3 of "How a
   score is shown"; #8124), and opens one where it is corrected. Test:
-  `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`.
+  `TrainingStagePaneTests.swift::showErrorsListsTheWorstHeldOutExamplesFirst`. **Built** (#7715): Show Errors in the Teach view lists ten worst examples a point carries, the editor's answer and the reading one above the other with each differing character in square brackets in both (`TeachTableTests.aReadingIsMarkedInBothTextsWhereItDiffers`); **not built**: the engine keeping the ten lines (`training.errors.worst-lines`), the line's picture, and opening one where it is corrected; until then the view says none are kept.
 - `training-window.stage.model-cycle-section` — **[PARTIAL]** (#5240, #4947, #5337, #5941; app) the Teach tab's Model
   cycle section shows the loop as one visible cycle from one answer (`compute.tune.loop-is-one-visible-cycle`, read
   from `GET /api/training/cycle`): the teacher, the set, the place, the cost, the score (the error per step with its
@@ -610,10 +610,10 @@ A step in the Teach tab and the Teach view (app):
   Inspector (the Models node), loading and error states included; tested in
   `fichero/Tests/Unit/general/Models/TrainedModelCycleTests.swift`. Not built: the section in the Teach tab, and the
   "No trained model yet" empty state (a model's Inspector always has a model).
-- `training-window.one-mechanism` — **[GAP]** (#5941; app) the Recipes window has no code per kind of step beyond the
+- `training-window.one-mechanism` — **[PARTIAL]** (#5941; app) the Recipes window has no code per kind of step beyond the
   measure's label and unit, which come from the contract: a reader, a segmenter, a names tagger and a canvas
   recognizer draw from the same views, and a step added to the registry appears with no change to the app. Test:
-  `TrainingWindowTests.swift::aStageKindTheAppHasNeverSeenStillDraws`.
+  `TrainingWindowTests.swift::aStageKindTheAppHasNeverSeenStillDraws`. **Built** (#7715): the Teach view and its table read the unit and the measure's label from the step's contract and hold no code per kind (`TeachTableTests.aStageKindTheAppHasNeverSeenStillDraws`); **not built**: the same check over the Teach tab and the Score column.
 
 Actions and the switch:
 
@@ -644,17 +644,17 @@ Actions and the switch:
   (`training.run.one-row-in-activity`) on this Mac or a cluster through the existing runner; the window shows its
   phase on the step and in its Runs tab, links to it, and offers Activity's own Stop and Resume; it keeps no job state
   of its own. Test: `TrainingActionsTests.swift::aStartedRunIsShownFromActivitysRow`.
-- `training-window.switch.offered-within-the-margin` — **[GAP]** (#4951, #5337; app) Switch… is offered on a candidate
+- `training-window.switch.offered-within-the-margin` — **[PARTIAL]** (#4951, #5337; app) Switch… is offered on a candidate
   only when the gate passed: better than the current model past the noise band, or, against a paid or hosted teacher,
   within the project's bar of it (`distill.adopt.within-bar`); the sheet names the step, both models, both scores, the
   scope, and what will change in cost and speed; otherwise the control's help is the verdict. Test:
-  `TrainingSwitchTests.swift::switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`.
-- `training-window.switch.never-silent-always-undoable` — **[GAP]** (#4951; app and Fichero Server) a step's model
+  `TrainingSwitchTests.swift::switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`. **Built** (#7715): Use This is enabled only on a candidate the engine holds an offer for, which it writes only after the gate passed, and the control's help is the verdict otherwise (`TeachTableTests.switchIsOfferedOnlyWhenTheGatePassedAndSaysWhy`); **not built**: the sheet naming both scores, the scope and the change in cost and speed, and the within-the-bar rule against a hosted teacher.
+- `training-window.switch.never-silent-always-undoable` — **[PARTIAL]** (#4951; app and Fichero Server) a step's model
   changes only by the one audited action (`loopstate.switch-only-when-measured-better`); a switch made here needs the
   person's click; a switch made by automatic training, where a project chose that in setup, is announced in this
   window and in Activity when it happens; every switch is listed on the step with who or what made it, when, and both
   scores, and Switch Back restores the earlier model, which is kept. Test:
-  `test_switch_history.py::test_every_switch_is_listed_and_switch_back_restores_the_earlier_model`.
+  `test_switch_history.py::test_every_switch_is_listed_and_switch_back_restores_the_earlier_model`. **Built** (#7713): every switch by the one writer is listed (`GET /api/training/steps/{step_id}/switches`) and Switch Back restores the replaced model (`POST /api/training/steps/{step_id}/switch-back`); **not built**: the announcement of an automatic switch in Activity, and the click in the app.
 
 A recipe taught as a whole. The step list's Score column and the recipe's Inspector draw it; Teach Recipe… shows the
 plan and starts it:
