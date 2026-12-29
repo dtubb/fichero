@@ -13,6 +13,11 @@ from fichero_builder import __main__ as cli
 from fichero_builder import console, journal, queue
 
 
+def pin_daily_window(monkeypatch) -> None:
+    """#8592 (ruled 2026-12-29): the clock sits at 02:00 local, inside [loop].daily_hours; no train waits in these lanes."""
+    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (2, 0, 0, 0, 0, -1)))
+
+
 class Fake:
     """Each step's row appears once its brief is out; chain results are scripted per step, in order."""
 
@@ -674,7 +679,7 @@ def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_a
     #8592 (ruled 2026-12-29): they start only inside [loop].daily_hours (default 01:00-05:00) and only when no train waits, so the
     clock is pinned to 02:00 local; every assert below is unchanged."""
     fake = Fake()
-    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (2, 0, 0, 0, 0, -1)))
+    pin_daily_window(monkeypatch)
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert not (journal.STATE / queue.DAILY).exists(), "no daily builds declared: nothing runs"
@@ -691,8 +696,9 @@ def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_a
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert ran == [1, 2] and len([r for r in journal.read() if r["event"] == "alert"]) == 1, "a day later: again; green = no alert"
 
-def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
+def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state, monkeypatch):
     """2026-12-08: the alert's evidence was the build-logs folder and the log was "-"; now it is the file each red line names."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     fake.procs.daily_builds = lambda: (1, "ios-sim: RED T.swift:1:1: error: x (log /s/build-logs/daily-ios-sim-1-air.log)\nscan-tests: GREEN")
@@ -700,8 +706,9 @@ def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
     alerts = [r for r in journal.read() if r["event"] == "alert"]
     assert alerts and alerts[0]["evidence"] == "/s/build-logs/daily-ios-sim-1-air.log"
 
-def test_a_daily_build_with_no_log_kept_alerts_the_builder_bug_line_not_the_last_line(state):
+def test_a_daily_build_with_no_log_kept_alerts_the_builder_bug_line_not_the_last_line(state, monkeypatch):
     """The exit-2 alert quotes the BUILDER BUG / COULD NOT RUN line, never a trailing `scan-tests: GREEN`."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     fake.procs.daily_builds = lambda: (2, "ios-sim: BUILDER BUG no log kept\nscan-tests: GREEN")
@@ -819,10 +826,11 @@ def test_start_closes_a_window_of_its_own_name_itself_and_goes_on(state, monkeyp
     assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed" and r.get("rule")] == ["leftover-session"]
 
 
-def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state):
+def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state, monkeypatch):
     """#6502: alert 470 read the last 200 chars of a traceback. A verb that crashes (rc 2) is a `daily-builds` row `not-run` holding the
     traceback and an alert naming its last line; a red's alert carries the `: RED` lines only; both offer retry, which runs the builds
     at the next tick instead of tomorrow; a no-action alert may be parked from the page."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     tb = "Traceback (most recent call last):\n  File \"check_tool.py\", line 1048, in x\n    raise RuntimeError(f\"{' '.join(args[-3:])} failed: {r['stderr_tail']}\")\nRuntimeError: xcodebuild failed: boom"
     fake.procs.daily_builds = lambda: (2, tb)
