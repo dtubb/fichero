@@ -80,6 +80,15 @@ def pinned_worktrees(repo) -> dict[str, str]:
 KEEP_NEWEST_PINS = 3  # local.pin.prune-keeps-live-pins (#6589): the newest pinned copies always stay, beside every one in use
 
 
+FINISHED = ("landed", "parked", "retired", "dropped", "closed-out")  # a step in one of these is no work in flight (queue.py skips the same)
+
+
+def session_pin_live(lane: dict) -> bool:
+    """#8591: a lane's `session_pin` is held while the lane has a step not finished: its writer session may be attached and run its
+    hooks from that copy, whatever the cursor says. A lane whose steps all finished holds none."""
+    return bool(lane.get("session_pin")) and any(s.get("state") not in FINISHED for s in lane.get("steps", []))
+
+
 def pins_in_use(lanes: list[dict] | None = None) -> set[str]:
     """`pinned-<sha7>` names a live worker session or a queued step names: a step not landed or parked whose `pinned` (the copy its
     session started from) or whose brief's `(base <sha>)` names one, and a running train's record (local.reliable.train-pin-is-in-use).
@@ -88,7 +97,7 @@ def pins_in_use(lanes: list[dict] | None = None) -> set[str]:
 
     out: set[str] = set()
     for lane in queue.load() if lanes is None else lanes:
-        if lane.get("session_pin"):  # #8488: a live session's hooks point at it, whatever its steps carry
+        if session_pin_live(lane):  # #8488: a live session's hooks point at it, whatever its steps carry
             out.add(Path(lane["session_pin"]).name)
         for s in lane.get("steps", []):
             if s.get("state") in ("landed", "parked"):
@@ -473,7 +482,7 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if d.action == "hold":
-            done.append(f"#{n} held: " + (f"{next(l for l in closure.HOLD_LABELS if l in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
+            done.append(f"#{n} held: " + (f"{next(lab for lab in closure.HOLD_LABELS if lab in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
         elif d.action == "close":
             _gh(gh, *closure.close_argv(n, d, comment=body))
             done.append(f"#{n} closed: {note}")
