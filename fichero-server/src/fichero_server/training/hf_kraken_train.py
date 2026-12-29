@@ -17,6 +17,8 @@ import argparse
 import collections
 import glob
 import os
+import re
+import shutil
 import subprocess
 import sys
 
@@ -35,21 +37,33 @@ print(f"{len(pages)} pages of training lines", flush=True)
 if not pages:
     sys.exit(f"no training pages under {args.data}")
 os.makedirs(args.out, exist_ok=True)
-command = ["ketos", "-d", args.device, "--workers", "4"]
+# Every value that reaches the command is a fixed literal or checked here; the pages go in a manifest file
+# (`ketos train -t`), so no filename is on the command line or in an error (#8310).
+if not re.fullmatch(r"cpu|mps|cuda(:[0-9]+)?", args.device):
+    sys.exit(f"unknown --device {args.device!r}")
+if not re.fullmatch(r"[A-Za-z0-9_.-]+", args.name) or (args.base and not re.fullmatch(r"[A-Za-z0-9_.-]+", args.base)):
+    sys.exit("--name and --base are plain file names")
+ketos = shutil.which("ketos")
+if not ketos:
+    sys.exit("ketos is not installed")
+manifest = os.path.join(args.out, "pages.txt")
+with open(manifest, "w", encoding="utf-8") as listing:
+    listing.write("\n".join(pages) + "\n")
+command = [ketos, "-d", args.device, "--workers", "4"]
 if args.device.startswith("cuda"):
     command += ["--precision", "16-mixed"]
 # One schedule and an epoch ceiling for every base (`compute.tune.kraken-schedule-is-fixed`, #5448): a base that
 # carries a cosine schedule (PP-OCRv6) has an infinite step count under early stopping with no ceiling, and ketos
 # stops at once.
 command += ["train", "-f", "page", "-q", "early", "-N", "50", "--min-epochs", "5", "--lag", "5",
-            "--schedule", "constant", "-B", str(args.batch), "-p", "0.9", "-o", os.path.join(args.out, args.name)]
+            "--schedule", "constant", "-B", str(args.batch), "-p", "0.9", "-o", os.path.join(args.out, args.name),
+            "-t", manifest]
 if args.base:
     command += ["-i", os.path.join(args.data, "base", args.base), "--resize", "union"]
-# The pages go on the command line, so a CalledProcessError would repeat every filename: stream ketos's output to
-# the Job log as it comes, and on failure report the exit code, the page count and the last lines instead (#8310).
+# Stream ketos's output to the Job log as it comes; on failure report the exit code, the page count and the last
+# lines, not the command.
 tail = collections.deque(maxlen=20)
-# nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argument list, no shell; the Job passes its own --data/--device and the pages are globbed from --data (#8310)
-proc =subprocess.Popen([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 for line in proc.stdout:
     sys.stdout.write(line)
     sys.stdout.flush()

@@ -14,12 +14,19 @@ def test_a_failed_trainer_names_no_page_files_and_stays_short(tmp_path):
     for n in range(1000):
         (data / f"collection_page_{n:04d}.xml").write_text("<PcGts/>")
     ketos = bin_dir / "ketos"
-    ketos.write_text("#!/bin/sh\necho 'CUDA out of memory'\nexit 3\n")
+    ketos.write_text("""#!/bin/sh
+case "$*" in *collection_page_*) echo 'pages on the command line'; exit 9;; esac
+while [ "$1" != "-t" ]; do shift; done
+echo "manifest lines: $(awk 'END{print NR}' "$2")"
+echo 'CUDA out of memory'
+exit 3
+""")
     ketos.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
     done = subprocess.run([sys.executable, str(SCRIPT), "--data", str(data), "--out", str(out),
                            "--device", "cpu"], capture_output=True, text=True, env=env)
     assert done.returncode != 0
     assert "exited 3 on 1000 pages" in done.stderr and "CUDA out of memory" in done.stderr
-    assert "collection_page_" not in done.stderr
+    assert "collection_page_" not in done.stderr and "pages on the command line" not in done.stderr
+    assert "manifest lines: 1000" in done.stderr
     assert len(done.stderr) < 3000
