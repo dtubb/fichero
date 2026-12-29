@@ -222,6 +222,7 @@ struct MenuShortcutUniquenessTests {
         "App/Menus/FocusedCommands/SegmentMenuCommands.swift|a-command+shift",
         "App/Menus/ImagePreviewMenuCommands.swift|m-command+option",
         "App/Menus/FocusedCommands/SegmentMenuCommands.swift|w-command+shift",
+        "Views/Shell/PaneHead/PreviewMarkupToolsRow.swift|w-command+option",
         // Find in Page is ⌥⌘F with no ⌘F beside it (the pairing rule); the check below.
         "App/Menus/ViewMenuPaneSections.swift|f-command+option"
     ]
