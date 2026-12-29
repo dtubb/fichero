@@ -3,30 +3,31 @@ size baseline; it imports nothing from queue (the caller passes the lanes and th
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 
 HOURS: list = [(1, 5)]  # [loop].daily_hours: the daily builds' window (#8592), set by queue.apply_loop_cfg
 
 
-def daily_hours_of(v) -> tuple:
-    """`[loop].daily_hours` as (from, to): from 0-23, to 0-24, in local hours. A bad value is a ValueError, never a default."""
-    try:
-        a, b = (int(x) for x in v)
-    except (TypeError, ValueError):
-        raise ValueError(f"[loop].daily_hours is [from, to] in local hours, e.g. [1, 5]: got {v!r}") from None
+def daily_hours_of(v: object) -> tuple[int, int]:
+    """`[loop].daily_hours` as (from, to): two ints, from 0-23, to 0-24, in local hours. A bad value is a ValueError, never a default."""
+    if not (isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, int) and not isinstance(x, bool) for x in v)):
+        raise ValueError(f"[loop].daily_hours is [from, to] in local hours, e.g. [1, 5]: got {v!r}")
+    a, b = v
     if not (0 <= a <= 23 and 0 <= b <= 24):
         raise ValueError(f"[loop].daily_hours is [from, to] in local hours: from 0-23, to 0-24, got {v!r}")
     return a, b
 
 
+def in_hours(t: int, a: int, b: int) -> bool:
+    """Whether `t` (an hour, or minutes of the day) is in [a, b): a > b wraps midnight; a == b is all day."""
+    return True if a == b else a <= t < b if a < b else t >= a or t < b
+
+
 def in_daily_window(now: float, hours: tuple) -> bool:
-    """Whether the local hour of `now` is inside `hours` = (from, to): from is in, to is out; from > to wraps midnight; from == to is all day."""
-    a, b = hours
-    h = time.localtime(now).tm_hour
-    if a == b:
-        return True
-    return a <= h < b if a < b else h >= a or h < b
+    """Whether the local hour of `now` is inside `hours` = (from, to) (see in_hours)."""
+    return in_hours(time.localtime(now).tm_hour, *hours)
 
 
-def train_waiting(lanes: list, cannot_move) -> bool:
+def train_waiting(lanes: list, cannot_move: Callable[[dict, dict], str]) -> bool:
     """A step waits for a merge train: in the `train` state, no train carries it yet, and `cannot_move(lane, step)` is false (a paused lane's step is not waiting)."""
     return any(st["state"] == "train" and not st.get("train_id") and not cannot_move(x, st) for x in lanes for st in x["steps"])

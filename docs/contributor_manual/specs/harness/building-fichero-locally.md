@@ -2820,7 +2820,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_daily_red_reason.py` (every case) and
   `fichero-builder/tests/test_queue_verb.py::test_a_red_daily_build_alert_names_its_log_files_as_evidence`,
   `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_daily_builds_run_each_named_command_on_the_build_remote_with_its_own_derived_data_and_never_here`,
-  `fichero-builder/tests/test_queue_verb.py::test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert`.
+  `fichero-builder/tests/test_queue_verb.py::test_the_daily_builds_run_once_a_day_in_the_night_window_and_a_red_one_is_an_alert`,
+  `fichero-builder/tests/test_daily_night_window.py` (the clock and a waiting train through `daily_when_due`) and `fichero-builder/tests/test_daily_window.py` (`in_daily_window`, `daily_hours_of`, `train_waiting`).
   Built 2026-11-08 (manager: five tree-scanning guardrail tests sat red on integration for hours, `test_db_access_guardrail`
   among them, because a batch runs only the test files it changes): `[check.whole_tests]` may map a prefix to a LIST, and a
   `.py` entry runs engine-shaped beside the changed tests in the green run. Each of the 55 tests that scan the repo through

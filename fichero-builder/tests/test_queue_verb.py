@@ -674,7 +674,7 @@ def test_verify_all_waits_while_a_lane_is_busy_and_never_runs_for_an_unpushed_la
 
 
 
-def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert(state, monkeypatch):
+def test_the_daily_builds_run_once_a_day_in_the_night_window_and_a_red_one_is_an_alert(state, monkeypatch):
     """#6390 (owner 2026-11-07): the iOS app and the Swift test target, built once a day; no [check.daily_builds] = never.
     #8592 (ruled 2026-12-29): they start only inside [loop].daily_hours (default 01:00-05:00) and only when no train waits, so the
     clock is pinned to 02:00 local; every assert below is unchanged."""

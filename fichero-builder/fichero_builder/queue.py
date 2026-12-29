@@ -2951,14 +2951,14 @@ def daily_when_due(procs: Procs, chains: dict | None) -> None:
     """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
     on the build remote (`builder daily-builds`, only inside `[loop].daily_hours` and when no train waits, #8592): a `daily-builds` row, and an alert when one is red. It runs
     in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
-    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS) or not daily_window.in_daily_window(_now(), daily_window.HOURS[0]) or daily_window.train_waiting(load(), _cannot_move):  # #8592
+    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS) or not daily_window.in_daily_window(_now(), daily_window.HOURS[0]):  # #8592
         return
     marker = journal.STATE / DAILY
-    try:
+    with contextlib.suppress(OSError, ValueError):
         if time.time() - float(marker.read_text()) < DAILY_S:
             return
-    except (OSError, ValueError):
-        pass
+    if daily_window.train_waiting(load(), _cannot_move):  # #8592: last, it reads every lane
+        return
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(f"{time.time()}\n")
 

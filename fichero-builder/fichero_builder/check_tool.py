@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -850,7 +850,7 @@ def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
     h1, m1, h2, m2 = map(int, HOURS.fullmatch(span).groups())
     t = time.localtime(time.time() if now is None else now)
     a, b, cur = h1 * 60 + m1, h2 * 60 + m2, t.tm_hour * 60 + t.tm_min
-    return "" if ((a <= cur < b) if a < b else (cur >= a or cur < b)) else f"outside its hours {span}"
+    return "" if daily_window.in_hours(cur, a, b) else f"outside its hours {span}"
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
@@ -4142,7 +4142,7 @@ def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
     if cfg.night_hours and cfg.night_build_remotes:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
-        if (a <= h < b) if a < b else (h >= a or h < b):
+        if daily_window.in_hours(h, a, b):
             return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg))
     return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg))
 
