@@ -382,6 +382,10 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   rules: `local.safe.follow-before-refuse`). With no runner reachable the count is 0 and one alert says so; a floor is
   never applied to a fleet that is not there. Test: owed, in `fichero-builder/tests/test_route.py` (no reachable
   runner: 0 slots and one alert; three fit runners and `parallel = 2`: 2; a retired key loads with its row).
+  Built note (#8592 train-slot-reserved, 2026-12-29): `slots_min` still stands; this bullet's removal is not done, and its
+  tests above are still owed. The train reserve (a host over its load keeps one slot while a train waits) is not part of
+  this bullet; its tests are `fichero-builder/tests/test_route.py::test_a_host_over_its_load_keeps_one_train_slot_while_another_host_is_under`
+  and `::test_when_every_host_is_over_its_load_only_the_slots_min_floor_counts`.
 - `local.lean.swap-reads-pressure-only` [GAP] (#7762) — `budget.swap_tight` refuses a machine only when its memory
   pressure is warn or critical, or when no pressure reading exists and swap is over `SWAP_MB_MAX`; the growth rule and
   the hard bound go. Test: owed, in `fichero-builder/tests/test_budget.py` (19 GB of swap at normal pressure is not
