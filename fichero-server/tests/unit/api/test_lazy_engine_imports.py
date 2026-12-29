@@ -521,3 +521,17 @@ def test_format_modules_load_on_first_use_not_at_app_import() -> None:
     assert at_import == "fichero_server.formats.harness", at_import
     assert set(after_use.split(",")) >= {
         "alto", "hocr", "iiif-georef", "pagexml", "qgis-points", "tei", "yolo"}, after_use
+
+
+def test_the_import_route_does_not_pull_the_w3c_or_iiif_format_modules_at_app_import() -> None:
+    """#7225: `format_import` read a constant from `formats.w3c_annotation` at module top, which
+    put it and `formats.iiif_georef` on the start-up path. Both load when the route needs them."""
+    out = _run(
+        """
+        import sys
+        import fichero_server.api.main  # noqa: F401
+        print(",".join(m for m in ("fichero_server.formats.w3c_annotation", "fichero_server.formats.iiif_georef")
+                       if m in sys.modules) or "none")
+        """
+    )
+    assert out.strip() == "none", out
