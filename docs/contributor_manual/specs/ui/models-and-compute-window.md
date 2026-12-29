@@ -1052,7 +1052,7 @@ none of them. The project's side of the first line is `training-window.trained-m
 
 ### Stage 7 — One +, one search, the filters, Default Models as one table; measured figures and Compare (owner 2026-12-13)
 
-Engine first. The comparison itself is built by `source/readers.md` Stage 0; Step 7.4 opens it from this window.
+Engine first. The comparison itself is built by `source/read-any-hand.md` Stage 0; Step 7.4 opens it from this window.
 
 #### Step 7.1 — The finder takes the words typed and a scope, with no project open (#5611)
 - Behaviours: `models.search.engine-takes-words-and-scope`

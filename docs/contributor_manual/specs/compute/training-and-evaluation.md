@@ -279,7 +279,7 @@ they need a tokeniser per language, and the pages are in any language.
 **How a score is shown: one way, on every screen (#8124; DRAFT 2026-12-18, awaits the owner's approval).** The owner's
 finding, paraphrased: the scoring screens are hard to use. Scoring is comparing readers and models on a person's own
 pages and choosing one. The eight rules below are the ONE home of how a score looks. They hold wherever a score is
-drawn: the comparison's table and the compare views (`training.ab.*`, Stage 0 of `source/readers.md`), a step's row,
+drawn: the comparison's table and the compare views (`training.ab.*`, Stage 0 of `source/read-any-hand.md`), a step's row,
 its Teach tab and the Score column of the Recipes window (`ui/recipes-window.md`, section D), a model's row and card
 (`ui/models-and-compute-window.md`, section A6) and the Reader's Inspector. Those specs point here and restate none
 of it. The sentences are the engine's; a figure's words are made from the engine's numbers by one Swift type
@@ -423,8 +423,8 @@ The owner's finding, paraphrased: comparing readers on a person's own pages has 
 the app, and it matters more than any single reader. This section is the ONE home of the flow a person walks and of
 its acceptance test. The rules it rests on are the `training.ab.*` and `training.eval.*` lines of this file; the
 look of the Set Up stage page is `designer.compare.*` (`source/recipe-designer.md`); the kinds of reader that take
-part are `readers.kinds.*` (`source/readers.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
-section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/readers.md`, in tier 4 of
+part are `readers.kinds.*` (`source/read-any-hand.md`); the older `source.try.*` lines (`source/models-chains-and-projects.md`,
+section 8a) keep their ids and point here. The steps that build it are Stage 0 of `source/read-any-hand.md`, in tier 4 of
 the retired build order. The words Recipe, Step and Tool are `source/processing-model.md`'s: a comparison is of the
 candidates for one step's tool.
 
@@ -458,7 +458,7 @@ candidates for one step's tool.
 route chain passes its unit test (`fichero-server/tests/unit/recipes/test_compare_in_setup_works_5727.py`), with the
 reader faked and the job run by hand. What a person meets is this:
 
-| # | Where a person is stopped | Evidence | Fixed by (`source/readers.md`) |
+| # | Where a person is stopped | Evidence | Fixed by (`source/read-any-hand.md`) |
 |---|---|---|---|
 | 1 | "Compare" is two tools with two jobs, two kept records and two tables. Set Up's Compare on These Pages runs the stage's steps on copies of the sample pages (`try-a-stage`); the bake-off reads corrected lines (`evaluate-models`). The first hands over to the second only when no candidate is ticked. | `fichero-server/src/fichero_server/recipes/samples.py:345` | Step 0.1 |
 | 2 | The app always ticks a candidate before the button can be pressed, so from Set Up the bake-off is never the tool that runs. | `fichero/fichero/Models/SetupStageTryStore.swift:34-38`, `fichero/fichero/Views/Onboarding/Stages/SetupStagePage.swift:217` | Step 0.1, 0.4 |
@@ -469,7 +469,7 @@ reader faked and the job run by hand. What a person meets is this:
 | 7 | Nothing says who will take part or what it costs before the button. The engine works it out (`next_run`); the app never reads it. Compare Readers sends no body, so on a project that allows the cloud, paid readers start with no price shown and no yes asked (the stage Try asks; the bake-off does not). | `fichero-server/src/fichero_server/recipes/bakeoff.py:270-296`; `fichero/fichero/Models/BakeoffStore.swift:103-113`, `:142-149`; `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:269-305` | Step 0.2, 0.4 |
 | 8 | The person cannot choose the readers or the pages: `named` and `page_ids` exist on the route and are never sent. | `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:109-118`; `fichero/fichero/Models/BakeoffStore.swift:147-149` | Step 0.4 |
 | 9 | The result never names a winner. The engine's `winner`, `winner_granularity` and `recommendation` are in the answer; no view reads them (only `no_winner_why` is drawn). The person must work out the result from the order of the rows. | `fichero-server/src/fichero_server/recipes/bakeoff.py:633-641`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:96-106`, `:135-159` | Step 0.5 |
-| 10 | Readers the recipe can run cannot be compared: a reader Fichero trained, a TrOCR reader and a Kraken reader on the Hub belong to no family, and Tesseract, entered as the baseline for print, is always "the evaluation job cannot read with this kind of model yet". After a hand is taught, its new reader cannot be put beside the others. | `fichero-server/src/fichero_server/recipes/bakeoff.py:76-93`, `:103-107`, `:180-193` | `source/readers.md` Step 2.2 |
+| 10 | Readers the recipe can run cannot be compared: a reader Fichero trained, a TrOCR reader and a Kraken reader on the Hub belong to no family, and Tesseract, entered as the baseline for print, is always "the evaluation job cannot read with this kind of model yet". After a hand is taught, its new reader cannot be put beside the others. | `fichero-server/src/fichero_server/recipes/bakeoff.py:76-93`, `:103-107`, `:180-193` | `source/read-any-hand.md` Step 2.2 |
 | 11 | A recipe whose reading step reads the page (not the line) has no comparison: the bake-off knows two steps, and the app offers it only on those. | `fichero-server/src/fichero_server/recipes/bakeoff.py:50`, `:561`; `fichero/fichero/Models/BakeoffStore.swift:23-25`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:23-29` | Step 0.2 |
 | 12 | The stage Try's error figure is not the bake-off's: it scores the text of the whole page against only the lines a person corrected, so a page with ten corrected lines of forty reads as mostly wrong. | `fichero-server/src/fichero_server/recipes/samples.py:743-764`, against `fichero-server/src/fichero_server/training/evaluation.py:343-350` | Step 0.1 |
 | 13 | The three bake-off routes do their work on the engine's event loop: listing counts the truth twice, exporting every corrected page as PAGE XML each time, and the app asks on every showing of the step. On a project with many corrected pages the engine stops answering anything else while it counts; until Vision's start-up check has run, Apple Vision is listed as not available. | `fichero-server/src/fichero_server/api/routes/system/recipe_cloud_cap.py:311-329`, `:269-305`; `fichero-server/src/fichero_server/recipes/bakeoff.py:274`, `:335-346`; `fichero-server/src/fichero_server/training/evaluation.py:338`, `:161-175`; `fichero/fichero/Views/Onboarding/BakeoffSection.swift:60-62` | Step 0.2 |
@@ -529,7 +529,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 - `training.set.held-out-never-trained` — **[OK]** (#5398) a held-out page is never written to the set nor
   sent. Built: `fichero-server/src/fichero_server/training/kraken_set.py` (a start's empty-set check stops at the first teaching page, #8310; the held-out rule is unchanged); tested in
   `fichero-server/tests/unit/training/test_kraken_training_set.py`
-  (`test_held_out_pages_are_never_written`) and `fichero-server/tests/unit/training/test_evaluation_job.py`. The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
+  (`test_held_out_pages_are_never_written`) and `fichero-server/tests/unit/training/test_evaluation_job.py`. The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/read-any-hand.md`).
 - `training.set.flagged-left-out-with-why` — **[PARTIAL]** (#5446) the sheet lists flagged lines left out,
   by flag, with why; the engine counts them (`compute.tune.set-excludes-flagged-lines`); the sheet is not
   built.
@@ -684,7 +684,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   (re-read 2026-11-20: `diplomatic`, `layout-insensitive`, `lenient`, `accent-blind` and `catmus-as-written`, which
   folds u/v and i/j and decomposes diacritics, `fichero-server/src/fichero_server/workflows/transcription_accuracy.py`
   `POLICIES`); the long s is not folded by any, `expanded` (the project's abbreviation table) is not built, and no
-  table ships. Which policy RANKS is `readers.bakeoff.policy-follows-the-convention` (`source/readers.md`).
+  table ships. Which policy RANKS is `readers.bakeoff.policy-follows-the-convention` (`source/read-any-hand.md`).
 - `training.eval.wer-beside-cer` — **[PARTIAL]** (#5545) WER is reported beside CER under the same policy by
   the one word edit distance. Built (re-read 2026-11-20): the evaluation job counts a page's word errors
   (`fichero-server/src/fichero_server/training/evaluation.py` `word_errors`, `wer_over`) and the bake-off's row

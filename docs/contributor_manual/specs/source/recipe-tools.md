@@ -17,7 +17,7 @@
 > C and F); the designer's screens (`source/recipe-designer.md`); the fields of a tool's settings (`ui/workflow-node-config.md`);
 > the canvas a step's tools are wired on (`ui/workflows.md`); the Recipes window (`ui/recipes-window.md`); how a run
 > goes (`source/recipes-run.md`); the image tools one by one (`source/image-enhancement.md`); the readers
-> (`source/readers.md`); sources with a time line, where the audio and video tools get their source view
+> (`source/read-any-hand.md`); sources with a time line, where the audio and video tools get their source view
 > (`source/audio-and-video-sources.md`, queued); tools that come from an MCP server (`ui/integrations.md`, queued,
 > and `mcp.client.tools-reach-a-workflow`); the tiers themselves (`harness/release-channels-and-feature-tiers.md`).
 
