@@ -91,7 +91,11 @@ def _finished(client, job_id):
 
 
 def _start(client, **body):
-    r = client.post("/api/recipes/project/start", json=body or None)
+    """Each Start carries its own Idempotency-Key: a Start repeating the last one within 120 s is answered with
+    that run and queues nothing (#8505, `source.project.start-is-idempotent`), and these tests start again."""
+    import uuid
+
+    r = client.post("/api/recipes/project/start", json=body or None, headers={"Idempotency-Key": str(uuid.uuid4())})
     assert r.status_code == 200, r.text
     return r.json()
 

@@ -435,7 +435,7 @@ replaces the Kraken figure before #6212 is coded.
 - `recipes-run.memory.no-onnx-telemetry-thread` — **[OK]** a process that starts with the engine has no onnxruntime
   telemetry thread: `fichero_server/__init__.py` sets `ORT_DISABLE_TELEMETRY` before anything can import onnxruntime,
   because `disable_telemetry_events()` leaves the worker running. Test:
-  `fichero-server/tests/unit/core/test_onnx_telemetry_off.py`.
+  `fichero-server/tests/unit/core/test_onnx_telemetry_off.py`. **Built:** (#7197) the telemetry-thread count is a macOS-only check, skipped elsewhere with its reason.
 - `recipes-run.memory.out-of-memory-says-so` — **[OK]** a request DuckDB cannot fit in its share answers 503 with
   `Retry-After: 5` and a sentence, never a 500 and a stack trace; the log says it once per route. Test:
   `fichero-server/tests/unit/api/test_out_of_memory_answers_503.py`.

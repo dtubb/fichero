@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SRC = Path(__file__).parents[3] / "src"
 THREADS_ADDED = """
 {first}
@@ -26,6 +28,8 @@ def _threads_added(first: str, tmp_path: Path) -> int:
     return int(done.stdout.split()[-1])
 
 
+@pytest.mark.macos_only(reason="the telemetry worker is the macOS Network.framework thread; on Linux onnxruntime starts "
+                               "its own pool threads at import, so this count is not the telemetry thread (#7197)")
 def test_a_process_that_starts_with_the_engine_has_no_telemetry_thread(tmp_path):
     assert _threads_added("import fichero_server", tmp_path) == 0
 

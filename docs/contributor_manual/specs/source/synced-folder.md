@@ -260,7 +260,7 @@ so a second export updates it. Notes read back from Tinderbox come in as proposa
 
 Out
 - `source.sync.out-is-the-exporters` — **[OK]** (#9055) *Built 2026-10-04: each file is the exporter's own output, byte for byte (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* writing outputs as the work goes on is the
-  exporter's continuous export (→ #4640), fed by this model; no second export path exists.
+  exporter's continuous export (→ #4640), fed by this model; no second export path exists. **Built:** (#7197) the utility-QoS throttle test is macOS-only, skipped elsewhere with its reason.
 - `source.sync.one-mechanism-many-folders` — **[PARTIAL]** (#9055, #4640) *Built: several folders, each naming its formats, one mechanism; a folder of part of a project is not built (`fichero-server/tests/unit/jobs/test_synced_folder.py`).* a project or one of its
   folders can have several synced folders, each the destination of an export step naming its
   formats, all through the same mechanism.

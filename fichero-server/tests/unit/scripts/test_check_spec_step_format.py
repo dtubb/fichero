@@ -71,6 +71,15 @@ def test_an_old_step_of_a_changed_spec_is_not_failed_but_an_edited_one_is(tmp_pa
     assert len(_mod.problems(repo2, "origin/integration")) == 1  # edited: now it must carry the lines
 
 
+def test_no_base_and_no_specs_fails_never_a_clean_read_of_nothing(tmp_path):
+    """#4382: a guardrail whose input is missing must fail. An empty tree has no base ref and no spec: exit non-zero."""
+    import os
+
+    env = {k: v for k, v in os.environ.items() if k != "FICHERO_SPEC_BASE"}
+    done = subprocess.run([sys.executable, str(_SCRIPT), str(tmp_path)], capture_output=True, text=True, env=env)
+    assert done.returncode != 0, done.stdout
+
+
 def test_scaffolds_and_a_missing_base_are_handled(tmp_path):
     repo = _repo(tmp_path, {}, {"_TEMPLATE.md": OLD})
     assert _mod.problems(repo, "origin/integration") == []  # `_` files are scaffolds
