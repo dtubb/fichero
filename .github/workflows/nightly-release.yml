@@ -14,15 +14,17 @@ on:
         description: 'name of the check that must be green on the head (empty = none)'
         default: ''
 permissions:
-  contents: write
-  issues: write
-  checks: read
+  contents: read
 concurrency:
   group: nightly-release
   cancel-in-progress: false
 jobs:
   pick:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
+      issues: write
     outputs:
       sha: ${{ steps.p.outputs.sha }}
     steps:
@@ -39,7 +41,7 @@ jobs:
           commits=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=integration&per_page=20" --jq '[.[].sha]')
           out='[]'
           for s in $(echo "$commits" | jq -r '.[]'); do
-            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$s/check-runs?per_page=100" --jq '[.check_runs | sort_by(.started_at)[] | {key: .name, value: (.conclusion // "pending")}] | from_entries')
+            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$s/check-runs?check_name=train-gate&filter=latest" --jq '[.check_runs[] | {key: .name, value: (.conclusion // "pending")}] | from_entries')
             out=$(jq -c --arg s "$s" --argjson c "$checks" '. + [{sha: $s, checks: $c}]' <<<"$out")
           done
           tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""')  # an error here fails the job; no release at all is ""
@@ -52,6 +54,8 @@ jobs:
           if [ -n "$skip" ] && [ "$DRY" != 'true' ]; then gh issue comment 9179 --body "Nightly release skipped: $skip"; fi
   release:
     needs: pick
+    permissions:
+      contents: write
     if: needs.pick.outputs.sha != '' && inputs.dry_run != 'true'
     runs-on: xcode-27
     timeout-minutes: 180
