@@ -97,7 +97,7 @@ def test_a_manager_check_issue_is_held_and_needs_your_test_is_retired():
 
 def test_a_builder_only_issue_closes_with_its_shas_and_one_with_an_unchecked_box_gets_a_whats_left_comment():
     """#9180: builder-only diffs are not visible work; an unchecked body item is one comment, not a close."""
-    assert closure.builder_only(["fichero-builder/x.py", "scripts/a.py", "harness.toml", "docs/contributor_manual/s.md"])
+    assert closure.builder_only(["fichero-builder/x.py", "scripts/a.py", "harness.toml", "docs/contributor_manual/specs/harness/s.md"]) and not closure.builder_only(["fichero-builder/x.py", "docs/contributor_manual/specs/app/s.md"])
     assert not closure.builder_only(["fichero-builder/x.py", "fichero/App.swift"]) and not closure.builder_only([])
     kw = dict(labels=[], sha="0123456789abc", visible=True)
     assert closure.decide(**kw, builder=True).action == "close" and "012345678" in closure.decide(**kw, builder=True).comment

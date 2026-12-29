@@ -14,7 +14,7 @@ HOLD_LABELS = (MANAGER_CHECK, OWNER_TEST, OLD_LABEL)  # the labels readers hold 
 DONE_TAGS = ("[OK]", "[BUILT]")
 
 
-BUILDER_PATHS = ("fichero-builder/", "scripts/", "harness.toml", "docs/contributor_manual/")  # #9180: what a builder-only issue may touch
+BUILDER_PATHS = ("fichero-builder/", "scripts/", "harness.toml", "docs/contributor_manual/specs/harness/")  # #9180: what a builder-only issue may touch
 
 
 def builder_only(files) -> bool:

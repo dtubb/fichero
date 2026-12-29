@@ -435,6 +435,18 @@ def visible_issues(gh: str, numbers, files: list[str]) -> set[int]:
     return out
 
 
+def _earlier_files(root, said: str) -> list[str]:
+    """The files of the commits earlier landing comments on an issue name by short sha (a sha git does not know is skipped); [] when none.
+    An issue with no earlier landing gives []."""
+    from fichero_builder import release_issues
+    out: list[str] = []
+    for sha in sorted(set(re.findall(r"\b[0-9a-f]{7}\b", said))):
+        r = _git(root or release_issues.ROOT, "show", "--name-only", "--format=", sha)
+        if r.returncode == 0:
+            out += r.stdout.split()
+    return out
+
+
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "",
                   root=None) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
@@ -465,6 +477,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         _gh(gh, "issue", "edit", str(n), "--add-label", name)
     flipped = {b for c in cited for b in BEHAVIOUR_ID.findall(c["commit"].get("message", ""))}
     own = closure.owning(root, flipped)
+    from fichero_builder import release_issues
+    sees = release_issues.visible_numbers(root)
     for n, cs in by_issue.items():
         try:
             said = _gh(gh, "issue", "view", str(n), "--json", "comments", "--jq", ".comments[].body")
@@ -479,7 +493,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         kinds = {c["kind"] for c in cs}
         body = f"{note}: " + "; ".join(_what(c["commit"]) for c in cs)
         have = _gh(gh, "issue", "view", str(n), "--json", "labels", "--jq", ".labels[].name").split()
-        builder = closure.builder_only(f for c in cs for f in c["commit"].get("files", []))  # #9180
+        builder = (closure.builder_only(f for c in cs for f in c["commit"].get("files", [])) and "from-user" not in have and n not in sees
+                   and (not (before := _earlier_files(root, said)) or closure.builder_only(before)))  # #9180: never over visible work, nor over earlier parts that touched the app
         unchecked = closure.unchecked_items(_gh(gh, "issue", "view", str(n), "--json", "body", "--jq", ".body")) if builder and n in closes else 0
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
                            builder=builder, unchecked=unchecked,
