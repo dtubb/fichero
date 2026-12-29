@@ -72,6 +72,7 @@ def test_a_chain_held_by_a_file_clash_with_a_slot_free_holds_no_other_chain(st, 
     from fichero_builder import __main__ as cli
     from fichero_builder import work
     queue.add("ext", "/w/ext", "1.1", str(st / "b1"), [7], kind="external")
+    monkeypatch.setattr(cli, "_done_swift_gate", lambda root, sha, repo: None)  # no repo at /w/ext: the done's Swift gate (#8956) is not what this test checks
     assert cli.main(["done", "ext", "a" * 40, "--state", str(journal.STATE)]) == 0
     fake = Fake()
     fake.procs.chain = lambda lane_, step, stage: {"ok": True, "head": step["head"], "why": "", "findings": ""}
