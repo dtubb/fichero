@@ -12,7 +12,7 @@ pick_mod = importlib.util.module_from_spec(_spec)
 sys.modules["nightly_release_pick"] = pick_mod
 _spec.loader.exec_module(pick_mod)
 
-G = {"Guards": "success", "Swift (tests)": "success"}
+G = {"train-gate": "success"}
 
 
 def c(sha, **over):
@@ -20,18 +20,18 @@ def c(sha, **over):
 
 
 def test_the_newest_green_head_is_picked():
-    r = pick_mod.pick([c("c3", **{"Swift (tests)": "failure"}), c("c2"), c("c1")], last_released="c1")
+    r = pick_mod.pick([c("c3", **{"train-gate": "failure"}), c("c2"), c("c1")], last_released="c1")
     assert r == {"sha": "c2", "skip": ""}
 
 
 def test_no_new_green_head_skips_and_says_why():
-    r = pick_mod.pick([c("c3", Guards="failure"), c("c2")], last_released="c2")
+    r = pick_mod.pick([c("c3", **{"train-gate": "failure"}), c("c2")], last_released="c2")
     assert r["sha"] == "" and "no new green head" in r["skip"] and "c2" in r["skip"]
 
 
 def test_no_green_head_at_all_names_the_red_checks():
-    r = pick_mod.pick([c("c2", Guards="failure"), c("c1", **{"Swift (tests)": "cancelled"})], last_released="")
-    assert r["sha"] == "" and "no green head" in r["skip"] and "Guards" in r["skip"]
+    r = pick_mod.pick([c("c2", **{"train-gate": "failure"}), c("c1", **{"train-gate": "cancelled"})], last_released="")
+    assert r["sha"] == "" and "no green head" in r["skip"] and "train-gate" in r["skip"]
 
 
 def test_a_red_release_check_on_the_picked_head_skips():
@@ -52,8 +52,19 @@ def test_the_workflow_is_dispatch_only_a_dry_run_by_default_and_never_latest_or_
     assert "--public" not in re.sub(r"#.*", "", wf) and "make_latest" not in wf
 
 
-def test_the_required_names_are_the_job_names_of_the_workflows_that_make_them():
+def test_the_required_check_is_the_one_job_that_lands_on_a_train_candidate():
     wf = ROOT / ".github/workflows"
-    assert "name: Guards" in (wf / "guards.yml").read_text()
-    assert "name: Swift (${{ inputs.mode || 'tests' }})" in (wf / "swift.yml").read_text()
-    assert pick_mod.REQUIRED == ("Guards", "Swift (tests)")
+    t = (wf / "tests.yml").read_text()
+    assert "branches: ['lane-*', 'train/**']" in t and "train-gate:\n    name: train-gate" in t
+    assert pick_mod.REQUIRED == ("train-gate",)
+    # guards.yml and swift.yml are dispatch-run: their check-runs do not sit on integration commits, so they must not be required
+    assert "Guards" not in pick_mod.REQUIRED and "Swift (tests)" not in pick_mod.REQUIRED
+
+
+def test_a_head_with_only_dispatched_checks_is_not_picked():
+    # the shape of an integration commit that carries Guards/Swift from a dispatch but no train-gate
+    assert pick_mod.pick([{"sha": "c1", "checks": {"Guards": "success", "Swift (tests)": "success"}}], last_released="")["sha"] == ""
+
+
+def test_the_workflow_skips_drafts_when_it_reads_the_last_release():
+    assert "gh release list --exclude-drafts" in (ROOT / ".github/workflows/nightly-release.yml").read_text()

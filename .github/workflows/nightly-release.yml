@@ -44,7 +44,7 @@ jobs:
             checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$s/check-runs?check_name=train-gate&filter=latest" --jq '[.check_runs[] | {key: .name, value: (.conclusion // "pending")}] | from_entries')
             out=$(jq -c --arg s "$s" --argjson c "$checks" '. + [{sha: $s, checks: $c}]' <<<"$out")
           done
-          tag=$(gh release list --limit 1 --json tagName --jq '.[0].tagName // ""')  # an error here fails the job; no release at all is ""
+          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')  # an error here fails the job; no release at all is ""
           last=""
           if [ -n "$tag" ]; then git fetch --quiet --depth=1 origin "refs/tags/$tag:refs/tags/$tag"; last=$(git rev-parse "refs/tags/$tag^{commit}"); fi
           res=$(jq -nc --argjson c "$out" --arg l "$last" --arg r "$RC" '{commits: $c, last_released: $l, release_check: $r}' | python3 scripts/nightly_release_pick.py)

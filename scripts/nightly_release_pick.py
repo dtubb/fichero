@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import sys
 
-REQUIRED = ("Guards", "Swift (tests)")  # the check-run names of guards.yml and swift.yml, which GitHub names after the job's `name:`
+REQUIRED = ("train-gate",)  # tests.yml's one job that needs every tier; it runs on the train/** push whose candidate sha integration takes (guards.yml and swift.yml run on dispatch or on some pushes only, so their check-runs are not on integration commits)
 
 
 def pick(commits: list[dict], last_released: str = "", release_check: str = "") -> dict:
