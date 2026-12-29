@@ -752,4 +752,74 @@ final class SegmentStoreTests: XCTestCase {
 
         XCTAssertEqual(documentListings(), 1)
     }
+
+    // MARK: - the page's boxes survive a failed reload (source.app.overlays-keep-on-failed-reload, #8463)
+
+    private func onePass(_ passId: String, ids: [String]) -> Data {
+        Self.listResponseJSON(
+            documentId: "doc-1", passes: [Self.passJSON(id: passId, documentId: "doc-1")],
+            segments: ids.enumerated().map {
+                Self.segmentJSON(id: $0.element, documentId: "doc-1", passId: passId, boxIndex: $0.offset, text: "t")
+            })
+    }
+
+    private func shownAfterReload(
+        _ store: SegmentStore, kept: SegmentDisplay.Selected?, answering stub: Stub
+    ) async -> SegmentDisplay.Reloaded {
+        MockTransportURLProtocol.reset([stub])
+        await store.load(documentId: "doc-1", force: true)
+        return SegmentDisplay.afterReload(
+            kept: kept, loadFailed: store.loadError(documentId: "doc-1") != nil,
+            loaded: SegmentDisplay.selected(for: "doc-1", store: store))
+    }
+
+    private func okStub(_ body: Data) -> Stub {
+        Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: body)
+    }
+
+    func testAReloadThatFailsKeepsTheDrawnBoxesAndSaysTheyMayBeStale() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([okStub(onePass("pass-1", ids: ["a", "b"]))])
+        await store.load(documentId: "doc-1")
+        let drawn = try XCTUnwrap(SegmentDisplay.selected(for: "doc-1", store: store))
+
+        let after = await shownAfterReload(store, kept: drawn, answering: Self.stubFailure(documentId: "doc-1", status: 404))
+
+        XCTAssertEqual(after.shown?.passId, "pass-1")
+        XCTAssertEqual(after.shown?.geometry.boxes.count, 2)
+        XCTAssertTrue(after.stale)
+    }
+
+    func testALaterSuccessfulReloadReplacesTheBoxesAndClearsTheStaleFlag() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([okStub(onePass("pass-1", ids: ["a", "b"]))])
+        await store.load(documentId: "doc-1")
+        let drawn = try XCTUnwrap(SegmentDisplay.selected(for: "doc-1", store: store))
+        let failed = await shownAfterReload(store, kept: drawn, answering: Self.stubFailure(documentId: "doc-1", status: 409))
+
+        let after = await shownAfterReload(store, kept: failed.shown, answering: okStub(onePass("pass-1", ids: ["a", "b", "c"])))
+
+        XCTAssertEqual(after.shown?.geometry.boxes.count, 3)
+        XCTAssertFalse(after.stale)
+    }
+
+    func testAReloadNamingAnotherPassReplacesTheBoxesOnlyOnSuccess() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([okStub(onePass("pass-1", ids: ["a", "b"]))])
+        await store.load(documentId: "doc-1")
+        let drawn = try XCTUnwrap(SegmentDisplay.selected(for: "doc-1", store: store))
+
+        let failed = await shownAfterReload(store, kept: drawn, answering: Self.stubFailure(documentId: "doc-1", status: 500))
+        XCTAssertEqual(failed.shown?.passId, "pass-1", "a failed read of the new pass keeps the old one")
+
+        let replaced = await shownAfterReload(store, kept: failed.shown, answering: okStub(onePass("pass-2", ids: ["x"])))
+        XCTAssertEqual(replaced.shown?.passId, "pass-2")
+        XCTAssertFalse(replaced.stale)
+    }
+
+    func testAFailedReloadWithNothingDrawnShowsNothingAndIsNotStale() {
+        let after = SegmentDisplay.afterReload(kept: nil, loadFailed: true, loaded: nil)
+        XCTAssertNil(after.shown)
+        XCTAssertFalse(after.stale)
+    }
 }
