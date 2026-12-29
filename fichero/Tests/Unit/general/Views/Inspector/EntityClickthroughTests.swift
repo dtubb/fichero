@@ -354,23 +354,29 @@ struct EntityClickthroughTests {
     /// so it can't be dropped from the re-injected list again.
     @Test("the inspector content re-injects the request buses, or clickthrough no-ops")
     func inspectorBoundaryReinjectsTheRequestBuses() throws {
+        // #8515: the `.inspector` content moved from ContentView+RootLayout into ContentViewColumnInspector, which the
+        // root mounts; the buses are read off its `host`, the ContentView.
         let root = try AppSource.code(
             "Views/Shell/ContentView/Layout/ContentView+RootLayout.swift"
+        )
+        #expect(root.contains("ContentViewColumnInspector(host: self)"))
+        let column = try AppSource.code(
+            "Views/Shell/ContentView/Layout/Compact/ContentViewColumnInspector.swift"
         )
         // Scope to the inspector-content injection chain: everything the
         // `if let library` branch stacks onto `inspectorContainerView`, up to
         // the `} else {` placeholder branch. The detail-side injection lives
         // far below in `requestBusesAndAppleScript`, past this window.
         let afterServices = try #require(
-            root.components(separatedBy: ".libraryServiceEnvironment(library)").dropFirst().first
+            column.components(separatedBy: ".libraryServiceEnvironment(library)").dropFirst().first
         )
         let injectionBlock = try #require(
             afterServices.components(separatedBy: "} else {").first
         )
         // Both buses the inspector's openEntity/openClaim post to must cross
         // the boundary — a subset is the exact bug the services above document.
-        #expect(injectionBlock.contains(".environment(entitySearchState)"))
-        #expect(injectionBlock.contains(".environment(claimSourceNavigationState)"))
+        #expect(injectionBlock.contains(".environment(host.entitySearchState)"))
+        #expect(injectionBlock.contains(".environment(host.claimSourceNavigationState)"))
     }
 
     // MARK: - #4833: the biography's own per-sentence edit affordance
