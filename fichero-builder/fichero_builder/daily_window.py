@@ -3,8 +3,8 @@ size baseline; it imports nothing from queue (the caller passes the lanes and th
 from __future__ import annotations
 
 import time
-from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 from fichero_builder import journal
 
@@ -56,18 +56,28 @@ def train_waiting(lanes: list, cannot_move: Callable[[dict, dict], str], marker:
 DAILY_JOBS = 4  # #8592 daily-yields-capped: the daily builds' xcodebuild -jobs ceiling (every core of a runner is a train's too)
 
 
-def capped(argv) -> tuple:
-    """A daily build's command (#8592): `-jobs` at most DAILY_JOBS, under `taskpolicy -b` (background priority: a train's build keeps the cores)."""
+def capped(argv) -> list:
+    """A daily build's command (#8592): `-jobs` at most DAILY_JOBS (a count that is not a number becomes DAILY_JOBS)."""
     out = list(argv)
     if "-jobs" in out[:-1]:
-        i = out.index("-jobs")
-        out[i + 1] = str(min(int(out[i + 1]), DAILY_JOBS))
-    return ("taskpolicy", "-b", *out)
+        i = out.index("-jobs") + 1
+        out[i] = str(DAILY_JOBS) if not out[i].isdigit() or int(out[i]) > DAILY_JOBS else out[i]
+    return out
+
+
+def is_daily(name: str, cfg) -> bool:
+    return name in cfg.daily_builds or name == "ios"
 
 
 def for_name(name: str, cfg, argv: list) -> list:
-    """The command `_remote_build` runs for `name`: a daily build's (a name of `cfg.daily_builds`, or `ios`) is capped (#8592); the others are not."""
-    return list(capped(argv)) if name in cfg.daily_builds or name == "ios" else argv
+    """The command `_remote_build` starts from for `name`: a daily build's has its `-jobs` capped (#8592); the others are not."""
+    return capped(argv) if is_daily(name, cfg) else argv
+
+
+def under_policy(name: str, cfg, argv: list) -> list:
+    """The final command: a daily build runs under `taskpolicy -b` (background priority: a train's build keeps the cores). Added last, so the
+    code that looks for the build tool as the first word (derived data, result bundle) has already run."""
+    return ["taskpolicy", "-b", *argv] if is_daily(name, cfg) else argv
 
 
 def host_row(rows: dict, host: str) -> dict | None:

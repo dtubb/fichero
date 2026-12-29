@@ -2407,7 +2407,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}"
+    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(daily_window.under_policy(name, cfg, b))}"  # #8592: taskpolicy goes last
     if (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")) and host in STALE_TEST_HOSTS:
         STALE_TEST_HOSTS.discard(host)
         script = f"{REAP_TEST_HOST}; {script}"  # #8028: runs under the locks below, so no other gate dir's live test host is there

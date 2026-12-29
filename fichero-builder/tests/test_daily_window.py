@@ -82,9 +82,13 @@ def test_the_other_daily_jobs_leave_a_pending_retry_alone(tmp_path, monkeypatch)
 
 def test_a_daily_build_runs_at_four_jobs_under_background_policy():
     """#8592 daily-yields-capped: the daily builds take at most 4 cores, at background priority, so a train's build keeps the cores."""
-    assert daily_window.capped(["xcodebuild", "-scheme", "x", "-jobs", "10", "build"]) == ("taskpolicy", "-b", "xcodebuild", "-scheme", "x", "-jobs", "4", "build")
-    assert daily_window.capped(["xcodebuild", "-jobs", "2", "build"])[-3:] == ("-jobs", "2", "build"), "a build already under the cap keeps its count"
-    assert daily_window.capped(["xcodebuild", "build"]) == ("taskpolicy", "-b", "xcodebuild", "build"), "no -jobs flag: only the priority is added"
+    assert daily_window.capped(["xcodebuild", "-scheme", "x", "-jobs", "10", "build"]) == ["xcodebuild", "-scheme", "x", "-jobs", "4", "build"]
+    assert daily_window.capped(["xcodebuild", "-jobs", "2", "build"])[-3:] == ["-jobs", "2", "build"], "a build already under the cap keeps its count"
+    assert daily_window.capped(["xcodebuild", "-jobs", "max", "build"])[-3:] == ["-jobs", "4", "build"], "a count that is no number is capped, never an error"
+    assert daily_window.capped(["xcodebuild", "build"]) == ["xcodebuild", "build"], "no -jobs flag: unchanged"
+    cfg = type("C", (), {"daily_builds": {"tests": ()}})()
+    assert daily_window.under_policy("tests", cfg, ["xcodebuild", "build"]) == ["taskpolicy", "-b", "xcodebuild", "build"]
+    assert daily_window.under_policy("build", cfg, ["xcodebuild", "build"]) == ["xcodebuild", "build"], "a lane's build is not a daily build"
 
 
 def test_a_daily_build_yields_to_a_waiting_train_or_an_over_loaded_host():
