@@ -141,18 +141,23 @@ class GhClient:
         r = self._graphql(build_mutation(project_id, ops))
         body = r.body or {}
         failed = {}
+        errors = []  # errors with no mNN alias path (e.g. ['mutation']): reported by the caller, never fatal
         for e in body.get("errors") or []:
             path = e.get("path") or []
-            if path and str(path[0]).startswith("m"):
+            if path and re.fullmatch(r"m\d+", str(path[0])):
                 failed[int(path[0][1:])] = e.get("message", "")
             elif not body.get("data"):
                 raise RuntimeError(e.get("message", "graphql error"))
+            else:
+                errors.append(e.get("message", "graphql error"))
         data = body.get("data") or {}
         ids = {}
         for i, op in enumerate(ops):
             x = data.get(f"m{i}") or {}
             ids[i] = (x.get("item") or x.get("projectV2Item") or {}).get("id")
         r.body = {"item_ids": ids, "failed": failed}
+        if errors:
+            r.body["errors"] = errors
         return r
 
 
@@ -538,6 +543,8 @@ def _run(client, repo, owner, number, cache, lanes, dry_run, full, budget, now, 
             return res
 
         def added(chunk, body):
+            for msg in body.get("errors", []):
+                out(f"project-sync: GraphQL error: {msg}")
             for k, op in enumerate(chunk):
                 if k in body["failed"] or not body["item_ids"].get(k):
                     out(f"project-sync: could not add #{op.key}: {body['failed'].get(k, '')}")
@@ -554,6 +561,8 @@ def _run(client, repo, owner, number, cache, lanes, dry_run, full, budget, now, 
                 sets += field_ops(n, it["item_id"], w, it["vals"], proj["fields"])
 
         def wrote(chunk, body):
+            for msg in body.get("errors", []):
+                out(f"project-sync: GraphQL error: {msg}")
             for k, op in enumerate(chunk):
                 if k in body["failed"]:
                     out(f"project-sync: #{op.key} {op.field} not written: {body['failed'][k]}")
