@@ -41,7 +41,7 @@ def test_an_issue_covered_by_an_existing_behaviour_is_cited_on_its_tag_line(tmp_
 
 
 def test_a_done_row_awaiting_the_owners_test_is_labelled_only_through_the_closure_decision(tmp_path, monkeypatch):
-    """#8414: the needs-your-test label goes on through closure.decide: complete visible work gets it with no comment and no
+    """#8414: the manager-check label goes on through closure.decide: complete visible work gets it with no comment and no
     close; an unfinished owning bullet keeps it open with nothing written."""
     import subprocess
     calls = []
