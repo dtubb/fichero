@@ -455,7 +455,7 @@ def _earlier_files(root, said: str) -> list[str]:
 
 
 def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set[int] | None = None, visible: set[int] = frozenset(), train: str = "",
-                  root=None, personal: set[int] = frozenset()) -> list[str]:
+                  root=None, personal: set[int] = frozenset(), open_after: set[int] | None = None) -> list[str]:
     """One comment per cited issue per landing (sha, what landed, its tests; every citing commit in it): `Fixes`/`Closes`
     close or label as below, `Part of` comments (or closes, when it is in `closes`), `Already built`
     comments the proving test and labels the issue manager-check. A commit whose short sha an earlier comment on the issue already
@@ -465,7 +465,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
     (the commits, the evidence, the train) only when every spec bullet under `root` naming it as primary is [OK]/[BUILT] (a
     `Behaviour:` trailer of this landing counts as [OK]), else one comment says what remains; one in `visible` gets manager-check
     when complete and no comment. #9180: an issue not in `personal` (a `from-user` label or a "What the person sees" owner, from
-    `visible_issues`) whose landed commits, and those earlier landing comments name, touch only builder paths is not visible work: it closes. `closes` None: every `Fixes`/`Closes` issue."""
+    `visible_issues`) whose landed commits, and those earlier landing comments name, touch only builder paths is not visible work: it closes. `closes` None: every `Fixes`/`Closes` issue.
+    #8751: `open_after`, when given, collects every issue in `closes` that this call did not close (held, labelled, or only commented on)."""
     done = []
     note = f"landed on {branch} at {sha[:7]}" + (f" (train {train})" if train else "")
     if closes is None:
@@ -505,6 +506,8 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
                            builder=builder, unchecked=unchecked,
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
+        if open_after is not None and (d.action != "close" and n in closes):
+            open_after.add(n)
         if d.action == "hold":
             done.append(f"#{n} held: " + (f"{next(lab for lab in closure.HOLD_LABELS if lab in have)} closes only with the owner's tick" if set(closure.HOLD_LABELS) & set(have) else "the person sees it, or what remains is already commented"))
         elif d.action == "close":
@@ -763,9 +766,10 @@ def main(a) -> int:
         owed += [e for e in behaviour_issues(a.root, commits) if e["number"] not in {c["number"] for c in cited}]  # #8622
         closes |= {e["number"] for e in owed if e["kind"] == "behaviour"}
         personal: set[int] = set()
+        fate["open_after"] = open_after = set()
         fate.update(view=view, closes=closes, visible=visible_issues(a.gh, sorted(closes), [f for c in commits for f in c["files"]], personal))
         cited.extend(owed)
-        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root, personal)) or "no issue cited"
+        return "; ".join(update_issues(a.gh, cited, branch, sha, closes, fate["visible"], getattr(a, "train", "") or "", a.root, personal, open_after)) or "no issue cited"
 
     def specs():
         # manager 2026-11-04: never a write into the loop's root (twice its tree was left dirty with [OK] flips origin had not taken,
@@ -799,10 +803,10 @@ def main(a) -> int:
     journal.append("activity", kind="land", key=f"land {sha[:9]}", state="end", ok=True)
     closing = fate.get("closes") if "closes" in fate else {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
     owed = {c["number"] for c in cited if c["kind"] != "already built"}
-    left_open = sorted({c["number"] for c in cited} - closing)  # a row, not a close: nothing is silently left (owner ruling)
+    left_open = sorted({c["number"] for c in cited} - (closing - fate.get("open_after", set())))  # a row, not a close: nothing is silently left (owner ruling)
     # #8090: an owed issue still open with no later step queued for it is a row and an alert, never silent
     view = fate.get("view")
-    stuck = sorted(owed - closing - (view[1] if view else set())) if not (view and view[2]) else []
+    stuck = sorted(owed - (closing - fate.get("open_after", set())) - (view[1] if view else set())) if not (view and view[2]) else []
     if stuck and not a.no_issues:
         why = "owed issues left open by the landing, with no later step queued for them: " + ", ".join(f"#{n}" for n in stuck)
         journal.append("left-open", sha=sha, issues=stuck, detail=why)
