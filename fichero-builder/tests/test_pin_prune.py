@@ -103,3 +103,22 @@ def test_names_in_old_state_files_and_worker_settings_hold_nothing_but_a_running
     os.utime(journal.STATE / "run-train-1.json", (old, old))
     monkeypatch.setattr(queue, "load", lambda: [{"id": "q", "cursor": 0, "steps": [{"state": "queued", "pinned": str(pins / names[2])}, {"pinned": str(pins / names[3])}]}])
     assert pin_prune.referenced(ps="") == {names[1], names[2]}
+
+
+def test_a_pin_a_live_writer_session_runs_from_survives_a_rotation_even_when_its_cursor_is_past_the_steps(world, monkeypatch):
+    """#8591 (12-24): a rotation deleted a pinned folder while writer sessions still had hooks in it; every Bash call was refused."""
+    repo, pins, names, root = world
+    oldest, *_ = names
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "live", "session_pin": str(pins / oldest), "cursor": 1, "steps": [{"state": "sent"}]}])
+    gone, _b = pin_prune.prune(str(repo), pins, pin_prune.referenced(ps=""), newest=1)
+    assert oldest not in gone and (pins / oldest).is_dir(), "a registered session still alive on the pin keeps its folder"
+    assert f"pinned-{oldest[7:]}" in g(repo, "branch", "--list", "pinned-*")
+
+
+def test_a_pin_no_live_writer_session_runs_from_is_removed_by_a_rotation(world, monkeypatch):
+    """#8591: a folder with no session on it is still removed by the rotation."""
+    repo, pins, names, root = world
+    oldest, *_ = names
+    monkeypatch.setattr(queue, "load", lambda: [{"id": "done", "session_pin": str(pins / oldest), "cursor": 1, "steps": [{"state": "landed"}]}])
+    gone, _b = pin_prune.prune(str(repo), pins, pin_prune.referenced(ps=""), newest=1)
+    assert oldest in gone and not (pins / oldest).exists()
