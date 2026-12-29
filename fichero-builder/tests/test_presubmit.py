@@ -35,6 +35,7 @@ def lane(tmp_path, monkeypatch):
 
 
 def test_a_red_presubmit_refuses_the_done_and_a_green_one_lets_it_through(lane, capsys):
+    _git(lane, "update-ref", "refs/remotes/origin/integration", "HEAD")  # the base `builder done`'s Swift gate diffs against (ac016f7072, 0e339a5d04)
     (lane / "RED").write_text("x")
     _git(lane, "add", "."), _git(lane, "commit", "-qm", "red")
     assert cli.main(["done", "ext", _git(lane, "rev-parse", "HEAD"), "--state", str(journal.STATE)]) == 1
