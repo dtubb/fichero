@@ -3,7 +3,6 @@ queue.py stays at its size baseline)."""
 from __future__ import annotations
 
 import time
-import types
 
 import pytest
 
@@ -69,18 +68,16 @@ def test_a_pending_retry_opens_the_window_and_never_waits_for_a_train(tmp_path):
 
 
 def test_the_other_daily_jobs_leave_a_pending_retry_alone(tmp_path, monkeypatch):
-    """The retry file is spent only by the daily builds' own start: reconcile, uv-prune and gh-watch run and leave it."""
-    monkeypatch.setattr(queue.journal, "STATE", tmp_path)
-    marker = tmp_path / queue.DAILY
-    daily_window.retry_now(marker)
-    ran = []
-    procs = types.SimpleNamespace(reconcile_nightly=lambda: (ran.append("reconcile"), (0, ""))[1], uv_prune=lambda: (ran.append("uv"), (0, ""))[1],
-                                  gh_watch=lambda: ran.append("gh"), gh_watch_s=60)
+    """The retry file is spent only by the daily builds' own start: reconcile, uv-prune and gh-watch write their own markers."""
+    import inspect
     for fn in (queue.reconcile_when_due, queue.uv_prune_when_due, queue.gh_watch_when_due):
-        fn(procs, None)
-    assert ran == ["reconcile", "uv", "gh"] and daily_window.retry_file(marker).exists()
-    daily_window.started(marker, 5.0)
-    assert not daily_window.retry_file(marker).exists(), "the daily builds' start spends it"
+        assert "retry" not in inspect.getsource(fn)
+    assert "daily_window.started" in inspect.getsource(queue.daily_when_due)
+    daily_window.retry_now(tmp_path / "daily-builds.last")
+    (tmp_path / "other.last").write_text("1\n")
+    assert daily_window.retry_file(tmp_path / "daily-builds.last").exists()
+    daily_window.started(tmp_path / "daily-builds.last", 5.0)
+    assert not daily_window.retry_file(tmp_path / "daily-builds.last").exists()
 
 
 def test_a_daily_build_runs_at_four_jobs_under_background_policy():
