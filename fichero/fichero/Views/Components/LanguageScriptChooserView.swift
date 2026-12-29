@@ -13,7 +13,7 @@ struct LanguageScriptChooserView: View {
     @State private var matches: [CodeChoice] = []
     @State private var refusal: String?
 
-    private var title: String { scripts ? "Writing system" : "Language" }
+    private var title: LocalizedStringKey { scripts ? "Writing system" : "Language" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -48,7 +48,7 @@ struct LanguageScriptChooserView: View {
         do {
             return try await (scripts ? search.scripts(needle) : search.languages(needle))
         } catch {
-            if !error.isCancellationError { refusal = "Could not search: \(error.localizedDescription)" }
+            if !error.isCancellationError { refusal = String(localized: "Could not search: \(error.localizedDescription)", comment: "Language chooser: the search failed; the argument is the error text") }
             return []
         }
     }
@@ -62,7 +62,9 @@ struct LanguageScriptChooserView: View {
             let found = await found(word)
             let exact = found.first { $0.name.lowercased() == lowered || $0.code.lowercased() == lowered }
             guard let choice = exact ?? found.first else {
-                refusal = "Fichero doesn't know a \(scripts ? "script" : "language") called “\(word)”."
+                refusal = scripts
+                    ? String(localized: "Fichero doesn't know a script called “\(word)”.", comment: "Language chooser: the typed word is not a script the engine knows")
+                    : String(localized: "Fichero doesn't know a language called “\(word)”.", comment: "Language chooser: the typed word is not a language the engine knows")
                 return
             }
             pick(choice)
