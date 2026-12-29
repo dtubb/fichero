@@ -2,7 +2,8 @@ import FicheroAPIClient
 import Foundation
 import OSLog
 
-// Split out of SegmentStore.swift to keep it under the file-length bound; the store's reaction to change events
+// Split out of SegmentStore.swift to keep it under the file-length bound (named `+SwiftUI` because
+// file placement keeps only a split half of an app type in Models/ under that name); the store's reaction to change events
 // (`source.app.segment-events-patch-in-place`, `segments.refresh-bounded`).
 extension SegmentStore: ChangeEventConsumer {
     /// `segment.*`, `pass.*` and `source_setting.*` (a direction stated on a source reaches the pages below; the event
