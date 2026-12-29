@@ -450,8 +450,7 @@ what the loss report named), one for each format that goes both ways:
   command line, with a remote engine. One engine route each way and three thin surfaces over them,
   so no surface has an import or export path of its own.
   **Out**: `GET /api/documents/{id}/export/{format}`, `fichero export page`
-  (`fichero-cli/tests/test_export_page_command.py`), `fichero_page_export`
-  (`fichero-cli/tests/test_export_page_command.py::test_export_page_calls_the_one_route_with_the_choices`).
+  (`fichero-cli/tests/test_export_page_command.py`), `fichero_page_export`.
   **In**: `POST /api/documents/{doc_id}/import`
   (`test_import_into_library.py::TestTheImportRoute`), `fichero import-page DOC FILE`
   (`fichero-cli/tests/test_import_page_command.py`; not an `import` group, which shadowed
