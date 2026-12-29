@@ -372,7 +372,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   the builder's autofix loop does (`local.autofix.classes`, class `requirements-regen`): when the guard's plain run
   prints a mismatch, the loop runs `--fix`, may change only `fichero-server/requirements.txt`, and commits the result.
   The train-side guard run stays a plain check, never loosened.
-  Tests: `fichero-builder/tests/test_requirements_fix.py`,
+  Tests (test_autofix.py also holds the trailer-order cases, #7313): `fichero-builder/tests/test_requirements_fix.py`,
   `fichero-builder/tests/test_autofix.py::test_a_requirements_red_runs_the_guards_fix_and_may_change_only_requirements_txt`.
 - (moved) pipeline.test-red-on-base → `building-fichero-locally.md` (Phase 0, 2026-11-18)
 - `pipeline.quick-checks-per-item` [PARTIAL] (#6116) — each item, in order, stopping at the first red: the ready check,
