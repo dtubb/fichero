@@ -4693,7 +4693,7 @@ def count_slots(root, tick_s: float = 30.0, probe=None, now=None, measured_s: fl
         PROBING[0].start()
         if fake:
             PROBING[0].join()  # a test's fake probe: the rows are there at once
-    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s))
+    n, why = check_tool.runner_slots(RUNNERS, cfg, now if now is not None else time.time(), max(tick_s, measured_s), train=bool(_waiting_for_train()))  # #8592: a host over its load keeps one slot while a train waits
     if SLOT_WHY[0] != (n, why):
         SLOT_WHY[0] = (n, why)
         journal.append("slots", slots=n, runners=why, tick_s=max(tick_s, measured_s), detail=f"{n} ladder slot(s): " + "; ".join(f"{k}: {v}" for k, v in why.items()))

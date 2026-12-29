@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, train_slots, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
 @dataclass(frozen=True)
@@ -855,7 +855,7 @@ def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
     return "" if daily_window.in_hours(cur, a, b) else f"outside its hours {span}"
 
 
-def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
+def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float, train: bool = False) -> tuple[int, dict]:
     # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
     with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
@@ -870,7 +870,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[in
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
-    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")})  # one CPU a host (#8091)
+    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")}) + (train_slots.reserve(why) if train else 0)  # one CPU a host (#8091); #8592 a waiting train's reserve
     return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 
