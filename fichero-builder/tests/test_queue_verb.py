@@ -859,7 +859,10 @@ def test_a_retry_on_a_daily_builds_alert_runs_the_builds_outside_the_window_and_
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert ran == [], "15:00 is outside the window: the builds do not start by themselves"
     alert_id = queue.alert("-", "daily-builds", "a daily build is red: ios-sim: RED boom", "x", ["retry"])
-    monkeypatch.setattr(queue.daily_window, "train_waiting", lambda lanes, cannot_move, marker: not queue.daily_window.retry_file(marker).exists())
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "train"
+    queue.save(lanes)
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert ran == [], "a waiting train holds them without a retry"
     assert queue.answer(alert_id, "retry")[0] == 0

@@ -35,7 +35,7 @@ def retry_now(marker: Path) -> None:
 
 
 def started(marker: Path, now: float) -> None:
-    """The daily builds start: the day's marker is written and the one-shot retry file is spent."""
+    """The daily builds start (only them: the other daily jobs keep their own markers): the day's marker is written and the one-shot retry file is spent."""
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(f"{now}\n")
     retry_file(marker).unlink(missing_ok=True)

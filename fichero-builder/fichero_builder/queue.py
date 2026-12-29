@@ -2929,7 +2929,8 @@ def reconcile_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    daily_window.started(marker, time.time())
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
 
     def run_it():
         rc, output = procs.reconcile_nightly()
@@ -2993,7 +2994,8 @@ def uv_prune_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    daily_window.started(marker, time.time())
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
 
     def run_it():
         rc, output = procs.uv_prune()
@@ -3146,7 +3148,8 @@ def gh_watch_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    daily_window.started(marker, time.time())
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
 
     def run_it():
         try:
