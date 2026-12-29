@@ -108,13 +108,13 @@ if not a.full and (prev is None and record or prev is not None and prev["head"] 
     # reviewed whole: no earlier finding can be paired with a fix diff. One row says so.
     was = prev or list(record.values())[-1]
     was_base = base if prev else list(record)[-1]
-    try:  # local.review.round-two-checks-the-list: the same ordered patch-ids are the same patch: a rebase is not a new diff
+    try:  # local.review.round-two-checks-the-list: the same ordered diff hashes are the same patch: a rebase is not a new diff
         same_patches = [k["diff_hash"] for k in land_tool.commit_keys(a.repo, was_base, was["head"])] == [k["diff_hash"] for k in land_tool.commit_keys(a.repo, base, a.head)]
-    except (ValueError, subprocess.CalledProcessError):
-        same_patches = False
+        range_diff = land_tool._git(a.repo, "range-diff", "--no-color", f"{was_base}..{was['head']}", f"{base}..{a.head}") if same_patches else None
+    except (ValueError, RuntimeError):  # an old head git no longer has: no pairing is possible, so the head is reviewed whole
+        same_patches, range_diff = False, None
     if same_patches:
         prev = was
-        range_diff = land_tool._git(a.repo, "range-diff", "--no-color", f"{was_base}..{was['head']}", f"{base}..{a.head}")
     else:
         journal.append("review", state="whole-again", head=a.head, was=was["head"],
                        detail=f"{a.head[:9]} does not descend from the reviewed {was['head'][:9]}" + ("" if prev else " (the base moved)") + ": reviewed whole")
@@ -316,7 +316,7 @@ try:
             shutil.rmtree(cwd, ignore_errors=True)
         out = r.stdout.strip()
         last = out.splitlines()[-1].strip() if out else ""
-        for line in out.splitlines():  # a NOTE is under the blocker bar: one journal row each, filed as an issue at landing
+        for line in out.splitlines():  # a NOTE is under the blocker bar: one journal row each
             if line.startswith("NOTE:") and not a.dry:
                 journal.append("review", state="note", head=a.head, detail=line[5:].strip())
         print(f"[group {i} of {len(groups)}: {gbase[:10]}..{gtip[:10]}]\n{out}" if len(groups) > 1 else out)

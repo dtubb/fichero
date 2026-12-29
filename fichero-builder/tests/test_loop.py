@@ -2983,6 +2983,20 @@ def test_a_reblocked_range_diff_round_saves_its_findings_once(tmp_path):
     assert len(list(saved.values())[-1]["groups"]) == 1  # the newest base: one blocked group, not two
 
 
+def test_a_recorded_head_git_no_longer_has_is_reviewed_whole_with_a_row_not_a_crash(tmp_path):
+    g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "READY"])
+    assert review().returncode == 1
+    side = tmp_path / "own" / "v.json.groups"
+    rec = json.loads(side.read_text())
+    for v in rec.values():
+        v["head"] = "0" * 40
+    side.write_text(json.dumps(rec))
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    rows = [json.loads(x) for x in (state / "journal.jsonl").read_text().splitlines()]
+    assert [x["state"] for x in rows if x.get("event") == "review"] == ["whole-again"]
+
+
 def test_a_round_two_note_on_an_unchanged_line_is_recorded_and_the_verdict_stays_ready(tmp_path):
     g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "x"])
     claude = tmp_path / "bin" / "claude"  # the fake answers a call from a multi-line file `reply<n>` when there is one
