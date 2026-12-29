@@ -3,7 +3,6 @@
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase (an eligible, not paused priority head waits with no session of its own): a priority head was waiting then, so the whole phase yields to it even after it starts
-RESERVED: list = [0]  # #9156: set by order(): how many priority heads are waiting
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long is named by the starved alert as freed; since #8698 a blocked step holds no slot at all
 ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
@@ -61,7 +60,7 @@ def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
     """#9156: a priority head waits and every worker is held: the lowest-priority sent holder idle at its prompt or between pieces (a handoff
     newer than its last write; a session mid tool call has none) is closed and its step queued to resume from that handoff. One lane a tick.
     `q` is the queue module."""
-    if not RESERVED[0] or q._working(handles) < workers_n:
+    if not DEMAND[0] or q._working(handles) < workers_n:
         return
     for lane in reversed(ordered):
         s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else {}
@@ -105,8 +104,7 @@ def holders(lanes: list, handles: dict, writing: tuple) -> list[str]:
 def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     """The lanes to tick, in order: only `ours` with work. #8699: by GitHub build order (the cursor step's lowest cached Order; a lane
     with none sorts after every lane that has one), then a ready priority lane before the rest (it breaks ties only), then by `key`."""
-    RESERVED[0] = sum(1 for x in lanes if priority_ready(x, handles, PRIORITY[0]) and not x.get("paused"))
-    DEMAND[0] = RESERVED[0] > 0
+    DEMAND[0] = any(priority_ready(x, handles, PRIORITY[0]) and not x.get("paused") for x in lanes)  # local.flow.priority-admission: an eligible priority head waits with no session of its own
 
     def rank(x):
         b = build_order(x)
