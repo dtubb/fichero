@@ -239,7 +239,7 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
     on the range that will land. '' = done; otherwise why (the rebase aborted, never resolved here).
     What it resolves itself (manager 2026-11-04, #8955): a conflicted path in `[check].generated` takes upstream's copy and `[check].rebake`
     re-bakes it from the merged sources; one in `[check].append_only` keeps both sides' lines (git merge-file --union); then the rebase
-    goes on, also when a hand-written path conflicts beside them. A hand-written conflict aborts the rebase and is the worker's. After such a
+    goes on. A round with a hand-written conflict aborts the rebase, names every conflicted path and writes no row: it is the worker's. After such a
     rebase the identity is re-baked once more at HEAD and, if that changed it, committed citing `[check].rebake_issue` with the
     lane's own trailers. One `rebake` journal row each."""
     q, g, wt = shlex.quote, shlex.quote(jail_git()), shlex.quote(str(a.worktree))
@@ -282,13 +282,13 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
     cfg = check_tool.load(a.pinned)
     gen = set(cfg.generated)
     bake = " ".join(q(cfg.python if x == "{python}" else x) for x in cfg.rebake)
-    rebaked = 0
+    rebaked, rows = 0, []  # the journal rows are written once the rebase has finished
     for _ in range(100):  # one round per replayed commit that conflicts
         if r.returncode == 0:
             break
         conflicted = set(as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.split())
         gen_hit, app_hit = conflicted & gen, conflicted & set(cfg.append_only)  # #8955: what this round resolves itself
-        if not (gen_hit or app_hit) or (gen_hit and not bake):  # a hand-written path is left: the worker's, with the rebase aborted below
+        if not (gen_hit or app_hit) or (gen_hit and not bake) or conflicted - gen_hit - app_hit:  # a hand-written path conflicts: abort below with every conflicted path named, nothing resolved is claimed
             break
         cmds = []
         if gen_hit:
@@ -298,7 +298,7 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         if fix.returncode:
             break
         rebaked += bool(gen_hit)
-        journal.append("rebake", lane=a.name, branch=branch, files=sorted(gen_hit | app_hit), detail="upstream's generated files taken and re-baked; append-only lists keep both sides' lines")
+        rows.append(sorted(gen_hit | app_hit))
         r = as_worker(a, f"cd {wt} && GIT_EDITOR=true {g} rebase --continue")
         if r.returncode and not as_worker(a, f"{g} -C {wt} diff --name-only --diff-filter=U").stdout.strip():
             r = as_worker(a, f"cd {wt} && {g} rebase --skip")  # the commit held nothing but the generated files: empty now
@@ -310,6 +310,8 @@ def do_rebase(a, branch: str, raises: bool = False) -> str:
         if files:  # run.rebase-conflict-fix-round: the lane's worker resolves it, keeping both sides
             return f"rebase onto origin/{branch} stopped on a conflict in {', '.join(files)}" + REBASE_CONFLICT + conflict_text(a, branch, files, applying)
         return why
+    for files in rows:
+        journal.append("rebake", lane=a.name, branch=branch, files=files, detail="upstream's generated files taken and re-baked; append-only lists keep both sides' lines")
     if rebaked:
         trailers = "\n".join(ln for ln in as_worker(a, f"{g} -C {wt} log -1 --format=%B").stdout.splitlines()
                               if ln.startswith(("Written-By:", "Directed-By:", "Co-Authored-By:")))

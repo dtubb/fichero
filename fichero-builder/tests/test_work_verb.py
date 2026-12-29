@@ -884,17 +884,16 @@ def test_a_rebase_with_any_other_conflict_beside_the_identity_is_aborted_as_befo
 OPENAPI_BAKE = "import pathlib; pathlib.Path('openapi.json').write_text('baked' + chr(10))"
 
 
-def _openapi_world(scratch, append_only=()):
-    """#8955: a generated openapi.json (re-baked from contract.json) and a hand-written f, both changed on each side."""
+def _openapi_world(scratch):
+    """#8955: a generated openapi.json (re-baked by a command) and a hand-written f, both changed on each side."""
     (scratch.tmp / "pin" / "harness.toml").write_text(
         f'[jail]\nuser = "wuser"\nworkroot = "{scratch.tmp}/wr"\n[check]\npython = "/py/python"\ngenerated = ["openapi.json"]\n'
-        f'append_only = {list(append_only)!r}\nrebake = ["python3", "-c", "{OPENAPI_BAKE}"]\nrebake_issue = "#4705"\n')
-    return OPENAPI_BAKE
+        f'rebake = ["python3", "-c", "{OPENAPI_BAKE}"]\nrebake_issue = "#4705"\n')
 
 
-def test_a_rebase_conflict_in_a_generated_file_resolves_itself_and_a_hand_written_one_goes_to_the_worker(scratch):
-    """#8955 (2026-12-26..27: 217 rebases stopped on generated and append-only files): the openapi.json conflict is taken from integration
-    and re-baked; the hand-written f conflict is left, the rebase is aborted, and only f is named for the worker."""
+def test_a_hand_written_conflict_beside_a_generated_one_aborts_and_names_both_with_no_rebake_row(scratch):
+    """#8955 (2026-12-26..27: 217 rebases stopped on generated and append-only files): a hand-written f conflicts beside openapi.json: the rebase is
+    aborted, both paths are named for the worker, and no rebake row claims a resolution."""
     _openapi_world(scratch)
     (scratch.engine / "openapi.json").write_text("v0\n"), _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "base openapi")
     _g(scratch.wt, "pull", "-q")
@@ -903,11 +902,9 @@ def test_a_rebase_conflict_in_a_generated_file_resolves_itself_and_a_hand_writte
     (scratch.engine / "openapi.json").write_text("theirs\n"), (scratch.engine / "f").write_text("theirs")
     _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "theirs: openapi and f")
     why = work.do_rebase(scratch.a, "integration")
-    assert why.startswith("rebase onto origin/integration stopped on a conflict in f") and work.REBASE_CONFLICT in why, why
-    assert "openapi" not in why.split(work.REBASE_CONFLICT)[0], "the generated file is not the worker's"
+    assert why.startswith("rebase onto origin/integration stopped on a conflict in f, openapi.json") and work.REBASE_CONFLICT in why, why
     assert not (scratch.wt / ".git" / "rebase-merge").exists(), "the rebase is aborted, not left for a person"
-    rows = [r for r in journal.read() if r["event"] == "rebake"]
-    assert rows and "openapi.json" in rows[0]["files"], "the generated file was resolved and re-baked"
+    assert not [r for r in journal.read() if r["event"] == "rebake"], "nothing was resolved, so no row says so"
 
 
 def test_a_rebase_conflict_in_an_append_only_file_keeps_both_sides_lines(scratch):

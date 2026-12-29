@@ -169,7 +169,7 @@ def load(root) -> Config:
         return Config()
     doc = tomllib.loads(f.read_text())
     c = doc.get("check", {})
-    if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"} | ({"machines"} & set(c))):  # fail closed (review 3, spec item 2) (review 3, spec item 2)
+    if unknown := sorted(set(c) - {x.name for x in fields(Config)} - {"test_env"} | ({"machines"} & set(c))):  # fail closed (review 3, spec item 2)
         from fichero_builder import safety
         if not safety.pinned() or "machines" in unknown:
             raise ValueError(f"harness.toml [check]: unknown keys {unknown}" + newer_code_knows(root, unknown))
