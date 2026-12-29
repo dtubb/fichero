@@ -68,3 +68,22 @@ def test_a_start_with_nothing_to_train_on_is_refused_with_the_previews_reason(db
     with pytest.raises(EmptyTrainingSet, match=why):
         training_job.start(db, request, started_by="historian", target_factory=FakeHub)
     assert not db.execute_fetchall("SELECT id FROM jobs WHERE kind IN ('train-on-this-mac', 'train-a-model')")
+
+
+def test_the_start_check_stops_at_the_first_page_that_can_teach_and_agrees_with_the_full_set(db, tmp_path, folder, monkeypatch):
+    """WHY (#8310): the empty-set check built and hashed every page before queuing. It stops at the first eligible page."""
+    from fichero_server.training import kraken_set
+
+    for n in range(3):
+        _page(db, tmp_path, f"page_{n}", folder)
+    exported: list[str] = []
+    from fichero_server import page_export
+
+    original = page_export.export_page
+    monkeypatch.setattr(page_export, "export_page", lambda d, doc_id, *a, **k: (exported.append(doc_id), original(d, doc_id, *a, **k))[1])
+    request = type("R", (), {"scope_ids": [folder.id], "teacher": TEACHER, "held_out_ids": []})()
+    kraken_set.refuse_an_empty_set(db, request)  # not empty: no refusal
+    assert len(exported) == 1
+    exported.clear()
+    full = build_training_set(db, scope_ids=[folder.id], teacher=TEACHER, held_out_ids=[], out_dir=None)
+    assert len(full.pages) == 3 and len(exported) == 3
