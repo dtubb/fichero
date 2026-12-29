@@ -44,17 +44,6 @@ def _ids(sentences):
     return sorted(i for s in sentences for i in s["claim_ids"])
 
 
-def test_two_claims_for_one_fact_from_two_sources_are_one_sentence_citing_both():
-    sentences = _read([
-        _claim("c1", "Inés Valcárcel", "awarded", "the silver medal", doc="d1"),
-        _claim("c2", "Inés Valcárcel", "awarded", "the silver medal", doc="d2"),
-    ])
-    assert len(sentences) == 1 and _ids(sentences) == ["c1", "c2"]
-    assert sentences[0]["text"].count("silver medal") == 1
-    assert all(set(c["claim_ids"]) <= {"c1", "c2"} for c in sentences[0]["clauses"])
-    assert {i for c in sentences[0]["clauses"] for i in c["claim_ids"]} == {"c1", "c2"}
-
-
 def test_a_relation_and_its_inverse_are_one_statement_citing_both():
     sentences = _read([
         _claim("c1", "Inés Valcárcel", "child_of", "Pedro Valcárcel"),

@@ -1318,25 +1318,25 @@ def _fact_key(claim: KnowledgeClaim) -> tuple[str, str, str, str | None]:
 
 
 def _merge_same_fact(claims: list[KnowledgeClaim], entity_id: str) -> tuple[list[KnowledgeClaim], dict[str, list[str]]]:
-    """Claims stating one fact are one: a repeat of the fact, or its inverse stated from the other side
-    (`child_of` / `parent_of`), folds into the first claim that says it, which the page entity speaks for when it
-    can. Returns the kept claims in their order and, per kept claim, the ids folded into it (never dropped:
+    """A relation and its inverse stated from the other side (`child_of` / `parent_of`, same dates) are one fact: the later folds into the first claim that says it, which the page entity speaks for when it
+    can. (A repeat of one fact is already one unit, `_units`.) Returns the kept claims in their order and, per kept claim, the ids folded into it (never dropped:
     the sentence cites them)."""
     kept: dict[tuple, KnowledgeClaim] = {}
     folded: dict[str, list[str]] = {}
     for claim in claims:
-        subject, verb, obj, language = _fact_key(claim)
+        _subject, verb, obj, language = _fact_key(claim)
         if not obj or _is_solo_claim(claim):
-            kept[("solo", claim.id)] = claim
+            kept[("solo", claim.id, "", None)] = claim
             continue
         inverse = _INVERSE_RELATIONS.get(verb)
-        hit = (subject, verb, obj, language) if (subject, verb, obj, language) in kept else None
-        if hit is None and inverse:  # the other side names the same two parties the other way round
+        hit = None
+        if inverse:  # the other side names the same two parties the other way round
             who, whom = _normalize(_claim_subject(claim) or ""), _normalize(_claim_object(claim) or "")
             hit = next((k for k, c in kept.items() if k[0] != "solo" and k[1] == inverse and k[3] == language
-                        and _normalize(_claim_subject(c) or "") == whom and _normalize(_claim_object(c) or "") == who), None)
+                        and _normalize(_claim_subject(c) or "") == whom and _normalize(_claim_object(c) or "") == who
+                        and (c.time_start, c.time_end) == (claim.time_start, claim.time_end)), None)
         if hit is None:
-            kept[(subject, verb, obj, language)] = claim
+            kept[(claim.id, verb, obj, language)] = claim
             continue
         first = kept[hit]
         if claim.subject_entity_id == entity_id and first.subject_entity_id != entity_id:
