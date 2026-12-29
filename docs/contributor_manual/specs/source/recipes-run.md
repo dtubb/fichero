@@ -901,7 +901,9 @@ Left by the review and the 2026-11-19 runner measure, filed by the audit of 2026
   `kraken_runtime`'s three raw reads run in a seed-forked child (`llm/kraken_child.py`), one page at a time per child; the
   engine imports no Kraken model. `release_resident_models` (idle, the embedder's load, another model's load) ends the
   children; a page past `kraken_child.PAGE_TIMEOUT_SECONDS` (10 min) kills its child and fails in words, and the next page
-  starts a new child. Without a seed (tests, a dev server without `main`) pages read in the engine as before. The child does
+  starts a new child. A page's own error crosses back as itself, or as its words when the engine could not rebuild it
+  (`kraken_child._sendable`), and the child stays. Without a seed (tests, a dev server without `main`) pages read in the
+  engine as before. The child does
   not yet report its own peak memory to the guard. *Not built:* the smaller search model.
   Test: `fichero-server/tests/unit/llm/test_kraken_in_its_own_child.py`.
 - `recipes-run.timing.search-step-measured-on-a-quiet-mac` — **[GAP]** (#6863) the Search step's time a page is
