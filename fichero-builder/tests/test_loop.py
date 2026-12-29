@@ -2950,6 +2950,50 @@ def test_a_rebased_head_is_reviewed_whole_with_a_row(tmp_path):
     assert [x["state"] for x in rows if x.get("event") == "review"] == ["whole-again"]
 
 
+def _rebase_over_a_moved_base(tmp_path, g):
+    """Land one more commit on landbr and rebase the step's commit onto it: the same patch, a new sha, a moved base."""
+    g("checkout", "-q", "-b", "other", "landbr")
+    (tmp_path / "r" / "landed.txt").write_text("l\n")
+    g("add", "."), g("commit", "-q", "-m", "chore: landed since")
+    g("branch", "-f", "landbr", "HEAD")
+    g("checkout", "-q", "main")
+    g("rebase", "-q", "landbr")
+
+
+def test_a_rebased_head_with_the_same_patches_gets_the_range_diff_not_the_whole_diff_and_no_whole_again_row(tmp_path):
+    """local.review.round-two-checks-the-list: a rebase keeps the patch-ids, so it is not a new diff."""
+    g, review, state = _review_world(tmp_path, ["NOT READY: 1. a.py:1 x must be 3: set it to 3", "READY"])
+    assert review().returncode == 1
+    _rebase_over_a_moved_base(tmp_path, g)
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    p = (tmp_path / "prompt2").read_text()
+    assert "x must be 3" in p and "RANGE-DIFF" in p and "+x = 2" not in p.split("DIFF:", 1)[1]
+    rows = [json.loads(x) for x in (state / "journal.jsonl").read_text().splitlines()]
+    assert [x["state"] for x in rows if x.get("event") == "review"] == []
+
+
+def test_a_round_two_note_on_an_unchanged_line_is_recorded_and_the_verdict_stays_ready(tmp_path):
+    g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "FIXED: x must be 3\nNOTE: a.py:1 a new thing in an unchanged line\nREADY"])
+    assert review().returncode == 1
+    (tmp_path / "r" / "b.py").write_text("y = 3\n")
+    g("add", "."), g("commit", "-q", "-m", "fix: x is 3")
+    r = review()
+    assert r.returncode == 0, r.stdout + r.stderr
+    p = (tmp_path / "prompt2").read_text()
+    assert "NOTE: <file:line>" in p
+    rows = [json.loads(x) for x in (state / "journal.jsonl").read_text().splitlines()]
+    notes = [x for x in rows if x.get("event") == "review" and x.get("state") == "note"]
+    assert len(notes) == 1 and "a new thing in an unchanged line" in notes[0]["detail"]
+
+
+def test_round_one_asks_for_every_blocker_numbered_with_file_line_and_fix(tmp_path):
+    _g, review, _state = _review_world(tmp_path, ["READY"])
+    assert review().returncode == 0
+    p = (tmp_path / "prompt1").read_text()
+    assert "EVERY blocking finding" in p and "numbered" in p and "file:line" in p and "`NOTE:`" in p
+
+
 def test_a_review_after_a_rebase_judges_only_the_steps_commits_not_what_landed_on_origin_since(tmp_path):
     """#7322: a commit with a wrong trailer landed on origin/<land branch> after the step started; the engine repo's local branch lags it.
     The step, rebased onto origin's tip, is reviewed without that commit; its own bad trailer is still in what the reviewer reads."""
