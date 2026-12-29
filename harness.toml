@@ -816,3 +816,38 @@ ready_reds = 0
 # for the one tailnet login `tailnet_owner` (set in the live file: it is the owner's account, kept out of the repo)
 tailnet_hosts = ["imac-m4.tail677e72.ts.net"]
 # tailnet_owner = "<the owner's Tailscale login>"
+
+# #8639 (local.queue.auto-rule-at-raise; owner 2026-12-27): an alert a routine rule covers is answered in code, with no model, by the
+# sweep right after it is raised. Each table: `what` is a regex on the alert's text; `lane` (exact) and `state` ("key=value" on the
+# step) narrow it; `action` is the verb queue.answer gives; `once = "head"` retries once per head; `then` is the action for a second
+# alert of the same rule on the same step. `[auto_rule.never]` is always escalated to manager/auto/inbox.txt, whatever a rule matches.
+[auto_rule.rebase-conflict]
+what = "rebase onto origin/\\S+ stopped on a conflict"
+action = "retry"
+once = "head"
+
+[auto_rule.empty-range]
+what = "is empty: nothing to check"
+action = "retry"
+then = "park"
+
+[auto_rule.land-sweep]
+lane = "land"
+what = "kept: its patch could not be written"
+action = "dismiss"
+
+[auto_rule.simplify-note]
+what = "a Simplify note of \\S+ was not filed"
+action = "dismiss"
+
+[auto_rule.waited-landed]
+what = "has waited [0-9.]+ h for .* \\(held by"
+action = "release"
+holders = "landed"
+
+[auto_rule.red-on-base]
+state = "approve_kind=red-on-base"
+action = "approve"
+
+[auto_rule.never]
+what = "baseline|guard|pinned|harness\\.toml|owner"

@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import brief_tool, journal, models, queue, waiting
+from fichero_builder import auto_rule, brief_tool, journal, models, queue, waiting
 
 CAP = 12000  # characters of one file in the session's prompt
 DIFF_CAP = 20000  # characters of the step's diff in the session's prompt
@@ -170,6 +170,26 @@ def _open(a: dict) -> bool:
 ROWS = (b'"event": "alert', b'"event": "answer"')
 
 
+def _by_rule(a: dict, s: dict | None, hit: tuple[str, str, str]) -> bool:
+    """#8639: a rule's action, given as queue.answer gives it, and one `answer` row naming the rule; a person who answered meanwhile is not overruled."""
+    rule, action, text = hit
+    if not _open(a):
+        return False
+    code, _ = queue.answer(a["id"], action)
+    journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""),
+                   head=(s or {}).get("head", ""))
+    return code == 0
+
+
+def _escalate(a: dict, s: dict | None, why: str, rule: str) -> None:
+    """#8639: an alert no rule answers goes to the manager's inbox, one line, once (its `answer` row, ok false, keeps it open for a person)."""
+    if not _open(a):
+        return
+    auto_rule.escalate(a, why)
+    journal.append("answer", id=a["id"], action="to-manager", text=why[:500], ok=False, rule=rule, lane=a.get("lane", ""), step=a.get("step", ""),
+                   head=(s or {}).get("head", ""))
+
+
 def sweep(root, ask=None) -> list[str]:
     """Answer every open alert a rule covers; returns the alert ids it answered. An alert is judged once: a row `answer` with ok false
     (not covered, or the session failed) leaves it open for a person and is never tried again."""
@@ -182,7 +202,9 @@ def sweep(root, ask=None) -> list[str]:
     for a in todo:
         lane = next((x for x in lanes if x["id"] == a.get("lane")), None)
         s = next((x for x in (lane or {}).get("steps", []) if x["step"] == a.get("step")), None)
-        if s is None:
+        if s is None:  # #8639: a step the loop no longer holds: only a rule that needs no step answers it
+            if (hit := auto_rule.decide(root, a, s, lane)) and hit[1] != "escalate" and _by_rule(a, s, hit):
+                out.append(a["id"])
             continue
         if s.get("approve_kind") == "guard-data" and "approve" in a.get("actions", []):
             if why := guard_data_reason(a, s, lane):
@@ -230,4 +252,9 @@ def sweep(root, ask=None) -> list[str]:
                 waiting.save_ruling(a["id"], f"{text} (answerer {m.provider} {m.model})")
             journal.append("answer", id=a["id"], action=action, text=text[:500], ok=code == 0, provider=m.provider, model=m.model, kind=kind)
             out.append(a["id"])
+        elif (hit := auto_rule.decide(root, a, s, lane)) is not None and hit[1] != "escalate":  # #8639: a routine rule answers in code, no model
+            if _by_rule(a, s, hit):
+                out.append(a["id"])
+        else:  # what no rule covers, and a never-class alert, goes to the manager's inbox once; the alert stays open for a person
+            _escalate(a, s, hit[2] if hit else "no rule covers it", hit[0] if hit else "")
     return out
