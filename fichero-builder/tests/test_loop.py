@@ -19,6 +19,7 @@ from test_queue_verb import Fake, lane, steps
 @pytest.fixture
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(cli, "_done_swift_gate", lambda root, sha, repo: None)  # lanes here sit at fake paths (/w/ext): the done's Swift gate (#8956) is tested in test_done_swift_gate.py
     for n in ("1.1", "1.2"):
         (tmp_path / f"b{n}").write_text(f"brief {n}")
     (tmp_path / "harness.toml").write_text('[check]\nengine_repo = "/e"\n[land]\nbranch = "integration"\n[loop]\nlanes = 1\nrounds = 1\n')

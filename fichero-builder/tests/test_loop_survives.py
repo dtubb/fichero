@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from fichero_builder import journal, queue
+from fichero_builder import journal, queue, roadmap
 from test_queue_verb import Fake, lane, run, steps
 
 
@@ -76,6 +76,7 @@ def test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on(sta
         monkeypatch.setattr(queue, h, fake)
     monkeypatch.setattr(scratch, "daily", lambda *a, **k: None)
     monkeypatch.setattr(scratch, "when_idle", lambda *a, **k: None)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     f = Fake()
     f.procs.root = str(state)
     assert queue.run(f.procs, workers_n=1, push=False, once=True, out=lambda s: None, feed_milestones=False) == 0, "the loop returned"
@@ -210,6 +211,7 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     monkeypatch.setattr(queue, "follow_due", lambda: False)
     from fichero_builder import builder_suite  # its threads ran the real suite on this tmp root and journaled after the teardown
     monkeypatch.setattr(builder_suite, "tick", lambda root: None)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     n = []
 
     def sleep(s):
@@ -274,7 +276,7 @@ def test_a_code_change_with_a_live_session_re_execs_within_the_grace_not_after_i
     assert r["cut"] == ["m1"]
 
 
-def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_loop_re_execs_after_the_running_chain(state):
+def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_loop_re_execs_after_the_running_chain(state, monkeypatch):
     """#6589 local.run.drain-expired-one-row: past DRAIN_MAX_S no chain starts, one `drain-expired` row a lane and head, and
     restart_due is true at the first tick with no chain running while a second batch still waits."""
     import time
@@ -284,6 +286,7 @@ def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_lo
     queue.add("ext2", "/w/ext2", "1.2", str(state / "b1.2"), [8], kind="external")
     fake = Fake()
     from fichero_builder import __main__ as cli
+    monkeypatch.setattr(cli, "_done_swift_gate", lambda root, sha, repo: None)  # no repo at /w/ext: the done's Swift gate (#8956) is not what this test checks
     assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
     assert cli.main(["done", "ext2", "def456", "--state", str(journal.STATE)]) == 0
     pool = ThreadPoolExecutor(max_workers=2)
@@ -308,7 +311,7 @@ def test_ten_ticks_past_the_drain_limit_write_one_row_a_lane_and_head_and_the_lo
         pool.shutdown(wait=False, cancel_futures=True)
 
 
-def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_second_tick_raises_no_second(state):
+def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_second_tick_raises_no_second(state, monkeypatch):
     """A rules or code edit that holds every check for DRAIN_MAX_S is seen as an alert (2026-12-04: 106 minutes of journal rows only)."""
     import time
     from concurrent.futures import ThreadPoolExecutor
@@ -316,6 +319,7 @@ def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_seco
     queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
     fake = Fake()
     from fichero_builder import __main__ as cli
+    monkeypatch.setattr(cli, "_done_swift_gate", lambda root, sha, repo: None)  # no repo at /w/ext: the done's Swift gate (#8956) is not what this test checks
     assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
     pool = ThreadPoolExecutor(max_workers=2)
     chains = {"pool": pool, "other": pool.submit(time.sleep, 30)}
@@ -408,6 +412,7 @@ def test_follow_before_refuse_a_chain_that_reads_newer_rules_follows_and_the_ste
     monkeypatch.setattr(queue, "FOLLOWED", [False])
     monkeypatch.setattr(queue, "_follow_now", lambda root, why="": follows.append(why) or "followed abc1234")
     monkeypatch.setattr(queue, "count_slots", lambda *a, **k: 0)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     assert run(fake) == 0
     assert follows == ["rules-newer"], "one follow, at once"
     assert not _rows(state) and not [r for r in journal.read() if r["event"] == "alert"], "no lane-error, no alert"
@@ -475,6 +480,7 @@ def test_drain_grace_under_the_grace_a_queued_check_still_starts(state, monkeypa
     queue.add("ext", "/w/ext", "1.1", str(state / "b1.1"), [7], kind="external")
     fake = Fake()
     from fichero_builder import __main__ as cli
+    monkeypatch.setattr(cli, "_done_swift_gate", lambda root, sha, repo: None)  # no repo at /w/ext: the done's Swift gate (#8956) is not what this test checks
     assert cli.main(["done", "ext", "abc123", "--state", str(journal.STATE)]) == 0
     pool = ThreadPoolExecutor(max_workers=2)
     chains = {"pool": pool}
