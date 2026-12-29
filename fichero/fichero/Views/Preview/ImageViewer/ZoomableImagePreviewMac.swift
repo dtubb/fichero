@@ -247,6 +247,8 @@ struct ZoomableImagePreview: View {
     @State var ocrGeometrySelectionScope: String?
     /// The pass the shown boxes came from, with or without an artifact: where a drawing is sent (#6412).
     @State var ocrGeometryPassId: String?
+    /// The boxes drawn are the last good read, kept after a reload failed (`source.app.overlays-keep-on-failed-reload`).
+    @State var ocrGeometryStale = false
     /// Rubber-band add mode: drags draw EPHEMERAL marquees (per-window seam
     /// `WindowState.previewMarquees`) — nothing persists until the user
     /// promotes them to regions or runs a workflow scoped to the crops.
@@ -417,6 +419,16 @@ struct ZoomableImagePreview: View {
     private var renditionLayer: some View {
         lifecycleLayer
             .onChange(of: displayedRenditionId) { _, _ in loadRenditionBoxes() }
+            .overlay(alignment: .topTrailing) {
+                if ocrGeometryStale {
+                    Text("Boxes may be stale")
+                        .font(.caption)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(8)
+                        .accessibilityIdentifier("preview.boxes-stale")
+                }
+            }
             .onChange(of: ocrGeometry) { _, _ in refreshMappedGeometry() }
     }
 
