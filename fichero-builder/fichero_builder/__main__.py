@@ -580,7 +580,8 @@ def main(argv=None) -> int:
                 return 1
             if said.startswith(("presubmit skipped", "presubmit green but")):
                 print(said.splitlines()[0])
-        if (swift_why := _done_swift_gate(Path(a.root).resolve(), a.sha_opt or a.sha or "HEAD")):
+        lane = next((x for x in queue.load() if x["id"] == a.lane), None)  # the sha lives in the lane's worktree, not in the builder's root
+        if (swift_why := _done_swift_gate(Path(a.root).resolve(), a.sha_opt or a.sha or "HEAD", Path(lane["worktree"]) if lane else Path(a.root).resolve())):
             print(f"REFUSED: {swift_why}")
             return 1
         why = queue.done(a.lane, a.sha_opt or a.sha)
@@ -1011,13 +1012,14 @@ def main(argv=None) -> int:
     return 0 if end in ("done", "done-unsaid", "lane-done", "gone", "parked") else 1  # a clean end is 0; "refused" is the 1
 
 
-def _done_swift_gate(root: Path, sha: str) -> str | None:
-    """#8956: a Swift diff gets `builder swift build` before its DONE is recorded. Returns the refusal text (the compiler errors), or None."""
+def _done_swift_gate(root: Path, sha: str, repo: Path) -> str | None:
+    """#8956: a Swift diff gets `builder swift build` before its DONE is recorded. Returns the refusal text (the compiler errors), or None.
+    `repo` is the lane's worktree, which holds `sha`; its diff base is the fetched land branch, as the presubmit's is."""
     import contextlib
     import io
     import subprocess
-    land = client.land_branch(root)
-    diff = subprocess.run(["git", "-C", str(root), "diff", "--name-only", f"{land}...{sha}"], capture_output=True, text=True)
+    land = f"origin/{client.land_branch(root)}"  # a worker's worktree has only the fetched land branch, no local one
+    diff = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", f"{land}...{sha}"], capture_output=True, text=True)
     if diff.returncode != 0:
         return f"git diff {land}...{sha} failed, so the Swift gate cannot tell whether this is a Swift diff: {diff.stderr.strip()[-500:]}"
     names = diff.stdout.split()
