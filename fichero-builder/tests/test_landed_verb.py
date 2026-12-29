@@ -1115,4 +1115,6 @@ def test_a_builder_only_issue_closes_after_its_last_part_and_an_app_issue_keeps_
     calls = log.read_text().splitlines()
     assert any(x.startswith("issue close 7 ") and "abcdef1" in x for x in calls), calls
     assert "issue edit 8 --add-label manager-check" in calls and not any(x.startswith("issue close 8") for x in calls)
-    assert landed.closes_on_landing([cited[0]], ({7}, set(), True), [])[0] == set(), "part 1 of 2"
+    part_of = [{**cited[0], "kind": "part of"}]
+    assert landed.closes_on_landing(part_of, ({7}, set(), True), [])[0] == set(), "part 1 of 2"
+    assert landed.closes_on_landing(part_of, ({7}, set(), False), [])[0] == {7}, "the last part closes"
