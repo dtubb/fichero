@@ -1,0 +1,3 @@
+# Named sets of letters a transcription convention may allow, though they sit inside the script: id;first;last;what (hex, inclusive).
+long-s;017F;017F;the long s
+latin-ext-d;A720;A7FF;Latin Extended-D, medieval abbreviation marks

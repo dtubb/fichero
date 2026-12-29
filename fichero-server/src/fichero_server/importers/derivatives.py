@@ -1244,7 +1244,7 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
     """
     import hashlib
     from fichero_server.core.timeutil import utc_now
-    from fichero_server.importers.nlp_draft import run_nlp_draft
+    from fichero_server.importers.nlp_draft import return_held_entity_ids, run_nlp_draft, set_aside_draft_read_from_old_text
 
     opened = _open_stage_db(library, doc_id)
     if opened is None:
@@ -1255,7 +1255,7 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
     if (doc.metadata or {}).get("nlp_processed_at"):
         if not after_correction or (doc.metadata or {}).get("nlp_text_sha") == text_sha:
             return
-        error = _set_aside_draft_read_from_old_text(db, doc_id, library)
+        error, held_entities = set_aside_draft_read_from_old_text(db, doc_id, library)
         doc = db.get(Document, doc_id)
         if doc is None or getattr(doc, "deleted_at", None) is not None:
             return
@@ -1264,6 +1264,8 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
             doc.metadata = {**(doc.metadata or {}), "nlp_error": error}
             db.save(doc)
             return
+    else:
+        held_entities = []
 
     try:
         result = run_nlp_draft(db, doc)
@@ -1272,6 +1274,7 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
         # belt-and-suspenders floor so a bug here never fails the import.
         logger.warning("nlp_draft stage crashed for %s: %s", doc_id, exc)
         result = None
+    return_held_entity_ids(db, held_entities)
 
     # RE-READ before writing — same guard every other stage in this module
     # uses: a document deleted while this stage ran must not be resurrected
@@ -1302,33 +1305,6 @@ def _nlp_stage_one_page(doc_id: str, library: str, *, after_correction: bool = F
             db.save(doc)
         except Exception as exc:  # pragma: no cover - defensive
             logger.error("Could not persist NLP draft outcome for %s: %s", doc_id, exc)
-
-
-def _set_aside_draft_read_from_old_text(db: "Database", doc_id: str, library: str) -> str | None:
-    """Before re-reading a corrected page: purge its untouched draft rows (audited, the same
-    action a person can run), and mark every claim that survives -- checked, linked, or from
-    another extractor -- as read from text that has since changed (#5361). Returns why the old
-    draft could not be taken back, or None."""
-    from fichero_server.actions.registry import ActionContext, registry
-    from fichero_server.core.timeutil import utc_now
-    from fichero_server.models.knowledge import KnowledgeClaim
-
-    try:
-        registry.invoke(
-            db,
-            "entity.purge_nlp_draft",
-            {"document_id": doc_id, "dry_run": False},
-            ActionContext(actor="fichero", library_path=library),
-        )
-    except Exception as exc:  # noqa: BLE001 -- returned: the caller records it on the page
-        return f"Could not take back the names read from the old text: {exc}"
-    now = utc_now().isoformat()
-    for claim in db.query(KnowledgeClaim, source_document_id=doc_id):
-        metadata = dict(claim.metadata or {})
-        metadata["text_changed_at"] = now
-        claim.metadata = metadata
-        db.save(claim)
-    return None
 
 
 def generate_derivative(doc_id: str, library_path: str | Path) -> Path | None:

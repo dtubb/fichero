@@ -365,6 +365,18 @@ def character_error_rate(
     )
 
 
+def word_error_rate(reference: str, hypothesis: str, *, policy: NormalizationPolicy | str | None = None) -> float | None:
+    """Word error rate of ``hypothesis`` against ``reference`` under ``policy`` (words split on whitespace after
+    normalising); None when the reference has no words."""
+    resolved = resolve_policy(policy)
+    ref, hyp = normalize(reference, resolved).split(), normalize(hypothesis, resolved).split()
+    if not ref:
+        return None
+    vocabulary: dict[str, str] = {}
+    code = lambda words: "".join(vocabulary.setdefault(w, chr(0x4E00 + len(vocabulary))) for w in words)  # noqa: E731
+    return levenshtein_distance(code(ref), code(hyp)) / len(ref)
+
+
 # ---------------------------------------------------------------------------
 # Scoring a run
 # ---------------------------------------------------------------------------

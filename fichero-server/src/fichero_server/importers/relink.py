@@ -200,15 +200,25 @@ def missing_originals(
                          "to point the project at where they are now." + unanswered)}
 
 
-def originals_answer(db: Any, within: set[str] | None = None) -> dict[str, Any] | None:
-    """What Locate Originals says: `missing_originals`, or, when none is missing, `pages` 0 and how many linked
-    originals were found; None when none is linked."""
+def linked_not_a_file(db: Any, within: set[str] | None = None) -> list[str]:
+    """The ids of pages that link to a IIIF image and record no file: there is no original to be missing (#8609)."""
+    rows = db.execute_fetchall(
+        "SELECT id FROM documents WHERE deleted_at IS NULL AND doc_type <> 'folder' AND path IS NULL "
+        "AND json_extract_string(metadata, '$.iiif_service') IS NOT NULL"
+    )
+    return [i for (i,) in rows if within is None or i in within]
+
+
+def originals_answer(db: Any, within: set[str] | None = None) -> dict[str, Any]:
+    """What Locate Originals says, always an object: `missing_originals`, or, when none is missing, `pages` 0 with how
+    many linked originals were found (or "No missing originals" when none is linked); `linked_not_a_file` lists the
+    IIIF-linked pages, which are never missing."""
     checked: list[int] = []
     said = missing_originals(db, within, checked)
-    if said or not checked[0]:
-        return said
-    found = f"All {checked[0]:,} originals were found." if checked[0] > 1 else "The 1 original was found."
-    return {"pages": 0, "folders": [], "ids": [], "sentence": found}
+    if not said:
+        found = f"All {checked[0]:,} originals were found." if checked[0] > 1 else "The 1 original was found." if checked[0] else "No missing originals"
+        said = {"pages": 0, "folders": [], "ids": [], "sentence": found}
+    return {**said, "linked_not_a_file": linked_not_a_file(db, within)}
 
 
 def _tail(old: Path, candidate_rel: tuple[str, ...]) -> int:

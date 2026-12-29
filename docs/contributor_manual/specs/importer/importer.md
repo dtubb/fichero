@@ -438,13 +438,12 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   the sheet, the thumbnail and Retry, so they cannot disagree. *Built:* the engine's one test
   (`fichero-server/tests/unit/importers/test_original_is_there_6733.py`); when none is missing the engine's answer
   has `pages` 0 and the sentence "All N originals were found.", N the linked pages it asked about, which the sheet
-  prints as it prints the missing sentence (same test file; a project that links no original answers null). The
+  prints as it prints the missing sentence (same test file; a project that links no original answers the same object with `pages` 0 and the sentence "No missing originals", never null (#8609); a page that links an IIIF image has no file to check and is listed in `linked_not_a_file`, never missing; `fichero-server/tests/unit/importers/test_missing_originals_is_an_object_8609.py`). The
   sheet's first line is the engine's sentence and nothing of its own: before the answer is read it prints no
   sentence (`theSheetPrintsTheEnginesSentence` in
   `fichero/Tests/Unit/general/Models/OriginalsStoreTests.swift`). *Not built:* no test shows what the sheet
-  prints after a null answer (if the client refuses a null body, the store keeps the answer before it); Retry
-  using the one test is Step 10.1. Test (to write): a null answer prints "All originals were found." or the
-  sentence before it, and does not fail to decode (#8609, Step 8.13).
+  prints after an empty answer (the server no longer answers null); Retry
+  using the one test is Step 10.1.
 - `importer.originals.missing-check-is-bounded` — **[PARTIAL]** (#6828) asking which originals are missing costs
   one listing per source folder, gives up on a volume that does not answer within 10 seconds and names it. *Built:* the engine's half
   (`fichero-server/tests/unit/importers/test_missing_originals_is_bounded.py`); the app asks once per open of the

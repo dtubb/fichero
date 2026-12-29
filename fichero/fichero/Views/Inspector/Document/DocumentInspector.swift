@@ -93,6 +93,7 @@ struct DocumentInspector: View {
     /// Cross-view KG focus. Entity selection now routes into the Entities tab's
     /// lower detail pane instead of replacing the whole inspector. (#3400)
     @Environment(KGFocusState.self) var kgFocusState
+    @Environment(EntityStore.self) var entityStore: EntityStore?
 
     var body: some View {
         Group {
@@ -181,7 +182,9 @@ struct DocumentInspector: View {
     /// is open the digest falls back to a direct fetch rather than trapping.
     @ViewBuilder
     private func entityArm(_ entityId: String) -> some View {
-        let arm = EntityInspectorArm(entityId: entityId, entityService: entityService)
+        let arm = EntityInspectorArm(entityId: entityId, entityService: entityService) {
+            await entityStore?.entityGone(entityId, focus: kgFocusState)
+        }
         if let claimStore {
             arm.environment(claimStore)
         } else {
@@ -211,6 +214,8 @@ struct DocumentInspector: View {
     private struct EntityInspectorArm: View {
         let entityId: String
         let entityService: EntityService
+        /// The entity is gone from the engine (404): the owner drops it from its lists and clears the focus.
+        let onGone: () async -> Void
         @State private var entity: Components.Schemas.KnowledgeEntity?
         @State private var loadFailed = false
         @State private var loadFailureReason: String?
@@ -242,6 +247,7 @@ struct DocumentInspector: View {
                 case .failed(let reason):
                     loadFailureReason = reason
                     loadFailed = true
+                case .gone: await onGone()
                 case .superseded: return
                 }
             }
@@ -269,6 +275,8 @@ enum EntityArmLoad {
         /// The reason shown to the user; it names the library the request used, so a cross-library
         /// mismatch is visible instead of a bare "Entity Unavailable".
         case failed(String)
+        /// The engine answered 404: the list showed an id a re-run of the names step has since replaced (#8610).
+        case gone
         /// The focused entity changed again (or the arm was torn down) before the fetch returned.
         /// Not a failure: never shown as an error.
         case superseded
@@ -290,6 +298,7 @@ enum EntityArmLoad {
             return .loaded(try await fetch())
         } catch {
             guard !Task.isCancelled else { return .superseded }
+            if case EntityService.ServiceError.unexpectedResponse(404) = error { return .gone }
             entityInspectorArmLogger.error(
                 """
                 Failed to load entity \(entityId, privacy: .public) from library \

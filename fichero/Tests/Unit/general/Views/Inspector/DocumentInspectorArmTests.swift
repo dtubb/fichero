@@ -70,4 +70,12 @@ final class DocumentInspectorArmTests: XCTestCase {
         let outcome = await task.value
         guard case .superseded = outcome else { return XCTFail("expected .superseded, got \(outcome)") }
     }
+
+    /// #8610: a 404 for a listed id is not a failure page; the arm reports it gone so the list reloads.
+    func testA404ForAListedIdIsGoneNotFailed() async {
+        let outcome = await EntityArmLoad.run(entityId: "e1", libraryPath: "/lib.fichero") {
+            throw EntityService.ServiceError.unexpectedResponse(404)
+        }
+        guard case .gone = outcome else { return XCTFail("expected .gone, got \(outcome)") }
+    }
 }

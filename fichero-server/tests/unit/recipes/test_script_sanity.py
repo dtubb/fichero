@@ -89,3 +89,61 @@ def test_pages_count_flags_and_the_penalty_gives_a_share_and_a_reason():
     assert "6 characters flagged" in p.reason and "outside-script" in p.reason
     clean = ss.penalty([good])
     assert (clean.share, clean.reason, clean.counts) == (0.0, "", {})
+
+
+# #8598 items 1-2: the allowed set is the scripts plus the document's transcription convention (guide data).
+DIPLOMATIC = "diplomatic-medieval-latin"
+NORMALISED = "normalised-edition"
+ABBREV = "ꝑ ꝓ ꝛ ꝭ ſ"
+
+
+def test_a_diplomatic_latin_document_with_abbreviation_marks_has_no_findings():
+    assert ss.check_line(ABBREV, {"Latn"}, convention=DIPLOMATIC) == ()
+
+
+def test_the_same_text_as_a_normalised_edition_flags_the_marks():
+    flags = ss.check_line(ABBREV, {"Latn"}, convention=NORMALISED)
+    assert [f.kind for f in flags] == ["outside-convention"] * 5
+    assert "normalised" in flags[0].detail
+
+
+def test_an_unknown_convention_is_an_error_and_none_keeps_the_scripts_alone():
+    with pytest.raises(KeyError):
+        ss.check_line("a", {"Latn"}, convention="no-such-convention")
+    assert ss.check_line(ABBREV, {"Latn"}) == ()
+    assert set(ss.convention_names()) >= {DIPLOMATIC, NORMALISED}
+
+
+def test_a_cyrillic_a_in_a_latin_word_is_a_confusable_from_unicode_data():
+    flags = ss.check_line("mаrket", {"Latn"})
+    conf = [f for f in flags if f.kind == "confusable"]
+    assert [(f.index, f.codepoint) for f in conf] == [(1, "U+0430")]
+    assert "'a'" in conf[0].detail
+    assert "confusable" not in _kinds("это word тут", {"Cyrl"})  # a whole foreign word is not a lookalike inside a word
+
+
+def test_greek_omicron_for_o_is_a_confusable():
+    assert "confusable" in _kinds("lοve", {"Latn"})
+
+
+def test_not_nfc_text_is_flagged_once_per_line():
+    flags = ss.check_line("é", {"Latn"})
+    assert [f.kind for f in flags] == ["not-nfc"]
+    assert ss.check_line("é", {"Latn"}) == ()
+
+
+def test_an_unexpected_combining_stack_is_flagged():
+    stacked = "a" + "̣̇́̈"
+    assert "combining-stack" in _kinds(stacked, {"Latn"})
+    assert "combining-stack" not in _kinds("ạ̇", {"Latn"})
+
+
+def test_invisible_characters_are_flagged_but_joiners_are_not():
+    assert _kinds("a​b", {"Latn"}) == ["invisible"]
+    assert _kinds("a‍b", {"Latn"}) == []
+
+
+def test_characters_the_fonts_cannot_draw_are_flagged_when_a_font_check_is_given():
+    flags = ss.check_line("ab", {"Latn"}, drawable=lambda ch: ch != "b")
+    assert [(f.kind, f.index) for f in flags] == [("undrawable", 1)]
+    assert ss.check_line("ab", {"Latn"}) == ()
