@@ -1393,7 +1393,7 @@ its basis, and it learns from the project's booked costs (`designer.budget.estim
   when), undoable through Edit › Undo, the same write permission as any change to the project; it reuses
   `project.save_setup`'s audit and invert, so a cap change never writes any other answer. A cap raised during a
   paused run (`designer.budget.fix-during-the-run`) is the same action. *Test:*
-  `test_set_budget_is_audited_and_undoable.py` (the audit row names the cap and
+  `fichero-server/tests/unit/recipes/test_raise_the_cap_in_place_6295.py` (the audit row names the cap and
   both figures; undo restores the old cap and nothing else; MCP and the command line reach it through the regen). Found built 2026-11-02 (#6295): `PUT /api/recipes/project/cloud-cap` is one `project.save_setup` writing only the caps, audited, one Undo puts both back (`test_raise_the_cap_in_place_6295.py::test_changing_the_caps_is_audited_keeps_the_rest_and_one_undo_puts_both_back`; the app: `RecipeSetupStore+CloudCaps.changeCloudCaps`). *Built since:* the run cap is changed through the same audited, undoable route. *Left, now `designer.budget.set-budget-is-its-own-action`:* an action of its own named `project.set_budget` (the audit row names `project.save_setup`).
   *Test, by path, 2026-11-27:*
   `fichero-server/tests/unit/recipes/test_raise_the_cap_in_place_6295.py::test_changing_the_caps_is_audited_keeps_the_rest_and_one_undo_puts_both_back`,
@@ -1409,7 +1409,7 @@ its basis, and it learns from the project's booked costs (`designer.budget.estim
   fields editable in place (the maintainer's ruling, 2026-10-30) (raise to $N,
   change the step's model for the remaining pages, stop here and keep what is done), with the booked figure so
   far; pressing raise sets the cap and resumes the run (the run's own Resume, #5932/#5933), never silently.
-  *Test:* `test_run_cap_fix_in_place.py` (a paused run resumes after the cap is
+  *Test:* `fichero-server/tests/unit/recipes/test_raise_the_cap_in_place_6295.py` (a paused run resumes after the cap is
   raised through the action; a stop keeps the finished pages). Built 2026-11-02 (engine, one path): the cap hold pauses the step's run and the recipe parks on it (`spend._STOPPED_AT_CAP`, which now records the caps it stopped under); a raised cap resumes it by the one Resume (`runner.resume_capped_runs` → `pause_recipe`, called after the cap route writes, after a Set Up save (`project.save_setup`) and after `PUT /api/ai/cloud-caps`; a later Undo of the save restores the old cap but does not pause the run again, which is accepted: the run resumed under the cap it was saved with), from the run's own checkpoint, no page read again; a lowered or unchanged cap never does (`spend.raised_cap_stops`; `test_run_pauses_at_the_cap_6295.py`). *Built since, in the app:* the run's Activity details offer Change Caps… with the raise buttons and both cap fields (`ActivityDetailsCapStop`). *Left, now `designer.budget.cap-stop-says-the-booked-figure`:* the booked figure and the run strip; Stop here is the run's own Stop (a run paused at the cap waits off the lane, so Stop ends it now with its finished pages kept; `test_stop_here_ends_a_run_paused_at_the_cap_and_keeps_what_is_done`).
   *Test, by path, 2026-11-27:*
   `fichero-server/tests/unit/recipes/test_run_pauses_at_the_cap_6295.py::test_an_unchanged_or_lowered_cap_resumes_nothing_and_a_raised_one_resumes_by_the_one_resume`,

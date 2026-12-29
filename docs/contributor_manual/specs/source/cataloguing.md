@@ -147,7 +147,7 @@ row per item, one column per field), and into IIIF manifests' `metadata`.
   whole project; `recursive`) re-reads each folder's latest `catalogue.narrative` and puts it in the folder's content and attributes
   through `put_in_content` and `put_in_attributes`, with no model call: folders described before a field existed gain it without a rerun.
   A folder already promoted from the same artifact changes nothing on a second call; one audited step, undone to what each folder held.
-  *Tests:* `.../test_catalogue_promote_scope_arrangement_6267.py::test_promote_gives_an_earlier_folder_the_new_keys_and_is_idempotent`,
+  *Tests:* `fichero-server/tests/unit/recipes/test_catalogue_promote_scope_arrangement_6267.py::test_promote_gives_an_earlier_folder_the_new_keys_and_is_idempotent`,
   `::test_promote_is_undone_to_what_the_folder_held`. If the re-index after an undo cannot be queued, the text is still put back and the failure goes to the failure ledger (`search|reembed`), which `/api/health` reads when it repeats (`test_an_undo_whose_reembed_cannot_be_queued_still_restores_and_tells_the_health_ledger`).
 - `catalogue.excel-export-prints-description-once` — **[OK]** (#6267) in the Excel export a folder whose content is its catalogue
   description (`catalogue_content_from` set) does not also append its `catalogue.*` artifacts to its text, so the description prints once. The
@@ -168,7 +168,7 @@ row per item, one column per field), and into IIIF manifests' `metadata`.
   other attributes. *Test:* `fichero-server/tests/unit/api/test_routes_export.py::TestCatalogueTextOnlyDroppedInExcel::test_excel_has_the_normalised_date_column`.
 - `catalogue.promote-reparses-with-the-current-parser` — **[OK]** (#6267) `folder.promote_catalogue` re-parses the saved description with the
   current parser and overwrites the folder's `catalogue_*` attributes an earlier run wrote (a value a person set is never touched); the undo puts the
-  old values back. *Test:* `.../test_catalogue_promote_scope_arrangement_6267.py::test_promote_overwrites_a_machine_value_the_old_parser_got_wrong_and_undo_restores_it`.
+  old values back. *Test:* `fichero-server/tests/unit/recipes/test_catalogue_promote_scope_arrangement_6267.py::test_promote_overwrites_a_machine_value_the_old_parser_got_wrong_and_undo_restores_it`.
 - `catalogue.labels-start-a-field-after-a-closing-mark` — **[OK]** (#6267) a multi-word label (Access points, Creator and hands, Language and script,
   Scope and content) starts its field after any space, and any label after a closing bracket or quote, so a name list is never the Condition. In a Spanish
   description the English `[uncertain]` marker is `[incierto]` in the attribute (the description's own text still carries it until a new prompt version).
