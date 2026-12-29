@@ -581,3 +581,20 @@ def test_a_train_keeps_the_reserve_it_entered_with_when_count_slots_zeroes_it_wh
     monkeypatch.setattr(work, "ladder_slot", zeroed_first)
     with real("busy", ["a"], 1):
         assert work.in_train_slot("t", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, not an ordinary one
+
+
+def test_a_train_whose_reserve_slot_is_busy_runs_holding_none_and_never_registers_as_waiting(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-71): SLOTS grew over the train's index, a check holds it: the train does one pass, takes no slot and
+    never sets SLOT_WAITING, so no check chain is held back and the train does not wait."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [2])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    with work.ladder_slot("c1", ["a"], 2), work.ladder_slot("c2", ["b"], 2) as held:  # both ordinary slots busy
+        assert held == "ladder-2"
+        seen = []
+        slept = []
+        with work.ladder_slot("train", [], 2, by_file=False, reserve=(1, 1), sleep=slept.append) as slot:  # index 1 is c2's slot
+            seen.append((slot, dict(work.SLOT_WAITING)))
+        assert seen == [(None, {})] and not slept

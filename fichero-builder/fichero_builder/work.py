@@ -944,7 +944,8 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     `reserve=(base, n)` (#8592): the train's own run takes only the n slots past the base ordinary count; a check never does."""
     base, reserve = reserve or (SLOTS[0], 0)
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
-    SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
+    if not reserve:  # a train never waits for its reserve slot, so it never holds back the queue
+        SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
     try:
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
@@ -971,7 +972,8 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                         lk.__exit__()
                 # 2026-12-03: a chain held by a file clash while a slot was free held every other ready chain for 2 h; only a
                 # wait for a busy slot is one another chain would share
-                SLOT_WAITING[name]["busy"] = free is None
+                if not reserve:
+                    SLOT_WAITING[name]["busy"] = free is None
                 if free and clash:
                     free[1].__exit__()
                     free = None
@@ -981,7 +983,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
                                        detail=f"a ladder slot is free, but its batch shares {', '.join(sorted(shared))} with the check of {clash}")
                 if free:
                     (state / f"{free[0]}.files").write_text(json.dumps({"name": name, "files": files, "train": bool(reserve)}))
-            if free:
+            if free or reserve:  # one pass only for a train: a busy reserve slot means it runs holding none
                 break
             if not said and time.time() - t0 > journal.Lock.WARN_S:
                 why = f"its batch shares files with the check of {clash}" if clash else f"all {n} ladder slot(s) are busy"
@@ -990,6 +992,9 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
             sleep(1)
     finally:
         SLOT_WAITING.pop(name, None)
+    if free is None:
+        yield None
+        return
     if said:
         journal.append("lock", state="acquired", name="ladder", what=f"the check of {name}", pid=os.getpid(), seconds=int(time.time() - t0))
     prev, check_tool.SLOT[0] = check_tool.SLOT[0], journal.ladder_slots(max(n, base or n) + reserve).index(free[0])  # the slot's own runner first
