@@ -2945,13 +2945,42 @@ def reconcile_when_due(procs: Procs, chains: dict | None) -> None:
 
 DAILY = "daily-builds.last"  # when the daily builds last started (epoch seconds)
 DAILY_S = 24 * 3600
+DAILY_HOURS: list = [(1, 5)]  # [loop].daily_hours: [from, to) in local hours; the daily builds start only inside it (#8592). from > to wraps midnight; from == to is all day
+
+
+def daily_hours_of(v) -> tuple:
+    """`[loop].daily_hours` as (from, to): from 0-23, to 0-24. A bad value is a ValueError, never a default."""
+    try:
+        a, b = (int(x) for x in v)
+    except (TypeError, ValueError):
+        raise ValueError(f"[loop].daily_hours is [from, to] in local hours, e.g. [1, 5]: got {v!r}") from None
+    if not (0 <= a <= 23 and 0 <= b <= 24):
+        raise ValueError(f"[loop].daily_hours is [from, to] in local hours: from 0-23, to 0-24, got {v!r}")
+    return a, b
+
+
+def in_daily_window(now: float) -> bool:
+    """#8592: whether local hour of `now` is inside [loop].daily_hours."""
+    a, b = DAILY_HOURS[0]
+    h = time.localtime(now).tm_hour
+    if a == b:
+        return True
+    return a <= h < b if a < b else h >= a or h < b
+
+
+def train_waiting() -> bool:
+    """#8592: a step waits for a merge train: in the `train` state, no train carries it yet, and it is not held by a paused lane."""
+    return any(st["state"] == "train" and not st.get("train_id") and not _cannot_move(x, st) for x in load() for st in x["steps"])
 
 
 def daily_when_due(procs: Procs, chains: dict | None) -> None:
     """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
-    on the build remote (`builder daily-builds`), busy lanes or not: a `daily-builds` row, and an alert when one is red. It runs
-    in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
+    on the build remote (`builder daily-builds`): a `daily-builds` row, and an alert when one is red. It runs
+    in a BUILDS thread, so a re-exec waits for it. #8592: only inside `[loop].daily_hours` (01:00-05:00 by default) and never while a
+    train waits. ponytail: one day from the last START; a down Air waits the day too."""
     if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS):
+        return
+    if not in_daily_window(_now()) or train_waiting():  # #8592: a merge train never starves behind the daily builds; they run at night
         return
     marker = journal.STATE / DAILY
     try:
@@ -4598,7 +4627,7 @@ BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for t
 
 
 PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "lanes_max", "lanes_min", "priority",
-                 "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+                 "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row", "daily_hours")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -4943,6 +4972,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
     BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
     CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
+    DAILY_HOURS[0] = daily_hours_of(cfg.get("daily_hours", DAILY_HOURS[0]))  # #8592
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))
     DISK_FLOOR_GB[0] = float(cfg.get("disk_floor_gb", DISK_FLOOR_GB[0]))
