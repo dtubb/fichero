@@ -685,7 +685,7 @@ beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap r
 [brief]
 # Project rules put at the top of every cluster brief (scripts/harness_brief.py); project names belong here, not in code.
 rules = """
-Python is [check].python in harness.toml, run from fichero-server with PYTHONPATH=src for engine tests, from fichero-builder with PYTHONPATH=. for Builder tests. Every commit message ends with its issue line ("This step owes" below says which).
+Python is [check].python in harness.toml, run from fichero-server with PYTHONPATH=src for engine tests, from fichero-builder with PYTHONPATH=. for Builder tests. Every commit message carries its issue line ("This step owes" below says which), above the trailer.
 Every commit ends with one trailer, `Written-By: <MODEL> using <HARNESS> using Fichero Builder`, as its last line; commits author Claude; a commit that builds a spec behaviour also carries `Behaviour: <id>`.
 LOAD: the machine is loaded. One pytest at a time, each with its own --basetemp under [jail].workroot/bt-<name> and GIT_CONFIG_GLOBAL set to a scratch file, named files only (the ones you touch and the readers of what you change), OMP_NUM_THREADS=2; never a directory or the full suite; never xcodebuild.
 - Find code with the jcodemunch tools (search_symbols, get_file_outline, get_symbol_source, find_references, search_text); Read only a file you edit.

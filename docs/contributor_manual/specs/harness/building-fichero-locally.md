@@ -2242,7 +2242,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   and two questions). **Rules in the brief** (built 2026-11-01): the project's standing worker rules (one pytest at a time
   with its own `--basetemp` under the workroot, `PYTHONPATH=src`, never xcodebuild, author Claude, the trailers) are
   `[brief].rules` in `harness.toml`, the third line of every cluster brief, with any `#N` filled from the cluster's issues
-  (the project's own rules have none), so no brief needs a hand edit. The brief names the issues the step owes and tells the worker to put `Fixes #N` on the
+  (the project's own rules have none), so no brief needs a hand edit. Built (#8704): the rules carry the trailer rule
+  (`Written-By: <MODEL> using <HARNESS> using Fichero Builder` as the last line, the issue line above it), `author Claude`
+  and `Behaviour: <id>`; the test above asserts each. The brief names the issues the step owes and tells the worker to put `Fixes #N` on the
   commit that finishes each and `Part of #N` on any before it (test `fichero-server/tests/unit/workflows/test_brief_tool.py::test_the_brief_names_what_the_step_owes_and_the_line_that_closes_each`). Tests: `fichero-server/tests/unit/workflows/test_brief_tool.py::test_the_rules_are_the_briefs_third_line_with_part_of_filled_from_the_clusters_issues`,
   `::test_the_projects_standing_worker_rules_are_in_harness_toml_so_no_brief_needs_a_hand_edit`.
   **Waits and the step's map** (built 2026-11-01): a step whose dependency still has open issues is a brief and, with
