@@ -350,8 +350,11 @@ def drop_flagged_lines(page_xml: str, rejected: set[str], not_by_a_person: set[s
 
 
 def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_ids: list[str],
-                       out_dir: str | Path | None) -> TrainingSet:
-    """The set, with its flagged lines left out; written under `out_dir` (PAGE XML and photographs side
+                       out_dir: str | Path | None, first_page_only: bool = False) -> TrainingSet:
+    """With `first_page_only` (a start's empty-set check) it stops at the first page that can teach and does not
+    hash photographs: the set is then partial, only `pages` being empty or not is meaningful (#8310).
+
+    The set, with its flagged lines left out; written under `out_dir` (PAGE XML and photographs side
     by side, and the manifest), or only counted when `out_dir` is None. One code path for both, so a
     preview counts exactly what a training job sends."""
     from fichero_server.page_export import ExportRefused, export_page
@@ -400,7 +403,7 @@ def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_
                 why = "its teacher pass has no read lines"
             result.missing.append({"document_id": page.id, "name": page.name, "why": why})
             continue
-        if teacher == PERSON:
+        if teacher == PERSON and not first_page_only:
             from fichero_server.training.line_key import image_digest, line_key
             from fichero_server.training.line_pairs import lines_with_ids
 
@@ -424,6 +427,8 @@ def build_training_set(db: Any, *, scope_ids: list[str], teacher: str, held_out_
             copy_in_frame(source, out / image_name, frame_of_lines(db, chosen, db.query(Segment, pass_id=chosen.id) or []))
         result.pages.append(SetPage(document_id=page.id, name=page.name, xml=f"{stem}.xml",
                                     image=image_name, pass_id=chosen.id, lines=lines))
+        if first_page_only:
+            break
     if out is not None:
         (out / MANIFEST).write_text(json.dumps(result.manifest(), indent=1), encoding="utf-8")
     return result
@@ -434,7 +439,7 @@ def refuse_an_empty_set(db: Any, request: Any) -> None:
     queued, then failed a second later with another reason. Counted as the preview counts it, nothing written;
     after a start's cheaper refusals (the yes, the token, the base reader)."""
     made = build_training_set(db, scope_ids=request.scope_ids, teacher=request.teacher,
-                              held_out_ids=request.held_out_ids, out_dir=None)
+                              held_out_ids=request.held_out_ids, out_dir=None, first_page_only=True)
     if not made.pages:
         raise EmptyTrainingSet(made.why_empty())
 

@@ -771,7 +771,7 @@ needs them.
   to train on: none of the 86 pages in scope can teach: 86 pages: no pass read by …"), and nothing is queued;
   the job's refusal says the same. The whys come first (#5710: an opening that named the pass made two pages
   whose photographs were not found look like a scope that missed subfolders). A folder in scope reaches the
-  pages in its subfolders.
+  pages in its subfolders. *Built note (#8310):* the start's empty-set check stops at the first page that can teach and skips photograph hashing (`kraken_set.build_training_set(first_page_only=True)`); the full build is unchanged.
   *Test:* `fichero-server/tests/unit/training/test_copied_pages_train_5699.py`,
   `fichero-server/tests/unit/training/test_training_scope_5710.py`.
 - `compute.tune.kraken-recognition` — **[PARTIAL]** (#4621, #5240) *Built on Hugging Face Jobs (#5398): `training/hf_kraken_train.py` (`ketos train -f page`, `-N 50 --schedule constant`, `compute.tune.kraken-schedule-is-fixed`) from a base reader card, best model returned; built on this Mac (`training/local.py`, `POST /api/training/kraken/here`, `compute.tune.on-this-mac`; tested in `fichero-server/tests/unit/jobs/test_training_on_this_mac.py`). Not built: the run in the cpu image, and character and word error rates on the held-out part returned with the model.* a `train-kraken-recognition` job runs `ketos train` on the

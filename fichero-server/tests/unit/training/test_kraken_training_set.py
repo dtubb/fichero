@@ -39,7 +39,7 @@ def _page(db, tmp_path, name: str, folder: Document, *, read_by: str | None = TE
                    parent_id=folder.id, status=Status.completed)
     db.save(doc)
     if read_by is not None:
-        registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(PAGE)}, BOOT)
+        registry.invoke(db, "format.import", {"document_id": doc.id, "path": str(PAGE), "ground_truth": False}, BOOT)  # a model's page, since #8394
         (made,) = db.query(SegmentPass, document_id=doc.id)
         made.model = read_by
         db.save(made)

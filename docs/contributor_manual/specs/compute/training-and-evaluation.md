@@ -527,7 +527,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   `hands.heldout.one-in-ten-silently` (`source/read-any-hand.md`, Step 1.1), and this line keeps the sheet that lists
   the pages and lets the person swap one.
 - `training.set.held-out-never-trained` — **[OK]** (#5398) a held-out page is never written to the set nor
-  sent. Built: `fichero-server/src/fichero_server/training/kraken_set.py`; tested in
+  sent. Built: `fichero-server/src/fichero_server/training/kraken_set.py` (a start's empty-set check stops at the first teaching page, #8310; the held-out rule is unchanged); tested in
   `fichero-server/tests/unit/training/test_kraken_training_set.py`
   (`test_held_out_pages_are_never_written`) and `fichero-server/tests/unit/training/test_evaluation_job.py`. The bake-off ranks by the policy that fits the checked text and its rows carry `batch_size` and `line_shapes` (`readers.bakeoff.policy-follows-the-convention`, `source/readers.md`).
 - `training.set.flagged-left-out-with-why` — **[PARTIAL]** (#5446) the sheet lists flagged lines left out,
