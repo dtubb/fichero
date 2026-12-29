@@ -73,3 +73,22 @@ def test_a_public_declaration_is_found_in_added_or_removed_lines_and_a_comment_i
     assert package_only.public_change(PUBLIC_REMOVED)
     assert not package_only.public_change("+// a public note\n+func helper() {}\n")
     assert not package_only.public_change("+++ b/x.swift\n+private func helper() {}\n")
+
+
+def test_open_attributed_and_setter_access_declarations_are_public_changes():
+    for line in ("+open class Foo {}\n", "+@available(macOS 14, *) public func f() {}\n", "+public private(set) var x = 1\n",
+                 "+final public class A {}\n", "+public lazy var y = 2\n", "+public weak var z: A?\n"):
+        assert package_only.public_change(line), line
+    assert not package_only.public_change("+private(set) var x = 1\n")
+
+
+def test_a_package_only_train_without_the_swift_core_rung_is_red_and_keeps_the_build():
+    r = package_only.decide([CORE_FILE], PKGS, diff=INTERNAL, core_result=None)
+    assert r.red
+    assert "build" in train.names_for([CORE_FILE], BUILD_PATHS, NO_UI, core=PKGS, core_run=False, route=r)
+
+
+def test_an_app_route_keeps_the_old_build_rule_and_no_package_means_no_diff_read():
+    r = _route(["fichero/fichero/Views/A.swift"])
+    assert "build" in train.names_for(["fichero/fichero/Views/A.swift"], BUILD_PATHS, NO_UI, route=r)
+    assert package_only.route_for("/nonexistent", "b", ["h"], ["README.md"], PKGS, False).kind == "app"

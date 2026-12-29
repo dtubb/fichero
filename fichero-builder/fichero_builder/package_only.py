@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # a declaration keyword after `public` (its modifiers may come first); a line that only mentions `public` in a comment does not match
-PUBLIC_DECL = re.compile(r"\s*(?:@\w+\s+)*public\s+(?:(?:final|static|override|convenience|required|indirect|nonisolated|mutating)\s+)*"
-                         r"(?:func|var|let|class|struct|enum|protocol|typealias|init|actor|extension|subscript)\b")
+PUBLIC_DECL = re.compile(r"\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:\w+(?:\(set\))?\s+)*(?:public|open)\s+(?:\w+(?:\(set\))?\s+)*"
+                         r"(?:func|var|let|class|struct|enum|protocol|typealias|init|actor|extension|subscript|macro|operator)\b")
 
 
 @dataclass(frozen=True)
@@ -56,10 +56,13 @@ def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | li
                  why="package-only: swift test on the candidate, no build, no lock, no hosted run")
 
 
-def route_for(repo, base: str, heads, files: list[str], core: tuple) -> Route:
-    """The route of a train over `files` from `base` to `heads`: `diff_facts` read, then `decide`."""
+def route_for(repo, base: str, heads, files: list[str], core: tuple, core_run: bool) -> Route:
+    """The route of a train over `files` from `base` to `heads`. The diff is read only when a file lies under a package; `core_run`
+    (the swift-core rung is named) stands for its result: without it a package-only route is red and keeps the build."""
+    if not any(_under(f, p) for f in files for p in core):
+        return decide(files, core)
     diff, renames = diff_facts(repo, base, heads, core)
-    return decide(files, core, diff=diff, renames=renames)
+    return decide(files, core, diff=diff, renames=renames, core_result={} if core_run else None)
 
 
 def diff_facts(repo, base: str, heads, core: tuple) -> tuple[str, list[tuple[str, str]]]:
