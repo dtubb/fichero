@@ -1859,6 +1859,16 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   when that area holds 4 of its last 5 trains green (the rule in `local.train.second-train-on-the-first`) and still queues, and only
   after `local.train.second-train-on-github` has run 10 second trains. The base reds (#8119, #8120, #8121, #8122) gate it: while any
   is open, depth stays at two. No gate is lowered to reach a depth.
+- `local.train.whole-tests-first-green-wins` [OK] (#9171, owner 2026-12-29; built) — with `[ci].hosted_whole = "rung"` a train's whole-tests rung
+  runs on GitHub and on the Macs at once, and the first green answers: the train lands without waiting for the Macs, and the other run is
+  told to stop (the Macs' run has no cancel hook, so it finishes on its own thread and its answer is dropped). A red from any runner holds the train, including a Mac red
+  that lands within `hosted_whole.GRACE_S` after a GitHub green. A hosted green sets the dirs it covered, and a Mac green hands its
+  own facts (dirs, infra, base marks) to the train thread, so an owed step is never held as owed-not-run and gets no `owed_wait_until`.
+  Paths outside python-check.yml's prefixes run on the Macs alone. Committed value of `hosted_whole`: `"rung"` (`hosted_swift` stays `report-yml`).
+  Tests: `fichero-builder/tests/test_hosted_whole.py::test_a_github_green_first_takes_the_rung_and_the_macs_are_not_waited_for`,
+  `fichero-builder/tests/test_hosted_whole.py::test_a_mac_red_that_lands_after_a_github_green_still_holds_the_train`,
+  `fichero-builder/tests/test_hosted_whole.py::test_a_mac_green_in_rung_mode_hands_its_facts_to_the_calling_thread`,
+  `fichero-builder/tests/test_train_queue.py::test_a_hosted_green_on_the_rung_covers_the_owed_dirs_and_leaves_no_lockout`.
 - `local.train.speculative-cancel-is-no-result` [OK] (#6589; speed idea 4; built 2026-12-02) — a second train cancelled because its
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
   that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
@@ -7534,7 +7544,7 @@ reliable).** Weekly Claude limits drive them. Each line below is built by an iss
   owner-bugs; remote-compute (HPC, #8427) and Fichero core, code-organization, join the focus),
   never by pausing a lane: a paused lane never checks its finished step, which was the 2026-12-14 stall.
   `[loop].only` gains perf-measure, builder-areas and builder-close, which were never started. Also set:
-  `parallel_builds = false`, `[ci] try_share = 14`, `daily_hosted = ["ios-sim","tests"]`, `hosted_whole = "report"`
+  `parallel_builds = false`, `[ci] try_share = 14`, `daily_hosted = ["ios-sim","tests"]`, `hosted_whole = "report"` (now `"rung"`, #9171)
   (checks go to GitHub's free hosted runners, no paid `-xlarge`). Later, once their steps land: `hosted_track = "on"`,
   `hosted_whole = "rung"`, `areas_at_once = true`, `[review].rotation` (#8354, #6589/#8279, #8216). Test: owed, in the
   loop's tests (a lane outside the priority list still checks its DONE; no lane is paused to make room).
