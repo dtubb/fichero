@@ -32,3 +32,14 @@ def test_a_guard_with_no_not_run_line_leaves_the_rung_a_plain_result(tmp_path, m
 
     assert r["ok"] is True
     assert not r.get("not_run") and not check_tool.rung_not_run(r)
+
+
+def test_a_since_guard_that_prints_not_run_sets_the_rung_not_run(tmp_path, monkeypatch):
+    """The --since swiftlint ratchet runs in since_guards, not in guards(): its `not run:` line must mark that rung."""
+    cfg = check_tool.Config(since_guards={"scripts/check_swiftlint_warning_ratchet.py": "fichero/"})
+    monkeypatch.setattr(check_tool, "_run", lambda name, *a, **k: {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "not run: no swiftlint\n", "stderr_tail": "", "argv": [f"scripts/{name}.py"]})
+
+    r = check_tool.since_guards(tmp_path, "base", ["fichero/x.swift"], cfg)
+
+    assert r["ok"] is True and r.get("not_run") is True
+    assert check_tool.rung_not_run(r) and "NOT RUN" in r["reason"] and "check_swiftlint_warning_ratchet" in r["reason"]
