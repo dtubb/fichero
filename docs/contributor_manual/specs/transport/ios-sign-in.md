@@ -90,7 +90,7 @@ way it arrived, gets its own session the Mac can revoke, and nothing is ever rea
   minted for this purpose and stores only as a hash (`POST /api/pair/enroll` already exchanges such a secret for a device
   token; nothing mints it today, `source/sharing-two-macs.md` `sharing.synced-device-pairs-by-host-code`). The item is rewritten
   whenever an address changes and deleted when the switch goes off. Never the owner key, never a session.
-  Acceptance: the item's payload has those fields and nothing else. *Test:* `OwnDevicesKeychainItemTests.swift` (the shape),
+  Acceptance: the item's payload has those fields and nothing else. *Test:* (the shape: no Swift test yet),
   `fichero-server/tests/unit/security/test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`. **Built in the engine:** `PUT /api/pair/own-devices` (Unix socket, owner) mints the 32-byte secret, stored only as a hash, retiring earlier ones; test `test_enrollment_secret_is_minted_hashed_and_revoked_to_spec.py`. **Built in Swift:** `OwnDevicesItem` (the four fields, `.ts.net` first), `OwnDevicesKeychain` and the Settings › Sharing › Advanced switch, which writes the item, deletes it when off and rewrites it when an address changes (`PUT /api/pair/own-devices` also names the engine); tests `fichero/Tests/Unit/general/Sharing/OwnDevicesConnectTests.swift`, `fichero-server/tests/unit/security/test_enroll_makes_one_device_per_redeem_to_spec.py`.
 - `signin.own.ios-finds-it-and-connects` — **[OK]** (#6568) an iPhone or iPad on the same Apple ID, with iCloud Keychain on,
   finds the item on launch (and on foreground), shows the Mac by name under "Your Macs", dials its addresses in turn
