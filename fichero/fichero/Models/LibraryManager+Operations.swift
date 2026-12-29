@@ -34,9 +34,11 @@ extension LibraryManager {
 
         // The test app opens only libraries under its allowed root (#8322). Every caller wants a
         // reference, so a refused library answers the Global library: nothing outside the root opens.
-        if !LibraryOpenPolicy.current.permits(url),
-           let global = openLibraries.first(where: { $0.id == Self.globalLibraryId }) {
+        if !LibraryOpenPolicy.current.permits(url) {
             libraryManagerLogger.error("Refused to open a library outside the allowed root: \(url.lastPathComponent)")
+            guard let global = openLibraries.first(where: { $0.id == Self.globalLibraryId }) else {
+                preconditionFailure("the Global library is always open; a refused library must not fall through")
+            }
             return global
         }
 
