@@ -3,6 +3,7 @@
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
+RESERVED: list = [0]  # #9156: set by order(): how many priority heads are waiting; a lower lane's start leaves that many slots free
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long is named by the starved alert as freed; since #8698 a blocked step holds no slot at all
 ORDERS: list = [{}]  # #8699: issue number -> the GitHub Order at the last project_sync, read from its cache by the tick (never fetched)
@@ -54,6 +55,11 @@ def yields(lane: dict, handles: dict) -> bool:
     return lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and DEMAND[0]
 
 
+def reserved_for(lane: dict) -> int:
+    """#9156: the slots a lower lane leaves to the waiting priority heads; a priority lane reserves none."""
+    return 0 if lane["id"] in PRIORITY[0] else RESERVED[0]
+
+
 def waiting_continuations(lanes: list, handles: dict) -> int:
     """Retained non-priority sessions whose step waits queued for its next brief or fix round: under demand they hold no slot."""
     return sum(1 for x in lanes if queued_head(x) and yields(x, handles))
@@ -86,6 +92,7 @@ def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     """The lanes to tick, in order: only `ours` with work. #8699: by GitHub build order (the cursor step's lowest cached Order; a lane
     with none sorts after every lane that has one), then a ready priority lane before the rest (it breaks ties only), then by `key`."""
     DEMAND[0] = demand(lanes, handles, PRIORITY[0])
+    RESERVED[0] = sum(1 for x in lanes if priority_ready(x, handles, PRIORITY[0]) and not x.get("paused"))
 
     def rank(x):
         b = build_order(x)

@@ -891,6 +891,29 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
     return True
 
 
+def _yield_to_priority(ordered: list, handles: dict, procs: Procs, workers_n: int) -> list:
+    """#9156: a priority head waits and every worker is held: the lowest-priority holder idle at its prompt or between pieces (a handoff
+    newer than its last write; a session mid tool call has none) is closed, its handoff kept, and its step queued to resume from it.
+    One lane per tick; the holders mid call keep their windows. Returns the order it was given."""
+    if not lane_priority.RESERVED[0] or _working(handles) < workers_n:
+        return ordered
+    for lane in reversed(ordered):
+        s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
+        if lane["id"] not in handles or lane["id"] in lane_priority.PRIORITY[0] or lane.get("kind") == "external" or not s or s["state"] != "sent":
+            continue
+        if not (text := procs.handoff_of(lane)):
+            continue
+        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
+        keep.write_text(text)
+        s["handoff"] = str(keep)
+        _close_idle(lane, s, handles, procs, "a priority head waits for the slot")
+        _reopen_brief(lane, s)
+        s["state"], s["why"], s["entered_at"] = "queued", "its slot went to a priority head: it resumes from its handoff", _now()
+        store(lane)
+        return ordered
+    return ordered
+
+
 def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     """local.flow.idle-sessions-close: a step waiting in a train has no session. It closes with no flag and no handoff needed (a handoff
     the tree holds is kept for the next session); a send-back starts a new session on the brief, the findings and the branch head."""
@@ -1308,7 +1331,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                 return False
         s.pop("held", None)
         try:
-            if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
+            if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) + lane_priority.reserved_for(lane) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
                 return True
             if h is None:
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
@@ -4515,7 +4538,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up):
+    for lane in _yield_to_priority(lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up), handles, procs, workers_n):
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
