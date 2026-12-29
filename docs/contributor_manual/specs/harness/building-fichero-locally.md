@@ -4625,7 +4625,7 @@ browser (the report file above); and whether 20 MB of history is enough.
 - `pipeline.test-red-on-base` [PARTIAL] — the branch's changed or new test files are copied into a scratch
   worktree at origin/integration and must fail there, and must pass on the branch; a test that passes on the base
   proves nothing. Tests: `pipeline/tests/test_checks.py::test_red_on_base_fails_a_test_that_passes_on_base`,
-  `pipeline/tests/test_checks.py::test_red_on_base_passes_a_real_fix`. Done-check 2026-12-27: its tests live only in the legacy `pipeline/tests/` package, not in the builder (`local.reliable.ok-names-a-test-that-exists`). Owed test: a builder-side test, #8711.
+  `pipeline/tests/test_checks.py::test_red_on_base_passes_a_real_fix`. Builder tests (#8711): `fichero-builder/tests/test_red_on_base.py::test_three_changed_test_files_make_one_base_run` (a test that fails on base passes the rung), `fichero-builder/tests/test_red_on_base.py::test_each_files_verdict_is_read_from_the_one_runs_report` (a test that passes on base is NOT RED ON BASE).
 - `pipeline.review` [PARTIAL] (#6116) — built: `python -m pipeline send-back <item>` re-dispatches a NOT_READY item to its coder with the findings (the scheduler does it for a binding one within the retries). a verdict is `verdict(issue, sha, READY|NOT_READY, by, findings)`; a short sha
   is resolved with `rev-parse`; it binds only from the reviewer role and only when the sha is the worktree's live
   head AND the sha of the item's last check AND that check was green: a red check sends a `checked` or `reviewed`
