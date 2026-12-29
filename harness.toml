@@ -517,6 +517,7 @@ rules = [
   { re = '\bgit\s+stash\b', reason = "git stash is shared by every worktree; commit a WIP instead" },
   { re = '\bgit\s+push\b', reason = "workers never push; the land step pushes (main and integration are PR/land only)" },
   { re = '\bxcodebuild\b', reason = "xcodebuild quits the maintainer's running app; the manager builds" },
+  { re = '(?:^|[;&|(]\s*|-m\s+|\brun\s+(?:-\S+\s+)*|/)pytest\b(?![^;&|]*\.py)', reason = "run only the test files you changed or named (path/to/test_x.py or ::test); the check slots and the train run the whole suites (#9188)" },
   { re = '\bpkill\b', reason = "pkill by pattern kills other agents' processes" },
   { re = '\bkillall\b', reason = "killall by pattern kills other agents' processes" },
   { re = '\bls\b[^|;&]*(&&|;|\|)[^|;&]*\brm\s+-\w*[rR]', reason = "an ls and an rm -r in one command wiped a directory once; list, then delete as separate steps" },
