@@ -24,6 +24,13 @@ extension EmbeddedBackendService {
         inherited.filter { !$0.key.hasPrefix("FICHERO_") }
     }
 
+    /// The one inherited FICHERO_* key the embedded engine keeps: `FICHERO_LIBRARY_ALLOWED_ROOTS`, the engine's own
+    /// rule for which libraries may open (`path_security.configured_library_allowed_roots`). It only narrows what
+    /// opens, so a test app launched with it can never open a library outside those roots (#8322).
+    static func allowedRootsPassThrough(inheriting inherited: [String: String]) -> [String: String] {
+        inherited.filter { $0.key == "FICHERO_LIBRARY_ALLOWED_ROOTS" && !$0.value.isEmpty }
+    }
+
     /// Whether the spawn may pre-write its freshly minted bootstrap token to
     /// `.api-key` (2026-08-04 clobber fix). Only an ABSENT or EMPTY file may
     /// be pre-written: a non-empty file is some engine's live credential —
