@@ -41,6 +41,9 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
     return r.returncode == 0 and int(r.stdout.strip() or 0) == 0
 
 
+CITES = "a commit there cites the step's issue"
+
+
 def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) -> str:
     """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). Never the tree's HEAD.
     With the step's recorded head: a commit on origin citing one of the step's issues (`#N`) lands it when the head is on origin and that
@@ -58,8 +61,6 @@ def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) ->
     if head in other_heads:
         return ""
     greps = ["-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)]  # several --grep are ORed
-    if not _git(worktree, "log", origin, "--format=%H", *greps).stdout.split():
-        return ""
     if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and _git(worktree, "log", head, "--format=%H", "-1", *greps).stdout.strip():
         return head
     mine = _patch_id(worktree, head)
@@ -85,11 +86,10 @@ def _patch_id(worktree: str, sha: str) -> str:
 
 def land_on_origin(lane: dict, s: dict, sha: str, why: str, move, end) -> bool:
     """#8565: a step whose work is already on origin lands as it is: `sha` is the origin commit that holds it (the step's head is set to
-    it), or '' for an external lane's batch with no commit of its own on origin (#6466, `why` is the chain's reason). Its open alerts are
+    it), or '' for an external lane's batch with no commit of its own on origin (#6466); `why` is the reason in the moves-on row. Its open alerts are
     answered, the cursor moves on, and one moves-on row is written. Nothing is sent."""
     from fichero_builder import queue  # queue imports this module: the alert and moves-on helpers are looked up at call time
     note = f"already on origin at {sha[:9]}" if sha else "already on origin"
-    why = "a commit there cites the step's issue" if sha else why
     queue.close_alerts(lane["id"], s["step"], note)
     if sha:
         s["head"] = sha

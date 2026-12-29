@@ -738,6 +738,29 @@ def test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on
     assert lane_x["steps"][1]["state"] == "blocked" and len(_alerts()) == 1
 
 
+def test_a_step_whose_recorded_head_is_not_on_origin_but_a_rebased_copy_is_landed_at_the_copy(state, tmp_path):
+    """#8565 review: the writer's head was rebased by a train, so origin holds a cherry-picked copy (another sha, same patch) that cites
+    the issue: the step lands at the copy's sha and nothing is sent."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
+    first = g(wt, "rev-parse", "HEAD")
+    seed = tmp_path / "seed"
+    (seed / "other").write_text("o")
+    g(seed, "add", "."), g(seed, "commit", "-qm", "another landing first")
+    g(seed, "fetch", "-q", str(wt), "HEAD")
+    g(seed, "cherry-pick", "FETCH_HEAD")
+    copy = g(seed, "rev-parse", "HEAD")
+    g(seed, "push", "-q", str(tmp_path / "origin.git"), "integration")
+    g(wt, "fetch", "-q", "origin")
+    assert first != copy and g(wt, "merge-base", "origin/integration", first) != first, "the head is not on origin"
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    _record_head(first)
+    fake = Fake()
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert fake.starts == [] and lane_x["steps"][0]["state"] == "landed" and lane_x["steps"][0]["head"] == copy
+
+
 def test_a_writer_reporting_an_empty_branch_after_a_rebased_earlier_step_stays_blocked(state, tmp_path):
     """#8565 review: step 1's real head was rebased by a train onto another parent, so origin holds a copy with a different sha and the
     recorded head is not on origin. The tree is reset to origin's tip; step 2 commits nothing and reports `already-landed`: it stays
