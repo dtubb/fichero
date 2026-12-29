@@ -3,6 +3,7 @@ size baseline; it imports nothing from queue (the caller passes the lanes and th
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from collections.abc import Callable
 
 HOURS: list = [(1, 5)]  # [loop].daily_hours: the daily builds' window (#8592), set by queue.apply_loop_cfg
@@ -23,11 +24,28 @@ def in_hours(t: int, a: int, b: int) -> bool:
     return True if a == b else a <= t < b if a < b else t >= a or t < b
 
 
-def in_daily_window(now: float, hours: tuple) -> bool:
-    """Whether the local hour of `now` is inside `hours` = (from, to) (see in_hours)."""
-    return in_hours(time.localtime(now).tm_hour, *hours)
+def retry_file(marker: Path) -> Path:
+    return marker.with_name("daily-builds.retry")
 
 
-def train_waiting(lanes: list, cannot_move: Callable[[dict, dict], str]) -> bool:
-    """A step waits for a merge train: in the `train` state, no train carries it yet, and `cannot_move(lane, step)` is false (a paused lane's step is not waiting)."""
-    return any(st["state"] == "train" and not st.get("train_id") and not cannot_move(x, st) for x in lanes for st in x["steps"])
+def retry_now(marker: Path) -> None:
+    """A retry on the daily-builds alert (#6502): the day's marker is gone and a one-shot file lets the next tick run the builds outside the window and past a waiting train."""
+    marker.unlink(missing_ok=True)
+    retry_file(marker).touch()
+
+
+def started(marker: Path, now: float) -> None:
+    """The daily builds start: the day's marker is written and the one-shot retry file is spent."""
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{now}\n")
+    retry_file(marker).unlink(missing_ok=True)
+
+
+def in_daily_window(now: float, hours: tuple, marker: Path) -> bool:
+    """Whether the local hour of `now` is inside `hours` = (from, to) (see in_hours), or a retry is pending."""
+    return retry_file(marker).exists() or in_hours(time.localtime(now).tm_hour, *hours)
+
+
+def train_waiting(lanes: list, cannot_move: Callable[[dict, dict], str], marker: Path) -> bool:
+    """A pending retry never waits for a train. Otherwise a step waits for a merge train: in the `train` state, no train carries it yet, and `cannot_move(lane, step)` is false (a paused lane's step is not waiting)."""
+    return not retry_file(marker).exists() and any(st["state"] == "train" and not st.get("train_id") and not cannot_move(x, st) for x in lanes for st in x["steps"])

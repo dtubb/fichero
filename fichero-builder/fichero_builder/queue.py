@@ -2357,7 +2357,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
         journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
         return 1, f"REFUSED: {why}"
     if a.get("lane") == "-" and a.get("step") == "daily-builds" and action == "retry":  # #6502: the builds run at the next tick
-        (journal.STATE / DAILY).unlink(missing_ok=True)
+        daily_window.retry_now(journal.STATE / DAILY)
         journal.append("alert-answer", id=alert_id, action=action, ok=True, detail="the daily builds run at the next tick")
         return 0, f"{alert_id}: retry (the daily builds run at the next tick)"
     if action == "ask-owner" and a.get("issues") and not any(x["id"] == a["lane"] and any(s["step"] == a["step"] for s in x["steps"]) for x in load()):
@@ -2929,8 +2929,7 @@ def reconcile_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
+    daily_window.started(marker, time.time())
 
     def run_it():
         rc, output = procs.reconcile_nightly()
@@ -2951,16 +2950,15 @@ def daily_when_due(procs: Procs, chains: dict | None) -> None:
     """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
     on the build remote (`builder daily-builds`, only inside `[loop].daily_hours` and when no train waits, #8592): a `daily-builds` row, and an alert when one is red. It runs
     in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
-    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS) or not daily_window.in_daily_window(_now(), daily_window.HOURS[0]):  # #8592
+    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS) or not daily_window.in_daily_window(_now(), daily_window.HOURS[0], journal.STATE / DAILY):  # #8592
         return
     marker = journal.STATE / DAILY
     with contextlib.suppress(OSError, ValueError):
         if time.time() - float(marker.read_text()) < DAILY_S:
             return
-    if daily_window.train_waiting(load(), _cannot_move):  # #8592: last, it reads every lane
+    if daily_window.train_waiting(load(), _cannot_move, marker):  # #8592: last, it reads every lane
         return
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
+    daily_window.started(marker, time.time())
 
     def run_it():
         rc, output = procs.daily_builds()
@@ -2995,8 +2993,7 @@ def uv_prune_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
+    daily_window.started(marker, time.time())
 
     def run_it():
         rc, output = procs.uv_prune()
@@ -3149,8 +3146,7 @@ def gh_watch_when_due(procs: Procs, chains: dict | None) -> None:
             return
     except (OSError, ValueError):
         pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
+    daily_window.started(marker, time.time())
 
     def run_it():
         try:

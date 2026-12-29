@@ -850,6 +850,24 @@ def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_re
     assert 'action: "park"' in page.split("function Alerts")[1].split("function Resolved")[0], "a no-action alert can be parked from the page"
 
 
+def test_a_retry_on_a_daily_builds_alert_runs_the_builds_outside_the_window_and_past_a_waiting_train(state, monkeypatch):
+    """#6502 under #8592: retry bypasses [loop].daily_hours and the waiting-train check for one run; the one-shot file is spent by it."""
+    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (15, 0, 0, 0, 0, -1)))
+    fake = Fake()
+    ran = []
+    fake.procs.daily_builds = lambda: (ran.append(1), (1, "ios-sim: RED boom"))[1]
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [], "15:00 is outside the window: the builds do not start by themselves"
+    alert_id = queue.alert("-", "daily-builds", "a daily build is red: ios-sim: RED boom", "x", ["retry"])
+    monkeypatch.setattr(queue.daily_window, "train_waiting", lambda lanes, cannot_move, marker: not queue.daily_window.retry_file(marker).exists())
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [], "a waiting train holds them without a retry"
+    assert queue.answer(alert_id, "retry")[0] == 0
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [1], "retry: the builds run at the next tick, outside the window, past the train"
+    assert not queue.daily_window.retry_file(journal.STATE / queue.DAILY).exists()
+
+
 def test_a_queued_step_that_never_started_is_dropped_with_its_reason_and_a_sent_one_is_refused(state, capsys):
     """local.queue.drop-takes-a-queued-step (Step 2.12): a step queued by mistake no longer has to be parked first."""
     for n in ("1.1", "1.2"):
