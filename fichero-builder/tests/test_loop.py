@@ -683,6 +683,12 @@ def _origin_landing(fake, wt):
     fake.procs.origin_landing = lambda lane, step: done_range.origin_landing(lane["worktree"], "integration", step, [x.get("head") for x in lane["steps"] if x is not step])
 
 
+def _queued_before(n=0):  # the lane's cursor step was queued at epoch `n`, before the commits the fixture made
+    lanes = queue.load()
+    lanes[0]["steps"][0]["queued_at"] = n
+    queue.save(lanes)
+
+
 def _record_head(sha):  # a writer's recorded head on the lane's cursor step
     lanes = queue.load()
     lanes[0]["steps"][0]["head"] = sha
@@ -789,11 +795,38 @@ def test_a_writer_reporting_an_empty_branch_after_a_rebased_earlier_step_stays_b
     assert lane_x["steps"][1]["state"] == "blocked" and len(_alerts()) == 1
 
 
+def test_a_writer_reporting_an_empty_branch_for_a_two_issue_step_with_one_fixes_line_stays_blocked(state, tmp_path):
+    """#8565 review: the step cites #8565 and #8566; origin has a `Fixes #8565` commit but none for #8566, so the step stays blocked."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nFixes #8565")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565, 8566])
+    _queued_before()
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][0]["state"] == "blocked" and len(_alerts()) == 1
+
+
+def test_a_writer_reporting_an_empty_branch_whose_fix_is_older_than_the_step_stays_blocked(state, tmp_path):
+    """#8565 review: a `Fixes #8565` commit made before the step was queued (a reopened issue) does not land it."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nFixes #8565")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    _queued_before(4_000_000_000)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][0]["state"] == "blocked" and len(_alerts()) == 1
+
+
 def test_a_writer_reporting_an_empty_branch_whose_work_is_on_origin_is_landed_not_blocked(state, tmp_path):
     """#8565: a writer's `already-landed` on a worker lane with its issue cited on origin lands the step; no alert."""
     wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nFixes #8565")
     g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
     queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    _queued_before()
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
     _origin_landing(fake, wt)
     queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)

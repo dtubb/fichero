@@ -48,15 +48,18 @@ def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) ->
     """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). Never the tree's HEAD.
     With the step's recorded head: a commit on origin citing one of the step's issues (`#N`) lands it when the head is on origin and that
     commit is in the head's history, or when its patch-id is the head's (a rebased copy); never another step's recorded head. With no
-    recorded head (a writer reported an empty branch) the step has no commits of its own to match, so only a commit on origin that
-    finishes one of its issues (a `Fixes|Closes|Resolves #N` line) lands it; a `Part of #N` commit is an earlier step's."""
+    recorded head (a writer reported an empty branch) the step has no commits of its own to match, so only a commit made since the step was queued that
+    finishes each of its issues (a `Fixes|Closes|Resolves #N` line per issue) lands it; a `Part of #N` commit is an earlier step's."""
     issues = step.get("issues") or []
     if not issues or not Path(worktree).is_dir():
         return ""
     origin = f"origin/{branch}"
     if not step.get("head"):
-        finish = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)" for n in issues)).stdout.split()
-        return finish[0] if finish else ""
+        since = step.get("queued_at")  # a step queued before this field existed fails closed
+        if since is None:
+            return ""
+        finish = [_git(worktree, "log", origin, "--format=%H", f"--since={int(since)}", "-E", f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)").stdout.split() for n in issues]
+        return finish[0][0] if all(finish) else ""
     head = step["head"]
     if head in other_heads:
         return ""

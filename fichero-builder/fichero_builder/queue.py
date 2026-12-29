@@ -1307,8 +1307,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         try:
             if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
                 return True
-            if s.get("head") and (sha := procs.origin_landing(lane, s)):  # #8565: before a session is sent, a step with a writer's recorded head whose work is on origin is landed (never the tree's HEAD: a tree level with origin is a step not yet started)
-                return done_range.land_on_origin(lane, s, sha, done_range.CITES, move, fresh_stop)
             if h is None:
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
                         and not THIN_EPISODE[0] and _now() - THINNED_AT[0] >= THIN_EVERY_S:  # local.disk.thin-snapshots-before-holding: what a sweep freed may be pinned by a snapshot
@@ -1335,6 +1333,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     return False
                 s.pop("disk_held", None)
                 THIN_EPISODE[0] = False  # the floor is met: the next low reading is a new episode
+            if h is None and s.get("head") and (sha := procs.origin_landing(lane, s)):  # #8565: before a session is sent, after the slot, auth and disk holds, a step with a writer's recorded head whose work is on origin is landed (never the tree's HEAD)
+                return done_range.land_on_origin(lane, s, sha, done_range.CITES, move, fresh_stop)
             if s.get("rules_wait") == s.get("head", "") and DRAIN[0]:  # refused by newer rules, the re-exec is coming: no start, no row until then
                 return False
             s["trees"], s["trees_at"] = procs.trees(_others(lane, handles, procs, lanes)), time.strftime("%Y-%m-%dT%H:%M:%S")  # #8256: after the slot, in-flight, backoff, disk and claim-free gates (a lane that cannot start costs no git call); before the claim
