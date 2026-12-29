@@ -416,3 +416,15 @@ def test_a_build_the_router_sends_to_a_second_gate_dir_of_a_build_runner_host_ne
         with pytest.raises(TimeoutError):
             with check_tool.build_lock(gate1, wait_s=0.2):  # a second build on gate 1 waits
                 pass
+
+
+def test_a_build_on_a_declared_build_slot_takes_no_host_wide_xcode_lock(tmp_path, monkeypatch):
+    """#8592: a machine of build_slots > 1 keeps its own limit (dev-workflows.pool.one-heavy-per-machine): the slot's lock, no xcode-host.lock."""
+    fake = Fake(monkeypatch, tmp_path)
+    check_tool.BUILD_SLOT[0] = 1
+    try:
+        assert check_tool._remote_build(tmp_path, _cfg(), reuse=False)["ok"]
+    finally:
+        check_tool.BUILD_SLOT[0] = None
+    outer = shlex.split(dict(fake.argvs)["build"][-1])
+    assert outer[3] == f"{REAL}/build-slot-1.lock" and outer[7] == ""

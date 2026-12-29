@@ -2417,7 +2417,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase.rsplit('/', 1)[0]}/{TEST_HOST_LOCK}", script, wait_s=lock_wait_s,
                                limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", script, wait_s=lock_wait_s,
-                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0), host="" if lock == "heavy-ios.lock" else f"{rbase.rsplit('/', 1)[0]}/xcode-host.lock")  # #8592 fix 4: one Xcode build per host, beside the gate dirs; the side-by-side iOS compile keeps its own lock only
+                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0), host="" if lock == "heavy-ios.lock" or BUILD_SLOT[0] is not None else f"{rbase.rsplit('/', 1)[0]}/xcode-host.lock")  # #8592 fix 4: one Xcode build per host, beside the gate dirs; the side-by-side iOS compile and a declared build slot keep their own lock only
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
     log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
