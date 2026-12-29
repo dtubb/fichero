@@ -4,6 +4,7 @@ only when the worker is gone. The processes are fakes; the transitions and rows 
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -668,9 +669,12 @@ def test_verify_all_waits_while_a_lane_is_busy_and_never_runs_for_an_unpushed_la
 
 
 
-def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert(state):
-    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, built once a day; no [check.daily_builds] = never."""
+def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert(state, monkeypatch):
+    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, built once a day; no [check.daily_builds] = never.
+    #8592 (ruled 2026-12-29): they start only inside [loop].daily_hours (default 01:00-05:00) and only when no train waits, so the
+    clock is pinned to 02:00 local; every assert below is unchanged."""
     fake = Fake()
+    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (2, 0, 0, 0, 0, -1)))
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert not (journal.STATE / queue.DAILY).exists(), "no daily builds declared: nothing runs"
