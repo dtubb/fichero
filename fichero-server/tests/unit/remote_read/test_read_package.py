@@ -208,3 +208,32 @@ def test_a_folder_of_only_non_images_names_them_in_the_refusal(db, tmp_path, arc
                      parent_id=folder.id, sequence=1))
     with pytest.raises(NotSendable, match="README.md"):
         build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=archive[1], out_dir=tmp_path / "pkg")
+
+
+def test_only_the_scaled_page_is_hashed_and_the_same_pages_pack_the_same_files(db, tmp_path, archive, monkeypatch):
+    """WHY (#8314): a scan is read to be scaled once and the hash is of the scaled file that travels, not
+    of the full-size original too; scaling pages side by side must not change which files the package holds."""
+    from fichero_server.remote_read import package as package_module
+
+    folder, step = archive
+    first = build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=step, out_dir=tmp_path / "one")
+    hashed = []
+    real = package_module._sha256
+    monkeypatch.setattr(package_module, "_sha256", lambda path: hashed.append(Path(path)) or real(path))
+    second = build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=step, out_dir=tmp_path / "two")
+
+    assert not [p for p in hashed if p.parent.name == "photos"]
+    assert sorted(hashed).count(hashed[0]) == 1 and len([p for p in hashed if p.suffix == ".part"]) == 3
+    assert [s.get("image") for s in first.sources] == [s.get("image") for s in second.sources]
+    assert sorted(p.name for p in (tmp_path / "two" / "images").iterdir()) == sorted(p.name for p in (tmp_path / "one" / "images").iterdir())
+
+
+def test_a_vision_model_reads_in_bigger_shards_than_kraken_unless_the_request_says(db):
+    """WHY (#8314): every shard is a container that fetches and loads the vision model, so its default is
+    larger; a shard size the request names is kept."""
+    from fichero_server.models.compute_requests import ReadAtScaleRequest
+
+    kraken = ReadAtScaleRequest(scope_ids=["a"], card="k")
+    vlm = ReadAtScaleRequest(scope_ids=["a"], card="m", reader="vlm")
+    named = ReadAtScaleRequest(scope_ids=["a"], card="m", reader="vlm", shard_size=50)
+    assert (kraken.shard_size, vlm.shard_size, named.shard_size) == (50, 250, 50)

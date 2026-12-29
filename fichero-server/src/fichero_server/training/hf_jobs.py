@@ -23,6 +23,8 @@ TRAINER = Path(__file__).with_name("hf_kraken_train.py")
 LORA_TRAINER = Path(__file__).with_name("hf_vision_lora_train.py")
 BUCKET_NAME = "fichero-training"
 MOUNT = "/work"
+#: Page images sync here once, whatever the job (their names are their hashes).
+SHARED_IMAGES = "shared-images"
 #: A T4 is plenty for a Kraken reader (~5 M parameters); the price is read before sending.
 DEFAULT_FLAVOR = "t4-small"
 #: Always explicit: the service ends a Job at 30 minutes unless told otherwise.
@@ -226,8 +228,19 @@ class HfJobsTarget:
     def send(self, local_dir: str | Path, job_key: str) -> str:
         """Put a prepared folder into the job's `data` folder in the private bucket."""
         self.api.create_bucket(self.bucket, private=True, exist_ok=True, token=self.token)
-        self.api.sync_bucket(str(local_dir), self._uri(job_key, "data"), token=self.token)
+        images = Path(local_dir) / "images"
+        if images.is_dir():  # named by their hash: one shared copy, never sent again for a later job (#8314)
+            self.api.sync_bucket(str(images), f"hf://buckets/{self.bucket}/{SHARED_IMAGES}",
+                                 ignore_existing=True, token=self.token)
+            self.api.sync_bucket(str(local_dir), self._uri(job_key, "data"), exclude=["images/*"], token=self.token)
+        else:
+            self.api.sync_bucket(str(local_dir), self._uri(job_key, "data"), token=self.token)
         return self._uri(job_key, "data")
+
+    @property
+    def shared_images(self) -> str:
+        """Where the shared page images are, inside a Job."""
+        return f"{MOUNT}/{SHARED_IMAGES}"
 
     def cheapest(self, flavors: tuple[str, ...] | list[str]) -> str:
         """The flavour among these with the lowest listed price an hour; refused when none is listed."""

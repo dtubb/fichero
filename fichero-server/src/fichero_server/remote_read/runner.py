@@ -216,7 +216,8 @@ def reader_for(step: dict[str, Any]) -> Callable[..., Callable[[Any], list[dict[
 
 def run_shard(package: Path, shard: int, out: Path, *, reader: Callable[..., list[dict[str, Any]]] | None = None,
               get: Callable | None = None, device: str = "cuda:0", sleep: Callable[[float], None] = time.sleep,
-              lines_finder: Callable[[Any], list[dict[str, Any]]] | None = None) -> dict[str, Any]:
+              lines_finder: Callable[[Any], list[dict[str, Any]]] | None = None,
+              shared_images: Path | None = None) -> dict[str, Any]:
     """Read one shard: each source through the package's `stage`, its steps in order (`compute.recipe.fuse-same-place-steps`).
     `["read"]` is a read that finds its own lines; `["lines", "read"]` finds the lines (`<id>.lines.xml`) and reads
     those. Each source's outcome records each step's end and seconds; `ok` is the last step's."""
@@ -266,7 +267,7 @@ def run_shard(package: Path, shard: int, out: Path, *, reader: Callable[..., lis
                 data = fetcher.fetch(seen)
                 image = Image.open(io.BytesIO(data))
             else:
-                image = Image.open(images / source["image"])
+                image = Image.open(shared_images / Path(source["image"]).name if shared_images else images / source["image"])
             image.load()
             image = image.convert("RGB")
             found = None
@@ -333,6 +334,7 @@ def main() -> None:
     parser.add_argument("--shard", type=int)
     parser.add_argument("--out")
     parser.add_argument("--device", default="cuda:0")
+    parser.add_argument("--images", help="a folder of the page images, named by hash, shared by every job (#8314)")
     parser.add_argument("--prefetch", action="store_true", help="fetch the IIIF images into the package, and stop")
     args = parser.parse_args()
     if args.prefetch:
@@ -341,7 +343,8 @@ def main() -> None:
         return
     if args.shard is None or not args.out:
         parser.error("--shard and --out are needed to read a shard")
-    outcome = run_shard(Path(args.package), args.shard, Path(args.out), device=args.device)
+    outcome = run_shard(Path(args.package), args.shard, Path(args.out), device=args.device,
+                        shared_images=Path(args.images) if args.images else None)
     failed = [k for k, v in outcome["sources"].items() if not v.get("ok")]
     print(f"shard {args.shard}: {len(outcome['sources']) - len(failed)} read, {len(failed)} failed", flush=True)
 
