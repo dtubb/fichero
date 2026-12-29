@@ -545,3 +545,39 @@ def test_a_train_with_no_reserve_takes_no_ordinary_slot_and_holds_back_no_check(
     monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
     with work.ladder_slot("busy-check", ["a"], 1):
         assert work.in_train_slot("t3", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, ladder-2
+
+
+def test_a_check_does_not_clash_with_a_train_slot_when_the_ordinary_count_grows_over_it(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-67): the train's reserve slot has an empty file list; if SLOTS grows over it mid-train a check still gets
+    a free ordinary slot and does not read the train's slot as a clash."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+
+    def during_train():
+        monkeypatch.setattr(work, "SLOTS", [2])  # the host's load dropped: the train's slot is now inside the ordinary range
+        with work.ladder_slot("check", ["b"], 4, sleep=lambda _: (_ for _ in ()).throw(TimeoutError)) as slot:
+            return slot
+
+    assert work.in_train_slot("t", 1, during_train) == "ladder"  # the free ordinary slot, not a wait on the train
+
+
+def test_a_train_keeps_the_reserve_it_entered_with_when_count_slots_zeroes_it_while_it_waits(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-67): in_train_slot reads SLOTS and TRAIN_RESERVE once; ladder_slot never rescans the ordinary slots."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    real = work.ladder_slot
+
+    def zeroed_first(*a, **k):  # count_slots runs between in_train_slot's read and ladder_slot's
+        monkeypatch.setattr(work, "TRAIN_RESERVE", [0])
+        monkeypatch.setattr(work, "SLOTS", [0])
+        return real(*a, **k)
+
+    monkeypatch.setattr(work, "ladder_slot", zeroed_first)
+    with real("busy", ["a"], 1):
+        assert work.in_train_slot("t", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, not an ordinary one
