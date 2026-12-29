@@ -5,6 +5,17 @@ import SwiftUI
 
 extension LibraryManager {
 
+    /// The Global library when the test app's allowed root refuses `url` (#8322); nil when it may open.
+    /// Never falls through: a refusal without the Global library is a programming error.
+    private func refusedLibraryReference(for url: URL) -> LibraryReference? {
+        guard !LibraryOpenPolicy.current.permits(url) else { return nil }
+        libraryManagerLogger.error("Refused to open a library outside the allowed root: \(url.lastPathComponent)")
+        guard let global = openLibraries.first(where: { $0.id == Self.globalLibraryId }) else {
+            preconditionFailure("the Global library is always open; a refused library must not fall through")
+        }
+        return global
+    }
+
     /// Open a library from a URL
     /// If already open, returns the existing reference
     /// - Parameters:
@@ -34,13 +45,7 @@ extension LibraryManager {
 
         // The test app opens only libraries under its allowed root (#8322). Every caller wants a
         // reference, so a refused library answers the Global library: nothing outside the root opens.
-        if !LibraryOpenPolicy.current.permits(url) {
-            libraryManagerLogger.error("Refused to open a library outside the allowed root: \(url.lastPathComponent)")
-            guard let global = openLibraries.first(where: { $0.id == Self.globalLibraryId }) else {
-                preconditionFailure("the Global library is always open; a refused library must not fall through")
-            }
-            return global
-        }
+        if let refused = refusedLibraryReference(for: url) { return refused }
 
         // Create document for this library (state is managed by backend)
         let document = FicheroDocument()
