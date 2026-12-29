@@ -43,7 +43,8 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
 
 def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) -> str:
     """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). The step's head is its
-    recorded head or the tree's HEAD, and never another step's recorded head. A commit on origin citing one of the step's issues (`#N`)
+    recorded head or, for a writer's report of an empty branch, the tree's HEAD; never another step's recorded head (the loop asks before
+    a send only for a step that has a recorded head). A commit on origin citing one of the step's issues (`#N`)
     lands it when the head is on origin and that commit is in the head's history, or when its patch-id is the head's (a rebased copy)."""
     issues = step.get("issues") or []
     if not issues or not Path(worktree).is_dir():
@@ -52,9 +53,7 @@ def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) ->
     if not head or head in other_heads:
         return ""
     origin = f"origin/{branch}"
-    cites = []
-    for n in issues:
-        cites += _git(worktree, "log", origin, "--format=%H", "-E", f"--grep=#{n}([^0-9]|$)").stdout.split()
+    cites = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)).stdout.split()  # one pass: several --grep are ORed
     if not cites:
         return ""
     if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and any(
@@ -83,6 +82,7 @@ def land_on_origin(lane: dict, s: dict, sha: str, why: str, move, end) -> bool:
     answered, the cursor moves on, and one moves-on row is written. Nothing is sent."""
     from fichero_builder import queue  # queue imports this module: the alert and moves-on helpers are looked up at call time
     note = f"already on origin at {sha[:9]}" if sha else "already on origin"
+    why = "a commit there cites the step's issue" if sha else why
     queue.close_alerts(lane["id"], s["step"], note)
     if sha:
         s["head"] = sha
