@@ -44,7 +44,9 @@ def test_into_what_is_a_list_and_a_single_saved_value_reads_as_one():
     assert normalise_levels(["normalised", "as-written", "abbreviations-expanded"]) == (
         ["as_written", "expanded", "regularised"], [])  # cascade order, the engine's spelling
     assert normalise_levels("normalised") == (["regularised"], [])  # a project saved before #5660
-    assert normalise_levels(["expanded", "translation:es"])[1]  # a translation is no level here: Translate has it (#6052)
+    assert normalise_levels(["expanded", "translation:es"])[1] == [  # a translation is no level here: Translate has it (#6052)
+        "Fichero has no level 'translation:es' to normalise into; choose from as written, "
+        "abbreviations expanded, normalised spelling or modernised."]
     levels, problems = normalise_levels(["sideways"])
     assert levels == ["sideways"] and "no level 'sideways'" in problems[0]
 
