@@ -3149,7 +3149,7 @@ and node, not by job); a retry action for failed pages.
   person started) is ordered first on the local-model lane, and a long background job (training)
   steps aside for it at its next batch (`fichero-server/tests/unit/jobs/test_training_on_this_mac.py`). Built (2026-10-04): a
   queued job can be marked watched, and goes first in its lane at utility QoS; a person's own small change marks its
-  synced-folder rewrite so (`fichero-server/tests/unit/jobs/test_synced_folder.py`). Still a gap: other work a person
+  synced-folder rewrite so (`fichero-server/tests/unit/jobs/test_synced_folder.py`). Still a gap: other work a person *Built note (#7197): the utility-QoS throttle test is macOS-only, skipped elsewhere with its reason.*
   waits for that is not handed in (an opened page).
 - `activity.throttle.person-started-first` — **[OK]** (#5820) on a shared lane the order is: work a person
   started (a run, a try, a Start; any starter but the engine, a synced folder or a kept export) or marked watched,
