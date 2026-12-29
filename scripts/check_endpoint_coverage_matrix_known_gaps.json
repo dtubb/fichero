@@ -1449,7 +1449,7 @@
     "class": "merge",
     "area": "models",
     "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
-    "spec": "docs/contributor_manual/specs/source/read-any-hand.md",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
     "target": "/api/recipes/project/bakeoffs and /api/evaluation",
     "issue": "to-file"
   },
@@ -1457,7 +1457,7 @@
     "class": "merge",
     "area": "models",
     "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
-    "spec": "docs/contributor_manual/specs/source/read-any-hand.md",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
     "target": "/api/recipes/project/bakeoffs and /api/evaluation",
     "issue": "to-file"
   },
@@ -1465,7 +1465,7 @@
     "class": "merge",
     "area": "models",
     "why": "a third way to compare models beside recipe bake-offs and evaluation runs",
-    "spec": "docs/contributor_manual/specs/source/read-any-hand.md",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
     "target": "/api/recipes/project/bakeoffs and /api/evaluation",
     "issue": "to-file"
   },
@@ -2144,7 +2144,7 @@
     "class": "app-todo",
     "area": "recipes",
     "why": "choosing several readers for the step that finds where readers disagree",
-    "spec": "docs/contributor_manual/specs/source/read-any-hand.md",
+    "spec": "docs/contributor_manual/specs/source/readers.md",
     "surface": "Recipe Designer, step card",
     "action": "project.save_setup",
     "surface_home": "drafted"
