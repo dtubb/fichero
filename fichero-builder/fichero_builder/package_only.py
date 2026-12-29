@@ -39,9 +39,9 @@ def _under(path: str, pkg: str) -> bool:
     return path.startswith(pkg + "/")
 
 
-def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_result: dict | bool | None = None) -> Route:
+def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_ran: bool = False) -> Route:
     """The route of a train over `files` (paths, from base to the candidate). `core`: the local Swift package dirs; `diff`: the unified
-    diff of the package files with zero context (for `public_change`); `renames`: (old, new) pairs of renamed files; `core_result`:
+    diff of the package files with zero context (for `public_change`); `renames`: (old, new) pairs of renamed files; `core_ran`:
     the swift-core rung's result, None when it did not run."""
     in_core = [f for f in files if any(_under(f, p) for p in core)]
     if not in_core:
@@ -52,7 +52,7 @@ def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | li
     if public_change(diff) or migration:
         why = "changes a public declaration" if public_change(diff) else "a migration commit renames a file into a package's Sources/"
         return Route("compile-only", build=True, hosted=False, lock=True, red=False, why=f"{why}: the app's compile-only build-for-testing")
-    return Route("package-only", build=False, hosted=False, lock=False, red=not core_result,
+    return Route("package-only", build=False, hosted=False, lock=False, red=not core_ran,
                  why="package-only: swift test on the candidate, no build, no lock, no hosted run")
 
 
@@ -65,7 +65,7 @@ def route_for(repo, base: str, heads, files: list[str], core: tuple, core_run: b
         diff, renames = diff_facts(repo, base, heads, core)
     except RuntimeError as e:  # the diff cannot be read: the conservative route, the app's compile-only build
         return Route("compile-only", build=True, hosted=False, lock=True, red=False, why=str(e))
-    return decide(files, core, diff=diff, renames=renames, core_result=core_run)
+    return decide(files, core, diff=diff, renames=renames, core_ran=core_run)
 
 
 def diff_facts(repo, base: str, heads, core: tuple) -> tuple[str, list[tuple[str, str]]]:
