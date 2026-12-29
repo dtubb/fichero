@@ -14,6 +14,7 @@ The held-out pages are not in --data: they stay home and are scored there. Exits
 there is nothing to train on, so the Job fails with a reason rather than finishing empty.
 """
 import argparse
+import collections
 import glob
 import os
 import subprocess
@@ -44,12 +45,13 @@ command += ["train", "-f", "page", "-q", "early", "-N", "50", "--min-epochs", "5
             "--schedule", "constant", "-B", str(args.batch), "-p", "0.9", "-o", os.path.join(args.out, args.name)]
 if args.base:
     command += ["-i", os.path.join(args.data, "base", args.base), "--resize", "union"]
-# The pages go on the command line, so a CalledProcessError would repeat every filename: report the exit code,
-# the page count and the output's tail instead (#8310).
-# nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argument list, no shell; the Job passes its own --data/--device and the pages are globbed from --data (#8310)
-done = subprocess.run([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-sys.stdout.write(done.stdout)
-sys.stdout.flush()
-if done.returncode:
-    tail = "\n".join(done.stdout.splitlines()[-20:])[-2000:]
-    sys.exit(f"ketos train exited {done.returncode} on {len(pages)} pages; last output:\n{tail}")
+# The pages go on the command line, so a CalledProcessError would repeat every filename: stream ketos's output to
+# the Job log as it comes, and on failure report the exit code, the page count and the last lines instead (#8310).
+tail = collections.deque(maxlen=20)
+proc = subprocess.Popen([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+for line in proc.stdout:
+    sys.stdout.write(line)
+    sys.stdout.flush()
+    tail.append(line.rstrip("\n"))
+if proc.wait():
+    sys.exit(f"ketos train exited {proc.returncode} on {len(pages)} pages; last output:\n" + "\n".join(tail)[-2000:])
