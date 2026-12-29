@@ -105,7 +105,7 @@ Activity window.
 
 - `libraries.registry.known-is-global` — **[OK]** (#1131) the list of known libraries is kept by Fichero Server
   itself, outside every library, so it answers with no library named, and two libraries see the same list.
-  *Test:* `fichero-server/tests/unit/db/test_library_registry.py`. *Built note (#7197): the unicode-collision case is macOS-only (NFC/NFD), skipped elsewhere with its reason.*
+  *Test:* `fichero-server/tests/unit/db/test_library_registry.py`.
 - `libraries.registry.open-is-live` — **[PARTIAL]** (#1131) the list of open libraries is the connections held now, read
   without opening anything and never stored. *Built:* all of that; each entry now also carries `volume_kind` and
   `volume_warning`. *Not asserted:* the test names the old four-key entry and fails on the two new keys
