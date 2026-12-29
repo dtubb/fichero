@@ -23,7 +23,7 @@ import typer
 
 from fichero_cli import run_failure, FicheroClient, FicheroError, client as client_module
 from fichero_cli.client import CloudRefusedError
-from fichero_cli.commands.evaluation import evaluation_app
+from fichero_cli.commands import annotations_app, evaluation_app
 from fichero_cli.commands.import_project import import_project_command
 from fichero_cli.openapi_surface_generated import register_generated_openapi_commands
 from fichero_cli.formatters import render, version_option
@@ -68,7 +68,7 @@ app.add_typer(providers_app, name="providers")
 app.add_typer(devices_app, name="devices")
 app.add_typer(compare_app, name="compare")
 app.add_typer(auth_app, name="auth")
-app.add_typer(evaluation_app, name="evaluation")
+_ = [app.add_typer(sub, name=name) for sub, name in ((evaluation_app, "evaluation"), (annotations_app, "annotations"))]
 # `fichero export <format> -o PATH` (#4471). The GENERATED surface also
 # mounts commands onto this same group (as `<format>-route`, raw endpoint
 # form) via existing_apps below — one group, two spellings, one server-side
@@ -616,7 +616,7 @@ register_generated_openapi_commands(
     app,
     _invoke,
     existing_apps={
-        "evaluation": evaluation_app, "claims": claim_app,
+        "evaluation": evaluation_app, "annotations": annotations_app, "claims": claim_app,
         "documents": docs_app, "entities": entity_app,
         "hermeneutics": interpretation_app,
         "auth": auth_app,
