@@ -333,7 +333,7 @@ finally:
 # a READY delta settles what blocked before; a blocked one carries it forward with its own findings
 final = [{**g, "before": prefix_key(g["base"]), "after": suffix_key(g["tip"])} for g in kept + results]  # each group's later commits at THIS head: what a rewritten head must still match
 record.pop(base, None)  # the newest base last: a moved base finds the latest review
-record[base] = {"head": a.head, "groups": final[:len(kept)] + (blocking if blocked else []) + final[len(kept):]}
+record[base] = {"head": a.head, "groups": final[:len(kept)] + (blocking if blocked and carry else []) + final[len(kept):]}
 land_tool.safe_write(side, json.dumps(record, indent=1))
 if blocked:
     sys.exit(1)

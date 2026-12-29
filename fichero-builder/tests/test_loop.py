@@ -2974,6 +2974,15 @@ def test_a_rebased_head_with_the_same_patches_gets_the_range_diff_not_the_whole_
     assert [x["state"] for x in rows if x.get("event") == "review"] == []
 
 
+def test_a_reblocked_range_diff_round_saves_its_findings_once(tmp_path):
+    g, review, _state = _review_world(tmp_path, ["NOT READY: x must be 3", "NOT READY: x must be 3", "READY"])
+    assert review().returncode == 1
+    _rebase_over_a_moved_base(tmp_path, g)
+    assert review().returncode == 1
+    saved = json.loads((tmp_path / "own" / "v.json.groups").read_text())
+    assert len(list(saved.values())[-1]["groups"]) == 1  # the newest base: one blocked group, not two
+
+
 def test_a_round_two_note_on_an_unchanged_line_is_recorded_and_the_verdict_stays_ready(tmp_path):
     g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "x"])
     claude = tmp_path / "bin" / "claude"  # the fake answers a call from a multi-line file `reply<n>` when there is one
