@@ -1,7 +1,6 @@
 """Step 25.4 wb-8653: the builder feeds its wave lanes from the plan, in build order (the outside script's job, moved in).
 
 Fake plan, fake queue and fake GitHub: no network. The rules are in waves.feed; the round is waves.run_feed."""
-import json
 
 from fichero_builder import journal, waves
 
