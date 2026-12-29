@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """#9185: which integration head the nightly release builds. Reads JSON on stdin, `{"commits": [{"sha", "checks": {name: conclusion}}] (newest first),
-"last_released": sha, "required": [...], "release_check": name}`, prints `{"sha", "skip"}`: the newest head whose required checks are all
+"last_released": sha, "required": [...], "release_check": name}`, prints `{"sha", "skip"}`: the newest head whose required check-runs are all
 `success`, or an empty sha and the reason the night is skipped (the workflow comments it on #9179)."""
 from __future__ import annotations
 
 import json
 import sys
 
-REQUIRED = ("tests", "guards", "swift")
+REQUIRED = ("Guards", "Swift (tests)")  # the check-run names of guards.yml and swift.yml, which GitHub names after the job's `name:`
 
 
 def pick(commits: list[dict], last_released: str = "", required=REQUIRED, release_check: str = "") -> dict:
