@@ -42,7 +42,7 @@ def _under(path: str, pkg: str) -> bool:
 def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_ran: bool = False) -> Route:
     """The route of a train over `files` (paths, from base to the candidate). `core`: the local Swift package dirs; `diff`: the unified
     diff of the package files with zero context (for `public_change`); `renames`: (old, new) pairs of renamed files; `core_ran`:
-    the swift-core rung's result, None when it did not run."""
+    True when the swift-core rung is named in the train."""
     in_core = [f for f in files if any(_under(f, p) for p in core)]
     if not in_core:
         return Route("app", build=True, hosted=True, lock=True, red=False, why="no Swift package file: the rules as before")
