@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- #9172: the supervisor outside the loop. Replace __PYTHON__, __PACKAGE__ (the fichero-builder directory), __ROOT__ and __STATE__, then
+     launchctl bootstrap gui/$(id -u) <this file>. It runs at load (a reboot or a power return) and every 60 s. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.builder.loop-watchdog</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__PACKAGE__/fichero_builder/loop_watchdog.py</string>
+    <string>--root</string><string>__ROOT__</string>
+    <string>--state</string><string>__STATE__</string>
+  </array>
+  <key>EnvironmentVariables</key><dict><key>PYTHONUNBUFFERED</key><string>1</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__STATE__/loop-watchdog.log</string>
+  <key>StandardErrorPath</key><string>__STATE__/loop-watchdog.log</string>
+</dict>
+</plist>
