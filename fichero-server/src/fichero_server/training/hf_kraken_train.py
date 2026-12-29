@@ -48,7 +48,8 @@ if args.base:
 # The pages go on the command line, so a CalledProcessError would repeat every filename: stream ketos's output to
 # the Job log as it comes, and on failure report the exit code, the page count and the last lines instead (#8310).
 tail = collections.deque(maxlen=20)
-proc = subprocess.Popen([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+# nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argument list, no shell; the Job passes its own --data/--device and the pages are globbed from --data (#8310)
+proc =subprocess.Popen([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 for line in proc.stdout:
     sys.stdout.write(line)
     sys.stdout.flush()
