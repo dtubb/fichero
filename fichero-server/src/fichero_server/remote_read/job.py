@@ -366,7 +366,8 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
                 break
             far_id = target.submit(
                 job_id, script=RUNNER, flavor=request.flavor, timeout=request.timeout,
-                script_args=["--package", f"{root}/data", "--shard", key, "--out", f"{root}/out"],
+                script_args=["--package", f"{root}/data", "--shard", key, "--out", f"{root}/out",
+                             *(["--images", target.shared_images] if getattr(target, "shared_images", None) else [])],
                 dependencies=dependencies_for(detail["step"]),
                 labels={"fichero-shard": key})
             shards[key].update(state="submitted", far_id=far_id, tries=shards[key]["tries"] + 1,

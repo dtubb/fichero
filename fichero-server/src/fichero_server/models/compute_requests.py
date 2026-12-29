@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class _TrainRequest(BaseModel):
@@ -107,6 +107,10 @@ class ReasonsABRequest(BaseModel):
                                      "(measured, else the ruled 0.005, #5692).")
 
 
+#: Pages per shard when a vision model reads and the request names none.
+VLM_SHARD_SIZE = 250
+
+
 class ReadAtScaleRequest(BaseModel):
     scope_ids: list[str] = Field(description="Folders or pages to read: images here, or pages imported by reference over IIIF.")
     reader: str = Field("kraken", description="`kraken` (a Kraken reader on this Mac) or `vlm` (a vision model).")
@@ -129,6 +133,13 @@ class ReadAtScaleRequest(BaseModel):
                                       "in Activity (`activity.remote-under-its-step`).")
     expected_pages_per_second: float | None = Field(None, gt=0, description="A pilot's measured rate: the estimate "
                                                     "of GPU-hours the Inspector sets beside what it took.")
+
+    @model_validator(mode="after")
+    def _vision_shards_start_fewer_containers(self) -> "ReadAtScaleRequest":
+        """Each shard fetches and loads the vision model, so its default shard is larger (#8314)."""
+        if self.reader == "vlm" and "shard_size" not in self.model_fields_set:
+            self.shard_size = VLM_SHARD_SIZE
+        return self
 
 
 class EvaluationCandidate(BaseModel):

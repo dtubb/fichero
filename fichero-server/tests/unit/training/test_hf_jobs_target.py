@@ -250,3 +250,25 @@ def test_a_recipe_is_a_name_in_the_projects_folder_and_a_path_is_refused_when_qu
         with pytest.raises(ValueError, match="LoRA recipe") as refused:
             training_job.start(db, request, started_by="historian", target_factory=FakeHub)
         assert str(tmp_path) not in str(refused.value) and "secret" not in str(refused.value)
+
+
+def test_page_images_go_once_to_a_shared_prefix_and_a_second_job_sends_none_again(tmp_path):
+    """WHY (#8314): page images are named by their hash, so a second job over the same pages must not
+    upload them again: they sync to one shared prefix that skips what is already there, and the job's own
+    folder carries everything else."""
+    (tmp_path / "images").mkdir()
+    (tmp_path / "images" / "ab.jpg").write_bytes(b"x")
+    api = FakeApi()
+    target = HfJobsTarget(token="hf_x", api=api)
+    target.send(tmp_path, "job-a")
+    target.send(tmp_path, "job-b")
+
+    syncs = [(a, k) for _, a, k in _called(api, "sync_bucket")]
+    images = [s for s in syncs if s[0][1].endswith("/shared-images")]
+    data = [s for s in syncs if s[0][1].endswith("/data")]
+    assert len(images) == 2 and len(data) == 2
+    assert all(a == (str(tmp_path / "images"), "hf://buckets/historian/fichero-training/shared-images") and k["ignore_existing"]
+               for a, k in images)
+    assert [a[1] for a, _ in data] == [f"hf://buckets/historian/fichero-training/{j}/data" for j in ("job-a", "job-b")]
+    assert all(k["exclude"] == ["images/*"] for _, k in data)
+    assert target.shared_images == f"{hf_jobs.MOUNT}/shared-images"

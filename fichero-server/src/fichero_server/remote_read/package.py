@@ -20,6 +20,7 @@ import hashlib
 import json
 import shutil
 import tarfile
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,8 @@ FORMAT = "fichero-read-package-v1"
 #: Sources per shard: the spec's default (jobs-and-fine-tuning.md, open question 3), to be re-set from a
 #: measurement. One process start per shard, not per page.
 SHARD_SIZE = 50
+#: Pages scaled side by side while a package is built.
+SCALE_WORKERS = 4
 #: Pixels on the longer side a reader is given; an archive's image is scaled on its server to this.
 FETCH_LONGEST = 2000
 #: The runs of steps a package may carry (`compute.recipe.fuse-same-place-steps`). ponytail: lines ride along only with a
@@ -95,17 +98,17 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _downscaled(path: Path, longest: int, into: Path) -> Path:
-    """A JPEG of the page no larger than `longest` pixels on its longer side (`compute.package.shards-not-files`):
-    the archive's full-size scans never travel, the same scale the reader is given for a IIIF page."""
+def _downscaled(path: Path, longest: int, target: Path) -> str:
+    """Write `target`: a JPEG of the page no larger than `longest` pixels on its longer side
+    (`compute.package.shards-not-files`): the archive's full-size scans never travel, the same scale the reader is
+    given for a IIIF page. Returns the sha256 of what was written, the only file hashed (#8314)."""
     from PIL import Image
 
-    target = into / f"{path.stem}.{_sha256(path)[:12]}.part"
     with Image.open(path) as image:
         image = image.convert("RGB")
         image.thumbnail((longest, longest))
         image.save(target, format="JPEG", quality=92)
-    return target
+    return _sha256(target)
 
 
 def shard_archive(shard: int) -> str:
@@ -184,6 +187,7 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
     objects: dict[str, Any] = {}
     sources: list[dict[str, Any]] = []
     skipped: list[dict[str, str]] = []
+    local_pages: list[tuple[Any, Path]] = []
     for page in pages_to_read(db, scope_ids):
         meta = page.metadata if isinstance(page.metadata, dict) else {}
         if meta.get("iiif_service"):
@@ -194,19 +198,37 @@ def build_read_package(db: Any, *, job_id: str, scope_ids: list[str], step: Read
         if local is None:
             skipped.append({"id": page.id, "why": "its image is not on this Mac"})
             continue
+        sources.append({"id": page.id, "image": None})  # filled once the pages are scaled, in this order
+        local_pages.append((page, local))
+
+    def scale(item: tuple[int, tuple[Any, Path]]) -> tuple[Path, str] | None:
+        number, (_, local) = item
+        scaled = out / "images" / f"{number}.part"
         try:
-            scaled = _downscaled(local, longest, out / "images")
+            return scaled, _downscaled(local, longest, scaled)
         except UnidentifiedImageError:  # a README or a PDF in the folder is not a page (#8391)
+            scaled.unlink(missing_ok=True)
+            return None
+
+    with ThreadPoolExecutor(max_workers=SCALE_WORKERS) as pool:  # decode and encode release the GIL
+        scaled_pages = list(pool.map(scale, enumerate(local_pages)))
+    pending = iter(zip(local_pages, scaled_pages))
+    for source in list(sources):
+        if source.get("image", 0) is not None:  # a IIIF page: nothing to scale
+            continue
+        (page, _), done = next(pending)
+        if done is None:
+            sources.remove(source)
             skipped.append({"id": page.id, "name": page.name, "why": "not read: no image"})
             continue
-        sha = _sha256(scaled)
+        scaled, sha = done
         rel = f"images/{sha}.jpg"
         if rel in objects:
             scaled.unlink()
         else:
             scaled.rename(out / rel)
             objects[rel] = SyncObject(rel=rel, sha256=sha, size=(out / rel).stat().st_size)
-        sources.append({"id": page.id, "image": rel})
+        source["image"] = rel
     if not sources:
         named = ", ".join(s["name"] for s in skipped if s.get("name"))
         raise NotSendable("nothing in scope has an image here or a IIIF service to fetch from"
