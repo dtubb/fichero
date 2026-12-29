@@ -6408,17 +6408,18 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   `fichero-builder/tests/test_autofix.py`. Serves: fast.
 
 - `local.flow.idle-sessions-close` [PARTIAL] (#6887, #7312; the train case is always on, the rest is behind
-  `[loop].close_idle_sessions`, on in `harness.toml` since 2026-12-07) — a step waiting in a train has no live session: it closes at once, with no flag and
+  `[loop].close_idle_sessions`, off) — a step waiting in a train has no live session: it closes at once, with no flag and
   no handoff needed, and a step sent back from the train starts a new session on its brief, the findings and the branch
   head. A session whose step is cleared and waiting to land, parked, or blocked 30 min or more is closed once the tree's
   HANDOFF.md is newer than the session's last write, and the step's next session starts with its brief then that
   handoff; with no newer handoff it stays open with one `idle-kept` row. The tick row counts the live sessions and the
-  console shows them. Built 2026-12-06 (#7312; commits `bda3a7192a` and `540e87161f`): a step in `train` has no
-  session, and a send-back starts one with the findings and the branch head. Tests:
-  `fichero-builder/tests/test_idle_sessions.py`. Owed: the idle-sessions measure (under 4 while trains run, no step
-  losing work) is not read from a real train run's tick row (`sessions=`), because `[loop].close_idle_sessions` was not
-  run on a train from this worker, which can reach neither a train nor that journal. The loop or the owner reads the
-  count on a train run; until then the bullet stays `[PARTIAL]`. Serves: fast.
+  console shows them. Gap: the flag is off until the manager turns it on and reads the count. Tests:
+  `fichero-builder/tests/test_idle_sessions.py`. Serves: fast.
+  Built 2026-12-06 (#7312; commits `bda3a7192a` and `540e87161f`): a step in `train` has no session, and a send-back
+  starts one with the findings and the branch head. The flag `[loop].close_idle_sessions` is on in `harness.toml` since
+  2026-12-07. Owed: the idle-sessions measure (under 4 while trains run, no step losing work) is not read from a real
+  train run's tick row (`sessions=`); this worker can reach neither a train nor that journal. The loop or the owner
+  reads the count on a train run; until then the bullet stays `[PARTIAL]`.
 
 - `local.queue.waiting-keeps-session` [GAP → #8491] (owner 2026-12-23: most urgent, saves tokens; an answer to a WAITING
   step went to a fresh session that re-read the brief and the code, about 54 min from sent to done) — a step that is
