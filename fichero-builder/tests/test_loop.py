@@ -2969,12 +2969,16 @@ def test_a_rebased_head_with_the_same_patches_gets_the_range_diff_not_the_whole_
     assert r.returncode == 0, r.stdout + r.stderr
     p = (tmp_path / "prompt2").read_text()
     assert "x must be 3" in p and "RANGE-DIFF" in p and "+x = 2" not in p.split("DIFF:", 1)[1]
-    rows = [json.loads(x) for x in (state / "journal.jsonl").read_text().splitlines()]
+    journal = state / "journal.jsonl"  # no row written means no file
+    rows = [json.loads(x) for x in journal.read_text().splitlines()] if journal.exists() else []
     assert [x["state"] for x in rows if x.get("event") == "review"] == []
 
 
 def test_a_round_two_note_on_an_unchanged_line_is_recorded_and_the_verdict_stays_ready(tmp_path):
-    g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "FIXED: x must be 3\nNOTE: a.py:1 a new thing in an unchanged line\nREADY"])
+    g, review, state = _review_world(tmp_path, ["NOT READY: x must be 3", "x"])
+    claude = tmp_path / "bin" / "claude"  # the fake answers a call from a multi-line file `reply<n>` when there is one
+    claude.write_text(claude.read_text().replace("sed -n", f"[ -f {tmp_path}/reply$n ] && cat {tmp_path}/reply$n || sed -n"))
+    (tmp_path / "reply2").write_text("FIXED: x must be 3\nNOTE: a.py:1 a new thing in an unchanged line\nREADY\n")
     assert review().returncode == 1
     (tmp_path / "r" / "b.py").write_text("y = 3\n")
     g("add", "."), g("commit", "-q", "-m", "fix: x is 3")
