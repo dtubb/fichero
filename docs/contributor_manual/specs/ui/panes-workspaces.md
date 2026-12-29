@@ -2006,7 +2006,7 @@ A read-only code map found the workspace feature is **already LIVE**, not a stub
   testNoParallelLayoutPresetSystemBesideWorkspaces`.
 - **The model split was the core debt — CLOSED 2026-09-18.** Saved workspaces used to persist only
   a `WindowLayoutSnapshot` (six `showXPane` Bools + `splits:[String:PaneSplitCounts]` +
-  `paneKindOverrides`) while the F7 model was `PaneList` (fichero-core/Sources/FicheroCore/Panes/PaneKind.swift), NOT connected.
+  `paneKindOverrides`) while the F7 model was `PaneList` (fichero-core/Sources/FicheroCore/Panes/PaneNode.swift:204), NOT connected.
   `WindowLayoutSnapshot.paneList: PaneList?` connects them: capture = `activePaneList`, apply =
   assign it, so workspaces, claims, entities, reader and preview all render through the single
   path via the one field a saved arrangement was missing. See `panes.workspace.save`/`.reopen` and
