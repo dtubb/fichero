@@ -656,7 +656,7 @@ def test_a_base_that_moved_during_the_check_is_rebased_before_the_review_and_a_d
     (chain.tmp / "harness.toml").write_text(RULES + "[train]\nenabled = false\n")  # no train: the rebase before the review stays
     import types
     bases, moved = iter(["b" * 40, "c" * 40]), iter([True, False])
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": next(bases))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": next(bases))
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="fichero-builder/x.py\n", returncode=0))
     monkeypatch.setattr(work, "_base_moved", lambda a, branch, head: next(moved))
     monkeypatch.setattr(work, "keep_green", lambda repo, ob, of, nb, f, cfg, oh="", h="": (f"kept across rebase onto {nb[:9]}: base delta disjoint (1 file(s)); re-running guards", ("guards",))
@@ -674,7 +674,7 @@ def test_a_base_that_moved_during_the_check_is_rebased_before_the_review_and_a_d
 def test_a_kept_rebase_without_the_old_green_rows_runs_the_whole_ladder(chain, monkeypatch):
     (chain.tmp / "harness.toml").write_text(RULES + "[train]\nenabled = false\n")  # no train: the rebase before the review stays
     bases, moved = iter(["b" * 40, "c" * 40]), iter([True, False])
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": next(bases))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": next(bases))
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="fichero-builder/x.py\n", returncode=0))
     monkeypatch.setattr(work, "_base_moved", lambda a, branch, head: next(moved))
     monkeypatch.setattr(work, "keep_green", lambda *a, **k: ("kept: x", ("guards",)))
@@ -685,7 +685,7 @@ def test_a_kept_rebase_without_the_old_green_rows_runs_the_whole_ladder(chain, m
 
 def _kept_chain(chain, monkeypatch, rerun):
     bases, seen = iter(["b" * 40, "c" * 40]), []
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": next(bases))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": next(bases))
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="fichero-builder/x.py\n", returncode=0))
     monkeypatch.setattr(work, "keep_green", lambda repo, ob, of, nb, f, cfg, oh="", h="": (seen.append((ob, of, oh)), (f"kept across rebase onto {nb[:9]}", rerun))[1])
     monkeypatch.setattr(work, "kept_rows", lambda ladder, ob, oh, pinned: {"ready": {"ok": True}, "guards": {"ok": True}})
@@ -804,7 +804,7 @@ def test_a_guard_data_stop_the_added_routes_rule_clears_runs_the_ladder_again_wi
     """dev-workflows.run.auto-rules (guard-data-added-routes, manager 2026-11-03): no alert, one `auto` row, the ladder again with
     head's copy of exactly the data files under the pinned guards."""
     (chain.tmp / "harness.toml").write_text(RULES.replace('[check]\n', '[check]\ncheck_paths = ["scripts/"]\nauto = ["guard-data-added-routes"]\nroutes_file = "api.json"\n'))
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": "b" * 40)
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": "b" * 40)
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="scripts/check_x_known_gaps.json\n", returncode=0))
     monkeypatch.setattr(work.check_tool, "known_gaps_added_only", lambda *a: "")
     seen = []
@@ -825,7 +825,7 @@ def test_a_guard_data_approval_narrower_than_the_batch_proposes_the_widened_appr
     """An approve named one known-gaps file; the batch then changed two. The chain asked a plain red (the manager re-read the ladder by
     hand). Correct: one guard-data alert naming the UNION, so an approve at this head widens it."""
     (chain.tmp / "harness.toml").write_text(RULES.replace('[check]\n', '[check]\ncheck_paths = ["scripts/"]\n'))
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": "b" * 40)
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": "b" * 40)
     monkeypatch.setattr(work, "_git", lambda repo, *args: types.SimpleNamespace(stdout="scripts/check_x_known_gaps.json\nscripts/check_y_known_gaps.json\n", returncode=0))
     monkeypatch.setattr(work, "do_check", lambda a, repo, since, head, ladder: {"ok": False, "failed": "guards", "rungs": []})
     real = work._chain
@@ -863,7 +863,7 @@ def test_a_guard_data_change_that_landed_on_origin_after_the_pin_is_no_part_of_a
     _g(lane, *cfg, "rebase", "-q", "origin/integration")
     shrink = "scripts/check_x_known_gaps.json"
     assert shrink in work.lane_diff(str(lane), work.r_since(str(lane), "integration"), "HEAD", "--name-only").split(), "the old diff counts the shrink as the batch's"
-    since = work.r_since(str(lane), "integration", "HEAD")
+    since = work.land_tool.review_base(str(lane), "integration", "HEAD")
     assert since == work._git(str(lane), "rev-parse", "origin/integration").stdout.strip(), "with the head, the base is origin's tip, not the lagging local ref"
     assert work.lane_diff(str(lane), since, "HEAD", "--name-only").split() == ["pkg/a.py"]
 
@@ -878,10 +878,10 @@ def _json_unless_since(monkeypatch, clean_since):
 
 def test_a_guard_data_shrink_that_landed_on_origin_is_not_blamed_on_a_rebased_batch(chain, monkeypatch, capsys):
     """#8799: the local integration ref lags origin. Against it the batch's diff counts the shrink of a guard data file that landed on
-    origin after the pin; from origin's tip (the base `r_since` gives with a head) it is the batch's own code only. A red ladder must
+    origin after the pin; from origin's tip (the base `check_since` gives) it is the batch's own code only. A red ladder must
     not be held as 'guard data changed by the batch' for a file the worker never touched."""
     (chain.tmp / "harness.toml").write_text(RULES.replace('[check]\n', '[check]\ncheck_paths = ["scripts/"]\n'))
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": "o" * 40 if head else "b" * 40)
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": "o" * 40)
     _json_unless_since(monkeypatch, "o" * 40)
     monkeypatch.setattr(work, "do_check", lambda a, repo, since, head, ladder: {"ok": False, "failed": "guards", "rungs": []})
     chain()
@@ -1260,7 +1260,7 @@ def test_a_held_review_step_stops_green_with_no_review_and_no_verdict(chain, mon
     (early or final), runs no land gate, and returns held for the stage's one review."""
     import types
     _beside(chain, monkeypatch, red_at="", verdict="READY")
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": (_ for _ in ()).throw(RuntimeError("no git here")))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": (_ for _ in ()).throw(RuntimeError("no git here")))
     a = types.SimpleNamespace(name="n1", issues=[7], worktree=str(chain.tmp / "wt"), pinned=str(chain.tmp), hold_review=True)
     r = work.after_run(a, "repo", "integration", "opus")
     assert r["ok"] and r["held"] and r["head"] == HEAD
@@ -1368,7 +1368,7 @@ def test_with_a_train_a_passed_check_whose_base_moved_goes_to_review_at_its_own_
     """local.train.no-rebase-before-review (12-18 11:30-12:56: 10 of 11 passed checks were rebased and checked again before any review,
     so no step reached `train` for 90 min): with [train].enabled the train merges the step onto the tip; with it off the rebase stays."""
     (chain.tmp / "harness.toml").write_text(RULES + f"[train]\nenabled = {str(trained).lower()}\n")
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": "b" * 40)
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": "b" * 40)
     monkeypatch.setattr(work, "lane_diff", lambda *a, **k: "f.py")
     monkeypatch.setattr(work, "keep_green", lambda *a, **k: ("", ()))
     monkeypatch.setattr(work, "_base_moved", lambda a, branch, head: True)

@@ -271,7 +271,7 @@ def test_a_worker_lanes_done_is_premerged_by_its_chain_right_after_the_fetch(mon
     monkeypatch.setattr(work, "do_rebase", lambda a, branch: "")
     monkeypatch.setattr(work, "do_export", lambda a, branch: 1)
     monkeypatch.setattr(work, "do_fetch", lambda a, repo, branch: "abc123")
-    monkeypatch.setattr(work, "r_since", lambda repo, branch, head="": (_ for _ in ()).throw(RuntimeError("stop here")))
+    monkeypatch.setattr(work, "check_since", lambda a, repo, branch, head="": (_ for _ in ()).throw(RuntimeError("stop here")))
     monkeypatch.setattr(work, "ladder_slot", lambda *a, **k: (_ for _ in ()).throw(AssertionError("stop")))
     a = types.SimpleNamespace(name="seg-tools", issues=[], worktree=str(tmp_path / "wt"), pinned=str(tmp_path), after_fetch=seen.append)
     try:
