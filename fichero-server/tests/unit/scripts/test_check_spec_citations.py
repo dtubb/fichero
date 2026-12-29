@@ -64,6 +64,12 @@ def test_a_stale_status_beside_an_existing_test_fails_and_an_ok_needs_a_test_but
     assert not any(":5:" in f for f in fails), "a quoted or backticked status is prose about it, not a claim"
 
 
+def test_an_ok_bullet_citing_a_missing_test_function_fails(tmp_path):
+    root = _repo(tmp_path, {"missing_file": 0, "missing_name": 0})
+    fails = _touch(root, "- `x.ok` [OK] (#3) done; test `tests/test_real.py::test_not_there`.\n")
+    assert f"{SPECS}/x.md:2: `tests/test_real.py::test_not_there` names nothing in that file" in fails, fails
+
+
 def test_the_debt_only_goes_down(tmp_path):
     root = _repo(tmp_path, {"missing_file": 0, "missing_name": 0})
     fails, _ = _mod.check(root)
