@@ -2,7 +2,7 @@
 
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
-DEMAND: list = [False]  # set by order() at the start of each lanes phase: a priority head was waiting then, so the whole phase yields to it even after it starts
+DEMAND: list = [False]  # set by order() at the start of each lanes phase (an eligible, not paused priority head waits with no session of its own): a priority head was waiting then, so the whole phase yields to it even after it starts
 RESERVED: list = [0]  # #9156: set by order(): how many priority heads are waiting; a lower lane's start leaves that many slots free
 STARVED_TOLD: set = set()  # (lane, step) already named in a `starved` alert
 BLOCKED_FREE_MIN: list = [20.0]  # [loop].blocked_free_minutes (#8635): a step blocked on a person this long is named by the starved alert as freed; since #8698 a blocked step holds no slot at all
@@ -45,11 +45,6 @@ def priority_ready(lane: dict, handles: dict, priority: tuple) -> bool:
     return lane["id"] in priority and lane["id"] not in handles and queued_head(lane) is not None
 
 
-def demand(lanes: list, handles: dict, priority: tuple) -> bool:
-    """local.flow.priority-admission: an eligible (not paused) priority head waits with no session of its own."""
-    return any(priority_ready(x, handles, priority) and not x.get("paused") for x in lanes)
-
-
 def yields(lane: dict, handles: dict) -> bool:
     """A non-priority lane with a session, under priority demand: its slot goes to priority (a continuation waits, a validated DONE closes)."""
     return lane["id"] in handles and lane["id"] not in PRIORITY[0] and lane.get("kind") != "external" and DEMAND[0]
@@ -80,7 +75,8 @@ def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
             q._close_idle(lane, s, handles, procs, "a priority head waits for the slot")
             q._reopen_brief(lane, s)
             s.update(state="queued", why="its slot went to a priority head: it resumes from its handoff", entered_at=q._now())
-            return q.store(lane)
+            q.store(lane)
+            return
 
 
 def waiting_continuations(lanes: list, handles: dict) -> int:
