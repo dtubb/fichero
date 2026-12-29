@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
 @dataclass(frozen=True)
@@ -1955,17 +1955,13 @@ def contract_current(root, changed: list[str], cfg: Config, timeout_s: float = 3
 
 def since_guards(root, since: str, changed: list[str], cfg: Config, timeout_s: float = 300, repo=None, head: str = "") -> dict:
     """Each `[check].since_guards` guard whose prefix the diff touches, run in the scratch tree with `--since <base>`: its
-    question about this range only (#6318: the SwiftLint ratchet's `--since`, which the gate ran and the ladder did not).
-    `repo` and `head` (#8712): the repository the baseline check reads its two copies from, when the diff touches that baseline."""
+    question about this range only (#6318: the SwiftLint ratchet's `--since`, which the gate ran and the ladder did not)."""
     todo = [g for g, prefix in cfg.since_guards.items()
             if any(f.startswith(tuple([prefix] if isinstance(prefix, str) else prefix)) for f in changed)]
-    ratchet = baseline_not_raised(repo, since, head, cfg, timeout_s) if repo is not None and RATCHET_BASELINE in changed else None
-    if not todo and ratchet is None:
+    if not todo and not xcode_baseline.due(repo, changed):  # #8712: the baseline check (repo, head) runs when the diff touches the baseline
         return {"ok": True, "skipped": True, "results": []}
     root = Path(root)
-    results = [_run(Path(g).stem, [*_isolated(root / g, root, cfg), "--since", since], root, timeout_s, cfg) for g in todo]
-    if ratchet is not None:
-        results.append(ratchet)
+    results = [_run(Path(g).stem, [*_isolated(root / g, root, cfg), "--since", since], root, timeout_s, cfg) for g in todo] + xcode_baseline.rung(repo, since, head, cfg, changed, timeout_s)
     return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results, **guard_not_run.fields(results)}
 
 
@@ -2000,24 +1996,6 @@ def failing_cases(out: str) -> list[str]:
     return sorted(names)
 WARNING_PLATFORMS = {"build": "mac", "ios-sim": "ios"}  # the remote build rung holds the mac count, the iOS daily build the iOS count (the Swift test target holds none; iPad waits for a scheme that carries the iPad plan)
 RATCHET_SCRIPT = client.scripts_dir() / "check_xcode_warning_ratchet.py"  # the harness's own copy judges: a batch's own script never runs, jailed or not
-RATCHET_BASELINE = "scripts/xcode_warning_baseline.json"
-
-
-def baseline_not_raised(repo, since: str, head: str, cfg: Config, timeout_s: float = 120) -> dict:
-    """#8712 `perf-sweep.warnings.ratchet`: the Xcode ratchet's baseline may only fall. The baseline at the merge base (`since`) is the
-    `--was`, the one at `head` the candidate; `check_xcode_warning_ratchet.py --check-baseline` refuses a count the candidate raises, a
-    kind it adds, or a baseline the head deletes (which would leave the ratchet nothing to hold, so every count would pass)."""
-    old = _lines(repo, "show", f"{since}:{RATCHET_BASELINE}")
-    new = _lines(repo, "show", f"{head}:{RATCHET_BASELINE}")
-    if new is None:
-        return {"name": "check_xcode_warning_ratchet", "ok": old is None, "exit_code": 0 if old is None else 1, "timed_out": False,
-                "stdout_tail": "", "stderr_tail": "" if old is None else "xcode warning baseline REFUSED: the baseline was deleted"}
-    with tempfile.TemporaryDirectory(prefix="ratchet-baseline-") as d:
-        was, cand = Path(d) / "was.json", Path(d) / "new.json"
-        was.write_text("\n".join(old or ["{}"]) + "\n", encoding="utf-8")
-        cand.write_text("\n".join(new) + "\n", encoding="utf-8")
-        return _run("check_xcode_warning_ratchet", [*_isolated(RATCHET_SCRIPT, Path(repo), cfg), "--check-baseline", str(cand), "--was", str(was)],
-                     Path(repo), timeout_s, cfg)
 
 
 def _warning_ratchet(tree: Path, host: str, bundle: str, name: str, r: dict) -> None:

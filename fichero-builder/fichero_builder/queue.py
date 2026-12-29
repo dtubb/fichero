@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -5100,7 +5100,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         PHASES.clear()
         _mark("rules-slots-publish")
         if root:
-            _safe(reload_rules, root)  # #6589
+            [_safe(fn, root) for fn in (reload_rules, waves.loop_tick)]  # #6589 reload; #8653 the wave lanes are fed each tick (waves.loop_tick, every FEED_EVERY_S)
             lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
@@ -5126,9 +5126,6 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
                 from fichero_builder import answer_session
                 ANSWERING[0] = threading.Thread(target=_safe, args=(answer_session.sweep, root), daemon=True)
                 ANSWERING[0].start()
-        if root:  # #8653: the wave lanes are fed from the plan every FEED_EVERY_S seconds, on their own thread
-            from fichero_builder import waves
-            _safe(waves.loop_tick, root)
         if root and heartbeat:  # local.queue.nothing-stays-parked: hourly, on its own thread, never inside a tick
             from fichero_builder import sweep_parked
             _safe(sweep_parked.when_due, root)
