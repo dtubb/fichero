@@ -739,14 +739,24 @@ def test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on
 
 
 def test_a_writer_reporting_an_empty_branch_after_a_rebased_earlier_step_stays_blocked(state, tmp_path):
-    """#8565 review: step 1 landed through a train that rebased it, so its recorded head is not on origin; origin holds the rebased
-    `Part of #8565` copy. Step 2 commits nothing and reports `already-landed`: it stays blocked with one alert."""
+    """#8565 review: step 1's real head was rebased by a train onto another parent, so origin holds a copy with a different sha and the
+    recorded head is not on origin. The tree is reset to origin's tip; step 2 commits nothing and reports `already-landed`: it stays
+    blocked with one alert (the tree's HEAD never lands it)."""
     wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nPart of #8565")
-    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    first = g(wt, "rev-parse", "HEAD")
+    seed = tmp_path / "seed"
+    (seed / "other").write_text("o")
+    g(seed, "add", "."), g(seed, "commit", "-qm", "another landing first")  # so the pick gets another parent and sha
+    g(seed, "fetch", "-q", str(wt), "HEAD")
+    g(seed, "cherry-pick", "FETCH_HEAD")
+    g(seed, "push", "-q", str(tmp_path / "origin.git"), "integration")
+    g(wt, "fetch", "-q", "origin")
+    g(wt, "reset", "-q", "--hard", "origin/integration")
+    assert g(wt, "rev-parse", "HEAD") != first
     queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
     queue.add("lane-x", str(wt), "1.2", str(state / "b1.2"), [8565])
     lanes = queue.load()
-    lanes[0]["steps"][0].update(state="landed", head="a" * 40)  # the pre-rebase head, unknown to origin
+    lanes[0]["steps"][0].update(state="landed", head=first)  # the pre-rebase head
     lanes[0]["cursor"] = 1
     queue.save(lanes)
     fake = Fake(chains={"1.2": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
