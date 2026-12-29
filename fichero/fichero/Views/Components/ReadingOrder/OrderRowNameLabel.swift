@@ -10,6 +10,7 @@ struct OrderRowNameLabel: View {
     /// Whether this row is the one selected row.
     let isOnlySelected: Bool
     let begin: () -> Void
+    @Environment(\.segmentsListZoom) private var zoom
 
     /// Since when the row has been the one selected, and the last click on its name.
     @State private var selectedSince: Date?
@@ -27,7 +28,7 @@ struct OrderRowNameLabel: View {
 
     var body: some View {
         Text(label)
-            .font(BundledFonts.shared.font(.body))
+            .font(BundledFonts.shared.font(size: SegmentsListZoom.bodySize(zoom: zoom)))
             .lineLimit(2)
             .help(help)
             .simultaneousGesture(TapGesture().onEnded { clicked() })
