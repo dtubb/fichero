@@ -52,5 +52,5 @@ def test_the_picture_is_the_cut_the_teacher_read(training_set):
 def test_the_line_reader_still_asks_the_same_question():
     """WHY: the prompt was moved into `prompt_for` so the reader and the training pairs share it; the
     reader's batch question must be unchanged by that move."""
-    assert line_reader.prompt_for(3, None) == line_reader.PROMPT.format(n=3, language="")
-    assert line_reader.prompt_for(1, "es") == line_reader.PROMPT.format(n=1, language=" (in es)")
+    assert line_reader.prompt_for(3, None) == line_reader.PROMPT.format(n=3, language="", page=line_reader.page_words(None))
+    assert line_reader.prompt_for(1, "es") == line_reader.PROMPT.format(n=1, language=" (in es)", page=line_reader.page_words(None))
