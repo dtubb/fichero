@@ -683,12 +683,30 @@ def _origin_landing(fake, wt):
     fake.procs.origin_landing = lambda lane, step: done_range.origin_landing(lane["worktree"], "integration", step, [x.get("head") for x in lane["steps"] if x is not step])
 
 
+def _record_head(sha):  # a writer's recorded head on the lane's cursor step
+    lanes = queue.load()
+    lanes[0]["steps"][0]["head"] = sha
+    queue.save(lanes)
+
+
+def test_a_new_step_for_an_issue_with_an_older_part_of_commit_on_origin_is_still_sent(state, tmp_path):
+    """#8565 review: the tree is at origin's tip, whose commit says `Part of #8565`; a queued step with no recorded head is sent, not landed."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x\n\nPart of #8565")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    fake = Fake()
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    assert fake.starts == [("lane-x", "1.1", 1)], "the step was sent to a writer"
+
+
 def test_a_step_whose_work_is_already_on_origin_is_landed_on_the_next_tick_and_nothing_is_sent(state, tmp_path):
     """#8565: the lane's head is on origin/integration and a commit there cites the step's issue: the step is marked landed, its cursor
     moves on, and no session is started for it (no alert either)."""
     wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
     g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
     queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    _record_head(g(wt, "rev-parse", "HEAD"))
     fake = Fake()
     _origin_landing(fake, wt)
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
