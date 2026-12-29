@@ -4,12 +4,18 @@ only when the worker is gone. The processes are fakes; the transitions and rows 
 from __future__ import annotations
 
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
 from fichero_builder import __main__ as cli
 from fichero_builder import console, journal, queue
+
+
+def pin_daily_window(monkeypatch) -> None:
+    """#8592 (ruled 2026-12-29): the clock sits at 02:00 local, inside [loop].daily_hours; no train waits in these lanes."""
+    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (2, 0, 0, 0, 0, -1)))
 
 
 class Fake:
@@ -668,9 +674,12 @@ def test_verify_all_waits_while_a_lane_is_busy_and_never_runs_for_an_unpushed_la
 
 
 
-def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert(state):
-    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, built once a day; no [check.daily_builds] = never."""
+def test_the_daily_builds_run_once_a_day_in_the_night_window_and_a_red_one_is_an_alert(state, monkeypatch):
+    """#6390 (owner 2026-11-07): the iOS app and the Swift test target, built once a day; no [check.daily_builds] = never.
+    #8592 (ruled 2026-12-29): they start only inside [loop].daily_hours (default 01:00-05:00) and only when no train waits, so the
+    clock is pinned to 02:00 local; every assert below is unchanged."""
     fake = Fake()
+    pin_daily_window(monkeypatch)
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert not (journal.STATE / queue.DAILY).exists(), "no daily builds declared: nothing runs"
@@ -687,8 +696,9 @@ def test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_a
     queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
     assert ran == [1, 2] and len([r for r in journal.read() if r["event"] == "alert"]) == 1, "a day later: again; green = no alert"
 
-def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
+def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state, monkeypatch):
     """2026-12-08: the alert's evidence was the build-logs folder and the log was "-"; now it is the file each red line names."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     fake.procs.daily_builds = lambda: (1, "ios-sim: RED T.swift:1:1: error: x (log /s/build-logs/daily-ios-sim-1-air.log)\nscan-tests: GREEN")
@@ -696,8 +706,9 @@ def test_a_red_daily_build_alert_names_its_log_files_as_evidence(state):
     alerts = [r for r in journal.read() if r["event"] == "alert"]
     assert alerts and alerts[0]["evidence"] == "/s/build-logs/daily-ios-sim-1-air.log"
 
-def test_a_daily_build_with_no_log_kept_alerts_the_builder_bug_line_not_the_last_line(state):
+def test_a_daily_build_with_no_log_kept_alerts_the_builder_bug_line_not_the_last_line(state, monkeypatch):
     """The exit-2 alert quotes the BUILDER BUG / COULD NOT RUN line, never a trailing `scan-tests: GREEN`."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     queue.add("busy", "/w/y", "1.1", str(state / "b1.1"), [])
     fake.procs.daily_builds = lambda: (2, "ios-sim: BUILDER BUG no log kept\nscan-tests: GREEN")
@@ -815,10 +826,11 @@ def test_start_closes_a_window_of_its_own_name_itself_and_goes_on(state, monkeyp
     assert [r["rule"] for r in journal.read() if r.get("state") == "window-closed" and r.get("rule")] == ["leftover-session"]
 
 
-def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state):
+def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_retry_reruns_it_now(state, monkeypatch):
     """#6502: alert 470 read the last 200 chars of a traceback. A verb that crashes (rc 2) is a `daily-builds` row `not-run` holding the
     traceback and an alert naming its last line; a red's alert carries the `: RED` lines only; both offer retry, which runs the builds
     at the next tick instead of tomorrow; a no-action alert may be parked from the page."""
+    pin_daily_window(monkeypatch)  # #8592: the daily builds start only inside [loop].daily_hours
     fake = Fake()
     tb = "Traceback (most recent call last):\n  File \"check_tool.py\", line 1048, in x\n    raise RuntimeError(f\"{' '.join(args[-3:])} failed: {r['stderr_tail']}\")\nRuntimeError: xcodebuild failed: boom"
     fake.procs.daily_builds = lambda: (2, tb)
@@ -836,6 +848,27 @@ def test_a_crashed_daily_builds_verb_is_a_not_run_row_and_a_legible_alert_and_re
     assert a["what"] == "a daily build is red: ios-sim: RED LLVM Profile Error: Failed to write file default.profraw" and a["actions"] == ["retry"]
     page = (Path(console.__file__).parent / "console.html").read_text()
     assert 'action: "park"' in page.split("function Alerts")[1].split("function Resolved")[0], "a no-action alert can be parked from the page"
+
+
+def test_a_retry_on_a_daily_builds_alert_runs_the_builds_outside_the_window_and_past_a_waiting_train(state, monkeypatch):
+    """#6502 under #8592: retry bypasses [loop].daily_hours and the waiting-train check for one run; the one-shot file is spent by it."""
+    monkeypatch.setattr(queue, "_now", lambda: time.mktime(time.localtime(time.time())[:3] + (15, 0, 0, 0, 0, -1)))
+    fake = Fake()
+    ran = []
+    fake.procs.daily_builds = lambda: (ran.append(1), (1, "ios-sim: RED boom"))[1]
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [], "15:00 is outside the window: the builds do not start by themselves"
+    alert_id = queue.alert("-", "daily-builds", "a daily build is red: ios-sim: RED boom", "x", ["retry"])
+    queue.add("m1", "/w/m1", "1.1", str(state / "b1.1"), [])
+    lanes = queue.load()
+    lanes[0]["steps"][0]["state"] = "train"
+    queue.save(lanes)
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [], "a waiting train holds them without a retry"
+    assert queue.answer(alert_id, "retry")[0] == 0
+    queue.tick(fake.procs, {}, workers_n=1, push=True, out=lambda s: None)
+    assert ran == [1], "retry: the builds run at the next tick, outside the window, past the train"
+    assert not queue.daily_window.retry_file(journal.STATE / queue.DAILY).exists()
 
 
 def test_a_queued_step_that_never_started_is_dropped_with_its_reason_and_a_sent_one_is_refused(state, capsys):

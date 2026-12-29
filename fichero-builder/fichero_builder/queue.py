@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count
+from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
 
@@ -2357,7 +2357,7 @@ def answer(alert_id: str, action: str, gh: str = "gh", cwd=None, text: str = "",
         journal.append("alert-answer", id=alert_id, action=action, ok=False, detail=why)
         return 1, f"REFUSED: {why}"
     if a.get("lane") == "-" and a.get("step") == "daily-builds" and action == "retry":  # #6502: the builds run at the next tick
-        (journal.STATE / DAILY).unlink(missing_ok=True)
+        daily_window.retry_now(journal.STATE / DAILY)
         journal.append("alert-answer", id=alert_id, action=action, ok=True, detail="the daily builds run at the next tick")
         return 0, f"{alert_id}: retry (the daily builds run at the next tick)"
     if action == "ask-owner" and a.get("issues") and not any(x["id"] == a["lane"] and any(s["step"] == a["step"] for s in x["steps"]) for x in load()):
@@ -2949,18 +2949,17 @@ DAILY_S = 24 * 3600
 
 def daily_when_due(procs: Procs, chains: dict | None) -> None:
     """#6390 (owner 2026-11-07): the iOS Simulator app and the Swift test target, which the build rung does not compile, built once a day
-    on the build remote (`builder daily-builds`), busy lanes or not: a `daily-builds` row, and an alert when one is red. It runs
+    on the build remote (`builder daily-builds`, only inside `[loop].daily_hours` and when no train waits, #8592): a `daily-builds` row, and an alert when one is red. It runs
     in a BUILDS thread, so a re-exec waits for it. ponytail: one day from the last START; a down Air waits the day too."""
-    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS):
+    if procs.daily_builds is None or any(t.name == "daily-builds" and t.is_alive() for t in BUILDS) or not daily_window.in_daily_window(_now(), daily_window.HOURS[0], journal.STATE / DAILY):  # #8592
         return
     marker = journal.STATE / DAILY
-    try:
+    with contextlib.suppress(OSError, ValueError):
         if time.time() - float(marker.read_text()) < DAILY_S:
             return
-    except (OSError, ValueError):
-        pass
-    marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text(f"{time.time()}\n")
+    if daily_window.train_waiting(load(), _cannot_move, marker):  # #8592: last, it reads every lane
+        return
+    daily_window.started(marker, time.time())
 
     def run_it():
         rc, output = procs.daily_builds()
@@ -4598,7 +4597,7 @@ BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for t
 
 
 PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "lanes_max", "lanes_min", "priority",
-                 "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
+                 "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row", "daily_hours")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
 def code_mark(root="") -> tuple:
@@ -4942,7 +4941,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
     BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
-    CLOSE_IDLE[0] = bool(cfg.get("close_idle_sessions", False))
+    CLOSE_IDLE[0], daily_window.HOURS[0] = bool(cfg.get("close_idle_sessions", False)), daily_window.daily_hours_of(cfg.get("daily_hours", daily_window.HOURS[0]))  # #8592
     SENT_H[0] = float(cfg.get("sent_hours", SENT_H[0]))
     SILENT_MIN[0] = float(cfg.get("silent_minutes", SILENT_MIN[0]))
     DISK_FLOOR_GB[0] = float(cfg.get("disk_floor_gb", DISK_FLOOR_GB[0]))
