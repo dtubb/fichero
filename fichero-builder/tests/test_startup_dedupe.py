@@ -16,10 +16,11 @@ def _issue(n_comments=5):
 
 def test_a_rule_the_common_prompt_carries_is_not_in_the_brief_rules_too():
     prompt = profiles.assemble(ROOT, **PROMPT)
-    for rule in ("No reassuring", '"decided"', "re-pin it in the SAME commit", "lane_ready_check.sh", "Behaviour: <id>", "BLOCKED:", "never skip on a guess", "Co-Authored-By"):
+    for rule in ("No reassuring", '"decided"', "re-pin it in the SAME commit", "lane_ready_check.sh", "BLOCKED:", "never skip on a guess", "Co-Authored-By"):
         assert rule not in RULES, rule
-    for rule in ("No reassuring", "re-pin it in the SAME commit", "lane_ready_check.sh", "`Behaviour: <id>`", "BLOCKED:", "Co-Authored-By"):
+    for rule in ("No reassuring", "re-pin it in the SAME commit", "lane_ready_check.sh", "BLOCKED:", "Co-Authored-By"):
         assert prompt.count(rule) == 1, rule
+    assert RULES.count("`Behaviour: <id>`") == 1 and "Behaviour: <id>" not in prompt, "the Behaviour trailer rule lives in [brief].rules only"
 
 
 def test_a_cluster_brief_carries_the_task_rules_once_and_is_shorter_than_before():
