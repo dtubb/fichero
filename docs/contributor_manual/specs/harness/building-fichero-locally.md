@@ -4438,7 +4438,7 @@ browser (the report file above); and whether 20 MB of history is enough.
   kinds, `check_swiftlint_warning_ratchet.py`'s per-rule counts (`TOP_N_RULES` already computed there; the script gains
   `--json <out>` and nothing else) and ruff's per-rule counts where the quality stream holds them, written to
   `<state>/perf/<run-id>/warnings.json` as rows `{source (xcode|swiftlint|ruff), platform, kind, count, trend, example
-  file:line}`, ranked by count, shown in the console beside Hotspots (the digest's top 10 is [GAP]: nothing writes warnings to the digest yet). **One issue per kind,**
+  file:line}`, ranked by count, shown in the console beside Hotspots; the digest's row is `top` in `<state>/perf/warnings-latest.json`, the ten worst ranked (#8713). **One issue per kind,**
   `Build warnings - <source>: <kind> (<count>)`, with the dedupe key `warn:<source>:<platform>:<kind>` in the body, the
   example lines (up to 20) and the way to clear it; the same filer and caps as hotspots; a kind whose count reaches zero
   closes its issue with the run id. The **first issue** is already known and is filed by hand in Step 6: the `Validate
@@ -4447,7 +4447,7 @@ browser (the report file above); and whether 20 MB of history is enough.
   also shortens every incremental build and is itself a build-time hotspot. Acceptance (fixture rows, fake `gh`): the
   list ranks three sources together; one issue per kind with the key; a repeat run files nothing new; a kind at zero
   closes; the Validate phase in a fixture pbxproj is listed as `script phase without outputs`. Test:
-  test_perf_sweep (a new test file), case test_warning_kinds_rank_across_sources_file_one_issue_each_and_close_at_zero. Built: `fichero_builder/perf_warnings.py` and the console Warnings table, tested in fichero-builder/tests/test_perf_sweep.py. Done-check 2026-12-27: the digest top-10 row is not built: #8713.
+  test_perf_sweep (a new test file), case test_warning_kinds_rank_across_sources_file_one_issue_each_and_close_at_zero. Built: `fichero_builder/perf_warnings.py` and the console Warnings table, tested in fichero-builder/tests/test_perf_sweep.py. The digest's top ten: fichero-builder/tests/test_perf_warnings.py::test_the_digest_carries_the_ten_worst_ranked (#8713).
 
 
 ### From `performance-sweep.md` — Rung states — a measurement that did not happen is not green

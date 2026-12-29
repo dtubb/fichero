@@ -16,6 +16,7 @@ from fichero_builder import client, closure
 LABEL = "Build warnings"
 MILESTONE = "performance-sweep"
 EXAMPLES = 20
+DIGEST_TOP = 10  # the digest's row: the ten worst, ranked (perf-sweep.warnings.ranked-list-and-issues)
 MAX_NEW = 25  # one run files at most this many new kinds; the rest wait for the next run (the cap is a flood guard, not a filter)
 PHASE_KIND = "script phase without outputs: "
 
@@ -97,7 +98,7 @@ def write_list(state, run: str, rows: list[dict]) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     data = {"run": run, "rows": ranked}
     out.write_text(json.dumps(data, indent=1))
-    (perf / "warnings-latest.json").write_text(json.dumps({"run": run, "warnings": str(out)}, indent=1))
+    (perf / "warnings-latest.json").write_text(json.dumps({"run": run, "warnings": str(out), "top": ranked[:DIGEST_TOP]}, indent=1))
     return data
 
 
