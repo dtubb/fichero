@@ -3048,3 +3048,22 @@ def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_al
     queue.train_when_due(t.fake.procs, None)
     queue.train_when_due(t.fake.procs, None)
     assert calls == [] and alerts == [] and followed == ["rules-newer"], "followed once, no alert, no train"
+
+def test_a_lone_other_step_never_hijacks_the_slot_while_four_app_steps_wait(world):
+    """#8354: after an app train, 1 `other` step waiting 30 s with 4 `app` steps waiting: the app batch boards, not the lone step."""
+    tmp, clock = world
+    queue.TRAIN[0] = train.Cfg(**AREAS_ON, lone_wait_min=0.25)
+    queue.LAST_AREA[0] = "app"
+    procs = types.SimpleNamespace(area_of=lambda h: "other" if h == "o" else "app")
+    waiting = [_wait(i, f"a{i}", clock.t - 30) for i in range(4)] + [_wait(9, "o", clock.t - 30)]
+    got = queue._choose_area(waiting, "", procs)
+    assert got[0] == "app" and len(got[1]) == 4, "the lone step waited past lone_wait_min and still did not leave: a full app batch waits"
+
+
+def test_a_lone_step_leaves_early_unless_another_area_has_a_full_batch_waiting():
+    """#8354: lone.left holds the early departure back while another area has min_steps steps waiting for the one train slot."""
+    from fichero_builder import lone
+    cfg = train.Cfg(by_area=True, min_steps=3, lone_wait_min=2)
+    waiting = [({"id": "l9"}, {"step": "9", "train_area": "other", "train_since": 0})]
+    assert lone.left(cfg, waiting, 3 * 60, "", 0, lambda: []) is True, "alone, past lone_wait_min: it leaves"
+    assert lone.left(cfg, waiting, 3 * 60, "", 0, lambda: [], rival=True) is False, "a full batch of another area waits: it stays"

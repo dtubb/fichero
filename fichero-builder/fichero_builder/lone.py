@@ -18,10 +18,11 @@ def near(waiting: list, lanes: list, ours: Callable[[dict], bool], by_area: bool
             if s["state"] in GATHERING and (not by_area or s.get("train_area") in (None, *areas))]
 
 
-def left(cfg: Cfg, waiting: list, now: float, base_tid: str, need: int, near_steps: Callable[[], list]) -> bool:
+def left(cfg: Cfg, waiting: list, now: float, base_tid: str, need: int, near_steps: Callable[[], list], rival: bool = False) -> bool:
     """With `[train].lone_wait_min`: fewer steps than min_steps wait, none is an app step (Swift batches stay), no train runs (a busy
-    runner keeps batching) and no same-area step is in its check (`near_steps()`: it rides along): the oldest leaves after lone_wait_min."""
-    if cfg.lone_wait_min <= 0 or base_tid or need or not waiting or len(waiting) >= cfg.min_steps:
+    runner keeps batching) and no same-area step is in its check (`near_steps()`: it rides along): the oldest leaves after lone_wait_min.
+    Never while `rival`: another area has a full batch (min_steps) waiting for the one train slot (#8354)."""
+    if rival or cfg.lone_wait_min <= 0 or base_tid or need or not waiting or len(waiting) >= cfg.min_steps:
         return False
     if any(s.get("train_area") not in ("docs", "other") for _l, s in waiting):
         return False
