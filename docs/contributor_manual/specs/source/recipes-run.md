@@ -2164,7 +2164,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `library-closed` and `export-folder-gone` (job rows, not the run's pause); Retry inside a run redoing only the failed pages is cited by no test here
   (a batch's `execution/batch.py::retry_failed_items` exists). *Test:* `fichero-server/tests/unit/recipes/test_recipe_pause_5933.py`,
   `fichero-server/tests/unit/recipes/test_a_page_waits_for_its_inputs_6673.py` (extend: a continued run makes only the missing calls).
-- `runner.pause.survives-relaunch` — **[OK]** (#6584) a run paused for a cause is still paused after a relaunch, with its
+- `runner.pause.survives-relaunch` — **[PARTIAL]** (#6584; app half owed) a run paused for a cause is still paused after a relaunch, with its
   cause; the open continues only work that was running when the app quit. *Test:*
   `fichero-server/tests/unit/jobs/test_durable_5357.py`, the tests cited by `activity.relaunch.only-running-work-resumes`.
 - `runner.ask.one-dialogue-per-cause` — **[PARTIAL]** (#6675, #6354) a pausing kind that needs the person (`no-credit`,
@@ -2519,7 +2519,7 @@ run on the M4 with a provider stub that runs out of credit at page 40.
 
 #### G. The bug report (carried from the former failure-alerts spec, 2026-11-18)
 
-- `run.fail.bug-report-route` [OK] (#6354; owner 2026-11-08: the route builds the report, the app saves it on this Mac and the owner sends it, nothing leaves the Mac automatically, `run.fail.bug-report-destination`) — `POST /api/activity/jobs/{id}/bug-report` builds and answers the report
+- `run.fail.bug-report-route` [PARTIAL] (#6354; app half owed; owner 2026-11-08: the route builds the report, the app saves it on this Mac and the owner sends it, nothing leaves the Mac automatically, `run.fail.bug-report-destination`) — `POST /api/activity/jobs/{id}/bug-report` builds and answers the report
   for a failed run: `{title, body, attachments: [{name, text}]}` where `title` is "<kind>: <words' first sentence>",
   `body` is plain text and `attachments` are `run.json` (the fields in C) and `log.txt` (the run's Problems log lines,
   `activity.log.problems-first`, redacted). A run that is not failed answers 409 in words. Tests:

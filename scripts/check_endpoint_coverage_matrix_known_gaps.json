@@ -2140,15 +2140,6 @@
     "action": "cloud.accept_unpriced",
     "surface_home": "drafted"
   },
-  "POST /api/recipes/project/steps/use-readers": {
-    "class": "app-todo",
-    "area": "recipes",
-    "why": "choosing several readers for the step that finds where readers disagree",
-    "spec": "docs/contributor_manual/specs/source/readers.md",
-    "surface": "Recipe Designer, step card",
-    "action": "project.save_setup",
-    "surface_home": "drafted"
-  },
   "POST /api/editorial/withdraw-many": {
     "class": "app-todo",
     "area": "readings",
@@ -2173,15 +2164,6 @@
     "spec": "docs/contributor_manual/specs/source/readings-and-apparatus.md",
     "app_reach": "action:hand.*",
     "user": "the CLI and MCP"
-  },
-  "POST /api/recipes/project/steps/place": {
-    "class": "app-todo",
-    "area": "recipes",
-    "why": "choosing where a step runs (this Mac, a cluster, Hugging Face Jobs)",
-    "spec": "docs/contributor_manual/specs/compute/recipe-steps-at-scale.md",
-    "surface": "Recipe Designer, step card: Runs on",
-    "action": "project.save_setup",
-    "surface_home": "drafted"
   },
   "POST /api/workers": {
     "class": "remove",
@@ -2216,14 +2198,6 @@
     "why": "testing a recipe's checks without running it",
     "spec": "docs/contributor_manual/specs/ui/workflows.md",
     "surface": "Recipe Designer: Test",
-    "surface_home": "drafted"
-  },
-  "POST /api/activity/jobs/{job_id}/bug-report": {
-    "class": "app-todo",
-    "area": "activity",
-    "why": "Send a Bug Report on a failed run; waits on where the report goes",
-    "spec": "docs/contributor_manual/specs/compute/runner-reliability.md",
-    "surface": "Activity window, failed run row",
     "surface_home": "drafted"
   },
   "GET /api/pair/addresses": {
