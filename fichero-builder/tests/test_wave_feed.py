@@ -2,6 +2,8 @@
 
 Fake plan, fake queue and fake GitHub: no network. The rules are in waves.feed; the round is waves.run_feed."""
 
+from pathlib import Path
+
 from fichero_builder import journal, waves
 
 
@@ -69,13 +71,6 @@ def test_then_the_next_in_order():
     assert r["assigned"] == [("wave-builder-1", 5)]
 
 
-def test_the_brief_names_the_issue_its_body_and_the_standing_rules():
-    b = waves.brief_for(5, "Title five", "The body.", ["Rule one.", "Rule two."])
-    assert b.startswith("#5 Title five")
-    assert "The body." in b and "TEST TO SPEC" in b
-    assert b.rstrip().endswith("Rule two.")
-
-
 class FakeClient:
     def __init__(self, bodies):
         self.bodies = bodies
@@ -97,12 +92,21 @@ class FakeQueue:
         return step
 
 
+def _fetch(n):
+    return {"number": n, "title": f"t{n}", "body": {5: "Body five."}.get(n, ""), "comments": []}
+
+
+def _cluster(issues, *, repo, branch, base, rules="", where=(), context=(), refs=None):
+    return "\n".join([rules, *[f"#{i['number']} {i['body']}" for i in issues]])
+
+
 def _issue(n, title, files=(), state="open"):
     return {"number": n, "title": title, "labels": [], "blocked_by": [], "files": list(files), "state": state, "spec": "a"}
 
 
 def test_a_round_feeds_the_current_milestone_in_build_order_and_journals_each_row(tmp_path, monkeypatch):
-    (tmp_path / "harness.toml").write_text('[brief]\nrules = ["Standing rule."]\n')
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = """\nStanding rule for #N.\n"""\n')
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
     rows = []
     monkeypatch.setattr(journal, "append", lambda *a, **k: rows.append(k))
     monkeypatch.setattr(waves, "open_milestone_titles", lambda client: ["M1", "M2"])
@@ -111,23 +115,28 @@ def test_a_round_feeds_the_current_milestone_in_build_order_and_journals_each_ro
         "M2": [_issue(9, "nine")],
     }[title])
     q = FakeQueue([lane("wave-builder-1", [step([3], "landed")], cursor=1), lane("wave-builder-2", [step([4], "train")]), lane("builder-x")])
-    out = waves.run_feed(tmp_path, FakeClient({5: "Body five."}), q)
+    out = waves.run_feed(tmp_path, FakeClient({}), q, fetch=_fetch, cluster=_cluster)
     assert out["milestone"] == "M1"
     assert q.added == [("wave-builder-1", "/wt/wave-builder-1", "wb-5", q.added[0][3], [5])]
-    assert "Body five." in q.added[0][3] and "Standing rule." in q.added[0][3]
+    brief = Path(q.added[0][3])  # queue.add takes the path of a brief file, never the text
+    assert brief.is_file()
+    text = brief.read_text()
+    assert "Body five." in text and "Standing rule for #N." in text and "TEST TO SPEC" in text
+    assert "S t a n" not in text, "the rules are one string, never joined character by character"
     assert any(r.get("state") == "handout" and r.get("issue") == 5 for r in rows)
     assert any(r.get("state") == "held" and r.get("issue") == 6 for r in rows)
     assert not any(r.get("issue") == 7 for r in rows)  # the closed issue is not handed out
 
 
 def test_a_milestone_with_nothing_open_falls_through_to_the_next(tmp_path, monkeypatch):
-    (tmp_path / "harness.toml").write_text("[brief]\nrules = []\n")
+    (tmp_path / "harness.toml").write_text("[brief]\nrules = \"\"\n")
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
     monkeypatch.setattr(journal, "append", lambda *a, **k: None)
     monkeypatch.setattr(waves, "open_milestone_titles", lambda client: ["M1", "M2"])
     monkeypatch.setattr(waves, "read_milestone", lambda title, client=None: {
         "M1": [_issue(7, "seven", state="closed")], "M2": [_issue(9, "nine")]}[title])
     q = FakeQueue([lane("wave-builder-1")])
-    assert waves.run_feed(tmp_path, FakeClient({}), q)["milestone"] == "M2"
+    assert waves.run_feed(tmp_path, FakeClient({}), q, fetch=_fetch, cluster=_cluster)["milestone"] == "M2"
     assert [a[4] for a in q.added] == [[9]]
 
 
@@ -171,3 +180,14 @@ def test_the_loop_feeds_only_a_project_that_has_a_harness_toml_and_starts_no_rou
         if t.name == "waves-feed":
             t.join(5)
     assert ran == [project]
+
+
+def test_two_files_of_one_name_in_different_folders_do_not_hold_each_other_back(tmp_path, monkeypatch):
+    (tmp_path / "harness.toml").write_text('[brief]\nrules = ""\n')
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setattr(journal, "append", lambda *a, **k: None)
+    monkeypatch.setattr(waves, "open_milestone_titles", lambda client: ["M1"])
+    monkeypatch.setattr(waves, "read_milestone", lambda title, client=None: [_issue(5, "five", ["a/__init__.py"]), _issue(6, "six", ["b/__init__.py"])])
+    q = FakeQueue([lane("wave-builder-1"), lane("wave-builder-2")])
+    waves.run_feed(tmp_path, FakeClient({}), q, fetch=_fetch, cluster=_cluster)
+    assert sorted(a[4][0] for a in q.added) == [5, 6]

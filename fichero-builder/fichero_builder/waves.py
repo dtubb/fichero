@@ -335,11 +335,7 @@ def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], s
     return {"assigned": assigned, "held": held}
 
 
-def brief_for(number: int, title: str, body: str, rules: list[str]) -> str:
-    """The brief a handed-out issue becomes: its title and body, the test-to-spec line, then the standing rules of harness.toml [brief]."""
-    return (f"#{number} {title}\n\n{body.strip()}\n\n"
-            "TEST TO SPEC: write the test from the words above first, run it and see it fail, then make the smallest change that turns it green.\n\n"
-            + "\n\n".join(rules) + "\n")
+TEST_TO_SPEC = "TEST TO SPEC: write the test from the words of the issue first, run it and see it fail, then make the smallest change that turns it green."
 
 
 def open_milestone_titles(client) -> list[str]:
@@ -348,35 +344,40 @@ def open_milestone_titles(client) -> list[str]:
     return [m["title"] for m in sorted(ms, key=lambda m: m["number"])]
 
 
-def run_feed(root, client, queue) -> dict:
+def run_feed(root, client, queue, fetch=None, cluster=None) -> dict:
     """The builder's round (#8653): the first open milestone in build order that still has an open issue is planned for 40 workers,
     its handed-out issues go to the hungry wave lanes through `queue.add`, and every handed-out or held issue is journalled. `queue` is
-    the queue module (its `load` and `add`); `client` is `GhClient` (or a fake with the same `get`)."""
-    from fichero_builder import journal  # the journal is the builder's; the planner above stays pure
+    the queue module (its `load` and `add`); `client` is `GhClient` (or a fake with the same `get`). Each brief is a file written by
+    `milestone.write_briefs` (the brief tool's issue text, the project's [brief].rules and the test-to-spec line); `fetch` and
+    `cluster` are the brief tool's, replaceable by a test."""
+    from fichero_builder import brief_tool, journal, milestone  # the builder's modules; the planner above stays pure
 
-    rules = tomllib.loads((Path(root) / "harness.toml").read_text(encoding="utf-8")).get("brief", {}).get("rules", [])
-    milestone, issues = None, []
+    rules_doc = tomllib.loads((Path(root) / "harness.toml").read_text(encoding="utf-8"))
+    rules = (rules_doc.get("brief", {}).get("rules", "") + "\n\n" + TEST_TO_SPEC).strip()
+    milestone_title, issues = None, []
     for title in open_milestone_titles(client):
         issues = read_milestone(title, client)
         if any(_is_open(i) for i in issues):
-            milestone = title
+            milestone_title = title
             break
-    if milestone is None:
+    if milestone_title is None:
         return {"milestone": None, "assigned": [], "held": []}
     lanes = queue.load()
     p = plan(issues, FEED_WORKERS, held=set(_taken(lanes)))
-    titles = {i["number"]: i["title"] for i in issues}
-    files_of = {i["number"]: {f.rsplit("/", 1)[-1] for f in i["files"]} for i in issues}
+    files_of = {i["number"]: set(i["files"]) for i in issues}  # full paths: two files of one name in different folders are two files
     spec_by = {i["number"]: spec_of(i) for i in issues}
     r = feed(p["handout"], lanes, files_of, spec_by)
     worktrees = {x["id"]: x["worktree"] for x in lanes}
+    fetch = fetch or brief_tool.fetch_issue
     for lane_id, n in r["assigned"]:
-        body = client.get(f"issues/{n}").get("body") or ""
-        queue.add(lane_id, worktrees[lane_id], f"wb-{n}", brief_for(n, titles[n], body, rules), [n])
-        journal.append("waves", state="handout", lane=lane_id, issue=n, milestone=milestone)
+        planned = {"clusters": [{"step": f"wb-{n}", "issues": [{"number": n}], "waits": []}]}
+        path, = milestone.write_briefs(planned, out=journal.STATE / "wave-briefs" / lane_id, repo_dir=worktrees[lane_id], base="", rules=rules, fetch=fetch,
+                                       cluster=cluster or brief_tool.cluster_for(worktrees[lane_id]), lane=lane_id)
+        queue.add(lane_id, worktrees[lane_id], f"wb-{n}", str(path), [n])
+        journal.append("waves", state="handout", lane=lane_id, issue=n, milestone=milestone_title)
     for n, why in r["held"]:
-        journal.append("waves", state="held", issue=n, why=why, milestone=milestone)
-    return {"milestone": milestone, "assigned": r["assigned"], "held": r["held"]}
+        journal.append("waves", state="held", issue=n, why=why, milestone=milestone_title)
+    return {"milestone": milestone_title, "assigned": r["assigned"], "held": r["held"]}
 
 
 _FEED_THREAD: list = [None]  # the round running now, if any: a round never starts over the last one
