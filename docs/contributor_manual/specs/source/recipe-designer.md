@@ -1021,9 +1021,7 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
   private-use characters unless the project allows a named set (MUFI for medieval Latin), unassigned code
   points, controls, U+FFFD and unexpected compatibility or presentation forms. Flags are shown on the line,
   counted per page and per model, and feed the model test's score as a penalty with its reason. The scripts
-  and the private-use sets are data (ISO 15924, `recipes/seed/pua-sets.txt`). The document's transcription convention
-  (`recipes/seed/conventions.txt`, `mark-sets.txt`) adds the marks it allows, and lookalikes come from Unicode
-  confusables (`recipes/seed/confusables.txt`).
+  and the private-use sets are data (ISO 15924, `recipes/seed/pua-sets.txt`).
   *Built (#4948): the reusable function `recipes/script_sanity.py` (`check_line`, `check_page`, `detect_scripts`,
   `penalty`), pinned by `fichero-server/tests/unit/recipes/test_script_sanity.py` with Cyrillic lines holding
   Latin intrusions, Arabic with presentation forms, and Latin with MUFI allowed and not. The recipe step `check-the-script`
@@ -1032,7 +1030,8 @@ from a step (`source.find.choose-a-model-opens-the-finder` (P), `source.onboard.
   the step's `pua_sets`, keeps the flags by line on the step's account (`script_sanity`: `lines`, `counts`, `share`,
   `reason`), and writes no reading (`test_script_sanity_step.py`). Left: the app showing the flags on the line, and the
   model test taking `share` and `reason` as its penalty (step 3).
-  Built (#8598, items 1-2): `check_line(convention=, drawable=)` adds `outside-convention`, `confusable`, `not-nfc`,
+  Built (#8598, items 1-2): the document's transcription convention (`recipes/seed/conventions.txt`, `mark-sets.txt`) adds the
+  marks it allows and Unicode confusables (`recipes/seed/confusables.txt`) give the lookalikes; `check_line(convention=, drawable=)` adds `outside-convention`, `confusable`, `not-nfc`,
   `combining-stack`, `invisible` and `undrawable` (pinned by `test_script_sanity.py`: diplomatic Latin with ꝑ ſ clean,
   the same text as a normalised edition flagged, Cyrillic а in a Latin word). Left: the read-step routing, the compare
   column, training hygiene, the ground-truth audit, search folding and the library report.*
