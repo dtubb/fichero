@@ -882,36 +882,11 @@ def _close_when_idle(lane: dict, s: dict, handles: dict, procs: Procs, why: str)
             store(lane)
             journal.append("queue", lane=lane["id"], step=s["step"], state="idle-kept", detail=f"{why}, but its session wrote no handoff after its last write: it stays open")
         return False
-    keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"  # the tree's HANDOFF.md is the next session's to rewrite
-    keep.write_text(text)
-    s["handoff"] = str(keep)
+    lane_priority.keep_handoff(journal.STATE, lane, s, text)
     s.pop("idle_kept", None)
     _close_idle(lane, s, handles, procs, why)
     store(lane)
     return True
-
-
-def _yield_to_priority(ordered: list, handles: dict, procs: Procs, workers_n: int) -> list:
-    """#9156: a priority head waits and every worker is held: the lowest-priority holder idle at its prompt or between pieces (a handoff
-    newer than its last write; a session mid tool call has none) is closed, its handoff kept, and its step queued to resume from it.
-    One lane per tick; the holders mid call keep their windows. Returns the order it was given."""
-    if not lane_priority.RESERVED[0] or _working(handles) < workers_n:
-        return ordered
-    for lane in reversed(ordered):
-        s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
-        if lane["id"] not in handles or lane["id"] in lane_priority.PRIORITY[0] or lane.get("kind") == "external" or not s or s["state"] != "sent":
-            continue
-        if not (text := procs.handoff_of(lane)):
-            continue
-        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
-        keep.write_text(text)
-        s["handoff"] = str(keep)
-        _close_idle(lane, s, handles, procs, "a priority head waits for the slot")
-        _reopen_brief(lane, s)
-        s["state"], s["why"], s["entered_at"] = "queued", "its slot went to a priority head: it resumes from its handoff", _now()
-        store(lane)
-        return ordered
-    return ordered
 
 
 def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
@@ -920,9 +895,7 @@ def _close_in_train(lane: dict, s: dict, handles: dict, procs: Procs) -> None:
     if lane["id"] not in handles or lane.get("kind") == "external" or waiting.keeps_session(s, _now()):  # #8487: a step in fix rounds keeps its window, so send_fix reaches it
         return
     if text := procs.handoff_of(lane):
-        keep = journal.STATE / f"handoff-{lane['id']}-{s['step']}.md"
-        keep.write_text(text)
-        s["handoff"] = str(keep)
+        lane_priority.keep_handoff(journal.STATE, lane, s, text)
     _close_idle(lane, s, handles, procs, "its step waits in a train")
     store(lane)
 
@@ -4538,7 +4511,9 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
-    for lane in _yield_to_priority(lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up), handles, procs, workers_n):
+    ordered = lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up)
+    lane_priority.yield_idle(ordered, handles, procs, workers_n, importlib.import_module(__name__))
+    for lane in ordered:
         try:
             if manage(lane, procs):
                 lane = next(x for x in load() if x["id"] == lane["id"])
