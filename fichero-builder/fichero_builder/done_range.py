@@ -42,19 +42,22 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
 
 
 def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) -> str:
-    """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). The step's head is its
-    recorded head or, for a writer's report of an empty branch, the tree's HEAD (then a commit that another step's head already holds is not counted); never another step's recorded head (the loop asks before
-    a send only for a step that has a recorded head). A commit on origin citing one of the step's issues (`#N`)
-    lands it when the head is on origin and that commit is in the head's history, or when its patch-id is the head's (a rebased copy)."""
+    """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). Never the tree's HEAD.
+    With the step's recorded head: a commit on origin citing one of the step's issues (`#N`) lands it when the head is on origin and that
+    commit is in the head's history, or when its patch-id is the head's (a rebased copy); never another step's recorded head. With no
+    recorded head (a writer reported an empty branch) the step has no commits of its own to match, so only a commit on origin that
+    finishes one of its issues (a `Fixes|Closes|Resolves #N` line) lands it; a `Part of #N` commit is an earlier step's."""
     issues = step.get("issues") or []
     if not issues or not Path(worktree).is_dir():
         return ""
-    head = step.get("head") or _git(worktree, "rev-parse", "HEAD").stdout.strip()
-    skip = ["--not", *[h for h in other_heads if h]] if not step.get("head") and any(other_heads) else []  # no recorded head: a commit the other steps' heads already hold is theirs, not this step's
-    if not head or head in other_heads:
-        return ""
     origin = f"origin/{branch}"
-    cites = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues), *skip).stdout.split()  # one pass: several --grep are ORed
+    if not step.get("head"):
+        finish = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)" for n in issues)).stdout.split()
+        return finish[0] if finish else ""
+    head = step["head"]
+    if head in other_heads:
+        return ""
+    cites = _git(worktree, "log", origin, "--format=%H", "-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)).stdout.split()  # one pass: several --grep are ORed
     if not cites:
         return ""
     if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and any(
