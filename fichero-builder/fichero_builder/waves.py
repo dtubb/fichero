@@ -1,11 +1,13 @@
-"""The builder runs the waves (#8653, Step 25.4 of building-fichero-locally): a READ-ONLY planner.
+"""The builder runs the waves (#8653, Step 25.4 of building-fichero-locally).
 
 Pure functions over plain data decide which open issues of a milestone to hand to free workers now:
 per spec track the lowest wave (step major) with open issues, unblocked, not already held, never
 standing / spec-parent / needs-spec, and never two issues naming the same file in one batch.
 Step-less issues (bugs) may go any time, ahead of the wave order. `simulate` replays that until
 nothing is left or nothing can start. `read_milestone` builds the input from GitHub (REST only,
-behind `GhClient`). Nothing here writes anywhere.
+behind `GhClient`). `feed` decides which hungry wave lane takes which handed-out issue, and
+`run_feed` is the builder's round: it reads the current milestone, feeds the lanes through the
+queue, and journals each row. The builder loop calls `run_feed` every `FEED_EVERY_S` seconds.
 
 An issue is {number, title, labels, blocked_by [open blocker numbers], files [paths], state}.
 """
@@ -14,7 +16,10 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import threading
 import time
+import tomllib
+from pathlib import Path
 
 REPO = "dtubb/fichero"
 NEVER = ("standing", "spec-parent", "needs-spec")  # labels that are never handed out
@@ -260,3 +265,138 @@ def read_milestone(title: str, client=None) -> list[dict]:
         out.append({"number": n, "title": raw["title"], "labels": labels, "blocked_by": blockers, "files": files, "state": raw.get("state", "open"),
                     **({"parent": parent_of[n]} if n in parent_of else {})})
     return out
+
+
+# --- the feed (#8653, Step 25.4): the builder hands each wave lane its next issue, in build order -----------------------------------
+# ponytail: [waves].lanes, [waves].feed_every_s in harness.toml, once that file may be edited; until then the lanes are the queue's
+# lanes with this prefix, and the interval is this constant (the outside script's ~20 min).
+WAVE_LANE_PREFIX = "wave-builder-"
+FEED_EVERY_S = 1200
+FEED_WORKERS = 40  # the worker count the outside script planned with
+LIVE_STEP = ("queued", "sent", "checking", "train", "blocked")  # a step at or after a lane's cursor in one of these: the lane is busy
+FINISHED = ("landed", "retired", "dropped")  # a step in one of these no longer takes its issue or the files it names
+
+
+def hungry(lane: dict) -> bool:
+    """A lane with no live step at or after its cursor: it can take the next issue."""
+    return not any(s["state"] in LIVE_STEP for s in lane["steps"][lane["cursor"]:])
+
+
+def _taken(lanes: list[dict]) -> dict[int, str]:
+    """issue -> the lane holding it, for every step not finished (a parked step still takes its issue)."""
+    return {n: x["id"] for x in lanes for s in x["steps"] if s["state"] not in FINISHED for n in s["issues"]}
+
+
+def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], spec_by: dict[int, str]) -> dict:
+    """One round over the wave lanes (ids with WAVE_LANE_PREFIX) among `lanes` (all of the queue's). `handout` is the plan's numbers in
+    order. A hungry lane takes the first handed-out issue that is not taken and names no file a live step of another wave lane holds;
+    among those it prefers an issue naming its own files, then one in its own spec, then the next in order. Two lanes never take
+    overlapping files in one round. Returns {"assigned": [(lane id, number)], "held": [(number, reason)]}, one row per issue not taken."""
+    wave = [x for x in lanes if x["id"].startswith(WAVE_LANE_PREFIX)]
+    taken = _taken(lanes)
+    claims: dict[str, str] = {}  # file -> the wave lane whose live step names it
+    for x in wave:
+        for s in x["steps"]:
+            if s["state"] not in FINISHED:
+                for n in s["issues"]:
+                    for f in files_of.get(n, ()):
+                        claims.setdefault(f, x["id"])
+    assigned, given = [], set()
+    for x in wave:
+        if not hungry(x):
+            continue
+        own = {f for s in x["steps"] for n in s["issues"] for f in files_of.get(n, ())}
+        own_specs = {spec_by.get(n) for s in x["steps"] for n in s["issues"]}
+        best = None
+        for idx, n in enumerate(handout):
+            fs = files_of.get(n, set())
+            if n in taken or n in given or any(claims.get(f, x["id"]) != x["id"] for f in fs):
+                continue
+            key = (0 if fs & own else 1, 0 if spec_by.get(n) in own_specs else 1, idx)
+            if best is None or key < best[0]:
+                best = (key, n)
+        if best is None:
+            continue
+        n = best[1]
+        assigned.append((x["id"], n))
+        given.add(n)
+        for f in files_of.get(n, ()):
+            claims[f] = x["id"]
+    held = []
+    for n in handout:
+        if n in given:
+            continue
+        if n in taken:
+            held.append((n, f"taken by {taken[n]}"))
+        elif any(f in claims for f in files_of.get(n, ())):
+            held.append((n, "file held by " + ", ".join(sorted({claims[f] for f in files_of[n] if f in claims}))))
+        else:
+            held.append((n, "no hungry wave lane"))
+    return {"assigned": assigned, "held": held}
+
+
+def brief_for(number: int, title: str, body: str, rules: list[str]) -> str:
+    """The brief a handed-out issue becomes: its title and body, the test-to-spec line, then the standing rules of harness.toml [brief]."""
+    return (f"#{number} {title}\n\n{body.strip()}\n\n"
+            "TEST TO SPEC: write the test from the words above first, run it and see it fail, then make the smallest change that turns it green.\n\n"
+            + "\n\n".join(rules) + "\n")
+
+
+def open_milestone_titles(client) -> list[str]:
+    """The open milestones in build order: the lowest number (the one opened first) first."""
+    ms = client.get("milestones?state=open&per_page=100", paginate=True)
+    return [m["title"] for m in sorted(ms, key=lambda m: m["number"])]
+
+
+def run_feed(root, client, queue) -> dict:
+    """The builder's round (#8653): the first open milestone in build order that still has an open issue is planned for 40 workers,
+    its handed-out issues go to the hungry wave lanes through `queue.add`, and every handed-out or held issue is journalled. `queue` is
+    the queue module (its `load` and `add`); `client` is `GhClient` (or a fake with the same `get`)."""
+    from fichero_builder import journal  # the journal is the builder's; the planner above stays pure
+
+    rules = tomllib.loads((Path(root) / "harness.toml").read_text(encoding="utf-8")).get("brief", {}).get("rules", [])
+    milestone, issues = None, []
+    for title in open_milestone_titles(client):
+        issues = read_milestone(title, client)
+        if any(_is_open(i) for i in issues):
+            milestone = title
+            break
+    if milestone is None:
+        return {"milestone": None, "assigned": [], "held": []}
+    lanes = queue.load()
+    p = plan(issues, FEED_WORKERS, held=set(_taken(lanes)))
+    titles = {i["number"]: i["title"] for i in issues}
+    files_of = {i["number"]: {f.rsplit("/", 1)[-1] for f in i["files"]} for i in issues}
+    spec_by = {i["number"]: spec_of(i) for i in issues}
+    r = feed(p["handout"], lanes, files_of, spec_by)
+    worktrees = {x["id"]: x["worktree"] for x in lanes}
+    for lane_id, n in r["assigned"]:
+        body = client.get(f"issues/{n}").get("body") or ""
+        queue.add(lane_id, worktrees[lane_id], f"wb-{n}", brief_for(n, titles[n], body, rules), [n])
+        journal.append("waves", state="handout", lane=lane_id, issue=n, milestone=milestone)
+    for n, why in r["held"]:
+        journal.append("waves", state="held", issue=n, why=why, milestone=milestone)
+    return {"milestone": milestone, "assigned": r["assigned"], "held": r["held"]}
+
+
+_FEED_THREAD: list = [None]  # the round running now, if any: a round never starts over the last one
+
+
+def when_due(root, every_s: int = FEED_EVERY_S) -> bool:
+    """The loop's call, each tick (#8653): one round every `every_s` seconds, on its own thread (a GitHub read never holds the loop), and
+    never while the last one still runs. Returns True when a round was started."""
+    from fichero_builder import journal, queue  # the loop's modules; the planner above stays pure
+
+    if _FEED_THREAD[0] is not None and _FEED_THREAD[0].is_alive():
+        return False
+    marker = journal.STATE / "waves-feed.last"
+    try:
+        if time.time() - float(marker.read_text()) < every_s:
+            return False
+    except (OSError, ValueError):
+        pass
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.write_text(f"{time.time()}\n")
+    _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: run_feed(r, GhClient(), queue), root), name="waves-feed", daemon=True)
+    _FEED_THREAD[0].start()
+    return True
