@@ -337,6 +337,7 @@ extension ZoomableImagePreview {
             ocrGeometrySelectionScope = nil
             ocrGeometryPassId = nil
             ocrGeometryStale = false
+            ocrGeometryDocumentId = nil
             return
         }
         let store = SegmentStore.shared(for: segmentService)
@@ -345,6 +346,7 @@ extension ZoomableImagePreview {
         await store.load(documentId: documentId, seeingArtifactRevision: artifactEntityRevision)
         if store.loadError(documentId: documentId) != nil {
             try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
             await store.load(documentId: documentId, force: true)
         }
         let failure = store.loadError(documentId: documentId)
@@ -357,9 +359,17 @@ extension ZoomableImagePreview {
             }
         }
         let after = SegmentDisplay.afterReload(
-            kept: kept, loadFailed: failure != nil, loaded: SegmentDisplay.selected(for: documentId, store: store)
+            kept: kept, keptDocumentId: ocrGeometryDocumentId, documentId: documentId, loadFailed: failure != nil, loaded: SegmentDisplay.selected(for: documentId, store: store)
         )
         ocrGeometryStale = after.stale
+        if failure != nil, after.shown == nil {
+            // The boxes held were another page's: none are drawn, and no edit verb keeps their ids.
+            ocrGeometry = nil
+            ocrGeometryArtifactId = nil
+            ocrGeometrySelectionScope = nil
+            ocrGeometryPassId = nil
+            ocrGeometryDocumentId = nil
+        }
         guard failure == nil else { return }
         guard let selected = after.shown else {
             // No pass, no boxes.
@@ -367,8 +377,10 @@ extension ZoomableImagePreview {
             ocrGeometryArtifactId = nil
             ocrGeometrySelectionScope = nil
             ocrGeometryPassId = nil
+            ocrGeometryDocumentId = nil
             return
         }
+        ocrGeometryDocumentId = documentId
         ocrGeometry = selected.geometry
         // The artifact the DRAWN pass came from, so the curation verbs address the rows whose boxes
         // are on screen (2026-08-29) -- from the same answer as the geometry, never looked up again.

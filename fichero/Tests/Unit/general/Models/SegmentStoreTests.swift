@@ -764,12 +764,13 @@ final class SegmentStoreTests: XCTestCase {
     }
 
     private func shownAfterReload(
-        _ store: SegmentStore, kept: SegmentDisplay.Selected?, answering stub: Stub
+        _ store: SegmentStore, kept: SegmentDisplay.Selected?, keptFrom: String = "doc-1", answering stub: Stub
     ) async -> SegmentDisplay.Reloaded {
         MockTransportURLProtocol.reset([stub])
         await store.load(documentId: "doc-1", force: true)
         return SegmentDisplay.afterReload(
-            kept: kept, loadFailed: store.loadError(documentId: "doc-1") != nil,
+            kept: kept, keptDocumentId: keptFrom, documentId: "doc-1",
+            loadFailed: store.loadError(documentId: "doc-1") != nil,
             loaded: SegmentDisplay.selected(for: "doc-1", store: store))
     }
 
@@ -818,7 +819,21 @@ final class SegmentStoreTests: XCTestCase {
     }
 
     func testAFailedReloadWithNothingDrawnShowsNothingAndIsNotStale() {
-        let after = SegmentDisplay.afterReload(kept: nil, loadFailed: true, loaded: nil)
+        let after = SegmentDisplay.afterReload(kept: nil, keptDocumentId: nil, documentId: "doc-1", loadFailed: true, loaded: nil)
+        XCTAssertNil(after.shown)
+        XCTAssertFalse(after.stale)
+    }
+
+    /// The view is reused when a person steps to a sibling page: boxes kept from page A are never drawn on page B.
+    func testAFailedReloadOfAnotherDocumentDoesNotKeepThePreviousDocumentsBoxes() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([okStub(onePass("pass-1", ids: ["a", "b"]))])
+        await store.load(documentId: "doc-1")
+        let drawn = try XCTUnwrap(SegmentDisplay.selected(for: "doc-1", store: store))
+
+        let after = await shownAfterReload(
+            store, kept: drawn, keptFrom: "doc-0", answering: Self.stubFailure(documentId: "doc-1", status: 500))
+
         XCTAssertNil(after.shown)
         XCTAssertFalse(after.stale)
     }
