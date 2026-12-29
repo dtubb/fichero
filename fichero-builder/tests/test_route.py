@@ -524,3 +524,24 @@ def test_the_train_reserve_slot_goes_only_to_a_train_ladder_not_to_the_next_chec
             assert waited, "the check waited for an ordinary slot"
         with work.ladder_slot("train", [], 4, by_file=False, train=True) as slot:
             assert slot == "ladder-2", "the train takes the reserved slot"
+
+
+def test_a_train_with_no_reserve_takes_no_ordinary_slot_and_holds_back_no_check(tmp_path, monkeypatch):
+    """#8592 (reviewer msg-64): with TRAIN_RESERVE at 0 the train runs at once and holds no ladder slot; with a reserve it takes
+    only the reserve slot, never an ordinary one."""
+    from fichero_builder import journal, work
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(work, "SLOTS", [1])
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [0])
+    with work.ladder_slot("busy-check", ["a"], 1):  # the one ordinary slot is busy: a train still runs at once
+        assert work.in_train_slot("t1", 1, lambda: "ran") == "ran"
+
+    def check_during_train():
+        with work.ladder_slot("check-during-train", ["b"], 1) as slot:
+            return slot
+
+    assert work.in_train_slot("t2", 1, check_during_train) == "ladder"  # no train slot held: the ordinary one is free
+    monkeypatch.setattr(work, "TRAIN_RESERVE", [1])
+    with work.ladder_slot("busy-check", ["a"], 1):
+        assert work.in_train_slot("t3", 1, lambda: work.check_tool.SLOT[0]) == 1  # the reserve slot, ladder-2

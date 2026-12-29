@@ -912,7 +912,10 @@ def app_changed(files: list[str], build_paths: tuple) -> bool:
 
 
 def in_train_slot(tid: str, n: int, run):
-    """#8592: a train holds one ladder slot while it runs (any free one; the TRAIN_RESERVE slots are only its own)."""
+    """#8592: a train holds a ladder slot only when TRAIN_RESERVE is above 0, and then only a reserve slot (past the ordinary count), so
+    a check never waits behind a train and a train never waits behind checks. With no reserve the train runs at once, holding none."""
+    if not (TRAIN_RESERVE[0] and SLOTS[0]):
+        return run()
     with ladder_slot(f"train {tid}", [], n, by_file=False, train=True):
         return run()
 
@@ -937,7 +940,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
     not running, whatever file it left. A wait over Lock.WARN_S is one row, like the single lock's.
     `by_file=False` (local.check.no-same-file-wait: the train is on, and its candidate merge and rungs judge two steps that share a
     file together): any free slot is taken, whatever files the running ladders hold.
-    `train=True` (#8592): the train's own run may also take the TRAIN_RESERVE slots past the ordinary count; a check never does."""
+    `train=True` (#8592): the train's own run takes only the TRAIN_RESERVE slots past the ordinary count; a check never does."""
     reserve = TRAIN_RESERVE[0] if train and SLOTS[0] else 0
     t0, said, clashed, state = time.time(), False, False, Path(journal.STATE)
     SLOT_WAITING[name] = {"since": t0, "busy": True}  # the queue starts no other chain while one waits here for a busy slot (it pins a chain worker)
@@ -945,7 +948,7 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
         while True:
             with journal.Lock("ladder-pick"):  # pick and claim as one step: two chains never both see the other's slot empty
                 free, clash, shared, busy = None, "", set(), []
-                for slot in journal.ladder_slots((SLOTS[0] or n) + reserve):
+                for slot in journal.ladder_slots((SLOTS[0] or n) + reserve)[SLOTS[0] if reserve else 0:]:  # a train takes only the reserve slots
                     lk = journal.Lock(slot, wait=False, what=f"the check of {name}")
                     try:
                         lk.__enter__()
