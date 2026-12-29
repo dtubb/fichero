@@ -614,4 +614,5 @@ def test_with_slots_from_runners_off_a_train_starts_with_zero_free_slots(tmp_pat
     for reserve in (0, 1):  # a reserve with the count off (the `and base` half of the guard) is ignored too
         monkeypatch.setattr(work, "TRAIN_RESERVE", [reserve])
         with work.ladder_slot("busy-check", ["a"], 1, sleep=no_sleep):
-            assert work.in_train_slot("t1", 1, lambda: dict(work.SLOT_WAITING)) == {}, "the train is not in SLOT_WAITING while it runs"
+            held = (work.check_tool.SLOT[0], set(work.check_tool.HELD))
+            assert work.in_train_slot("t1", 1, lambda: (dict(work.SLOT_WAITING), work.check_tool.SLOT[0], set(work.check_tool.HELD))) == ({}, *held), "the train neither waits nor holds a slot"
