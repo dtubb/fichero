@@ -738,9 +738,27 @@ def test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on
     assert lane_x["steps"][1]["state"] == "blocked" and len(_alerts()) == 1
 
 
+def test_a_writer_reporting_an_empty_branch_after_a_rebased_earlier_step_stays_blocked(state, tmp_path):
+    """#8565 review: step 1 landed through a train that rebased it, so its recorded head is not on origin; origin holds the rebased
+    `Part of #8565` copy. Step 2 commits nothing and reports `already-landed`: it stays blocked with one alert."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nPart of #8565")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    queue.add("lane-x", str(wt), "1.2", str(state / "b1.2"), [8565])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="landed", head="a" * 40)  # the pre-rebase head, unknown to origin
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    fake = Fake(chains={"1.2": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][1]["state"] == "blocked" and len(_alerts()) == 1
+
+
 def test_a_writer_reporting_an_empty_branch_whose_work_is_on_origin_is_landed_not_blocked(state, tmp_path):
     """#8565: a writer's `already-landed` on a worker lane with its issue cited on origin lands the step; no alert."""
-    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)\n\nFixes #8565")
     g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
     queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
     fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
