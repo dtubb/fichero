@@ -315,7 +315,7 @@ def heartbeat_limit(rows: list[dict], tick_s: float, ticks: int, now: float) -> 
     return (now - at[-1] if at else None), tick_s, min(HEARTBEAT_MAX_S, max(ticks * tick_s, HEARTBEAT_MIN_S))
 
 
-WATCHDOG_STALE_S, WATCHDOG_WINDOW_S, WATCHDOG_MAX = 600.0, 3600.0, 3  # #9172: no tick this long restarts the loop; this many restarts in the window page instead
+WATCHDOG_WINDOW_S, WATCHDOG_MAX, STACKS_KEPT = 3600.0, 3, 10  # #9172: this many restarts in the window page instead; no tick for HEARTBEAT_MAX_S restarts
 
 
 def _dump_loop_stacks(pid: int, to: Path) -> None:
@@ -328,18 +328,25 @@ def _dump_loop_stacks(pid: int, to: Path) -> None:
 
 def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=None, dump=_dump_loop_stacks) -> str:
     """#9172, run by `builder heartbeat --restart ROOT` (its launchd job, a process apart from the loop) at load and every few ticks.
-    No `loop tick` row for WATCHDOG_STALE_S (or none at all: a reboot, a power return) dumps the loop's stacks, ends it and its tree and starts
+    A live loop (`queue.other_loop`: never a pid a reboot left behind) with no `loop tick` row since HEARTBEAT_MAX_S after the later of its last tick and its start (loop.pid's mtime) dumps the loop's stacks, ends it and its tree and starts
     a new one (`queue.restart_loop`: loop.pid names it, so a KeepAlive loop refuses to run beside it), with one `loop restarted-by-watchdog` row and
     one push. WATCHDOG_MAX restarts inside an hour restart nothing more: one push and a `watchdog-gave-up` row, written only once the push went
-    out (a push that failed is a `page-failed` row and is tried again). Returns ok, restarted, refused, gave-up, gave-up-quiet or page-failed."""
+    out (a push that failed is a `page-failed` row and is tried again). Returns ok, no-loop, restarted, refused, gave-up, gave-up-quiet or page-failed."""
     from fichero_builder import queue  # restart_loop lives in the queue, which imports this module
     t = time.time() if now is None else now
     ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
     rows = journal.read_cached(markers=(b'"event": "loop"',), cap=journal.KEY_CAP)
-    ticks = [ts(r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"]
-    if ticks and t - ticks[-1] < WATCHDOG_STALE_S:
+    old = queue.other_loop()  # a live `fichero_builder loop` in loop.pid; a pid a reboot left behind (dead or reused) is no loop and is never touched
+    if not old:
+        return "no-loop"  # the loop agent (KeepAlive, RunAtLoad) starts it
+    try:
+        started = (journal.STATE / "loop.pid").stat().st_mtime  # the loop writes loop.pid when it starts: a tick from before that is its predecessor's
+    except OSError:
+        started = 0.0
+    ticks = [x for x in (ts(r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick") if x >= started]
+    if t - max([started, *ticks]) < HEARTBEAT_MAX_S:
         return "ok"
-    why = f"no loop tick for {int(t - ticks[-1])} s" if ticks else "no loop tick in the journal"
+    why = f"no loop tick for {int(t - ticks[-1])} s" if ticks else f"no loop tick since the loop started {int(t - started)} s ago"
     send = push or nightly.text_owner
     recent = [ts(r) for r in rows if r.get("state") == "restarted-by-watchdog" and t - ts(r) < WATCHDOG_WINDOW_S]
     if len(recent) >= WATCHDOG_MAX:
@@ -353,12 +360,9 @@ def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=
             return "page-failed"
         journal.append("loop", state="watchdog-gave-up", detail=msg)
         return "gave-up"
-    try:
-        old = int((journal.STATE / "loop.pid").read_text().strip())
-    except (OSError, ValueError):
-        old = 0
-    if old:
-        dump(old, journal.STATE / f"loop-stacks-{int(t)}-{old}.txt")
+    dump(old, journal.STATE / f"loop-stacks-{int(t)}-{old}.txt")
+    for f in sorted(journal.STATE.glob("loop-stacks-*.txt"), key=lambda p: p.stat().st_mtime)[:-STACKS_KEPT]:
+        f.unlink(missing_ok=True)  # the newest STACKS_KEPT stay
     pid = queue.restart_loop(root, tick_s)
     if not pid:
         return "refused"
