@@ -107,6 +107,26 @@ final class SegmentStore {
     /// document's entry in both dictionaries; every other loaded document's
     /// arrays are untouched (no wholesale reload).
     func load(documentId: String, force: Bool = false) async {
+        // A forced reload while one of this document is in flight joins it: one request, not one per asker
+        // (`segments.refresh-bounded`, #8461).
+        if force, let inFlight = forcedLoads[documentId] {
+            await inFlight.value
+            return
+        }
+        if force {
+            let task = Task { [weak self] in await self?.performLoad(documentId: documentId, force: true) }
+            forcedLoads[documentId] = task
+            await task.value
+            forcedLoads[documentId] = nil
+            return
+        }
+        await performLoad(documentId: documentId, force: false)
+    }
+
+    /// The forced loads in flight, one per document.
+    @ObservationIgnored private var forcedLoads: [String: Task<Void, Never>] = [:]
+
+    private func performLoad(documentId: String, force: Bool) async {
         // The generation this read is made under, taken BEFORE the await so a run that finishes mid-read still
         // moves it for the next ask. Any surface's load compares against it, not only the Preview's.
         let generation = artifactRevision?(documentId)
@@ -336,7 +356,7 @@ extension SegmentStore: ChangeEventConsumer {
             // (A batch that leaves a line out also moved that row's version, which the re-read picks up.)
             for segmentId in event.segmentIds { readingRevisions[segmentId, default: 0] += 1 }
             let held = heldSegmentIds
-            for segmentId in event.segmentIds where held.contains(segmentId) { repatch(segmentId) }
+            refresh(event.segmentIds.filter { held.contains($0) })
             return
         }
         switch Self.plan(
@@ -347,7 +367,7 @@ extension SegmentStore: ChangeEventConsumer {
         case .nothing:
             return
         case .patch(let segmentIds):
-            for segmentId in segmentIds { repatch(segmentId) }
+            refresh(segmentIds)
         case .reload(let documentIds):
             for documentId in documentIds {
                 Task { [weak self] in
@@ -359,8 +379,58 @@ extension SegmentStore: ChangeEventConsumer {
 
     private static let log = Logger(subsystem: "app.fichero.fichero", category: "SegmentStore")
 
-    private func repatch(_ segmentId: String) {
-        Task { [weak self] in await self?.reread(segmentId: segmentId) }
+    /// An event may name every line of a pass. Up to this many held lines of one page are read one by one; more than
+    /// that, the page is read once (`segments.refresh-bounded`, #8461).
+    static let rereadLimit = 8
+    /// How many one-line reads of an event are in flight at once, far below the connection pool.
+    static let rereadConcurrency = 4
+
+    /// Re-read the named held lines, grouped by page: few are read one by one (bounded), many make one page read.
+    private func refresh(_ segmentIds: [String]) {
+        var byDocument: [String: [String]] = [:]
+        for (documentId, rows) in segmentsByDocument {
+            let held = Set(rows.map(\.id))
+            let named = segmentIds.filter { held.contains($0) }
+            if !named.isEmpty { byDocument[documentId] = named }
+        }
+        for (documentId, ids) in byDocument {
+            Task { [weak self] in
+                if ids.count > Self.rereadLimit {
+                    await self?.load(documentId: documentId, force: true)
+                } else {
+                    await self?.reread(segmentIds: ids, documentId: documentId)
+                }
+            }
+        }
+    }
+
+    /// Read these lines of one page, `rereadConcurrency` at a time. Lines the engine no longer resolves share ONE page
+    /// reload (see `reread(segmentId:)` for why a gone line reloads the page).
+    private func reread(segmentIds: [String], documentId: String) async {
+        var gone = false
+        await withTaskGroup(of: (String, Segment?)?.self) { group in
+            var next = segmentIds.makeIterator()
+            func start() -> Bool {
+                guard let id = next.next() else { return false }
+                group.addTask { [service] in
+                    do { return (id, try await service.segment(id: id)) } catch {
+                        if !error.isCancellationError {
+                            Self.log.error("segment \(id, privacy: .public) not re-read: \(error.localizedDescription, privacy: .public)")
+                        }
+                        return nil
+                    }
+                }
+                return true
+            }
+            for _ in 0..<Self.rereadConcurrency where start() {}
+            while let result = await group.next() {
+                if let (id, replacement) = result {
+                    if let replacement { patch(segmentId: id, with: replacement) } else { gone = true }
+                }
+                _ = start()
+            }
+        }
+        if gone { await load(documentId: documentId, force: true) }
     }
 
     /// Re-read one held segment after an event named it. A row is replaced only by the engine's own answer for it. A
