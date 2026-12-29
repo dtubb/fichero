@@ -53,7 +53,7 @@ The stores are the `@Observable` classes under `fichero/fichero/Models/` (78 at 
   `scripts/check_view_endpoint_access.py` (0 violations, 0 known) and `scripts/check_swift_hand_rolled_urls.py` (no
   literal engine path outside its three baselined WebKit and bookmark sites), both in the `check_*.py` sweep.
   *Tests:* `fichero-server/tests/unit/scripts/test_check_swift_hand_rolled_urls.py`,
-  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`.
+  `fichero-server/tests/unit/scripts/test_guardrails_scan_floor.py`. Built note (#8071): the matrix and undo guards also scan `fichero/fichero-core/Sources`. Built note (#8787): the scan-floor rows for `check_dead_files.py` and `check_folder_organization.py` create `fichero/fichero-core/Sources`, which those guards now walk.
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the scan's pattern is `\bclient\.api\.`, so a call through `ficheroClient.api.` or `apiClient.api.` passes it. `ShareSettingsView+StateManagement.swift` (health pid, pairing code) and `ImageBatchPrepareSheet.swift` call the generated client from a view and the scan reports 0. `test_guardrails_scan_floor.py` pins the scanner's blindness elsewhere, not these. Step 6.1 (#8801); Test (to write) in `fichero-server/tests/unit/scripts/test_guardrails_scan_floor`: `test_the_view_scan_flags_ficheroClient_api_and_apiClient_api_calls`.
 - `observable.wholesale-replacement-only-on-identity-change` — **[PARTIAL]** a store replaces its whole published
   collection only when the collection's identity changed: its scope, its query, its sort order, or an explicit
