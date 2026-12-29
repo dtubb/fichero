@@ -2810,7 +2810,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   the build rung does not compile (the iOS Simulator app, the Swift test target) is built once a day. `[check.daily_builds]` names each command (`ios-sim`: the app for
   `generic/platform=iOS Simulator`; `tests`: `build-for-testing` on macOS); the loop runs `builder
   daily-builds` once a day from the last start (`<state>/daily-builds.last`) only inside `[loop].daily_hours` (default 01:00-05:00, local; from > to wraps midnight) and only when no merge train waits for a step (#8592, ruled 2026-12-29: the old "busy lanes or not" start drifted into the working day and starved a train), on `[check].build_remote` only, never on this
-  Mac: the stable tree rsynced as for the build rung, each command with its own `derived-<name>` there, under the same locks,
+  Mac: the stable tree rsynced as for the build rung, each command with its own `derived-<name>` there, under the same locks, each at `-jobs 4` under `taskpolicy -b` (#8592 daily-yields-capped, the test `test_a_daily_build_runs_at_four_jobs_under_background_policy_and_a_lane_build_does_not`), and each build deferred before it starts (a `daily-builds` row with `state=deferred`; that build is not run that day) while a train waits for the build lock or its host's load per core is over `[check].runner_max_load`,
   a green key reused. A `daily-builds` row each run; a red (a Swift source error) is an alert naming the command and its first
   error; the Air down is `not-run`, never a red, and waits the day. A red daily build keeps its whole output in
   `build-logs/daily-<name>-<stamp>-<host>.log` (the `scan-tests` run, `-local`), and its line and the alert's evidence name that file. The

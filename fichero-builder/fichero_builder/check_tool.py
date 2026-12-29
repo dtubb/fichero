@@ -2386,7 +2386,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
         return {"_runner_refused": [f"{CHECKOUT_FAILED}: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
-    b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
+    b = daily_window.for_name(name, cfg, [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"])  # #8592: a daily build's -jobs cap; that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
         b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived, "-clonedSourcePackagesDirPath", f"{rbase}/SourcePackages"]  # SwiftPM checkouts outside every derived dir: a derived-data clean never refetches them
@@ -2619,7 +2619,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     journal.append("daily-builds", state="start", builds=list(builds), detail=f"the daily builds start: {', '.join(builds)}")
     try:
         for name, argv in builds.items():
-            out.append((name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # an env red is kept; [ci].daily_hosted: GitHub
+            out.append((name, None) if daily_window.deferred(name, _train_waiting(_build_lock_path(cfg)), daily_window.host_row(runner_rows(), cfg.build_remote.partition(":")[0]), cfg.runner_max_load) else (name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # #8592: before each build, a deferral (None: not run today); an env red is kept; [ci].daily_hosted: GitHub
     finally:
         _KEY[0] = was
         journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))

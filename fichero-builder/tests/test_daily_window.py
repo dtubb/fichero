@@ -78,3 +78,52 @@ def test_the_other_daily_jobs_leave_a_pending_retry_alone(tmp_path, monkeypatch)
     assert daily_window.retry_file(tmp_path / "daily-builds.last").exists()
     daily_window.started(tmp_path / "daily-builds.last", 5.0)
     assert not daily_window.retry_file(tmp_path / "daily-builds.last").exists()
+
+
+def test_a_daily_build_runs_at_four_jobs_under_background_policy():
+    """#8592 daily-yields-capped: the daily builds take at most 4 cores, at background priority, so a train's build keeps the cores."""
+    assert daily_window.capped(["xcodebuild", "-scheme", "x", "-jobs", "10", "build"]) == ("taskpolicy", "-b", "xcodebuild", "-scheme", "x", "-jobs", "4", "build")
+    assert daily_window.capped(["xcodebuild", "-jobs", "2", "build"])[-3:] == ("-jobs", "2", "build"), "a build already under the cap keeps its count"
+    assert daily_window.capped(["xcodebuild", "build"]) == ("taskpolicy", "-b", "xcodebuild", "build"), "no -jobs flag: only the priority is added"
+
+
+def test_a_daily_build_yields_to_a_waiting_train_or_an_over_loaded_host():
+    assert daily_window.yield_why(True, {"load": 0, "cores": 10}, 1.0) == "a train waits for the build lock"
+    assert daily_window.yield_why(False, {"load": 25.0, "cores": 10}, 1.0) == "load 25 on 10 cores is over 1 a core"
+    assert daily_window.yield_why(False, {"load": 2.0, "cores": 10}, 1.0) == ""
+    assert daily_window.yield_why(False, None, 1.0) == "", "no row for the host: nothing is known to be over load"
+
+
+def _daily_cfg(tmp_path, monkeypatch):
+    from fichero_builder import check_tool, daily_lock, journal
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    (tmp_path / "s").mkdir()
+    monkeypatch.setattr(daily_lock, "drop_derived", lambda cfg, names: 0)
+    return check_tool.Config(build_remote="imac:~/g", build_lock=str(tmp_path / "build.lock"),
+                             daily_builds={"ios-sim": ("xcodebuild", "-jobs", "10", "build"), "tests": ("xcodebuild", "-jobs", "10", "build-for-testing")})
+
+
+def test_the_daily_builds_defer_before_each_build_when_a_train_waits(tmp_path, monkeypatch):
+    from fichero_builder import check_tool
+    cfg = _daily_cfg(tmp_path, monkeypatch)
+    sent, calls = [], []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, cmd, name, **k: sent.append((name, cmd)) or {"ok": True, "results": []})
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {})
+    monkeypatch.setattr(check_tool, "_train_waiting", lambda lp: calls.append(lp) or len(calls) > 1)  # a train starts waiting after the first build
+    out = dict(check_tool.daily_builds(str(tmp_path), cfg))
+    assert [n for n, _ in sent] == ["ios-sim"], "the first build ran"
+    assert out["tests"] is None, "the second is deferred: it could not run today, so it is not green"
+
+
+def test_the_daily_builds_defer_when_the_host_is_over_its_load_and_run_under_it(tmp_path, monkeypatch):
+    from fichero_builder import check_tool
+    cfg = _daily_cfg(tmp_path, monkeypatch)
+    sent = []
+    monkeypatch.setattr(check_tool, "_remote_build", lambda root, c, cmd, name, **k: sent.append((name, cmd)) or {"ok": True, "results": []})
+    monkeypatch.setattr(check_tool, "_train_waiting", lambda lp: False)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {"imac:~/g": {"reachable": True, "load": 25.0, "cores": 10}})
+    out = dict(check_tool.daily_builds(str(tmp_path), cfg))
+    assert sent == [] and out == {"ios-sim": None, "tests": None}, "a host at load 2.5 a core takes no daily build"
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {"imac:~/g": {"reachable": True, "load": 2.0, "cores": 10}})
+    out = dict(check_tool.daily_builds(str(tmp_path), cfg))
+    assert [n for n, _ in sent] == ["ios-sim", "tests"], "under the load the builds run, in order"

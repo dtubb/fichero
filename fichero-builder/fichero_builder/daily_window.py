@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 from collections.abc import Callable
 
+from fichero_builder import journal
+
 HOURS: list = [(1, 5)]  # [loop].daily_hours: the daily builds' window (#8592), set by queue.apply_loop_cfg
 
 
@@ -49,3 +51,43 @@ def in_daily_window(now: float, hours: tuple, marker: Path) -> bool:
 def train_waiting(lanes: list, cannot_move: Callable[[dict, dict], str], marker: Path) -> bool:
     """A pending retry never waits for a train. Otherwise a step waits for a merge train: in the `train` state, no train carries it yet, and `cannot_move(lane, step)` is false (a paused lane's step is not waiting)."""
     return not retry_file(marker).exists() and any(st["state"] == "train" and not st.get("train_id") and not cannot_move(x, st) for x in lanes for st in x["steps"])
+
+
+DAILY_JOBS = 4  # #8592 daily-yields-capped: the daily builds' xcodebuild -jobs ceiling (every core of a runner is a train's too)
+
+
+def capped(argv) -> tuple:
+    """A daily build's command (#8592): `-jobs` at most DAILY_JOBS, under `taskpolicy -b` (background priority: a train's build keeps the cores)."""
+    out = list(argv)
+    if "-jobs" in out[:-1]:
+        i = out.index("-jobs")
+        out[i + 1] = str(min(int(out[i + 1]), DAILY_JOBS))
+    return ("taskpolicy", "-b", *out)
+
+
+def for_name(name: str, cfg, argv: list) -> list:
+    """The command `_remote_build` runs for `name`: a daily build's (a name of `cfg.daily_builds`, or `ios`) is capped (#8592); the others are not."""
+    return list(capped(argv)) if name in cfg.daily_builds or name == "ios" else argv
+
+
+def host_row(rows: dict, host: str) -> dict | None:
+    """The latest runner row of `host` (a runner's key is `host:dir`), or None when no row names it."""
+    return next((r for k, r in rows.items() if k.partition(":")[0] == host), None)
+
+
+def yield_why(train_waiting: bool, row: dict | None, max_load: float) -> str:
+    """Why a daily build waits before it starts ("" when it may start): a train waits for the build lock, or the host's load per core is over
+    `max_load` (no row: nothing is known to be over load)."""
+    if train_waiting:
+        return "a train waits for the build lock"
+    if row and row["load"] / max(1, row["cores"]) > max_load:
+        return f"load {row['load']:g} on {row['cores']} cores is over {max_load:g} a core"
+    return ""
+
+
+def deferred(name: str, train_waiting: bool, row: dict | None, max_load: float) -> bool:
+    """Whether the daily build `name` is deferred before it starts (see yield_why); a deferral is a `daily-builds` row saying why."""
+    if not (why := yield_why(train_waiting, row, max_load)):
+        return False
+    journal.append("daily-builds", state="deferred", build=name, detail=f"{name} waits: {why}")
+    return True
