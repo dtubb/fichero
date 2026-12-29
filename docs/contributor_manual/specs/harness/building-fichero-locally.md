@@ -1497,7 +1497,8 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   reviewed for the same step is given that review's findings and the diff between the two heads, and answers each
   earlier finding as fixed or not fixed and names any new fault in that diff; READY needs every earlier finding fixed
   and no new fault. A head that does not descend from the reviewed one (a rebase, an amend) is reviewed whole, with one
-  `review` row `whole-again`, unless its commits keep the reviewed head's ordered patch-ids (`local.review.round-two-checks-the-list`). Tests: `fichero-builder/tests/test_loop.py::test_a_fix_round_review_gets_the_earlier_findings_and_only_the_fix_diff`, `fichero-builder/tests/test_loop.py::test_a_rebased_head_is_reviewed_whole_with_a_row`. Serves: reliable, fast.
+  `review` row `whole-again`. Tests: `fichero-builder/tests/test_loop.py::test_a_fix_round_review_gets_the_earlier_findings_and_only_the_fix_diff`, `fichero-builder/tests/test_loop.py::test_a_rebased_head_is_reviewed_whole_with_a_row`. Serves: reliable, fast.
+  Built (#9175): a rebase whose commits keep the reviewed head's ordered patch-ids is not reviewed whole and writes no `whole-again` row (`local.review.round-two-checks-the-list`).
 - `local.review.round-two-checks-the-list` [OK] (#9175; built 2026-12-29) — round one lists every blocking finding at once, numbered, each with file:line and the fix;
   a finding under the blocker bar is a `NOTE:` line, journalled as a `review` row `note`, and never blocks. A later round gets the numbered list and answers
   each as fixed or not fixed. A rebased head whose commits keep the reviewed head's ordered patch-ids is given `git range-diff` of the step's commits
