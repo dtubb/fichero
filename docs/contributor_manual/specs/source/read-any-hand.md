@@ -576,7 +576,7 @@ Reading order is scored by `readers.page.order-is-scored`; time and memory besid
   model with a low-rank adapter) is trained on a large-memory Mac from a frontier teacher's readings that a person
   or a check passed (`distill.licence.teacher-terms`), asked by the page, and measured on the benchmark as any
   configuration is. *Test:* `fichero-server/tests/unit/training/test_vision_lora_trainer.py`,
-  `fichero-server/tests/unit/training/test_vision_student_lands.py` (the line-pair student). **Built:** a
+  `fichero-server/tests/unit/training/test_vision_student_lands.py` (the line-pair student). The trainer preprocesses each line once and trains in micro-batches of 4 (#8314). **Built:** a
   vision-language LoRA student (Qwen3-VL 8B by default) trained on Hugging Face Jobs from line pairs and landed as an
   MLX model (`training/hf_vision_lora_train.py`, `training/mlx_landing.py`); its pairs are one line picture and the
   line reader's instruction. **Not built:** pairs of a whole page and its reading, training on a large-memory Mac, a

@@ -571,7 +571,8 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
 - `training.place.nothing-leaves-until-train` — **[OK]** (#5398) nothing leaves the Mac until Train is
   pressed with the person's yes for these pages (`pages_may_leave`, false by default; `PagesMayNotLeave`).
   Built: `fichero-server/src/fichero_server/training/job.py`; tested in
-  `fichero-server/tests/unit/training/test_training_job.py`.
+  `fichero-server/tests/unit/training/test_training_job.py`. A vision LoRA send drops the page scans and PAGE XML
+  after the line crops are written (#8314), tested in the same file.
 - `training.place.default-from-onboarding` — **[GAP]** (#5440) the project's default training place is asked
   at onboarding, proposed from the number of pages and the cost (Hugging Face recommended when it trains every
   kind the recipe needs; a cluster offered when the person has one; this Mac and their other Macs as the free

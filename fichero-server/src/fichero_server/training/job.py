@@ -273,7 +273,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
     )
     from fichero_server.training import lora_recipe
     from fichero_server.training.kraken_set import EmptyTrainingSet, export_training_set
-    from fichero_server.training.line_pairs import write_line_pairs
+    from fichero_server.training.line_pairs import drop_page_scans, write_line_pairs
 
     job_id = _job_id_for(db, subject)
     _state, detail = _row(db, job_id)
@@ -315,6 +315,7 @@ def run(db: Any, subject: str, *, target: Any | None = None, sleep: Callable[[fl
             traces, reviews = traces_by_line(library, READ), traces_by_line(library, REVIEW)
             detail["training_set"]["line_pairs"] = write_line_pairs(
                 data, language=request.language, traces=traces, reviews=reviews, max_trace_cer=request.max_trace_cer)
+            drop_page_scans(data)  # the trainer reads only pairs.jsonl and lines/; the scans stay on this Mac
             arms = json.loads((data / "manifest.json").read_text(encoding="utf-8"))
             detail["training_set"].update({k: arms[k] for k in ("arms", "arms_dropped_outside_cer",
                                                                  "max_trace_cer", "lines_in_every_arm")})
