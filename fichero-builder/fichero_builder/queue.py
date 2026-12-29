@@ -1094,14 +1094,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             del handles[lane["id"]]
             lane["feed"] = ""
 
-    def landed_on_origin(s, sha):  # #8565: the step's work is already on origin: landed at sha, the cursor moves on, nothing is sent and no alert is raised
-        close_alerts(lane["id"], s["step"], f"already on origin at {sha[:9]}")
-        fresh_stop()
-        s["head"] = sha
-        lane["cursor"] += 1
-        moved_on(lane, s["step"])
-        move(s, "landed", f"already on origin at {sha[:9]}: a commit there cites the step's issue")
-
     h = handles.get(lane["id"])
     if lane.get("stop_at") and (h is None or not procs.alive(h) or time.time() >= lane["stop_at"]):  # `queue stop`: the grace is over
         procs.stop(lane)  # with or without a handle: an idle lane's window (or one a restarted loop lost) is closed too (2026-11-11)
@@ -1312,9 +1304,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                     journal.append("queue", lane=lane["id"], step=s["step"], state="night-hold", detail=why)
                 return False
         s.pop("held", None)
-        if sha := procs.origin_landing(lane, s):  # #8565: before a session is sent: the step's work is on origin already, so it is landed
-            landed_on_origin(s, sha)
-            return True
+        if sha := procs.origin_landing(lane, s):  # #8565: before a session is sent, a step whose work is on origin is landed
+            return done_range.land_on_origin(lane, s, sha, "a commit there cites the step's issue", move, fresh_stop)
         try:
             if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
                 return True
@@ -1731,16 +1722,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         burn.landed(procs, lane, s, r["head"], chains, BUILDS)
         issue_actions_landed(procs, lane, r["head"])
         return True
-    if r.get("kind") == "already-landed" and (sha := procs.origin_landing(lane, s)):  # #8565: a writer's empty branch whose work is on origin is landed, not a block
-        landed_on_origin(s, sha)
-        return True
-    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed); a worker lane's step with no commits over origin is never landed (#6589, catalogue-1): it falls to the block below
-        close_alerts(lane["id"], s["step"], "already on origin")
-        fresh_stop()
-        lane["cursor"] += 1
-        moved_on(lane, s["step"])
-        move(s, "landed", f"already on origin: {r['why']}")
-        return True
+    if r.get("kind") == "already-landed" and (lane.get("kind") == "external" or (sha := procs.origin_landing(lane, s))):  # #6466 (run.loop-already-landed) an external lane's batch lands as it is; #8565 a worker step whose work is on origin too; a worker step with neither is blocked (#6589, catalogue-1)
+        return done_range.land_on_origin(lane, s, "" if lane.get("kind") == "external" else sha, r["why"], move, fresh_stop)
     if r.get("kind") == "needs-maintainer" and lane.get("maintainer") and APPROVED_PINNED[0] and r.get("approvals", ["maintainer"]) == ["maintainer"]:
         files = pinned_files(r.get("evidence", ""))  # run.loop-auto-approve-pinned: every file the diff names, by blob, never by name alone
         if files and all(APPROVED_PINNED[0].get(f, "?") == procs.blob(lane, s, f) for f in files):
