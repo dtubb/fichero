@@ -519,13 +519,15 @@ Spec-change: owner 2026-11-20.
   A worker lane's step whose chain finds no commit over the land branch is blocked, never landed; only an external lane's
   batch with no commit over origin reads `landed` (`dev-workflows.run.loop-already-landed`). Test
   `fichero-builder/tests/test_loop.py::test_a_worker_step_with_no_commits_over_origin_is_blocked_never_landed`.
-  Built (#8565), which narrows the rule above for a step whose work is already on origin: before a queued step is sent, and when a
+  Built (#8565), which narrows the rule above for a step whose work is already on origin: before a queued step that has a writer's recorded head is sent, and when a
   writer reports `already-landed` on a worker lane, `done_range.origin_landing` looks for a commit on origin/<branch> that cites one of
-  the step's issues (`#N`) and is in the head's history while the head is on origin, or whose patch-id is the head's. If found, the
+  the step's issues (`#N`) and is in the head's history while the head is on origin, or whose patch-id is the head's; for a writer's report with no recorded head, a commit that another step's recorded head already holds is not counted. If found, the
   step reads `landed` at that commit (a `queue` row names it), the cursor moves on, no session is sent and no alert is raised; with
   no such commit the block is unchanged. Tests `fichero-builder/tests/test_loop.py::test_a_step_whose_work_is_already_on_origin_is_landed_on_the_next_tick_and_nothing_is_sent`,
   `::test_a_writer_reporting_an_empty_branch_whose_work_is_on_origin_is_landed_not_blocked`,
-  `::test_an_empty_branch_with_no_matching_commit_on_origin_still_alerts`.
+  `::test_an_empty_branch_with_no_matching_commit_on_origin_still_alerts`,
+  `::test_a_new_step_for_an_issue_with_an_older_part_of_commit_on_origin_is_still_sent`,
+  `::test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on_origin_stays_blocked`.
   Left: a worker step whose own commits are all on the land branch by patch is not yet told apart from one that made
   none. Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
