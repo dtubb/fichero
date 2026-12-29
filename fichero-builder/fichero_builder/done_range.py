@@ -77,6 +77,22 @@ def _patch_id(worktree: str, sha: str) -> str:
     return r.stdout.split(" ")[0] if r.returncode == 0 else ""
 
 
+def land_on_origin(lane: dict, s: dict, sha: str, why: str, move, end) -> bool:
+    """#8565: a step whose work is already on origin lands as it is: `sha` is the origin commit that holds it (the step's head is set to
+    it), or '' for an external lane's batch with no commit of its own on origin (#6466, `why` is the chain's reason). Its open alerts are
+    answered, the cursor moves on, and one moves-on row is written. Nothing is sent."""
+    from fichero_builder import queue  # queue imports this module: the alert and moves-on helpers are looked up at call time
+    note = f"already on origin at {sha[:9]}" if sha else "already on origin"
+    queue.close_alerts(lane["id"], s["step"], note)
+    if sha:
+        s["head"] = sha
+    end()
+    lane["cursor"] += 1
+    queue.moved_on(lane, s["step"])
+    move(s, "landed", f"{note}: {why}")
+    return True
+
+
 def land_nothing(lane: dict, s: dict, end, move) -> bool:
     """#8649: a land-written lane with no commit over origin lands as done-empty (journal row landed-nothing), not a block."""
     journal.append("queue", lane=lane["id"], step=s["step"], state="landed-nothing", detail="0 commits over origin by patch")
