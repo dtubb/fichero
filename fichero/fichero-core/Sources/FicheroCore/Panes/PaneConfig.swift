@@ -87,4 +87,3 @@ public struct PaneConfig: Codable, Sendable, Hashable {
             || splitExtent != nil || splitFraction != nil
     }
 }
-

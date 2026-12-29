@@ -6,4 +6,3 @@ public enum SplitAxis: String, Codable, Sendable, Hashable {
     case horizontal
     case vertical
 }
-

@@ -20,4 +20,3 @@ public enum PaneKind: String, Codable, CaseIterable, Sendable, Hashable {
     /// The Models and Providers window as a pane (`models.window.is-activitys-shape`, #6588).
     case models
 }
-

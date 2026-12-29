@@ -21,4 +21,3 @@ public struct PaneScope: Codable, Sendable, Hashable {
     /// Whether this scope pins any dimension (vs. following the current selection).
     public var isPinned: Bool { libraryId != nil || documentId != nil || folderId != nil }
 }
-
