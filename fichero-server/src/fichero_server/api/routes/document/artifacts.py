@@ -55,15 +55,12 @@ from fichero_server.media.transcript_alignment import (
     STATUS_KEY,
     TRANSCRIPT_LINE_COUNT_KEY,
 )
-from fichero_server.media.transcript_alignment_service import (
-    align_and_build_artifact,
-    resolve_transcript,
-)
 from fichero_server.models import Artifact, ArtifactTypeListResponse, Document
 from fichero_server.core.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+align_and_build_artifact = resolve_transcript = None  # load on first use (#8119); tests patch these names
 
 
 # Response models
@@ -751,7 +748,8 @@ async def align_transcript_to_regions(
     if not regions_artifact:
         raise HTTPException(status_code=404, detail=f"Artifact not found: {artifact_id}")
 
-    transcript = resolve_transcript(db, regions_artifact.document_id)
+    from fichero_server.media import transcript_alignment_service as svc  # lazy: off the app import (#8119)
+    transcript = (resolve_transcript or svc.resolve_transcript)(db, regions_artifact.document_id)
     if not transcript:
         raise HTTPException(
             status_code=409,
@@ -761,7 +759,7 @@ async def align_transcript_to_regions(
             ),
         )
 
-    aligned, artifact = align_and_build_artifact(db, regions_artifact, transcript)
+    aligned, artifact = (align_and_build_artifact or svc.align_and_build_artifact)(db, regions_artifact, transcript)
     if artifact is not None:
         db.save(artifact)
         # The aligned result becomes its own pass now (#5222 part 2); never raises.

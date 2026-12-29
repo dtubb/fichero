@@ -23,7 +23,7 @@ from fichero_server.api.main import (
     LibraryAccessDeniedError, _is_allowed_local_path, db_manager, get_library_database_for_write,
 )
 from fichero_server.db import Database
-from fichero_server.importers.derivatives import queue_derivatives
+from fichero_server.importers.merge_proposals import write_merge_proposals
 from fichero_server.importers.sources_folder import import_parent_id
 from fichero_server.models import Document, Status
 from fichero_server.security import authz
@@ -32,6 +32,12 @@ from fichero_server.security import authz
 INGEST_PATH_OUTSIDE_ALLOWED = "library_outside_allowed_locations"
 
 logger = logging.getLogger(__name__)
+
+
+def queue_derivatives(*args, **kwargs):
+    from fichero_server.importers.derivatives import queue_derivatives as queue  # lazy: off the app import (#8119); tests patch this name
+    return queue(*args, **kwargs)
+
 router = APIRouter()
 
 # In-memory task tracking. Terminal tasks are short-lived so a long-running
@@ -474,7 +480,7 @@ def _import_manifest_folder(
     # a failure here must never cost a completed import.
     if summary.alias_merge_proposals or summary.alias_ambiguous:
         try:
-            _write_merge_proposals(db, docs, summary)
+            write_merge_proposals(db, docs, summary)
         except Exception:
             logger.exception("Could not write entity-merge proposals")
 
@@ -529,73 +535,6 @@ def _convert_legacy_10_archive(path: Path) -> Path | None:
         scan.segment_count,
     )
     return out
-
-
-def _write_merge_proposals(db: Database, docs: list, summary) -> None:
-    """Put the merge proposals on the corpus root as a reviewable artifact."""
-    from fichero_server.models import Artifact, DocType
-
-    root = next(
-        (d for d in docs if d.doc_type == DocType.folder and d.parent_id is None),
-        None,
-    ) or next((d for d in docs if d.doc_type == DocType.folder), None)
-    if root is None:
-        return
-    proposals = summary.alias_merge_proposals
-    ambiguous = summary.alias_ambiguous
-    lines = [
-        f"# Entity merge proposals ({len(proposals)})",
-        "",
-        "Proposed from aliases the source archive recorded. NOTHING HAS BEEN "
-        "MERGED — each row needs a decision.",
-        "",
-    ]
-    for row in proposals[:500]:
-        lines.append(
-            f"- **{row['absorbed_name']}** -> **{row['absorber_name']}** "
-            f"({row['entity_type']}, basis: {row['basis']})"
-        )
-    if ambiguous:
-        lines += [
-            "",
-            f"## Ambiguous, refused ({len(ambiguous)})",
-            "",
-            "An alias claimed by more than one canonical. Merging these needs a "
-            "human choice; the importer will not guess.",
-            "",
-        ]
-        for row in ambiguous[:200]:
-            lines.append(
-                f"- `{row['alias']}` claimed by {', '.join(row['canonicals'])}"
-            )
-    content = "\n".join(lines) + "\n"
-    data = {
-        "proposals": proposals,
-        "ambiguous": ambiguous,
-        "applied": False,
-        "source": "alias",
-    }
-    existing = [
-        a
-        for a in db.query(Artifact, document_id=root.id)
-        if a.artifact_type == "entity_merge_proposals"
-    ]
-    if existing:
-        artifact = existing[0]
-        artifact.content = content
-        artifact.data = data
-        db.save(artifact)
-        return
-    db.save(
-        Artifact(
-            document_id=root.id,
-            artifact_type="entity_merge_proposals",
-            content=content,
-            data=data,
-            provider="manifest-importer",
-            step_name="alias_resolution",
-        )
-    )
 
 
 def import_folder_impl(
@@ -663,6 +602,10 @@ def import_folder_impl(
     # #5132: layout files paired with their images become PASSES on those images, not
     # text documents of raw XML. Paired only with an action context to write the pass as.
     plan = _interchange_plan(path, request.recursive) if ctx is not None else None
+
+    def on_saved(saved):
+        queue_derivatives(saved, library_path=package_path, db=db)
+
     docs = do_ingest(
         path,
         mode=mode,
@@ -677,7 +620,7 @@ def import_folder_impl(
         package_path=package_path,
         skip_paths=(set(plan.pairs) | set(plan.pages)) if plan else None,
         # Each batch's jobs are written in the transaction that saves its pages (#6829).
-        on_saved=lambda saved: queue_derivatives(saved, library_path=package_path, db=db),
+        on_saved=on_saved,
     )
     if plan is not None:
         read: list[tuple[Path, str, str]] = []

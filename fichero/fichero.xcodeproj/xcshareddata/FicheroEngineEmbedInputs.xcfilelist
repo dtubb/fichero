@@ -173,6 +173,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/core.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/explain.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/keyword_hits.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/scope_queries.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/search/terms.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/sync_folders.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/system/__init__.py
@@ -370,6 +371,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/importers/keep_a_copy.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/legacy_10_archive.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/manifest_import.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/manifest_renditions.py
+$(SRCROOT)/../fichero-server/src/fichero_server/importers/merge_proposals.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/nlp_draft.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/pdf_annotations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/project_merge.py
