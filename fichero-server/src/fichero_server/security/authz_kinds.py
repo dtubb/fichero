@@ -96,6 +96,7 @@ ID_PARAMS: dict[str, tuple[str, object]] = {
     "set_id": (RECORD, ("CanvasItem",)),
     "owner_id": (RECORD, ("Document", "CanvasItem")),
     "link_id": (RECORD, ("TypedLink", "LibraryItemLink")),
+    **{name: (RECORD, ("TypedLink",)) for name in ("created_link_ids", "withdrawn_link_ids")},
     "inclusion_id": (RECORD, ("ProjectInclusion",)),
     "citation_id": (RECORD, ("DocumentCitation",)),
     # Ends of a typed link, and generic targets: any id at all, each resolved by its own kind.
