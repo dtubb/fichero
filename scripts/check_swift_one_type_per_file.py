@@ -39,6 +39,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_ROOT = ROOT / "fichero" / "fichero"
+CORE_SOURCES = ROOT / "fichero" / "fichero-core" / "Sources"
 FLOOR = 400  # 0.5 x the app's Swift files, as the sibling guards
 
 SHAPE_WORDS = (
@@ -224,18 +225,22 @@ def file_findings(rel: str, facts: Facts) -> list[str]:
 
 
 def scan(root: Path | None = None) -> tuple[dict[str, list[str]], int]:
-    """({relative path: findings}, Swift files scanned)."""
-    root = root or SWIFT_ROOT
+    """({key: findings}, Swift files scanned).
+
+    With no `root`, scans the app tree and the core package; core keys are prefixed `fichero-core/Sources/`.
+    """
+    roots = [(root, "")] if root else [(SWIFT_ROOT, ""), (CORE_SOURCES, "fichero-core/Sources/")]
     found: dict[str, list[str]] = {}
     count = 0
-    for path in sorted(scan_rglob(root, "*.swift")):
-        rel = path.relative_to(root).as_posix()
-        if is_exempt_path(rel):
-            continue
-        count += 1
-        findings = file_findings(rel, analyze(path.read_text(encoding="utf-8", errors="replace")))
-        if findings:
-            found[rel] = findings
+    for base, prefix in roots:
+        for path in sorted(scan_rglob(base, "*.swift")):
+            rel = path.relative_to(base).as_posix()
+            if is_exempt_path(rel):
+                continue
+            count += 1
+            findings = file_findings(rel, analyze(path.read_text(encoding="utf-8", errors="replace")))
+            if findings:
+                found[prefix + rel] = findings
     return found, count
 
 

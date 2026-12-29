@@ -93,7 +93,7 @@ FLOORED_CHECKS: dict[str, dict] = {
         "extra_scripts": [],
     },
     "check_dead_files.py": {
-        "dirs": ["fichero/fichero"],
+        "dirs": ["fichero/fichero", "fichero/fichero-core/Sources"],
         "files": {},
         "extra_scripts": [],
     },
@@ -258,7 +258,7 @@ FLOORED_CHECKS: dict[str, dict] = {
         "files": {}, "extra_scripts": [],
     },
     "check_folder_organization.py": {
-        "dirs": ["fichero/fichero"], "files": {}, "extra_scripts": [],
+        "dirs": ["fichero/fichero", "fichero/fichero-core/Sources"], "files": {}, "extra_scripts": [],
     },
     "check_app_intent_action_coverage.py": {
         "dirs": ["fichero-server/src/fichero_server", "fichero/fichero"],
