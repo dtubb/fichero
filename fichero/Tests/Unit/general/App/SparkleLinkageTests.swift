@@ -59,7 +59,17 @@ struct SparkleLinkageTests {
 
         let appText = try String(contentsOf: appURL, encoding: .utf8)
         #expect(appText.contains("#if os(macOS)"))
-        #expect(appText.contains("SparkleUpdater.shared.checkForUpdates()"))
+        // The app menu's "Check for Updates…" moved from FicheroApp.body into AppAndWindowMenuCommands (#8515);
+        // the app entry mounts that Commands type, and the call stays macOS-gated there.
+        #expect(appText.contains("AppAndWindowMenuCommands("))
+        let menuCommandsURL = sourceDir
+            .appendingPathComponent("App")
+            .appendingPathComponent("Menus")
+            .appendingPathComponent("Scene")
+            .appendingPathComponent("AppAndWindowMenuCommands.swift")
+        let menuCommandsText = try String(contentsOf: menuCommandsURL, encoding: .utf8)
+        #expect(menuCommandsText.contains("#if os(macOS)"))
+        #expect(menuCommandsText.contains("SparkleUpdater.shared.checkForUpdates()"))
 
         // Info.plist must wire Sparkle's feed + public key to build settings
         // (#520 item 2) so "Check for Updates" resolves the appcast URL.
