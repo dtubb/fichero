@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -1795,7 +1795,7 @@ def _guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = 
     with journal.Lock("guards", what="the guards rung"):  # only the ones run here; the remote batch above ran outside it
         _guards_here(found, skip, keys, cache, there, results, root, cfg)
     _guard_cache_save(cache)
-    return {"ok": all(r["ok"] for r in results), "reason": "", "results": results}
+    return {"ok": all(r["ok"] for r in results), "reason": "", "results": results, **guard_not_run.fields(results)}
 
 
 def _guards_here(found, skip, keys, cache, there, results, root, cfg) -> None:
@@ -1962,7 +1962,7 @@ def since_guards(root, since: str, changed: list[str], cfg: Config, timeout_s: f
         return {"ok": True, "skipped": True, "results": []}
     root = Path(root)
     results = [_run(Path(g).stem, [*_isolated(root / g, root, cfg), "--since", since], root, timeout_s, cfg) for g in todo]
-    return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results}
+    return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results, **guard_not_run.fields(results)}
 
 
 def build_names(root, since: str, head: str) -> list[str]:
