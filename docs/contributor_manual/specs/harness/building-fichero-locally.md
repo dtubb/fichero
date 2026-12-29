@@ -3330,7 +3330,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
 - `dev-workflows.ux.controls-work` [BROKEN] (#5933) — Pause, Resume and Stop are three distinct controls, each shows the state
   it put the row in and reaches the work: Pause inside a step, Stop cancelling a running call in every tool; a control
   that has not acted in ten seconds says so on the row. Test:
-  an owed test `test_controls_reach_the_call.py` (for the `workflows` tests). Done-check 2026-12-27: still BROKEN: the owed `test_controls_reach_the_call.py` does not exist: #8710.
+  an owed test `test_controls_reach_the_call.py` (for the `workflows` tests). **Built** (part, #8710): Pause, Resume and Stop reach their `queue` verb through `/api/action` and each writes one `started` and one `ended` console row, in `fichero-builder/tests/test_status_page.py::test_each_action_calls_its_existing_verb_and_writes_rows_naming_who`. Not yet tested: Pause inside a step, Stop cancelling a running call, the ten-second stall notice. Done-check 2026-12-27: still BROKEN: the owed `test_controls_reach_the_call.py` does not exist: #8710.
 
 #### F. Researcher and the web
 
