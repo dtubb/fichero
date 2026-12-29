@@ -2,31 +2,31 @@ import Foundation
 import Testing
 
 struct SparkleLinkageTests {
+    private static func findRepoRoot(startingAt startURL: URL) -> URL {
+        var current = startURL
+        let fileManager = FileManager.default
+
+        while true {
+            let candidate = current.appendingPathComponent("fichero")
+            let project = candidate.appendingPathComponent("fichero.xcodeproj")
+            let pbxproj = project.appendingPathComponent("project.pbxproj")
+            if fileManager.fileExists(atPath: pbxproj.path) {
+                return current
+            }
+
+            let next = current.deletingLastPathComponent()
+            if next.path == current.path {
+                return startURL
+            }
+            current = next
+        }
+    }
+
     @Test("Sparkle is linked only for macOS and updater code is macOS-gated")
     func sparkleLinkageIsMacOnly() throws {
-        func findRepoRoot(startingAt startURL: URL) -> URL {
-            var current = startURL
-            let fileManager = FileManager.default
-
-            while true {
-                let candidate = current.appendingPathComponent("fichero")
-                let project = candidate.appendingPathComponent("fichero.xcodeproj")
-                let pbxproj = project.appendingPathComponent("project.pbxproj")
-                if fileManager.fileExists(atPath: pbxproj.path) {
-                    return current
-                }
-
-                let next = current.deletingLastPathComponent()
-                if next.path == current.path {
-                    return startURL
-                }
-                current = next
-            }
-        }
-
         let fileURL = try AppSource.root()
             .deletingLastPathComponent()   // fichero/ (product dir)
-        let repoRoot = findRepoRoot(startingAt: fileURL.deletingLastPathComponent())
+        let repoRoot = Self.findRepoRoot(startingAt: fileURL.deletingLastPathComponent())
 
         // The app target lives at <repoRoot>/fichero/fichero/ (sources) beside
         // <repoRoot>/fichero/fichero.xcodeproj (project). The updater, app entry,
@@ -59,7 +59,17 @@ struct SparkleLinkageTests {
 
         let appText = try String(contentsOf: appURL, encoding: .utf8)
         #expect(appText.contains("#if os(macOS)"))
-        #expect(appText.contains("SparkleUpdater.shared.checkForUpdates()"))
+        // The app menu's "Check for Updates…" moved from FicheroApp.body into AppAndWindowMenuCommands (#8515);
+        // the app entry mounts that Commands type, and the call stays macOS-gated there.
+        #expect(appText.contains("AppAndWindowMenuCommands("))
+        let menuCommandsURL = sourceDir
+            .appendingPathComponent("App")
+            .appendingPathComponent("Menus")
+            .appendingPathComponent("Scene")
+            .appendingPathComponent("AppAndWindowMenuCommands.swift")
+        let menuCommandsText = try String(contentsOf: menuCommandsURL, encoding: .utf8)
+        #expect(menuCommandsText.contains("#if os(macOS)"))
+        #expect(menuCommandsText.contains("SparkleUpdater.shared.checkForUpdates()"))
 
         // Info.plist must wire Sparkle's feed + public key to build settings
         // (#520 item 2) so "Check for Updates" resolves the appcast URL.
