@@ -11,16 +11,25 @@ scoring takes.
 """
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 from fichero_server.recipes.names import SCRIPTS_FILE, script_name
 
 PUA_FILE = Path(__file__).parent / "seed" / "pua-sets.txt"
+#: Transcription conventions, the mark sets they allow, and Unicode's confusables reduced to cross-script letter pairs.
+CONVENTIONS_FILE = Path(__file__).parent / "seed" / "conventions.txt"
+MARK_SETS_FILE = Path(__file__).parent / "seed" / "mark-sets.txt"
+CONFUSABLES_FILE = Path(__file__).parent / "seed" / "confusables.txt"
+#: More combining marks than this on one base is an unexpected stack (a ponytail: per-script limits when a script needs them).
+MAX_COMBINING_STACK = 3
+#: Format characters that are ordinary text in Arabic and Indic scripts (zero-width non-joiner and joiner).
+JOINERS = frozenset("\u200c\u200d")
 #: Compatibility tags that are ordinary text (a no-break space, ª, ², ½): everything else is a presentation form.
 ORDINARY_TAGS = frozenset({"noBreak", "super", "sub", "fraction"})
 #: A bare `<compat>` form (the long s ſ, ǆ) is ordinary text unless it is a ligature (ﬁ, ﬂ).
@@ -82,6 +91,29 @@ def _pua_sets() -> dict[str, tuple[int, int]]:
     return out
 
 
+def _data_lines(path: Path) -> list[list[str]]:
+    return [ln.split(";") for ln in path.read_text(encoding="utf-8").splitlines() if ln and not ln.startswith("#")]
+
+
+@lru_cache(maxsize=1)
+def _mark_sets() -> dict[str, tuple[int, int]]:
+    return {name: (int(first, 16), int(last, 16)) for name, first, last, _what in _data_lines(MARK_SETS_FILE)}
+
+
+@lru_cache(maxsize=1)
+def _conventions() -> dict[str, tuple[frozenset[str], str]]:
+    return {name: (frozenset(filter(None, sets.split(","))), what) for name, sets, what in _data_lines(CONVENTIONS_FILE)}
+
+
+def convention_names() -> list[str]:
+    return sorted(_conventions())
+
+
+@lru_cache(maxsize=1)
+def _confusables() -> dict[str, str]:
+    return {chr(int(src, 16)): chr(int(tgt, 16)) for src, tgt in _data_lines(CONFUSABLES_FILE)}
+
+
 def pua_set_names() -> list[str]:
     return sorted(_pua_sets())
 
@@ -108,10 +140,13 @@ def detect_scripts(texts: Iterable[str], min_share: float = 0.1) -> frozenset[st
     return frozenset(c for c, n in counts.items() if total and n / total >= min_share)
 
 
-def check_line(text: str, scripts: Iterable[str], pua: Iterable[str] = ()) -> tuple[Flag, ...]:
-    """The flags of one line against the declared scripts (empty: only the script-free checks run) and the allowed
-    private-use sets (names from `pua_set_names`)."""
+def check_line(text: str, scripts: Iterable[str], pua: Iterable[str] = (), convention: str | None = None,
+               drawable: Callable[[str], bool] | None = None) -> tuple[Flag, ...]:
+    """The flags of one line against the declared scripts (empty: only the script-free checks run), the allowed
+    private-use sets (names from `pua_set_names`), the document's transcription `convention` (from `convention_names`;
+    None: no mark set is judged) and `drawable`, a font check (None: not asked)."""
     allowed = declared(scripts)
+    marks = _conventions()[convention] if convention is not None else None  # an unknown name is an error
     ranges = [_pua_sets()[name] for name in pua]  # an unknown set name is an error, not a silent no
     flags: list[Flag] = []
     for i, ch in enumerate(text):
@@ -125,6 +160,8 @@ def check_line(text: str, scripts: Iterable[str], pua: Iterable[str] = ()) -> tu
             flags.append(Flag("unassigned", i, ch, cp, detail="not an assigned character"))
         elif cat == "Cc" and ch not in "\t":
             flags.append(Flag("control", i, ch, cp, detail="a control character"))
+        elif cat == "Cf" and ch not in JOINERS:
+            flags.append(Flag("invisible", i, ch, cp, detail="an invisible format character"))
         else:
             tag = unicodedata.decomposition(ch).split(" ", 1)[0]
             bare_compat = tag == "<compat>" and "LIGATURE" not in unicodedata.name(ch, "")
@@ -134,8 +171,50 @@ def check_line(text: str, scripts: Iterable[str], pua: Iterable[str] = ()) -> tu
             code = script_of_char(ch)
             if code and allowed and _group(code, allowed) not in allowed:
                 flags.append(Flag("outside-script", i, ch, cp, (code,), f"{script_name(code)}, not {_names(allowed)}"))
+        if marks is not None and cat[0] == "L":
+            outside = [n for n, (lo, hi) in _mark_sets().items() if lo <= ord(ch) <= hi and n not in marks[0]]
+            if outside:
+                flags.append(Flag("outside-convention", i, ch, cp, detail=f"{outside[0]} mark, not in {convention}: {marks[1]}"))
+        if drawable is not None and not ch.isspace() and cat[0] != "C" and not drawable(ch):
+            flags.append(Flag("undrawable", i, ch, cp, detail="no app font draws this character"))
     flags.extend(_mixed_words(text, allowed))
+    flags.extend(_confusables_in_words(text, allowed))
+    flags.extend(_normalisation_flags(text))
     return tuple(sorted(flags, key=lambda f: (f.index, f.kind)))
+
+
+def _normalisation_flags(text: str) -> list[Flag]:
+    """Not NFC (flagged at the first character that changes) and combining stacks (a base with too many marks)."""
+    out: list[Flag] = []
+    nfc = unicodedata.normalize("NFC", text)
+    if nfc != text:
+        i = next((k for k, (a, b) in enumerate(zip(text, nfc)) if a != b), min(len(text), len(nfc)) - 1)
+        out.append(Flag("not-nfc", max(i, 0), text[max(i, 0)], f"U+{ord(text[max(i, 0)]):04X}", detail="not in Unicode NFC"))
+    run = 0
+    for i, ch in enumerate(text + " "):
+        if unicodedata.category(ch) == "Mn":
+            run += 1
+        else:
+            if run > MAX_COMBINING_STACK:
+                base = i - run - 1
+                out.append(Flag("combining-stack", max(base, 0), text[max(base, 0):i], f"U+{ord(text[max(base, 0)]):04X}",
+                                detail=f"{run} combining marks on one character"))
+            run = 0
+    return out
+
+
+def _confusables_in_words(text: str, allowed: frozenset[str]) -> list[Flag]:
+    """A lookalike of another script inside a word that also holds a declared-script letter (Unicode confusables.txt)."""
+    if not allowed:
+        return []
+    out = []
+    for m in re.finditer(r"[^\W\d_]+", text):
+        for i in range(m.start(), m.end()):
+            ch, like = text[i], _confusables().get(text[i])
+            code = script_of_char(ch)
+            if like and code and _group(code, allowed) not in allowed and _group(script_of_char(like) or "", allowed) in allowed:
+                out.append(Flag("confusable", i, ch, f"U+{ord(ch):04X}", (code,), f"looks like {like!r}"))
+    return out
 
 
 def _names(codes: Iterable[str]) -> str:
@@ -168,6 +247,12 @@ class PageReport:
         return Counter(f.kind for line in self.lines for f in line)
 
     @property
+    def by_script(self) -> Counter[str]:
+        """Flags that name a foreign script (`outside-script`, `confusable`), counted by that script, a character once per script."""
+        seen = {(i, f.index, c) for i, line in enumerate(self.lines) for f in line if f.kind in ("outside-script", "confusable") for c in f.scripts}
+        return Counter(c for _i, _at, c in seen)
+
+    @property
     def flagged_chars(self) -> int:
         """Characters carrying at least one flag (a word counts its letters once)."""
         return sum(len(self._spans(i)) for i in range(len(self.lines)))
@@ -179,10 +264,11 @@ class PageReport:
         return spans
 
 
-def check_page(lines: Iterable[str], scripts: Iterable[str], pua: Iterable[str] = ()) -> PageReport:
+def check_page(lines: Iterable[str], scripts: Iterable[str], pua: Iterable[str] = (),
+               convention: str | None = None) -> PageReport:
     given = list(lines)
     wanted = frozenset(scripts)
-    return PageReport(tuple(check_line(t, wanted, pua) for t in given), sum(len(t) for t in given))
+    return PageReport(tuple(check_line(t, wanted, pua, convention) for t in given), sum(len(t) for t in given))
 
 
 @dataclass(frozen=True)
@@ -190,6 +276,7 @@ class Penalty:
     share: float                      # flagged characters over all characters, 0 to 1
     counts: dict[str, int] = field(default_factory=dict)
     reason: str = ""
+    by_script: dict[str, int] = field(default_factory=dict)  # the foreign scripts behind `outside-script` and `confusable`
 
 
 def penalty(pages: Iterable[PageReport]) -> Penalty:
@@ -203,4 +290,7 @@ def penalty(pages: Iterable[PageReport]) -> Penalty:
     if not flagged:
         return Penalty(0.0)
     said = ", ".join(f"{n} {kind}" for kind, n in sorted(counts.items()))
-    return Penalty(flagged / chars if chars else 0.0, dict(counts), f"{flagged} characters flagged ({said})")
+    by_script: Counter[str] = Counter()
+    for p in reports:
+        by_script.update(p.by_script)
+    return Penalty(flagged / chars if chars else 0.0, dict(counts), f"{flagged} characters flagged ({said})", dict(by_script))

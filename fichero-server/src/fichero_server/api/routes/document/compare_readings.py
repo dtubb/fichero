@@ -180,6 +180,13 @@ class AgainstCorrected(BaseModel):
     reference_chars: int
 
 
+class OutOfRangeReading(BaseModel):
+    """One reader's out-of-range characters on a line (#8598): the kinds `script_sanity` found in its reading."""
+
+    reader: str
+    kinds: list[str]
+
+
 class DisagreementLine(BaseModel):
     segment_id: str
     reference_reader: str = Field(description="the medoid reading's reader id")
@@ -188,6 +195,8 @@ class DisagreementLine(BaseModel):
     similarity: list[ReaderSimilarity] = Field(default_factory=list, description="each other reader's figures: what the definition line shows")
     absent: list[AbsentReader] = Field(default_factory=list, description="every compared reader with no reading of this line, and why; not counted in `agreement`")
     against_corrected: list[AgainstCorrected] = Field(default_factory=list, description="where a person's correction of this line exists: each reader's error rate against it; empty otherwise")
+    out_of_range: list[OutOfRangeReading] = Field(default_factory=list, description="each reader whose reading of this line has characters outside the document's allowed set (`script_sanity`), with the kinds")
+    routed_to_review: bool = Field(default=False, description="the line goes to the reviewer with the disagreements: a reader wrote an out-of-range character in it")
     words: list[DisagreementWord]
 
 
@@ -458,6 +467,11 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
     listed = [DisagreementReader(id=ids[k], label=labels[k]) for k in every_key]
     if len(on_lines) < 2:
         return empty.model_copy(update={"readers": listed})
+    from fichero_server.recipes import script_sanity as ss
+    from fichero_server.recipes.script_sanity_step import scripts_for
+
+    every_text = [row.content for key in on_lines for row in newest[key].values() if row.content]
+    page_scripts = scripts_for(db, every_text)
     out_lines: list[DisagreementLine] = []
     not_compared: list[NotCompared] = []
     weighted: list[tuple[float, int]] = []
@@ -489,10 +503,14 @@ def page_disagreement(db: Database, page_id: str) -> DisagreementResponse:
         ref_key = next(k for k in on_lines if readers[k] == found["reference_reader"])
         placed = _placed_words(newest[ref_key], words_of.get(line.id) or [], len(found["words"]), width, height)
         words = [DisagreementWord(**w, bbox=placed[i] if placed else None) for i, w in enumerate(found["words"])]
+        out_of_range = [OutOfRangeReading(reader=readers[key], kinds=sorted({f.kind for f in flags}))
+                        for key in on_lines if line.id in newest[key]
+                        if (flags := ss.check_line(newest[key][line.id].content or "", page_scripts))]
         weighted.append((found["agreement"], len(found["text"])))
         out_lines.append(DisagreementLine(
             segment_id=line.id, reference_reader=found["reference_reader"], text=found["text"], agreement=found["agreement"],
-            similarity=[ReaderSimilarity(**x) for x in found["similarity"]], absent=absent, against_corrected=against, words=words))
+            similarity=[ReaderSimilarity(**x) for x in found["similarity"]], absent=absent, against_corrected=against,
+            out_of_range=out_of_range, routed_to_review=bool(out_of_range), words=words))
     total = sum(w for _a, w in weighted)
     error_total = sum(w for _e, w in error_weighted)
     return DisagreementResponse(
@@ -546,10 +564,20 @@ class CompareMeasure(BaseModel):
     project_basis: Optional[str] = Field(default=None, description="how the whole-project figures were worked out, in words")
 
 
+class OutOfRangeRate(BaseModel):
+    """A reader's out-of-range characters over its lines (#8598), from `script_sanity`: the share of its characters flagged,
+    the flags by kind and the foreign scripts behind them."""
+
+    rate: float
+    counts: dict[str, int] = Field(default_factory=dict)
+    by_script: dict[str, int] = Field(default_factory=dict)
+
+
 class CompareReader(BaseModel):
     id: str
     label: str
     kind: Literal["reader", "person", "candidate"]
+    out_of_range: Optional[OutOfRangeRate] = Field(default=None, description="the reader's out-of-range rate on this page's lines; null in a Try")
     measure: Optional[CompareMeasure] = Field(default=None, description="a Try candidate's figures; null for a page's own readers")
 
 
@@ -595,6 +623,22 @@ class CompareLine(BaseModel):
     picked_by_person: bool = Field(description="a person typed or chose the reading that counts")
 
 
+class PageReaderScore(BaseModel):
+    reader_id: str
+    cer: float = Field(description="character error rate of the reader's page text against the imported page text")
+    wer: Optional[float] = Field(default=None, description="word error rate, same texts")
+
+
+class PageScore(BaseModel):
+    """Readers scored against ground truth that is page text, not checked lines (#8594): the reading's lines joined in
+    reading order against the imported transcription's text, both normalised (Unicode NFC, whitespace)."""
+
+    level: Literal["page-level"] = "page-level"
+    ground_truth_pass_id: str
+    policy: str
+    readers: list[PageReaderScore]
+
+
 class CompareReadersResponse(BaseModel):
     """What several readers made of the same lines, for choosing between them. Agreement, never accuracy."""
 
@@ -604,6 +648,47 @@ class CompareReadersResponse(BaseModel):
     image_height: Optional[int] = None
     frame: Optional[CompareFrame] = Field(default=None, description="the image the boxes are drawn on (null: the page has no image here)")
     lines: list[CompareLine]
+    page_score: Optional[PageScore] = Field(default=None, description=(
+        "each reader scored against the page's imported page text, labelled page-level; null with no imported text"))
+
+
+def page_level_score(db: Database, page_id: str, working_pass_id: str, raw: list[dict[str, Any]]) -> Optional[PageScore]:
+    """Each reader's page text against the page text of the newest imported transcription pass (#8594), or None."""
+    from fichero_server.api.routes.document.segment_readings import ordered_lines
+    from fichero_server.models import ContentRepresentation
+    from fichero_server.models.segments import SegmentPass, made_by_a_person
+    from fichero_server.recipes.bakeoff import TRANSCRIPTION_FORMATS
+    from fichero_server.workflows.transcription_accuracy import (
+        DEFAULT_POLICY_NAME, character_error_rate, normalize, resolve_policy, word_error_rate)
+
+    imported = [p for p in db.query(SegmentPass, document_id=page_id)
+                if p.id != working_pass_id and p.import_format in TRANSCRIPTION_FORMATS and not made_by_a_person(p)
+                and getattr(p, "deleted_at", None) is None]
+    if not imported:
+        return None
+    chosen = max(imported, key=lambda p: p.created_at)
+    lines = ordered_lines(db, chosen.id)
+    ids = {line.id for line in lines}
+    newest: dict[str, str] = {}
+    for row in sorted(db.query(ContentRepresentation, document_id=page_id), key=lambda r: (r.created_at, r.id)):
+        if (row.kind == "transcription" and row.segment_id in ids and row.retracted_at is None
+                and row.level in _AS_WRITTEN_LEVELS):
+            newest[row.segment_id] = row.content or ""
+    truth = "\n".join(newest[line.id] for line in lines if line.id in newest)
+    policy = resolve_policy(DEFAULT_POLICY_NAME)
+    if not normalize(truth, policy):
+        return None
+    texts: dict[str, list[str]] = {}
+    for line in raw:
+        for reader, text, _rep in line["readings"]:
+            texts.setdefault(reader, []).append(text)
+    scored = []
+    for reader, parts in texts.items():
+        hypothesis = "\n".join(parts)
+        wer = word_error_rate(truth, hypothesis, policy=policy)
+        scored.append(PageReaderScore(reader_id=reader, cer=character_error_rate(truth, hypothesis, policy=policy).cer,
+                                      wer=wer))
+    return PageScore(ground_truth_pass_id=chosen.id, policy=policy.name, readers=scored) if scored else None
 
 
 def frame_of(db: Database, document: Document, width: Optional[int], height: Optional[int]) -> tuple[Optional[CompareFrame], Any]:
@@ -771,12 +856,30 @@ def page_compare(db: Database, page_id: str, *, only: set[str] | None = None,
             "picked_by_person": bool(count is not None and (count.id in chosen or (
                 getattr(count.provenance_kind, "value", count.provenance_kind) == "human")))})
     raw, readers = _narrow(raw, readers, only, only_differing)
+    _attach_out_of_range(db, readers, raw)
     built = compare_lines(raw)
     if only_differing:
         built = [line for line in built if line.differs]
     for line in built:
         line.frame_bbox = carry(line.bbox)
-    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built)
+    return CompareReadersResponse(page_id=page_id, readers=readers, image_width=width, image_height=height, frame=frame, lines=built,
+                                  page_score=page_level_score(db, page_id, answer.pass_id, raw))
+
+
+def _attach_out_of_range(db: Database, readers: list[CompareReader], raw: list[dict[str, Any]]) -> None:
+    """Each reader's out-of-range rate over the lines it read (#8598): `script_sanity` is the one check."""
+    from fichero_server.recipes import script_sanity as ss
+    from fichero_server.recipes.script_sanity_step import scripts_for
+
+    texts: dict[str, list[str]] = {r.id: [] for r in readers}
+    for line in raw:
+        for reader_id, text, _rid in line["readings"]:
+            if reader_id in texts:
+                texts[reader_id].append(text or "")
+    scripts = scripts_for(db, [t for ts in texts.values() for t in ts])
+    for reader in readers:
+        pen = ss.penalty([ss.check_page(texts[reader.id], scripts)])
+        reader.out_of_range = OutOfRangeRate(rate=pen.share, counts=pen.counts, by_script=pen.by_script)
 
 
 def _overlap(a: list[float], b: list[float]) -> float:

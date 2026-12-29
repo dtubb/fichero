@@ -1001,6 +1001,7 @@ class MissingOriginals(BaseModel):
     pages: int
     folders: list[str] = Field(description="where the project thinks they are (up to 20 folders)")
     ids: list[str]
+    linked_not_a_file: list[str] = Field(description="pages that link to a IIIF image and have no file: never missing")
     sentence: str
 
 
@@ -1181,13 +1182,12 @@ def _checked_root(request: Request, db: Database, new_root: str) -> None:
         raise HTTPException(status_code=400, detail=f"Not a folder: {new_root}")
 
 
-@router.get("/missing-originals", response_model=Optional[MissingOriginals])
+@router.get("/missing-originals", response_model=MissingOriginals)
 async def missing_originals(
     db: Database = Depends(get_library_database),
     folder_id: Optional[str] = Query(None, description="only this folder's pages"),
-) -> Optional[MissingOriginals]:
-    """Linked pages whose originals are not where the project says, with the folders they were in (#5672): what
-    the app shows with a Locate… button. None missing: `pages` 0 and how many were found; null when none is linked."""
+) -> MissingOriginals:
+    """Linked pages whose originals are not where the project says (#5672); always the object (#8609)."""
     from fichero_server.importers import relink
 
     try:
@@ -1195,7 +1195,7 @@ async def missing_originals(
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     said = await asyncio.to_thread(relink.originals_answer, db, within)
-    return MissingOriginals(**said) if said else None
+    return MissingOriginals(**said)
 
 
 @router.post("/relink-originals/plan", response_model=RelinkPlan, response_model_by_alias=True)

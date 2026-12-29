@@ -251,6 +251,11 @@ which is small and private), so the builder's benchmark has to be its own.
   (`training/hf_kraken_train.py`); a vision-language LoRA student trains from line pairs and lands as an MLX model
   (`training/hf_vision_lora_train.py`, `training/mlx_landing.py`); `training/gate.py` and `training/cycle.py` adopt a
   trained reader only past the project's noise band. The trained reader is per project, not per hand.
+- `source.compare.page-level-score` — **[OK]** (#8594) a page with no checked lines but an imported page transcription
+  (one block, not lines aligned to the image) scores each reader against that text: `GET /api/documents/{id}/compare-readers`
+  carries `page_score` (`level` "page-level", per reader `cer` and `wer`), after NFC and whitespace normalisation, so
+  NFC and NFD forms score the same. Built: `compare_readings.page_level_score`. Test:
+  fichero-server/tests/unit/api/test_compare_page_level_score_8594.py.
 - **Two readers compared, on request.** `GET /api/documents/{page_id}/disagreement`
   (`api/routes/document/compare_readings.py`); nothing stores or fits the agreement.
 - **Hands are records, not vectors.** `models/hands.py` and `api/routes/document/hands.py` keep the hands a person

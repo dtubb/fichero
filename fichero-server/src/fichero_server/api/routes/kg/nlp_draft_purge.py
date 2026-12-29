@@ -351,6 +351,7 @@ def _action_purge_nlp_draft(
 
     result = {
         "entity_count": len(entity_ids),
+        "entity_ids": entity_ids,
         "claim_count": len(claim_ids),
         "protected_count": len(protected),
         "protected_reasons": _protected_breakdown(protected),

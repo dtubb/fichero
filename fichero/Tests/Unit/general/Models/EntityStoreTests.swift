@@ -655,6 +655,23 @@ final class EntityStoreTests: XCTestCase {
         )
     }
 
+    /// #8610: a 404 for a listed id drops it from the list, selects nothing, and reads the list again.
+    func testEntityGoneDropsTheIdClearsTheFocusAndReloads() async {
+        MockFicheroURLProtocol.configure(responses: [])
+        let store = makeStore()
+        store.libraryEntities = [
+            Components.Schemas.KnowledgeEntity(id: "old-1", canonicalName: "Alpha"),
+            Components.Schemas.KnowledgeEntity(id: "keep-2", canonicalName: "Beta")
+        ]
+        let focus = KGFocusState()
+        focus.focusEntity(entityId: "old-1")
+
+        await store.entityGone("old-1", focus: focus)
+
+        XCTAssertEqual(store.libraryEntities.compactMap(\.id), ["keep-2"])
+        XCTAssertNil(focus.focusedEntityId, "nothing is selected after a 404")
+    }
+
     private func makeStore() -> EntityStore {
         // URLProtocol.registerClass alone does not intercept a custom
         // URLSessionConfiguration-based session — it must be listed in

@@ -438,6 +438,16 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   that differ in date, place or doubt, stay as they were. Tests:
   `fichero-server/tests/unit/knowledge/test_paragraph_units.py::test_anything_less_than_the_same_stretch_stays_two_sentences`,
   `test_two_halves_of_one_passage_are_one_sentence_on_the_route`.
+- `kg.para.inverse-pair-is-one-fact` — **[OK]** (#9155) a relation and its inverse stated from the
+  other side (`child_of` / `parent_of`, `descendant_of` / `ancestor_of`, a symmetric `sibling_of`
+  or `married_to`), with the same dates, are one fact in the readable paragraph: one sentence that
+  cites every claim, the page entity speaking for it when it can. A repeat of one fact is already
+  one unit; different dates or doubt keep claims apart. A predicate is said with a space where its
+  name has an underscore, never a raw underscore. *Built:* the fold is
+  `fichero-server/src/fichero_server/knowledge/readable_fold.py` (`merge_same_fact`), called by
+  `readable.py`; the underscore is replaced in `paragraph.py`. *Tests:*
+  `fichero-server/tests/unit/knowledge/test_readable_same_fact_9155.py::test_a_relation_and_its_inverse_are_one_statement_citing_both`,
+  `test_a_predicate_with_an_underscore_is_said_with_a_space`, `test_different_facts_stay_separate`.
 - `kg.para.run-is-neighbours` — **[OK]** (#4648, → #6841) only units next to each other in
   the paragraph's order, with the same subject entity, verb, language and doubt, join into one
   sentence, four at most. Today `aggregate_claims` joins every same-verb statement of the
