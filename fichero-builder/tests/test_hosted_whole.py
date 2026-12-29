@@ -133,8 +133,8 @@ def test_the_key_is_off_or_report_and_the_repo_leaves_it_off():
     import tomllib
     from pathlib import Path
     assert ci.load({"ci": {"hosted_whole": "report"}}).hosted_whole == "report" and ci.load({}).hosted_whole == "off"
-    with pytest.raises(ValueError):
-        ci.load({"ci": {"hosted_whole": "rung"}})
+    with pytest.raises(ValueError):  # #9171: "rung" is a value now (test_the_rung_key_loads...); any other word is still refused
+        ci.load({"ci": {"hosted_whole": "on"}})
     rules = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
     assert ci.load(rules).hosted_whole == "report", "manager 2026-12-21 agy night plan: train whole-tests also run on hosted Linux, report-only (was off)"
 
@@ -207,3 +207,81 @@ def test_ten_agreements_make_whole_tests_decide_and_one_disagreement_returns_it_
     monkeypatch.setattr(actions, "fetch_python", lambda *a, **k: {"state": "red", "run": 78})
     assert _beside(world, local, tid="d2", start=start) == (True, "mac green") and ran == [1]
     assert not hosted_whole.deciding() and len(alerts) == 1, "one disagreement: back to report mode, and an alert"
+
+
+# #9171: `[ci].hosted_whole = "rung"`: the train's whole-tests rung takes the first green from any runner (GitHub or the Macs).
+RUNG_DIRS = ("fichero-builder/tests", "fichero-server/tests/unit/x/test_y.py")
+
+
+def _rung_world(world):
+    (world["pinned"] / "harness.toml").write_text('[ci]\nhosted_whole = "rung"\nstart_min = 1\nwait_min = 2\n')
+
+
+def _hosted_says(monkeypatch, verdict):
+    monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: {"hosted": verdict, "run": 9})
+
+
+def _rung(world, local, facts=None):
+    return hosted_whole.beside(local, "/tree", CAND, ["f.py"], repo="/repo", pinned=world["pinned"], tid="t1", base=BASE,
+                               cfg=check_tool.Config(), dirs=RUNG_DIRS, facts=facts)
+
+
+def test_the_rung_key_loads_and_any_other_value_is_refused():
+    assert ci.load({"ci": {"hosted_whole": "rung"}}).hosted_whole == "rung"
+    with pytest.raises(ValueError):
+        ci.load({"ci": {"hosted_whole": "on"}})
+
+
+def test_a_github_green_first_takes_the_rung_and_the_macs_are_not_waited_for(world, monkeypatch):
+    import threading
+    import time
+    _rung_world(world)
+    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
+    _hosted_says(monkeypatch, "green")
+    never = threading.Event()
+    facts = type("F", (), {})()
+    t0 = time.monotonic()
+    try:
+        res = _rung(world, lambda *a: (never.wait(), (True, "mac"))[1], facts=facts)
+    finally:
+        never.set()
+    assert res[0] is True and "hosted" in res[1] and time.monotonic() - t0 < 5, "the Macs' run is still going: the train does not wait for it"
+    assert facts.last == {"dirs": list(RUNG_DIRS)}, "the hosted green covers the owed dirs, so no owed-not-run lockout (#9171)"
+
+
+def test_a_mac_red_that_lands_after_a_github_green_still_holds_the_train(world, monkeypatch):
+    import time
+    _rung_world(world)
+    monkeypatch.setattr(hosted_whole, "GRACE_S", 5.0)
+    _hosted_says(monkeypatch, "green")
+    assert _rung(world, lambda *a: (time.sleep(0.2), (False, "mac red"))[1]) == (False, "mac red")
+
+
+def test_a_github_red_is_a_red_whatever_the_macs_say(world, monkeypatch):
+    import threading
+    _rung_world(world)
+    _hosted_says(monkeypatch, "red")
+    never = threading.Event()
+    try:
+        res = _rung(world, lambda *a: (never.wait(), (True, "mac"))[1])
+    finally:
+        never.set()
+    assert res[0] is False and "hosted" in res[1]
+
+
+def test_a_mac_green_first_wins_and_a_github_run_that_never_answers_does_not_hold_it(world, monkeypatch):
+    import threading
+    _rung_world(world)
+    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
+    never = threading.Event()
+    monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: (never.wait(), {"hosted": "not-run"})[1])
+    try:
+        assert _rung(world, lambda *a: (True, "mac green")) == (True, "mac green")
+    finally:
+        never.set()
+
+
+def test_no_hosted_answer_and_a_mac_red_is_the_macs_red(world, monkeypatch):
+    _rung_world(world)
+    _hosted_says(monkeypatch, "not-run")
+    assert _rung(world, lambda *a: (False, "mac red")) == (False, "mac red")
