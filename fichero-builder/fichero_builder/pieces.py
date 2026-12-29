@@ -197,7 +197,7 @@ def batch_n(steps: list) -> int:
 
 def queued(step: str, brief: str, issues: list, now: float, state: str = "queued", waits: list | None = None) -> dict:
     """A lane step that has not run: the one shape every step-adding path builds."""
-    return {"step": step, "brief": brief, "issues": issues, "waits": waits or [], "state": state, "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": now}
+    return {"step": step, "brief": brief, "issues": issues, "waits": waits or [], "state": state, "head": "", "why": "", "rounds": 0, "restarts": 0, "entered_at": now, "queued_at": now}
 
 
 def first_piece(tree: str, base: str, head: str, fits: Callable[[str, str], bool], test_file: Callable[[str], bool]) -> tuple[str, str]:

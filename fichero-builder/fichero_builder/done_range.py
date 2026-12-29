@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 from fichero_builder import journal
 
@@ -38,6 +39,68 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
     """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)
     return r.returncode == 0 and int(r.stdout.strip() or 0) == 0
+
+
+CITES = "a commit there cites the step's issue"
+
+
+def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) -> str:
+    """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). Never the tree's HEAD.
+    With the step's recorded head: a commit on origin citing one of the step's issues (`#N`) lands it when the head is on origin and that
+    commit is in the head's history, or when its patch-id is the head's (a rebased copy); never another step's recorded head. With no
+    recorded head (a writer reported an empty branch) the step has no commits of its own to match, so only a commit made since the step was queued that
+    finishes each of its issues (a `Fixes|Closes|Resolves #N` line per issue) lands it; a `Part of #N` commit is an earlier step's."""
+    issues = step.get("issues") or []
+    if not issues or not Path(worktree).is_dir():
+        return ""
+    origin = f"origin/{branch}"
+    if not step.get("head"):
+        since = step.get("queued_at")  # a step queued before this field existed fails closed
+        if since is None:
+            return ""
+        finish = [_git(worktree, "log", origin, "--format=%H", f"--since={int(since)}", "-E", f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)").stdout.split() for n in issues]
+        return finish[0][0] if all(finish) else ""
+    head = step["head"]
+    if head in other_heads:
+        return ""
+    greps = ["-E", *(f"--grep=#{n}([^0-9]|$)" for n in issues)]  # several --grep are ORed
+    if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and _git(worktree, "log", head, "--format=%H", "-1", *greps).stdout.strip():
+        return head
+    mine = _patch_id(worktree, head)
+    if not mine:
+        return ""
+    log = _git(worktree, "log", "-p", "--no-merges", origin, "--format=commit %H", *greps)  # every citing commit's patch-id in one pass
+    r = subprocess.run(["git", "patch-id", "--stable"], input=log.stdout, capture_output=True, text=True)
+    return next((c for pid, c in (ln.split() for ln in r.stdout.splitlines() if len(ln.split()) == 2) if pid == mine), "")
+
+
+def _git(worktree: str, *a) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, *a], capture_output=True, text=True)
+
+
+def _patch_id(worktree: str, sha: str) -> str:
+    """`git patch-id --stable` of one commit's diff; '' when git cannot say."""
+    show = _git(worktree, "show", "--format=", sha)
+    if show.returncode:
+        return ""
+    r = subprocess.run(["git", "patch-id", "--stable"], input=show.stdout, capture_output=True, text=True)
+    return r.stdout.split(" ")[0] if r.returncode == 0 else ""
+
+
+def land_on_origin(lane: dict, s: dict, sha: str, why: str, move, end) -> bool:
+    """#8565: a step whose work is already on origin lands as it is: `sha` is the origin commit that holds it (the step's head is set to
+    it), or '' for an external lane's batch with no commit of its own on origin (#6466); `why` is the reason in the moves-on row. Its open alerts are
+    answered, the cursor moves on, and one moves-on row is written. Nothing is sent."""
+    from fichero_builder import queue  # queue imports this module: the alert and moves-on helpers are looked up at call time
+    note = f"already on origin at {sha[:9]}" if sha else "already on origin"
+    queue.close_alerts(lane["id"], s["step"], note)
+    if sha:
+        s["head"] = sha
+    end()
+    lane["cursor"] += 1
+    queue.moved_on(lane, s["step"])
+    move(s, "landed", f"{note}: {why}")
+    return True
 
 
 def land_nothing(lane: dict, s: dict, end, move) -> bool:
