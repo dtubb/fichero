@@ -235,7 +235,7 @@ def main(argv=None) -> int:
     hb = sub.add_parser("heartbeat", help="the loop's watchdog: an alert row when the journal has no `loop` tick for more than --ticks ticks (once per silence); exit 1 while stale")
     hb.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     hb.add_argument("--tick", type=float, default=30.0), hb.add_argument("--ticks", type=int, default=3)
-    hb.add_argument("--restart", metavar="ROOT", help="on a new stale alert also kill the loop (loop.pid, with its children) and start `builder loop --root ROOT`, once per silence")
+    hb.add_argument("--restart", metavar="ROOT", help="with no tick for 10 min kill the loop (loop.pid, with its children), dump its stacks and start `builder loop --root ROOT`, push once; the fourth restart in an hour pages instead (#9172)")
     stt = sub.add_parser("selftest", help="the builder's self-tests (SELFTEST: tests/test_selftest.py and the existing tests it names) and a dry pass of the velocity check over the live journal and queue (no row, no alert); exit 1 on a red test or a broken rule")
     stt.add_argument("--state", help="where the queue and the journal live (default: the owner's journal dir)")
     la = sub.add_parser("launchd", help="write the owner's three LaunchAgents (the loop and the console with KeepAlive, started at login; the heartbeat watchdog every 3 ticks); --load also loads them")
@@ -596,8 +596,8 @@ def main(argv=None) -> int:
         aid = queue.heartbeat_check(a.tick, a.ticks)
         if aid:
             print(f"ALERT {aid}: the loop's heartbeat is stale")
-            if a.restart:
-                print(f"loop restarted, pid {queue.restart_loop(a.restart, a.tick)}")
+        if a.restart:  # #9172: its own rule, not once per alert: no tick for 10 min, at most 3 restarts an hour
+            print(f"watchdog: {queue.watchdog_restart(a.restart, a.tick)}")
         return 1 if aid else 0
     if a.cmd == "selftest":
         import subprocess

@@ -1066,3 +1066,55 @@ def test_a_ticked_cluster_with_a_long_thread_keeps_the_older_comments_in_a_file_
     text = brief.read_text()
     assert f"{brief_tool.REFS_DIR}/issue-11-comments.md in the worktree" in text and str(journal.STATE) not in text
     assert "note 1" in (brief.parent / brief_tool.REFS_DIR / "issue-11-comments.md").read_text() and "note 5\n" in text
+
+
+def _wd_world(state, monkeypatch, tick_ago, restarts_ago=()):
+    import json
+    import types
+
+    def row(ago, st):
+        journal.append("loop", state=st)
+        rows = journal.read()
+        rows[-1]["ts"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(1_000_000 - ago))
+        journal.path().write_text("".join(json.dumps(r) + "\n" for r in rows))
+    journal.STATE.mkdir(parents=True, exist_ok=True)
+    for a in restarts_ago:
+        row(a, "restarted-by-watchdog")
+    if tick_ago is not None:
+        row(tick_ago, "tick")
+    (journal.STATE / "loop.pid").write_text("999999\n")
+    ev = types.SimpleNamespace(starts=[], pushes=[], dumps=[])
+    monkeypatch.setattr(queue, "restart_loop", lambda root, t: ev.starts.append(root) or 777)
+    return ev, dict(now=1_000_000.0, push=ev.pushes.append, dump=lambda pid, to: ev.dumps.append(pid))
+
+
+def test_the_watchdog_restarts_a_loop_with_no_tick_for_10_min_once_with_one_row_and_one_push_and_9_min_does_nothing(state, monkeypatch):
+    ev, kw = _wd_world(state, monkeypatch, 660)
+    assert queue.watchdog_restart("/r", 30.0, **kw) == "restarted"
+    assert ev.starts == ["/r"] and len(ev.pushes) == 1 and ev.dumps == [999999]
+    assert [r["state"] for r in journal.read()].count("restarted-by-watchdog") == 1
+    ev2, kw2 = _wd_world(state, monkeypatch, 540)
+    assert queue.watchdog_restart("/r", 30.0, **kw2) == "ok" and not ev2.starts and not ev2.pushes
+
+
+def test_a_fourth_watchdog_restart_in_the_hour_pages_once_and_restarts_nothing(state, monkeypatch):
+    ev, kw = _wd_world(state, monkeypatch, 700, restarts_ago=(3000, 2000, 1000))
+    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up" and not ev.starts and len(ev.pushes) == 1
+    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up-quiet" and len(ev.pushes) == 1
+
+
+def test_a_page_that_cannot_be_sent_is_not_marked_sent_and_is_tried_again(state, monkeypatch):
+    ev, kw = _wd_world(state, monkeypatch, 700, restarts_ago=(3000, 2000, 1000))
+
+    def broken(msg):
+        raise RuntimeError("FICHERO_NIGHTLY_TEXT_TO names nobody to text")
+    assert queue.watchdog_restart("/r", 30.0, **{**kw, "push": broken}) == "page-failed"
+    assert not any(r.get("state") == "watchdog-gave-up" for r in journal.read())
+    assert queue.watchdog_restart("/r", 30.0, **kw) == "gave-up" and len(ev.pushes) == 1
+
+
+def test_the_heartbeat_agent_restarts_a_silent_loop_and_runs_at_load(state):
+    import plistlib
+    paths = queue.launch_agents(state, state / "la", state=state / "s", tick_s=30, branch="main")
+    hb = plistlib.loads(paths[1].read_bytes())
+    assert hb["RunAtLoad"] is True and hb["ProgramArguments"][hb["ProgramArguments"].index("--restart") + 1] == str(state)
