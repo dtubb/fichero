@@ -4,7 +4,7 @@
 > Manual: TBD — "How a step picks its model" and "Costs while it runs" under "Designing your recipe" (see `source/recipe-designer.md`)
 > **Status: DRAFT 2026-12-23, from the owner's request on #8508 (paraphrased: review every recipe step so they behave consistently). Code read: origin/integration caefd9e636, read-only; nothing here was run.**
 >
-> Owns: the ten mechanisms below, defined once. Each step's file (`source/steps/<step-id>.md`) cites a mechanism by id and does not restate it. Does not own: the run (`source/recipes-run.md`), failure kinds (`compute/runner-reliability.md`), the names rule (`source/processing-model.md` section F).
+> Owns: the ten mechanisms below, defined once. Each step's file (`source/steps/<step-id>.md`) cites a mechanism by id and does not restate it. Does not own: the run (`source/recipes-run.md`), failure kinds (`source/recipes-run.md`), the names rule (`source/processing-model.md` section F).
 
 Tags: [OK] built and pinned · [PARTIAL] exists, partly wired or unpinned · [GAP] not built · [BROKEN] the code contradicts the intent.
 

@@ -14,7 +14,7 @@
 >   listener only while Sharing is on (`transport.lan-listener-only-when-checked`, #4037).
 > - `ai/ai-settings.md` (section K): provider keys, their storage and their push to the engine on connect (#4819).
 > - `source/engine-silent-failures.md`: what the engine log says when something fails (#6311).
-> - `ui/activity-pane.md` and `compute/runner-reliability.md`: what a restart or a quit does to running work.
+> - `ui/activity-pane.md` and `source/recipes-run.md`: what a restart or a quit does to running work.
 > - The perf method (`harness/performance-sweep.md`, superseded: its `perf-sweep.*` ids now live in
 >   `harness/building-fichero-locally.md`): how a launch is captured (`perf-sweep.source.app-log-phases`: the
 >   `LaunchProfile` lines read live with `log stream`), the W6 launch workload (`perf-sweep.workload.set`: cold, to

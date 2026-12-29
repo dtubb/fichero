@@ -1,7 +1,7 @@
 """The keychain write keeps the secret off argv, `security` is called by absolute path (#4818), and the engine's Unix
 socket is 0600 after bind (#6704).
 
-Spec: docs/contributor_manual/specs/compute/runner-reliability.md (`runner.security.*`).
+Spec: docs/contributor_manual/specs/source/recipes-run.md (`runner.security.*`).
 """
 from __future__ import annotations
 

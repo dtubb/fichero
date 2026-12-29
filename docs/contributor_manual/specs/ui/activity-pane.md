@@ -6,7 +6,7 @@
 > **Owns / Does not own.** This spec OWNS the Activity monitor: the one job model in the engine (jobs, lanes, the throttle, durability,
 > automatic work), the pane and the window (the table, the Inspector, the verbs, the sidebar, the Models tree, the log, the graphs),
 > and what every row says. It does NOT own: how work fails, pauses and goes on, the failure kinds, the one alert and the bug report
-> (`compute/runner-reliability.md`); a recipe run's journey from Start to the summary (`source/recipes-run.md`); designing a recipe and
+> (`source/recipes-run.md`); a recipe run's journey from Start to the summary (`source/recipes-run.md`); designing a recipe and
 > the Set Up screens (`source/recipe-designer.md`); the Models and Providers window, every model and place with its account
 > (`ui/models-and-compute-window.md`); the workflow editor and the workflow bar (`ui/workflows.md`).
 >
@@ -19,7 +19,7 @@
 > **Revised 2026-11-13 night (owner, through the manager; Fable).** This file is now THE Activity spec to build from: the job model, the lanes, the
 > throttle and the history of what was built are its carried section (merged 2026-11-18 from the former Activity spec); where the two
 > disagree, the lines above win and the carried bullet is marked superseded (`activity.run.quit-pauses`, `activity.relaunch.only-running-work-resumes`,
-> `recipes-run.restart.requeues-unfinished`). `compute/runner-reliability.md` keeps the failure table (carried from the former failure-alerts spec on 2026-11-18); decisions 8 and 9 there carry
+> `recipes-run.restart.requeues-unfinished`). `source/recipes-run.md` keeps the failure table (carried from the former failure-alerts spec on 2026-11-18); decisions 8 and 9 there carry
 > tonight's rulings. Issues: #6441 (the pane), #6583 (delete), #6584 (nothing restarts), #6354 (failures).
 > **Revised again the same night after the manager-commissioned Fable review of fe7332ad2f** (its eight must-change items and
 > its answers to the open questions accepted): Archive added, Delete redefined as real removal with Undo, ONE states table, ONE
@@ -363,7 +363,7 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   `fichero-server/tests/unit/jobs/test_kraken_page_gate_two_at_once.py`, `fichero-server/tests/unit/jobs/test_throttle.py`.
 - `activity.limits.rate-limit-backs-off-then-pauses` — **[PARTIAL]** (#6584, #6354, decision 16; consistent with the former failure-alerts spec
   decision 2 and its `rate-limited` kind; from 2026-11-18 the pause path and the pause-or-fail rule for EVERY kind are
-  `compute/runner-reliability.md` §1-2, which this line's rate-limit case is one row of; built in part: `circuit_breaker.call_with_breaker` backs off with jitter honouring
+  `source/recipes-run.md` §1-2, which this line's rate-limit case is one row of; built in part: `circuit_breaker.call_with_breaker` backs off with jitter honouring
   Retry-After up to 120 s, `retry.py` marks the provider dead for 30 s; NOT built: the pause — today the page FAILS after the
   retries and the run ends failed or partial) a 429 or rate-limit answer backs off honouring Retry-After (exponential with jitter,
   capped at the table's cap), while the provider's whole cap is held (no other call to that provider starts during the back-off);
@@ -1436,7 +1436,7 @@ for one owning spec per area, so everything still live in it moved here unchange
 intent and rulings, the design, behaviour sections A to I and the details view, the migration order, the compute-per-engine proposals,
 its test matrix, a11y ids, open questions, requests, sources and the engine-responsiveness lines. Its build order became Stages 6 to 12
 of this file's (its Stage N is Stage N+5 here; every step keeps its issue numbers). Its section J (failure alerts) went to
-`compute/runner-reliability.md`: the table of thirteen kinds was superseded by the contract's sixteen (`runner.kinds.one-table`,
+`source/recipes-run.md`: the table of thirteen kinds was superseded by the contract's sixteen (`runner.kinds.one-table`,
 `run.fail.kinds-table`) and is gone; three behaviours moved there (`activity.failure.credit-exhausted-pauses`,
 `activity.failure.partial-results-kept`, `activity.failure.cancelled-is-not-a-failure`); nine were deleted as superseded, each named with
 its successor in that file. Not carried: the "What exists today (verified 2026-10-01)" code survey (nothing normative; the reviews of
@@ -4405,7 +4405,7 @@ First, because every new install hits it: one real folder per model, load-checke
 - Size: M
 
 The stages below are the former Activity spec's build order, carried on 2026-11-18 (its Stage N is Stage N+5 here; its
-Stage 7, the failure alert, is `compute/runner-reliability.md` Stages 1, 4 and 5). Every step keeps its issue numbers; a step whose
+Stage 7, the failure alert, is `source/recipes-run.md` Stages 1, 4 and 5). Every step keeps its issue numbers; a step whose
 behaviours are all [OK] is history, kept so the issues it names still read against a step.
 
 Written 2026-10-27, approved the same day; the migration order above is the history it grew from. BROKEN

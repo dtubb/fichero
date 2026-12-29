@@ -1,4 +1,4 @@
-"""A step's capture run, below the run machinery (spec: recipe-steps-at-scale, #5940; the manager's ruling, 2026-10-28).
+"""A step's capture run, below the run machinery (spec: recipes-run, #5940; the manager's ruling, 2026-10-28).
 
 The batch's requests are the step's own calls: the step's validated workflow, with its node config, is run in-process
 under `provider_batch.capturing()`. It is not a run: nothing registers it, so a real run started meanwhile neither joins

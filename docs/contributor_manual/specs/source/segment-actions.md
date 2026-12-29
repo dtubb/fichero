@@ -85,7 +85,7 @@ Engine first: `input_reading` on the start and the recorded source; then the she
 - Size: M
 
 #### Step 1.6 — Run a recipe or step on pages, from three places (#7112)
-- Behaviours: `runner.hand-run.run-on-pages-from-three-places` (in `specs/compute/runner-reliability.md`)
+- Behaviours: `runner.hand-run.run-on-pages-from-three-places` (in `specs/source/recipes-run.md`)
 - Tests: fichero/Tests/Unit/general/App/RunSheetScopeTests.swift, fichero-server/tests/unit/recipes/test_run_step_input_reading_7112.py
 - Depends on: 1.5
 - Size: M

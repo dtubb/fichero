@@ -1,4 +1,4 @@
-"""A recipe step sent as a provider batch: one `cloud-batch` row under the step (spec: recipe-steps-at-scale, #5940).
+"""A recipe step sent as a provider batch: one `cloud-batch` row under the step (spec: recipes-run, #5940).
 
 `compute.recipe.cloud-batch-adopted-by-id`, `.cloud-batch-retries-failed-requests-only`, `.cloud-batch-stop-cancels`.
 The provider is a fake with the batch clients' four calls; the capture is a fake returning the step's calls. The row,

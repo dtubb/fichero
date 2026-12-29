@@ -49,9 +49,9 @@ header. Nothing below is restated here: where one of them says how a thing is do
 | `compute/model-quality-loop.md` (#8125) | the unattended search: experiment record, ratchet, hidden sets, leaderboard, findings train | `mql.ratchet.*` for shipped defaults; the leaderboard is the store section 1 reads |
 | `compute/training-and-evaluation.md` (#5440) | the scorers, the A/B table, the evaluation job | the scorers a comparison is judged by |
 | `compute/jobs-and-fine-tuning.md` | the training job, the one trainer in three places, a model's card | `compute.tune.one-trainer-three-places`, the card the evidence is written on |
-| `compute/recipe-steps-at-scale.md` (#5642, #5940) | a recipe step on a provider's batch API, Hugging Face Jobs and a cluster, batched and resumable | `compute.recipe.cloud-batch-above-threshold` and the adopt-by-id, retry-failed-lines and Stop rules of its cloud-batch section |
+| `source/recipes-run.md` (#5642, #5940) | a recipe step on a provider's batch API, Hugging Face Jobs and a cluster, batched and resumable | `compute.recipe.cloud-batch-above-threshold` and the adopt-by-id, retry-failed-lines and Stop rules of its cloud-batch section |
 | `compute/remote-compute.md` | targets, packages, transfer, Slurm | the remote places an offer names |
-| `compute/runner-reliability.md` (#6354, #6675) | the table of failure kinds, pause or fail, Continue | `run.fail.kinds-table`, `runner.kinds.pause-or-fail-is-the-tables` |
+| `source/recipes-run.md` (#6354, #6675) | the table of failure kinds, pause or fail, Continue | `run.fail.kinds-table`, `runner.kinds.pause-or-fail-is-the-tables` |
 
 Also read: `harness/test-and-benchmark-system.md` (#8272; the replay seam, the scorers and the record command, which
 section 2 uses and does not rebuild), `harness/building-fichero-locally.md` (#8216; the "smallest model that does
@@ -232,7 +232,7 @@ bound from its input (a name is a span of the text it was found in; a table has 
 lines × columns found). A flagged answer lands marked, counted on the step and never as the page's accepted text.
 
 **Resumable.** A run stopped by any pause, a quit or a crash continues from what has landed: done is what landed
-(`compute/recipe-steps-at-scale.md`, "State"), and a batch in flight is adopted by its id, not sent again.
+(`source/recipes-run.md`, "State"), and a batch in flight is adopted by its id, not sent again.
 
 **One message, one choice.** Whatever stopped, the person sees one row and one alert built from the served failure
 (`RunFailure`): what happened in a sentence, how many pages landed and how many did not, and one recommended action
@@ -457,7 +457,7 @@ the step's ranked `chain` on its own and records it in the plan's `fallbacks` wi
 Vision in the Mongolian run was not traced in this pass; Step 7.1 finds it with its failing test first.
 
 Three lines elsewhere say part of this and stand as written: `runner.no-fallback-without-asking` ([OK] in
-`compute/runner-reliability.md`), `ai.where.fallback-free-and-asked` and `ai.where.no-first-provider-fallback`
+`source/recipes-run.md`), `ai.where.fallback-free-and-asked` and `ai.where.no-first-provider-fallback`
 ([OK] in `ai/where-models-run.md`). The finding contradicts the first; Step 7.1's test decides whether its tag
 holds, and this spec does not retag it. The ranked chain running by itself is narrower under this ruling than under
 the one of 2026-10-17 those two `source.recipe.*` lines record; question 5 asks whether a ranked chain counts as
@@ -792,9 +792,9 @@ designer's reader list. With `ui/models-and-compute-window.md` Step 9.3 (the scr
 | Offers at every place, and the bake-off at any place | `ai/where-models-run.md`, build order items 5 and 6 (#5582, #5533) |
 | Fallback across places during a run | the same spec, item 9 (#5592) |
 | Prompt-prefix cache and the result cache | `ai.where.prompt-prefix-cached` (#5947), `ai.where.result-cache-survives-relaunch` (#5949) |
-| The cloud batch in the recipe runner; Hugging Face Jobs for a recipe's steps | `compute/recipe-steps-at-scale.md`, Steps 1.2 and 1.3 (#5940, #6233) |
+| The cloud batch in the recipe runner; Hugging Face Jobs for a recipe's steps | `source/recipes-run.md`, Steps 1.2 and 1.3 (#5940, #6233) |
 | CPU as well as GPU on Hugging Face Jobs and clusters, and the place chooser's pilot | `source/recipes-run.md`, the remote-CPU section (#8292) |
-| The pause-or-fail and retry columns of the kinds table | `compute/runner-reliability.md`, Step 1.1 (#6675) |
+| The pause-or-fail and retry columns of the kinds table | `source/recipes-run.md`, Step 1.1 (#6675) |
 | Reading cards: the shipped default chain per language and script, with its measured result | `source/reading-cards.md` (#8293) |
 | The step's Inspector in the Recipes window, where the list and Compare… sit | `ui/recipes-window.md`, Stage 1 (#7702 to #7705) and Step 3.1 (#7708) |
 

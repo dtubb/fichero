@@ -1,4 +1,4 @@
-"""A recipe step sent as a provider batch: ONE `cloud-batch` row under the step (#5940, spec compute/recipe-steps-at-scale.md).
+"""A recipe step sent as a provider batch: ONE `cloud-batch` row under the step (#5940, spec source/recipes-run.md).
 
 `compute.recipe.cloud-batch-*`. The step's own vision calls are captured (`provider_batch.capturing`, nothing is called
 or kept), the ones not answered before (the run's `answers.jsonl`, #6127) are cut to the provider's cap and submitted;

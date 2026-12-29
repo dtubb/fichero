@@ -1,4 +1,4 @@
-"""A recipe step on a provider's batch API (spec: recipe-steps-at-scale, #5940).
+"""A recipe step on a provider's batch API (spec: recipes-run, #5940).
 
 `compute.recipe.cloud-batch-above-threshold`, `.cloud-batch-retries-failed-requests-only`: one client per API shape,
 each driven here against a fake of the provider's own SDK surface (no network, no key): the requests the client

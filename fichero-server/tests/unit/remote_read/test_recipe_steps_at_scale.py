@@ -1,4 +1,4 @@
-"""A recipe's steps at scale (spec: recipe-steps-at-scale, #5642).
+"""A recipe's steps at scale (spec: recipes-run, #5642).
 
 `compute.recipe.fuse-same-place-steps`: a batch's consecutive steps at one remote place run as one stage; the
 pages go once, each step runs on each page in the recipe's order, and each step's result file comes back. The

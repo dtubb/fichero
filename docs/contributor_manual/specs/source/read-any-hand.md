@@ -902,7 +902,7 @@ and their prices (`compute/training-and-evaluation.md`: `training.place.compared
 `training.place.hf-priced-first`, `training.place.slurm`, `training.place.cost-before-train`,
 `training.place.nothing-leaves-until-train`, `training.flow.what-comes-back`); the cluster
 (`compute/hpc-runner-acenet.md`: `compute.hpc.training-is-a-place`, `compute.hpc.plan-before-send`); a recipe's steps
-at scale (`compute/recipe-steps-at-scale.md`: `compute.recipe.fuse-same-place-steps`, `compute.recipe.done-is-landed`);
+at scale (`source/recipes-run.md`: `compute.recipe.fuse-same-place-steps`, `compute.recipe.done-is-landed`);
 and the rulings of `compute/remote-compute.md`.
 
 - `hands.recipe.teach-measure-switch-are-steps` — **[PARTIAL]** (#5941 → #7389) engine. A project's recipe has three
@@ -941,7 +941,7 @@ and the rulings of `compute/remote-compute.md`.
   a package with no held-out page; a project whose pages may not leave measures on this Mac).
 - `hands.recipe.whole-recipe-elsewhere-comes-back-the-same` — **[GAP]** (#5642 → #7394) engine. The whole recipe, the
   three steps included, can be sent to a cluster or to Hugging Face Jobs as one run
-  (`compute/recipe-steps-at-scale.md`, the one sheet before anything is sent). What comes back lands as a local run's
+  (`source/recipes-run.md`, the one sheet before anything is sent). What comes back lands as a local run's
   results do: the readings as readings of their pages, the taught reader as a model node with its card
   (`training.flow.what-comes-back`), the measurement on the card (`distill.eval.stored-on-the-model-node`), and a
   step is done only when its result has landed (`compute.recipe.done-is-landed`). The hand's answer and its sentences
@@ -1729,15 +1729,4 @@ None open. All were ruled or answered:
 
 ### From the readers section: open (#8514)
 
-1. **Nastaliq.** The ruling of `models-chains-and-projects.md` section 8b says a nastaliq hand gets "needs a model" and
-   no naskh reader in its place. PP-OCRv6 is not a naskh reader and measures 6.3% on nastaliq print and 18% on a
-   nastaliq hand. Recommended: its card lists `Aran` with those figures, the row in 8b is amended, and the bake-off
-   decides.
-2. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: 30% CER on the corpus for the script and material, shown with the figure. **The bar for "no reader reads this yet".** Recommended: 30% CER on the corpus for the script and material, shown
-   with the figure; under it the reader is proposed, over it the train path is proposed first and the reader is
-   offered as a draft to correct.
-3. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation. **Which policy ranks.** Recommended: `layout-insensitive` stays the default; a project whose checked text is in
-   the CATMuS convention ranks by `catmus-as-written`; the row always shows both.
-4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the winner and the runner-up only. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
-   default for the winner and the runner-up only.
-
+- Deleted bbox-lab/lab2.py: the enlarged-crop second pass and the overlapping strips have no spec line; their measured results went with the file. One GAP line each in source/readers.md if the numbers still matter, otherwise record that they were tried. (asked 2026-11-28 in the master plan of 2026-11-28, §15.2; moved #8514)

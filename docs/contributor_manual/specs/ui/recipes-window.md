@@ -189,7 +189,7 @@ holds no Recipes scene (nothing under `fichero/fichero/Views` names one), so eve
 | One comparison on the same held-out lines, its table and Use This | `../compute/training-and-evaluation.md` (`training.ab.*`); the queued gate steps `ab-*` (#8278) | the engine's table, order and Use This [OK]; the one compare and its screens [BROKEN] |
 | The scorer, the worst lines, the confusion report | `training.eval.one-scorer` [OK], `training.errors.worst-lines` [GAP], `training.errors.confusions` [GAP]; queued (#8280) | as tagged |
 | Look at the material: propose the source model's facts and a recipe from a sample | the queued detect-recipe step; `designer.material.*` in `../source/recipe-designer.md`; the source model as the one home of those facts (#8276, `../source/source-model.md`) | queued; no line in this spec until section F |
-| Teach on a sample, run at scale on Hugging Face Jobs | queued (#8278); `source.recipe.step-runs-on-huggingface` [PARTIAL], `source.recipe.placement-by-scale` [PARTIAL], `training.place.hf-priced-first` [PARTIAL], `../compute/recipe-steps-at-scale.md` | as tagged |
+| Teach on a sample, run at scale on Hugging Face Jobs | queued (#8278); `source.recipe.step-runs-on-huggingface` [PARTIAL], `source.recipe.placement-by-scale` [PARTIAL], `training.place.hf-priced-first` [PARTIAL], `../source/recipes-run.md` | as tagged |
 
 **Rules that hold on every screen of the journey.** The app computes no count, score, verdict, estimate or next
 action: it draws Fichero Server's answer for the round (`recipes-window.loop.round-is-kept`). A score is drawn the

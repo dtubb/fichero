@@ -1,4 +1,4 @@
-"""Recipe batches pipelined on a remote place (spec: recipe-steps-at-scale, `compute.recipe.step-major-batches-pipelined`,
+"""Recipe batches pipelined on a remote place (spec: recipes-run, `compute.recipe.step-major-batches-pipelined`,
 #5642; the manager's ruling, 2026-10-28).
 
 While batch b runs here, batch b+1's first step, placed on Hugging Face or a cluster, is sent ahead (at most two reads

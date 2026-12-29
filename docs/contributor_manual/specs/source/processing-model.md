@@ -1500,7 +1500,7 @@ The later ruling wins. Each line names where the losing text lives, so the next 
    that store a name are read as tags.
 8. One translation target per project (`recipes/answers.py`, #7162) is replaced by a list of hops (ruling 13).
 9. A library's languages come from its settings (ruling 14); `languages-scripts-signs.md` no longer says there is no table.
-10. A rate-limited run pauses (`../compute/runner-reliability.md` says "stopped" in one line and "pauses" in its decision;
+10. A rate-limited run pauses (`../source/recipes-run.md` says "stopped" in one line and "pauses" in its decision;
     the decision wins).
 11. The one button that adopts a trained model is **Use This**, with Undo (section A, the table of words).
 12. Agreement between two readers is not a score against truth: a spec line that tags it as a comparison result is

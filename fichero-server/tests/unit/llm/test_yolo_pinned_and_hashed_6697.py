@@ -1,6 +1,6 @@
 """The YOLO layout weights are a pickle: they are fetched at a pinned commit and loaded only when their sha256 matches (#6697).
 
-Spec: docs/contributor_manual/specs/compute/runner-reliability.md (`runner.security.yolo-weights-pinned`).
+Spec: docs/contributor_manual/specs/source/recipes-run.md (`runner.security.yolo-weights-pinned`).
 """
 from __future__ import annotations
 

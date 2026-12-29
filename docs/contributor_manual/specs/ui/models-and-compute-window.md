@@ -2,7 +2,7 @@
 
 > Named Models and Providers by the owner (2026-11-19; it was Models and Compute). The file name and the `models.*` ids stay.
 
-> Milestone: ai-settings (until the hygiene in "Issue triage" in `../compute/runner-reliability.md` renames it; the window's
+> Milestone: ai-settings (until the hygiene in "Issue triage" in `../source/recipes-run.md` renames it; the window's
 > issues are filed there and in `activity`)
 > Manual: TBD — a "Models and Providers" section: what the window shows (every model and place, what is installed and
 > loaded, what each costs, what is running on it now), what you can do there (download, unload, delete, add a key, add a
@@ -12,14 +12,14 @@
 > 2026-11-18 and his rulings of 2026-11-15/16 on Activity's Models tree; the owner approves). A COMPANION of
 > `ui/activity-pane.md` (the house style: sidebar › centre › Inspector, the one verb list, the states table, the graphs
 > pane), `ai/ai-settings.md` (what Settings › AI holds today), `ai/where-models-run.md` (the catalogue of places, §2.2)
-> and `compute/runner-reliability.md` (what a row says when its work fails). This file holds the DELTA: the things that
+> and `source/recipes-run.md` (what a row says when its work fails). This file holds the DELTA: the things that
 > are about MODELS and PLACES leave Settings and become ONE window in Activity's style; Settings keeps preferences.
 >
 > **Owns / Does not own.** This spec OWNS the Models and Providers window: every model and place as a row with its state,
 > account, memory, what uses it now and what failed on it, the verbs on them (download, unload, delete, add a key, add a Mac or
 > a cluster, test), what leaves Settings, the UI of the model loop for each recipe step (section F; the loop itself is
 > `compute/distillation.md`'s) and each model's run settings (section G). It does NOT own: the Activity rows and the one job model (`ui/activity-pane.md`);
-> how a failure on a model or place is classified, paused or alerted (`compute/runner-reliability.md`); which model and place a
+> how a failure on a model or place is classified, paused or alerted (`source/recipes-run.md`); which model and place a
 > step chooses, egress and the caps (`ai/where-models-run.md`); a recipe run (`source/recipes-run.md`); choosing a model in Set
 > Up (`source/recipe-designer.md`).
 > Tags: **[OK]** built · **[PARTIAL]** exists in part · **[GAP]** designed, not built · **[BROKEN]** built and wrong.
@@ -179,7 +179,7 @@ page), else its state verb (Bookmark on a Found card / Download on a bookmarked 
 ### Ties to Activity and to the runner contract
 
 Every row answers "what is using it now" and "what failed on it and why" from Activity's rows and `failure.kind`
-(`compute/runner-reliability.md`): a provider out of credit shows "No credit" in Account and the paused runs under
+(`source/recipes-run.md`): a provider out of credit shows "No credit" in Account and the paused runs under
 Using now, with the same Open provider page and Continue the alert offers; a broken search model shows red with
 "Download again" and the embed jobs blocked under it; a Mac short of memory shows the held pages and which model is
 resident. Choosing a model in Activity's Models tree opens it here; choosing a row here and pressing Show in Activity

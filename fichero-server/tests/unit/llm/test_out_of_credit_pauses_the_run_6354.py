@@ -1,5 +1,5 @@
 # ruff: noqa: F811
-"""`activity.failure.partial-results-kept` (#6354, docs/contributor_manual/specs/compute/runner-reliability.md): what a run
+"""`activity.failure.partial-results-kept` (#6354, docs/contributor_manual/specs/source/recipes-run.md): what a run
 finished before it paused is kept and said. A 402 on page 4 of 10 leaves the run paused; the three pages it read are still
 read, the run's account counts them, and the failure's words say how many."""
 from __future__ import annotations

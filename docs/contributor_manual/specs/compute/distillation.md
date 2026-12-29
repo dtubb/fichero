@@ -125,7 +125,7 @@ cannot be taught or trained, and says so (`training.distil.per-step`).
 
 1. **Teach.** The teacher runs the step on a sample as an ordinary run, through the one egress gate, on any place a
    step can run (a provider's model, a provider's batch, a big open model on Hugging Face or a cluster;
-   `compute/recipe-steps-at-scale.md`). Its output lands as a pass with its maker, provenance and cost
+   `source/recipes-run.md`). Its output lands as a pass with its maker, provenance and cost
    (`distill.loop.teacher-any-step`). The sample is the person's choice per run: a covering sample or the first N pages
    (`distill.collect.first-n-or-covering-sample`). Each call's prompt, raw output and reasoning are one record in the
    episode ledger (`observability/episodes.py`); no second store holds traces (`distill.loop.thinking-kept-every-step`).
@@ -498,7 +498,7 @@ for the teacher and the trainer.
   served from the person's own Hugging Face account as an endpoint that is a provider row like any other
   (`compute.engine.session-adds-and-removes-a-row`): private, its hourly price shown before it starts, stopped when
   idle, counted against the caps; Hugging Face Jobs stay the place for batch runs. No code today
-  (`compute/recipe-steps-at-scale.md`, "What exists"). *Test (to write):* test_served_on_hugging_face.py (a recorded
+  (`source/recipes-run.md`, "What exists"). *Test (to write):* test_served_on_hugging_face.py (a recorded
   Hub: the endpoint is created private, the row appears, an idle one is paused).
 
 ### Evaluation against out-of-the-box models (the one home, ruled 2026-10-04, #5441)

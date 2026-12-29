@@ -1,7 +1,7 @@
 # ruff: noqa: F811
 """Each failure kind's pause-or-fail rule is a column of the one table, and the runner acts on it (#6675, #6569, #6354).
 
-Spec: docs/contributor_manual/specs/compute/runner-reliability.md `runner.kinds.pause-or-fail-is-the-tables`,
+Spec: docs/contributor_manual/specs/source/recipes-run.md `runner.kinds.pause-or-fail-is-the-tables`,
 `runner.pause.one-path`. A run whose provider has no credit (a 402 with no in-flight reason) or refuses the key (a 401)
 settles `paused` with that kind's failure, its done pages kept and nothing more sent to the provider; a bug fails that page
 and the run ends partial; a hold that gave up for memory pauses. Only the cloud model is a stub.

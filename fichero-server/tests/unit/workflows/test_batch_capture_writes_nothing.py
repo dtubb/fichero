@@ -1,4 +1,4 @@
-"""A step's capture run for a provider batch writes nothing (spec: recipe-steps-at-scale, #5940).
+"""A step's capture run for a provider batch writes nothing (spec: recipes-run, #5940).
 
 `compute.recipe.cloud-batch-above-threshold`, design A (2026-10-28): the batch's requests are the step's own vision
 calls, captured by running the step under `provider_batch.capturing()`. That run must leave the library as it found

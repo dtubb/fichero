@@ -1,4 +1,4 @@
-"""A recipe step on a provider's batch API (`compute.recipe.cloud-batch-*`, spec compute/recipe-steps-at-scale.md, #5940).
+"""A recipe step on a provider's batch API (`compute.recipe.cloud-batch-*`, spec source/recipes-run.md, #5940).
 
 The providers' batch APIs take many requests at once and answer within a day at half the price. One client per API
 shape, each the same four calls over the provider's own SDK (the ones LangChain's plain calls already bring in):

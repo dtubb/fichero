@@ -6,7 +6,7 @@
 > Spec: this file is the umbrella. `source-model/hands.md` (#8276) owns finding the hands and the evidence per hand;
 > `source/read-any-hand.md` owns teaching a reader for a hand; `compute/correct-measure-distil.md` owns the shared
 > contract correct, measure, distil; `compute/distillation.md` and `compute/training-and-evaluation.md` own training and
-> its scores; `compute/recipe-steps-at-scale.md` owns running a recipe's steps at scale; `reading/hallucination-trust.md`
+> its scores; `source/recipes-run.md` owns running a recipe's steps at scale; `reading/hallucination-trust.md`
 > (#8305) owns the trust record and the warnings; `harness/usage-harness.md` (#8302) and `harness/stress-corpus.md`
 > (#8300) own the nightly users and the pages; `compute/model-quality-loop.md` (#8125) owns the search over models.
 > Three specs named in the owner's direction are not in the tree yet and are written here as plain names:
@@ -42,7 +42,7 @@ What the person and the builder observe when this is done:
 - Hands, their evidence and the route to a reader: `source-model/hands.md` (draft).
 - Teaching a reader, measuring it blind, switching to it: `source/read-any-hand.md`; the shared contract and the
   distillation targets: `compute/correct-measure-distil.md`, `compute/distillation.md`.
-- A recipe's steps run as batches, in the cloud's batch API, on Hugging Face Jobs: `compute/recipe-steps-at-scale.md`.
+- A recipe's steps run as batches, in the cloud's batch API, on Hugging Face Jobs: `source/recipes-run.md`.
 - The trust record and the warnings on a model-written reading: `reading/hallucination-trust.md` (draft).
 - The nightly users and the corpus with truth: `harness/usage-harness.md`, `harness/stress-corpus.md` (drafts).
 
@@ -116,7 +116,7 @@ Behaviours:
 
 ## 3. Running
 
-Where each stage runs is a recipe step's place (`compute/recipe-steps-at-scale.md`, `compute/remote-compute.md`):
+Where each stage runs is a recipe step's place (`source/recipes-run.md`, `compute/remote-compute.md`):
 
 | Stage | Cloud API (batch where it exists) | This Mac (Apple silicon, MLX) | Hugging Face Jobs | A runner of the fleet |
 |---|---|---|---|---|
@@ -130,7 +130,7 @@ Rules:
 
 - **Cost and time are shown before and after.** Before a run: pages, lines, the stage, the place, the estimated money
   and time, from the card's measured speed and price. After: the same, measured. The two sit side by side so an estimate
-  that was wrong is seen. (The cloud spend cap and its consent are `compute/recipe-steps-at-scale.md`'s.)
+  that was wrong is seen. (The cloud spend cap and its consent are `source/recipes-run.md`'s.)
 - **A failure is named, never silent.** A reader that fails on its environment (the Hugging Face open readers did, #8290),
   a provider that refused or invented text outside the script (#8297), a step that timed out: each is a named failure on
   the pass, with the line count affected, and the stage continues on the lines that did not fail. A reader that failed

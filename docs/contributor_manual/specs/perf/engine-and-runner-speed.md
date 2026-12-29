@@ -5,7 +5,7 @@
 > Spec: building-fichero-locally.md (the one harness spec). This file is the one current spec for how fast the engine
 > and the runner read a page, and for the token-free test and benchmark system that measures every recipe and step. It
 > folds in `harness/test-and-benchmark-system.md` (below, with the review of 2026-12-20 applied) and keeps its ids. The runner's own speed lines
-> (`runner.speed.*`, `runner.mac.stays-usable-while-fast`) stay in `compute/runner-reliability.md` and are cited here.
+> (`runner.speed.*`, `runner.mac.stays-usable-while-fast`) stay in `source/recipes-run.md` and are cited here.
 
 > **Status: DRAFT — written 2026-12-20 from the owner's direction of that day ("get the specs consolidated and updated",
 > #8272).** Tags as in the harness spec: [OK] built and tested by name · [PARTIAL] exists, not wired or not complete ·
@@ -30,7 +30,7 @@ all four use: its corpus, its stub cloud and its joint quality-and-speed ratchet
   `perf_rung.py:143`) and the iMac runs at 40-110. [PARTIAL]
 - **Runner speed lines.** `runner.speed.kraken-cpu`, `runner.speed.gpu-use`, `runner.speed.calibration-per-place`,
   `runner.speed.stage-gap`, `runner.speed.load-vs-work`, `runner.speed.cloud-pages-a-minute`, `runner.speed.perf-log`
-  and `runner.mac.stays-usable-while-fast` are all GAP in `compute/runner-reliability.md` (lines 459-487). [GAP]
+  and `runner.mac.stays-usable-while-fast` are all GAP in `source/recipes-run.md` (lines 459-487). [GAP]
 
 The latest measurements:
 
@@ -63,7 +63,7 @@ Named steps that are already queued, in order; none is restated here.
 3. The step audit's ten speed wins (the step audit of 2026-12-20, section 3).
 4. The PDF fix: render only the requested page.
 5. #7335, #7329, #7336, #8127, #8128, #8112, #8214, #8258.
-6. The runner speed lines in `compute/runner-reliability.md`.
+6. The runner speed lines in `source/recipes-run.md`.
 
 ## The test and benchmark system (folded from harness/test-and-benchmark-system.md)
 

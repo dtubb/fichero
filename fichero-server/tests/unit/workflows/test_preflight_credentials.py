@@ -374,7 +374,7 @@ def test_batch_only_model_is_refused_before_the_run(monkeypatch):
 
 
 def test_a_batch_only_model_passes_for_a_step_sent_as_a_batch(monkeypatch):
-    """WHY (spec: recipe-steps-at-scale, #5940): Fichero now has a batch client. A step sent as a provider batch is
+    """WHY (spec: recipes-run, #5940): Fichero now has a batch client. A step sent as a provider batch is
     validated under the seam (its capture, then its replay from the batch's answers), so a batch-only model serves it;
     outside a batch the refusal stands."""
     from fichero_server.llm import provider_batch as pb

@@ -10,4 +10,7 @@ paths:
   docs/contributor_manual/specs/source/editable-reader.md: docs/contributor_manual/specs/ui/reader-and-preview.md
   docs/contributor_manual/specs/ui/reader-overlay-frame-identity.md: docs/contributor_manual/specs/ui/reader-and-preview.md
   docs/contributor_manual/specs/source/readers.md: docs/contributor_manual/specs/source/read-any-hand.md
+  docs/contributor_manual/specs/source/recipes-run-by-themselves.md: docs/contributor_manual/specs/source/recipes-run.md
+  docs/contributor_manual/specs/compute/recipe-steps-at-scale.md: docs/contributor_manual/specs/source/recipes-run.md
+  docs/contributor_manual/specs/compute/runner-reliability.md: docs/contributor_manual/specs/source/recipes-run.md
 ids: {}

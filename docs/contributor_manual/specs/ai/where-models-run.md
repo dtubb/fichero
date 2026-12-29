@@ -35,7 +35,7 @@
 > their egress class, how offers are made and ranked, the one egress gate, the spend caps and the one retry policy. It does NOT
 > own: the window that shows every model and place with its account (`ui/models-and-compute-window.md`); the Activity rows
 > (`ui/activity-pane.md`); what happens when a place fails mid-run, which kinds pause and the one alert
-> (`compute/runner-reliability.md`); a recipe run's journey (`source/recipes-run.md`); the Set Up screens that show the offers
+> (`source/recipes-run.md`); a recipe run's journey (`source/recipes-run.md`); the Set Up screens that show the offers
 > (`source/recipe-designer.md`).
 
 ## Intent
@@ -525,7 +525,7 @@ person, never silently (`ai.where.fallback-free-and-asked`).
   (`.fallback-free-and-asked`); the row and the run account say so. Not built: a run never moves
   a page by itself; only the Start offer above is. (2026-11-18) The ruling this line waited for is the one above it
   (free, the same card, asked, never silent); what happens mid-run when no accepted alternative exists is the one
-  contract's: the run PAUSES and asks (`compute/runner-reliability.md` §1-2, `runner.no-fallback-without-asking`), never
+  contract's: the run PAUSES and asks (`source/recipes-run.md` §1-2, `runner.no-fallback-without-asking`), never
   a different model and never a failed page for a cause of the place.
 - `ai.where.app-keeps-memory` — **[PARTIAL]** (#5537) a local model that does not fit now waits
   while the engine releases its own idle models; built for MLX and Kraken

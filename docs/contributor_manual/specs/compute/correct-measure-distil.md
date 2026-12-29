@@ -370,7 +370,7 @@ the output, not a rule about any language. "Measure to add" is the score the con
 | Check, find where readers disagree | its own result | a list | none | none | none needed | share of flagged lines a person changed (is the flag useful) |
 | Export, publish | exceptions; a missing folder pauses | row | none | continue after the folder returns | the file exists, opens and holds as many records as were sent | none beyond the failure rate |
 | Train a model | exceptions; the gate | row; the card | the gate's score | run again | the held-out set shares no page with the training set; the score is on at least the minimum lines | the gate's score over rounds |
-| The runner itself | 17 kinds; systemic abort; quit recovery | rows; the pause sentence | none over time | pause, resume, retry | the reliability gaps listed in `compute/runner-reliability.md` | runs finished without a person's help, of runs started; mean pages between failures |
+| The runner itself | 17 kinds; systemic abort; quit recovery | rows; the pause sentence | none over time | pause, resume, retry | the reliability gaps listed in `source/recipes-run.md` | runs finished without a person's help, of runs started; mean pages between failures |
 
 **What exists for every step already:** an exception in a tool is one of the 17 failure kinds; the page's row says failed
 with the kind's sentence and its fix; a call is retried with backoff; one automatic re-read happens for passing causes;

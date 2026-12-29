@@ -11,7 +11,7 @@
 > [GAP] not built. Read against the land branch at `b2c60c7e09`.
 
 Siblings: `harness/builder-throughput.md`, `app-speed.md`, `engine-and-runner-speed.md`. Kept apart and linked, not folded:
-`compute/runner-reliability.md` (the runner on each machine; its list is the console's progress list).
+`source/recipes-run.md` (the runner on each machine; its list is the console's progress list).
 
 ## What is true today
 
