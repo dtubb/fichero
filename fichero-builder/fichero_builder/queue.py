@@ -484,6 +484,7 @@ class Procs:
     ahead_of_origin: Callable[[dict], bool] = lambda lane: False  # lane -> its tree has commits past origin/<branch> (#6507: a retried batch's DONE)
     range_state: Callable[[dict], tuple] = lambda lane: ("", "")  # lane -> (class of an empty DONE range, the land branch), done_range.range_state
     nothing_to_land: Callable[[dict], bool] = lambda lane: False  # lane -> 0 commits over origin/<branch> by patch (#8649), done_range.nothing_to_land
+    origin_landing: Callable[[dict, dict], str] = lambda lane, step: ""  # (lane, step) -> the origin/<branch> commit that already lands the step's work, '' (#8565), done_range.origin_landing
     nightly: object = None  # nightly.Cfg from [nightly] (run.nightly-build); None = the project has none
     nightly_runners: object = None  # nightly.Runners; None = no nightly
     nightly_spawn: Callable[[str, str], object] | None = None  # (sha, night) -> start the night detached (local.nightly.detached); None = a thread
@@ -1306,6 +1307,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         try:
             if ((h is None or lane_priority.yields(lane, handles)) and _working(handles) >= workers_n) or (h is None and (_now() < s.get("start_after", 0) or _in_flight_full(lane, s, workers_n))):  # #6589: a failed start waits out its backoff; local.flow.priority-admission: a retained session also waits for a slot while a priority head does
                 return True
+            if s.get("head") and (sha := procs.origin_landing(lane, s)):  # #8565: before a session is sent, a step with a writer's recorded head whose work is on origin is landed (never the tree's HEAD: a tree level with origin is a step not yet started)
+                return done_range.land_on_origin(lane, s, sha, "a commit there cites the step's issue", move, fresh_stop)
             if h is None:
                 if procs.free_gb is not None and DISK_FLOOR_GB[0] and (free := procs.free_gb()) < DISK_FLOOR_GB[0] and procs.thin is not None \
                         and not THIN_EPISODE[0] and _now() - THINNED_AT[0] >= THIN_EVERY_S:  # local.disk.thin-snapshots-before-holding: what a sweep freed may be pinned by a snapshot
@@ -1719,13 +1722,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         burn.landed(procs, lane, s, r["head"], chains, BUILDS)
         issue_actions_landed(procs, lane, r["head"])
         return True
-    if r.get("kind") == "already-landed" and lane.get("kind") == "external":  # #6466 (run.loop-already-landed); a worker lane's step with no commits over origin is never landed (#6589, catalogue-1): it falls to the block below
-        close_alerts(lane["id"], s["step"], "already on origin")
-        fresh_stop()
-        lane["cursor"] += 1
-        moved_on(lane, s["step"])
-        move(s, "landed", f"already on origin: {r['why']}")
-        return True
+    if r.get("kind") == "already-landed" and (lane.get("kind") == "external" or (sha := procs.origin_landing(lane, s))):  # #6466 (run.loop-already-landed) an external lane's batch lands as it is; #8565 a worker step whose work is on origin too; a worker step with neither is blocked (#6589, catalogue-1)
+        return done_range.land_on_origin(lane, s, "" if lane.get("kind") == "external" else sha, r["why"] if lane.get("kind") == "external" else "a commit there cites the step's issue", move, fresh_stop)
     if r.get("kind") == "needs-maintainer" and lane.get("maintainer") and APPROVED_PINNED[0] and r.get("approvals", ["maintainer"]) == ["maintainer"]:
         files = pinned_files(r.get("evidence", ""))  # run.loop-auto-approve-pinned: every file the diff names, by blob, never by name alone
         if files and all(APPROVED_PINNED[0].get(f, "?") == procs.blob(lane, s, f) for f in files):
@@ -6381,7 +6379,7 @@ def real_procs(root) -> Procs:
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
                  on_branch=lambda lane, head: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch, head) == 0,
-                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), nothing_to_land=lambda lane: Path(lane["worktree"]).is_dir() and done_range.nothing_to_land(lane["worktree"], branch), adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
+                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), nothing_to_land=lambda lane: Path(lane["worktree"]).is_dir() and done_range.nothing_to_land(lane["worktree"], branch), origin_landing=lambda lane, step: done_range.origin_landing(lane["worktree"], branch, step, [x.get("head") for x in lane["steps"] if x is not step]) if Path(lane["worktree"]).is_dir() else "", adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),

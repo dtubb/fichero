@@ -25,6 +25,7 @@ from _scan_files import scan_rglob
 
 ROOT = Path(__file__).resolve().parent.parent
 SWIFT_DIR = ROOT / "fichero" / "fichero"
+CORE_SOURCES = ROOT / "fichero" / "fichero-core" / "Sources"
 RULE_DOC = "AGENTS.md"
 
 KNOWN_VIOLATIONS: dict[str, str] = {
@@ -126,7 +127,7 @@ def _flush_block(
 
 def scan() -> dict[str, str]:
     found: dict[str, str] = {}
-    for path in sorted(scan_rglob(SWIFT_DIR, "*.swift")):
+    for path in sorted([*scan_rglob(SWIFT_DIR, "*.swift"), *scan_rglob(CORE_SOURCES, "*.swift")]):
         try:
             lines = path.read_text(errors="ignore").splitlines()
         except OSError:

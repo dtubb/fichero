@@ -161,6 +161,9 @@ def _scan_tree(tmp_path, monkeypatch, files: dict[str, str]) -> dict[str, list[s
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     monkeypatch.setattr(dead, "SWIFT_ROOT", tmp_path)
+    core = tmp_path.parent / (tmp_path.name + "-core")
+    core.mkdir()
+    monkeypatch.setattr(dead, "CORE_SOURCES", core)
     return dead.scan()
 
 
