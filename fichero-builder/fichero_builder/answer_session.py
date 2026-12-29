@@ -82,7 +82,7 @@ ISSUE_CAP = 3000  # characters of one linked issue's body in the session's promp
 def _issue_text(n: int) -> str:
     try:
         i = brief_tool.fetch_issue(n)
-    except Exception as e:  # said in the prompt, so the answerer knows it lacks this issue
+    except (RuntimeError, OSError, subprocess.SubprocessError, ValueError, KeyError) as e:  # said in the prompt, so the answerer knows it lacks this issue
         return f"#{n}: not read ({e})"
     return f"#{n} {i['title']}\n{(i.get('body') or '')[:ISSUE_CAP]}"
 

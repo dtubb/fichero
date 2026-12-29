@@ -7,12 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import answer_session, journal, queue
+from fichero_builder import answer_session, brief_tool, journal, queue
 
 
 @pytest.fixture
 def state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    monkeypatch.setattr(brief_tool, "fetch_issue", lambda n, **kw: {"number": n, "title": f"issue {n}", "body": "", "comments": []})
     (tmp_path / "root" / "docs" / "contributor_manual" / "specs").mkdir(parents=True)
     (tmp_path / "root" / "harness.toml").write_text('[models]\nproviders = ["claude-code"]\nreviewer = { provider = "claude-code", model = "opus" }\nmanager = { provider = "claude-code", model = "haiku" }\nreviewer_fast = { provider = "claude-code", model = "sonnet" }\n')
     (tmp_path / "b1").write_text("brief: see docs/contributor_manual/specs/x.md")
@@ -338,7 +339,6 @@ def test_the_answerer_is_given_the_steps_diff(state, tmp_path):
 
 def test_the_answerer_is_given_the_linked_issues_text_and_says_so_when_one_cannot_be_read(state, monkeypatch):
     """#8954: the prompt carries each linked issue's title and body, and names an issue gh could not read."""
-    from fichero_builder import brief_tool
     with journal.Lock("queue"):
         lanes = queue.load()
         lanes[0]["steps"][0]["issues"] = [8954, 7]

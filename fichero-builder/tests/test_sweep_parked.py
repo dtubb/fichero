@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from fichero_builder import issue_reconcile, journal, queue, sweep_parked
+from fichero_builder import brief_tool, issue_reconcile, journal, queue, sweep_parked
 
 HOME = "/Users" + "/gate/"  # #8563's owner-home path, built from parts: the land gate refuses one written out in a commit
 
@@ -32,6 +32,7 @@ def repo(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     (tmp_path / "s").mkdir()
     monkeypatch.setattr(sweep_parked, "THREAD", [None])
+    monkeypatch.setattr(brief_tool, "fetch_issue", lambda n, **kw: {"number": n, "title": f"issue {n}", "body": "", "comments": []})
     origin, root = tmp_path / "origin.git", tmp_path / "root"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "integration", str(origin)], check=True)
     subprocess.run(["git", "clone", "-q", str(origin), str(root)], check=True, capture_output=True)
