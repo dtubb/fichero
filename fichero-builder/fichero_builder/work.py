@@ -1167,8 +1167,8 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                     cfg_now = check_tool.load(a.pinned)
                     have = tuple(getattr(a, "guard_data", ()) or ())
                     stricter = check_tool.stricter_files(repo, since_now, head, cfg_now, a.pinned)  # only entries removed: judged by head's copy already
-                    try:  # #8799: a shrink that landed on origin after the pin is no part of the batch
-                        batch = batch_files(repo, cfg_now.base_ref or "origin/integration", head)
+                    try:  # #8799: a shrink that landed on origin after the pin is no part of the batch; a stacked step's range starts at the step under it, whose files are not its own
+                        batch = files if stacked else batch_files(repo, cfg_now.base_ref or "origin/integration", head)
                     except RuntimeError:  # the land ref is unknown here: the batch's diff as it was (the same fallback as the lane's own diff above)
                         batch = files
                     data = [f for f in batch if f.endswith(".json") and f.startswith(tuple(cfg_now.check_paths)) and f not in stricter]

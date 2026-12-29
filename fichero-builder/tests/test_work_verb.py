@@ -883,6 +883,23 @@ def test_a_guard_data_shrink_that_landed_on_origin_is_not_blamed_on_a_rebased_ba
     assert "guard data changed by the batch" not in capsys.readouterr().out
 
 
+def test_a_stacked_steps_guard_data_hold_ignores_the_files_of_the_step_under_it(chain, monkeypatch, capsys):
+    """#8799, stacked: the step's range starts at the head under it, so a guard data file the lower step changed (not yet landed) is not
+    the stacked step's. Diffed from the merge base with origin it would be blamed on the stacked step."""
+    (chain.tmp / "harness.toml").write_text(RULES.replace('[check]\n', '[check]\ncheck_paths = ["scripts/"]\n'))
+
+    def git(repo, *args):
+        onto_origin = any(a.startswith("origin/integration...") for a in args)
+        out = "pkg/a.py\nscripts/check_x_known_gaps.json\n" if onto_origin else "pkg/a.py\n"
+        return types.SimpleNamespace(stdout=out, returncode=0, stderr="")
+    monkeypatch.setattr(work, "_git", git)
+    monkeypatch.setattr(work, "do_check", lambda a, repo, since, head, ladder: {"ok": False, "failed": "guards", "rungs": []})
+    real = work._chain
+    monkeypatch.setattr(work, "_chain", lambda a: (setattr(a, "stack_base", "s" * 40), real(a))[1])
+    chain()
+    assert "guard data changed by the batch" not in capsys.readouterr().out
+
+
 BAKE = "import hashlib, pathlib; pathlib.Path('ident.txt').write_text(hashlib.sha256(pathlib.Path('contract.json').read_bytes()).hexdigest() + chr(10))"
 
 
