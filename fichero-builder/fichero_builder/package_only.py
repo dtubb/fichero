@@ -1,0 +1,70 @@
+"""code-org.core.train-skips-hosted: the one rule that decides what a train over a Swift diff runs for the two packages.
+
+A package-only diff lies wholly under a local Swift package, changes no `public` declaration and renames no file into a package's
+`Sources/` from outside it: `swift test` on the candidate is its whole judgment (no app build, no build lock, no hosted run). A
+public declaration change or a migration adds the app's compile-only build; a diff that mixes package and app files keeps the build
+and the hosted run. A package-only train with no swift-core result is red, never skipped.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+
+# a declaration keyword after `public` (its modifiers may come first); a line that only mentions `public` in a comment does not match
+PUBLIC_DECL = re.compile(r"\s*(?:@\w+\s+)*public\s+(?:(?:final|static|override|convenience|required|indirect|nonisolated|mutating)\s+)*"
+                         r"(?:func|var|let|class|struct|enum|protocol|typealias|init|actor|extension|subscript)\b")
+
+
+@dataclass(frozen=True)
+class Route:
+    kind: str       # "package-only" | "compile-only" | "mixed" | "app"
+    build: bool     # the build slot runs (the app's compile-only build-for-testing); False only for package-only
+    hosted: bool    # the hosted run stays on the train
+    lock: bool      # the build lock is taken (only a build takes it)
+    red: bool       # a package-only train with no swift-core result: red, never skipped
+    why: str
+
+
+def public_change(diff: str) -> bool:
+    """True when an added or removed line of a unified diff declares a `public` symbol (a `+++`/`---` file header is not a line of code)."""
+    for line in diff.splitlines():
+        if line[:1] in ("+", "-") and not line.startswith(("+++", "---")) and PUBLIC_DECL.match(line[1:]):
+            return True
+    return False
+
+
+def _under(path: str, pkg: str) -> bool:
+    return path.startswith(pkg + "/")
+
+
+def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_result: dict | None = None) -> Route:
+    """The route of a train over `files` (paths, from base to the candidate). `core`: the local Swift package dirs; `diff`: the unified
+    diff of the package files with zero context (for `public_change`); `renames`: (old, new) pairs of renamed files; `core_result`:
+    the swift-core rung's result, None when it did not run."""
+    in_core = [f for f in files if any(_under(f, p) for p in core)]
+    if not in_core:
+        return Route("app", build=True, hosted=True, lock=True, red=False, why="no Swift package file: the rules as before")
+    if len(in_core) < len(files):
+        return Route("mixed", build=True, hosted=True, lock=True, red=False, why="mixes package and app files: the app build and the hosted run stay")
+    migration = any(any(_under(new, p) and "/Sources/" in new and not _under(old, p) for p in core) for old, new in renames)
+    if public_change(diff) or migration:
+        why = "changes a public declaration" if public_change(diff) else "a migration commit renames a file into a package's Sources/"
+        return Route("compile-only", build=True, hosted=False, lock=True, red=False, why=f"{why}: the app's compile-only build-for-testing")
+    return Route("package-only", build=False, hosted=False, lock=False, red=core_result is None,
+                 why="package-only: swift test on the candidate, no build, no lock, no hosted run")
+
+
+def diff_facts(repo, base: str, heads, core: tuple) -> tuple[str, list[tuple[str, str]]]:
+    """The unified zero-context diff of the package files and the (old, new) renames from `base` to each head (`git diff`, read-only)."""
+    diff, renames = [], []
+    for h in heads:
+        diff.append(subprocess.run(["git", "-C", str(Path(repo)), "diff", "-U0", "--no-color", f"{base}...{h}", "--", *core],
+                                   capture_output=True, text=True, errors="replace").stdout)
+        for line in subprocess.run(["git", "-C", str(Path(repo)), "diff", "--name-status", "-M", f"{base}...{h}"],
+                                   capture_output=True, text=True, errors="replace").stdout.splitlines():
+            parts = line.split("\t")
+            if parts and parts[0].startswith("R") and len(parts) == 3:
+                renames.append((parts[1], parts[2]))
+    return "\n".join(diff), renames
