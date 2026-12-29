@@ -385,8 +385,8 @@ Still the design and not built (the `ci.builder-reads-actions` bullet below is w
   jobs count toward the cap, never toward the share), so a try is not refused for the share while the cap has room. A Python or
   guards run that failed is a runner fault, not a red, when a job was cancelled, timed out or never started, or every failed job failed
   before the step that runs the tests or guards, or every red guard timed out (`ci.runner_fault`); a job that failed in its own test
-  step is a red even beside a timed-out one, and Swift tries skip `ci.runner_fault` (their own rule is `actions.failed_before_build`): the try is `fell-back` with `fault` set and
-  `ok` unset, so it is not retried as a red. The builder's status has `github`: per workflow file this month's billed minutes and the
+  step is a red even beside a timed-out one, and Swift tries skip `ci.runner_fault` (their own rule is `actions.failed_before_build`): the try has `fault` set and `ok` unset, so it is not
+  retried as a red: `state` is `none` (run `builder-try` again) while `[ci].try_local_fallback` is off, and `fell-back` only when that switch is on. The builder's status has `github`: per workflow file this month's billed minutes and the
   tries' `green`, `red`, `runner_fault` and `not_run` counts (`ci.by_workflow`). Acceptance (`fichero-builder/tests/test_gh_capacity_8324.py`,
   `fichero-builder/tests/test_try_run.py`): 1 run in progress and 149 completed count as 1 job in use; a run failing in set-up is a runner fault and a failing test is a red; the status
   sums minutes and outcomes per workflow.
