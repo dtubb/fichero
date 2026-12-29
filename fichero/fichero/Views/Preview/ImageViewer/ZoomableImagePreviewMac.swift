@@ -249,6 +249,8 @@ struct ZoomableImagePreview: View {
     @State var ocrGeometryPassId: String?
     /// The boxes drawn are the last good read, kept after a reload failed (`source.app.overlays-keep-on-failed-reload`).
     @State var ocrGeometryStale = false
+    /// The document the drawn boxes were read for: a failed read keeps them only on that same page.
+    @State var ocrGeometryDocumentId: String?
     /// Rubber-band add mode: drags draw EPHEMERAL marquees (per-window seam
     /// `WindowState.previewMarquees`) — nothing persists until the user
     /// promotes them to regions or runs a workflow scoped to the crops.
