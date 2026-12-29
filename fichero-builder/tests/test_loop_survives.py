@@ -6,7 +6,7 @@ import subprocess
 
 import pytest
 
-from fichero_builder import journal, queue
+from fichero_builder import journal, queue, roadmap
 from test_queue_verb import Fake, lane, run, steps
 
 
@@ -76,6 +76,7 @@ def test_any_per_tick_helper_that_raises_writes_one_row_and_the_tick_goes_on(sta
         monkeypatch.setattr(queue, h, fake)
     monkeypatch.setattr(scratch, "daily", lambda *a, **k: None)
     monkeypatch.setattr(scratch, "when_idle", lambda *a, **k: None)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     f = Fake()
     f.procs.root = str(state)
     assert queue.run(f.procs, workers_n=1, push=False, once=True, out=lambda s: None, feed_milestones=False) == 0, "the loop returned"
@@ -210,6 +211,7 @@ def test_a_rules_only_edit_starts_no_drain_and_no_re_exec_and_the_rules_are_read
     monkeypatch.setattr(queue, "follow_due", lambda: False)
     from fichero_builder import builder_suite  # its threads ran the real suite on this tmp root and journaled after the teardown
     monkeypatch.setattr(builder_suite, "tick", lambda root: None)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     n = []
 
     def sleep(s):
@@ -408,6 +410,7 @@ def test_follow_before_refuse_a_chain_that_reads_newer_rules_follows_and_the_ste
     monkeypatch.setattr(queue, "FOLLOWED", [False])
     monkeypatch.setattr(queue, "_follow_now", lambda root, why="": follows.append(why) or "followed abc1234")
     monkeypatch.setattr(queue, "count_slots", lambda *a, **k: 0)
+    monkeypatch.setattr(roadmap, "order_tick", lambda *a, **k: None)  # no milestones.txt on this tmp root: the build order (#8700) is not what this test checks
     assert run(fake) == 0
     assert follows == ["rules-newer"], "one follow, at once"
     assert not _rows(state) and not [r for r in journal.read() if r["event"] == "alert"], "no lane-error, no alert"
