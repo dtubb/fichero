@@ -494,6 +494,13 @@ def test_trailer_order_is_judged_and_fixed_by_moving_only_trailer_lines(world):
     bad = "feat: x (#1)\n\nbody line one\n\nWritten-By: M using H using Fichero Builder\nSpec-change: why, ruled by the owner\n"
     assert not autofix.trailers_in_order(bad) and autofix.trailers_in_order(autofix.with_trailers_in_order(bad))
     assert autofix.with_trailers_in_order(bad) == "feat: x (#1)\n\nbody line one\n\nSpec-change: why, ruled by the owner\nWritten-By: M using H using Fichero Builder\n"
+    head, wb, sc = "feat: x (#1)\n\nbody line one\n", "Written-By: M using H using Fichero Builder", "Spec-change: why, ruled by the owner"
+    trailers = ("Spec-change: ", "Written-By: ")
+    for msg in (f"{head}\n{sc}\n{wb}\n\nPart of #1\n", f"{head}\n{sc}\n\n{wb}\n", f"{head}\n{wb}\n\n{sc}\n"):
+        fixed = autofix.with_trailers_in_order(msg)
+        assert not autofix.trailers_in_order(msg) and autofix.trailers_in_order(fixed), msg
+        assert [x for x in fixed.split("\n") if x.strip() and not x.startswith(trailers)] == [x for x in msg.split("\n") if x.strip() and not x.startswith(trailers)]
+    assert not autofix.trailers_in_order(f"{head}\n{sc}\n{sc}\n{wb}\n") and not autofix.trailers_in_order(f"{head}\n{wb}\n{wb}\n")
     (lane / "t.txt").write_text("1")
     _g(lane, "add", "."), _g(lane, "commit", "-qm", bad)
     tree, before = _g(lane, "rev-parse", "HEAD^{tree}"), _g(lane, "log", "-1", "--format=%an %ae %aI")
