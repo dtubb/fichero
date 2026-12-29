@@ -18,8 +18,8 @@ struct SegmentsListZoomTests {
     @Test("the rows' text size scales with the zoom, and Actual Size is the body size")
     func size() {
         #expect(SegmentsListZoom.bodySize(zoom: 1.0) == SegmentsListZoom.bodyPoints)
-        #expect(SegmentsListZoom.bodySize(zoom: 2.0) == 2 * SegmentsListZoom.bodyPoints)
-        #expect(SegmentsListZoom.bodySize(zoom: 99) == ReaderZoom.range.upperBound * SegmentsListZoom.bodyPoints)
+        #expect(SegmentsListZoom.bodySize(zoom: 2.0) == CGFloat(2) * SegmentsListZoom.bodyPoints)
+        #expect(SegmentsListZoom.bodySize(zoom: 99) == CGFloat(ReaderZoom.range.upperBound) * SegmentsListZoom.bodyPoints)
     }
 
     @Test("the menu's actions step, reset and say when they can no longer go")
