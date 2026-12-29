@@ -1,0 +1,34 @@
+"""The guards rung reports a guard's own `not run:` line as NOT RUN, never as a plain result (#8707; spec
+dev-workflows.quality.rung-not-run-is-truthful, building-fichero-locally.md)."""
+from fichero_builder import check_tool
+
+
+def _tree(tmp_path, guards: dict[str, str]):
+    (tmp_path / "scripts").mkdir()
+    for g in guards:
+        (tmp_path / "scripts" / f"{g}.py").write_text("print('ok')\n")
+    return tmp_path
+
+
+def test_a_guard_that_prints_not_run_sets_the_rung_not_run(tmp_path, monkeypatch):
+    root = _tree(tmp_path, {"check_swiftlint_ratchet": "", "check_plain": ""})
+    out = {"check_swiftlint_ratchet": "not run: swiftlint is not on PATH\n", "check_plain": "all clear\n"}
+    monkeypatch.setattr(check_tool, "_run", lambda name, *a, **k: {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": out[name], "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_remote_guard_batch", lambda away, root, cfg: {})
+    cfg = check_tool.Config(guard_glob="scripts/check_*.py")
+
+    r = check_tool.guards(root, cfg)
+
+    assert r.get("not_run") is True, "a guard's `not run:` line must mark the rung not run"
+    assert check_tool.rung_not_run(r), "the ladder row must read NOT RUN, never a plain green"
+    assert "NOT RUN" in r["reason"] and "check_swiftlint_ratchet" in r["reason"]
+
+
+def test_a_guard_with_no_not_run_line_leaves_the_rung_a_plain_result(tmp_path, monkeypatch):
+    root = _tree(tmp_path, {"check_plain": ""})
+    monkeypatch.setattr(check_tool, "_run", lambda name, *a, **k: {"ok": True, "exit_code": 0, "timed_out": False, "stdout_tail": "all clear\n", "stderr_tail": ""})
+    monkeypatch.setattr(check_tool, "_remote_guard_batch", lambda away, root, cfg: {})
+    r = check_tool.guards(root, check_tool.Config(guard_glob="scripts/check_*.py"))
+
+    assert r["ok"] is True
+    assert not r.get("not_run") and not check_tool.rung_not_run(r)

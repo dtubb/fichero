@@ -1795,7 +1795,7 @@ def _guards(root, cfg: Config, changed: list[str] | None = None, force: tuple = 
     with journal.Lock("guards", what="the guards rung"):  # only the ones run here; the remote batch above ran outside it
         _guards_here(found, skip, keys, cache, there, results, root, cfg)
     _guard_cache_save(cache)
-    return {"ok": all(r["ok"] for r in results), "reason": "", "results": results}
+    return {"ok": all(r["ok"] for r in results), "reason": f"NOT RUN: {', '.join(gone)} printed 'not run:'" if (gone := [Path(r["argv"][0]).stem for r in results if re.search(r"^not run:", r.get("stdout_tail") or "", re.M)]) else "", "results": results, **({"not_run": True} if gone else {})}  # #8707: a guard that printed `not run:` checked nothing
 
 
 def _guards_here(found, skip, keys, cache, there, results, root, cfg) -> None:
