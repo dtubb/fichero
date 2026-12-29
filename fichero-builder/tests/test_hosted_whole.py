@@ -238,9 +238,8 @@ def _stoppable_mac(stopped_by=None):
     from fichero_builder import check_tool
 
     def local(*a):
-        while not check_tool.cancel_requested():
+        while not check_tool.cancel_requested():  # True marks the key hit, as run_command's poll does
             time.sleep(0.01)
-        check_tool.CANCEL_HIT.add(check_tool._KEY[0])
         if stopped_by is not None:
             stopped_by.set()
         return False, "cancelled"
@@ -260,7 +259,7 @@ def test_a_github_green_first_takes_the_rung_and_stops_the_macs(world, monkeypat
         check_tool._KEY[0] = None
     assert res[0] is True and "hosted" in res[1] and stopped.is_set(), "the Macs' run was stopped, not waited for"
     assert facts.last == {"dirs": list(RUNG_DIRS)}, "the hosted green covers the owed dirs, so no owed-not-run lockout (#9171)"
-    assert not check_tool.CANCELLED and not check_tool.CANCEL_HIT, "the cancel is cleared when the rung ends"
+    assert not check_tool.CANCELLED, "the cancel is cleared when the rung ends"
 
 
 def test_a_mac_red_that_lands_after_a_github_green_still_holds_the_train(world, monkeypatch):
@@ -330,13 +329,32 @@ def test_run_command_ends_a_command_whose_key_is_cancelled_and_notes_the_hit(tmp
     import time
     from fichero_builder import check_tool
     check_tool._KEY[0] = "train t9 whole-tests"
-    threading.Timer(0.3, lambda: check_tool.CANCELLED.add("train t9 whole-tests")).start()
+    threading.Timer(0.3, lambda: check_tool.CANCELLED.setdefault("train t9 whole-tests", False)).start()
     t0 = time.time()
     try:
         r = check_tool.run_command("sleep", ["sleep", "30"], tmp_path, 60, as_jail=False)
-        hit = "train t9 whole-tests" in check_tool.CANCEL_HIT
+        hit = check_tool.CANCELLED.get("train t9 whole-tests")
     finally:
         check_tool._KEY[0] = None
-        check_tool.CANCELLED.discard("train t9 whole-tests")
-        check_tool.CANCEL_HIT.discard("train t9 whole-tests")
+        check_tool.CANCELLED.pop("train t9 whole-tests", None)
     assert not r["ok"] and hit and time.time() - t0 < 10
+
+
+def test_a_hosted_verdict_after_the_race_closed_cancels_nothing_for_the_trains_later_runs(world, monkeypatch):
+    """The Macs answer first; GitHub answers afterwards: the key is not left in CANCELLED for the next whole-tests run of the same train."""
+    import threading
+    from fichero_builder import check_tool
+    _rung_world(world)
+    late = threading.Event()
+    monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: (late.wait(), {"hosted": "green", "run": 9})[1])
+    check_tool._KEY[0] = "train t1 whole-tests"
+    try:
+        assert _rung(world, lambda *a: (True, "mac green")) == (True, "mac green")
+        late.set()
+        for t in threading.enumerate():
+            if t.name == "whole-tests-github":
+                t.join(5)
+        assert not check_tool.CANCELLED and not check_tool.cancel_requested()
+    finally:
+        late.set()
+        check_tool._KEY[0] = None

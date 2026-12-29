@@ -8,7 +8,7 @@ base..candidate is clean (push_gate.gitleaks_scan, in a scratch tree of its own,
 the reason, and nothing is pushed. It goes to `builder/train-<id>`, a ref no workflow's push trigger names (actions.HEAD_PREFIX), and
 python-check.yml is dispatched from builder/guards at the pinned sha, as a check's hosted Python rung is. A train reports once, for
 its first whole-tests run: the step searches and bisects that follow are the Macs' alone. In `rung` mode (#9171) every whole-tests
-run of the train (its first, and each search or bisect run) races GitHub against the Macs; the Macs' run stays on the train's own thread."""
+run of the train that reaches `beside` (its first, and each later one; not the step search) races GitHub against the Macs; the Macs' run stays on the train's own thread."""
 from __future__ import annotations
 
 import threading
@@ -62,10 +62,10 @@ def race(hosted, local, *, key: str) -> tuple[str, tuple]:
     """local.train.whole-tests-first-green-wins (#9171): `hosted()` runs on a worker thread and `local()` on the calling thread, so the
     Macs' run keeps the train's per-thread state (limits, key, judge, facts) and the tree and jail outlive it. Each returns (ok, why)
     with ok True, False (red) or None (no verdict). A hosted verdict puts `key` in check_tool.CANCELLED: the Macs' commands end at their
-    next poll (check_tool.cancel_requested) and, when one did stop for that reason, the hosted verdict answers. A Mac red that was not a
+    next poll (check_tool.cancel_requested, which marks the key hit) and, when one did stop for that reason, the hosted verdict answers. A Mac red that was not a
     stop, and a hosted red, hold the train. With no verdict from the Macs, the hosted answer is waited for. Returns (winner, (ok, why))."""
     from fichero_builder import check_tool
-    got, done = {}, threading.Event()
+    got, done, lock, closed = {}, threading.Event(), threading.Lock(), []
 
     def run_hosted():
         try:
@@ -73,8 +73,9 @@ def race(hosted, local, *, key: str) -> tuple[str, tuple]:
         except Exception as e:  # noqa: BLE001 - a runner that raised proved nothing: no verdict, never a green
             r = (None, f"github: NOT RUN: {type(e).__name__}: {e}"[:300])
         got["r"] = r
-        if r[0] is not None and key:  # no key, no cancel: the Macs' run then ends on its own
-            check_tool.CANCELLED.add(key)
+        with lock:  # a verdict after the race closed must not cancel the train's later runs under the same key
+            if r[0] is not None and key and not closed:  # no key, no cancel: the Macs' run then ends on its own
+                check_tool.CANCELLED[key] = False
         done.set()
 
     threading.Thread(target=run_hosted, name="whole-tests-github", daemon=True).start()
@@ -82,9 +83,9 @@ def race(hosted, local, *, key: str) -> tuple[str, tuple]:
         r = local()
     except Exception as e:  # noqa: BLE001
         r = (None, f"mac: NOT RUN: {type(e).__name__}: {e}"[:300])
-    stopped = key in check_tool.CANCEL_HIT
-    check_tool.CANCELLED.discard(key)
-    check_tool.CANCEL_HIT.discard(key)
+    with lock:
+        closed.append(1)
+        stopped = check_tool.CANCELLED.pop(key, False)
     if stopped and got.get("r", (None,))[0] is not None:
         return "github", got["r"]
     if r[0] is False or (r[0] is True and got.get("r", (None,))[0] is not False):

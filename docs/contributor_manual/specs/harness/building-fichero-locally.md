@@ -1860,10 +1860,11 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   after `local.train.second-train-on-github` has run 10 second trains. The base reds (#8119, #8120, #8121, #8122) gate it: while any
   is open, depth stays at two. No gate is lowered to reach a depth.
 - `local.train.whole-tests-first-green-wins` [OK] (#9171, owner 2026-12-29; built) — with `[ci].hosted_whole = "rung"` every whole-tests run of a
-  train (its first and each search or bisect run) goes to GitHub and to the Macs at once, and the first verdict decides. The hosted
+  train that reaches `hosted_whole.beside` goes to GitHub and to the Macs at once, and the first verdict decides. The step search of a red
+  whole-tests run (`only`) never reaches it: those runs are the Macs' alone. The hosted
   run is on a worker thread (network only); the Macs' run stays on the train's own thread, so its limits, key, judge and facts are
   the train's and the tree and jail outlive it. A hosted verdict puts the rung's key in `check_tool.CANCELLED`, so the Macs' local
-  commands end at their next poll (`cancel_requested`, noted in `CANCEL_HIT`) and the rung answers with the hosted verdict: a
+  commands end at their next poll (`cancel_requested`, which marks the key hit in `CANCELLED`) and the rung answers with the hosted verdict: a
   hosted green lands the train without waiting for the Macs, and a hosted red is a red. A Mac red that was not that stop holds the
   train, and a Mac green with no hosted red lands it. A command already running on a runner over ssh is not stopped: the rung
   waits for it (ceiling: the ssh cancel is not built). A hosted green sets the dirs it covered, and a Mac green keeps its own, so an
@@ -1872,7 +1873,8 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   `fichero-builder/tests/test_hosted_whole.py::test_a_github_green_first_takes_the_rung_and_stops_the_macs`,
   `fichero-builder/tests/test_hosted_whole.py::test_a_mac_red_that_lands_after_a_github_green_still_holds_the_train`,
   `fichero-builder/tests/test_hosted_whole.py::test_the_macs_rung_runs_on_the_calling_thread_with_its_per_thread_train_state`,
-  `fichero-builder/tests/test_hosted_whole.py::test_run_command_ends_a_command_whose_key_is_cancelled_and_notes_the_hit`.
+  `fichero-builder/tests/test_hosted_whole.py::test_run_command_ends_a_command_whose_key_is_cancelled_and_notes_the_hit`,
+  `fichero-builder/tests/test_hosted_whole.py::test_a_hosted_verdict_after_the_race_closed_cancels_nothing_for_the_trains_later_runs`.
   Not built: a train-level test through `train.real_runners` that the `facts=facts` argument reaches `hosted_whole.beside`;
   `fichero-builder/tests/test_train_queue.py::test_a_hosted_green_on_the_rung_covers_the_owed_dirs_and_leaves_no_lockout` proves only
   the queue side (dirs on the rung row mean no lockout).
