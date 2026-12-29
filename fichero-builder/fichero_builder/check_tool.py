@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
 @dataclass(frozen=True)
@@ -1953,15 +1953,15 @@ def contract_current(root, changed: list[str], cfg: Config, timeout_s: float = 3
     return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results}
 
 
-def since_guards(root, since: str, changed: list[str], cfg: Config, timeout_s: float = 300) -> dict:
+def since_guards(root, since: str, changed: list[str], cfg: Config, timeout_s: float = 300, repo=None, head: str = "") -> dict:
     """Each `[check].since_guards` guard whose prefix the diff touches, run in the scratch tree with `--since <base>`: its
     question about this range only (#6318: the SwiftLint ratchet's `--since`, which the gate ran and the ladder did not)."""
     todo = [g for g, prefix in cfg.since_guards.items()
             if any(f.startswith(tuple([prefix] if isinstance(prefix, str) else prefix)) for f in changed)]
-    if not todo:
+    if not todo and not xcode_baseline.due(repo, changed):  # #8712: the baseline check (repo, head) runs when the diff touches the baseline
         return {"ok": True, "skipped": True, "results": []}
     root = Path(root)
-    results = [_run(Path(g).stem, [*_isolated(root / g, root, cfg), "--since", since], root, timeout_s, cfg) for g in todo]
+    results = [_run(Path(g).stem, [*_isolated(root / g, root, cfg), "--since", since], root, timeout_s, cfg) for g in todo] + xcode_baseline.rung(repo, since, head, cfg, changed, timeout_s)
     return {"ok": all(r["ok"] for r in results), "skipped": False, "results": results, **guard_not_run.fields(results)}
 
 
@@ -5515,7 +5515,7 @@ def _run_ladder(root, since: str, head: str, pinned, protected_ids=(), maintaine
             ("security", scan),
             ("unit", lambda: from_actions("unit", root, head, cfg, lambda: unit(own, [f for _s, _m, f in _changes(root, since, head)], cfg, base=base_reds(root, since, pinned, cfg)), pinned, since, seen.get("security"), lane)),
             ("contract-current", lambda: contract_current(tree, names, cfg)),
-            ("since-guards", lambda: since_guards(tree, since, names, cfg)),
+            ("since-guards", lambda: since_guards(tree, since, names, cfg, repo=root, head=head)),
             ("build", lambda: build(tree, build_names(root, since, head), cfg)),
             ("swift-core", lambda: swift_core(tree, [f for _s, _m, f in _changes(root, since, head)], cfg)),
             ("compile", lambda: compile_rung(tree, build_names(root, since, head), cfg, hosted=lambda: hosted_compile.run(root, head, cfg, lambda: push_blocker(root, pinned, since, head, scan()), lane, client.land_branch(root)))),
