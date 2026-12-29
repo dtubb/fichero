@@ -102,7 +102,7 @@ def _claim_subject(claim: KnowledgeClaim) -> str | None:
 def _claim_verb(claim: KnowledgeClaim) -> str | None:
     verb = claim.predicate_verb or claim.svo_verb
     if verb:
-        return _collapse_whitespace(verb)
+        return _collapse_whitespace(verb.replace("_", " "))
     return None
 
 

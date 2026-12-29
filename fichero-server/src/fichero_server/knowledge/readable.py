@@ -34,7 +34,7 @@ from pathlib import Path
 from typing import Sequence
 
 from fichero_server.knowledge.language_tables import _check_frames, _fold, load_language_tables  # noqa: F401
-from fichero_server.knowledge._common import STATEMENT_ROLE_ORDER, order_statement_parts
+from fichero_server.knowledge._common import CANONICAL_VERBS, STATEMENT_ROLE_ORDER, order_statement_parts
 from fichero_server.knowledge.paragraph import (
     _claim_object,
     _claim_sentence,
@@ -1306,6 +1306,47 @@ def _is_name_only(claim: KnowledgeClaim) -> bool:
     return not text or bool(subject) and _normalize(text) == _normalize(subject)
 
 
+_INVERSE_RELATIONS = {"child_of": "parent_of", "parent_of": "child_of", "sibling_of": "sibling_of",
+                      "married_to": "married_to", "descendant_of": "ancestor_of", "ancestor_of": "descendant_of"}
+
+
+def _fact_key(claim: KnowledgeClaim) -> tuple[str, str, str, str | None]:
+    """The fact a claim states: who, which relation (the canonical verb), what, in which language."""
+    verb = _normalize(_claim_verb(claim) or "")
+    subject = claim.subject_entity_id or _normalize(_claim_subject(claim) or "")
+    return (subject, CANONICAL_VERBS.get(verb, verb.replace(" ", "_")), _normalize(_claim_object(claim) or ""), _claim_language(claim))
+
+
+def _merge_same_fact(claims: list[KnowledgeClaim], entity_id: str) -> tuple[list[KnowledgeClaim], dict[str, list[str]]]:
+    """Claims stating one fact are one: a repeat of the fact, or its inverse stated from the other side
+    (`child_of` / `parent_of`), folds into the first claim that says it, which the page entity speaks for when it
+    can. Returns the kept claims in their order and, per kept claim, the ids folded into it (never dropped:
+    the sentence cites them)."""
+    kept: dict[tuple, KnowledgeClaim] = {}
+    folded: dict[str, list[str]] = {}
+    for claim in claims:
+        subject, verb, obj, language = _fact_key(claim)
+        if not obj or _is_solo_claim(claim):
+            kept[("solo", claim.id)] = claim
+            continue
+        inverse = _INVERSE_RELATIONS.get(verb)
+        hit = (subject, verb, obj, language) if (subject, verb, obj, language) in kept else None
+        if hit is None and inverse:  # the other side names the same two parties the other way round
+            who, whom = _normalize(_claim_subject(claim) or ""), _normalize(_claim_object(claim) or "")
+            hit = next((k for k, c in kept.items() if k[0] != "solo" and k[1] == inverse and k[3] == language
+                        and _normalize(_claim_subject(c) or "") == whom and _normalize(_claim_object(c) or "") == who), None)
+        if hit is None:
+            kept[(subject, verb, obj, language)] = claim
+            continue
+        first = kept[hit]
+        if claim.subject_entity_id == entity_id and first.subject_entity_id != entity_id:
+            kept[hit] = claim  # the page speaks for itself: its own side stays
+            folded[claim.id] = [first.id, *folded.pop(first.id, [])]
+        else:
+            folded.setdefault(first.id, []).append(claim.id)
+    return list(kept.values()), folded
+
+
 def render_entry(db, entity_id: str) -> list[dict]:
     """The sentences of `render_entry_with_mentions`; see it."""
     return render_entry_with_mentions(db, entity_id)[0]
@@ -1372,6 +1413,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
         for c in mention_claims
     ]
     claims = [c for c in claims if c.id not in mentioned]
+    claims, folded = _merge_same_fact(claims, entity_id)
 
     sentences: list[dict] = []
     cursor = 0
@@ -1405,7 +1447,7 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
             said.append((list(members), kind, 1, key))
     for group_claims, kind, _, _ in said:
         language = _claim_language(group_claims[0])
-        claim_ids = [c.id for c in group_claims]
+        claim_ids = [i for c in group_claims for i in (c.id, *folded.get(c.id, []))]
         if kind != "group":
             after_page = False
         words = None
@@ -1459,6 +1501,8 @@ def render_entry_with_mentions(db, entity_id: str) -> tuple[list[dict], list[dic
             ]
             said_undated = True
         said_a_date = said_a_date or dated
+        for part in (*clauses, *segments):  # a folded claim is cited wherever its kept one is
+            part["claim_ids"] = [i for c in part["claim_ids"] for i in (c, *folded.get(c, []))]
         start = cursor if not sentences else cursor + 1  # +1 for the joining space
         end = start + len(text)
         sentences.append(
