@@ -130,6 +130,14 @@ def test_the_mac_and_ios_builds_run_side_by_side_and_a_red_mac_still_returns_the
     assert locks == {"build": f"{REAL}/heavy.lock", "build-ios": f"{REAL}/heavy-ios.lock"}
 
 
+def test_a_build_on_one_host_also_takes_the_host_wide_xcode_lock_beside_the_gate_dirs(tmp_path, monkeypatch):
+    """#8592 fix 4: two gate dirs on one host each hold their own heavy.lock; the build also takes `xcode-host.lock` beside them."""
+    fake = Fake(monkeypatch, tmp_path)
+    assert check_tool._remote_build(tmp_path, _cfg(), reuse=False)["ok"]
+    outer = shlex.split(dict(fake.argvs)["build"][-1])
+    assert outer[3] == f"{REAL}/heavy.lock" and outer[7] == "/Volumes/Ext Disk/xcode-host.lock"  # after the wait and limit args
+
+
 def test_swap_over_the_limit_or_the_knob_off_runs_the_builds_in_order(tmp_path, monkeypatch):
     fake = Fake(monkeypatch, tmp_path)
     monkeypatch.setattr(check_tool, "probe_runner", lambda remote: {"reachable": True, "swap_used_gb": 5.0})

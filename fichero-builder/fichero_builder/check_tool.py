@@ -1179,10 +1179,12 @@ def _drop_remote(cfg: Config, marks: bool = True) -> None:
 
 _LOCK_CODE = (
     "import fcntl, os, signal, subprocess, sys, time\n"
-    "f, t = open(sys.argv[1], 'a'), time.time()\n"
+    "t = time.time()\n"
     "wait = float(sys.argv[3]) if sys.argv[3] else None\n"
     "limit = float(sys.argv[4]) if sys.argv[4] else None\n"
-    "while True:\n"
+    "files = [open(p, 'a') for p in sys.argv[1:2] + sys.argv[5:6] if p]\n"  # the gate's lock, then the host-wide one (#8592 fix 4); kept open till exit
+    "for f in files:\n"
+    "  while True:\n"
     "    try:\n        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if wait is not None else 0))\n        break\n"
     "    except BlockingIOError:\n"
     "        if time.time() - t >= wait:\n            print('the heavy lock stayed held', file=sys.stderr)\n            sys.exit(75)\n"
@@ -1197,14 +1199,15 @@ LOCK_BUSY = 75  # #7274: the wrapper with a wait limit gave up on the heavy lock
 LOCK_HELD_TOO_LONG = 76  # the script held the lock past the wrapper's limit: its process group was killed and the lock freed
 
 
-def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None) -> str:
+def _remote_heavy(py: str, lock: str, script: str, wait_s: float | None = None, limit_s: float | None = None, host: str = "") -> str:
     """`script` on the remote under that machine's own one-heavy-job lock (a flock file in its gate dir, held while the script runs;
     macOS has no flock(1), so the remote python takes it). Owner order 2026-11-02: one heavy job at a time per machine. With `wait_s`,
     a lock still held after that long exits LOCK_BUSY and the script does not run. With `limit_s` (counted from the wrapper's start,
     waiting included) the script runs in its own session and a run still going at the limit has its whole process group killed, the
-    lock freed, and exits LOCK_HELD_TOO_LONG; without `wait_s` the wait ends at `limit_s` too."""
+    lock freed, and exits LOCK_HELD_TOO_LONG; without `wait_s` the wait ends at `limit_s` too. `host` (#8592 fix 4): a second lock file
+    taken after `lock`, held the same way, so two gate dirs on one host run one xcodebuild at a time."""
     wait = wait_s if wait_s is not None else limit_s
-    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}"])
+    return shlex.join([py, "-c", _LOCK_CODE, lock, script, "" if wait is None else f"{wait:g}", "" if limit_s is None else f"{limit_s:g}", host])
 
 
 SECURITY_PATH = ("/opt/homebrew/bin", "~/.local/bin")  # semgrep and gitleaks (brew), bandit (a uv tool); overridden by `[check.security].path`
@@ -2417,7 +2420,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase.rsplit('/', 1)[0]}/{TEST_HOST_LOCK}", script, wait_s=lock_wait_s,
                                limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
     script = _remote_heavy(f"{rbase}/venv/bin/python", f"{rbase}/{lock}", script, wait_s=lock_wait_s,
-                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0))
+                         limit_s=(timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0), host=f"{rbase.rsplit('/', 1)[0]}/{XCODE_HOST_LOCK}")  # #8592 fix 4: one xcodebuild per host
     timeout_s = (timeout_s or cfg.build_timeout_s) + (lock_wait_s or 0) + LOCK_GRACE_S  # the lock wait has its own limit: the run keeps all of timeout_s
     daily = name in cfg.daily_builds or name == "ios"  # a daily build's log is named so, for the alert's evidence
     log = journal.STATE / "build-logs" / f"{'daily-' if daily else ''}{name}-{time.strftime('%Y%m%d-%H%M%S')}-{host}.log"
@@ -2490,6 +2493,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
 
 WORKER_TEST = "worker-test"
 TEST_HOST_LOCK = "test-host.lock"  # beside an account's gate dirs: one app-hosted test run at a time per account (build_lock_per_runner)
+XCODE_HOST_LOCK = "xcode-host.lock"  # beside an account's gate dirs: one xcodebuild at a time on the host across its gate dirs (#8592 fix 4)
 WORKER_SUITE = re.compile(r"^[\w.+-]+/[\w.+-]+$")
 
 

@@ -761,3 +761,18 @@ def test_the_first_ladder_slots_start_on_three_machines_not_on_the_imacs_three_d
     assert check_tool._ring(cfg) == ("imac:~/g", "pro:~/g", "m4:~/g", "imac:~/g2", "m4:~/g2", "imac:~/g3")
     assert [r.partition(":")[0] for r in check_tool._ring(cfg)[:3]] == ["imac", "pro", "m4"]
     assert machines.interleave(()) == () and machines.interleave(("a:~/x",)) == ("a:~/x",)
+
+
+def test_two_gate_dirs_on_one_host_run_one_xcodebuild_at_a_time(tmp_path):
+    """#8592 fix 4: each gate dir has its own heavy.lock, so only the host-wide lock beside the gate dirs keeps two runs apart."""
+    host, log = str(tmp_path / "xcode-host.lock"), tmp_path / "log"
+    for gate in ("g1", "g2"):
+        (tmp_path / gate).mkdir()
+    procs = [subprocess.Popen(["sh", "-c", check_tool._remote_heavy(sys.executable, str(tmp_path / gate / "heavy.lock"),
+                                                                     f"echo {gate}-start >> {log}; sleep 1; echo {gate}-end >> {log}", host=host)])
+             for gate in ("g1", "g2")]
+    for p in procs:
+        assert p.wait(timeout=30) == 0
+    lines = log.read_text().split()
+    first = lines[0].split("-")[0]
+    assert lines == [f"{first}-start", f"{first}-end", f"{'g2' if first == 'g1' else 'g1'}-start", f"{'g2' if first == 'g1' else 'g1'}-end"], lines
