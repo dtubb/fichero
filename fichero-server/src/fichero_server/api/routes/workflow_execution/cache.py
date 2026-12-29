@@ -7,8 +7,9 @@ from pydantic import BaseModel
 
 from fichero_server.db import Database
 from fichero_server.api.main import get_library_database, get_library_database_for_write
-from fichero_server.workflows.cache import get_node_cache
 from .schemas import workflow_internal_error
+from fichero_server.api.lazy_routes import lazy_function
+get_node_cache = lazy_function("fichero_server.workflows.cache", "get_node_cache")
 
 logger = logging.getLogger(__name__)
 router = APIRouter()

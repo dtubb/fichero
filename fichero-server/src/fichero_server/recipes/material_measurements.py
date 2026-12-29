@@ -12,8 +12,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, Iterable
 
-import yaml
-
 from fichero_server.recipes.assemble import Answers, Card, Measurement
 
 FILE = Path("recipe") / "measurements.yaml"
@@ -23,6 +21,8 @@ def _read(library: Path) -> list[dict[str, Any]]:
     path = Path(library) / FILE
     if not path.is_file():
         return []
+    import yaml  # imported on first use: the app import does not load PyYAML
+
     rows = yaml.safe_load(path.read_text(encoding="utf-8")) or []
     return [r for r in rows if isinstance(r, dict)]
 
@@ -40,6 +40,8 @@ def record(library: Path, results: Iterable[Any], a: Answers, material: str, dat
                "penalty_reason": r.penalty_reason, "pages": r.pages, "cost_per_page": round(r.cost_per_page, 6),
                "seconds_per_page": round(r.seconds_per_page, 3), "reference": r.reference, "date": date}
         keep[_key(row)] = row
+    import yaml  # imported on first use: the app import does not load PyYAML
+
     path = Path(library) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".yaml.tmp")

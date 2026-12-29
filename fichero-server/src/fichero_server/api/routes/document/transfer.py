@@ -43,8 +43,6 @@ from fichero_server.models.transfer import (
     TransferState,
 )
 from fichero_server.security import authz
-from fichero_server.transfer import copy as transfer_copy
-from fichero_server.transfer.plan import build_plan
 
 router = APIRouter()
 machines_router = APIRouter(dependencies=[Depends(_require_owner_for_writes)])  # paired machines are the owner's
@@ -167,6 +165,8 @@ def _emit(ctx: ActionContext, spec: ChangeSpec) -> None:
     atomic=False,  # two databases: the copy owns its journal, its target transaction and its roll-back
 )
 def _action_transfer(db: Database, params: DocumentTransferParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
+    from fichero_server.transfer import copy as transfer_copy  # on first use: off the app import (#7225)
+    from fichero_server.transfer.plan import build_plan
     source_db = _source_database(params.source, db)
     source_name = Path(source_db.path).parent.stem
     _check_items(source_db, params.items, source_name, params.mode, ctx, db, params.target_parent_id)
@@ -197,6 +197,7 @@ def _action_transfer(db: Database, params: DocumentTransferParams, ctx: ActionCo
 def _action_untransfer(db: Database, params: DocumentUntransferParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     """Undo a transfer from this project: a copy's copies go to the target's Trash; a move's source items
     come back from the source's Trash with their cut edges, and its copy goes to the target's Trash."""
+    from fichero_server.transfer import copy as transfer_copy  # on first use: off the app import (#7225)
     from fichero_server.api.routes.document.documents import (
         delete_document_impl,
         restore_documents_impl,
@@ -275,6 +276,7 @@ async def transfer_documents(
     cuts what cannot follow; undo works from either project's audit row.
     Refused in words, changing nothing: the source not open, the same project, an unknown or trashed
     item, an alias, a locked node, a target that is not a folder, an item a pending move holds."""
+    from fichero_server.transfer import copy as transfer_copy  # on first use: off the app import (#7225)
     try:
         _check_can_read(ctx, body.source, body.items)
         if body.dry_run:
@@ -291,6 +293,8 @@ async def transfer_documents(
 
 
 def _dry_run(db: Database, body: TransferRequest, ctx: ActionContext) -> TransferResult:
+    from fichero_server.transfer import copy as transfer_copy  # on first use: off the app import (#7225)
+    from fichero_server.transfer.plan import build_plan
     source_db = _source_database(body.source, db)
     source_name = Path(source_db.path).parent.stem
     _check_items(source_db, body.items, source_name, body.mode, ctx, db, body.target_parent_id)
@@ -577,6 +581,7 @@ async def land_incoming(body: IncomingLand, transfer_id: str = TRANSFER_ID,
                         ctx: ActionContext = Depends(action_context)) -> TransferResult:
     """Land a copy whose objects have all arrived: all or nothing. A failure rolls back what it wrote here and
     keeps the objects, so landing again needs nothing sent again."""
+    from fichero_server.transfer import copy as transfer_copy  # on first use: off the app import (#7225)
     try:
         invoked = await asyncio.to_thread(registry.invoke, db, "document.transfer_in",
                                           {"transfer_id": transfer_id, "target_parent_id": body.target_parent_id}, ctx)

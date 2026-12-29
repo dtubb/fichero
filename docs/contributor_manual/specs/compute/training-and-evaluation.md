@@ -701,7 +701,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   exists twice (`training.eval.wer-beside-cer`). Acceptance: a test that walks the engine's source finds one caller
   of the raw distance outside `transcription_accuracy.py`: none; the same two strings score the same CER from the
   evaluation, the stage comparison, the compare-readings route and the training package. *Tests (to write):*
-  `test_one_distance_everywhere.py`. Built note (#8430): `compare_readings.py` now drops readings marked `wrong_script`
+  `test_one_distance_everywhere.py`. Built note (#7225): the module loads its imports on first use, not at app import; behaviour is unchanged (`fichero-server/tests/unit/api/test_lazy_engine_imports.py`). Built note (#8430): `compare_readings.py` now drops readings marked `wrong_script`
   before the page's agreement; it adds no distance (its raw-distance lines moved to `:282`, `:315`). The route's later edits (#8466 plain `def`, #4705 contract regeneration) add no distance. Built note (#8434): `compare_readings.py` lists a line with fewer than two stored readings in `not_compared` with its reason (`NotCompared`); it adds no distance. Built note (#8594): `compare_readings.py` adds `page_level_score` (`page_score` on the route); its CER and WER come from `transcription_accuracy.character_error_rate` and the new `word_error_rate`, so it adds no distance of its own. Test: `fichero-server/tests/unit/api/test_compare_page_level_score_8594.py`.
 - `training.eval.chrf` — **[GAP]** (#5545, #6052) chrF is computed by one function in `transcription_accuracy.py`
   (character n-grams to 6, β = 2, under the same named policies; no new dependency), kept beside CER on every

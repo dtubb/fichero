@@ -79,3 +79,16 @@ _HIDDEN_ROUTE_GROUPS: dict[str, tuple[str, dict[str, str]]] = {
 
 def hidden_route_modules() -> dict[str, LazyRouteModule]:
     return {name: LazyRouteModule(f"fichero_server.api.routes.{module}", **prefixes) for name, (module, prefixes) in _HIDDEN_ROUTE_GROUPS.items()}
+
+
+def lazy_function(module: str, name: str):
+    """A module-level stand-in for a function a route calls: the module behind it loads on the first call (#7225).
+
+    It stays an attribute of the route module, so a test or a caller that replaces it there still can.
+    """
+
+    def call(*args, **kwargs):
+        return getattr(importlib.import_module(module), name)(*args, **kwargs)
+
+    call.__name__ = call.__qualname__ = name
+    return call

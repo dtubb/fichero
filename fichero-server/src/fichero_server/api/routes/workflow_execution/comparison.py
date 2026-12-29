@@ -31,7 +31,6 @@ from fichero_server.workflows.run_comparison import (
     RunSide,
     compare_runs,
 )
-from fichero_server.workflows.run_status import normalize_status
 
 from .schemas import workflow_internal_error
 
@@ -171,6 +170,7 @@ async def _load_run(db: Database, thread_id: str) -> WorkflowRun:
 
 def _side(db: Database, run: WorkflowRun) -> tuple[RunSide, list[Any]]:
     """Build one side from stored run data plus #4284's per-step records."""
+    from fichero_server.workflows.run_status import normalize_status  # on first use: off the app import (#7225)
     # Imported here rather than at module scope: threads.py pulls langgraph via
     # its diagram helpers, and this router is imported at engine startup (#3950).
     from .threads import (  # noqa: PLC0415
