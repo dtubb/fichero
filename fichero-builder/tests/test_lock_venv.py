@@ -68,7 +68,8 @@ def test_two_rungs_asking_for_one_lock_build_it_once(tmp_path):
     outs = [p.communicate() for p in procs]
     assert [p.returncode for p in procs] == [0, 0], outs
     assert outs[0][0] == outs[1][0] and "/lockvenv/" in outs[0][0]
-    assert log.read_text().count("pytest==9.0") == 1, "the second rung waited and reused the first's venv"
+    installed = log.read_text() if log.exists() else "<no log>"
+    assert installed.count("pytest==9.0") == 1, f"the second rung waited and reused the first's venv: log={installed!r} outs={outs!r}"
     assert not list((tmp_path / "gate/lockvenv").glob("*.lock")), "the build lock is released"
 
 
