@@ -480,6 +480,8 @@ def run_command(name: str, argv: list[str], cwd, timeout_s: float, env: dict | N
                 if not cancelled and time.time() < deadline:
                     continue
                 timed_out = not cancelled
+                if cancelled and (_KEY[0] or "") in CANCELLED:
+                    CANCEL_HIT.add(_KEY[0])
                 _kill_group(p, jailed)
                 try:
                     out, err = p.communicate(timeout=60)
@@ -543,10 +545,14 @@ def sweep_cancels(max_age_s: float = 86400) -> None:
             pass
 
 
+CANCELLED: set = set()  # in-process cancel (#9171): ladder keys told to stop; run_command kills the group and notes the key in CANCEL_HIT
+CANCEL_HIT: set = set()
+
+
 def cancel_requested() -> bool:
-    """The running ladder's head (its key ends `..<head9>`) has a cancel marker: its batch was superseded."""
+    """The running ladder's head (its key ends `..<head9>`) has a cancel marker: its batch was superseded; or its key is in CANCELLED."""
     key = _KEY[0] or ""
-    return ".." in key and cancel_file(key.rsplit("..", 1)[1]).exists()
+    return key in CANCELLED or (".." in key and cancel_file(key.rsplit("..", 1)[1]).exists())
 
 
 def _env(root, cfg: Config, extra: dict | None = None) -> dict:

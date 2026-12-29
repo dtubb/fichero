@@ -1,4 +1,4 @@
-"""#8091: a train's whole-tests on hosted Linux, report-only (hosted_whole.py, [ci].hosted_whole)."""
+"""#8091: a train's whole-tests on hosted Linux, report-only; #9171: the rung mode (hosted_whole.py, [ci].hosted_whole)."""
 from __future__ import annotations
 
 import pytest
@@ -232,47 +232,59 @@ def test_the_rung_key_loads_and_any_other_value_is_refused():
         ci.load({"ci": {"hosted_whole": "on"}})
 
 
-def test_a_github_green_first_takes_the_rung_and_the_macs_are_not_waited_for(world, monkeypatch):
-    import threading
+def _stoppable_mac(stopped_by=None):
+    """A Macs' rung that ends the way run_command does when its key is cancelled: it notes the hit and answers red."""
     import time
+    from fichero_builder import check_tool
+
+    def local(*a):
+        while not check_tool.cancel_requested():
+            time.sleep(0.01)
+        check_tool.CANCEL_HIT.add(check_tool._KEY[0])
+        if stopped_by is not None:
+            stopped_by.set()
+        return False, "cancelled"
+    return local
+
+
+def test_a_github_green_first_takes_the_rung_and_stops_the_macs(world, monkeypatch):
+    import threading
+    from fichero_builder import check_tool
     _rung_world(world)
-    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
     _hosted_says(monkeypatch, "green")
-    never = threading.Event()
-    facts = type("F", (), {})()
-    t0 = time.monotonic()
+    check_tool._KEY[0] = "train t1 whole-tests"
+    facts, stopped = type("F", (), {})(), threading.Event()
     try:
-        res = _rung(world, lambda *a: (never.wait(), (True, "mac"))[1], facts=facts)
+        res = _rung(world, _stoppable_mac(stopped), facts=facts)
     finally:
-        never.set()
-    assert res[0] is True and "hosted" in res[1] and time.monotonic() - t0 < 5, "the Macs' run is still going: the train does not wait for it"
+        check_tool._KEY[0] = None
+    assert res[0] is True and "hosted" in res[1] and stopped.is_set(), "the Macs' run was stopped, not waited for"
     assert facts.last == {"dirs": list(RUNG_DIRS)}, "the hosted green covers the owed dirs, so no owed-not-run lockout (#9171)"
+    assert not check_tool.CANCELLED and not check_tool.CANCEL_HIT, "the cancel is cleared when the rung ends"
 
 
 def test_a_mac_red_that_lands_after_a_github_green_still_holds_the_train(world, monkeypatch):
     import time
     _rung_world(world)
-    monkeypatch.setattr(hosted_whole, "GRACE_S", 5.0)
     _hosted_says(monkeypatch, "green")
-    assert _rung(world, lambda *a: (time.sleep(0.2), (False, "mac red"))[1]) == (False, "mac red")
+    assert _rung(world, lambda *a: (time.sleep(0.2), (False, "mac red"))[1]) == (False, "mac red"), "a red that was not a stop holds"
 
 
 def test_a_github_red_is_a_red_whatever_the_macs_say(world, monkeypatch):
-    import threading
+    from fichero_builder import check_tool
     _rung_world(world)
     _hosted_says(monkeypatch, "red")
-    never = threading.Event()
+    check_tool._KEY[0] = "train t1 whole-tests"
     try:
-        res = _rung(world, lambda *a: (never.wait(), (True, "mac"))[1])
+        res = _rung(world, _stoppable_mac())
     finally:
-        never.set()
+        check_tool._KEY[0] = None
     assert res[0] is False and "hosted" in res[1]
 
 
 def test_a_mac_green_first_wins_and_a_github_run_that_never_answers_does_not_hold_it(world, monkeypatch):
     import threading
     _rung_world(world)
-    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
     never = threading.Event()
     monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: (never.wait(), {"hosted": "not-run"})[1])
     try:
@@ -287,21 +299,44 @@ def test_no_hosted_answer_and_a_mac_red_is_the_macs_red(world, monkeypatch):
     assert _rung(world, lambda *a: (False, "mac red")) == (False, "mac red")
 
 
-def test_a_mac_green_in_rung_mode_hands_its_facts_to_the_calling_thread(world, monkeypatch):
-    """#9171: `facts` is a threading.local; the Macs' rung writes its dirs on the race thread, and the caller's `facts.last` must carry them."""
+def test_the_macs_rung_runs_on_the_calling_thread_with_its_per_thread_train_state(world, monkeypatch):
+    """#9171: facts, TRAIN_LIMIT and JUDGE are threading.locals the train sets on its own thread; the Macs' rung must see and write them there."""
     import threading
+    from fichero_builder import check_tool, train
     _rung_world(world)
-    monkeypatch.setattr(hosted_whole, "GRACE_S", 0.05)
     never = threading.Event()
     monkeypatch.setattr(hosted_whole, "_hosted", lambda *a, **k: (never.wait(), {"hosted": "not-run"})[1])
-    facts = threading.local()
-    facts.last = {}
+    facts, seen = threading.local(), {}
+    check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = 1234.0, True
+    train.JUDGE.known_reds = 0
 
     def local(*a):
+        seen.update(at=check_tool.TRAIN_LIMIT.at, no_local=check_tool.TRAIN_LIMIT.no_local, thread=threading.current_thread())
         facts.last = {"dirs": list(RUNG_DIRS), "reach": "r"}
+        train.JUDGE.known_reds = 3
         return True, "mac green"
     try:
         assert _rung(world, local, facts=facts) == (True, "mac green")
     finally:
         never.set()
-    assert facts.last == {"dirs": list(RUNG_DIRS), "reach": "r"}, "a Mac green keeps the dirs it covered: no owed-not-run lockout"
+        check_tool.TRAIN_LIMIT.at, check_tool.TRAIN_LIMIT.no_local = None, False
+    assert seen["at"] == 1234.0 and seen["no_local"] is True and seen["thread"] is threading.current_thread()
+    assert facts.last == {"dirs": list(RUNG_DIRS), "reach": "r"} and train.JUDGE.known_reds == 3
+
+
+def test_run_command_ends_a_command_whose_key_is_cancelled_and_notes_the_hit(tmp_path):
+    """#9171: the hosted verdict stops the Macs' commands through check_tool.CANCELLED, with no cancel file."""
+    import threading
+    import time
+    from fichero_builder import check_tool
+    check_tool._KEY[0] = "train t9 whole-tests"
+    threading.Timer(0.3, lambda: check_tool.CANCELLED.add("train t9 whole-tests")).start()
+    t0 = time.time()
+    try:
+        r = check_tool.run_command("sleep", ["sleep", "30"], tmp_path, 60, as_jail=False)
+        hit = "train t9 whole-tests" in check_tool.CANCEL_HIT
+    finally:
+        check_tool._KEY[0] = None
+        check_tool.CANCELLED.discard("train t9 whole-tests")
+        check_tool.CANCEL_HIT.discard("train t9 whole-tests")
+    assert not r["ok"] and hit and time.time() - t0 < 10

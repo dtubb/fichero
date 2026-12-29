@@ -7,12 +7,11 @@ The candidate is not public: it holds step commits no one has pushed. It goes to
 base..candidate is clean (push_gate.gitleaks_scan, in a scratch tree of its own, on a runner); anything else is a `not-run` row with
 the reason, and nothing is pushed. It goes to `builder/train-<id>`, a ref no workflow's push trigger names (actions.HEAD_PREFIX), and
 python-check.yml is dispatched from builder/guards at the pinned sha, as a check's hosted Python rung is. A train reports once, for
-its first whole-tests run: the step searches and bisects that follow are the Macs' alone."""
+its first whole-tests run: the step searches and bisects that follow are the Macs' alone. In `rung` mode (#9171) every whole-tests
+run of the train (its first, and each search or bisect run) races GitHub against the Macs; the Macs' run stays on the train's own thread."""
 from __future__ import annotations
 
-import queue as thread_queue
 import threading
-import time
 import tomllib
 from pathlib import Path
 
@@ -20,8 +19,6 @@ from fichero_builder import journal
 
 REPORTED: set = set()  # train ids already reported in this process
 LOCAL_WAIT_S = 3 * 3600.0  # the report row waits this long for the Macs' verdict, then says local "none"
-GRACE_S = 5.0  # rung (#9171): after the first green, a red from another runner that lands within this still holds the train
-# ceiling: a runner that does not stop when cancelled is left to finish in its own thread (the Macs' rung has no cancel)
 PREFIXES = ("fichero-server/", "fichero-builder/")  # what python-check.yml runs (check_tool.HOSTED_PY_PREFIXES)
 
 
@@ -61,46 +58,41 @@ def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str,
     return res
 
 
-def race(runners, *, grace_s: float | None = None, fallback: str = "mac") -> tuple[str, tuple]:
-    """local.train.whole-tests-first-green-wins (#9171): `runners` is [(name, fn(cancel))], each fn returning (ok, why) with ok True,
-    False (red) or None (no verdict). The first green answers and cancel is set for the rest. A red from any runner is the answer at
-    once. After a green, a red that lands within `grace_s` still holds the train. With no verdict, the `fallback` runner's answer.
-    Returns (winner's name, its (ok, why))."""
-    grace_s = GRACE_S if grace_s is None else grace_s
-    cancel, answers, out = threading.Event(), thread_queue.Queue(), {}
+def race(hosted, local, *, key: str) -> tuple[str, tuple]:
+    """local.train.whole-tests-first-green-wins (#9171): `hosted()` runs on a worker thread and `local()` on the calling thread, so the
+    Macs' run keeps the train's per-thread state (limits, key, judge, facts) and the tree and jail outlive it. Each returns (ok, why)
+    with ok True, False (red) or None (no verdict). A hosted verdict puts `key` in check_tool.CANCELLED: the Macs' commands end at their
+    next poll (check_tool.cancel_requested) and, when one did stop for that reason, the hosted verdict answers. A Mac red that was not a
+    stop, and a hosted red, hold the train. With no verdict from the Macs, the hosted answer is waited for. Returns (winner, (ok, why))."""
+    from fichero_builder import check_tool
+    got, done = {}, threading.Event()
 
-    def run(name, fn):
+    def run_hosted():
         try:
-            r = fn(cancel)
+            r = hosted()
         except Exception as e:  # noqa: BLE001 - a runner that raised proved nothing: no verdict, never a green
-            r = (None, f"{name}: NOT RUN: {type(e).__name__}: {e}"[:300])
-        answers.put((name, r))
+            r = (None, f"github: NOT RUN: {type(e).__name__}: {e}"[:300])
+        got["r"] = r
+        if r[0] is not None and key:  # no key, no cancel: the Macs' run then ends on its own
+            check_tool.CANCELLED.add(key)
+        done.set()
 
-    for name, fn in runners:
-        threading.Thread(target=run, args=(name, fn), name=f"whole-tests-{name}", daemon=True).start()
-    pending, win = len(runners), None
-    while pending and win is None:
-        name, r = answers.get()
-        pending -= 1
-        out[name] = r
-        if r[0] is False:
-            cancel.set()
-            return name, r
-        if r[0] is True:
-            win = (name, r)
-    if win is None:
-        return fallback, out.get(fallback, (None, "whole-tests: NOT RUN: no runner answered"))
-    cancel.set()
-    deadline = time.monotonic() + grace_s
-    while pending:
-        try:
-            name, r = answers.get(timeout=max(0.0, deadline - time.monotonic()))
-        except thread_queue.Empty:
-            break
-        pending -= 1
-        if r[0] is False:
-            return name, r
-    return win
+    threading.Thread(target=run_hosted, name="whole-tests-github", daemon=True).start()
+    try:
+        r = local()
+    except Exception as e:  # noqa: BLE001
+        r = (None, f"mac: NOT RUN: {type(e).__name__}: {e}"[:300])
+    stopped = key in check_tool.CANCEL_HIT
+    check_tool.CANCELLED.discard(key)
+    check_tool.CANCEL_HIT.discard(key)
+    if stopped and got.get("r", (None,))[0] is not None:
+        return "github", got["r"]
+    if r[0] is False or (r[0] is True and got.get("r", (None,))[0] is not False):
+        return "mac", r
+    if r[0] is True:  # the Macs are green and GitHub already said red: a red from any is a red
+        return "github", got["r"]
+    done.wait(LOCAL_WAIT_S)  # the Macs had no verdict: GitHub's own bounded wait decides
+    return ("github", got["r"]) if "r" in got else ("mac", r)
 
 
 def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, facts) -> tuple:
@@ -113,7 +105,7 @@ def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid:
         return local(tree, cand, files)
     hosted_row: dict = {}
 
-    def github(cancel):
+    def github():
         row = {"train": tid, "sha": cand, "paths": paths}
         try:
             row.update(_hosted(repo, pinned, tid, base, cand, paths, cfg))
@@ -123,17 +115,8 @@ def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid:
         verdict = {"green": True, "red": False}.get(row["hosted"])
         return verdict, f"hosted whole-tests {row['hosted']} on GitHub (run {row.get('run', '')})"
 
-    mac_facts: dict = {}
-
-    def mac(cancel):
-        r = local(tree, cand, files)
-        if facts is not None:  # `facts` is a threading.local: the Macs' rung wrote its dirs, infra and base marks on this race thread
-            mac_facts.update(getattr(facts, "last", {}))
-        return r
-
-    name, res = race([("github", github), ("mac", mac)])
-    if name == "mac" and facts is not None:  # carried to the calling thread, which the rung row and the train greens read
-        facts.last = {**getattr(facts, "last", {}), **mac_facts}
+    from fichero_builder import check_tool
+    name, res = race(github, lambda: local(tree, cand, files), key=check_tool._KEY[0] or "")
     journal.append("ci", state="train-python-rung", train=tid, sha=cand, paths=paths, winner=name, hosted=hosted_row.get("hosted", "none"),
                    run=hosted_row.get("run", ""), ok=res[0])
     if res[0] is True and name == "github" and facts is not None:
