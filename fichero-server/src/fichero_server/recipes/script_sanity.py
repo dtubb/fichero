@@ -247,6 +247,11 @@ class PageReport:
         return Counter(f.kind for line in self.lines for f in line)
 
     @property
+    def by_script(self) -> Counter[str]:
+        """Flags that name a foreign script (`outside-script`, `confusable`), counted by that script."""
+        return Counter(c for line in self.lines for f in line if f.kind in ("outside-script", "confusable") for c in f.scripts)
+
+    @property
     def flagged_chars(self) -> int:
         """Characters carrying at least one flag (a word counts its letters once)."""
         return sum(len(self._spans(i)) for i in range(len(self.lines)))
@@ -258,10 +263,11 @@ class PageReport:
         return spans
 
 
-def check_page(lines: Iterable[str], scripts: Iterable[str], pua: Iterable[str] = ()) -> PageReport:
+def check_page(lines: Iterable[str], scripts: Iterable[str], pua: Iterable[str] = (),
+               convention: str | None = None) -> PageReport:
     given = list(lines)
     wanted = frozenset(scripts)
-    return PageReport(tuple(check_line(t, wanted, pua) for t in given), sum(len(t) for t in given))
+    return PageReport(tuple(check_line(t, wanted, pua, convention) for t in given), sum(len(t) for t in given))
 
 
 @dataclass(frozen=True)
@@ -269,6 +275,7 @@ class Penalty:
     share: float                      # flagged characters over all characters, 0 to 1
     counts: dict[str, int] = field(default_factory=dict)
     reason: str = ""
+    by_script: dict[str, int] = field(default_factory=dict)  # the foreign scripts behind `outside-script` and `confusable`
 
 
 def penalty(pages: Iterable[PageReport]) -> Penalty:
@@ -282,4 +289,7 @@ def penalty(pages: Iterable[PageReport]) -> Penalty:
     if not flagged:
         return Penalty(0.0)
     said = ", ".join(f"{n} {kind}" for kind, n in sorted(counts.items()))
-    return Penalty(flagged / chars if chars else 0.0, dict(counts), f"{flagged} characters flagged ({said})")
+    by_script: Counter[str] = Counter()
+    for p in reports:
+        by_script.update(p.by_script)
+    return Penalty(flagged / chars if chars else 0.0, dict(counts), f"{flagged} characters flagged ({said})", dict(by_script))

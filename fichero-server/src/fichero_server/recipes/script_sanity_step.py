@@ -37,6 +37,11 @@ def _project_scripts(db: Any) -> list[str]:
     return [s for s in answers.get("scripts") or [] if isinstance(s, str)]
 
 
+def scripts_for(db: Any, texts: list[str]) -> list[str]:
+    """The scripts to check `texts` against: the project's saved scripts, else those found in the texts themselves."""
+    return _project_scripts(db) or sorted(ss.detect_scripts(texts))
+
+
 def check_pages(db: Any, documents: list[str], *, pua: list[str] | None = None,
                 stop: Callable[[], bool] | None = None) -> dict[str, Any]:
     """The account: `scripts` checked against and where they came from, `pages`, `flagged_lines`, `counts` by kind,
