@@ -1305,8 +1305,16 @@ def test_the_ready_check_skips_its_guard_copy_with_no_guards_because_the_guards_
 
     repo = Path(__file__).resolve().parents[4]
     w = tmp_path / "w"
+    # the script finds its builder package from its own place (scripts/../..), so the copy keeps the repo's layout: the
+    # wrapper at scripts/, the real script under fichero-builder/fichero_builder/scripts/, the package beside it (#8705)
     (w / "scripts").mkdir(parents=True)
-    shutil.copy(repo / "fichero-builder" / "fichero_builder" / "scripts" / "lane_ready_check.sh", w / "scripts" / "lane_ready_check.sh")
+    shutil.copy(repo / "scripts" / "lane_ready_check.sh", w / "scripts" / "lane_ready_check.sh")
+    pkg = repo / "fichero-builder" / "fichero_builder"
+    (w / "fichero-builder" / "fichero_builder" / "scripts").mkdir(parents=True)
+    for child in pkg.iterdir():  # the package's code, linked; its scripts/ dir is the copy above
+        if child.name != "scripts":
+            (w / "fichero-builder" / "fichero_builder" / child.name).symlink_to(child)
+    shutil.copy(pkg / "scripts" / "lane_ready_check.sh", w / "fichero-builder" / "fichero_builder" / "scripts" / "lane_ready_check.sh")
     (w / "harness.toml").write_text('[models.display]\nsonnet = "Claude Sonnet 5.5"\n')
     (w / "pipeline" / "projects").mkdir(parents=True)
     (w / "pipeline" / "projects" / "fichero.toml").write_text('[repo]\npython_path = "."\n[[ladder]]\nname = "fast-guards"\nskip = []\n')
