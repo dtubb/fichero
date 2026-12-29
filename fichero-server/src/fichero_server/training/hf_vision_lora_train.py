@@ -99,6 +99,31 @@ def answer_only(labels: list[int], prompt_length: int) -> list[int]:
     return [-100] * min(prompt_length, len(labels)) + labels[prompt_length:]
 
 
+def prompt_length(input_ids: list[int], header: list[int]) -> int:
+    """Where the teacher's answer starts: just after the last assistant header (the tokens the chat template adds
+    for a generation prompt) in a sample's ids, so one processor call per sample gives both ids and the boundary."""
+    for start in range(len(input_ids) - len(header), -1, -1):
+        if input_ids[start:start + len(header)] == header:
+            return start + len(header)
+    raise ValueError("no assistant header in the sample's token ids")
+
+
+def pad_batch(samples: list[dict], pad_id: int) -> dict:
+    """Samples of one line each (tensors of shape [1, n]) as one micro-batch, right-padded: the ids with `pad_id`, the
+    mask with 0, the labels with -100; the picture tensors are joined end to end."""
+    import torch
+
+    width = max(s["input_ids"].shape[1] for s in samples)
+    out = {}
+    for key, fill in (("input_ids", pad_id), ("attention_mask", 0), ("labels", -100)):
+        out[key] = torch.cat([torch.nn.functional.pad(s[key], (0, width - s[key].shape[1]), value=fill)
+                              for s in samples])
+    for key in samples[0]:
+        if key not in out:
+            out[key] = torch.cat([s[key] for s in samples])
+    return out
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", required=True)
@@ -110,7 +135,9 @@ def main() -> None:
     parser.add_argument("--merged", action="store_true", help="also write the merged model (as large as the base); "
                         "the adapter is always written")
     parser.add_argument("--resume", default=None, help="a last.ckpt a stopped part left (`compute.tune.survives-the-time-limit`)")
-    parser.add_argument("--accumulate", type=int, default=8)
+    parser.add_argument("--accumulate", type=int, default=8, help="lines per optimiser step")
+    parser.add_argument("--micro-batch", type=int, default=4, help="lines per forward pass")
+    parser.add_argument("--workers", type=int, default=4, help="processes that decode and preprocess the lines")
     parser.add_argument("--arm", default="answer", help="answer, why, thinking or review (a reasons set's arm)")
     parser.add_argument("--all-lines", action="store_true", help="an A/B arm on every line it has, not only "
                         "the lines every arm covers")
@@ -146,29 +173,50 @@ def main() -> None:
 
         set_peft_model_state_dict(model, load_file(os.path.join(args.resume + ".adapter", "adapter_model.safetensors")))
 
-    def encode(pair: dict) -> dict:
-        image = Image.open(os.path.join(args.data, pair["image"])).convert("RGB")
-        full = processor.apply_chat_template(messages(pair, with_answer=True), tokenize=False)
-        prompt = processor.apply_chat_template(messages(pair, with_answer=False), tokenize=False,
-                                               add_generation_prompt=True)
-        batch = processor(text=[full], images=[image], return_tensors="pt")
-        prompt_length = processor(text=[prompt], images=[image], return_tensors="pt")["input_ids"].shape[1]
-        batch["labels"] = torch.tensor([answer_only(batch["input_ids"][0].tolist(), prompt_length)])
-        return {k: v.to("cuda") for k, v in batch.items()}
+    bare = {"prompt": "", "answer": ""}
+    plain = processor.apply_chat_template(messages(bare, with_answer=False), tokenize=False)
+    asked = processor.apply_chat_template(messages(bare, with_answer=False), tokenize=False, add_generation_prompt=True)
+    header = processor.tokenizer(asked[len(plain):], add_special_tokens=False)["input_ids"]
 
+    class Lines(torch.utils.data.Dataset):
+        def __init__(self, pairs: list[dict]) -> None:
+            self.pairs = pairs
+
+        def __len__(self) -> int:
+            return len(self.pairs)
+
+        def __getitem__(self, index: int) -> dict:
+            pair = self.pairs[index]
+            image = Image.open(os.path.join(args.data, pair["image"])).convert("RGB")
+            full = processor.apply_chat_template(messages(pair, with_answer=True), tokenize=False)
+            batch = processor(text=[full], images=[image], return_tensors="pt")
+            ids = batch["input_ids"][0].tolist()
+            batch["labels"] = torch.tensor([answer_only(ids, prompt_length(ids, header))])
+            return dict(batch)
+
+    pad_id = processor.tokenizer.pad_token_id or 0
+
+    def batches(pairs: list[dict]):
+        loader = torch.utils.data.DataLoader(Lines(pairs), batch_size=args.micro_batch, shuffle=False,
+                                             num_workers=args.workers, collate_fn=lambda b: pad_batch(b, pad_id))
+        for batch in loader:
+            yield {k: v.to("cuda") for k, v in batch.items()}
+
+    micro_per_step = max(1, args.accumulate // args.micro_batch)
     trainable = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable, lr=args.lr)
     for epoch in range(1, args.epochs + 1):
         model.train()
         random.Random(epoch).shuffle(train)
         running = 0.0
-        for step, pair in enumerate(train, 1):
+        for micro, batch in enumerate(batches(train), 1):
+            step = min(micro * args.micro_batch, len(train))
             if already_done(epoch, step, resume):
                 continue
-            loss = model(**encode(pair)).loss / args.accumulate
+            loss = model(**batch).loss / micro_per_step
             loss.backward()
             running += loss.item()
-            if step % args.accumulate == 0 or step == len(train):
+            if micro % micro_per_step == 0 or step == len(train):
                 optimizer.step()
                 optimizer.zero_grad()
             if stop:
@@ -179,12 +227,12 @@ def main() -> None:
                 write_state(ckpt, epoch, step)
                 print(f"stopped after epoch {epoch} step {step}; checkpoint {ckpt}", flush=True)
                 sys.exit(0)
-            if step % 200 == 0:
-                print(f"epoch {epoch} step {step}/{len(train)} loss {running * args.accumulate / step:.4f}", flush=True)
+            if micro % max(1, 200 // args.micro_batch) == 0:
+                print(f"epoch {epoch} step {step}/{len(train)} loss {running * micro_per_step / micro:.4f}", flush=True)
         if aside:
             model.eval()
             with torch.no_grad():
-                held = sum(model(**encode(pair)).loss.item() for pair in aside) / len(aside)
+                held = sum(model(**batch).loss.item() * len(batch["input_ids"]) for batch in batches(aside)) / len(aside)
             print(f"epoch {epoch} loss on {len(aside)} pairs kept aside: {held:.4f}", flush=True)
 
     model.save_pretrained(os.path.join(args.out, "adapter"))
