@@ -15,11 +15,17 @@ def load_orders(state) -> None:
     ORDERS[0] = project_sync.Cache(state / "project-sync.db").orders()
 
 
-def build_order(lane: dict) -> int | None:
-    """#8699: the lowest cached Order of the cursor step's issues; None when none of them has one in the cache."""
-    s = lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None
+def step_order(s: dict | None) -> int | None:
+    """#8699: the lowest cached Order of a step's issues; None when none of them has one in the cache."""
     vals = [ORDERS[0][n] for n in (s or {}).get("issues") or [] if n in ORDERS[0]]
     return min(vals) if vals else None
+
+
+def build_order(lane: dict) -> int | None:
+    """#8699: the cached Order of the lane's cursor step."""
+    return step_order(lane["steps"][lane["cursor"]] if lane["cursor"] < len(lane["steps"]) else None)
+
+
 STARVED_S = 2 * 3600  # a queued head with no writer this long raises one alert naming what holds the slots
 
 
