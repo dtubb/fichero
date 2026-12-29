@@ -95,6 +95,11 @@ runner's `tempfile.gettempdir()`), NOT `/var/folders` as the Evidence section fi
   `::test_configured_library_allowed_roots_permits_a_library_under_it` (the engine's
   `configured_library_allowed_roots()` + `path_within_any_root()` then actually permit a library
   under that dir while rejecting one under the disposable app-home).
+- `harness.test-app-allowed-roots` — **[PARTIAL]** (#8322) the test app, launched with
+  `FICHERO_LIBRARY_ALLOWED_ROOTS`, hands that value to its embedded engine (the only inherited FICHERO_* key
+  kept), so the engine's `path_security` rule refuses any library outside those roots and the test app can never
+  open the owner's library. Test: `EmbeddedEngineAllowedRootsTests.swift`. Not built: the Fichero Test
+  configuration itself (its own bundle id) that sets it.
 - `harness.content-renders` [OK] — **the open layer.** The EntityService transport fix
   (commit c6f8a589c, "route EntityService off raw URLSession onto the centralized transport")
   plus the shared-session harness wiring landed the flow this spec was blocked on:

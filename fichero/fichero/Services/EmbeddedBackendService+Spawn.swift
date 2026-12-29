@@ -330,7 +330,9 @@ extension EmbeddedBackendService {
         accessMaterial: RemoteAccessTLSMaterial?,
         publicBaseURL: URL?
     ) -> [String: String] {
-        var environment = Self.childEnvironmentBase(inheriting: ProcessInfo.processInfo.environment)
+        let inherited = ProcessInfo.processInfo.environment
+        var environment = Self.childEnvironmentBase(inheriting: inherited)
+            .merging(Self.allowedRootsPassThrough(inheriting: inherited)) { _, kept in kept }
         // Engine watches this PID and self-terminates if we die without a
         // chance to call .stop() (e.g., SIGKILL). Belt-and-braces with the
         // applicationWillTerminate path.
