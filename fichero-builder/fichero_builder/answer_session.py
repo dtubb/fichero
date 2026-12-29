@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import journal, models, queue, waiting
+from fichero_builder import brief_tool, journal, models, queue, waiting
 
 CAP = 12000  # characters of one file in the session's prompt
 DIFF_CAP = 20000  # characters of the step's diff in the session's prompt
@@ -76,11 +76,22 @@ def _diff(lane: dict, s: dict) -> str:
     return r.stdout[:DIFF_CAP] if r.returncode == 0 else ""
 
 
+ISSUE_CAP = 3000  # characters of one linked issue's body in the session's prompt
+
+
+def _issue_text(n: int) -> str:
+    try:
+        i = brief_tool.fetch_issue(n)
+    except (RuntimeError, OSError, subprocess.SubprocessError, ValueError, KeyError) as e:  # said in the prompt, so the answerer knows it lacks this issue
+        return f"#{n}: not read ({e})"
+    return f"#{n} {i['title']}\n{(i.get('body') or '')[:ISSUE_CAP]}"
+
+
 def prompt_of(root, a: dict, s: dict, diff: str = "") -> str:
     brief = _read(s.get("brief", ""))
     specs = [p for p in dict.fromkeys(SPEC.findall(brief))]
     parts = [f"A worker on step {a['step']} of lane {a['lane']} asked a question.\n\nQUESTION:\n{_read(a.get('evidence', '')) or a['what']}",
-             f"STEP BRIEF:\n{brief}", f"ISSUES LINKED TO THE STEP: {', '.join(f'#{n}' for n in s.get('issues') or ()) or 'none'}"]
+             f"STEP BRIEF:\n{brief}", "ISSUES LINKED TO THE STEP:\n" + ("\n\n".join(_issue_text(n) for n in s.get("issues") or ()) or "none")]
     if diff:
         parts.append(f"DIFF OF THE STEP (against {queue.BASE_REF}):\n{diff}")
     parts += [f"SPEC {p}:\n{_read(Path(root) / p)}" for p in specs]
