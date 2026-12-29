@@ -231,3 +231,57 @@ def test_a_blocked_step_counts_against_the_slots_again_once_it_resumes_writing(s
             lane["steps"][0].update(state="fixing", entered_at=queue._now())
             queue.store(lane)
     assert queue._working(handles) == 1, "b1 writes again and holds a slot; b2 is still blocked"
+
+
+def _sent_low_lane(state, lane_id):
+    """#9156: a non-priority lane whose one step is sent and holds a worker slot."""
+    queue.add(lane_id, f"/w/{lane_id}", "1.1", str(state / "b"), [1])
+    lane = next(x for x in queue.load() if x["id"] == lane_id)
+    lane["steps"][0]["state"] = "sent"
+    queue.store(lane)
+
+
+def test_a_priority_head_waiting_for_full_workers_starts_and_one_idle_low_lane_closes_with_its_handoff_kept(state):
+    """#9156: workers=2, two low lanes idle at a prompt, one wave head queued: the head starts, one low lane is closed idle, its handoff kept
+    and its step queued to resume from it; the other keeps its window."""
+    _sent_low_lane(state, "lo1")
+    _sent_low_lane(state, "lo2")
+    queue.add("wave", "/w/wave", "1.1", str(state / "b"), [3])
+    queue.apply_loop_cfg({"priority": ["wave"]})
+    fake = Fake()
+    fake.procs.handoff_of = lambda lane: "handoff text" if lane["id"] in ("lo1", "lo2") else ""
+    handles = {"lo1": "proc-a", "lo2": "proc-b"}
+    queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert [s[0] for s in fake.starts] == ["wave"], "the wave head took the slot the low lane freed"
+    assert len(fake.stops) == 1 and fake.stops[0] in ("lo1", "lo2"), "exactly one low lane was closed"
+    closed = fake.stops[0]
+    kept = ({"lo1", "lo2"} - {closed}).pop()
+    assert closed not in handles and kept in handles
+    step = {x["id"]: x["steps"][0] for x in queue.load()}[closed]
+    assert step["state"] == "queued" and "handoff" not in step, "the handoff moved into the resume brief"
+    assert "handoff text" in Path(step["resume_brief"]).read_text()
+
+
+def test_a_low_lane_mid_call_is_not_killed_while_a_priority_head_waits(state):
+    """#9156: a low lane with no handoff is mid tool call: it finishes that call, its window stays open."""
+    _sent_low_lane(state, "lo1")
+    _sent_low_lane(state, "lo2")
+    queue.add("wave", "/w/wave", "1.1", str(state / "b"), [3])
+    queue.apply_loop_cfg({"priority": ["wave"]})
+    fake = Fake()
+    handles = {"lo1": "proc-a", "lo2": "proc-b"}
+    queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert fake.stops == [] and set(handles) == {"lo1", "lo2"}, "no low lane was closed"
+    assert fake.starts == [], "the head waits: no slot was freed"
+
+
+def test_with_no_priority_head_waiting_no_low_lane_yields(state):
+    """#9156: the yield runs only while a priority head waits for a worker slot."""
+    _sent_low_lane(state, "lo1")
+    _sent_low_lane(state, "lo2")
+    queue.apply_loop_cfg({"priority": ["wave"]})
+    fake = Fake()
+    fake.procs.handoff_of = lambda lane: "handoff text"
+    handles = {"lo1": "proc-a", "lo2": "proc-b"}
+    queue.tick(fake.procs, handles, workers_n=2, push=False, out=lambda s: None)
+    assert fake.stops == [] and set(handles) == {"lo1", "lo2"}
