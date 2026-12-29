@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, guard_driver, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots
 
 
 @dataclass(frozen=True)
@@ -850,7 +850,7 @@ def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
     h1, m1, h2, m2 = map(int, HOURS.fullmatch(span).groups())
     t = time.localtime(time.time() if now is None else now)
     a, b, cur = h1 * 60 + m1, h2 * 60 + m2, t.tm_hour * 60 + t.tm_min
-    return "" if ((a <= cur < b) if a < b else (cur >= a or cur < b)) else f"outside its hours {span}"
+    return "" if daily_window.in_hours(cur, a, b) else f"outside its hours {span}"
 
 
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float) -> tuple[int, dict]:
@@ -2386,7 +2386,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if not sync["ok"]:
         journal.append("check", state="build-remote-down", rung=name, runner=host, detail=f"{'checkout' if keep_git else 'rsync'}: {sync['stderr_tail'][-200:]}")
         return {"_runner_refused": [f"{CHECKOUT_FAILED}: {sync['stderr_tail'][-200:].strip()}"]} if keep_git else None  # #8558: ssh connected, so never "unreachable"
-    b = [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"]  # that flag goes: its first build there resolves the packages into its own derived data
+    b = daily_window.for_name(name, cfg, [a.replace(GATE, rbase) for a in (cmd or cfg.build) if a != "-disableAutomaticPackageResolution"])  # #8592: a daily build's -jobs cap; that flag goes: its first build there resolves the packages into its own derived data
     i = b.index("-derivedDataPath") if "-derivedDataPath" in b[:-1] else 1 if Path(b[0]).name == "xcodebuild" else -1  # #8039: without one, Xcode makes ~/Library/Developer/Xcode/DerivedData/<name>-<hash of the run-* dir>, one per run, never swept
     if i >= 0:
         b[i:i + 2 * (b[i] == "-derivedDataPath")] = ["-derivedDataPath", derived, "-clonedSourcePackagesDirPath", f"{rbase}/SourcePackages"]  # SwiftPM checkouts outside every derived dir: a derived-data clean never refetches them
@@ -2407,7 +2407,7 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
         _built_set(cfg.build_remote, None)
     lock = (f"build-slot-{BUILD_SLOT[0]}.lock" if BUILD_SLOT[0] is not None  # declared machines: the heavy lock is per build slot (#6887)
             else "heavy-ios.lock" if name == "build-ios" and cfg.parallel_builds else "heavy.lock")  # side by side: the iOS compile has its own lock file
-    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(b)}"
+    script = f"{pre}cd {shlex.quote(tree)} && {shlex.join(daily_window.under_policy(name, cfg, b))}"  # #8592: taskpolicy goes last
     if (name in ("ui", WORKER_TEST) or b[-1] in ("test", "test-without-building")) and host in STALE_TEST_HOSTS:
         STALE_TEST_HOSTS.discard(host)
         script = f"{REAP_TEST_HOST}; {script}"  # #8028: runs under the locks below, so no other gate dir's live test host is there
@@ -2619,7 +2619,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     journal.append("daily-builds", state="start", builds=list(builds), detail=f"the daily builds start: {', '.join(builds)}")
     try:
         for name, argv in builds.items():
-            out.append((name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # an env red is kept; [ci].daily_hosted: GitHub
+            out.append((name, None) if daily_window.deferred(name, _train_waiting(_build_lock_path(cfg)), daily_window.host_row(runner_rows(), cfg.build_remote.partition(":")[0]), cfg.runner_max_load) else (name, daily_lock.hosted(root, cfg, name) or _remote_build(root, cfg, tuple(argv), name)))  # #8592: before each build, a deferral (None: not run today); an env red is kept; [ci].daily_hosted: GitHub
     finally:
         _KEY[0] = was
         journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))
@@ -4142,7 +4142,7 @@ def _build_hosts(cfg: Config, hour: int | None = None) -> tuple:
     if cfg.night_hours and cfg.night_build_remotes:
         a, b = cfg.night_hours
         h = time.localtime().tm_hour if hour is None else hour
-        if (a <= h < b) if a < b else (h >= a or h < b):
+        if daily_window.in_hours(h, a, b):
             return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.night_build_remotes)), cfg))
     return _free_first(cfg, by_idleness(_in_hours(cfg, tuple(cfg.build_remotes) or ((cfg.build_remote,) if cfg.build_remote else ())), cfg))
 

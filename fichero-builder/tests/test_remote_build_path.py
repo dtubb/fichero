@@ -240,6 +240,24 @@ def test_run_command_stops_a_group_past_its_deadline(tmp_path):
     assert r["timed_out"] and not r["ok"] and r["seconds"] < 20
 
 
+def test_a_daily_build_runs_at_four_jobs_under_background_policy_and_a_lane_build_does_not(tmp_path, monkeypatch):
+    """#8592 daily-yields-capped: the remote command of a daily build is `taskpolicy -b` with `-jobs 4`; a lane's build keeps its own command."""
+    argv = ("xcodebuild", "-scheme", "S", "-jobs", "10", "build-for-testing")
+    cfg = check_tool.Config(build=BUILD, build_remote=f"imac:{LOGICAL}", daily_builds={"tests": argv})
+    fake = Fake(monkeypatch, tmp_path)
+    assert check_tool._remote_build(tmp_path, cfg, argv, "tests", reuse=False)["ok"]
+    inner = shlex.split(shlex.split(dict(fake.argvs)["tests"][-1])[4])
+    i = inner.index("taskpolicy")
+    assert inner[i:i + 2] == ["taskpolicy", "-b"] and inner[i + 2] == "xcodebuild"
+    assert inner[inner.index("-jobs") + 1] == "4" and "10" not in inner
+    assert inner[inner.index("-derivedDataPath") + 1] == f"{REAL}/derived-tests" or inner[inner.index("-derivedDataPath") + 1].startswith(REAL), "the #8039 derived dir is still set"
+    assert "-resultBundlePath" in inner and f"{REAL}/results/tests.xcresult" in inner, "the result bundle is still asked for (the warnings check reads it)"
+    fake.argvs.clear()
+    assert check_tool._remote_build(tmp_path, cfg, argv, "build", reuse=False)["ok"]
+    lane = shlex.split(shlex.split(dict(fake.argvs)["build"][-1])[4])
+    assert "taskpolicy" not in lane and lane[lane.index("-jobs") + 1] == "10"
+
+
 def test_a_train_builds_the_mac_only_and_the_daily_builds_carry_the_ios_compile(tmp_path, monkeypatch):
     """#7183, moved off the train: `build_ios` runs in a lane's build rung, never in a train's; the daily builds run it as `ios`."""
     ios = ("xcodebuild", "-scheme", "I", "-derivedDataPath", "y", "build")

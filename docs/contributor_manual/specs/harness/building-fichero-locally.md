@@ -2808,9 +2808,9 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_remote_build_path.py::test_the_build_rung_compiles_ios_after_the_mac_and_not_after_a_red_mac` and `::test_a_train_builds_the_mac_only_and_the_daily_builds_carry_the_ios_compile`.
   Built 2026-11-08 (#6390, owner 2026-11-07: the iOS app and the Swift test target broke on integration and nothing saw it): what
   the build rung does not compile (the iOS Simulator app, the Swift test target) is built once a day. `[check.daily_builds]` names each command (`ios-sim`: the app for
-  `generic/platform=iOS Simulator`; `tests`: `build-for-testing` on macOS); the loop, busy lanes or not, runs `builder
-  daily-builds` once a day from the last start (`<state>/daily-builds.last`), on `[check].build_remote` only, never on this
-  Mac: the stable tree rsynced as for the build rung, each command with its own `derived-<name>` there, under the same locks,
+  `generic/platform=iOS Simulator`; `tests`: `build-for-testing` on macOS); the loop runs `builder
+  daily-builds` once a day from the last start (`<state>/daily-builds.last`) only inside `[loop].daily_hours` (default 01:00-05:00, local; from > to wraps midnight) and only when no merge train waits for a step (#8592, ruled 2026-12-29: the old "busy lanes or not" start drifted into the working day and starved a train), on `[check].build_remote` only, never on this
+  Mac: the stable tree rsynced as for the build rung, each command with its own `derived-<name>` there, under the same locks, each at `-jobs 4` under `taskpolicy -b` (#8592 daily-yields-capped, the test `test_a_daily_build_runs_at_four_jobs_under_background_policy_and_a_lane_build_does_not`), and each build deferred before it starts (a `daily-builds` row with `state=deferred`; that build is not run that day) while a train waits for the build lock or its host's load per core is over `[check].runner_max_load`,
   a green key reused. A `daily-builds` row each run; a red (a Swift source error) is an alert naming the command and its first
   error; the Air down is `not-run`, never a red, and waits the day. A red daily build keeps its whole output in
   `build-logs/daily-<name>-<stamp>-<host>.log` (the `scan-tests` run, `-local`), and its line and the alert's evidence name that file. The
@@ -2820,7 +2820,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `fichero-builder/tests/test_daily_red_reason.py` (every case) and
   `fichero-builder/tests/test_queue_verb.py::test_a_red_daily_build_alert_names_its_log_files_as_evidence`,
   `fichero-server/tests/unit/workflows/test_check_tool.py::test_the_daily_builds_run_each_named_command_on_the_build_remote_with_its_own_derived_data_and_never_here`,
-  `fichero-builder/tests/test_queue_verb.py::test_the_daily_builds_run_once_a_day_busy_lanes_or_not_and_a_red_one_is_an_alert`.
+  `fichero-builder/tests/test_queue_verb.py::test_the_daily_builds_run_once_a_day_in_the_night_window_and_a_red_one_is_an_alert`,
+  `fichero-builder/tests/test_daily_night_window.py` (the clock and a waiting train through `daily_when_due`) and `fichero-builder/tests/test_daily_window.py` (`in_daily_window`, `daily_hours_of`, `train_waiting`).
   Built 2026-11-08 (manager: five tree-scanning guardrail tests sat red on integration for hours, `test_db_access_guardrail`
   among them, because a batch runs only the test files it changes): `[check.whole_tests]` may map a prefix to a LIST, and a
   `.py` entry runs engine-shaped beside the changed tests in the green run. Each of the 55 tests that scan the repo through
