@@ -92,3 +92,29 @@ def test_an_app_route_keeps_the_old_build_rule_and_no_package_means_no_diff_read
     r = _route(["fichero/fichero/Views/A.swift"])
     assert "build" in train.names_for(["fichero/fichero/Views/A.swift"], BUILD_PATHS, NO_UI, route=r)
     assert package_only.route_for("/nonexistent", "b", ["h"], ["README.md"], PKGS, False).kind == "app"
+
+
+def _git_repo(tmp_path):
+    import subprocess
+    g = lambda *a: subprocess.run(["git", "-C", str(tmp_path), *a], check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    g("init", "-q", "-b", "main")
+    g("config", "user.email", "t@t")
+    g("config", "user.name", "t")
+    f = tmp_path / CORE / "Sources/FicheroCore/Foo.swift"
+    f.parent.mkdir(parents=True)
+    f.write_text("func a() {}\n")
+    g("add", ".")
+    g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    g("checkout", "-qb", "feat")
+    f.write_text("func a() {}\npublic func b() {}\n")
+    g("commit", "-qam", "pub")
+    return base, g("rev-parse", "HEAD")
+
+
+def test_a_public_change_in_a_real_diff_adds_the_build_and_a_failed_diff_takes_the_conservative_route(tmp_path):
+    base, head = _git_repo(tmp_path)
+    r = package_only.route_for(tmp_path, base, [head], [CORE_FILE], PKGS, True)
+    assert r.kind == "compile-only" and r.build
+    bad = package_only.route_for(tmp_path, "no-such-ref", ["no-such-head"], [CORE_FILE], PKGS, True)
+    assert bad.kind == "compile-only" and bad.build and "failed" in bad.why

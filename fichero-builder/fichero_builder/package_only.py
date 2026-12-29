@@ -8,9 +8,9 @@ and the hosted run. A package-only train with no swift-core result is red, never
 from __future__ import annotations
 
 import re
-import subprocess
 from dataclasses import dataclass
-from pathlib import Path
+
+from fichero_builder import train_files
 
 # a declaration keyword after `public` (its modifiers may come first); a line that only mentions `public` in a comment does not match
 PUBLIC_DECL = re.compile(r"\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:\w+(?:\(set\))?\s+)*(?:public|open)\s+(?:\w+(?:\(set\))?\s+)*"
@@ -39,7 +39,7 @@ def _under(path: str, pkg: str) -> bool:
     return path.startswith(pkg + "/")
 
 
-def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_result: dict | None = None) -> Route:
+def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | list = (), core_result: dict | bool | None = None) -> Route:
     """The route of a train over `files` (paths, from base to the candidate). `core`: the local Swift package dirs; `diff`: the unified
     diff of the package files with zero context (for `public_change`); `renames`: (old, new) pairs of renamed files; `core_result`:
     the swift-core rung's result, None when it did not run."""
@@ -52,7 +52,7 @@ def decide(files: list[str], core: tuple, *, diff: str = "", renames: tuple | li
     if public_change(diff) or migration:
         why = "changes a public declaration" if public_change(diff) else "a migration commit renames a file into a package's Sources/"
         return Route("compile-only", build=True, hosted=False, lock=True, red=False, why=f"{why}: the app's compile-only build-for-testing")
-    return Route("package-only", build=False, hosted=False, lock=False, red=core_result is None,
+    return Route("package-only", build=False, hosted=False, lock=False, red=not core_result,
                  why="package-only: swift test on the candidate, no build, no lock, no hosted run")
 
 
@@ -61,18 +61,27 @@ def route_for(repo, base: str, heads, files: list[str], core: tuple, core_run: b
     (the swift-core rung is named) stands for its result: without it a package-only route is red and keeps the build."""
     if not any(_under(f, p) for f in files for p in core):
         return decide(files, core)
-    diff, renames = diff_facts(repo, base, heads, core)
-    return decide(files, core, diff=diff, renames=renames, core_result={} if core_run else None)
+    try:
+        diff, renames = diff_facts(repo, base, heads, core)
+    except RuntimeError as e:  # the diff cannot be read: the conservative route, the app's compile-only build
+        return Route("compile-only", build=True, hosted=False, lock=True, red=False, why=str(e))
+    return decide(files, core, diff=diff, renames=renames, core_result=core_run)
 
 
 def diff_facts(repo, base: str, heads, core: tuple) -> tuple[str, list[tuple[str, str]]]:
-    """The unified zero-context diff of the package files and the (old, new) renames from `base` to each head (`git diff`, read-only)."""
+    """The zero-context diff of the package files and the (old, new) renames of each head merged onto `base`
+    (local.train.files-are-the-candidates-diff, as `train_files.files_changed`); a head that does not merge cleanly keeps the three-dot
+    diff. A failed `git diff` raises: an empty answer would read as no public change."""
     diff, renames = [], []
     for h in heads:
-        diff.append(subprocess.run(["git", "-C", str(Path(repo)), "diff", "-U0", "--no-color", f"{base}...{h}", "--", *core],
-                                   capture_output=True, text=True, errors="replace").stdout)
-        for line in subprocess.run(["git", "-C", str(Path(repo)), "diff", "--name-status", "-M", f"{base}...{h}"],
-                                   capture_output=True, text=True, errors="replace").stdout.splitlines():
+        tree = train_files._merged_tree(repo, base, h)
+        rng = (base, tree) if tree else (f"{base}...{h}",)
+        d = train_files._diff(repo, "-U0", "--no-color", *rng, "--", *core)
+        n = train_files._diff(repo, "--name-status", "-M", *rng)
+        if d.returncode or n.returncode:
+            raise RuntimeError(f"git diff {' '.join(rng)} failed: {(d.stderr or n.stderr).strip()}")
+        diff.append(d.stdout)
+        for line in n.stdout.splitlines():
             parts = line.split("\t")
             if parts and parts[0].startswith("R") and len(parts) == 3:
                 renames.append((parts[1], parts[2]))
