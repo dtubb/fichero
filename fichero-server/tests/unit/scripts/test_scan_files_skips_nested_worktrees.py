@@ -101,6 +101,9 @@ def test_a_real_guard_ignores_the_copy(tmp_path, monkeypatch):
     copy.parent.mkdir(parents=True)
     copy.write_text(orphan)
     monkeypatch.setattr(dead, "SWIFT_ROOT", tmp_path)
+    core = tmp_path.parent / (tmp_path.name + "-core")
+    core.mkdir()
+    monkeypatch.setattr(dead, "CORE_SOURCES", core)
     assert dead.scan() == {}
     (tmp_path / "Views").mkdir(exist_ok=True)
     (tmp_path / "Views" / "OrphanSheet.swift").write_text(orphan)
