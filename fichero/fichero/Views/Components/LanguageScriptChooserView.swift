@@ -48,7 +48,9 @@ struct LanguageScriptChooserView: View {
         do {
             return try await (scripts ? search.scripts(needle) : search.languages(needle))
         } catch {
-            if !error.isCancellationError { refusal = String(localized: "Could not search: \(error.localizedDescription)", comment: "Language chooser: the search failed; the argument is the error text") }
+            if !error.isCancellationError {
+                refusal = String(localized: "Could not search: \(error.localizedDescription)", comment: "Chooser: search failed")
+            }
             return []
         }
     }
@@ -63,8 +65,8 @@ struct LanguageScriptChooserView: View {
             let exact = found.first { $0.name.lowercased() == lowered || $0.code.lowercased() == lowered }
             guard let choice = exact ?? found.first else {
                 refusal = scripts
-                    ? String(localized: "Fichero doesn't know a script called “\(word)”.", comment: "Language chooser: the typed word is not a script the engine knows")
-                    : String(localized: "Fichero doesn't know a language called “\(word)”.", comment: "Language chooser: the typed word is not a language the engine knows")
+                    ? String(localized: "Fichero doesn't know a script called “\(word)”.", comment: "Chooser: unknown script")
+                    : String(localized: "Fichero doesn't know a language called “\(word)”.", comment: "Chooser: unknown language")
                 return
             }
             pick(choice)
