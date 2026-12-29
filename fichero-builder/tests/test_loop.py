@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from fichero_builder import __main__ as cli
-from fichero_builder import console, journal, queue
+from fichero_builder import console, done_range, journal, queue
 from test_queue_verb import Fake, lane, steps
 
 
@@ -677,6 +677,51 @@ def test_a_head_whose_every_commit_is_on_origin_by_patch_is_never_taken(state, t
     assert queue.intake_sha(lane_, "integration", 1, 0) == ""
     queue.add("lane-x", str(wt), "batch-1", str(state / "b1.1"), [], kind="external")
     assert "already on origin" in queue.done("lane-x", head)
+
+
+def _origin_landing(fake, wt):
+    fake.procs.origin_landing = lambda lane, step: done_range.origin_landing(lane["worktree"], "integration", step, [x.get("head") for x in lane["steps"] if x is not step])
+
+
+def test_a_step_whose_work_is_already_on_origin_is_landed_on_the_next_tick_and_nothing_is_sent(state, tmp_path):
+    """#8565: the lane's head is on origin/integration and a commit there cites the step's issue: the step is marked landed, its cursor
+    moves on, and no session is started for it (no alert either)."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    fake = Fake()
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert fake.starts == [] and fake.sent == [], "nothing was sent"
+    assert lane_x["steps"][0]["state"] == "landed" and lane_x["cursor"] == 1
+    assert _alerts() == []
+    rows = [r for r in journal.read() if r.get("event") == "queue" and r.get("state") == "landed"]
+    assert rows and g(wt, "rev-parse", "HEAD")[:9] in rows[-1]["detail"], "the journal row names the commit"
+
+
+def test_a_writer_reporting_an_empty_branch_whose_work_is_on_origin_is_landed_not_blocked(state, tmp_path):
+    """#8565: a writer's `already-landed` on a worker lane with its issue cited on origin lands the step; no alert."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][0]["state"] == "landed" and _alerts() == []
+
+
+def test_an_empty_branch_with_no_matching_commit_on_origin_still_alerts(state, tmp_path):
+    """#8565: the writer reports an empty branch and origin holds no commit citing the step's issue: the block alert stays."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#7)")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][0]["state"] == "blocked" and len(_alerts()) == 1
 
 
 def test_a_paused_external_lanes_done_is_recorded_and_waits_for_resume(state, capsys):

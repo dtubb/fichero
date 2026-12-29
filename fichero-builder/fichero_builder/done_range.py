@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 from fichero_builder import journal
 
@@ -38,6 +39,42 @@ def nothing_to_land(worktree: str, branch: str) -> bool:
     """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)
     return r.returncode == 0 and int(r.stdout.strip() or 0) == 0
+
+
+def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) -> str:
+    """#8565: the origin/<branch> commit that already lands this step's work, or '' (no match, or git cannot say). The step's head is its
+    recorded head or the tree's HEAD, and never another step's recorded head. A commit on origin citing one of the step's issues (`#N`)
+    lands it when the head is on origin and that commit is in the head's history, or when its patch-id is the head's (a rebased copy)."""
+    issues = step.get("issues") or []
+    if not issues or not Path(worktree).is_dir():
+        return ""
+    head = step.get("head") or _git(worktree, "rev-parse", "HEAD").stdout.strip()
+    if not head or head in other_heads:
+        return ""
+    origin = f"origin/{branch}"
+    cites = []
+    for n in issues:
+        cites += _git(worktree, "log", origin, "--format=%H", "-E", f"--grep=#{n}([^0-9]|$)").stdout.split()
+    if not cites:
+        return ""
+    if _git(worktree, "merge-base", "--is-ancestor", head, origin).returncode == 0 and any(
+            _git(worktree, "merge-base", "--is-ancestor", c, head).returncode == 0 for c in cites):
+        return head
+    mine = _patch_id(worktree, head)
+    return next((c for c in cites if mine and _patch_id(worktree, c) == mine), "")
+
+
+def _git(worktree: str, *a) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, *a], capture_output=True, text=True)
+
+
+def _patch_id(worktree: str, sha: str) -> str:
+    """`git patch-id --stable` of one commit's diff; '' when git cannot say."""
+    show = _git(worktree, "show", "--format=", sha)
+    if show.returncode:
+        return ""
+    r = subprocess.run(["git", "patch-id", "--stable"], input=show.stdout, capture_output=True, text=True)
+    return r.stdout.split(" ")[0] if r.returncode == 0 else ""
 
 
 def land_nothing(lane: dict, s: dict, end, move) -> bool:
