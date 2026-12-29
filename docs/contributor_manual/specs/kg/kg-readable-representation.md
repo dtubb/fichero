@@ -189,7 +189,9 @@ often the wrong subject; not multilingual.
   `KnowledgeGraphInspectorSectionTests`
   (`fichero/Tests/Unit/general/Views/Inspector/KnowledgeGraphInspectorSectionTests.swift`),
   `EntityClickthroughTests`
-  (`fichero/Tests/Unit/general/Views/Inspector/EntityClickthroughTests.swift`).
+  (`fichero/Tests/Unit/general/Views/Inspector/EntityClickthroughTests.swift`). *Built:* (#8515) its
+  `inspectorBoundaryReinjectsTheRequestBuses` reads the inspector's bus re-injection in
+  `ContentViewColumnInspector.swift`, where the `.inspector` content moved.
 - `kg.read.editor-saves-through-the-audited-action` — **[PARTIAL]** (#4833, BUILT in
   f58345950; stays open until the maintainer has used it) the per-sentence editor's save path
   (`InlineClaimEditor`) goes through `ClaimStore.patch` — the SAME audited `claim.patch`
