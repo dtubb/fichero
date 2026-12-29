@@ -149,3 +149,26 @@ def test_the_loop_runs_one_round_per_interval_on_its_own_thread_and_never_while_
     assert waves.when_due(tmp_path, every_s=3600) is False  # the marker is fresh: not due yet
     assert queue is not None
 
+
+
+def test_the_loop_feeds_only_a_project_that_has_a_harness_toml_and_starts_no_round_elsewhere(tmp_path, monkeypatch):
+    """The loop's tick (#8653): the feed reads the [brief] rules from harness.toml, so a root without one starts no round and
+    reads no GitHub; a project root with one is fed when due."""
+    import threading
+
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    ran = []
+    monkeypatch.setattr(waves, "run_feed", lambda root, client, q: ran.append(root) or {})
+    monkeypatch.setattr(waves, "GhClient", lambda: None)
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    assert waves.loop_tick(bare, every_s=0) is False
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "harness.toml").write_text("[brief]\nrules = []\n", encoding="utf-8")
+    assert waves.loop_tick(project, every_s=0) is True
+    for t in threading.enumerate():
+        if t.name == "waves-feed":
+            t.join(5)
+    assert ran == [project]

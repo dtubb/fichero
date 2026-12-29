@@ -400,3 +400,14 @@ def when_due(root, every_s: int = FEED_EVERY_S) -> bool:
     _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: run_feed(r, GhClient(), queue), root), name="waves-feed", daemon=True)
     _FEED_THREAD[0].start()
     return True
+
+
+def loop_tick(root, every_s: int = FEED_EVERY_S) -> bool:
+    """The loop's call each tick (#8653). Only a project whose harness.toml has a [brief] table is fed: the round takes its standing
+    rules from that table, so a root without one (a scratch or test root) has nothing to feed. Returns True when a round was started."""
+    try:
+        if "brief" not in tomllib.loads((Path(root) / "harness.toml").read_text(encoding="utf-8")):
+            return False
+    except (OSError, ValueError):
+        return False
+    return when_due(root, every_s)
