@@ -652,6 +652,11 @@ def test_a_train_that_waits_during_a_daily_build_gets_the_lock_before_the_daily_
             if name == "sim":
                 first_in.set()
                 let_first_go.wait(5)
+        if name == "sim":  # #8592 defers a daily step that starts while a train still WAITS: the next step starts once the train holds the lock, and queues behind it
+            for _ in range(250):
+                if "train" in order:
+                    break
+                time.sleep(0.02)
         return {"state": "green"}
     monkeypatch.setattr(check_tool, "_remote_build", remote)
     monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: subprocess.CompletedProcess([], 0, b"2048\n", b""))
