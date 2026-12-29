@@ -195,17 +195,21 @@ def _annotation_scope_document_ids(ann: Annotation) -> list[str]:
     return [i for i in [ann.document_id, ann.page_id, ann.folder_id] if i]
 
 
-def _anchor_for_targets(db: Database, targets: list[MarkTarget], owner_id: str | None) -> SourceAnchor:
+def _anchor_for_targets(
+    db: Database, targets: list[MarkTarget], owner_id: str | None
+) -> tuple[SourceAnchor, str | None]:
     """Check a selection's segments and give the anchor a mark attached to them is drawn at.
 
     Every target must be a LIVE segment of the mark's own page: a mark on page A attached to a
     segment of page B would be drawn where nothing is, and a deleted segment has no place to draw.
     The anchor is the union of the segments' boxes -- where the mark is drawn; the targets remain
-    what it is attached to.
+    what it is attached to. Also returns the pass of the first segment: the reading the targets'
+    character ranges measure (#8405).
     """
     if owner_id is None:
         raise HTTPException(422, "a mark attached to segments belongs to their page; name the page")
     rects: list[list[float]] = []
+    pass_id: str | None = None
     for target in targets:
         segment = db.get(Segment, target.segment_id)
         if segment is None or segment.deleted_at is not None:
@@ -216,15 +220,17 @@ def _anchor_for_targets(db: Database, targets: list[MarkTarget], owner_id: str |
                 f"segment {target.segment_id} is on another page ({segment.document_id}); a mark is "
                 "attached to segments of its own page",
             )
+        if pass_id is None:
+            pass_id = segment.pass_id
         if segment.anchor.rect:
             rects.append(list(segment.anchor.rect))
     if not rects:
-        return SourceAnchor(document_id=owner_id)
+        return SourceAnchor(document_id=owner_id), pass_id
     left = min(r[0] for r in rects)
     top = min(r[1] for r in rects)
     right = max(r[0] + r[2] for r in rects)
     bottom = max(r[1] + r[3] for r in rects)
-    return SourceAnchor(document_id=owner_id, rect=[left, top, right - left, bottom - top])
+    return SourceAnchor(document_id=owner_id, rect=[left, top, right - left, bottom - top]), pass_id
 
 
 def create_annotation_impl(
@@ -251,9 +257,11 @@ def create_annotation_impl(
     payload.update(scope.model_dump())
     payload["created_by"] = actor
     if request.targets:
-        derived = _anchor_for_targets(db, request.targets, scope.page_id or scope.document_id)
+        derived, pass_id = _anchor_for_targets(db, request.targets, scope.page_id or scope.document_id)
         if request.anchor is None:
             payload["anchor"] = derived.model_dump()
+        if pass_id and "pass_id" not in payload["metadata"]:
+            payload["metadata"] = {**payload["metadata"], "pass_id": pass_id}
     ann = Annotation(**payload)
     db.save(ann)
     return ann

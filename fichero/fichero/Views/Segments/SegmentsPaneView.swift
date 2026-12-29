@@ -33,6 +33,8 @@ struct SegmentsPaneView: View {
     @State private var otherReadings: SegmentOtherReadings?
     /// The readers whose words show under each row, by label, per window ("Other Readings", #6492); none by default.
     @SceneStorage("segments.otherReaders") private var otherReadersRaw = ""
+    /// The list's zoom, per window (#8410): a pinch, ⌘+ ⌘− ⌘0 and the View menu move it; the rows' text scales with it.
+    @SceneStorage("segments.listZoom") private var listZoom = 1.0
 
     /// What the filter leaves, nil while it is off: the same rows in every lens.
     private var filtered: SegmentsFilter.Result? {
@@ -80,6 +82,7 @@ struct SegmentsPaneView: View {
                 )
             } else {
                 listHalf
+                    .segmentsListZoom($listZoom)
             }
             if document != nil, windowState?.segmentsGather == nil {
                 Divider()

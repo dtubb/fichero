@@ -1,3 +1,5 @@
+import FicheroAPIClient
+import FicheroCore
 import OSLog
 import SwiftUI
 
@@ -69,12 +71,8 @@ struct DocumentLanguagePicker: View {
     /// This window's step stack: the change registers on it, so ⌘Z here takes it back (#5658).
     @Environment(WindowSteps.self) var windowSteps: WindowSteps?
 
-    /// Common languages offered for one-tap assignment; a free-text field
-    /// covers everything else (the engine accepts any canonical name).
-    private static let commonLanguages = [
-        "English", "Spanish", "French", "German", "Italian", "Portuguese",
-        "Latin", "Dutch", "Greek", "Russian", "Arabic", "Chinese", "Japanese"
-    ]
+    /// The library's engine client for the language search; nil when no library resolves.
+    let client: FicheroClient?
 
     /// Optimistic local mirror so the row reflects a write before the change
     /// stream round-trips (the same pattern `DocumentPrototypePicker` uses for
@@ -82,7 +80,6 @@ struct DocumentLanguagePicker: View {
     @State private var currentLanguage: String?
     @State private var currentStatus: String?
     @State private var currentSource: String?
-    @State private var draft = ""
     @State private var isSaving = false
 
     private let logger = Logger(subsystem: "app.fichero.fichero", category: "LanguagePicker")
@@ -91,14 +88,10 @@ struct DocumentLanguagePicker: View {
         VStack(alignment: .leading, spacing: 8) {
             provenanceCaption
 
-            HStack(spacing: 6) {
-                languageMenu
-
-                TextField("Language name", text: $draft)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { Task { await setLanguage(draft) } }
-                Button("Set") { Task { await setLanguage(draft) } }
-                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            if let client {
+                LanguageScriptChooserView(search: CodeSearch(client: client), scripts: false) { choice in
+                    Task { await setLanguage(choice.name) }
+                }
             }
 
             HStack(spacing: 12) {
@@ -144,23 +137,6 @@ struct DocumentLanguagePicker: View {
             .foregroundStyle(.secondary)
     }
 
-    private var languageMenu: some View {
-        Menu {
-            ForEach(Self.commonLanguages, id: \.self) { name in
-                Button(name) { Task { await setLanguage(name) } }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text("Choose…")
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
-            }
-            .font(.caption)
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-    }
-
     // MARK: - Actions (all via the audited `document.set_language` action)
 
     private func setLanguage(_ name: String) async {
@@ -170,7 +146,6 @@ struct DocumentLanguagePicker: View {
             currentLanguage = trimmed
             currentStatus = DocumentLanguageDisplay.statusKnown
             currentSource = DocumentLanguageDisplay.sourceUser
-            draft = ""
         }
     }
 
