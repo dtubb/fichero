@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import git_locks, journal, runner_wait, swift_reach, work
+from fichero_builder import git_locks, journal, package_only, runner_wait, swift_reach, work
 from fichero_builder.train_files import failure_line as _failure_line
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
@@ -1177,7 +1177,7 @@ def names_for(files: list[str], build_paths: tuple, ui_required: Callable[[list[
     if area == "docs":  # no build, Swift tests, UI, unit tier or perf: the guards its diff touches, the scanners (a token in a .md) and the whole-tests dirs its paths map to
         return [n for n in RUNG_ORDER if n == "guards" or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
     swift = work.app_changed([f for f in files if not f.startswith(tuple(p + "/" for p in core))], build_paths)
-    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and (route.build if route is not None else swift_changed(files, build_paths))) or (n == "swift-core" and core_run) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
+    return [n for n in RUNG_ORDER if n in ("guards", "unit") or (n == "build" and (route.build if route is not None and route.kind != "app" else swift_changed(files, build_paths))) or (n == "swift-core" and core_run) or (n == "swift-tests" and swift) or (n == "ui" and ui_required(files)) or (n == "ui-smoke" and swift and ui_smoke)
             or (n == "whole-tests" and bool(whole)) or (n == "security" and scans)]
 
 
@@ -1684,7 +1684,10 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     def rungs_for(heads):
         heads_now[:] = list(heads)
         files = sorted({f for h in heads for f in files_changed(repo, base, h)})
-        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk := tuple(check_tool.swift_packages(repo)), check_tool.swift_core_required(files, list(pk)))
+        pk = tuple(check_tool.swift_packages(repo))
+        diff, renames = package_only.diff_facts(repo, base, heads, pk)
+        route = package_only.decide(files, pk, diff=diff, renames=renames)  # #8788: a package-only train takes no build and no hosted run
+        names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk, check_tool.swift_core_required(files, list(pk)), route=route)
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
             canary["t"].start()

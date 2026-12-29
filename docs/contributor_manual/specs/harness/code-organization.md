@@ -546,7 +546,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   package and not for a diff under `Views/`; it is routed to a runner that reports no screen session; a missing kept
   folder is built once and kept).
   Built: `check_tool.swift_core` and the `swift-core` entry of `RUNG_ORDER` in `train.py` run `swift test` of the packages a diff touches, host-less, and journal a `swift-core-time` row per run. Test: fichero-builder/tests/test_swift_core_rung.py.
-- `code-org.core.train-skips-hosted` [PARTIAL] — Built (#8788): the route is `package_only.decide`, and `train.names_for` takes it; tests in `fichero-builder/tests/test_train_package_only_skips_hosted.py`. Not yet read by `run_train`, so a train still runs the hosted rungs. The one rule for a change that lies wholly under the two packages (it
+- `code-org.core.train-skips-hosted` [PARTIAL] — Built (#8788): the route is `package_only.decide`, computed in `train.rungs_for` and read by `train.names_for`; tests in `fichero-builder/tests/test_train_package_only_skips_hosted.py`. The build lock is not yet skipped, so the bullet stays PARTIAL. The one rule for a change that lies wholly under the two packages (it
   replaces the earlier text here and the "no app build" text of `local.pace.core-package-first`, which now point here).
   A *package-only* change is a Swift diff wholly under `fichero/fichero-core` and `fichero/fichero-api-client` that
   changes no `public` declaration and renames no file out of the target. Judged by `swift test` of the packages it
