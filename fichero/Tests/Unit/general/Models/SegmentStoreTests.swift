@@ -658,4 +658,98 @@ final class SegmentStoreTests: XCTestCase {
         XCTAssertEqual(store.settingRevision(for: "doc-1"), 0)
         XCTAssertEqual(store.revision(for: "folder-1"), 0, "nothing was loaded")
     }
+
+    // MARK: - an event's re-reads are batched and bounded (segments.refresh-bounded, #8461)
+
+    private func pageOf(_ count: Int) -> Data {
+        Self.listResponseJSON(
+            documentId: "doc-1", passes: [Self.passJSON(id: "pass-1", documentId: "doc-1")],
+            segments: (0..<count).map {
+                Self.segmentJSON(id: "seg-\($0)", documentId: "doc-1", passId: "pass-1", boxIndex: $0, text: "t")
+            })
+    }
+
+    private func documentListings() -> Int {
+        MockTransportURLProtocol.recorded().filter {
+            let path = $0.url?.path ?? ""
+            return path.hasSuffix("/api/segments/document/doc-1")
+        }.count
+    }
+
+    /// The events' tasks run on their own: wait until the request count has stopped moving.
+    private func settle() async throws {
+        var last = -1
+        var steady = 0
+        for _ in 0..<100 where steady < 4 {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            let now = MockTransportURLProtocol.recorded().count
+            steady = now == last ? steady + 1 : 0
+            last = now
+        }
+    }
+
+    /// A pass that rewrites 500 lines names all 500 in one event: the store asks for the page once, not 500 lines.
+    func testAnEventNaming500SegmentsMakesABoundedNumberOfRequests() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(500))])
+        await store.load(documentId: "doc-1")
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(500))])
+
+        store.apply(try changeEvent(type: "segment.updated", documentIds: ["doc-1"], segmentIds: (0..<500).map { "seg-\($0)" }))
+        try await settle()
+
+        let requests = MockTransportURLProtocol.recorded().count
+        XCTAssertLessThanOrEqual(requests, 8, "500 named lines made \(requests) requests")
+        XCTAssertEqual(documentListings(), 1)
+        XCTAssertEqual(store.segments(documentId: "doc-1").count, 500)
+    }
+
+    /// 50 lines the engine no longer has cause ONE page reload, not 50.
+    func testFiftyMissingSegmentsOnOnePageCauseExactlyOneReload() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(50))])
+        await store.load(documentId: "doc-1")
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/segments/seg-", method: "GET", status: 404, body: Data(#"{"detail":"gone"}"#.utf8)),
+            Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(50))
+        ])
+
+        store.apply(try changeEvent(type: "segment.deleted", documentIds: ["doc-1"], segmentIds: (0..<50).map { "seg-\($0)" }))
+        try await settle()
+
+        XCTAssertEqual(documentListings(), 1)
+    }
+
+    /// Few enough lines to be read one by one: each is read once, and the ones that are gone share one reload.
+    func testSixMissingSegmentsAreReadOnceEachAndShareOneReload() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(10))])
+        await store.load(documentId: "doc-1")
+        MockTransportURLProtocol.reset([
+            Stub(pathContains: "/api/segments/seg-", method: "GET", status: 404, body: Data(#"{"detail":"gone"}"#.utf8)),
+            Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(10))
+        ])
+
+        store.apply(try changeEvent(type: "segment.deleted", documentIds: ["doc-1"], segmentIds: (0..<6).map { "seg-\($0)" }))
+        try await settle()
+
+        let single = MockTransportURLProtocol.recorded().filter { ($0.url?.path ?? "").contains("/api/segments/seg-") }.count
+        XCTAssertEqual(single, 6)
+        XCTAssertEqual(documentListings(), 1)
+    }
+
+    /// Forced reloads of one document that overlap join the one in flight.
+    func testConcurrentForcedLoadsOfOneDocumentShareOneRequest() async throws {
+        let store = Self.storeWithMockTransport()
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(3))])
+        await store.load(documentId: "doc-1")
+        MockTransportURLProtocol.reset([Stub(pathContains: "/api/segments/document/doc-1", method: "GET", status: 200, body: pageOf(3))])
+
+        async let first: Void = store.load(documentId: "doc-1", force: true)
+        async let second: Void = store.load(documentId: "doc-1", force: true)
+        async let third: Void = store.load(documentId: "doc-1", force: true)
+        _ = await (first, second, third)
+
+        XCTAssertEqual(documentListings(), 1)
+    }
 }
