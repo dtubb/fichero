@@ -718,6 +718,24 @@ def test_a_step_whose_work_is_already_on_origin_is_landed_on_the_next_tick_and_n
     assert rows and g(wt, "rev-parse", "HEAD")[:9] in rows[-1]["detail"], "the journal row names the commit"
 
 
+def test_a_writer_reporting_an_empty_branch_with_only_an_older_part_of_commit_on_origin_stays_blocked(state, tmp_path):
+    """#8565 review: step 1 landed at the `Part of #8565` commit on origin; step 2 commits nothing and reports `already-landed` with the
+    tree at origin's tip: that older commit is step 1's, so step 2 stays blocked with one alert."""
+    wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x\n\nPart of #8565")
+    g(wt, "push", "-q", "origin", "HEAD:integration"), g(wt, "fetch", "-q", "origin")
+    queue.add("lane-x", str(wt), "1.1", str(state / "b1.1"), [8565])
+    queue.add("lane-x", str(wt), "1.2", str(state / "b1.2"), [8565])
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state="landed", head=g(wt, "rev-parse", "HEAD"))
+    lanes[0]["cursor"] = 1
+    queue.save(lanes)
+    fake = Fake(chains={"1.2": [{"ok": False, "kind": "already-landed", "why": "the worktree has no commits over origin/integration"}]})
+    _origin_landing(fake, wt)
+    queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    (lane_x,) = [x for x in queue.load() if x["id"] == "lane-x"]
+    assert lane_x["steps"][1]["state"] == "blocked" and len(_alerts()) == 1
+
+
 def test_a_writer_reporting_an_empty_branch_whose_work_is_on_origin_is_landed_not_blocked(state, tmp_path):
     """#8565: a writer's `already-landed` on a worker lane with its issue cited on origin lands the step; no alert."""
     wt, g = _ext_repo(tmp_path, commits=1, subject="feat: x (#8565)")
