@@ -3,10 +3,13 @@ in Pi's models.json refuses to start (the cap would read zero)."""
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
 from fichero_builder import models, pi_rpc
+
+REPO = Path(__file__).resolve().parents[2]
 
 TABLE = '''[models]
 providers = ["claude-code", "anthropic"]
@@ -29,7 +32,7 @@ def test_one_model_per_role_and_a_missing_provider_asks(tmp_path):
 
 
 def test_the_repos_own_table_names_every_role():
-    cfg = models.load(pi_rpc.EXTENSION.parents[2])
+    cfg = models.load(REPO)
     for role in models.ROLES:
         models.for_role(cfg, role)
 
@@ -60,7 +63,7 @@ def test_a_window_past_the_standard_one_has_a_builder_model_that_gets_it():
 def test_the_loop_has_a_manager_role_and_no_verb_names_a_model_of_its_own(tmp_path, monkeypatch):
     """dev-workflows.run.loop-roles: builder sonnet, reviewer opus, manager haiku, all from the rules file; `builder run`
     with no --model takes [models].builder (it defaulted to the literal "sonnet")."""
-    cfg = models.load(pi_rpc.EXTENSION.parents[2])
+    cfg = models.load(REPO)
     assert "manager" in models.ROLES and models.for_role(cfg, "manager").model == "haiku"
     from fichero_builder import __main__ as cli, run as run_mod
 

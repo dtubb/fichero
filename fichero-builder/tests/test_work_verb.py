@@ -875,10 +875,24 @@ def test_a_rebase_whose_only_conflict_is_the_generated_identity_re_bakes_it_and_
 
 def test_a_rebase_with_any_other_conflict_beside_the_identity_is_aborted_as_before(scratch):
     _generated_world(scratch)
-    (scratch.wt / "f").write_text("mine"), _g(scratch.wt, "commit", "-qam", "mine f")
-    (scratch.engine / "f").write_text("theirs"), _g(scratch.engine, "commit", "-qam", "theirs f")
+    (scratch.wt / "f").write_text("mine"), _g(scratch.wt, "commit", "-qa", "--amend", "--no-edit")  # f and the identity conflict in one round
+    (scratch.engine / "f").write_text("theirs"), _g(scratch.engine, "commit", "-qa", "--amend", "--no-edit")
     why = work.do_rebase(scratch.a, "integration")
-    assert why.startswith("rebase onto origin/integration stopped on a conflict in f") and work.REBASE_CONFLICT in why and not (scratch.wt / ".git" / "rebase-merge").exists()
+    assert why.startswith("rebase onto origin/integration stopped on a conflict in f, ident.txt") and work.REBASE_CONFLICT in why and not (scratch.wt / ".git" / "rebase-merge").exists()
+    assert not [r for r in journal.read() if r["event"] == "rebake"], "nothing was resolved, so no row says so"
+
+
+def test_a_rebase_conflict_in_an_append_only_file_keeps_both_sides_lines(scratch):
+    """#8955: an append-only list (both sides added a line) resolves to both lines, and the rebase goes on."""
+    (scratch.tmp / "pin" / "harness.toml").write_text(
+        f'[jail]\nuser = "wuser"\nworkroot = "{scratch.tmp}/wr"\n[check]\npython = "/py/python"\nappend_only = ["notes.txt"]\n')
+    (scratch.engine / "notes.txt").write_text("a\n"), _g(scratch.engine, "add", "."), _g(scratch.engine, "commit", "-qm", "base notes")
+    _g(scratch.wt, "pull", "-q")
+    (scratch.wt / "notes.txt").write_text("a\nmine\n"), _g(scratch.wt, "commit", "-qam", "mine: a note")
+    (scratch.engine / "notes.txt").write_text("a\ntheirs\n"), _g(scratch.engine, "commit", "-qam", "theirs: a note")
+    assert work.do_rebase(scratch.a, "integration") == ""
+    assert sorted((scratch.wt / "notes.txt").read_text().splitlines()) == ["a", "mine", "theirs"]
+    assert _g(scratch.wt, "status", "--porcelain") == "" and not (scratch.wt / ".git" / "rebase-merge").exists()
 
 
 def test_a_pinned_copy_removed_before_the_rebase_is_pinned_again_and_the_error_names_the_file_it_read(tmp_path):
