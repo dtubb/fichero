@@ -46,6 +46,7 @@ if args.base:
     command += ["-i", os.path.join(args.data, "base", args.base), "--resize", "union"]
 # The pages go on the command line, so a CalledProcessError would repeat every filename: report the exit code,
 # the page count and the output's tail instead (#8310).
+# nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args -- argument list, no shell; the Job passes its own --data/--device and the pages are globbed from --data (#8310)
 done = subprocess.run([*command, *pages], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
 sys.stdout.write(done.stdout)
 sys.stdout.flush()
