@@ -1,6 +1,7 @@
 """local.train.files-are-the-candidates-diff: the files a train judges are what its merge changes, not each head's diff from its merge base. `failure_line` is the train text helper that moved here to keep train.py inside its size ratchet."""
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 
@@ -51,3 +52,13 @@ def failure_line(case: str, out: str) -> str:
     lines = [ln.strip() for ln in out.splitlines() if test in ln]
     hits = [ln for ln in lines if re.search(r"error:|XCTAssert|Issue recorded|Expectation failed", ln)] or [ln for ln in lines if "fail" in ln.lower()]
     return hits[-1][:300] if hits else ""  # the assertion's own line first, `Test Case ... failed` only when there is none
+
+
+def writable(tree) -> None:
+    """Every directory and file of a scratch tree writable by the jailed worker (the `.git` link file is left alone)."""
+    for d, dirs, files in os.walk(tree):
+        os.chmod(d, os.stat(d).st_mode | 0o777)
+        for f in files:
+            p = os.path.join(d, f)
+            if not os.path.islink(p) and f != ".git":
+                os.chmod(p, os.stat(p).st_mode | 0o666)

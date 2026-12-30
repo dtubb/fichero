@@ -11,12 +11,8 @@ from __future__ import annotations
 
 import ast
 import json
-import os
 import re
 import shlex
-import subprocess
-import sys
-from typing import Callable
 
 ALLOWLIST_NAME = re.compile(r"KNOWN|ALLOW|EXEMPT", re.I)  # ponytail: by name; a REQUIRED_* list or a ratchet BASELINE never matches
 # a JSON allowlist by its kind of file, never a name pattern (review: a release_size_baseline.json key removed reads as a first run, looser)
@@ -167,35 +163,22 @@ GUARD_DATA_REGEN = {  # #9176 (#6891, first slice): guard data rewritten by its 
 }
 
 
-REGEN_TIMEOUT_S = 300
+def guard_data_lines(py: str, files: list[str]) -> list[str]:
+    """The shell lines that rewrite each guard-data file from its own guard (run jailed in the train's rebake tree, with the project's python)."""
+    return [f"{shlex.quote(py)} {GUARD_DATA_REGEN[f][0]} {GUARD_DATA_REGEN[f][1]} > {shlex.quote(f)}" for f in files]
 
 
-def guard_data_rebake(repo, wt: str, files: list[str]) -> Callable | None:
-    """The `rebake` of guard data (`train._rebaked` runs it over the merge): each file's own guard run in the merged tree, its output kept only
-    when it holds nothing neither side had (`within`: no added entry, no raised count). None when a file has no guard in GUARD_DATA_REGEN;
-    the rebake gives None, with `.why`, when a guard fails or hangs."""
-    from fichero_builder import land_tool
-    if not set(files) <= set(GUARD_DATA_REGEN):
-        return None
-    sides = {f: [t for r in (":2", ":3") if (t := subprocess.run([land_tool.GIT, "-C", wt, "show", f"{r}:{f}"], capture_output=True, text=True).stdout)] for f in files}  # ours, theirs
-
-    def rebake(merged: str) -> dict | None:
-        out = {}
-        for f in files:
-            script, flag = GUARD_DATA_REGEN[f]
-            r = subprocess.run([sys.executable, script, flag], cwd=wt, capture_output=True, text=True, timeout=REGEN_TIMEOUT_S,
-                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+def guard_data_grew(baked: dict, sides) -> str:
+    """Why regenerated guard data is not kept, or "": a file in GUARD_DATA_REGEN whose text is not JSON, or holds an entry or a count neither
+    side (`sides(path)` -> the two sides' texts) had (`within`)."""
+    for f, text in baked.items():
+        if f in GUARD_DATA_REGEN:
             try:
-                ok = r.returncode == 0 and within(json.loads(r.stdout), [json.loads(t) for t in sides[f]])
+                if not within(json.loads(text), [json.loads(t) for t in sides(f) if t]):
+                    return f"{f} regenerated with more than either side held"
             except ValueError:
-                ok = False
-            if not ok:
-                rebake.why = f"{script} {flag} {'failed' if r.returncode else 'wrote more than either side held'}"
-                return None
-            out[f] = r.stdout if r.stdout.endswith("\n") else r.stdout + "\n"
-        return out
-    rebake.why = ""
-    return rebake
+                return f"{f} regenerated as something that is not JSON"
+    return ""
 
 
 STALE_HEAD = re.compile(r"(drop from the set|now clean; remove them|remove from)\b[^\n]*:\s*$", re.I)
