@@ -330,3 +330,52 @@ def test_an_id_no_built_target_declares_is_refused_at_once_and_named_before_any_
         res = _yml([named])
         assert res["state"] == "wait" and named in res["detail"] and "not pushed" not in res["detail"], res
         assert not yml["fetch"], "nothing dispatched"
+
+
+@pytest.mark.parametrize("hosted_state, agreed, alerts", [("green", True, 0), ("red", False, 1)])
+def test_a_whole_train_swift_rung_on_report_yml_decides_on_the_mac_never_waits_for_github_and_journals_one_report_row(tmp_path, monkeypatch, hosted_state, agreed, alerts):
+    """local.train.swift-rung-also-on-github (#8737): the real train rung with the Mac green and `report-yml`: the rung returns on the
+    Mac's verdict while the swift.yml run is still going; once released, its run journals one `report` row (agreed or not) and a
+    disagreement is one alert."""
+    import subprocess
+    import threading
+    import time
+
+    from fichero_builder import queue, train
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r = tmp_path / "r"
+    r.mkdir()
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    (r / "harness.toml").write_text('[check]\nswift_tests = ["xb", "test"]\nbuild_remote = "imac:~/g"\nbuild_remotes = ["imac:~/g"]\nremote = ["imac:~/g"]\n[ci]\nhosted_swift = "report-yml"\n')
+    g("init", "-q", "-b", "integration")
+    g("add", ".")
+    g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    pinned = tmp_path / "pinned"
+    subprocess.run(["git", "clone", "-q", str(r), str(pinned)], check=True)
+    monkeypatch.setattr(check_tool, "routed", lambda cfg, argv, kind, gui=False, rows_only=False: cfg)
+    monkeypatch.setattr(check_tool, "contract_types", lambda *a: None)
+    monkeypatch.setattr(check_tool, "swift_affected", lambda tree, files, cfg, types=None: ["FicheroTests/ATests"])
+    monkeypatch.setattr(check_tool, "swift_tests", lambda tree, cfg, only=(), timeout_s=None: {"ok": True, "skipped": False, "results": [], "stdout_tail": "** TEST SUCCEEDED **"})
+    alerted, asked, release = [], [], threading.Event()
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerted.append(a))
+
+    def yml(repo, pin, tid, b, cand, land, sel, known, cfg, h=None, wait_s=0):
+        asked.append(sel)
+        assert release.wait(30), "the test never released the hosted run"
+        return {**hosted_swift.empty(hosted_state, f"swift.yml run 7: {hosted_state}"), "workflow": "swift.yml", "selection": sel, "run_id": 7,
+                "new": [] if hosted_state == "green" else ["ATests.testNew()"]}
+    monkeypatch.setattr(hosted_swift, "via_swift_yml", yml)
+    rung = train.real_runners(r, "integration", str(pinned), "t-1", base=base)[1]
+    ok, said = rung("swift-tests", base)
+    assert ok is True, said
+    assert not [x for x in journal.read() if x.get("state") == "hosted-swift"], "the rung returned before the hosted run finished"
+    release.set()
+    deadline = time.time() + 30
+    while time.time() < deadline and not ([x for x in journal.read() if x.get("state") == "hosted-swift"] and len(alerted) >= alerts):  # the alert follows the row
+        time.sleep(0.05)  # poll: ok
+    (row,) = [x for x in journal.read() if x.get("state") == "hosted-swift"]
+    assert asked == [["FicheroTests/ATests"]] and row["mode"] == "report" and row["workflow"] == "swift.yml"
+    assert row["local"] is True and row["agreed"] is agreed and len(alerted) == alerts
