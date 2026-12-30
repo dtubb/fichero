@@ -1,19 +1,18 @@
 """#9096: a train rung that makes no progress and has no live child process for its limit is a stall. `supervise` runs the rung on a thread,
-writes a `train rung-heartbeat` row while it shows life, and on a stall journals `rung-stalled`, cuts the thread's locks loose, and runs the
+writes a `rung-watch heartbeat` row while it shows life, and on a stall journals a `rung-watch stalled` row, cuts the thread's locks loose, and runs the
 rung once more; a second stall alerts and holds the rung (ok None), so the train ends instead of waiting on silence. The limit is
 `limit_s`: FACTOR x the rung's recent p90, never under FLOOR_S. `stall_minutes` is the hourly report's per-train figure."""
 from __future__ import annotations
 
 import ctypes
 import os
-import subprocess
 import threading
 import time
 from typing import Callable
 
 from fichero_builder import journal, rung_stats
 
-FLOOR_S, FACTOR, POLL_S, HEARTBEAT_S = 10 * 60.0, 3.0, 5.0, 5 * 60.0
+FLOOR_S, FACTOR, POLL_S, HEARTBEAT_S = 10 * 60.0, 3.0, 60.0, 5 * 60.0  # the limit is never under 10 min: one process listing a minute finds a stall as well as one every 5 s
 
 
 def limit_s(rows: list[dict], rung: str) -> float:
@@ -23,20 +22,10 @@ def limit_s(rows: list[dict], rung: str) -> float:
 
 
 def children() -> int:
-    """Live descendant processes of this process (a rung running xcodebuild, git, ssh or a test has one)."""
-    out = subprocess.run(["/bin/ps", "-Ao", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout
-    kids: dict[int, list[int]] = {}
-    for line in out.splitlines():
-        a, _, b = line.partition(" ")
-        if a.strip().isdigit() and b.strip().isdigit():
-            kids.setdefault(int(b), []).append(int(a))
-    todo, seen = [os.getpid()], set()
-    while todo:
-        for c in kids.get(todo.pop(), []):
-            if c not in seen:
-                seen.add(c)
-                todo.append(c)
-    return len(seen) - 1 if seen else 0  # ponytail: the `ps` itself is one; per-rung attribution (a process group a rung) is the upgrade
+    """Live descendant processes of this process (a rung running a build, git, ssh or a test has one), from queue's process table.
+    The table's own `ps` is a descendant too, so the root and that one are taken off. ponytail: per-rung attribution (a process group a rung) is the upgrade."""
+    from fichero_builder import queue
+    return max(0, len(queue.descendants(queue.process_table(), [os.getpid()])) - 2)
 
 
 class Stalled(BaseException):
@@ -57,7 +46,7 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
                 quiet = now
                 if now - beat >= HEARTBEAT_S:
                     beat = now
-                    journal.append("train", id=tid, state="rung-heartbeat", rung=rung)
+                    journal.append("rung-watch", id=tid, state="heartbeat", rung=rung)
             elif now - quiet >= limit:
                 with lock:
                     if not done.is_set():
@@ -86,23 +75,23 @@ def supervise(fn: Callable, rung: str, *args, tid: str, limit: float | None = No
     """fn(rung, *args, **kw)'s result, run under the stall watchdog above (`limit` seconds without a child process ends it, once retried)."""
     poll_s, kids = POLL_S if poll_s is None else poll_s, kids or children
     limit = limit_s(journal.rows(), rung) if limit is None else limit
-    journal.append("train", id=tid, state="rung-heartbeat", rung=rung)
+    journal.append("rung-watch", id=tid, state="heartbeat", rung=rung)
     for retry in (True, False):
         done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit, poll_s=poll_s, kids=kids)
         if done:
             return res
-        journal.append("train", id=tid, state="rung-stalled", rung=rung, stall_s=round(stalled, 1), retry=retry,
+        journal.append("rung-watch", id=tid, state="stalled", rung=rung, stall_s=round(stalled, 1), retry=retry,
                        detail=f"the {rung} rung showed no progress and no child process for {stalled:.0f} s: ended, its locks released" + ("; run again once" if retry else ""))
     from fichero_builder import queue
     why = f"the {rung} rung of train {tid} stalled twice (no progress, no child process for {limit:.0f} s each)"
-    queue.alert("-", f"train-{rung}", why, "journal: train rung-stalled", ["dismiss"])
+    queue.alert("-", f"train-{rung}", why, "journal: rung-watch stalled", ["dismiss"])
     return None, why
 
 
 def stall_minutes(rows: list[dict]) -> dict[str, float]:
-    """{train id: minutes} summed over its `rung-stalled` rows."""
+    """{train id: minutes} summed over its `rung-watch stalled` rows."""
     out: dict[str, float] = {}
     for r in rows:
-        if r.get("event") == "train" and r.get("state") == "rung-stalled":
+        if r.get("event") == "rung-watch" and r.get("state") == "stalled":
             out[r.get("id", "?")] = out.get(r.get("id", "?"), 0.0) + float(r.get("stall_s") or 0) / 60
     return {k: round(v, 1) for k, v in out.items()}

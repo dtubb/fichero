@@ -14,7 +14,7 @@ def _idle(ev):
         time.sleep(0.01)
 
 
-def _rows(event="train"):
+def _rows(event="rung-watch"):
     return [r for r in journal.read() if r.get("event") == event]
 
 
@@ -31,14 +31,14 @@ def test_a_rung_that_sleeps_without_a_child_is_ended_and_run_again_once_and_the_
     got = rung_stall.supervise(rung, "swift-tests", "cand", tid="t1", limit=0.2, poll_s=0.02, kids=lambda: 0)
     stuck.set()
     assert got == (True, "ok") and calls == ["swift-tests", "swift-tests"]
-    row = next(r for r in _rows() if r.get("state") == "rung-stalled")
+    row = next(r for r in _rows() if r.get("state") == "stalled")
     assert (row["id"], row["rung"], row["retry"]) == ("t1", "swift-tests", True) and row["stall_s"] >= 0.2
 
 
 def test_a_rung_with_a_live_child_is_never_stalled(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
     got = rung_stall.supervise(lambda n, c, **kw: (time.sleep(0.5), (True, "ok"))[1], "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: 2)
-    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "rung-stalled"]
+    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "stalled"]
 
 
 def test_a_second_stall_alerts_and_holds_the_rung(tmp_path, monkeypatch):
@@ -47,7 +47,7 @@ def test_a_second_stall_alerts_and_holds_the_rung(tmp_path, monkeypatch):
     got = rung_stall.supervise(lambda n, c, **kw: (_idle(stuck), (True, "late"))[1], "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: 0)
     stuck.set()
     assert got[0] is None and "stalled twice" in got[1], "held: the train ends instead of waiting on a silent rung"
-    assert len([r for r in _rows() if r.get("state") == "rung-stalled"]) == 2
+    assert len([r for r in _rows() if r.get("state") == "stalled"]) == 2
     assert any("build" in r.get("what", "") for r in _rows("alert"))
 
 
@@ -74,8 +74,8 @@ def test_the_limit_is_three_times_the_rungs_p90_and_never_under_the_floor():
 
 
 def test_the_hourly_report_lists_stall_minutes_per_train():
-    rs = [{"event": "train", "state": "rung-stalled", "id": "t1", "rung": "swift-tests", "stall_s": 1200},
-          {"event": "train", "state": "rung-stalled", "id": "t1", "rung": "swift-tests", "stall_s": 600}]
+    rs = [{"event": "rung-watch", "state": "stalled", "id": "t1", "rung": "swift-tests", "stall_s": 1200},
+          {"event": "rung-watch", "state": "stalled", "id": "t1", "rung": "swift-tests", "stall_s": 600}]
     assert rung_stall.stall_minutes(rs) == {"t1": 30.0}
     c = health.compute(rs, [], time.time(), 1.0)
     assert c["stall_min"] == {"t1": 30.0} and any("t1" in f and "30" in f for f in c["flags"])
@@ -97,7 +97,7 @@ def test_run_train_supervises_each_rung(tmp_path, monkeypatch):
     r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["unit"], tid="t9")
     stuck.set()
     assert r.result == "green" and calls == ["unit", "unit"]
-    assert rung_stall.stall_minutes(journal.read()) == {"t9": round(next(x for x in _rows() if x.get("state") == "rung-stalled")["stall_s"] / 60, 1)}
+    assert rung_stall.stall_minutes(journal.read()) == {"t9": round(next(x for x in _rows() if x.get("state") == "stalled")["stall_s"] / 60, 1)}
 
 
 def test_a_rung_waiting_on_a_held_lock_with_no_child_is_not_stalled(tmp_path, monkeypatch):
@@ -110,7 +110,7 @@ def test_a_rung_waiting_on_a_held_lock_with_no_child_is_not_stalled(tmp_path, mo
         with journal.Lock("build", what="train"):
             return True, "ok"
     got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=1.0, poll_s=0.05, kids=lambda: 0)
-    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "rung-stalled"]
+    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "stalled"]
 
 
 def test_an_exception_landing_inside_lock_acquisition_leaks_no_flock(tmp_path, monkeypatch):
@@ -160,3 +160,14 @@ def test_a_stalled_landing_as_the_rung_ends_neither_replaces_its_exception_nor_r
     except ZeroDivisionError:
         return
     raise AssertionError("the rung's own exception must propagate")
+
+
+def test_children_counts_descendants_from_the_queue_process_table_without_the_listing_itself(monkeypatch):
+    import os
+
+    from fichero_builder import queue
+    me = os.getpid()
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 1} {me}\n{me + 2} {me + 1}\n{me + 3} {me}\n999 1\n")  # a child and its child, one `ps`
+    assert rung_stall.children() == 2
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 3} {me}\n")  # only the `ps`
+    assert rung_stall.children() == 0
