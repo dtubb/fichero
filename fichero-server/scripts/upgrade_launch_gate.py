@@ -13,13 +13,18 @@ it passes only when the engine starts, /api/health says `wal_set_aside` and the 
 `app.duckdb.wal.unreplayable-<stamp>`. A corrupt app.duckdb main file cannot be opened by anything, so `launch` on
 the `corrupt` fixture is the case that must FAIL. The kill matrix is what keeps a build from poisoning a WAL.
 
-Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|both] [--budget SECONDS]
+  backlog a project holds a backlog of PDFs; thumbnails and displays of every one are asked for concurrently, the engine is
+          SIGKILLed mid-work and started again, the requests are made again, and after the derivative queue empties
+          the restarted engine must be the same pid, still alive, with no new Fichero crash report since the gate began.
+
+Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|backlog|both] [--budget SECONDS]
 Exit 0 when clean, 1 with the problems printed one per line.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import secrets
 import shutil
@@ -202,10 +207,100 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
     return problems
 
 
+CRASH_REPORTS = Path.home() / "Library" / "Logs" / "DiagnosticReports"
+
+
+def new_crash_reports(reports_dir: Path, since: float) -> list[Path]:
+    """Fichero (and, for the source engine, Python) crash reports written at or after `since` (epoch seconds)."""
+    if not reports_dir.is_dir():
+        return []
+    return sorted(p for p in reports_dir.iterdir()
+                  if p.name.startswith(("Fichero", "Python")) and p.suffix in (".ips", ".crash") and p.stat().st_mtime >= since)
+
+
+def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
+    """Ask for the thumbnail and the display of every document at once; answers and failures are not judged here:
+    the engine being killed under these requests is the point."""
+    def one(url: str) -> None:
+        try:
+            with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=30) as c:
+                c.get(url, headers=headers)
+        except httpx.HTTPError:
+            pass
+
+    urls = [f"/api/storage/{kind}/{d}" for d in doc_ids for kind in ("thumbnail", "display")]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+        list(pool.map(one, urls))
+
+
+def _queue_empty(sock: str, headers: dict) -> bool:
+    try:
+        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
+            r = c.get("/api/activity/jobs", headers=headers)
+        return r.status_code == 200 and not any(j.get("task_type") == "derivatives" for j in r.json().get("jobs", []))
+    except (httpx.HTTPError, ValueError):
+        return False
+
+
+def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = None) -> list[str]:
+    reports_dir = CRASH_REPORTS if reports_dir is None else reports_dir
+    work = Path(tempfile.mkdtemp(prefix="fich_gate_", dir="/tmp"))
+    sock, log = f"/tmp/fich_gate_{secrets.token_hex(4)}.sock", work / "engine.log"
+    started_at = time.time()
+    try:
+        home = work / "home"
+        build_fixture.build(home, "none")
+        pdfs = build_fixture.build_pdfs(work / "pdfs")
+        library = work / "Backlog.fichero"
+        headers = {"X-Fichero-Library-Path": str(library)}
+        ep = _start(engine, home, sock, log)
+        try:
+            if not _wait(ep, engine, sock, budget):
+                return [f"backlog: the engine did not answer /api/health within {budget:g}s: {_last_error(log)}"]
+            with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=60) as c:
+                made = c.post("/api/library", json={"path": str(library)})
+                if made.status_code != 200:
+                    return [f"backlog: the project was not created ({made.status_code}): {made.text[:200]}"]
+                ids = []
+                for pdf in pdfs:
+                    r = c.post("/api/ingest/file", json={"path": str(pdf), "copy_mode": True, "auto_embed": False}, headers=headers)
+                    if r.status_code != 200:
+                        return [f"backlog: ingest of {pdf.name} answered {r.status_code}: {r.text[:200]}"]
+                    ids.append(r.json()["id"])
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as one:
+                requests = one.submit(_request_derivatives, sock, headers, ids)
+                time.sleep(0.5)
+                _end(ep, signal.SIGKILL)  # mid-work: the requests above are still in flight
+                requests.result()
+        finally:
+            ep.stop()
+        again = _start(engine, home, sock, log)
+        try:
+            if not _wait(again, engine, sock, budget):
+                return [f"backlog: after SIGKILL under {len(pdfs)} PDFs the engine did not answer again: {_last_error(log)}"]
+            pid = again.proc.pid
+            _request_derivatives(sock, headers, ids)
+            if not _wait(again, engine, sock, budget, until=lambda: _queue_empty(sock, headers)):
+                return [f"backlog: the derivative queue did not empty within {budget:g}s or the engine exited: {_last_error(log)}"]
+            time.sleep(2)  # a native crash after the last answer shows here
+            problems = []
+            if again.proc.poll() is not None or again.proc.pid != pid:
+                problems.append(f"backlog: the engine (pid {pid}) is not alive after the derivative queue emptied: {_last_error(log)}")
+            crashes = new_crash_reports(reports_dir, started_at)
+            if crashes:
+                problems.append(f"backlog: new crash report(s) since the gate began: {', '.join(p.name for p in crashes)}")
+            return problems
+        finally:
+            _end(again, signal.SIGTERM)
+    finally:
+        Path(sock).unlink(missing_ok=True)
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--engine", required=True, help="`src` or a Fichero Server.app")
-    ap.add_argument("--mode", choices=("launch", "kill", "both"), default="both")
+    ap.add_argument("--mode", choices=("launch", "kill", "backlog", "both"), default="both")
     ap.add_argument("--budget", type=float, default=120)
     ap.add_argument("--wal", choices=build_fixture.WAL_MODES, default=None,
                     help="one WAL case; by default `--mode both` runs replayable and poisoned, otherwise replayable")
@@ -217,6 +312,8 @@ def main(argv: list[str] | None = None) -> int:
             problems += launch_check(args.engine, wal, args.budget)
     if args.mode in ("kill", "both"):
         problems += kill_check(args.engine, args.budget)
+    if args.mode in ("backlog", "both"):
+        problems += backlog_check(args.engine, args.budget)
     for p in problems:
         print(f"UPGRADE-LAUNCH GATE: {p}", file=sys.stderr)
     return 1 if problems else 0

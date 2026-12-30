@@ -141,7 +141,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   2026-12-27: passes, 6 xfail. Not built: the cases for `sessions`, `mcp_servers` and `invites` are `xfail(strict)`
   because the setup's DROP COLUMN fails with DuckDB's DependencyException. Step 1.12, #8675.
   Built: each shape test asserts what reopens means: the database opens, the committed rows are present, `extra` is there only after an ALTER, and every id is distinct (#8048).
-- `data.durability.release-gate-runs-the-built-engine` [PARTIAL] — before Publish and nightly, the built engine is
+- `data.durability.release-gate-runs-the-built-engine` [OK] — before Publish and nightly, the built engine is
   started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
@@ -155,8 +155,12 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   The packaged mode refuses with a message when the engine exits 133 within 2 s, because the sandbox-signed engine
   cannot run standalone. Tests: `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8041.py`,
   `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`,
-  `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`. Not built: the PDF
-  backlog, concurrent thumbnail and display requests, and the same-pid check. Step 1.13, #8676.
+  `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`.
+  Built (Step 1.13, #8676): `--mode backlog` (also run by `both`) ingests 12 made-up PDFs, asks for every thumbnail and
+  display at once, kills the engine with `-9` mid-work, restarts it, asks again, and after the derivative queue empties
+  requires the same pid alive and no Fichero crash report in DiagnosticReports since the gate began. Tests:
+  `test_a_kill_under_a_pdf_backlog_with_concurrent_requests_keeps_the_same_pid_alive`, `test_a_new_crash_report_fails_the_gate`
+  in `test_upgrade_launch_gate_8049.py`.
 - `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green. The gate
   runs under the release interpreter with no PYTHONPATH, so it puts the engine's own `src` on its path and imports
   the engine from its own checkout.
