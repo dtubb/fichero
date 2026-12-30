@@ -216,3 +216,15 @@ def test_the_github_panel_reads_acquire_wait_builds_verdicts_winners_and_minutes
     assert g["python"] == {"agreed": 1, "disagreed": 0, "not_compared": 1, "decides": False}
     assert g["first"] == {"t1": "github", "t2": "imac", "t3": "pro"}
     assert g["minutes"] == {"used": 34, "allowance": 3000}
+
+
+def test_github_decides_only_when_the_last_ten_compared_rows_all_agree(state):
+    """#9193: ten agreeing rows decide; a disagreement after them (a JSON false) ends it."""
+    d = "2026-12-29T"
+    rows = [{"ts": d + f"09:{i:02d}:00", "event": "ci", "state": "hosted-swift", "train": f"t{i}", "mode": "report", "agreed": True} for i in range(10)]
+    put(journal.path(), *rows)
+    history.update()
+    assert history.github_panel("2026-12-29")["swift"]["decides"] is True
+    put(journal.path(), {"ts": d + "10:00:00", "event": "ci", "state": "hosted-swift", "train": "t10", "mode": "report", "agreed": False})
+    history.update()
+    assert history.github_panel("2026-12-29")["swift"]["decides"] is False

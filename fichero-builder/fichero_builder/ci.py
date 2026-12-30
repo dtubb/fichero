@@ -225,7 +225,7 @@ class Hosted:
         """The run's jobs: {id, name, conclusion, os, seconds, steps: [{name, conclusion}]}."""
         return [{"id": j["id"], "name": j["name"], "conclusion": j.get("conclusion") or "", "status": j.get("status", ""),
                  "os": next((lb for lb in j.get("labels", []) if lb.startswith(("macos", "ubuntu"))), ""),
-                 "seconds": _secs(j.get("started_at"), j.get("completed_at")), "kind": "actions", "queued_s": _secs(j.get("created_at"), j.get("started_at")),
+                 "seconds": _secs(j.get("started_at"), j.get("completed_at")), "kind": "actions", "queued_s": _secs(j["created_at"], j["started_at"]) if j.get("created_at") and j.get("started_at") else None,
                  "steps": [{"name": s["name"], "conclusion": s.get("conclusion") or ""} for s in j.get("steps", [])]}
                 for j in self._api(f"actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])]
 

@@ -190,37 +190,36 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
     "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
     (`cache_hit`) with its shards, the Swift and Python verdicts agreed, disagreed and not compared with whether GitHub decides
     (the last DECIDE_AFTER compared rows all agree), which runner answered each train first, and the day's billed minutes against `allowance`."""
-    day = f"CAST(ts AS DATE) = DATE '{today}'"
-    ci = lambda state, extra="": query(f"SELECT * FROM rows WHERE event = 'ci' AND state = '{state}' AND {day} {extra} ORDER BY ts")  # noqa: E731
-    f = lambda r, k: json.loads(r["raw"]).get(k)  # noqa: E731
-    jobs = ci("job")
+    day = "CAST(ts AS DATE) = CAST(? AS DATE)"
+
+    def ci(state: str, extra: str = "") -> list[dict]:  # each row's journal object, parsed once
+        return [json.loads(r["raw"]) | {"_ts": r["ts"]} for r in query(f"SELECT ts, raw FROM rows WHERE event = 'ci' AND state = ? AND {day} {extra} ORDER BY ts", [state, today])]
+    jobs, swift = ci("job"), ci("hosted-swift")
     hours: dict = {}
     for r in jobs:
-        hours.setdefault(r["ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["acquired"] += 1
-    for r in query(f"SELECT ts FROM rows WHERE event = 'alert' AND {day} AND lower(json_extract_string(raw, '$.what')) LIKE '%not acquired%'"):
+        hours.setdefault(r["_ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["acquired"] += 1
+    for r in query(f"SELECT ts FROM rows WHERE event = 'alert' AND {day} AND lower(json_extract_string(raw, '$.what')) LIKE '%not acquired%'", [today]):
         hours.setdefault(r["ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["not_acquired"] += 1
-    waits = sorted(w for r in jobs if (w := f(r, "queued_s")) is not None)
+    waits = sorted(r["queued_s"] for r in jobs if r.get("queued_s") is not None)
 
-    def verdicts(state: str, key: str) -> dict:
-        v = [f(r, key) for r in ci(state)]
-        every = [r[key] for r in query(f"SELECT json_extract(raw, '$.{key}') {key} FROM rows WHERE event = 'ci' AND state = '{state}' "
-                                       f"AND json_extract(raw, '$.{key}') IS NOT NULL ORDER BY ts")]
-        return {"agreed": v.count(True), "disagreed": v.count(False), "not_compared": v.count(None),
-                "decides": len(every) >= journal.DECIDE_AFTER and all(every[-journal.DECIDE_AFTER:])}
+    def verdicts(rows: list[dict], state: str, key: str) -> dict:
+        v = [r.get(key) for r in rows]
+        return {"agreed": v.count(True), "disagreed": v.count(False), "not_compared": v.count(None), "decides": journal.deciding(state, key)}
     first: dict = {}
     for r in ci("train-python-rung"):
-        first[f(r, "train")] = f(r, "winner")
-    for r in ci("hosted-swift", "AND json_extract_string(raw, '$.mode') IN ('decide', 'down')"):
-        first.setdefault(f(r, "train"), "github")
+        first.setdefault(r.get("train"), r.get("winner"))
+    for r in swift:
+        if r.get("mode") in ("decide", "down"):
+            first.setdefault(r.get("train"), "github")
     return {"acquire": [{"hour": h, **c} for h, c in sorted(hours.items())],
             "queue_wait_median_s": waits[(len(waits) - 1) // 2] if waits else None,
-            "builds": [{"train": f(r, "train"), "seconds": f(r, "seconds"), "cache": {True: "warm", False: "cold"}.get(f(r, "cache_hit"), "unknown"), "shards": f(r, "shards")}
-                       for r in ci("hosted-swift") if f(r, "cache_hit") is not None],
-            "swift": verdicts("hosted-swift", "agreed"), "python": verdicts("train-python-report", "agree"), "first": first,
-            "minutes": {"used": sum(f(r, "minutes") or 0 for r in jobs), "allowance": allowance}}
+            "builds": [{"train": r.get("train"), "seconds": r.get("seconds"), "cache": {True: "warm", False: "cold"}[r["cache_hit"]], "shards": r.get("shards")}
+                       for r in swift if r.get("cache_hit") is not None],
+            "swift": verdicts(swift, "hosted-swift", "agreed"), "python": verdicts(ci("train-python-report"), "train-python-report", "agree"), "first": first,
+            "minutes": {"used": sum(r.get("minutes") or 0 for r in jobs), "allowance": allowance}}
 
 
-def github_today(root) -> dict:
+def github_today(root: str | Path) -> dict:
     """The GitHub tab's data: the index brought up to date, then today's panel against `[ci].actions_minutes_month` of the root's harness.toml."""
     from fichero_builder import ci
     update()
