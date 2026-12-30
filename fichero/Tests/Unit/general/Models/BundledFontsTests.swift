@@ -85,7 +85,8 @@ final class BundledFontsTests: XCTestCase {
 
     /// #8802: a face that does not answer is logged in `failedFaces`, left out, and fetched again by the next launch.
     func testAFailedFaceFetchIsRecordedAndTheNextLaunchRetriesIt() async throws {
-        let list = #"{"items":[{"family":"Junicode","url":"/api/fonts/Bad.otf","covers":"MUFI","licence_url":"/api/fonts/OFL.txt"}],"count":1}"#
+        let list = #"{"items":[{"family":"Junicode","url":"/api/fonts/Bad.otf","covers":"MUFI","#
+            + #""licence_url":"/api/fonts/OFL.txt"}],"count":1}"#
         SpliceTransport.StubProtocol.reset([
             SpliceTransport.Stub(pathContains: "/api/fonts/Bad", body: Data("not a font".utf8)),
             SpliceTransport.Stub(pathContains: "/api/fonts", body: Data(list.utf8))
