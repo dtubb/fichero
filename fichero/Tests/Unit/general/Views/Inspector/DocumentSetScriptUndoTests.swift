@@ -20,7 +20,8 @@ struct DocumentSetScriptUndoTests {
 
     @Test("the script write sends the bulk route's body with this one document id")
     func wireShape() throws {
-        let data = try JSONEncoder().encode(Components.Schemas.DocumentSetLanguageScriptParams(documentIds: ["d1"], script: "Latn"))
+        let params = Components.Schemas.DocumentSetLanguageScriptParams(documentIds: ["d1"], script: "Latn")
+        let data = try JSONEncoder().encode(params)
         let object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         #expect(object["document_ids"] as? [String] == ["d1"])
         #expect(object["script"] as? String == "Latn")
