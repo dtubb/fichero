@@ -79,7 +79,7 @@ def _local(result, rungs):
 def test_the_report_row_says_whether_hosted_and_local_agree_overall_and_per_rung(state, hosted, local, agree):
     plan = {"cand": [[check("train-gate", hosted, run_id="r1"), check("train-gate", hosted, run_id="r1")]]}
     h = FakeHosted(plan, {"r1": [TEST_JOB]}, {("r1", 11): LOG})
-    h.plan["cand"] = [[check("Engine contract tier", hosted), check("train-gate", hosted)]]
+    h.plan["cand"] = [[check("Engine contract tier", hosted), check("train-gate", hosted)], [check("Engine contract tier", hosted, cid=2), check("train-gate", hosted, cid=2)]]
     h.plan["base"] = [[check("train-gate", "success", cid=9)]]
     clock = Clock()
     row = hosted_track.report("t-r", "cand", "base", h, CFG, lambda m: None,

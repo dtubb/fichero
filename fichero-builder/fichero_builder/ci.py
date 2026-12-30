@@ -357,10 +357,10 @@ def judge(h: Hosted, sha: str, base: str, cfg: Cfg, alert: Callable[[str], None]
             if c.get("run_id"):
                 h.rerun_failed(c["run_id"])
             again, end2 = wait(h, sha, (name,), cfg, clock, sleep, newer={name: c["id"]})
-            if end2 == "timeout":  # the re-run never completed: the first failure is not a second red
+            if end2:  # the re-run never completed or started: the first failure is not a second red
                 v.timeout, v.checks = True, [_row(x) for x in {**got, **again}.values()]
                 return v
-            c2 = again.get(name, c) if not end2 else c
+            c2 = again[name]
             got[name] = c2
             if c2["conclusion"] == "success":
                 if cases:
