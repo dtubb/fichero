@@ -51,17 +51,28 @@ extension EntityService {
 
     /// Graph-context merge candidate pairs (Jaccard over co-occurrence
     /// neighborhoods) for the chosen scope. Backed by
-    /// `/api/kg/entity-curation/candidates` (#3318). Returns the raw JSON so the
-    /// store parses the freeform `items` (the OpenAPI envelope is untyped).
-    func reconciliationCandidates(scope: String, folderId: String?) async throws -> Data {
-        var items = [URLQueryItem(name: "scope", value: scope)]
-        if let folderId, !folderId.isEmpty {
-            items.append(URLQueryItem(name: "folder_id", value: folderId))
+    /// `/api/kg/entity-curation/candidates` (#3318). Returns the generated
+    /// envelope; the store parses its freeform `items`.
+    func reconciliationCandidates(
+        scope: String, folderId: String?
+    ) async throws -> Components.Schemas.KGGraphListResponse {
+        guard let scopeValue = Operations.CandidatePairsApiKgEntityCurationCandidatesGet.Input.Query.ScopePayload(
+            rawValue: scope
+        ) else {
+            throw ServiceError.validationError("Unknown reconciliation scope: \(scope)")
         }
-        return try await endpointData(
-            path: "/api/kg/entity-curation/candidates",
-            queryItems: items
+        let response = try await client.api.candidatePairsApiKgEntityCurationCandidatesGet(
+            query: .init(scope: scopeValue, folderId: folderId?.isEmpty == false ? folderId : nil)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// POST /api/kg/entity-curation/authority/refresh (#3757) — fetch and cache

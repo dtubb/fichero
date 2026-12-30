@@ -299,6 +299,8 @@ def main(argv=None) -> int:
     pw.add_argument("--pbxproj", help="a project.pbxproj: phases with no outputs are listed"), pw.add_argument("--file", action="store_true", help="file and close the issues")
     tl = sub.add_parser("tell", help="a message into a Claude Code pane, submitted; over 400 characters it goes to a file and the pane reads it")
     tl.add_argument("pane"), tl.add_argument("message", nargs="+"), tl.add_argument("--state"), tl.add_argument("--task"), tl.add_argument("--generation", type=int)
+    lp = sub.add_parser("lane-preflight", help="report the worktree, its branch and whether the contract info.version equals pyproject; report only, never repairs; exit 1 stale, 2 unreadable")
+    lp.add_argument("--worktree", default=str(Path.cwd()))
     ts = sub.add_parser("test", help="the pinned pytest over test paths on the land branch's tip (or --head) in a scratch tree, as the jail user, local or [check].remote; one test row")
     ts.add_argument("paths", nargs="+"), ts.add_argument("--head", default=""), ts.add_argument("--root", default=str(Path.cwd())), ts.add_argument("--state")
     ln = sub.add_parser("lane", help="ticked issues as one lane: a cluster brief from them, queued as a worker lane in the jail (the console's Start as one lane)")
@@ -373,6 +375,10 @@ def main(argv=None) -> int:
             return 2
         return check_tool.run_routed(args[2:], Path.cwd(), check_tool.load(check_tool.pinned_root(Path.cwd())))
     a = ap.parse_args(args)
+    if a.cmd == "lane-preflight":
+        from fichero_builder import lane_preflight
+
+        return lane_preflight.main(Path(a.worktree))
     if a.cmd == "waves":
         from fichero_builder import waves
 
