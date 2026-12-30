@@ -3,7 +3,7 @@ import Foundation
 
 /// The three reads a view used to make through `…Client.api` itself (`observable.views-never-call-endpoints-directly`, #8801):
 /// the view asks one of these, so no `api.` call sits in `Views/`.
-extension FicheroClient {
+public extension FicheroClient {
     /// The library's own counts (`GET /api/stats`); nil when the engine answers with anything but 200.
     func libraryStats() async throws -> Components.Schemas.LibraryStatsResponse? {
         guard case .ok(let success) = try await api.getStatsApiStatsGet() else { return nil }

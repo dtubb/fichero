@@ -1,3 +1,4 @@
+import FicheroCore
 #if canImport(AppKit)
 import FicheroAPIClient
 import SwiftUI

@@ -498,19 +498,20 @@ final class LibraryChangeStream {
                 continue  // keepalive comment / blank / event-type line
             }
             if sharingStopped { break }
-            if line.hasPrefix("data:") {
-                let json = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-                if let event = decode(json) {
-                    if event.type == Self.gapEventType {
-                        // The engine dropped events for this slow subscriber (`stream.gap`): every consumer re-reads what it
-                        // holds, once, silently apart from this log line (`observable.stream-gap-resyncs`).
-                        changeStreamLogger.info("change-stream gap: resyncing every consumer")
-                        await resyncConsumers()
-                        continue
-                    }
-                    route(event)
-                }
-            }
+            if line.hasPrefix("data:") { await handleData(line) }
+        }
+    }
+
+    /// One `data:` line: a `stream.gap` frame resyncs every consumer once (the engine dropped events for this slow
+    /// subscriber; silent apart from one log line, `observable.stream-gap-resyncs`); any other event is routed.
+    private func handleData(_ line: String) async {
+        let json = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        guard let event = decode(json) else { return }
+        if event.type == Self.gapEventType {
+            changeStreamLogger.info("change-stream gap: resyncing every consumer")
+            await resyncConsumers()
+        } else {
+            route(event)
         }
     }
 
