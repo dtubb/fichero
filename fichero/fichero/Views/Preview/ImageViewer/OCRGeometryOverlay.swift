@@ -320,6 +320,15 @@ extension ZoomableImagePreview {
         return SegmentStore.shared(for: segmentService).revision(for: documentId)
     }
 
+    /// No boxes drawn, and none of their ids kept.
+    func clearOCRGeometry() {
+        ocrGeometry = nil
+        ocrGeometryArtifactId = nil
+        ocrGeometrySelectionScope = nil
+        ocrGeometryPassId = nil
+        ocrGeometryDocumentId = nil
+    }
+
     /// This page's boxes, from the ONE seam (#4954, `source.app.overlays-draw-from-the-seam`): one
     /// engine call returns the page's passes and segments, and `SegmentDisplay.selected` names the pass
     /// to draw -- the engine's working pass, or the next with shapes (#5467). There is no second path:
@@ -332,12 +341,8 @@ extension ZoomableImagePreview {
         // word-selection linking needs the geometry even when the full box
         // layer is off — the toggle gates drawing that layer, not knowing.
         guard let documentId, let segmentService else {
-            ocrGeometry = nil
-            ocrGeometryArtifactId = nil
-            ocrGeometrySelectionScope = nil
-            ocrGeometryPassId = nil
+            clearOCRGeometry()
             ocrGeometryStale = false
-            ocrGeometryDocumentId = nil
             return
         }
         let store = SegmentStore.shared(for: segmentService)
@@ -359,25 +364,18 @@ extension ZoomableImagePreview {
             }
         }
         let after = SegmentDisplay.afterReload(
-            kept: kept, keptDocumentId: ocrGeometryDocumentId, documentId: documentId, loadFailed: failure != nil, loaded: SegmentDisplay.selected(for: documentId, store: store)
+            kept: kept, keptDocumentId: ocrGeometryDocumentId, documentId: documentId, loadFailed: failure != nil,
+            loaded: SegmentDisplay.selected(for: documentId, store: store)
         )
         ocrGeometryStale = after.stale
         if failure != nil, after.shown == nil {
             // The boxes held were another page's: none are drawn, and no edit verb keeps their ids.
-            ocrGeometry = nil
-            ocrGeometryArtifactId = nil
-            ocrGeometrySelectionScope = nil
-            ocrGeometryPassId = nil
-            ocrGeometryDocumentId = nil
+            clearOCRGeometry()
         }
         guard failure == nil else { return }
         guard let selected = after.shown else {
             // No pass, no boxes.
-            ocrGeometry = nil
-            ocrGeometryArtifactId = nil
-            ocrGeometrySelectionScope = nil
-            ocrGeometryPassId = nil
-            ocrGeometryDocumentId = nil
+            clearOCRGeometry()
             return
         }
         ocrGeometryDocumentId = documentId
