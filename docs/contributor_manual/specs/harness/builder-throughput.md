@@ -777,12 +777,16 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 #### Step 6.1 — hand-offs by event, rulings answer alert classes, every wait has a row (#9110)
 - Behaviours: `local.speed.event-driven-handoffs`, `local.speed.rulings-answer-alert-classes`, `local.speed.every-wait-has-a-timeout`, `local.speed.waiting-seconds-per-landing`
 - Tests: test_event_handoffs.py, test_ruling_answers.py, test_wait_rows.py, test_wait_metric.py
+- Files: `fichero-builder/fichero_builder/queue.py`, `fichero-builder/fichero_builder/journal.py`, `harness.toml` (the `[speed]` key, by the manager)
+- Done when: a DONE, a check result, an alert and a ruling each start their consumer within 5 seconds with the tick stopped; a known alert class is answered from a ruling and a new one is pushed at once; every wait writes a `wait` row and ends at its timeout; the hourly report row of seconds waiting per landing is written
 - Depends on: #9109
 - Size: M
 
 #### Step 6.2 — rungs in parallel across machines, trains stacked per area (#9110)
 - Behaviours: `local.speed.rungs-run-in-parallel-across-machines`, `local.speed.stacked-trains-per-area`
 - Tests: test_parallel_rungs.py, test_stacked_trains.py
+- Files: `fichero-builder/fichero_builder/queue.py`, `fichero-builder/fichero_builder/train.py`
+- Done when: a train's rungs start together on the iMac, the hosted runners and the Pro and the train lands when all are green; two areas run trains at once and a second train in an area starts on the first's candidate
 - Depends on: 6.1
 - Size: M
 
