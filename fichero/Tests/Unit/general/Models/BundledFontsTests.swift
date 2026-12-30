@@ -80,7 +80,7 @@ final class BundledFontsTests: XCTestCase {
     func testBundledFontsNamesNoHandBuiltRequestPath() throws {
         let source = try String(
             contentsOf: AppSource.root().appendingPathComponent("Models/BundledFonts.swift"), encoding: .utf8)
-        let handBuilt = ["request", "Data(path:"].joined())
+        let handBuilt = ["request", "Data(path:"].joined()
         XCTAssertNil(source.range(of: handBuilt), "BundledFonts fetches through the generated client")
     }
 
