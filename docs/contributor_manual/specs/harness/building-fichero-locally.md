@@ -6712,6 +6712,10 @@ Running at once:
   `fichero-builder/tests/test_train_rebase.py` (reach, restart, conflict, red guard, unreadable files) and
   `fichero-builder/tests/test_train_queue.py::test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_new_tip`.
   The queue's `train_run` calls the restart in place of its return; the harness calls it the same way, so the queue line itself is not run by a test, but `train_rebase.again` builds its rerun and `::test_a_restart_runs_the_train_again_with_its_own_deadline_unhosted` pins that it keeps the train's deadline and runs unhosted.
+  Built (#9182): a restart also counts a landed test file or guard script against the rungs that read it (`train_rebase.reads_of`/`reached`):
+  a landed Python test file reaches the guards and the Python rungs (`whole-tests`, `unit`, `security`), a landed `scripts/check_*` file reaches the guards,
+  a landed Swift test source reaches the Swift rungs; every other green rung stands, and a docs-only move reaches none. This acts only on a train
+  already restarted for a shared file; the disjoint rule above is unchanged. Tests: `fichero-builder/tests/test_train_rebase_keep_green.py`.
   A restart acts only on a run that ended cancelled because the tip moved (`train_rebase.MOVED`): a cancel for a loop timeout or a failed base stands, and nothing restarts (`::test_a_train_the_loop_timed_out_or_whose_base_failed_is_never_restarted`). Not yet built, for the disjoint case: the kept train does not re-merge onto the new tip mid-run;
   it lands on its candidate and the land step's `train_on` merges the head the tip moved past.
   Not yet: not started until a non-Swift step waits over 30 min at the median behind a Swift train with over 75% of trains green (`builder-throughput.md`, "Later, if the metrics say so", #7762).
