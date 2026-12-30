@@ -578,18 +578,12 @@ def test_harness_toml_sends_trust_boundary_paths_to_the_full_reviewer_and_every_
     from pathlib import Path
 
     paths = tuple(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["models"]["reviewer_paths"])
-    assert paths == work_paths(), "the code default and harness.toml name the same paths"
+    assert paths == tuple(work.OPUS_PATHS), "the code default and harness.toml name the same paths"
     full = ["fichero-builder/fichero_builder/jail.py", "fichero-builder/fichero_builder/policy_hook.py", "fichero-builder/fichero_builder/land_tool.py",
             "scripts/harness_review.py", "scripts/harness_land.py", "scripts/lane_ready_check.sh", "harness.toml"]
     fast = ["fichero-builder/fichero_builder/queue.py", "fichero-builder/fichero_builder/console.py", "fichero-builder/tests/test_queue_verb.py", "fichero/App.swift", "docs/x.md"]
     assert all(n.startswith(paths) for n in full), [n for n in full if not n.startswith(paths)]
     assert not any(n.startswith(paths) for n in fast), [n for n in fast if n.startswith(paths)]
-
-
-def work_paths():
-    from fichero_builder import work
-
-    return tuple(work.OPUS_PATHS)
 
 
 class _Waited(Exception):

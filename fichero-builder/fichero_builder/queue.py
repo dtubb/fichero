@@ -1367,9 +1367,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
-                lane["session_model_up"], lane["session_sized_on"] = s.get("model_up") or s.get("sized", "") or s.get("model_role", ""), sized_on
+                lane["session_model_up"], lane["session_sized_on"], s["session"], lane["session_steps"] = s.get("model_up") or s.get("sized", "") or s.get("model_role", ""), sized_on, "fresh", 0
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
-                s["session"], lane["session_steps"] = "fresh", 0
             else:
                 if not s.get("stacked_on") and (why := procs.rebase(lane)):  # a stacked step stays on the head under it
                     if work.REBASE_CONFLICT not in why:
