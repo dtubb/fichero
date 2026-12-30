@@ -1115,7 +1115,8 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
         # a verdict remembered for this head runs nothing either (local.perf.verdict-remembered)
         slot = contextlib.nullcontext() if (kept and held and not rerun) or (not (kept and held) and _remembered_head(a, repo, branch, head, ladder)) else ladder_slot(a.name, files, check_tool.load(a.pinned).parallel,
                                                                                          by_file=not train_enabled(a.pinned))
-        with slot:  # speed 3: [check].parallel ladders, disjoint batches only
+        with contextlib.ExitStack() as held_slot:  # speed 3: [check].parallel ladders, disjoint batches only; #9189: closed once the checks are green, so a wait for the reviewer holds none
+            held_slot.enter_context(slot)
             if DRAINING[0]():  # #8091: a chain that waited for its slot into a drain starts no ladder on the old code; the step goes again
                 return no("drain-held", "new code on disk: the check waits for the loop's re-exec")
             if getattr(a, "repin", None):  # another lane's landing may have removed the copy this one started from; the lock keeps it from here on
@@ -1134,6 +1135,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                     pending = [n for n in check_tool.RUNGS[check_tool.RUNGS.index(trigger) + 1:] if n not in {x["name"] for x in rungs}]  # only after the trigger: one before it with no row is not run at all
                     Path(partial).write_text(json.dumps({"ok": None, "failed": "", "rungs": rungs, "pending": pending}))
                     model = pick_reviewer(a, repo, branch, head, reviewer)
+                    early["model"] = model
                     early["fut"] = _EARLY.submit(do_review, a, repo, head, partial, verdicts, model, early)
             check_tool.ON_RUNG[0] = on_rung
             try:
@@ -1208,6 +1210,9 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                 red = no("red", f"the check is red at {head[:9]} (failed: {', '.join([r.get('failed') or '?', *also])}); ladder in {ladder}{fix}",
                          f"failed rung{'s' if also else ''}: {', '.join([r.get('failed') or '?', *also])}\n{_tail(r)}{fix}", ladder)
                 return red_and_not_ready(red, *red_review) if red_review else red
+            # #9189: the checks are done (2026-12-29: finished steps waited 32-38 min for a slot held through the 2-wide review pool). The review reads
+            # the lane's own ladder file and the head's sha, and the pin stays in use (pin_prune.referenced: a ladder json under 2 h, the review's argv)
+            held_slot.close()
             # never review a range that cannot land; with a train (local.train.no-rebase-before-review, 12-18: 10 of 11 passed checks were
             # rebased and checked again before any review) the train merges the step onto the tip and judges the merge: it goes on as it is
             if moved < MOVES and since_now and not stacked and not train_enabled(a.pinned) and _base_moved(a, branch, head):
@@ -1224,12 +1229,17 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                     shutil.copyfile(ladder, held_ladder(a.name, head))
                 return {"ok": True, "head": head, "held": True, "out": "held for the stage review", "owed": list(r.get("owed") or [])}
             stage("reviewing")
+            reviewed = True
             if early.get("fut"):  # started beside the ladder: its result
                 ok, text = early["fut"].result()
+                model = early["model"]
             elif land_tool.unreviewed(repo, branch, head, verdicts, "", train_enabled(a.pinned)):
                 model = pick_reviewer(a, repo, branch, head, reviewer)
                 ok, text = do_review(a, repo, head, ladder, verdicts, model)
-                for wait in REVIEW_RETRY_WAITS_S:  # 2026-11-07: an SSL error after wake spent a batch's 3 send-backs on no review at all
+            else:
+                reviewed = False
+            if reviewed:
+                for wait in REVIEW_RETRY_WAITS_S:  # 2026-11-07: an SSL error after wake spent a batch's 3 send-backs on no review at all; #9189: the early review's result too
                     if ok or not unreachable(text):
                         break
                     step("review", False, f"the reviewer could not reach its API: {text.strip().splitlines()[-1][:160]}; again in {wait} s")
