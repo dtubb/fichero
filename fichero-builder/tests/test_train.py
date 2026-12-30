@@ -581,10 +581,12 @@ def test_hosted_ci_red_cases_are_searched_on_the_local_runners_among_the_cleared
     assert set(out.back) == {"l/a"} and out.landed == ["l/b"]
 
 
-def test_the_python_rungs_run_while_the_swift_rungs_run_and_the_wall_time_is_the_longest():
+def test_the_python_rungs_run_while_the_swift_rungs_run_and_the_wall_time_is_the_longest(monkeypatch):
     """local.train.rungs-side-by-side: whole-tests, guards, security and perf start with the candidate, beside the build and Swift tests."""
     import threading
     import time as _t
+    from fichero_builder import queue
+    monkeypatch.setattr(queue, "process_table", lambda: "")  # #9096: the stall watchdog's ps listing before every rung is not the overlap measured here
     spans, lock = {}, threading.Lock()
     took = {"build": 0.3, "swift-tests": 0.3, "guards": 0.2, "whole-tests": 0.2, "unit": 0.1, "security": 0.1, "perf": 0.1}
 
