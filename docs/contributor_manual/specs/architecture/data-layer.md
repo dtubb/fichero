@@ -173,7 +173,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   prompt; `deploy-appcast.sh` deploys to the tubb.ca site id declared in one place; the appcast is written only
   from a site checkout that was fast-forwarded, and the release refuses when it cannot be. Test:
   `fichero-server/tests/unit/scripts/test_release_signing_and_appcast_deploy_8040.py`. #8040.
-- `data.durability.alter-through-one-door` [PARTIAL] — every `ALTER TABLE` goes through one helper, which checkpoints
+- `data.durability.alter-through-one-door` [OK] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
   today: `db/app.py:448-499`,
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
@@ -182,8 +182,9 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8673 (#8050, closed).
   Built: `alter_table` in `core/duckdb_session.py`, every site moved to it, the first guard
   (`fichero-server/tests/unit/db/test_alter_through_one_door.py`). Open-time migrations in `db/migrations/schema.py`
-  run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Not built: the
-  second guard (Step 1.6, #8673).
+  run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Second guard built:
+  `test_every_project_table_with_a_non_constant_default_is_altered_only_through_the_helper` in the same file
+  (Step 1.6, #8673).
 - `data.durability.checkpoint-after-migrations` [PARTIAL] App half not built: the app shows nothing about the checkpoint after an upgrade; Test (to write): <fichero/Tests/Unit/DatabaseDurabilityTests.swift>. — an open that changed the schema ends with one checkpoint
   before the connection is handed out, for the app database and for a project. Tests:
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py` (every app-database ADD COLUMN is followed by a
