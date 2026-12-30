@@ -185,7 +185,8 @@ struct BackendDropAutoRestartTests {
         var guardState = EngineCrashLoopGuard()
         let start = Date(timeIntervalSince1970: 1_000_000)
         for hour in 0..<12 {
-            #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(hour) * 3600)))
+            let admitted = guardState.recordCrash(now: start.addingTimeInterval(Double(hour) * 3600))
+            #expect(admitted)
         }
     }
 
@@ -193,10 +194,11 @@ struct BackendDropAutoRestartTests {
     func testACleanRestartResetsTheCount() {
         var guardState = EngineCrashLoopGuard()
         let start = Date(timeIntervalSince1970: 1_000_000)
-        for step in 0..<3 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(step)))) }
+        let before = (0..<3).map { guardState.recordCrash(now: start.addingTimeInterval(Double($0))) }
         guardState.cleanRestart()
-        for step in 3..<6 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(step)))) }
-        #expect(!guardState.recordCrash(now: start.addingTimeInterval(7)))
+        let after = (3..<6).map { guardState.recordCrash(now: start.addingTimeInterval(Double($0))) }
+        let tripped = guardState.recordCrash(now: start.addingTimeInterval(7))
+        #expect(before == [true, true, true] && after == [true, true, true] && !tripped)
     }
 
     @Test("a restart asked by the person, an update or the menu is not a crash")
