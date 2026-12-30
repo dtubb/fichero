@@ -130,7 +130,7 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
   that reaches the fichero-ux session). Both go through `scripts/ux_gate_soft.sh`: report-only for now, so an unset command or exit 2
   prints `UX gate: SKIPPED (no fichero-ux session)` and a real red (exit 1) is reported without blocking. It turns blocking once it has
   run green on the iMac (a follow-up). Not yet run on the iMac. *Test:*
-  `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`.
+  `fichero-server/tests/unit/scripts/test_ux_gate_8044.py`, `fichero-builder/tests/test_release_run.py`. (`test_release_run.py` also covers the TestFlight processing poll, #8764.)
 - `ui-testing.ux-walkthrough` [PARTIAL] (#8044) — `scripts/ux_walkthrough.py`, run as `fichero-ux`, launches the built app on the
   seeded library (the `ux_smoke.py` launch contract) and drives named journeys through the AppleScript verbs: open the library,
   open a document, open several quickly, scroll the thumbnails, run and stop a workflow, open Settings, quit and relaunch. After every

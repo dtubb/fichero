@@ -348,7 +348,8 @@ def judge(h: Hosted, sha: str, base: str, cfg: Cfg, alert: Callable[[str], None]
         if end == "timeout":
             v.timeout, v.checks = True, [_row(c) for c in got.values()]
             return v
-        record([j for c in got.values() if c.get("run_id") for j in h.jobs(c["run_id"])] or list(got.values()), sha, cfg)
+        # an Actions check bills by its run's jobs; a check with no run (Xcode Cloud) bills as itself, in a mixed result too
+        record([j for c in got.values() for j in ((h.jobs(c["run_id"]) if c.get("run_id") else []) or [c])], sha, cfg)
         reds: dict = {}
         for name, c in got.items():
             if c["conclusion"] == "success":
@@ -557,10 +558,23 @@ def local_rungs(cfg: Cfg, names: list[str]) -> list[str]:
 
 # --- TestFlight from Xcode Cloud (local.ci.testflight-from-xcode-cloud) ----------------------------------------------------------
 
-def testflight(cfg: Cfg, h: Hosted, sha: str, version: str, clock=time.time, sleep=time.sleep, poll_s: float = 60.0) -> tuple[int, str]:
+def processing_state(asc: Callable[[str], dict], workflow_id: str, sha: str) -> str:
+    """App Store Connect's `processingState` (PROCESSING, VALID, FAILED, INVALID) of the build uploaded by the workflow's build run at
+    `sha`; "" while that run or its build is not there yet."""
+    runs = (asc(f"/v1/ciWorkflows/{workflow_id}/buildRuns?limit=20&sort=-number&fields[ciBuildRuns]=sourceCommit") or {}).get("data") or []
+    run = next((r for r in runs if ((r.get("attributes") or {}).get("sourceCommit") or {}).get("commitSha") == sha), None)
+    if not run:
+        return ""
+    builds = (asc(f"/v1/ciBuildRuns/{run['id']}/builds?fields[builds]=processingState") or {}).get("data") or []
+    return builds[0]["attributes"].get("processingState", "") if builds else ""
+
+
+def testflight(cfg: Cfg, h: Hosted, sha: str, version: str, clock=time.time, sleep=time.sleep, poll_s: float = 60.0,
+               processing: Callable[[], str] | None = None) -> tuple[int, str]:
     """The release's `ios` stage with no local archive: push `[ci].testflight_refs` (with {version}) at the frozen sha, which starts
     the Xcode Cloud workflow that archives and uploads, then wait for that workflow's check run at the sha until it completes or
-    `testflight_wait_min` passes. (rc, what happened); a failed or late build is rc 1 with its error."""
+    `testflight_wait_min` passes. With `processing` (App Store Connect's state of the uploaded build), a green check is not yet an upload:
+    it is polled until VALID (rc 0) or FAILED/INVALID (rc 1), within the same wait. (rc, what happened); a failed or late build is rc 1."""
     if not cfg.xcode_workflow:
         return 1, "[ci].testflight = \"xcode-cloud\" needs [ci].xcode_workflow: the Xcode Cloud workflow that archives and uploads"
     ref = cfg.testflight_refs.format(version=version)
@@ -575,9 +589,20 @@ def testflight(cfg: Cfg, h: Hosted, sha: str, version: str, clock=time.time, sle
         else:
             why = "no Xcode Cloud build has reported yet" if not mine else f"the Xcode Cloud build is {max(mine, key=lambda c: c['id'])['status']}"
         if mine and (c := max(mine, key=lambda c: c["id"]))["status"] == "completed":
-            if c["conclusion"] == "success":
+            if c["conclusion"] == "success" and processing is not None:
+                try:
+                    state = processing()
+                except (OSError, RuntimeError, ValueError, KeyError) as e:  # the poll failing is not a processed build
+                    state = f"unreadable ({e})"
+                if state in ("FAILED", "INVALID"):
+                    return 1, f"App Store Connect processing of {sha[:9]} is {state} after a green Xcode Cloud check ({c['name']}, ref {ref})"
+                if state != "VALID":
+                    why = f"App Store Connect processing is {state or 'not reported yet'}"
+                    c = None
+            if c and c["conclusion"] == "success":
                 return 0, f"Xcode Cloud archived and uploaded {sha[:9]} to TestFlight ({c['name']}, ref {ref}, {c['seconds'] / 60:.0f} min)"
-            return 1, f"the Xcode Cloud TestFlight build failed ({c['name']}: {c['conclusion']}) at {sha[:9]}, ref {ref}"
+            if c:
+                return 1, f"the Xcode Cloud TestFlight build failed ({c['name']}: {c['conclusion']}) at {sha[:9]}, ref {ref}"
         if clock() - t0 >= cfg.testflight_wait_min * 60:
             return 1, f"no finished Xcode Cloud TestFlight build within [ci].testflight_wait_min = {cfg.testflight_wait_min:g} min: {why}"
         sleep(poll_s)
@@ -591,6 +616,8 @@ def nightly_part(cfg: Cfg, h: Hosted, sha: str, night: str, alert: Callable[[str
     a train's are, against the last published night's sha. (rc, report: each check and its minutes). A fallback is rc 0: the local
     verify, which runs beside this, judges the night and the report says CI did not run. A red or missing check is rc 1."""
     b = f"nightly/{night}"
+    if why := at_cap(cfg, clock()):
+        return 0, f"CI did not run: {why}; the local verify judged the night"
     if err := h.push(sha, b):
         return 0, f"CI did not run: {b} was not pushed ({err}); the local verify judged the night"
     try:

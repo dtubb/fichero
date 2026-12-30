@@ -661,3 +661,26 @@ def test_in_report_mode_the_trains_swift_verdicts_hosted_and_local_are_both_reco
     req = ci.land_on_checks(_swift_res(*local), ci.Cfg(train="required", xcode_cloud_hours_month=25), FakeHosted({"cand": [checks]}, jobs_of=h.jobs_of),
                             "base", lambda m: None, clock=clock, sleep=clock.sleep)
     assert {k: req.ci["swift"][k] for k in want} == want, "required mode records the comparison too"
+
+
+# --- #8763: Xcode minutes count in a mixed result, and the nightly checks the cap before it dispatches -------------------------
+
+def test_a_mixed_actions_and_xcode_result_bills_the_xcode_check_too(state):
+    cfg = ci.Cfg(train="required", required=("tests", "Fichero | Test"), xcode_cloud_hours_month=25)
+    xc ={**check("Fichero | Test", cid=7, seconds=7200), "kind": "xcode"}
+    gh = check("tests", cid=1, run_id="55")
+    h = FakeHosted({"s": [[gh, xc]]}, jobs_of={"55": [{"id": 100, "name": "engine", "status": "completed", "seconds": 60, "os": "ubuntu-latest"}]})
+    clock = Clock()
+    v = ci.judge(h, "s", "base", cfg, lambda m: None, clock=clock, sleep=clock.sleep)
+    assert v.ok
+    assert ci.month(journal.read())["xcode"] == 2.0, "the Xcode Cloud build's hours are in the month"
+    assert ci.month(journal.read())["actions"] == 1
+
+
+def test_the_nightly_at_an_xcode_only_cap_pushes_and_dispatches_nothing(state):
+    cfg = ci.Cfg(train="report", nightly=True, xcode_cloud_hours_month=1, actions_minutes_month=0)
+    ci.record([{"id": 3, "name": "Fichero | Full", "status": "completed", "seconds": 7200, "kind": "xcode"}], "old", cfg)
+    h = FakeHosted()
+    rc, msg = ci.nightly_part(cfg, h, "s" * 40, "2026-12-29", lambda m: None)
+    assert rc == 0 and "Xcode Cloud cap" in msg and "CI did not run" in msg
+    assert not [c for c in h.calls if c[0] in ("push", "dispatch")], h.calls
