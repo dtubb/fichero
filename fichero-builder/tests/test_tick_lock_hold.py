@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import threading
 import time
 
@@ -39,10 +40,47 @@ def test_a_clean_up_of_a_lane_that_left_the_queue_runs_nothing(tmp_path, monkeyp
     assert seen == []
 
 
-def test_the_clean_up_of_a_tick_goes_through_the_lock_free_path():
-    import inspect
+def _cg_ok(calls):
+    def cg(cwd, *args):
+        calls.append(args)
+        return subprocess.CompletedProcess([], 0, "headA\n" if args[0] == "rev-parse" else "", "")
+    return cg
 
-    assert "tick_lock.clean_up_outside" in inspect.getsource(queue._tick)
+
+def test_the_removal_runs_when_no_step_uses_the_tree_and_its_head_is_the_one_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    calls = []
+    lane = _lane()
+    lane["steps"] = [{"step": "a", "state": "landed", "land_tree": "/t"}]
+    r = tick_lock.remove("L", lambda: [lane], _cg_ok(calls), "/repo", "/t", "headA")
+    assert r.returncode == 0 and ("worktree", "remove", "/t") in calls
+
+
+def test_a_concurrent_done_that_queues_a_step_on_the_tree_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    calls = []
+    lane = _lane()
+    lane["steps"] = [{"step": "a", "state": "landed", "land_tree": "/t"}, {"step": "b", "state": "done", "land_tree": "/t"}]  # builder done reset land-<lane> and queued b
+    r = tick_lock.remove("L", lambda: [lane], _cg_ok(calls), "/repo", "/t", "headA")
+    assert r.returncode == 1 and ("worktree", "remove", "/t") not in calls
+
+
+def test_a_tree_whose_head_moved_since_the_check_is_kept(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    calls = []
+    r = tick_lock.remove("L", lambda: [_lane()], _cg_ok(calls), "/repo", "/t", "headOld")
+    assert r.returncode == 1 and ("worktree", "remove", "/t") not in calls
+
+
+def test_a_raised_tick_leaves_no_phase_timer_armed(monkeypatch):
+    tick_lock.watch("lanes")
+    monkeypatch.setattr(queue, "_tick", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    monkeypatch.setattr(queue.lane_priority, "load_orders", lambda s: None)
+    try:
+        queue.tick(None, {}, workers_n=1, push=False)
+    except RuntimeError:
+        pass
+    assert tick_lock._TIMER[0] is None
 
 
 def test_a_phase_over_the_limit_writes_one_tick_slow_row_naming_the_phase_and_the_children(tmp_path, monkeypatch):
@@ -52,11 +90,11 @@ def test_a_phase_over_the_limit_writes_one_tick_slow_row_naming_the_phase_and_th
     monkeypatch.setattr(queue, "PHASES", {})
     queue._mark("lanes")
     deadline = time.monotonic() + 10
-    while time.monotonic() < deadline and not (journal.path().exists() and "tick-slow" in journal.path().read_text()):
+    while time.monotonic() < deadline and not (journal.path().exists() and "phase-slow" in journal.path().read_text()):
         time.sleep(0.05)  # poll: ok
     queue._mark("")
     rows = [json.loads(x) for x in journal.path().read_text().splitlines()]
-    slow = [r for r in rows if r.get("state") == "tick-slow"]
+    slow = [r for r in rows if r.get("state") == "phase-slow"]
     assert len(slow) == 1 and slow[0]["phase"] == "lanes" and slow[0]["child"] == [4242]
 
 
@@ -67,4 +105,4 @@ def test_a_phase_that_ends_in_time_writes_no_row(tmp_path, monkeypatch):
     assert tick_lock._TIMER[0] is not None
     queue._mark("")
     assert tick_lock._TIMER[0] is None, "ending the part cancels its timer, so no row can follow"
-    assert not journal.path().exists() or "tick-slow" not in journal.path().read_text()
+    assert not journal.path().exists() or "phase-slow" not in journal.path().read_text()

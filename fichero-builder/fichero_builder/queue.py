@@ -3336,7 +3336,7 @@ def _remove_tree(lane: dict, step: str, tree: str, repo: str, on_removed: Callab
     if _cg(tree, "status", "--porcelain").stdout.strip():
         why = f"{tree} kept: it has uncommitted changes"
     else:
-        r = _cg(repo, "worktree", "remove", tree)
+        r = tick_lock.remove(lane["id"], load, _cg, repo, tree, _cg(tree, "rev-parse", "HEAD").stdout.strip())  # #9173: the removal is the one git call under queue.lock, checked against the lane just re-read
         if r.returncode == 0:
             CLEAN_KEPT.pop(key, None)
             _cleanup_row(lane, step, tree, "removed", f"{tree} removed")
@@ -4479,7 +4479,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
         try:
             return remote_lane.WINDOWS.update(on=True) or _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
         finally:
-            remote_lane.WINDOWS.clear()
+            remote_lane.WINDOWS.clear(), tick_lock.watch("")  # #9173: a raised tick leaves no phase timer armed
             faulthandler.cancel_dump_traceback_later()
             if (took := time.monotonic() - t0) > TICK_MAX_S:
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
