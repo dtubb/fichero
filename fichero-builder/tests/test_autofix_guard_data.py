@@ -46,7 +46,7 @@ def test_two_steps_that_both_lower_the_ratchet_merge_on_a_train_with_no_conflict
     assert bad == {}
     out = json.loads(subprocess.run(["git", "show", f"{cand}:{f}"], cwd=r, capture_output=True, text=True).stdout)
     assert out == {"over-line": {"a.py": 1500, "b.py": 1500}}
-    assert any(x.get("event") == "regen" for x in journal.read())
+    assert any(x.get("event") == "rebake" and x.get("ok") for x in journal.read())
 
 
 def test_a_train_conflict_in_guard_data_whose_regeneration_would_grow_it_stands(tmp_path):
@@ -70,3 +70,23 @@ def test_a_train_conflict_in_guard_data_whose_regeneration_would_grow_it_stands(
 @pytest.fixture(autouse=True)
 def _state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+
+
+def test_a_guard_that_hangs_leaves_the_train_conflict_standing_not_a_crash(tmp_path, monkeypatch):
+    r, g = _repo(tmp_path)
+    f = "scripts/check_python_file_size_ratchet_baseline.json"
+    (r / "scripts").mkdir()
+    (r / f).write_text(json.dumps({"o": {"a.py": 1700}}, indent=2) + "\n")
+    (r / "scripts" / "check_python_file_size_ratchet.py").write_text("import time\ntime.sleep(60)\n")
+    g("init", "-q", "-b", "main"), g("add", "."), g("commit", "-qm", "base")
+    base = g("rev-parse", "HEAD")
+    heads = []
+    for name, n in (("a", 1600), ("b", 1650)):
+        g("checkout", "-q", "-b", name, base)
+        (r / f).write_text(json.dumps({"o": {"a.py": n}}, indent=2) + "\n")
+        g("commit", "-qam", name)
+        heads.append(g("rev-parse", "HEAD"))
+    monkeypatch.setattr(train, "REGEN_TIMEOUT_S", 1)
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-3", tid="t")
+    assert list(bad) == [heads[1]]
+    assert any(x.get("event") == "rebake" and x.get("ok") is False for x in journal.read())
