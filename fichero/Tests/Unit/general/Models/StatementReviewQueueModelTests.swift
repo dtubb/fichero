@@ -1,15 +1,24 @@
 @testable import Fichero
+import FicheroAPIClient
 import XCTest
 
 /// spec: review-names-and-statements — the statement review queue (#4828).
 @MainActor
 final class StatementReviewQueueModelTests: XCTestCase {
-    private let queue = Data("""
+    private static func queueResponse(_ json: String) -> Components.Schemas.QueueListResponse {
+        // swiftlint:disable:next force_try
+        try! JSONDecoder().decode(Components.Schemas.QueueListResponse.self, from: Data(json.utf8))
+    }
+
+    private let queue = StatementReviewQueueModelTests.queueResponse("""
     {"queue":"unreviewed","total":7,"limit":100,"offset":0,"claims":[
-      {"claim_id":"c1","text":"Ana was baptised in Lima.","curation_state":"unreviewed",
-       "entity_names":["Ana Restrepo","Lima"],"confidence":0.8},
-      {"claim_id":"c2","text":"The mill burned in 1702.","curation_state":"unreviewed","entity_names":["The mill"]}]}
-    """.utf8)
+      {"claim_id":"c1","text":"Ana was baptised in Lima.","curation_state":"unreviewed","claim_type":"event",
+       "epistemic_status":"asserted","confidence":0.8,"source_document_id":"d1","entity_ids":["e1","e2"],
+       "entity_names":["Ana Restrepo","Lima"],"created_at":"2026-01-01T00:00:00Z"},
+      {"claim_id":"c2","text":"The mill burned in 1702.","curation_state":"unreviewed","claim_type":"event",
+       "epistemic_status":"asserted","confidence":null,"source_document_id":null,"entity_ids":["e3"],
+       "entity_names":["The mill"],"created_at":"2026-01-01T00:00:00Z"}]}
+    """)
 
     private struct Moved: Equatable { let claim: String; let state: StatementQueueState }
 
@@ -42,7 +51,8 @@ final class StatementReviewQueueModelTests: XCTestCase {
 
     func testAnEmptyQueueSaysSo() async {
         let model = StatementReviewQueueModel(
-            fetch: { _ in Data(#"{"queue":"curated","claims":[],"total":0}"#.utf8) }, transition: { _, _ in })
+            fetch: { _ in Self.queueResponse(#"{"queue":"curated","claims":[],"total":0,"limit":100,"offset":0}"#) },
+            transition: { _, _ in })
         model.queue = .curated
         await model.load()
         XCTAssertEqual(model.emptyLine, "Nothing in Accepted.")
