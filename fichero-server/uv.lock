@@ -1595,6 +1595,11 @@ kg = [
     { name = "spacy" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "lxml" },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "aiofiles" },
@@ -1680,6 +1685,9 @@ requires-dist = [
     { name = "zeroconf" },
 ]
 provides-extras = ["kg", "image", "dev"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "lxml", specifier = "==6.2.1" }]
 
 [[package]]
 name = "filelock"

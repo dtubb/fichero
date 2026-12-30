@@ -417,6 +417,7 @@ The first plan's Steps 1.1 to 1.4, 2.1 to 2.4, 3.1 to 3.4, 5.1 and 5.2 are built
 - Behaviours: `observable.fonts-fetched-through-the-generated-client` (serves)
 - Files: fichero-server/pyproject.toml (the test dependency group)
 - Done when: test_bundled_fonts.py and test_reader_refresh_knowledge.py collect and pass under the repo's plain `uv run pytest`, with no `--with lxml`
+- Built: `fichero-server/pyproject.toml` declares `[dependency-groups] dev = ["lxml==6.2.1"]`, which `uv run` syncs by default (lock regenerated).
 
 #### Step 6.11 — a stream.gap frame resyncs every consumer (#8811)
 - Behaviours: `observable.stream-gap-resyncs`

@@ -479,6 +479,11 @@ override-dependencies = [
 # torch, so the Kraken step finds the version it installs already there.
 constraint-dependencies = ["torchvision==0.29.0"]
 
+# #8810: uv syncs the `dev` group by default, so a plain `uv run pytest` collects the tests that import lxml
+# (test_bundled_fonts.py, test_reader_refresh_knowledge.py) without `--with lxml`. Same pin as the dev extra below.
+[dependency-groups]
+dev = ["lxml==6.2.1"]
+
 [project.optional-dependencies]
 kg = [
     "pykeen",
