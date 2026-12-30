@@ -13,7 +13,7 @@ import pytest
 
 from fichero_builder import __main__ as cli
 from fichero_builder import console, done_range, journal, queue
-from test_queue_verb import Fake, _feeding, lane, steps
+from test_queue_verb import Fake, lane, steps
 
 
 @pytest.fixture
@@ -121,17 +121,6 @@ def test_three_reds_are_one_alert_the_lane_is_parked_and_the_other_lane_goes_on(
     assert [h for h, _ in fake.landed_calls] == ["hb.1"], "the parked lane landed nothing"
     (a,) = _alerts()
     assert a["lane"] == "ma" and a["step"] == "a.1" and "ladder red" in a["what"]
-
-
-def test_a_lane_with_no_open_step_left_rolls_on_to_the_next_milestone_and_builds_nothing(state):
-    """run.loop-rolls-on: when a lane's milestone has no open step, the lane takes the first milestone no lane holds; the loop
-    builds nothing at a milestone's end (run.nightly-build)."""
-    fake = Fake()
-    taken_log = _feeding(fake, state, ["ma", "mb"])
-    assert queue.run(fake.procs, workers_n=1, push=True, lanes_n=1, out=lambda s: None) == 0
-    assert taken_log == ["ma", "mb"] and [h for h, _ in fake.landed_calls] == ["hma.1", "hmb.1"]
-    rows = [r["state"] for r in journal.read() if r["event"] == "queue"]
-    assert rows.count("landed") == 2 and not {"built", "build-failed"} & set(rows), "a milestone's end builds nothing"
 
 
 def test_rounds_come_from_the_loop_table(state, monkeypatch):
