@@ -4211,12 +4211,13 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
             res = train.Result(id=tid, steps=[x["key"] for x in spec], again=[x["key"] for x in spec], result="error")
         else:
             held = owed_held(res := area_trains.checked(procs, tid, res, spec), spec)  # areas-run-at-once: another area landed under it; a step held for its owed tests is not landed
+            took = round(_now() - t0, 1)  # before the wait for the base: the row's seconds are the train's own run
             if not base_tid or hosted_track.base_landed(base_tid, ABANDONED, TRAIN_DONE):  # #8747: a cancelled second train has no green row
                 journal.append("train", id=tid, steps=res.steps, candidate=res.candidate, rungs=res.rungs, result=res.result, landed=[k for k in res.landed if k not in held],
                                cause=train.cause(res.result, res.why or (res.bisect or [""])[-1], res.base_red),
                                **({"known_reds": sum(int(x.get("known_reds", 0)) for x in res.rungs), "base_runs": sum(int(x.get("base_runs", 0)) for x in res.rungs)} if train.reds_on() else {}),
                                **({"owed_not_run": held} if held else {}),
-                               back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=round(_now() - t0, 1),
+                               back=res.back, again=res.again, bisect=res.bisect, extra_runs=res.extra_runs, seconds=took,
                                size=size, left=left, **ar, **({"ci": res.ci} if res.ci else {}), **({"aside": res.aside} if res.aside else {}),
                                **({"runner": res.runner, "reason": res.why} if res.result in ("infra", "interrupted") else {}),
                                **({"detail": res.why or (res.bisect or [""])[-1]} if res.result != "green" else {}))  # #7303: the reason, where readers look
@@ -4225,9 +4226,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
                 alert("-", "train", f"the merge train {tid} stopped after {TRAIN[0].max_run_min:g} min with no verdict; its {len(res.again)} step(s) "
                       f"wait for the next train ({(res.bisect or [''])[-1][:120]})", str(journal.path()), [])
         if base_tid:  # its result stands only when the first train landed every step it held
-            hosted_track.await_first(base_tid, ABANDONED)
-            under = TRAIN_DONE.get(base_tid)
             if not hosted_track.base_landed(base_tid, ABANDONED, TRAIN_DONE):
+                under = TRAIN_DONE.get(base_tid)
                 journal.append("train", id=tid, steps=res.steps, result="cancelled", cause="conflict" if under is not None and under.result == "conflict" else ("new-red" if under is not None and under.result == "red" else "infra"), detail=f"cancelled: its base did not land ({base_tid}: {under.result if under else 'no result'})")
                 res = train.Result(id=tid, steps=res.steps, again=list(res.steps), result="cancelled")
         TRAIN_DONE[tid] = res
