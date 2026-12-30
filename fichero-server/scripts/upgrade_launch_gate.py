@@ -227,17 +227,18 @@ def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
             list(pool.map(one, urls))
 
 
-def _unfinished(sock: str, headers: dict) -> list[str] | None:
-    """`kind:state` of every job running, waiting, paused or stalled (a row left stalled by the kill counts); None when the list cannot be read."""
+def _unfinished(sock: str, headers: dict) -> list[str]:
+    """`kind:state` of every job running, waiting, paused or stalled (a row left stalled by the kill counts); a list that cannot be read is one `unreadable:` entry."""
     try:
         with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
             r = c.get("/api/activity/jobs", headers=headers)
         if r.status_code != 200:
-            return None
+            return [f"unreadable: {r.status_code} {r.text[:150]}"]
+        # An embed row waits paused for the search model, which the scratch HOME does not have: not derivative work.
         return [f"{j.get('task_type')}:{j.get('state')}" for j in r.json().get("jobs", [])
-                if j.get("state") in ("running", "waiting", "paused", "stalled")]
-    except (httpx.HTTPError, ValueError):
-        return None
+                if j.get("state") in ("running", "waiting", "paused", "stalled") and (j.get("task_type"), j.get("state")) != ("embed", "paused")]
+    except (httpx.HTTPError, ValueError) as exc:
+        return [f"unreadable: {type(exc).__name__} {exc}"]
 
 
 def _queue_empty(sock: str, headers: dict) -> bool:
