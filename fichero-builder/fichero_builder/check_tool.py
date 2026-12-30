@@ -4791,7 +4791,7 @@ def push_blocker(root, pinned, since: str, head: str, scan: dict | None) -> str:
         patterns = list((tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("land") or {}).get("boundary", land_tool.DEFAULT_BOUNDARY))
     except (OSError, ValueError) as e:
         return f"the pinned harness.toml could not be read: {e}"
-    if hits := land_tool.boundary(root, since, head, patterns):
+    if patterns and (hits := land_tool.boundary(root, since, head, patterns)):  # an empty list is refused where a head lands (land_tool.boundary), not at this push gate
         return "the public boundary: " + "; ".join(hits)
     if not scan:
         return "no security row: the head was not scanned"
