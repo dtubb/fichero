@@ -335,12 +335,12 @@ def boundary(root, base: str, head: str, patterns: list[str], cap: int = 30) -> 
     harness.toml [land].boundary. Empty = clear; at most `cap` hits are returned (more is itself a refusal reason).
     A hit names commit, file (or message) and the pattern's index, never the matching text: it goes to logs."""
     if not patterns:
-        return []
+        return ["the boundary pattern list is empty: leave [land].boundary out for the default patterns"]
     rx = [re.compile(p) for p in patterns]
     hits: list[str] = []
     cur = f = ""
     in_hunk = False
-    diff = _git(root, "log", "--format=%x00%H", "-p", "--no-ext-diff", "--no-textconv", "--text", f"{base}..{head}",
+    diff = _git(root, "log", "--format=%x00%H", "-p", "-m", "--no-ext-diff", "--no-textconv", "--text", f"{base}..{head}",
                 "--not", "--remotes=origin")  # 2026-11-27: only commits not yet public; one already on origin was judged when it landed
     for ln in diff.split("\n"):
         if ln.startswith("\x00"):

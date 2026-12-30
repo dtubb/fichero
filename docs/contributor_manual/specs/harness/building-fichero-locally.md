@@ -850,8 +850,9 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_bulk_triage.py`.
 - `local.land.boundary-new-commits-only` [OK] (2026-11-28) — the boundary judges the added lines and the messages of only the
   commits in the range that are not yet on origin; a public commit was judged when it landed, and refusing a later landing over
-  it fixes nothing (a hand-landed message quoting an owner path refused every train whose range held it). Built:
-  `land_tool.boundary`; test `fichero-builder/tests/test_boundary_public.py`. Done-check 2026-12-27: open defect or owed test: #8752 (tag unchanged; the review finding is reported, not yet reproduced here).
+  it fixes nothing (a hand-landed message quoting an owner path refused every train whose range held it). A merge commit's
+  resolution is scanned too (`git log -m`), and an empty pattern list is refused, never read as clear. Built (#8752):
+  `land_tool.boundary`; test `fichero-builder/tests/test_boundary_public.py` (`test_an_empty_boundary_refuses_and_a_merge_resolution_is_scanned`).
 - `builder.client.land-boundary-default` [OK] (#6589) — the land boundary's patterns come only from `[land].boundary`; left out, they are
   today's four (an owner's home path, an Anthropic key, a GitHub token, a private key block: `land_tool.DEFAULT_BOUNDARY`, tested equal to
   Fichero's file); declared empty is refused, so the boundary is never off. Built: `fichero-builder/tests/test_client_unjailed.py`. Done-check 2026-12-27: open defect or owed test: #8752 (tag unchanged; the review finding is reported, not yet reproduced here).
