@@ -35,7 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
-from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, train_slots, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
+from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, train_slots, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, swift_shards, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,7 @@ class Config:
     build_timeout_s: float = 1800
     swift_core_timeout_s: float = 2400  # the host-less Swift rung's own budget (a cold build is about ten minutes); 0 = build_timeout_s
     swift_client_dir: str = ""          # #8600: the generated API client's source dir: a changed file under it runs the suites that name its module (swift_reach)
+    swift_shards: int = 0               # #8600: a selected Swift run is split into this many shards, one per build runner entry, run at once; 0 or 1 = one run
     swift_tests_budget_s: float = 0     # #8596: the swift-tests rung's own budget for its test run; past it the rung is red `swift-tests over budget` naming the test; 0 = the train's limit
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
     build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
@@ -204,7 +205,7 @@ def load(root) -> Config:
         whole_tests=dict(c.get("whole_tests", {})), spec_dir=c.get("spec_dir", d.spec_dir), check_paths=tuple(c.get("check_paths", d.check_paths)), red_paths=tuple(c.get("red_paths", d.red_paths)), test_globs=tuple(c.get("test_globs", d.test_globs)),
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
-        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)), swift_client_dir=c.get("swift_client_dir", d.swift_client_dir),
+        build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)), swift_shards=int(c.get("swift_shards", d.swift_shards)), swift_client_dir=c.get("swift_client_dir", d.swift_client_dir),
         build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), append_only=tuple(c.get("append_only", d.append_only)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), preboard_affected=bool(c.get("preboard_affected", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
@@ -4487,6 +4488,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
         why = "no build runner fits the Swift tests (no runner row fit, see the route row); never this Mac"
         _rung_alert("swift-tests", why)
         return {**not_run(why), "held": why}
+    if cfg.swift_shards > 1 and len(only) > 1 and len(runners := tuple(dict.fromkeys(hosts))) > 1:  # #8600: the selection's shards run at once, each through this function on one runner
+        return swift_shards.run(cfg, runners, list(only), lambda c, names: swift_tests(root, c, names, timeout_s, stuck_retried, clean, bypass_bench, credit_green))
     given = list(only)  # a run that goes to another runner asks again with the names it was given, not the selectors made from them
     if only and cfg.swift_test_target:
         asked, only = list(only), swift_selectors(only, cfg.swift_test_target)
@@ -4565,6 +4568,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             return not_run("the build tree still mismatches after a clean rebuild (not a test failure)", out, fault=True)
         journal.append("check", state="swift-symbol-mismatch", rung="swift-tests", runner=host, detail="the tests loaded a bundle built against another app build: rebuilt clean, run once more")
         return swift_tests(root, cfg, only, None if timeout_s is None else max(60.0, timeout_s - (time.time() - t0)), stuck_retried, clean=True, bypass_bench=bypass_bench, credit_green=credit_green)
+    swift_shards.remember(full)
     names = failing_cases(full)
     crashed[0] = bool(TEST_CRASHED.search(full + "\n" + out))
     count, failed = swift_count(full + "\n" + out, names)
