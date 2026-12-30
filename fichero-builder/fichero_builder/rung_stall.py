@@ -5,6 +5,7 @@ rung once more; a second stall alerts and holds the rung (ok None), so the train
 from __future__ import annotations
 
 import ctypes
+import os
 import subprocess
 import threading
 import time
@@ -21,13 +22,8 @@ def limit_s(rows: list[dict], rung: str) -> float:
     return max(FLOOR_S, FACTOR * p90)
 
 
-def limit_s_of(rung: str) -> float:
-    return limit_s(journal.rows(), rung)
-
-
 def children() -> int:
     """Live descendant processes of this process (a rung running xcodebuild, git, ssh or a test has one)."""
-    import os
     out = subprocess.run(["/bin/ps", "-Ao", "pid=,ppid="], capture_output=True, text=True, timeout=20).stdout
     kids: dict[int, list[int]] = {}
     for line in out.splitlines():
@@ -47,7 +43,7 @@ class Stalled(BaseException):
     """Raised in a rung's own thread by its monitor: no progress and no child process for the limit. BaseException: a rung's `except Exception` never eats it."""
 
 
-def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: float, poll_s: float, kids: Callable[[], int]):
+def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: float, poll_s: float, kids: Callable[[], int]) -> tuple[bool, object, float]:
     """(done, result, stall seconds). fn runs on THIS thread (its thread-local facts and name stay the caller's); a monitor thread raises
     `Stalled` here when there was no child process for `limit` s. The exception unwinds the rung's `with` blocks, so its locks are released.
     ponytail: it lands at the next Python bytecode; a thread blocked inside one C call stays blocked until it returns (upgrade: kill the process group)."""
@@ -57,7 +53,7 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
         quiet = beat = time.monotonic()
         while not done.wait(poll_s):
             now = time.monotonic()
-            if kids() > 0:
+            if kids() > 0 or me in journal.ACQUIRING:  # a child process, or the rung waiting on a lock (a polling loop, no child), is life
                 quiet = now
                 if now - beat >= HEARTBEAT_S:
                     beat = now
@@ -70,31 +66,35 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
                 return
     t = threading.Thread(target=watch, name=f"rung-watch-{tid}-{rung}", daemon=True)
     t.start()
+    ok, res = False, None
     try:
         res = fn(*args, **kw)
-        with lock:
-            done.set()
-        return True, res, 0.0
+        ok = True
     except Stalled:
-        return False, None, stalled[0] if stalled else limit
+        pass
     finally:
-        with lock:
-            done.set()
+        while not done.is_set():  # a Stalled queued as the rung ended lands here or above; it is swallowed, never replaces the rung's own exception
+            try:
+                with lock:
+                    done.set()
+            except Stalled:
+                pass
+    return (True, res, 0.0) if ok else (False, None, stalled[0] if stalled else limit)
 
 
-def supervise(fn: Callable, rung: str, *args, tid: str, limit_s: float | None = None, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw):
-    """fn(rung, *args, **kw)'s result, run under the stall watchdog above (`limit_s` seconds without a child process ends it, once retried)."""
+def supervise(fn: Callable, rung: str, *args, tid: str, limit: float | None = None, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw) -> tuple[bool | None, str]:
+    """fn(rung, *args, **kw)'s result, run under the stall watchdog above (`limit` seconds without a child process ends it, once retried)."""
     poll_s, kids = POLL_S if poll_s is None else poll_s, kids or children
-    limit_s = limit_s_of(rung) if limit_s is None else limit_s
+    limit = limit_s(journal.rows(), rung) if limit is None else limit
     journal.append("train", id=tid, state="rung-heartbeat", rung=rung)
     for retry in (True, False):
-        done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit_s, poll_s=poll_s, kids=kids)
+        done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit, poll_s=poll_s, kids=kids)
         if done:
             return res
         journal.append("train", id=tid, state="rung-stalled", rung=rung, stall_s=round(stalled, 1), retry=retry,
                        detail=f"the {rung} rung showed no progress and no child process for {stalled:.0f} s: ended, its locks released" + ("; run again once" if retry else ""))
     from fichero_builder import queue
-    why = f"the {rung} rung of train {tid} stalled twice (no progress, no child process for {limit_s:.0f} s each)"
+    why = f"the {rung} rung of train {tid} stalled twice (no progress, no child process for {limit:.0f} s each)"
     queue.alert("-", f"train-{rung}", why, "journal: train rung-stalled", ["dismiss"])
     return None, why
 

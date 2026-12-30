@@ -28,7 +28,7 @@ def test_a_rung_that_sleeps_without_a_child_is_ended_and_run_again_once_and_the_
             _idle(stuck)  # the canary's silence: no output, no child
             return False, "ended"
         return True, "ok"
-    got = rung_stall.supervise(rung, "swift-tests", "cand", tid="t1", limit_s=0.2, poll_s=0.02, kids=lambda: 0)
+    got = rung_stall.supervise(rung, "swift-tests", "cand", tid="t1", limit=0.2, poll_s=0.02, kids=lambda: 0)
     stuck.set()
     assert got == (True, "ok") and calls == ["swift-tests", "swift-tests"]
     row = next(r for r in _rows() if r.get("state") == "rung-stalled")
@@ -37,14 +37,14 @@ def test_a_rung_that_sleeps_without_a_child_is_ended_and_run_again_once_and_the_
 
 def test_a_rung_with_a_live_child_is_never_stalled(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
-    got = rung_stall.supervise(lambda n, c, **kw: (time.sleep(0.5), (True, "ok"))[1], "build", "c", tid="t1", limit_s=0.1, poll_s=0.02, kids=lambda: 2)
+    got = rung_stall.supervise(lambda n, c, **kw: (time.sleep(0.5), (True, "ok"))[1], "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: 2)
     assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "rung-stalled"]
 
 
 def test_a_second_stall_alerts_and_holds_the_rung(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
     stuck = threading.Event()
-    got = rung_stall.supervise(lambda n, c, **kw: (_idle(stuck), (True, "late"))[1], "build", "c", tid="t1", limit_s=0.1, poll_s=0.02, kids=lambda: 0)
+    got = rung_stall.supervise(lambda n, c, **kw: (_idle(stuck), (True, "late"))[1], "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: 0)
     stuck.set()
     assert got[0] is None and "stalled twice" in got[1], "held: the train ends instead of waiting on a silent rung"
     assert len([r for r in _rows() if r.get("state") == "rung-stalled"]) == 2
@@ -61,7 +61,7 @@ def test_a_stalled_rung_releases_the_locks_it_held_by_unwinding(tmp_path, monkey
             if len(calls) == 1:
                 _idle(stuck)
         return True, "ok"
-    got = rung_stall.supervise(rung, "swift-tests", "c", tid="t1", limit_s=0.2, poll_s=0.02, kids=lambda: 0)
+    got = rung_stall.supervise(rung, "swift-tests", "c", tid="t1", limit=0.2, poll_s=0.02, kids=lambda: 0)
     stuck.set()
     assert got == (True, "ok"), "the second run took the build lock the first still held"
 
@@ -98,3 +98,65 @@ def test_run_train_supervises_each_rung(tmp_path, monkeypatch):
     stuck.set()
     assert r.result == "green" and calls == ["unit", "unit"]
     assert rung_stall.stall_minutes(journal.read()) == {"t9": round(next(x for x in _rows() if x.get("state") == "rung-stalled")["stall_s"] / 60, 1)}
+
+
+def test_a_rung_waiting_on_a_held_lock_with_no_child_is_not_stalled(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    holder = journal.Lock("build", what="owner")
+    holder.__enter__()
+    threading.Timer(2.5, lambda: holder.__exit__(None, None, None)).start()  # the wait polls once a second: longer than the 1 s limit
+
+    def rung(name, cand, **kw):
+        with journal.Lock("build", what="train"):
+            return True, "ok"
+    got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=1.0, poll_s=0.05, kids=lambda: 0)
+    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "rung-stalled"]
+
+
+def test_an_exception_landing_inside_lock_acquisition_leaks_no_flock(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+
+    def boom(*a):
+        raise rung_stall.Stalled
+    monkeypatch.setattr(journal.os, "ftruncate", boom)  # after flock succeeded, before __enter__ returns
+    try:
+        journal.Lock("build", what="x").__enter__()
+    except rung_stall.Stalled:
+        pass
+    monkeypatch.undo()
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    again = journal.Lock("build", wait=False).__enter__()  # BlockingIOError if the flock leaked
+    again.__exit__(None, None, None)
+    assert threading.get_ident() not in journal.ACQUIRING
+
+
+_REAL_LOCK = threading.Lock
+
+
+class _LateStall:
+    """A lock whose first entry raises Stalled: the monitor's exception landing as the rung ends."""
+    def __init__(self):
+        self.real, self.fired = _REAL_LOCK(), False
+
+    def __enter__(self):
+        if not self.fired:
+            self.fired = True
+            raise rung_stall.Stalled
+        return self.real.__enter__()
+
+    def __exit__(self, *a):
+        return self.real.__exit__(*a)
+
+
+def test_a_stalled_landing_as_the_rung_ends_neither_replaces_its_exception_nor_reruns_a_passed_rung(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    made = []
+    monkeypatch.setattr(threading, "Lock", lambda: _REAL_LOCK() if made else made.append(1) or _LateStall())  # only _once's own lock (made first)
+    calls = []
+    got = rung_stall.supervise(lambda n, c, **kw: (monkeypatch.setattr(threading, "Lock", _REAL_LOCK), calls.append(1), (True, "ok"))[2], "build", "c", tid="t1", limit=60, poll_s=0.02, kids=lambda: 1)
+    assert got == (True, "ok") and calls == [1]
+    try:
+        rung_stall.supervise(lambda n, c, **kw: 1 / 0, "build", "c", tid="t1", limit=60, poll_s=0.02, kids=lambda: 1)
+    except ZeroDivisionError:
+        return
+    raise AssertionError("the rung's own exception must propagate")
