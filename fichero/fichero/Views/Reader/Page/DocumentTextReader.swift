@@ -117,7 +117,7 @@ struct DocumentTextReader: View {
         VStack(spacing: 0) {
             AnnotatableTextView(
                 text: displayText,
-                highlights: highlightRanges,
+                highlights: highlightSpans,
                 selection: $selectionRange
             )
             if annotationStore != nil {
@@ -154,11 +154,11 @@ struct DocumentTextReader: View {
         (annotationStore?.annotations ?? []).filter { $0.documentId == document.id }
     }
 
-    private var highlightRanges: [Range<Int>] {
-        AnnotationHighlight.ranges(
+    private var highlightSpans: [AnnotationHighlight.Span] {
+        AnnotationHighlight.spans(
             for: documentAnnotations,
             inUTF16Count: (displayText as NSString).length
-        )
+        ).spans
     }
 
     private func loadAnnotations() {
@@ -185,7 +185,8 @@ struct DocumentTextReader: View {
                 text: quoted,
                 charStart: range.lowerBound,
                 charEnd: range.upperBound,
-                kind: .highlight
+                kind: .highlight,
+                color: AnnotationHighlight.defaultColorHex
             )
         }
     }

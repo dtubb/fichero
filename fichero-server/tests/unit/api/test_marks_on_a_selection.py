@@ -90,3 +90,23 @@ def test_a_mark_on_a_selection_undoes(db, client):
     assert db.get(Annotation, made.result["id"]) is not None
     assert client.post(f"/api/actions/audit/{made.audit_id}/undo").status_code == 200
     assert db.get(Annotation, made.result["id"]) is None
+
+
+def test_a_mark_on_a_selection_records_the_pass_its_lines_belong_to(db, client):
+    """#8405: the reading a mark's character ranges measure is named by the pass of its segments."""
+    doc_id = _import(db, CLM)
+    first, second = _lines(db, doc_id)[:2]
+    response = client.post("/api/annotations", json={
+        "document_id": doc_id, "kind": "highlight", "color": "#FFD60A",
+        "targets": [{"segment_id": first.id, "char_start": 0, "char_end": 7}, {"segment_id": second.id}],
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["metadata"]["pass_id"] == first.pass_id
+    assert body["color"] == "#FFD60A"
+    # A named pass is never overwritten by the derived one.
+    other = client.post("/api/annotations", json={
+        "document_id": doc_id, "kind": "highlight", "metadata": {"pass_id": "chosen"},
+        "targets": [{"segment_id": first.id}],
+    })
+    assert other.json()["metadata"]["pass_id"] == "chosen"
