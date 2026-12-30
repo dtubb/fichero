@@ -7247,7 +7247,7 @@ The loop does not die, and does not repeat an error in silence:
   be written, and goes on ticking. Serves rules 1 and 2. Test (to write):
   `fichero-builder/tests/test_journal.py`, case
   `test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert`: the write raises
-  `ENOSPC`; today the exception ends the loop. Built (#8717): `journal.append` catches `ENOSPC`, holds rows in memory, raises one alert, writes them on the next success; *Test:* `fichero-builder/tests/test_journal.py::test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert`. Not built: `journal.Lock` is not guarded and new work is not held (the tick still starts it); the held rows are capped at 10,000 (noise first, one `journal-dropped` row says how many).
+  `ENOSPC`. Built (#8717): `journal.append` catches `ENOSPC`, holds rows in memory, raises one alert, writes them on the next success; *Test:* `fichero-builder/tests/test_journal.py::test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert`. Not built: `journal.Lock` is not guarded and new work is not held (the tick still starts it); the held rows are capped at 10,000 (noise first, one `journal-dropped` row says how many).
 - `local.reliable.loop-agent-start-is-proven` [GAP] (#6589; test review G3; the loop agent restarted 106 times in 35
   minutes because its code root was missing) — the loop agent's own command, run with its own environment, imports the
   package; a start that cannot import writes one alert and backs off, where today the agent restarts at once. Today the
