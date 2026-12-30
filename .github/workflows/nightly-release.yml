@@ -1,10 +1,13 @@
 name: nightly-release
 # #9185: the nightly release off the last green integration head, on the free hosted `xcode-27` Mac. INERT: workflow_dispatch only and a dry run
-# by default. The schedule (~02:00) stays off until the owner's go; a cron line would go under `on:` as `schedule: [{cron: '0 7 * * *'}]`.
+# by default. #9256 (manager ruling 2026-12-30): it also runs on a nightly schedule (07:00 UTC), because the owner's launchd job cannot read the
+# dev volume; a scheduled run has no inputs, so it is a live run. A failed or missing scheduled run is an alert row (gh_watch.Pass.nightly_release).
 # Built: head selection (scripts/nightly_release_pick.py), the build/sign/DMG/pre-release call (release-all.sh --dev: a GitHub PRE-RELEASE on the
 # Sparkle dev channel, never Latest). Gated on #9184, #8764, #7106 and the owner: the TestFlight upload and processing poll, the signing
 # secrets, the Xcode Cloud decision. A skipped night's reason goes to #9179.
 on:
+  schedule:
+    - cron: '0 7 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

@@ -44,9 +44,10 @@ def test_a_missing_required_check_is_not_green():
     assert pick_mod.pick([{"sha": "c1", "checks": {"Guards": "success"}}], last_released="")["sha"] == ""
 
 
-def test_the_workflow_is_dispatch_only_a_dry_run_by_default_and_never_latest_or_testflight():
+def test_the_workflow_is_scheduled_nightly_a_dry_run_by_default_when_dispatched_and_never_latest_or_testflight():
+    # #9256 (manager ruling 2026-12-30): the schedule is on, the owner's launchd job cannot read the dev volume; a dispatch is still a dry run by default
     wf = (ROOT / ".github/workflows/nightly-release.yml").read_text()
-    assert re.search(r"^on:\s*\n\s+workflow_dispatch:", wf, re.M) and not re.search(r"^\s*schedule:", wf, re.M)
+    assert re.search(r"^on:\s*\n\s+schedule:\s*\n\s+- cron: '0 7 \* \* \*'\s*\n\s+workflow_dispatch:", wf, re.M)
     assert re.search(r"dry_run:[\s\S]*?default: 'true'", wf)
     assert "runs-on: xcode-27" in wf and "release-all.sh --dev --skip-testflight" in wf
     assert "--public" not in re.sub(r"#.*", "", wf) and "make_latest" not in wf
