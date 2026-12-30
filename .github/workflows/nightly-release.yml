@@ -73,3 +73,48 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release-all.sh --dev --skip-testflight --github
+  # #9261: the iOS build uploaded to internal TestFlight, on the hosted Mac and not the iMac. Dry runs skip it; so does anyone but the owner. The
+  # App Store Connect key and the signing material are secrets of the protected `nightly-release` environment (the owner adds them; no pull
+  # request or fork ever runs this file). A missing secret stops the job at its first step. macOS TestFlight waits on #7106 and is not here.
+  ios-testflight:
+    needs: pick
+    permissions:
+      contents: read
+    if: needs.pick.outputs.sha != '' && inputs.dry_run != 'true' && github.actor == github.repository_owner
+    runs-on: xcode-27
+    environment: nightly-release
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.pick.outputs.sha }}
+      - name: Install the App Store Connect key, the signing certificate and the profile
+        env:
+          KEY_P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+          P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_APP_STORE_PROFILE }}
+        run: |
+          set -euo pipefail
+          for v in KEY_P8 P12 P12_PASSWORD PROFILE; do [ -n "${!v}" ] || { echo "secret for $v is not set in the nightly-release environment" >&2; exit 1; }; done
+          printf '%s' "$KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$PROFILE" | base64 --decode > "$RUNNER_TEMP/App_Store_Connect.mobileprovision"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$P12_PASSWORD" "$RUNNER_TEMP/nightly.keychain-db"
+          security set-keychain-settings -lut 21600 "$RUNNER_TEMP/nightly.keychain-db"
+          security unlock-keychain -p "$P12_PASSWORD" "$RUNNER_TEMP/nightly.keychain-db"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$RUNNER_TEMP/nightly.keychain-db"
+          security set-key-partition-list -S apple-tool:,apple: -k "$P12_PASSWORD" "$RUNNER_TEMP/nightly.keychain-db" >/dev/null
+          security list-keychains -d user -s "$RUNNER_TEMP/nightly.keychain-db" login.keychain-db
+      - name: Archive the iOS app and upload it to internal TestFlight
+        env:
+          APP_STORE_CONNECT_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          IOS_APP_STORE_PROFILE_PATH: ${{ runner.temp }}/App_Store_Connect.mobileprovision
+        run: scripts/release-all.sh --dev --ios-only --skip-dmg
+      - name: Remove the key, the certificate and the keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dist.p12" "$RUNNER_TEMP/App_Store_Connect.mobileprovision"
+          security delete-keychain "$RUNNER_TEMP/nightly.keychain-db" || true

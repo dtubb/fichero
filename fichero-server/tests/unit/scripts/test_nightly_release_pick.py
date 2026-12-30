@@ -76,3 +76,18 @@ def test_the_workflow_fetches_the_release_check_too_so_a_named_check_can_be_gree
     # the shape that loop builds for a head carrying both checks: the named check is read, not missing
     head = {"sha": "c2", "checks": {"train-gate": "success", "release": "success"}}
     assert pick_mod.pick([head], last_released="c1", release_check="release")["sha"] == "c2"
+
+
+def test_the_ios_testflight_job_runs_in_the_protected_environment_for_the_owner_and_never_from_a_pull_request():
+    # #9261: the iOS upload is its own job on the hosted Mac, internal TestFlight only, with the App Store Connect key from environment secrets
+    wf = (ROOT / ".github/workflows/nightly-release.yml").read_text()
+    job = wf.split("\n  ios-testflight:\n", 1)[1]
+    assert "needs: pick" in job and "runs-on: xcode-27" in job
+    assert "environment: nightly-release" in job
+    assert "github.actor == github.repository_owner" in job and "inputs.dry_run != 'true'" in job
+    assert "scripts/release-all.sh --dev --ios-only --skip-dmg" in job and "--public" not in job
+    for secret in ("APP_STORE_CONNECT_KEY_P8", "APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID"):
+        assert f"secrets.{secret}" in job
+    # the key file is written under the runner's temp dir and removed even when the build fails
+    assert "RUNNER_TEMP" in job and re.search(r"if: always\(\)[\s\S]*rm -f", job)
+    assert not re.search(r"^\s*(pull_request|pull_request_target):", wf, re.M)
