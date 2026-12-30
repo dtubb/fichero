@@ -216,8 +216,10 @@ def one_path_block() -> str:
     if not words:  # no new public function: nothing to search the tree for
         return review_lenses.one_path_block(diff, [], land_tool._git(tree, "ls-files").splitlines())
     # only the definitions whose name holds one of the new names' words (-i: camel case), not every definition in the tree
-    grep = subprocess.run([land_tool.GIT, "-C", tree, "grep", "-n", "-i", "-E", r"^\s*(async def |def |([a-z]+ )*func )[a-z_0-9]*(" + "|".join(map(re.escape, words)) + ")",
-                           "--", "*.py", "*.swift"], capture_output=True, text=True).stdout
+    try:  # git grep exits 1 when nothing matches; land_tool._git raises on any non-zero exit
+        grep = land_tool._git(tree, "grep", "-n", "-i", "-E", r"^\s*(async def |def |([a-z]+ )*func )[a-z_0-9]*(" + "|".join(map(re.escape, words)) + ")", "--", "*.py", "*.swift")
+    except RuntimeError:
+        grep = ""
     defs = [(m[1], int(m[2]), review_lenses._DEF.match(m[3])[1] or review_lenses._DEF.match(m[3])[2]) for ln in grep.splitlines()
             if (m := re.match(r"([^:]+):(\d+):(.*)$", ln)) and review_lenses._DEF.match(m[3])]
     files = land_tool._git(tree, "ls-files").splitlines()
