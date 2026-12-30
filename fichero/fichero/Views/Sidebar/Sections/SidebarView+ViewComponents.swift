@@ -65,6 +65,7 @@ extension SidebarView {
         let byMac = SidebarProjectSections.splitByMac(sections.projects) { header in
             libraryManager.openLibraries.first { $0.id == header.libraryId && $0.pinnedToHost }?.host.url.absoluteString
         }
+        let closed = closedProjectRows
         List(selection: sidebarSelectionBinding) {
             // Its own section with no heading, so the Projects section after it is a peer, as Finder's
             // Favourites and Locations are (Daniel, 2026-10-11): a sidebar list draws a section's heading
@@ -80,7 +81,7 @@ extension SidebarView {
                 }
             }
             if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty || !MissingLibraryNotice.shared.paths.isEmpty
-                || !closedProjectRows.isEmpty {
+                || !closed.isEmpty {
                 Section {
                     ForEach(byMac.local) { libraryHeader in
                         unifiedLibrarySection(libraryHeader)
@@ -89,9 +90,7 @@ extension SidebarView {
                         HostGoneRowView(row: row) { libraryManager.forgetHostGoneRow(id: row.id) }
                     }
                     ForEach(MissingLibraryNotice.shared.paths, id: \.self) { MissingLibraryRow(path: $0) }
-                    ForEach(closedProjectRows) { entry in
-                        ClosedProjectRow(entry: entry) { _ = libraryManager.openLibrary(at: URL(fileURLWithPath: entry.path)) }
-                    }
+                    ForEach(closed, content: closedProjectRow)
                 } header: {
                     Text(SidebarProjectSections.projectsHeading)
                         .accessibilityIdentifier(SidebarAccessibilityID.projectsHeading)

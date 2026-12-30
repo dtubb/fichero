@@ -19,6 +19,8 @@ final class KnownLibraryRegistryStore {
     static let shared = KnownLibraryRegistryStore()
 
     private(set) var libraries: [KnownLibraryMenuEntry] = []
+    /// Which known paths exist on disk, stat-ed off the main actor on each refresh so the sidebar never stats in `body` (#9097).
+    private(set) var pathsOnDisk: Set<String> = []
     private(set) var fetchError: String?
 
     private let apiClient: APIClient
@@ -73,7 +75,11 @@ final class KnownLibraryRegistryStore {
                 let body = try okResponse.body.json
                 // The always-there project is always open and has no name (ruled 2026-10-10): it is
                 // never a recent project to open.
-                libraries = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
+                let fresh = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
+                let onDisk = await Task.detached { Set(fresh.map(\.path).filter { FileManager.default.fileExists(atPath: $0) }) }.value
+                // Assign only on change: every assignment re-renders the sidebar, and this runs every 5 s.
+                if fresh != libraries { libraries = fresh }
+                if onDisk != pathsOnDisk { pathsOnDisk = onDisk }
                 fetchError = nil
             default:
                 fetchError = "Unexpected response from registry"

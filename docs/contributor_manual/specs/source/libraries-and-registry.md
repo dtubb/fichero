@@ -223,8 +223,9 @@ Activity window.
 - `libraries.surface.closed-known-project-in-sidebar` — **[PARTIAL]** (#9097) owner ruling 2026-12-30: a project Fichero knows about
   that is closed (created or opened from the CLI, MCP or AppleScript, so in the engine's known list) shows in the sidebar's Projects
   section dimmed, and clicking it opens it. The sidebar reads the known list again every 5 s while it is showing, so such a project
-  appears with no Finder open. A package gone from disk keeps its own missing row. Local engine only. *Built:* `ClosedProjectRows`,
-  `ClosedProjectRow`, the refresh task in `SidebarView+ViewComponents.swift`. *Not built:* a click-through test of the dimmed row.
+  appears with no Finder open. A package gone from disk keeps its own missing row. Local engine only. *Built:* `ClosedProjectRows`
+  (in `KnownLibraryRegistryStore.swift`, with the on-disk check made once per refresh off the main actor), `ClosedProjectRow` (a plain
+  button, so VoiceOver and the keyboard reach it) and the refresh task `refreshingKnownProjects` (both in `ClosedProjectRow.swift`). *Not built:* a click-through test of the dimmed row.
   *Tests:* `fichero/Tests/Unit/general/Models/ClosedProjectRowsTests.swift`.
 
 - `libraries.surface.remove-from-recents` — **[GAP]** (#7497; owner ruling 2026-12-26) a separate Remove from Recents
