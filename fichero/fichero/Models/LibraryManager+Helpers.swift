@@ -47,7 +47,7 @@ extension LibraryManager {
     /// `/var/folders/…`, so the `/private` prefix is folded away
     /// deterministically here. `key(x) == key(y)` must answer "same package",
     /// existence notwithstanding.
-    static func canonicalLibraryKey(_ url: URL) -> String {
+    nonisolated static func canonicalLibraryKey(_ url: URL) -> String {
         // Lower-cased (#4530): the default macOS volumes are case-insensitive, so `/Volumes/a/Lib.fichero` and
         // `/volumes/a/lib.fichero` are one package and one library.
         let path = url.standardizedFileURL.resolvingSymlinksInPath().path.nfcNormalized.lowercased()

@@ -19,6 +19,10 @@ final class KnownLibraryRegistryStore {
     static let shared = KnownLibraryRegistryStore()
 
     private(set) var libraries: [KnownLibraryMenuEntry] = []
+    /// Which known paths exist on disk, stat-ed off the main actor on each refresh so the sidebar never stats in `body` (#9097).
+    private(set) var pathsOnDisk: Set<String> = []
+    /// `LibraryManager.canonicalLibraryKey` of each known path (it resolves symlinks, so it stats), computed with `pathsOnDisk`.
+    private(set) var canonicalKeys: [String: String] = [:]
     private(set) var fetchError: String?
 
     private let apiClient: APIClient
@@ -73,7 +77,18 @@ final class KnownLibraryRegistryStore {
                 let body = try okResponse.body.json
                 // The always-there project is always open and has no name (ruled 2026-10-10): it is
                 // never a recent project to open.
-                libraries = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
+                let fresh = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
+                let (onDisk, keys) = await Task.detached {
+                    let paths = fresh.map(\.path)
+                    return (Set(paths.filter { FileManager.default.fileExists(atPath: $0) }),
+                            Dictionary(
+                                paths.map { ($0, LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0))) },
+                                uniquingKeysWith: { first, _ in first }))
+                }.value
+                // Assign only on change: every assignment re-renders the sidebar, and this runs every 5 s.
+                if fresh != libraries { libraries = fresh }
+                if onDisk != pathsOnDisk { pathsOnDisk = onDisk }
+                if !keys.allSatisfy({ canonicalKeys[$0.key] == $0.value }) { canonicalKeys.merge(keys) { _, new in new } }
                 fetchError = nil
             default:
                 fetchError = "Unexpected response from registry"
@@ -82,6 +97,19 @@ final class KnownLibraryRegistryStore {
             fetchError = error.localizedDescription
         }
         await refreshOpenPaths()
+    }
+
+    /// Keys paths the sidebar shows open (they may be spelled differently from the known list) off the main actor, so
+    /// `ClosedProjectRows` never matches an open project by spelling alone (#9097).
+    func cacheKeys(for paths: [String]) async {
+        let missing = paths.filter { canonicalKeys[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let keys = await Task.detached {
+            Dictionary(
+                missing.map { ($0, LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0))) },
+                uniquingKeysWith: { first, _ in first })
+        }.value
+        canonicalKeys.merge(keys) { _, new in new }
     }
 
     private static func menuEntry(_ lib: Components.Schemas.KnownLibrary) -> KnownLibraryMenuEntry {
@@ -260,5 +288,25 @@ struct KnownLibraryMenuEntry: Identifiable, Equatable {
         }
 
         return URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+    }
+}
+
+/// #9097 (owner 2026-12-30): a project the engine knows (created or opened from the CLI, MCP or AppleScript included) that the
+/// sidebar does not show open appears there dimmed; clicking it opens it.
+enum ClosedProjectRows {
+    /// The known projects to show closed: not open here, not the always-there project, and still on disk (a missing
+    /// package has its own row).
+    /// `keys` are the store's precomputed canonical keys for the known and the open paths; a path it does not hold yet (a
+    /// project opened a moment ago) is keyed by its standardised spelling, which touches no disk, until `cacheKeys` has it.
+    static func rows(
+        known: [KnownLibraryMenuEntry], openPaths: [String], exists: (String) -> Bool, keys: [String: String] = [:]
+    ) -> [KnownLibraryMenuEntry] {
+        let key: (String) -> String = { keys[$0] ?? ($0 as NSString).standardizingPath.precomposedStringWithCanonicalMapping.lowercased() }
+        let open = Set(openPaths.map(key))
+        var seen = Set<String>()
+        return known.filter { entry in
+            !AlwaysThereProject.isPackage(path: entry.path) && !open.contains(key(entry.path))
+                && exists(entry.path) && seen.insert(key(entry.path)).inserted
+        }
     }
 }
