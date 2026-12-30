@@ -41,19 +41,22 @@ def read_files(procs, lanes: list, keys) -> dict:
 
 def holders(procs, lanes: list, key: str, earlier: list, files: dict | None = None) -> list:
     """The earlier steps of a train that a conflict of `key` leans on: those sharing a file with it. Every one when none does.
-    `files` (from `read_files`) holds what was read already."""
+    `files` (from `read_files`) holds what was read already. A diff that cannot be read, the step's own or any earlier one's, keeps every earlier step (#8760)."""
     by_key, files = _index((x, s) for x in lanes for s in x["steps"]), {} if files is None else files
-    return sorted(k for k in earlier if _shares(procs, by_key, k, key, files)) or sorted(earlier)
+    held = sorted(k for k in earlier if _shares(procs, by_key, k, key, files))
+    return sorted(earlier) if not held or any(not files.get(k) for k in (key, *earlier)) else held
 
 
 def live(procs, lane: dict, s: dict, pending: list, lanes: list | None = None) -> list:
-    """The `pending` predecessors a held step still waits for: one running or cleared in its train, or a movable one sharing a file."""
+    """The `pending` predecessors a held step still waits for: one running in its original train, one cleared, or a movable one sharing a file."""
     if not pending:
         return []
     me = f"{lane['id']}/{s['step']}"
     by_key, files = _index((x, st) for x in (lanes if lanes is not None else _load()) for st in x["steps"]), {}
     by_key[me] = (lane, s)
-    return [k for k in pending if k not in by_key or by_key[k][1].get("train_id") or by_key[k][1].get("train_cleared") or _shares(procs, by_key, k, me, files)]
+    wait = s.get("train_wait_land")  # the original train: a predecessor running in another train is no live order (#8759)
+    return [k for k in pending if k not in by_key or (by_key[k][1].get("train_id") and (not wait or by_key[k][1]["train_id"] == wait))
+            or by_key[k][1].get("train_cleared") or _shares(procs, by_key, k, me, files)]
 
 
 def drop_disjoint(after: dict, waiting: list, procs) -> dict:
