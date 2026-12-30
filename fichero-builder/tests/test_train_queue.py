@@ -3006,3 +3006,34 @@ def test_the_committed_harness_sets_the_train_size_floor():
     from pathlib import Path
     cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())
     assert cfg["train"]["size_min"] == 3
+
+
+def test_rules_problem_reads_ci_with_check_and_train(tmp_path):
+    """#9191 (#9170): a [ci] value the running code refuses (a newer harness.toml: hosted_whole = "rung" before #9171) is a rules problem
+    before boarding, like [check] and [train], not an error inside the train."""
+    (tmp_path / "harness.toml").write_text("[ci]\nhosted_whole = \"a-newer-mode\"\n")
+    assert "hosted_whole" in queue.rules_problem(tmp_path)
+    (tmp_path / "harness.toml").write_text("")
+    assert queue.rules_problem(tmp_path) == ""
+
+
+def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_alert(world, monkeypatch):
+    """#9191: rules newer than the running code: the train is kept (no train row, no alert), the landed code is followed once, and the
+    loop re-execs before any retry in this interpreter."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(max_steps=12, min_steps=1, infra_is_not_red=True))
+    t.fake.procs.root = "/nonexistent-root"
+    followed, alerts = [], []
+    monkeypatch.setattr(queue, "rules_problem", lambda root: "ValueError: harness.toml [ci]: hosted_whole is newer")
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
+    monkeypatch.setattr(queue, "FOLLOWED", [False])
+    monkeypatch.setattr(queue, "_follow_now", lambda root, why="": (followed.append(why), queue.FOLLOWED.__setitem__(0, True), "followed")[2])
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a))
+    calls = []
+    t.fake.procs.train_run = lambda spec, tid, **kw: calls.append(tid)
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    queue.train_when_due(t.fake.procs, None)
+    assert calls == [] and alerts == [] and followed == ["rules-newer"], "followed once, no alert, no train"

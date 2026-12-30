@@ -4137,6 +4137,8 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
         return
     if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
         if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
+            if FOLLOW_BEFORE_REFUSE[0] and _follow_once(root_):  # #9191: rules newer than this code: the train waits, the re-exec comes first
+                return
             if RULES_ALERT[0] != why:
                 RULES_ALERT[0] = why
                 alert("-", "train", f"no merge train starts: harness.toml does not load: {why}", str(journal.path()), [])
@@ -4295,7 +4297,9 @@ def rules_problem(root) -> str:
     from fichero_builder import check_tool
     try:
         check_tool.load(root)
-        train.load(tomllib.loads((Path(root) / "harness.toml").read_text()))
+        rules = tomllib.loads((Path(root) / "harness.toml").read_text())
+        train.load(rules)
+        ci.load(rules)  # #9191: [check], [train] and [ci] are judged together, before boarding
     except (ValueError, tomllib.TOMLDecodeError, OSError) as e:
         return f"{type(e).__name__}: {e}"[:300]
     return ""
@@ -4962,6 +4966,11 @@ def rules_newer_follow(e: BaseException, root) -> bool:
     re-execs at once, so the caller refuses nothing (no lane-error row, no blocked step, no alert, no slots row). False: refuse as today."""
     if not (FOLLOW_BEFORE_REFUSE[0] and root and rules_error(e) and NEWER_KNOWS in str(e)):
         return False
+    return _follow_once(root)
+
+
+def _follow_once(root) -> bool:
+    """True when this process followed the landed code (now or earlier) and re-execs at once."""
     with FOLLOW_LOCK:
         if FOLLOWED[0]:
             return True
