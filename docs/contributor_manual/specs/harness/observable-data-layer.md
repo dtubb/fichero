@@ -381,6 +381,7 @@ The first plan's Steps 1.1 to 1.4, 2.1 to 2.4, 3.1 to 3.4, 5.1 and 5.2 are built
 - Behaviours: `observable.kg-stores-splice-events` (serves)
 - Files: fichero-server/src/fichero_server/api/routes/citation/references.py, fichero-server/src/fichero_server/models/__init__.py (DocumentCitationsResponse.self_ optional), fichero-server/tests/unit/api/ (the citations route test)
 - Done when: test_a_by_ids_read_of_a_linked_reference_answers_200_without_self (to write): GET /api/documents/{doc}/citations?ids=<linked reference> answers 200 with that reference and `self` null; the OpenAPI and generated client are current
+- Built (#8803): `DocumentCitationsResponse.self_` is `Reference | None` (OpenAPI `nullable`); `ReferenceStore` reads `resp._self` as optional. Test: `fichero-server/tests/unit/api/test_routes_references.py::test_a_by_ids_read_of_a_linked_reference_answers_200_without_self`.
 
 #### Step 6.4 — the workflow citation emitters name the reference and citation ids they wrote (#8804)
 - Behaviours: `observable.change-events-carry-item-ids` (serves)
