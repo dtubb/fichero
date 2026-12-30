@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 
-from fichero_builder import journal, speed, watchdog
+from fichero_builder import journal, throughput, watchdog
 
 FIX = Path(__file__).parent / "fixtures" / "journal-day.jsonl"
 DAY = "2026-12-26"
@@ -17,40 +17,38 @@ def _rows():
 
 
 def _at(ts: str) -> float:
-    return speed.ts(ts)
+    return watchdog._ts(ts)
 
 
 def test_the_day_row_has_the_known_numbers_of_the_fixture_day():
-    r = speed.day(_rows(), DAY)
+    r = throughput.window(DAY, "2026-12-27", rs=_rows())["window"]
     assert r["landed"] == 75
-    assert r["trains"] == {"app": 30, "docs": 10, "other": 28} and sum(r["trains"].values()) == 68
-    assert r["green"] == {"app": 18, "docs": 9, "other": 26} and sum(r["green"].values()) == 53
-    assert r["green_min50"] == {"app": 30.0, "docs": 5.0, "other": 10.0}
+    assert r["trains_by_area"] == {"app": 30, "docs": 10, "other": 28} and sum(r["trains_by_area"].values()) == 68
+    assert r["green_by_area"] == {"app": 18, "docs": 9, "other": 26} and sum(r["green_by_area"].values()) == 53
+    assert r["green_min50_by_area"] == {"app": 30.0, "docs": 5.0, "other": 10.0}
     assert r["loop_gap_h"] == 2.5, "02:00-03:30 and 14:00-15:00 with no tick"
     assert r["app_busy_h"] == 15.0, "30 app trains of 30 min, a minute apart: the union of their spans"
-    assert r["steps_per_green"] == 1.42 and r["first_pass"] == 0.48 and r["checks_per_landed"] == 1.52
-    assert (r["writer_h"], r["zero_landing_writer_h"]) == (40.0, 12.0)
+    assert r["steps_per_green"] == 1.42 and r["first_pass"] == 0.48 and r["checks"] == 1.52
+    assert (r["session_h"], r["zero_landing_session_h"]) == (40.0, 12.0)
 
 
 def test_the_rolling_row_is_the_24_hours_before_now():
-    r = speed.rolling(_rows(), _at("2026-12-27T00:00:00"))
-    assert r["landed"] == 75 and r["trains"]["app"] == 30
+    r = watchdog.rolling_speed(_rows(), _at("2026-12-27T00:00:00"))
+    assert r["landed"] == 75 and r["trains_by_area"]["app"] == 30
 
 
-def test_builder_speed_day_writes_one_row_and_a_second_call_none(tmp_path, monkeypatch, capsys):
-    from types import SimpleNamespace
+def test_the_midnight_throughput_row_carries_the_speed_measures_once(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
     (tmp_path / "journal.jsonl").write_text(FIX.read_text())
-    assert speed.main(SimpleNamespace(day=DAY)) == 0 and speed.main(SimpleNamespace(day=DAY)) == 0
-    out = [r for r in journal.read() if r.get("event") == "speed"]
-    assert len(out) == 1 and out[0]["day"] == DAY and out[0]["landed"] == 75 and out[0]["kind"] == "day"
-    assert "already has its row" in capsys.readouterr().out
+    throughput.daily_row(DAY)
+    (row,) = [r for r in journal.read() if r.get("event") == "throughput"]
+    assert row["day"] == DAY and row["landed"] == 75 and row["loop_gap_h"] == 2.5 and row["zero_landing_session_h"] == 12.0
 
 
 def test_the_fixture_days_loop_gap_is_named_while_it_is_in_the_hour_and_not_after():
     rows = _rows()
-    assert "loop-gap" in [h["metric"] for h in speed.rules(rows, _at("2026-12-26T15:10:00"))]
-    assert "loop-gap" not in [h["metric"] for h in speed.rules(rows, _at("2026-12-26T18:00:00"))]
+    assert "loop-gap" in [h["metric"] for h in watchdog.speed_rules(rows, _at("2026-12-26T15:10:00"))]
+    assert "loop-gap" not in [h["metric"] for h in watchdog.speed_rules(rows, _at("2026-12-26T18:00:00"))]
 
 
 def _t(n):  # n minutes after midnight
@@ -59,19 +57,19 @@ def _t(n):  # n minutes after midnight
 
 def test_a_loop_gap_over_ten_minutes_fires_once():
     rows = [{"ts": _t(m), "event": "loop", "state": "tick"} for m in (0, 5, 10)]
-    assert speed.rules(rows, _at(_t(10))) == []
+    assert watchdog.speed_rules(rows, _at(_t(10))) == []
     rows.append({"ts": _t(21), "event": "loop", "state": "tick"})
-    (h,) = speed.rules(rows, _at(_t(21)))
+    (h,) = watchdog.speed_rules(rows, _at(_t(21)))
     assert (h["metric"], h["number"]) == ("loop-gap", 11)
 
 
 def test_app_green_under_half_over_ten_trains_fires_once():
     def trains(green):
         return [{"ts": _t(i), "event": "train", "id": f"t{i}", "area": "app", "result": "green" if i < green else "red"} for i in range(10)]
-    assert speed.rules(trains(5), _at(_t(11))) == []
-    (h,) = speed.rules(trains(4), _at(_t(11)))
+    assert watchdog.speed_rules(trains(5), _at(_t(11))) == []
+    (h,) = watchdog.speed_rules(trains(4), _at(_t(11)))
     assert (h["metric"], h["number"]) == ("app-green", 0.4)
-    assert speed.rules(trains(4)[:9], _at(_t(11))) == [], "under 10 trains: no judgement"
+    assert watchdog.speed_rules(trains(4)[:9], _at(_t(11))) == [], "under 10 trains: no judgement"
 
 
 def test_first_pass_under_forty_percent_over_twenty_landings_fires_once():
@@ -82,8 +80,8 @@ def test_first_pass_under_forty_percent_over_twenty_landings_fires_once():
                 out.append({"ts": _t(i * 3 + c), "event": "queue", "lane": "L", "step": f"s{i}", "state": "checking"})
             out.append({"ts": _t(i * 3 + 2), "event": "queue", "lane": "L", "step": f"s{i}", "state": "landed"})
         return out
-    assert speed.rules(landings(8), _at(_t(62))) == []
-    (h,) = speed.rules(landings(7), _at(_t(62)))
+    assert watchdog.speed_rules(landings(8), _at(_t(62))) == []
+    (h,) = watchdog.speed_rules(landings(7), _at(_t(62)))
     assert (h["metric"], h["number"]) == ("first-pass", 0.35)
 
 
@@ -92,8 +90,8 @@ def test_zero_landing_writer_hours_over_thirty_percent_fire_once():
         return [{"ts": _t(600), "event": "queue", "lane": "A", "step": "s", "state": "landed"},
                 {"ts": _t(601), "event": "cost", "task": "A", "seconds": 7 * 3600},
                 {"ts": _t(602), "event": "cost", "task": "B", "seconds": int(zero_h * 3600)}]
-    assert speed.rules(day(3), _at(_t(700))) == [], "3 of 10 h is the line, not over it"
-    (h,) = speed.rules(day(3.5), _at(_t(700)))
+    assert watchdog.speed_rules(day(3), _at(_t(700))) == [], "3 of 10 h is the line, not over it"
+    (h,) = watchdog.speed_rules(day(3.5), _at(_t(700)))
     assert h["metric"] == "zero-landing-writers" and h["number"] == 0.33
 
 
@@ -126,7 +124,7 @@ def test_the_live_velocity_reader_feeds_the_loop_gap_cost_and_speed_rows(tmp_pat
     hits = watchdog.velocity_check([], rows, 3, now, alert=lambda why: told.append(why) or "id")
     assert {h["metric"] for h in hits} == {"loop-gap", "zero-landing-writers"}
     roll = [r for r in journal.read() if r.get("event") == "speed"]
-    assert len(roll) == 1 and roll[0]["loop_gap_h"] == 0.42 and roll[0]["writer_h"] == 1.0
+    assert len(roll) == 1 and roll[0]["loop_gap_h"] == 0.42 and roll[0]["session_h"] == 1.0
     watchdog.velocity_check([], journal.velocity_rows(), 3, now + 600, alert=lambda why: told.append(why) or "id")
     assert len([r for r in journal.read() if r.get("event") == "speed"]) == 1, "the next pass, ten minutes on, finds the row and writes none"
 
@@ -143,3 +141,13 @@ def test_the_workers_shared_cost_rows_count_and_a_ticks_call_does_not_cut_the_ti
     rows = journal.velocity_rows(shared / "journal.jsonl")
     assert sum(r.get("state") == "tick" for r in rows) == 12, "ticks(5) did not cut the velocity reader's list"
     assert [r["event"] for r in rows if r["event"] != "loop"] == ["cost"], "only the worker's cost rows come from the shared file"
+
+
+def test_a_row_with_no_or_a_bad_stamp_does_not_stop_the_velocity_pass(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(watchdog.check_tool, "swift_down", lambda: False)
+    rows = [{"ts": _t(m), "event": "loop", "state": "tick"} for m in (0, 5, 30)]
+    rows += [{"event": "train", "area": "app", "result": "red"}, {"ts": "garbage", "event": "cost", "task": "A", "seconds": 60}]
+    hits = watchdog.velocity_check([], rows, 3, _at(_t(30)), alert=lambda why: "id")
+    assert [h["metric"] for h in hits] == ["loop-gap"]
+    assert [r["kind"] for r in journal.read() if r.get("event") == "speed"] == ["rolling"]

@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import check_tool, journal, nightly, speed
+from fichero_builder import check_tool, journal, nightly, throughput
 
 SILENT_S = 20 * 60           # a working session with no output this long
 SLOW_FACTOR = 2.0            # a step past this many times its lane's median land time
@@ -243,6 +243,48 @@ RULES = {
 IDLE_RUNNERS = ("imac", "m4")  # the runner hosts whose idleness is judged (`imac:...`, `m4:...`)
 
 
+SPEED_RULES = {
+    "loop-gap": "the builder loop did not tick for over 10 minutes in the last hour",
+    "app-green": "under 50% of the last 10 app trains were green",
+    "first-pass": "under 40% of the last 20 landed steps passed their first check",
+    "zero-landing-writers": "over 30% of the last 24 h of writer-hours ran on lanes with no landing",
+}
+
+
+def rolling_speed(rows: list[dict], now: float) -> dict:
+    """The throughput numbers (daily speed row, #9179) of the 24 h before `now`, from rows whose stamp parses."""
+    iso = lambda x: datetime.fromtimestamp(x).strftime("%Y-%m-%dT%H:%M:%S")  # noqa: E731
+    return throughput.window(iso(now - 86400), iso(now + 1), rs=[r for r in rows if _ts(r.get("ts", ""))])["window"]
+
+
+def speed_rules(rows: list[dict], now: float) -> list[dict]:
+    """The speed rules broken now ([{metric, number, rule}], the shape `velocity` returns): a loop gap over 10 minutes in the last hour,
+    app green under 50% of the last 10 app trains, first pass under 40% of the last 20 landings, zero-landing writer-hours over 30%."""
+    hits = []
+
+    def hit(metric: str, number) -> None:
+        hits.append({"metric": metric, "number": number, "rule": SPEED_RULES[metric]})
+    rows = [r for r in rows if _ts(r.get("ts", ""))]
+    tick = [_ts(r["ts"]) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"]
+    if gaps := [b - a for a, b in zip(tick, tick[1:]) if b - a > throughput.GAP_S and now - 3600 <= b <= now]:
+        hit("loop-gap", round(max(gaps) / 60))
+    app = [r for r in rows if r.get("event") == "train" and "result" in r and throughput._area(r) == "app"][-10:]
+    if len(app) >= 10 and (g := sum(r["result"] == "green" for r in app) / len(app)) < 0.5:
+        hit("app-green", round(g, 2))
+    checks, first = {}, []
+    for r in rows:
+        if r.get("event") == "queue" and r.get("state") == "checking":
+            checks[(r.get("lane"), r.get("step"))] = checks.get((r.get("lane"), r.get("step")), 0) + 1
+        elif r.get("event") == "queue" and r.get("state") == "landed":
+            first.append(checks.pop((r.get("lane"), r.get("step")), 0) <= 1)
+    if len(first[-20:]) >= 20 and (p := sum(first[-20:]) / 20) < 0.4:
+        hit("first-pass", round(p, 2))
+    w = rolling_speed(rows, now)
+    if w["session_h"] and (z := w["zero_landing_session_h"] / w["session_h"]) > 0.3:
+        hit("zero-landing-writers", round(z, 2))
+    return hits
+
+
 def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -> list[dict]:
     """Every velocity rule broken now: [{metric, number, rule}]. Pure over the journal rows, the lanes and the remembered train size."""
     hour = [r for r in rows if now - _ts(r.get("ts", "")) <= 3600]
@@ -289,7 +331,7 @@ def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -
     idle = sum(1 for x in lanes if x.get("feed") and x.get("cursor", 0) < len(x.get("steps", [])) and x["steps"][x["cursor"]].get("state") != "sent")
     if idle > 3:
         hit("idle-sessions", idle, "idle-sessions")
-    return hits + speed.rules(rows, now)  # #9179: loop gap, app green, first pass, zero-landing writer-hours
+    return hits + speed_rules(rows, now)
 
 
 def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: float, alert: Callable[[str], str]) -> list[dict]:
@@ -298,8 +340,8 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
     last = next((r for r in reversed(rows) if r.get("event") == "velocity"), {})
     if hits and {h["metric"] for h in hits} != {h["metric"] for h in last.get("hits", [])}:
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
-    if now - max([speed.ts(r["ts"]) for r in rows if r.get("event") == "speed" and r.get("kind") == "rolling"] or [0.0]) >= 3600:
-        journal.append("speed", kind="rolling", **speed.rolling(rows, now))  # #9179: the hourly row
+    if now - max([_ts(r.get("ts", "")) for r in rows if r.get("event") == "speed" and r.get("kind") == "rolling"] or [0.0]) >= 3600:
+        journal.append("speed", kind="rolling", **rolling_speed(rows, now))  # #9179: the hourly row
     journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits
 
