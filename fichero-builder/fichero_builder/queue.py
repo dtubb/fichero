@@ -4956,10 +4956,11 @@ FOLLOW_LOCK = threading.Lock()  # chains in threads may all meet the newer rules
 NEWER_KNOWS = "a NEWER builder knows them"  # check_tool.newer_code_knows's words
 
 
-def rules_newer_follow(e: BaseException, root) -> bool:
+def rules_newer_follow(e: BaseException | None, root) -> bool:
     """local.safe.follow-before-refuse: with [loop].follow_before_refuse, rules that do not load on this code but that the landed
-    builder code knows (check_tool.newer_code_knows said so) are followed first: True when this process followed (or already did) and
-    re-execs at once, so the caller refuses nothing (no lane-error row, no blocked step, no alert, no slots row). False: refuse as today."""
+    builder code knows (check_tool.newer_code_knows said so) are followed first; `e` None (the train-boarding path, #9191) follows once on any
+    refusal. True when this process followed (or already did) and re-execs at once: nothing is refused (no lane-error row, no blocked
+    step, no alert, no slots row). False (nothing new landed): refuse as today."""
     if not (FOLLOW_BEFORE_REFUSE[0] and root and (e is None or rules_error(e) and NEWER_KNOWS in str(e))):  # e None: rules_problem's refusal
         return False
     with FOLLOW_LOCK:

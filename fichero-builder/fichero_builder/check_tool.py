@@ -1656,7 +1656,7 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
             firsts = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
         for j, r in zip(jobs, firsts):  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
-            # a load flake is retried alone, once the pool has finished, and none past the first red
+            # a load flake is retried alone, once the pool has finished, and, unless `keep_ran`, none past the first red
             runs.append(r := _retry_flake(j, r, "green-run"))
             if not r["ok"] and not all_reds and not keep_ran:
                 break
