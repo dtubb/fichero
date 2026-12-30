@@ -41,7 +41,11 @@ jobs:
           commits=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=integration&per_page=20" --jq '[.[].sha]')
           out='[]'
           for s in $(echo "$commits" | jq -r '.[]'); do
-            checks=$(gh api "repos/$GITHUB_REPOSITORY/commits/$s/check-runs?check_name=train-gate&filter=latest" --jq '[.check_runs[] | {key: .name, value: (.conclusion // "pending")}] | from_entries')
+            checks='{}'
+            for n in train-gate ${RC:+"$RC"}; do  # one query a name: the head is judged on train-gate and on the named release check
+              one=$(gh api "repos/$GITHUB_REPOSITORY/commits/$s/check-runs?check_name=$(jq -rn --arg n "$n" '$n|@uri')&filter=latest" --jq '[.check_runs[] | {key: .name, value: (.conclusion // "pending")}] | from_entries')
+              checks=$(jq -c --argjson o "$one" '. + $o' <<<"$checks")
+            done
             out=$(jq -c --arg s "$s" --argjson c "$checks" '. + [{sha: $s, checks: $c}]' <<<"$out")
           done
           tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')  # an error here fails the job; no release at all is ""

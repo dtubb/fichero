@@ -68,3 +68,11 @@ def test_a_head_with_only_dispatched_checks_is_not_picked():
 
 def test_the_workflow_skips_drafts_when_it_reads_the_last_release():
     assert "gh release list --exclude-drafts" in (ROOT / ".github/workflows/nightly-release.yml").read_text()
+
+
+def test_the_workflow_fetches_the_release_check_too_so_a_named_check_can_be_green():
+    wf = (ROOT / ".github/workflows/nightly-release.yml").read_text()
+    assert "for n in train-gate ${RC:+\"$RC\"}" in wf and "check_name=train-gate&" not in wf
+    # the shape that loop builds for a head carrying both checks: the named check is read, not missing
+    head = {"sha": "c2", "checks": {"train-gate": "success", "release": "success"}}
+    assert pick_mod.pick([head], last_released="c1", release_check="release")["sha"] == "c2"
