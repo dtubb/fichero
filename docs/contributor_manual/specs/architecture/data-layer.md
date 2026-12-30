@@ -815,7 +815,7 @@ landed, and no step names a step of a later wave. Where two steps in a wave name
 - Behaviours: `data.recovery.crash-loop-is-seen`
 - Files: `fichero/fichero-core/Sources/FicheroCore/EngineProcess/EngineRestartPolicy.swift` (the window, the limit and the decision), `fichero/fichero/Services/EmbeddedBackendService.swift`, `fichero/fichero/Services/EngineLifecycleController.swift`, `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`, `docs/contributor_manual/harness/engine-startup-lifecycle.md` (the restart paragraph)
 - After: code-organization Step 0.6, #8548
-- Done when: BackendDropAutoRestartTests: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash
+- Done when: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash (all in `BackendDropAutoRestartTests.swift`)
 
 #### Step 1.6 — the second ALTER guard (#8673)
 - Behaviours: `data.durability.alter-through-one-door`
