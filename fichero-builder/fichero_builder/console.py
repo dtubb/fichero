@@ -1386,12 +1386,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if (not _ROADMAP or time.time() - _ROADMAP["at"] > ROADMAP_S) and _ROADMAP_BUSY.acquire(blocking=False):
                 threading.Thread(target=roadmap_refresh, daemon=True).start()
             return _json(self, 200, _ROADMAP.get("data") or {"computing": True, "error": _ROADMAP.get("error", "")})
-        if path == "/api/history":  # builder-console.history.all-time-index: the History page, from the index (?range=30|90|all)
+        if path in ("/api/history", "/api/github"):  # builder-console.history.all-time-index: the History page, from the index (?range=30|90|all); #9193 the GitHub tab
             from urllib.parse import parse_qs, urlparse
             from fichero_builder import history
             rng = (parse_qs(urlparse(self.path).query).get("range") or ["30"])[0]
             try:
-                return _json(self, 200, history.views(rng if rng in history.RANGES else "30"))
+                return _json(self, 200, history.github_today(ROOT) if path.endswith("github") else history.views(rng if rng in history.RANGES else "30"))
             except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
                 return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
         if path == "/api/issues":

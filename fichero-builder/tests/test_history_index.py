@@ -186,3 +186,64 @@ def test_the_history_view_counts_the_trains_swift_verdicts_agreed_disagreed_and_
     history.update()
     assert history.views("30", "2026-11-28")["ci_swift"] == {"agreed": 2, "disagreed": 1, "not_compared": 1}
     assert history.views("all", "2026-11-28")["ci_swift"]["disagreed"] == 2
+
+
+def test_the_github_panel_reads_acquire_wait_builds_verdicts_winners_and_minutes_from_the_journal(state):
+    """#9193: the console's GitHub panel from fixture rows: acquire rate per hour, median queue wait, cold/warm swift builds with shards,
+    both verdict families and whether GitHub decides, which runner answered each train first, and the day's minutes against the allowance."""
+    d = "2026-12-29T"
+    rows = [{"ts": d + "09:10:00", "event": "ci", "state": "job", "job": 1, "name": "build", "minutes": 20, "os": "macos-15", "queued_s": 30},
+            {"ts": d + "09:20:00", "event": "ci", "state": "job", "job": 2, "name": "build", "minutes": 10, "os": "macos-15", "queued_s": 90},
+            {"ts": d + "10:05:00", "event": "ci", "state": "job", "job": 3, "name": "py", "minutes": 4, "os": "ubuntu-24.04", "queued_s": 5},
+            {"ts": "2026-12-28T10:05:00", "event": "ci", "state": "job", "job": 4, "name": "old", "minutes": 99, "os": "macos-15", "queued_s": 1},
+            {"ts": d + "09:30:00", "event": "alert", "id": "a-1", "what": "swift job 'x' at abc: GitHub capacity, not our code (the job was not acquired by a hosted runner)"},
+            {"ts": d + "09:40:00", "event": "alert", "id": "a-2", "what": "something else"},
+            {"ts": d + "09:11:00", "event": "ci", "state": "hosted-swift", "train": "t1", "mode": "report", "result": "green", "seconds": 600, "agreed": True, "cache_hit": False, "shards": 4},
+            {"ts": d + "09:50:00", "event": "ci", "state": "hosted-swift", "train": "t2", "mode": "report", "result": "red", "seconds": 120, "agreed": False, "cache_hit": True, "shards": 0},
+            {"ts": d + "10:10:00", "event": "ci", "state": "hosted-swift", "train": "t3", "mode": "report", "result": "not-run", "seconds": 0, "agreed": None},
+            {"ts": d + "09:12:00", "event": "ci", "state": "train-python-report", "train": "t1", "agree": True},
+            {"ts": d + "10:12:00", "event": "ci", "state": "train-python-report", "train": "t2", "agree": None},
+            {"ts": d + "09:13:00", "event": "ci", "state": "train-python-rung", "train": "t1", "winner": "github"},
+            {"ts": d + "09:55:00", "event": "ci", "state": "train-python-rung", "train": "t2", "winner": "imac"},
+            {"ts": d + "10:13:00", "event": "ci", "state": "train-python-rung", "train": "t3", "winner": "pro"}]
+    put(journal.path(), *rows)
+    history.update()
+    g = history.github_panel("2026-12-29", allowance=3000)
+    assert g["acquire"] == [{"hour": "09", "acquired": 2, "not_acquired": 1}, {"hour": "10", "acquired": 1, "not_acquired": 0}]
+    assert g["queue_wait_median_s"] == 30
+    assert g["builds"] == [{"train": "t1", "seconds": 600, "cache": "cold", "shards": 4}, {"train": "t2", "seconds": 120, "cache": "warm", "shards": 0}]
+    assert g["swift"] == {"agreed": 1, "disagreed": 1, "not_compared": 1, "decides": False}
+    assert g["python"] == {"agreed": 1, "disagreed": 0, "not_compared": 1, "decides": False}
+    assert g["first"] == {"t1": "github", "t2": "imac", "t3": "pro"}
+    assert g["minutes"] == {"used": 34, "allowance": 3000}
+
+
+def test_github_decides_only_when_the_last_ten_compared_rows_all_agree(state):
+    """#9193: ten agreeing rows decide; a disagreement after them (a JSON false) ends it."""
+    d = "2026-12-29T"
+    rows = [{"ts": d + f"09:{i:02d}:00", "event": "ci", "state": "hosted-swift", "train": f"t{i}", "mode": "report", "agreed": True} for i in range(10)]
+    put(journal.path(), *rows)
+    history.update()
+    assert history.github_panel("2026-12-29")["swift"]["decides"] is True
+    put(journal.path(), {"ts": d + "10:00:00", "event": "ci", "state": "hosted-swift", "train": "t10", "mode": "report", "agreed": False})
+    history.update()
+    assert history.github_panel("2026-12-29")["swift"]["decides"] is False
+
+
+def test_a_jobs_queue_wait_is_created_to_started_and_none_when_it_never_started():
+    """#9193: `queued_s` feeds the console's median queue wait; a job no runner took has none, not 0."""
+    js = [{"id": 1, "name": "a", "status": "completed", "conclusion": "success", "labels": ["macos-15"], "created_at": "2026-12-29T09:00:00Z",
+           "started_at": "2026-12-29T09:01:30Z", "completed_at": "2026-12-29T09:05:00Z"},
+          {"id": 2, "name": "b", "status": "completed", "conclusion": "cancelled", "labels": ["macos-15"], "created_at": "2026-12-29T09:00:00Z", "started_at": None}]
+    from fichero_builder import ci
+    h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=lambda argv: (0, ""))
+    h.run = lambda argv: (0, json.dumps({"jobs": js}))
+    assert [j["queued_s"] for j in h.jobs("77")] == [90.0, None]
+
+
+def test_github_today_reads_the_allowance_from_the_roots_harness_toml(state):
+    """#9193: the route's data is today's panel with `[ci].actions_minutes_month` as the allowance."""
+    (state / "root").mkdir()
+    (state / "root" / "harness.toml").write_text("[ci]\nactions_minutes_month = 2000\n")
+    got = history.github_today(state / "root")
+    assert got["minutes"] == {"used": 0, "allowance": 2000.0} and got["acquire"] == []

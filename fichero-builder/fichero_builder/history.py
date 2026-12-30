@@ -5,9 +5,12 @@ or with other first bytes is indexed again from the start). Nothing is ever drop
 reader asks the console's API or opens the file read-only. duckdb is imported lazily: the builder itself stays stdlib-only."""
 from __future__ import annotations
 
+import json
 import os
+import statistics
 import tempfile
 import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -181,3 +184,45 @@ def views(rng: str = "30", today: str = "") -> dict:
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "
                        f"GROUP BY lane HAVING landings > 0 OR usd > 0 ORDER BY landings DESC, usd DESC NULLS LAST"),
     }
+
+
+def github_panel(today: str, allowance: float = 0.0) -> dict:
+    """#9193 the console's GitHub panel for the day `today` (YYYY-MM-DD), from the indexed journal's `ci` and `alert` rows: jobs acquired and
+    "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
+    (`cache_hit`) with its shards, the Swift and Python verdicts agreed, disagreed and not compared with whether GitHub decides
+    (`journal.deciding`: read from the journal file, as the train decides, not from the index), which runner answered each train first, and the day's billed minutes against `allowance`."""
+    day = "CAST(ts AS DATE) = CAST(? AS DATE)"
+
+    def ci(state: str) -> list[dict]:  # each row's journal object, parsed once
+        return [json.loads(r["raw"]) | {"_ts": r["ts"]} for r in query(f"SELECT ts, raw FROM rows WHERE event = 'ci' AND state = ? AND {day} ORDER BY ts", [state, today])]
+    jobs, swift = ci("job"), ci("hosted-swift")
+    hours: dict = {}
+    for r in jobs:
+        hours.setdefault(r["_ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["acquired"] += 1
+    for r in query(f"SELECT ts FROM rows WHERE event = 'alert' AND {day} AND lower(json_extract_string(raw, '$.what')) LIKE '%not acquired%'", [today]):
+        hours.setdefault(r["ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["not_acquired"] += 1
+    waits = sorted(r["queued_s"] for r in jobs if r.get("queued_s") is not None)
+
+    def verdicts(rows: list[dict], state: str, key: str) -> dict:
+        v = [r.get(key) for r in rows]
+        return {"agreed": v.count(True), "disagreed": v.count(False), "not_compared": v.count(None), "decides": journal.deciding(state, key)}
+    first: dict = {}
+    for r in ci("train-python-rung"):
+        if r.get("winner"):  # a skipped hosted run journals no winner
+            first.setdefault(r.get("train"), r["winner"])
+    for r in swift:
+        if r.get("mode") in ("decide", "down"):
+            first.setdefault(r.get("train"), "github")
+    return {"acquire": [{"hour": h, **c} for h, c in sorted(hours.items())],
+            "queue_wait_median_s": statistics.median_low(waits) if waits else None,
+            "builds": [{"train": r.get("train"), "seconds": r.get("seconds"), "cache": {True: "warm", False: "cold"}.get(r["cache_hit"], "unknown"), "shards": r.get("shards")}
+                       for r in swift if r.get("cache_hit") is not None],
+            "swift": verdicts(swift, "hosted-swift", "agreed"), "python": verdicts(ci("train-python-report"), "train-python-report", "agree"), "first": first,
+            "minutes": {"used": sum(r.get("minutes") or 0 for r in jobs), "allowance": allowance}}
+
+
+def github_today(root: str | Path) -> dict:
+    """The GitHub tab's data: today's panel from the index the console's loop keeps current, against `[ci].actions_minutes_month` of the root's harness.toml."""
+    from fichero_builder import ci
+    toml = Path(root) / "harness.toml"
+    return github_panel(time.strftime("%Y-%m-%d"), ci.load(tomllib.loads(toml.read_text()) if toml.is_file() else {}).actions_minutes_month)

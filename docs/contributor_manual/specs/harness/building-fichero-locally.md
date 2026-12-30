@@ -6152,6 +6152,15 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
 
 ### Behaviours
 
+- `builder-console.github-panel` [PARTIAL] — the console's GitHub tab (`/api/github`, #9193) shows today's journal rows:
+  jobs acquired and "not acquired" alerts per hour, the median queue wait (`queued_s` on each `ci` `job` row), each hosted Swift
+  build marked cold or warm with its shards (read from `cache_hit` and `shards` on the `hosted-swift` row), the Swift and Python
+  whole-tests verdicts agreed, disagreed and not compared with whether GitHub decides yet (ten agreements in a row), which runner
+  answered each train first, and the day's billed minutes against `[ci].actions_minutes_month`. Built note: nothing journals
+  `cache_hit` or `shards` yet, so the build table stays empty until the hosted run's row carries them. Test:
+  fichero-builder/tests/test_history_index.py::test_the_github_panel_reads_acquire_wait_builds_verdicts_winners_and_minutes_from_the_journal,
+  `::test_github_decides_only_when_the_last_ten_compared_rows_all_agree`, `::test_a_jobs_queue_wait_is_created_to_started_and_none_when_it_never_started` (`ci.Hosted.jobs`'s `queued_s`),
+  and fichero-builder/tests/test_ci_train.py::test_minutes_are_summed_per_month_with_the_macos_multiplier_and_eighty_percent_is_one_alert (`os` and `queued_s` on the job row)
 - `local.speed.history-shows-phases-and-runners` [OK] — the history views (`/api/history`, the console's History page)
   carry, for the range asked: each phase of a landed step (queued, writing, said-done, checking, fixing, train, landing)
   with its median and 90th percentile; each check runner with its rung count and rung seconds; and the count of `landed`

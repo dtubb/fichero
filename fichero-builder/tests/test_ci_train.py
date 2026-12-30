@@ -86,7 +86,7 @@ def test_ci_with_no_cap_set_is_refused_by_the_rules_check(state):
 def test_minutes_are_summed_per_month_with_the_macos_multiplier_and_eighty_percent_is_one_alert(state):
     cfg = ci.Cfg(train="report", actions_minutes_month=70, xcode_cloud_hours_month=1.8)
     ci.record([{"id": 1, "name": "engine (1/8)", "status": "completed", "seconds": 541, "os": "ubuntu-latest"},  # 10 min
-               {"id": 2, "name": "swift", "status": "completed", "seconds": 300, "os": "macos-26"},  # 5 min x 10
+               {"id": 2, "name": "swift", "status": "completed", "seconds": 300, "os": "macos-26", "queued_s": 42},  # 5 min x 10
                {"id": 3, "name": "Fichero | Test", "status": "completed", "seconds": 5400, "kind": "xcode"}], "sha1", cfg)
     ci.record([{"id": 1, "name": "engine (1/8)", "status": "completed", "seconds": 541}], "sha1", cfg)  # the same job again: once
     old = {"event": "ci", "state": "job", "job": 9, "minutes": 500, "hours": 9, "ts": "2001-01-01T00:00:00"}
@@ -94,6 +94,8 @@ def test_minutes_are_summed_per_month_with_the_macos_multiplier_and_eighty_perce
         import json
         f.write(json.dumps(old) + "\n")
     assert ci.month(journal.read()) == {"actions": 60, "xcode": 1.5}, "this month only, macOS ten times"
+    swift = next(r for r in journal.read() if r.get("job") == 2)
+    assert (swift["os"], swift["queued_s"]) == ("macos-26", 42), "the job row carries its runner os and queue wait for the console's GitHub tab"
     said = []
     ci.daily(cfg, said.append)
     ci.daily(cfg, said.append)
