@@ -246,6 +246,7 @@ extension EmbeddedBackendService {
 
         // Mark intentional so the terminationHandler doesn't flip .failed.
         intentionalStop = true
+        crashLoopGuard.cleanRestart() // a stop someone asked for is not a crash (#8043)
 
         // Clear state immediately
         backendPID = nil
