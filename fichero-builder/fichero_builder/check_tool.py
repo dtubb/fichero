@@ -2700,13 +2700,14 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
                             break
-                        fcntl.flock(f, fcntl.LOCK_UN); said = said or journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True  # noqa: E702
+                        fcntl.flock(f, fcntl.LOCK_UN)
                         raise BlockingIOError
                     except BlockingIOError:
+                        said = said or (_train_waiting(lp) and (journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True))  # the row is said once per wait, by whoever sees a train waiting
                         if time.time() - t0 >= wait_s:
                             journal.append("check", state="wait-expired", rung=str(_KEY[0]), holder=(h := lp.read_text().strip()[:80]), detail=f"{_KEY[0]}: the build lock held by {h} stayed held for {wait_s:g} s")
                             raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
-                        time.sleep(min(1.0, wait_s / 4))
+                        time.sleep(min(1.0, BUILD_YIELD_S, wait_s / 4))
             elif train:
                 want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
                 want.write_text(str(_KEY[0]))
@@ -2729,8 +2730,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line; no limit set: wait as long as the holder runs
                     if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
                         break
-                    fcntl.flock(f, fcntl.LOCK_UN)
-                    said = said or journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True
+                    fcntl.flock(f, fcntl.LOCK_UN); said = said or journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True  # noqa: E702
                     time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
         f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
