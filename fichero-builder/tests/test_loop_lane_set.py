@@ -24,6 +24,7 @@ def state(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _memory_plenty(monkeypatch):
     monkeypatch.setattr(queue.budget, "machine", lambda: {"free_mb": 100000, "pressure": "normal", "load1": 0.0})
+    monkeypatch.setattr(queue.budget, "free_mb", lambda: 100000.0)
     monkeypatch.setattr(queue.budget, "session_rss_mb", lambda: 200.0)
 
 
@@ -364,7 +365,7 @@ def test_the_tick_calls_follow_capacity_through_safe_and_it_reads_the_memory_its
     monkeypatch.setattr(queue, "LANES_MIN", [1])
     monkeypatch.setattr(queue, "WRITERS", [0])
     monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
-    monkeypatch.setattr(queue.budget, "machine", lambda: {"free_mb": 100, "pressure": "normal", "load1": 0.0})
+    monkeypatch.setattr(queue.budget, "free_mb", lambda: 100.0)
     (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
     assert queue._safe(queue.follow_capacity, state, 3, 4) == 2, "100 MB free under one 200 MB writer: down one, and no helper-error"
     assert not [r for r in journal.read() if r.get("state") == "helper-error"]
@@ -378,3 +379,20 @@ def test_session_rss_is_the_mean_of_the_claude_processes_else_the_default(monkey
     assert budget.session_rss_mb() == 2.0
     monkeypatch.setattr(budget, "_out", lambda a: " 9999 /bin/zsh\n")
     assert budget.session_rss_mb() == budget.RSS_DEFAULT_MB
+
+
+def test_the_free_memory_is_one_sysctl_and_the_installed_memory_is_read_once(monkeypatch):
+    from fichero_builder import budget
+    monkeypatch.undo()
+    calls = []
+
+    def out(a):
+        calls.append(a)
+        return "17179869184\n" if "hw.memsize" in a else "25\n"
+    monkeypatch.setattr(budget, "_out", out)
+    monkeypatch.setattr(budget, "_MEMSIZE_MB", 0)
+    assert budget.free_mb() == 4096.0 and budget.free_mb() == 4096.0
+    assert [c[-1] for c in calls] == ["hw.memsize", "kern.memorystatus_level", "kern.memorystatus_level"], "no memory_pressure, no vm_stat"
+    monkeypatch.setattr(budget, "_out", lambda a: "")
+    with pytest.raises(OSError):
+        budget.free_mb()

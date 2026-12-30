@@ -60,6 +60,21 @@ def session_rss_mb() -> float:
     return sum(rows) / len(rows) if rows else float(RSS_DEFAULT_MB)
 
 
+def free_mb() -> float:
+    """Free memory in MB for the loop tick: one `sysctl -n kern.memorystatus_level` (the system-wide free percentage, what `memory_pressure`
+    prints) times the installed memory, read once. Raises OSError when either is unread: the tick's `_safe` rows it and the writers hold."""
+    global _MEMSIZE_MB
+    if not _MEMSIZE_MB:
+        _MEMSIZE_MB = int((_out(["sysctl", "-n", "hw.memsize"]) or "0").strip() or 0) // 2**20
+    pct = (_out(["sysctl", "-n", "kern.memorystatus_level"]) or "").strip()
+    if not _MEMSIZE_MB or not pct.isdigit():
+        raise OSError("hw.memsize or kern.memorystatus_level unread")
+    return _MEMSIZE_MB * int(pct) / 100
+
+
+_MEMSIZE_MB = 0
+
+
 def pressure() -> str:
     """This Mac's memory pressure level: normal, warn, critical, or "?" when unread. One sysctl, no `memory_pressure` run."""
     return PRESSURE.get((_out(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]) or "").strip(), "?")

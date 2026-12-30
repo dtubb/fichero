@@ -4731,11 +4731,11 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the
     start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
     The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
-    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.machine, session_rss_mb: subprocesses) is read here, once `[loop].lanes_max` is set, unless the caller passes it."""
+    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.free_mb: one sysctl; session_rss_mb: one ps) is read here, once `[loop].lanes_max` is set, unless the caller passes it."""
     if not LANES_MAX[0]:
         WRITERS[0] = 0
         return 0
-    free_mb, rss_mb = (budget.machine()["free_mb"], budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
+    free_mb, rss_mb = (budget.free_mb(), budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
     floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
     cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
     if not slots:
