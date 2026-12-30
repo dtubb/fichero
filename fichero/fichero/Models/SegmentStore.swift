@@ -51,7 +51,7 @@ final class SegmentStore {
     /// store holds its segments. The Info tab's Direction row re-reads when its source's number moves.
     private(set) var settingRevisions: [String: Int] = [:]
 
-    private let service: SegmentService
+    let service: SegmentService
 
     /// Sends the lines a shape edit touched, once, after the person stops editing (`SegmentReread`).
     @ObservationIgnored private var rereadScheduler: SegmentRereadScheduler?
@@ -107,6 +107,26 @@ final class SegmentStore {
     /// document's entry in both dictionaries; every other loaded document's
     /// arrays are untouched (no wholesale reload).
     func load(documentId: String, force: Bool = false) async {
+        // A forced reload while one of this document is in flight joins it: one request, not one per asker
+        // (`segments.refresh-bounded`, #8461).
+        if force, let inFlight = forcedLoads[documentId] {
+            await inFlight.value
+            return
+        }
+        if force {
+            let task = Task { await performLoad(documentId: documentId, force: true) }
+            forcedLoads[documentId] = task
+            await task.value
+            forcedLoads[documentId] = nil
+            return
+        }
+        await performLoad(documentId: documentId, force: false)
+    }
+
+    /// The forced loads in flight, one per document.
+    @ObservationIgnored private var forcedLoads: [String: Task<Void, Never>] = [:]
+
+    private func performLoad(documentId: String, force: Bool) async {
         // The generation this read is made under, taken BEFORE the await so a run that finishes mid-read still
         // moves it for the next ask. Any surface's load compares against it, not only the Preview's.
         let generation = artifactRevision?(documentId)
@@ -299,6 +319,16 @@ final class SegmentStore {
         }
     }
 
+    /// A `representation.*` event named these lines: move their readings generation.
+    func noteReadings(of segmentIds: [String]) {
+        for segmentId in segmentIds { readingRevisions[segmentId, default: 0] += 1 }
+    }
+
+    /// A `source_setting.*` event named these sources: move their setting generation.
+    func noteSettings(of documentIds: [String]) {
+        for documentId in documentIds { settingRevisions[documentId, default: 0] += 1 }
+    }
+
     /// This segment's readings generation; see `readingRevisions`.
     func readingRevision(for segmentId: String) -> Int {
         readingRevisions[segmentId] ?? 0
@@ -314,80 +344,7 @@ final class SegmentStore {
         revisions[documentId] ?? 0
     }
 
-    private var heldSegmentIds: Set<String> {
+    var heldSegmentIds: Set<String> {
         Set(segmentsByDocument.values.flatMap { $0 }.map(\.id))
-    }
-}
-
-extension SegmentStore: ChangeEventConsumer {
-    /// `segment.*`, `pass.*` and `source_setting.*` (a direction stated on a source reaches the pages below; the event
-    /// names them, and a held one is re-read). Not `artifact.*`: an artifact event says a RESULT
-    /// changed, and until a pass is the thing the app edits, reacting to it here
-    /// would re-read a page on every workflow run that touched it.
-    nonisolated var changeDomains: Set<String> { ["segment", "pass", "representation", "source_setting"] }
-
-    func apply(_ event: ChangeEvent) {
-        if event.type.hasPrefix("source_setting.") {
-            for documentId in event.documentIds { settingRevisions[documentId, default: 0] += 1 }
-        }
-        if event.type.hasPrefix("representation.") {
-            // A reading never adds or removes a row, so: bump the named lines' readings generation, and
-            // re-read only the rows this store holds that the event names -- never a document reload.
-            // (A batch that leaves a line out also moved that row's version, which the re-read picks up.)
-            for segmentId in event.segmentIds { readingRevisions[segmentId, default: 0] += 1 }
-            let held = heldSegmentIds
-            for segmentId in event.segmentIds where held.contains(segmentId) { repatch(segmentId) }
-            return
-        }
-        switch Self.plan(
-            for: event,
-            heldSegmentIds: heldSegmentIds,
-            loadedDocumentIds: Set(segmentsByDocument.keys)
-        ) {
-        case .nothing:
-            return
-        case .patch(let segmentIds):
-            for segmentId in segmentIds { repatch(segmentId) }
-        case .reload(let documentIds):
-            for documentId in documentIds {
-                Task { [weak self] in
-                    await self?.load(documentId: documentId, force: true)
-                }
-            }
-        }
-    }
-
-    private static let log = Logger(subsystem: "app.fichero.fichero", category: "SegmentStore")
-
-    private func repatch(_ segmentId: String) {
-        Task { [weak self] in await self?.reread(segmentId: segmentId) }
-    }
-
-    /// Re-read one held segment after an event named it. A row is replaced only by the engine's own answer for it. A
-    /// failed read (a busy engine, a timeout) keeps the row held, and a segment the engine no longer resolves (a delete)
-    /// re-reads the whole page: the engine renumbers `box_index` 0..<count, and a row spliced out here left a gap that
-    /// made `SegmentDisplay.geometry(from:)` refuse the whole pass, so a page whose lines were being read drew no boxes
-    /// while the Lines pane (a fresh load) still listed them.
-    func reread(segmentId: String) async {
-        guard let documentId = segmentsByDocument.first(where: { $0.value.contains { $0.id == segmentId } })?.key else { return }
-        do {
-            if let replacement = try await service.segment(id: segmentId) {
-                patch(segmentId: segmentId, with: replacement)
-            } else {
-                await load(documentId: documentId, force: true)
-            }
-        } catch {
-            if error.isCancellationError { return }
-            Self.log.error("segment \(segmentId, privacy: .public) not re-read: \(error.localizedDescription, privacy: .public)")
-        }
-    }
-
-    /// After a reconnect, every loaded document is re-read: the stream has no
-    /// replay, so events missed while it was down are unknowable and a patch
-    /// cannot be aimed. This is the ONE place a wholesale re-read is right.
-    func resync() async {
-        for documentId in segmentsByDocument.keys {
-            await load(documentId: documentId, force: true)
-        }
     }
 }
