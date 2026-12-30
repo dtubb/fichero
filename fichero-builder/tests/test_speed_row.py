@@ -129,3 +129,17 @@ def test_the_live_velocity_reader_feeds_the_loop_gap_cost_and_speed_rows(tmp_pat
     assert len(roll) == 1 and roll[0]["loop_gap_h"] == 0.42 and roll[0]["writer_h"] == 1.0
     watchdog.velocity_check([], journal.velocity_rows(), 3, now + 600, alert=lambda why: told.append(why) or "id")
     assert len([r for r in journal.read() if r.get("event") == "speed"]) == 1, "the next pass, ten minutes on, finds the row and writes none"
+
+
+def test_the_workers_shared_cost_rows_count_and_a_ticks_call_does_not_cut_the_tick_history(tmp_path, monkeypatch):
+    own, shared = tmp_path / "own", tmp_path / "shared"
+    own.mkdir(), shared.mkdir()
+    monkeypatch.setattr(journal, "STATE", own)
+    ticks = [{"ts": _t(m), "event": "loop", "state": "tick"} for m in range(0, 60, 5)]
+    (own / "journal.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in ticks))
+    (shared / "journal.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in (
+        {"ts": _t(61), "event": "cost", "task": "B", "seconds": 3600}, {"ts": _t(62), "event": "check", "state": "green"})))
+    assert len(journal.ticks(5)) == 5  # the heartbeat's small reader ran first
+    rows = journal.velocity_rows(shared / "journal.jsonl")
+    assert sum(r.get("state") == "tick" for r in rows) == 12, "ticks(5) did not cut the velocity reader's list"
+    assert [r["event"] for r in rows if r["event"] != "loop"] == ["cost"], "only the worker's cost rows come from the shared file"

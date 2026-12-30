@@ -148,15 +148,19 @@ def ticks(n: int = 20) -> list[dict]:
     return read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=n)
 
 
-def velocity_rows() -> list[dict]:
-    """The rows `watchdog.velocity` reads, in time order, from two small caches: every event but `runner` (30 h of landings), and the newest
-    `runner` rows (an hour of them). The whole-file `read()` costs seconds at 500 MB (#8550)."""
+def velocity_rows(shared: Path | None = None) -> list[dict]:
+    """The rows `watchdog.velocity` reads, in time order, from small caches: every event but `runner` (30 h of landings, with `cost` and `speed`),
+    the newest `runner` rows (an hour of them), the loop's `tick` rows (the loop-gap rule), and, from the worker's `shared` journal when it is
+    another file, only its `cost` rows (the jailed lanes' writer-hours; as console.rows_of, a worker cannot put a check or a landing here).
+    The whole-file `read()` costs seconds at 500 MB (#8550)."""
     import heapq
     other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"',
                                           b'"event": "cost"', b'"event": "speed"'), cap=ROWS_CAP)  # #9179: writer-hours and the last rolling speed row
     runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
-    tick = read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=KEY_CAP)  # the loop-gap rule
-    return list(heapq.merge(other, runner, tick, key=lambda r: r.get("ts", "")))
+    parts = [other, runner, ticks(KEY_CAP)]
+    if shared is not None and Path(shared).is_file() and Path(shared).resolve() != path().resolve():
+        parts.append(read_cached(shared, keep=lambda r: r.get("event") == "cost", markers=(b'"event": "cost"',), cap=ROWS_CAP))
+    return list(heapq.merge(*parts, key=lambda r: r.get("ts", "")))
 
 
 def alert_rows() -> list[dict]:
@@ -198,7 +202,7 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
     used to keep every row of every key for the life of the process, 4.7 GB after 36 h); `limit`: the list returned is its newest rows only."""
     cap = None if cap is None else min(cap, HARD_CAP)
     p = Path(p or path())
-    ck = str(p) + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
+    ck = f"{p}|cap{cap}" + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
     drop = re.compile(b"|".join(re.escape(m) for m in skip)) if skip else None
     with _CACHED_LOCK:
         try:
