@@ -5802,14 +5802,13 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_work_verb.py::test_the_same_tree_twice_runs_the_ladder_once_and_a_message_only_amend_reuses_every_tree_rung`,
   `fichero-builder/tests/test_ladder_all_reds.py::test_a_reused_red_row_counts_red_and_stops_the_ladder_without_running`. (#6589) → #6876
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
-- `local.perf.pinned-checks-own-commits` [BROKEN] — pinned-checks judges the lane's own commits (from its merge base
+- `local.perf.pinned-checks-own-commits` [PARTIAL] — pinned-checks judges the lane's own commits (from its merge base
   with the land branch), and a commit pushed by hand moves the pinned copy like a landing does. Today a base commit
-  that changed the rules file reds every lane behind it. Test: an owed test in fichero-builder/tests/test_presubmit.py.
+  that changed the rules file reds every lane behind it. Built: the rung and the lane diff read merge-base...head (`fichero-builder/tests/test_pinned_merge_base.py`, both tests). Not yet: a test that a commit pushed by hand moves the pinned copy.
   → #6853
   Done-check 2026-12-27 for `local.perf.pinned-checks-own-commits`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
-- `local.perf.approve-survives-rebase` [BROKEN] — an approve is bound to the test file and its change, and holds at the
-  next head and after a rebase while that change is the same. Today it is bound to one head. Test: an owed test in
-  fichero-builder/tests/test_approve_resume.py. (#6589) → #6877
+- `local.perf.approve-survives-rebase` [OK] — an approve is bound to the test file and its change, and holds at the
+  next head and after a rebase while that change is the same. Today it is bound to one head. Built: `queue.carry_approvals` and `queue.content_approvals`. Tests: `fichero-builder/tests/test_auto_carry.py::test_an_approve_carries_to_added_commits_and_to_a_rebase_with_the_same_file_diff_and_never_otherwise`, `fichero-builder/tests/test_loop.py::test_a_red_on_base_approve_is_bound_to_the_test_files_blob_and_holds_at_every_later_head_while_it_is_unchanged`. (#6589) → #6877
   Done-check 2026-12-27 for `local.perf.approve-survives-rebase`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.ladder-slots-follow-runners` [GAP] — ladders run as many at once as there are reachable runners, and two
   batches that share a file take turns only on the build rung. Today the count is a fixed setting and sharing a file
@@ -5855,8 +5854,7 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   fichero-builder/tests/test_codemap.py. (#6589) → #6883
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
 - `local.perf.tick-rows-out-of-journal` [BROKEN] — the loop's heartbeat is one small file rewritten each tick, not a
-  journal row listing every lane, and a reader that needs one kind of event does not parse the whole journal. Test: an
-  owed test in fichero-builder/tests/test_journal.py. (#6589) → #6884
+  journal row listing every lane, and a reader that needs one kind of event does not parse the whole journal. Built: the readers (`journal.rows` skips tick rows and parses only new bytes: `fichero-builder/tests/test_journal_cached.py::test_rows_leaves_out_the_runner_slots_and_tick_rows_and_parses_only_new_lines`, `fichero-builder/tests/test_journal_bounded.py`). Not yet: the heartbeat is still a `tick` row in the journal, not a file rewritten each tick (`fichero-builder/tests/test_loop.py` asserts the row). (#6589) → #6884
   Done-check 2026-12-27 for `local.perf.tick-rows-out-of-journal`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.start-sets-no-global-git-config` [OK] — a worker start sets its git identity for that worktree only
   (`git config --worktree`, its own `config.worktree` file, no lock) and its trust of the worktree through
