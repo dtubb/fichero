@@ -420,12 +420,11 @@ imported and its tests were not run.
   `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. #8046 (closed).
 - `data.recovery.crash-loop-is-seen` [OK] — an engine that dies again and again is stopped and its reason
   shown: a crash every 74 s trips the guard, one crash an hour does not, and a clean restart resets the count. The
-  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Today
-  `EmbeddedBackendService.swift:146-158` stops only above 5 crashes in 60 s (`crashLoopMaxRestarts`,
-  `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
-  (`EngineLifecycleController.swift:115-185`). This contradicts `engine.auto-respawn-bounded-backoff` [OK], named
-  in the table of lines elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
-  Built: `EngineCrashLoopGuard` (`EngineCrashLoopGuard.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a stop the person, an update or the menu asked for clears the count. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`).
+  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Before
+  this step the guard stopped only above 5 crashes in 60 s, and on 2026-12-17 an engine that died every 74 s was
+  restarted without end. This contradicted `engine.auto-respawn-bounded-backoff` [OK], named in the table of lines
+  elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
+  Built: `EngineCrashLoopGuard` (`EngineCrashLoopGuard.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a restart the person, an update or the menu asked for clears the count in `EmbeddedBackendService.stopForRestart` (`Services/Engine/EngineProcessControl.swift`); the supervised auto-restart's own stop does not. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`, `testTheSupervisedRestartStopKeepsTheCrashCount`).
 
 ### Backup
 
@@ -815,7 +814,7 @@ landed, and no step names a step of a later wave. Where two steps in a wave name
 - Behaviours: `data.recovery.crash-loop-is-seen`
 - Files: `fichero/fichero-core/Sources/FicheroCore/EngineProcess/EngineRestartPolicy.swift` (the window, the limit and the decision), `fichero/fichero/Services/EmbeddedBackendService.swift`, `fichero/fichero/Services/EngineLifecycleController.swift`, `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`, `docs/contributor_manual/harness/engine-startup-lifecycle.md` (the restart paragraph)
 - After: code-organization Step 0.6, #8548
-- Done when: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash (all in `BackendDropAutoRestartTests.swift`)
+- Done when: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash, testTheSupervisedRestartStopKeepsTheCrashCount (all in `BackendDropAutoRestartTests.swift`)
 
 #### Step 1.6 — the second ALTER guard (#8673)
 - Behaviours: `data.durability.alter-through-one-door`
