@@ -940,7 +940,7 @@ def _app_world(world, names, app, cfg):
 
 def test_generated_contract_steps_board_during_swift_down(world):
     """local.train.generated-contract-only-is-other (#8420): a diff whose only app paths are the two generated client contract outputs is
-    area other, boards while Swift is down, and keeps a build rung without Swift tests."""
+    area engine (was other before #9183), boards while Swift is down, and keeps a build rung without Swift tests."""
     bp = ("fichero/",)
     files = {"1": list(work.CONTRACT_OUTPUTS), "2": ["fichero/fichero/A.swift", work.CONTRACT_OUTPUTS[0]], "3": ["x.py"]}
     assert train.area_of(files["1"], bp, {}) == "engine" and train.area_of(files["2"], bp, {}) == "app"
