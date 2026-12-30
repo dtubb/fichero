@@ -1,5 +1,7 @@
 """Lane order and starvation for the lanes phase (#8315): which lanes have work, which priority lane ticks first, which queued heads wait too long."""
 
+from fichero_builder import lane_yield
+
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase (an eligible, not paused priority head waits with no session of its own): a priority head was waiting then, so the whole phase yields to it even after it starts
@@ -106,9 +108,11 @@ def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
     with none sorts after every lane that has one), then a ready priority lane before the rest (it breaks ties only), then by `key`."""
     DEMAND[0] = any(priority_ready(x, handles, PRIORITY[0]) and not x.get("paused") for x in lanes)  # local.flow.priority-admission: an eligible priority head waits with no session of its own
 
+    st = lane_yield.read()  # once a sort, not once a lane
+
     def rank(x):
         b = build_order(x)
-        return (b is None, b or 0, not priority_ready(x, handles, PRIORITY[0]), key(x))
+        return (b is None, b or 0, not priority_ready(x, handles, PRIORITY[0]), -lane_yield.rate(x["id"], st), key(x))
     return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=rank)
 
 

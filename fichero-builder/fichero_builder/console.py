@@ -20,7 +20,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, load_profile, machines, queue, review_page, triage
+from fichero_builder import check_tool, cli_worker, client, console_light, fleet, journal, lane_yield, load_profile, machines, queue, review_page, triage
 
 ROOT = Path.cwd()  # set by main: the checkout whose harness.toml the verbs read
 TOKEN = secrets.token_urlsafe(24)
@@ -130,11 +130,11 @@ def held_slots() -> list[dict]:
 def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dict:
     """dev-workflows.run.loop-status: what `builder status` and `/status.json` show, from journal rows and the queue only."""
     today = today or time.strftime("%Y-%m-%d")
-    on = [r for r in rows if str(r.get("ts", "")).startswith(today)]
+    ys, on = lane_yield.read(), [r for r in rows if str(r.get("ts", "")).startswith(today)]
     checks = [r for r in rows if r.get("event") == "check"]
     lands = [r for r in rows if r.get("event") == "landed" and r.get("step") == "done"]
     return {
-        "lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": x["cursor"] >= len(x["steps"]),
+        "lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": x["cursor"] >= len(x["steps"]), **lane_yield.stats(x["id"], ys),
                    **({"step": x["steps"][x["cursor"]]["step"], "state": x["steps"][x["cursor"]]["state"]} if x["cursor"] < len(x["steps"]) else {"step": "-", "state": "done"})}
                   for x in lanes],
         "last_check": {k: checks[-1].get(k) for k in ("ts", "since", "head", "ok", "failed")} if checks else None,

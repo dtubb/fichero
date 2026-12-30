@@ -38,11 +38,13 @@ LANES = [
     {"id": "b", "worktree": "/nonexistent/b", "cursor": 1, "paused": True, "kind": "external", "steps": [_s("s2", "landed")]},
 ]
 
+ZERO = {"writer_h": 0.0, "landings_12h": 0, "writer_h_12h": 0.0, "set_aside": False}  # #9174: the lane-yield figures on every lane row
+
 
 def test_a_journal_of_fixed_rows_gives_that_status():
     st = console.status(ROWS, LANES, today=DAY)
-    assert st["lanes"] == [{"lane": "a", "kind": "worker", "paused": False, "done": False, "step": "s1", "state": "running"},
-                           {"lane": "b", "kind": "external", "paused": True, "done": True, "step": "-", "state": "done"}]
+    assert st["lanes"] == [{"lane": "a", "kind": "worker", "paused": False, "done": False, "step": "s1", "state": "running", **ZERO},
+                           {"lane": "b", "kind": "external", "paused": True, "done": True, "step": "-", "state": "done", **ZERO}]
     assert st["last_check"]["head"] == "b" * 40 and st["last_check"]["ok"] is True
     assert st["last_land"] == {"ts": f"{DAY}T10:30:00", "sha": "c" * 40, "branch": "integration", "pushed": True}
     assert st["issues_closed_today"] == [7], "yesterday's #1 and the left-open #8 are not closed today"
