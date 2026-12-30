@@ -502,6 +502,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   `red-on-base` rung's `seconds` before the switch is `rung` and after (`builder throughput`), and the share of `python-report`
   rows with `agree`; `rung` is turned on after seven days of `report` rows agree. Test: fichero-builder/tests/test_ci_hosted_python.py
   (dispatch arguments, no run started, queued run, infrastructure end, a hosted red is the Mac's to judge, no changed test, report agreement).
+  Built (#8474): the base job is red only when pytest exits 1 (a failing assertion); exits 2 to 5 (interrupted, collection, internal, usage, no tests) print `NOT RUN` and fail the job without being a red. Test: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_the_base_leg_is_red_only_on_a_failing_assertion_and_every_other_failure_is_not_run`. Open: a `--timeout-method=thread` timeout can still exit 1.
 
 - `local.throughput.hosted-train-track` [PARTIAL] (#7762) — `[train].hosted_track` = `off` (default) | `report` | `on`, and
   `[train].hosted_min_steps` (default 3, 1 or more). While a local train runs and no hosted train does (a running second train does not shut it out), `on` boards that many waiting steps

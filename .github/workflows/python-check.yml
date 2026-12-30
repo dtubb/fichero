@@ -125,7 +125,7 @@ jobs:
       - name: Run pytest
         if: env.FILES != ''
         run: |
-          # base: each owed file alone, red when pytest does not exit 0; head: one pytest per package over all its paths
+          # base: each owed file alone, red only when pytest exits 1 (a failing assertion); head: one pytest per package over all its paths
           pyt() { # package dir, then its files relative to it
             local pkg="$1"; shift
             if [[ "$pkg" == fichero-server ]]; then
@@ -138,7 +138,13 @@ jobs:
           if [[ "$MODE" == base ]]; then
             for f in $FILES; do
               pkg="${f%%/*}"
-              if pyt "$pkg" "${f#*/}"; then echo "OWED-GREEN $f"; status=1; fi
+              rc=0; pyt "$pkg" "${f#*/}" || rc=$?
+              # exit 1 = tests ran and an assertion failed (red, as owed); 2-5 = interrupted, collection, internal, usage, no tests = NOT RUN (#8474)
+              case $rc in
+                0) echo "OWED-GREEN $f"; status=1 ;;
+                1) ;;
+                *) echo "NOT RUN $f (exit $rc: no failing assertion was identified)"; status=1 ;;
+              esac
             done
           else
             for pkg in fichero-server fichero-builder; do

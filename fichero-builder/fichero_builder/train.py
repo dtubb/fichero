@@ -680,7 +680,6 @@ def suites_of(failing: list[str], target: str) -> list[str] | None:
 
 
 BASE_REDS = "base-reds.json"  # {case: {"first_seen": t, "line": last failure line, "base": sha}}; "_alerted": [cases alerted on]
-BASE_RED_ALERT_S = 2 * 3600
 REPO = [""]  # the engine repo, set by real_runners: where a base red's test file is looked up
 
 
@@ -742,7 +741,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
     """local.train.base-reds-named: the land branch's own failing Swift cases, kept with their first-seen time in base-reds.json. A case
     passes on a base whose run covered its suite (`only` names it, or ran everything) and was not failing: it leaves the file, unless the tip run
     wrote it for another test plan (its `plan` is not mac-unit): this run never ran that plan. One
-    alert, with a ready fix brief (base-reds-brief.md), for the cases red on the base for more than BASE_RED_ALERT_S not alerted yet."""
+    alert, with a ready fix brief (base-reds-brief.md), for the cases red on the base not alerted yet (at once, #8726)."""
     import json
 
     now = time.time() if now is None else now
@@ -765,7 +764,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
         d[c]["base"] = base  # red on this base as of now: the listed shortcut trusts an entry only on the base it was last confirmed on
         if not d[c].get("line"):
             d[c]["line"] = _failure_line(c, out)
-    due = sorted(c for c in d if swift(c) and now - d[c]["first_seen"] > BASE_RED_ALERT_S and c not in alerted)
+    due = sorted(c for c in d if swift(c) and c not in alerted)  # #8726: at once
     if due and not reds_on():  # the one list files a fix step an entry instead (local.reds.each-entry-has-a-fix-step-a-cap-and-an-end)
         brief = journal.STATE / "base-reds-brief.md"
         rows = [f"- `{c}` in `{_test_file(_suite_name(c)) or '(file not found)'}`: {d[c].get('line') or '(no failure line read)'}" for c in sorted(d) if swift(c)]
@@ -773,7 +772,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
                          f"Make each pass, or fix the code it tests; never skip or delete a test.\n\n" + "\n".join(rows) + "\n")
         from fichero_builder import queue
         sw = sorted(c for c in d if swift(c))
-        queue.alert("-", "base-reds", f"{len(sw)} Swift case(s) red on the land branch for over {BASE_RED_ALERT_S // 3600} h: {', '.join(sw)}"[:500],
+        queue.alert("-", "base-reds", f"{len(sw)} Swift case(s) red on the land branch: {', '.join(sw)}"[:500],
                     str(brief), ["retry"])
         alerted |= set(due)
     f.parent.mkdir(parents=True, exist_ok=True)
