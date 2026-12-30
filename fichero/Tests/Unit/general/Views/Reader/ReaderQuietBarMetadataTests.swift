@@ -11,10 +11,10 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
     private struct Control { let id: String; let frame: CGRect }
 
     private static func controls(in element: Any, into found: inout [Control]) {
-        if let object = element as? NSObject {
-            let id = object.accessibilityIdentifier()
+        if let object = element as? NSAccessibilityElementProtocol {
+            let id = object.accessibilityIdentifier?() ?? ""
             if !id.isEmpty {
-                found.append(Control(id: id, frame: object.accessibilityFrame()))
+                found.append(Control(id: id, frame: object.accessibilityFrame?() ?? .zero))
             }
         }
         let children = (element as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
