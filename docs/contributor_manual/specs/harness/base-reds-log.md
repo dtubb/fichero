@@ -43,3 +43,46 @@ The plan for the list itself (one list of known reds, a fix step for each entry,
   (`fichero-builder/tests/fixtures/swift-test-20261207-115231-imac.log`). That commit makes the test ask for
   `sceneCount - 3` and 3. The test's assertions, run with `swift` against the source on integration `e13325be5c`, record
   no failure; against `a5710d2c06` (the 11:52 base) they record those two.
+
+## 2026-12-30: the expired entries of #8354 (over 72 h on the list with no fix step)
+
+Read at integration `7439b583b2`. No Swift run of these cases could be had: the swift-tests try of the 27 suites on
+`253d20369` answered `not run: no finished swift.yml run within 1500 s`, so every Swift row below is a reading of the
+source, not a run. A worker script compared each source-reading test's `contains`, count and order checks with the
+files the test reads; a row says which checks it did not cover.
+
+- Still red, real: `ToolbarDuplicateRegistrationGuardTests.testOnlyContentViewRegistersToolbarSearchable`.
+  `Views/RecipesWindow/RecipesSidebarView.swift` (`94a69e2016`, #7705) has one live `.searchable(`, and the guard's
+  allowlist does not name that file. The spec asks for that search (`recipes-window.sidebar.five-sections-and-search`,
+  `ui/recipes-window.md`, the Sidebar row: "Search, then five sections"). Waits on the owner: allowlist the Recipes
+  window's own search, as `3ea5a6a593` did for the Models window, or move the search.
+- Gone from the tree: `SidebarWorkspaceNodeTests.testResearchProjectListViewHasNoWorkspaceUI`. `032cae1a09` (#6952)
+  deleted the Research list and this test with it; `git grep` finds no such function.
+- Fixed earlier, by the commits this log names above: `RegionNamingAndEntryTests.bothRoutesShareOnePromote`,
+  `CloudRefusedBodyTests.anObjectDetailCarriesTheMessageAndTheTypedRefusal`, `ModelsWindowLayoutTests.inspectorLines`,
+  `SetupFourStepsTests.continueSavesAndStartSavesFirst`, `StatusIslandMessageBudgetTests.declaredWidthMatchesTheDerivation`,
+  `LogExportTests.testTheExportedFileHoldsALineTheAppJustLogged` (a runner case),
+  `ActivityWindowSelectionStateTests.testActivityIsOneWindowThePanePlusTheInspector`.
+- Fixed earlier by `1c64a3bc7f` and `46a69fe0a8` (#8144): `DocumentTitleTests.noSurfaceLeaksARawDocumentName` (the
+  sweep, ported, flags nothing in 2032 files), `NoEngineCallBeforeReadyTests.testTheRunWorkflowMenuAsksForWorkflowsOnceAfterALaunchThatDidNot`,
+  `UsersStoreSpliceTests.inviteSplice`, `StoreMutatorSpliceTests.actionCreateAndDeleteSplice`,
+  `SidebarDropFeedbackTests.copyPathUsesAuditedAction`; by `2d1db83564` (#8144):
+  `ChatWithDocsRoutingTests.testChatWithCurrentScopeIsANodeCommandOnEveryPlatform`.
+- Every check holds against the source: the 21 `DocumentStoreAndSidebarTypesTests` cases on the list (their runner note:
+  red on the test account that could not read the tree, #6600), `DocumentScopeGuardTests.testNoDocumentSurfaceReachesForGlobalLibrary`
+  (316 files, no reach), `ClaimSourceLandingTests.knowledgeSurfaceRevealNeverWritesSidebarModeOrSelection`,
+  `DropLogVisibilityTests.testEverySidebarDropSurfaceReportsRefusals` (11, 2, 3, 9),
+  `PaneMenuEntriesShapeTests.testPlusAndRightClickShareTheEntries`, `PreviewSelectionDefaultsTests.transientStorageMissRetries`,
+  `LoadingToolbarPresenceTests.loadingFramesKeepAnInertReaderToolbar`, `SiblingSwipeGestureGuardTests.axisReadLate`,
+  `SidebarModeRestoreTests.allCasesCountIsSix` (five cases), and the three other `SidebarWorkspaceNodeTests` cases.
+- Not readable from the source, a run decides: `ArtifactStoreTests.testAnUpdatedEventSplicesTheNamedRowFromOneByIdsFetch`
+  and `KGStoreMutatorSpliceTests.testAssociateAppendsTheReturnedCitationWithoutRefetching` (stubbed engine; last test
+  change `5f5b58f322` and `34bee9677e`, 2026-12-13), `SidebarSelectionPerfTests.testSelectionFlipRelayoutOver204Rows`
+  (a timing).
+- The three pytest entries pass at `7439b583b2`, each run alone:
+  `fichero-server/tests/perf/test_vector_index_when_large.py::test_the_index_is_built_in_the_background_past_the_real_threshold`,
+  `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_redo_retires_the_word_again`,
+  `fichero-server/tests/unit/api/test_activity_models_6588.py::test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured`.
+
+An entry leaves the list when its case passes in a run on the land branch (`local.reds.listed-cases-still-run` in
+`builder-throughput.md`); the list is builder state, not a file in the tree, so no commit here removes one.
