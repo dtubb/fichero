@@ -858,7 +858,7 @@ def out_of_hours(cfg: Config, runner: str, now: float | None = None) -> str:
 def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float, train: bool = False) -> tuple[int, dict]:
     # `tick_s` is the loop's measured interval between ticks (#7760), at most ROUTE_ROW_S / 3: a row's age limit never passes ROUTE_ROW_S.
     """local.flow.check-slots-from-runners: the ladders that may run at once, from each runner's latest row (`rows`: runner -> row
-    with `at`), and why each counts or not. A runner gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
+    with `at`), and why each counts or not. A runner (a gate dir: each `host:dir` entry counts, #9189) gives `slots_per_runner` while its row is under three ticks old (the loop's measured interval, #7760), reachable, its
     load per core at most `runner_max_load`, free memory at least `runner_min_free_ram_gb` free disk at least `remote_min_free_gb` and free `/tmp` at least `TMP_MIN_FREE_GB`.
     `parallel` is a ceiling and `slots_min` a floor (#7762: on 2026-12-14 one loaded iMac took every slot away, though a ladder is mostly
     light rungs and a heavy command still waits for its gate dir's own lock); no runner counted and no floor is one ladder on the loop's machine."""
@@ -870,7 +870,7 @@ def runner_slots(rows: dict, cfg: Config, now: float, tick_s: float, train: bool
             why[name] = "no row in three ticks"
         else:
             why[name] = runner_unfit(r, cfg, now) or f"counts {cfg.slots_per_runner}"
-    n = cfg.slots_per_runner * len({k.partition(":")[0] for k, w in why.items() if w.startswith("counts")}) + (train_slots.reserve(why) if train else 0)  # one CPU a host (#8091); #8592 a waiting train's reserve
+    n = cfg.slots_per_runner * sum(1 for w in why.values() if w.startswith("counts")) + (train_slots.reserve(why) if train else 0)  # a gate dir each (#9189: three iMac gate dirs counted once left 3-4 of 8 slots; a heavy command still waits for its host's lock); #8592 a waiting train's reserve
     return max(1, min(max(n, cfg.slots_min), cfg.parallel)), why
 
 

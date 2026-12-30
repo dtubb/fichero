@@ -51,13 +51,15 @@ def test_a_run_here_leaves_a_local_row(tmp_path, monkeypatch):
     assert (row["host"], row["backend"], row["ok"], row["exit_code"]) == ("here", "local", False, 2)
 
 
-def test_a_host_with_three_gate_dirs_counts_its_slots_once():
+def test_every_gate_dir_counts_its_slots_9189():
+    """#9189 (reverses #8091's one count a host): 8 configured slots were 3-4 because the three iMac gate dirs counted once."""
+    import dataclasses
     now = time.time()
     rows = {n: {**_row(n, 1.0), "at": now} for n in RING}
-    n, _ = check_tool.runner_slots(rows, CFG, now, 30.0)
-    assert n == 6, "three hosts, two slots each (not six iMac slots out of eight)"
+    assert check_tool.runner_slots(rows, CFG, now, 30.0)[0] == 8, "five gate dirs, two slots each is ten: parallel = 8 is the ceiling"
+    assert check_tool.runner_slots(rows, dataclasses.replace(CFG, parallel=12), now, 30.0)[0] == 10
     rows.update({n: {**_row(n, 100.0), "at": now} for n in IMACS})
-    assert check_tool.runner_slots(rows, CFG, now, 30.0)[0] == 4
+    assert check_tool.runner_slots(rows, CFG, now, 30.0)[0] == 4, "the loaded iMac's three gate dirs give none"
 
 
 def test_a_not_run_rung_names_no_host(tmp_path, monkeypatch):
