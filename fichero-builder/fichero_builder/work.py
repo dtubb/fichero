@@ -560,10 +560,8 @@ def fix_reuse(repo: str, ladder: str, since: str, head: str, pinned) -> dict:
     tree = Path(pinned)
     guards = sorted(tree.glob(cfg.guard_glob)) if cfg.guard_glob else []
 
-    def is_test(f: str) -> bool:
-        return any(fnmatch.fnmatch(Path(f).name, g) for g in cfg.test_globs)
     keep = {
-        "red-on-base": not any(is_test(f) or Path(f).name == "conftest.py" or (cfg.red_paths and f.startswith(tuple(cfg.red_paths))) for f in fix)
+        "red-on-base": not any(check_tool.is_test(cfg, f) or (cfg.red_paths and f.startswith(tuple(cfg.red_paths))) for f in fix)
         and bool(cfg.red_paths),
         "guards": bool(guards) and len(check_tool.untouched_guards(guards, tree, cfg, fix)) == len(guards),
         "build": bool(cfg.build_paths) and not any(f.startswith(tuple(cfg.build_paths)) for f in fix),

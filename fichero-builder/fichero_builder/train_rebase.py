@@ -5,9 +5,10 @@ rungs the landed files do not reach stand, and only the reached rungs run again.
 restarts the train. A restart acts only on a cancel for a moved tip, and journals `train-restart`."""
 from __future__ import annotations
 
+import fnmatch
 from typing import Callable
 
-from fichero_builder import train
+from fichero_builder import check_tool, train
 
 MOVED = "the tip moved"  # the start of the reason area_trains gives a train it cancels for a landing
 PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
@@ -23,29 +24,24 @@ def reach_of(name: str, train_files: frozenset) -> frozenset:
     return frozenset(train_files)
 
 
-def reads_of(name: str, landed: frozenset) -> frozenset:
-    """The landed files a rung reads that are not the train's own: a Python rung's test files and the guard scripts (`scripts/check_*`),
-    a Swift rung's test sources. A docs file is read by none, so a docs-only tip move reaches no rung."""
-    def test(f: str) -> bool:
-        return "/tests/" in "/" + f or f.rsplit("/", 1)[-1].startswith("test_") or "Tests/" in f
+def reads_of(name: str, landed: frozenset, cfg) -> frozenset:
+    """The landed files a rung reads that are not the train's own: a Python rung's test files (`check_tool.is_test`: the project's
+    `test_globs` and `conftest.py`), the guards' scripts (`cfg.guard_glob`), a Swift rung's `*Tests/` sources. A docs file is read by
+    no rung, so a docs-only move keeps every green; the guards still run on the merge first (`area_trains.merged`), which covers the
+    guards that read specs: keep that run."""
     if name in train.SWIFT_CHAIN:
-        return frozenset(f for f in landed if f.endswith(".swift") and test(f))
+        return frozenset(f for f in landed if f.endswith(".swift") and "Tests/" in f)
     if name == "guards":
-        return frozenset(f for f in landed if f.startswith("scripts/check_") or (f.endswith(".py") and test(f)))
+        return frozenset(f for f in landed if check_tool.is_test(cfg, f) or (cfg.guard_glob and fnmatch.fnmatch(f, cfg.guard_glob)))
     if name in train.REUSED_RUNGS:
-        return frozenset(f for f in landed if f.endswith(".py") and test(f))
+        return frozenset(f for f in landed if check_tool.is_test(cfg, f))
     return frozenset()
 
 
-def reached(name: str, train_files: frozenset, landed: frozenset) -> bool:
-    """A landing reaches a rung when it touches a train file the rung reads or a file the rung selects or checks on its own."""
-    return bool(reach_of(name, train_files) & landed or reads_of(name, landed))
-
-
-def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable):
+def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable, cfg=None):
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
-    (`run_again(resume)`). `runners()` -> (merge, rung) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
+    (`run_again(resume)`). `cfg`: the project's check config (default: `check_tool.Config()`). `runners()` -> (merge, rung) over the tip as it is now; `passed` {rung: row} of the cancelled run."""
     from fichero_builder import area_trains, journal  # area_trains imports this module
     pend = PENDING.pop(tid, None)
     if res.result != "cancelled" or pend is None or pend[1] is None:  # a run that finished keeps its result
@@ -59,7 +55,8 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     if why:
         res.why = "the tip moved and " + why
         return res
-    keep = {n for n in passed if not reached(n, train_files, landed)}
+    cfg = cfg or check_tool.Config()
+    keep = {n for n in passed if not (reach_of(n, train_files) & landed or reads_of(n, landed, cfg))}
     train.CANCEL.pop(tid, None)
     journal.append("train", id=tid, state="train-restart", detail=f"{res.bisect[-1] if res.bisect else 'cancelled'}: restarts on the new tip, "
                    f"passed: {', '.join(sorted(keep)) or 'none'}")
