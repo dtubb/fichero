@@ -174,7 +174,9 @@ extension EntityService {
         }
     }
 
-    func listClassifications(dimension: Components.Schemas.ClassificationDimension? = nil) async throws -> Components.Schemas.ClassificationListResponse {
+    func listClassifications(
+        dimension: Components.Schemas.ClassificationDimension? = nil
+    ) async throws -> Components.Schemas.ClassificationListResponse {
         let response = try await client.api.listValuesApiClassificationsGet(query: .init(dimension: dimension))
         switch response {
         case .ok(let okResponse):
@@ -187,7 +189,9 @@ extension EntityService {
         }
     }
 
-    func createClassification(_ body: Components.Schemas.ClassificationCreateRequest) async throws -> Components.Schemas.ClassificationValue {
+    func createClassification(
+        _ body: Components.Schemas.ClassificationCreateRequest
+    ) async throws -> Components.Schemas.ClassificationValue {
         let response = try await client.api.createValueApiClassificationsPost(body: .json(body))
         switch response {
         case .ok(let okResponse):
