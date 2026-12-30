@@ -247,6 +247,23 @@ def open_intents() -> list[dict]:
 WAIT_LIMIT: contextvars.ContextVar[float | None] = contextvars.ContextVar("lock_wait_limit", default=None)  # #7272: set, a waiting Lock gives up
 
 
+ACQUIRING: dict[int, int] = {}  # #9096: thread -> nested Lock.__enter__ depth (a wait is life, not a stall; the journal append inside a wait nests)
+
+
+@contextlib.contextmanager
+def waiting():
+    """A wait for a lock (a flock or a polling loop, no child process) is life for the rung watchdog, not a stall; nests."""
+    me = threading.get_ident()
+    ACQUIRING[me] = ACQUIRING.get(me, 0) + 1
+    try:
+        yield
+    finally:
+        if ACQUIRING[me] == 1:
+            del ACQUIRING[me]
+        else:
+            ACQUIRING[me] -= 1
+
+
 class Lock:
     """flock on a file under the state dir; wait=False raises BlockingIOError when someone else holds it. Under a WAIT_LIMIT (the DONE
     prediction sets one) a wait that long is a `gave-up` row naming the holder and a TimeoutError."""
@@ -257,6 +274,16 @@ class Lock:
         self.name, self.p, self.wait, self.fd, self.what = name, STATE / f"{name}.lock", wait, None, what
 
     def __enter__(self):
+        try:
+            with waiting():
+                return self._acquire()
+        except BaseException:  # #9096: a rung ended inside the acquire leaks neither the descriptor nor the flock
+            if self.fd is not None:
+                os.close(self.fd)
+                self.fd = None
+            raise
+
+    def _acquire(self):
         self.p.parent.mkdir(parents=True, exist_ok=True)
         self.fd = os.open(self.p, os.O_RDWR | os.O_CREAT, 0o644)
         if not self.wait or self.name == "journal":  # the journal's own lock is held for a line: never a row about itself
@@ -264,6 +291,7 @@ class Lock:
                 fcntl.flock(self.fd, fcntl.LOCK_EX | (0 if self.wait else fcntl.LOCK_NB))
             except BlockingIOError:
                 os.close(self.fd)  # a refused try keeps no descriptor (speed 3 retries every second)
+                self.fd = None
                 raise
         else:
             t0, said, limit = time.time(), False, WAIT_LIMIT.get()
@@ -275,6 +303,7 @@ class Lock:
                     if limit is not None and time.time() - t0 >= limit:
                         holder = os.pread(self.fd, 200, 0).decode(errors="replace").strip() or "?"
                         os.close(self.fd)
+                        self.fd = None
                         append("lock", state="gave-up", name=self.name, holder=holder, what=self.what, pid=os.getpid(), seconds=int(time.time() - t0),
                                detail=f"gave up on {self.name} held by {holder} after {limit:g} s")
                         raise TimeoutError(f"the {self.name} lock is held by {holder}: gave up after {limit:g} s")
@@ -293,8 +322,10 @@ class Lock:
         return self
 
     def __exit__(self, *exc):
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
-        os.close(self.fd)
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+        finally:
+            os.close(self.fd)
 
 
 def ladder_slots(n: int) -> list[str]:
