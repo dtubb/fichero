@@ -49,12 +49,12 @@ final class TaxonomyTypedOperationsTests: XCTestCase {
         XCTAssertEqual(trees.trees.map(\.id), ["t1"])
     }
 
-    func testImportStarterTreePostsTheLanguageAndReturnsTheImport() async throws {
+    func testImportStarterTreeStillPostsTheLanguageOverThePath() async throws {
         let service = makeTypedOperationsService([
             TypedStub("/api/taxonomy/starter-trees/t1/import", body: #"{"created":["a","b"],"audit_ids":["u1"]}"#)
         ])
-        let imported = try await service.importStarterTree("t1", language: "es", undo: nil, steps: nil)
-        XCTAssertEqual(imported.created, ["a", "b"])
+        let created = try await service.importStarterTree("t1", language: "es", undo: nil, steps: nil)
+        XCTAssertEqual(created, ["a", "b"])
         let sent = try only("POST", "/api/taxonomy/starter-trees/t1/import")
         XCTAssertTrue(sent.query.contains("lang=es"), sent.query)
     }
@@ -81,12 +81,11 @@ final class TaxonomyTypedOperationsTests: XCTestCase {
         XCTAssertEqual(sent.body?["accept"] as? Bool, true)
     }
 
-    func testDecideCategoryPostsTheDecisionAndReturnsWhatWasDecided() async throws {
+    func testDecideCategoryStillPostsTheDecisionOverThePath() async throws {
         let service = makeTypedOperationsService([
             TypedStub("/api/taxonomy/category-decision", body: #"{"decided":["x"],"audit_ids":["u1","u2"]}"#)
         ])
-        let result = try await service.decideCategory("k", accept: false, undo: nil, steps: nil)
-        XCTAssertEqual(result.decided, ["x"])
+        try await service.decideCategory("k", accept: false, undo: nil, steps: nil)
         let sent = try only("POST", "/api/taxonomy/category-decision")
         XCTAssertEqual(sent.body?["accept"] as? Bool, false)
     }
