@@ -86,6 +86,17 @@ def test_the_trains_whole_run_leaves_listed_reds_out_and_ends_an_entry_once_it_p
     assert [x["test"] for x in journal.read() if x["event"] == "known-red-ended"] == [OLD]
 
 
+def test_the_trains_selected_run_ends_only_the_entries_whose_file_it_ran_green(unit_env):
+    """#9092: with tests_by_reach the train runs a selection (end_known), which ends a listed entry once its file ran and passed."""
+    repo, cfg, reds, _runs, _gh = unit_env
+    check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=lambda files: dict.fromkeys(files, True))
+    assert OLD in _listed()
+    reds.clear()  # fixed on the land branch
+    check_tool.unit(repo, ["pkg/src/pkg/nothing_imports_this.py"], cfg, tests_run_elsewhere=False, end_known=True)
+    assert OLD in _listed(), "a selection that did not run the entry's file leaves it listed"
+    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False, end_known=True)["ok"] and _listed() == {}
+
+
 def test_the_base_judge_runs_the_files_on_a_tree_of_the_lanes_base_and_drops_it(monkeypatch):
     made, dropped = [], []
     monkeypatch.setattr(check_tool, "_scratch_tree", lambda root, head, pinned, cfg, **k: (made.append((head, k)), "/base-tree")[1])
