@@ -433,7 +433,7 @@ harness spec, so its commit carries a `Spec-change:` trailer naming the manager'
   each names; later steps of the lane that name the parked step in `depends` are held with it, not started; and when
   the step or issue a BLOCKED line names lands or closes, the step is unparked in that tick. Test: owed, in
   `fichero-builder/tests/test_dry_run.py` and the loop tests (a BLOCKED line in mid-turn is not a block; two BLOCKED
-  steps of one lane are one alert; the named step's landing unparks it).
+  steps of one lane are one alert; the named step's landing unparks it). Built (#8727): the missing-tool alert's test is in `fichero-builder/tests/test_dry_run.py`; the BLOCKED cases remain owed.
 
 ### Phase 5. Issues are filed at the pace they close
 
