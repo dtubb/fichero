@@ -611,6 +611,18 @@ _registry_lock = threading.Lock()
 #: Files whose unreplayable WAL this process set aside (once per file), key -> health note (file name, no path).
 _wal_set_aside: dict[str, str] = {}
 _WAL_REPLAY_FAILURE = "Failure while replaying WAL file"
+#: Files whose set-aside the Activity pane has not been told yet (`data.recovery.unreplayable-wal-is-set-aside`, #8775).
+_wal_activity_pending: set[str] = set()
+
+
+def take_wal_set_aside_activity(database: Any) -> str | None:
+    """The note for `database`'s set-aside WAL, once: the first call after the set-aside returns it, later calls None.
+    The Activity tracker of that file writes it as one Activity note (the person reads it in the Activity pane)."""
+    key = os.path.realpath(str(database))
+    if key not in _wal_activity_pending:
+        return None
+    _wal_activity_pending.discard(key)
+    return _wal_set_aside.get(key)
 
 
 def wal_set_aside_notes() -> list[str]:
@@ -666,6 +678,7 @@ def _connect_or_set_wal_aside(database: Any, kwargs: dict, key: str) -> duckdb.D
         aside = wal.with_name(f"{wal.name}.unreplayable-{stamp}")
         os.replace(wal, aside)
         name = Path(key).name
+        _wal_activity_pending.add(key)
         _wal_set_aside[key] = (
             f"The last session's un-checkpointed changes to {name} could not be read and were set aside "
             f"as {aside.name}." + _newest_backup_note(Path(key))

@@ -7,5 +7,10 @@ protocol EngineProcessControl: AnyObject {
 }
 
 extension EmbeddedBackendService: EngineProcessControl {
-    func stopForRestart(askedBy caller: String) { stop(askedBy: caller) }
+    /// A restart the person, an update or the menu asked for is not a crash: forget the count (#8043). The supervised
+    /// auto-restart stops through `stopAndAwaitExit`, never here, so its crashes keep adding up.
+    func stopForRestart(askedBy caller: String) {
+        crashLoopGuard.cleanRestart()
+        stop(askedBy: caller)
+    }
 }
