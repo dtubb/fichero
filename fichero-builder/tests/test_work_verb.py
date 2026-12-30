@@ -1426,3 +1426,56 @@ def test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_wit
         work.do_rebase(scratch.a, "integration", raises=True)
     assert len(calls) == 6, "after the pause the tick tries again"
     assert work._NET_DOWN["until"] - now[0] == 240, "and the pause doubled"
+
+
+def test_the_ladder_slot_is_released_when_the_checks_finish_not_held_through_the_review_9189(chain, monkeypatch):
+    """#9189: finished steps waited 32-38 min for a slot held through the 2-wide review pool: the slot closes once the check is green, the
+    review (early or final) and the land gate run holding none."""
+    import contextlib
+    held = []
+
+    @contextlib.contextmanager
+    def slot(*a, **k):
+        held.append(True)
+        try:
+            yield "slot"
+        finally:
+            held.pop()
+    monkeypatch.setattr(work, "ladder_slot", slot)
+    monkeypatch.setattr(work, "_remembered_head", lambda *a: False)
+    seen = {}
+    monkeypatch.setattr(work.land_tool, "unreviewed", lambda *a: True)
+    monkeypatch.setattr(work, "pick_reviewer", lambda *a: "opus")
+    monkeypatch.setattr(work, "do_check", lambda *a: (seen.setdefault("check", []).append(bool(held)), {"ok": True, "failed": ""})[1])
+    monkeypatch.setattr(work, "do_review", lambda *a, **k: (seen.setdefault("review", []).append(bool(held)), (True, "READY"))[1])
+    monkeypatch.setattr(work, "do_land", lambda *a: (seen.setdefault("land", []).append(bool(held)), (True, PUSH))[1])
+    assert chain() == 0
+    assert seen == {"check": [True], "review": [False], "land": [False]}, "the checks hold the slot; the review and the land gate hold none"
+    assert held == []
+
+
+def test_an_early_review_that_could_not_reach_its_api_is_retried_not_a_fix_round_9189(chain, monkeypatch):
+    """#9189: the early-review result skipped the unreachable-API retry, so an API failure came back as a worker fix round."""
+    _beside(chain, monkeypatch, red_at="", verdict="READY")
+    answers = iter([(False, "SSL error: could not reach the API"), (True, "looks fine\nREADY")])
+    calls = []
+    monkeypatch.setattr(work, "do_review", lambda a, repo, head, ladder, verdicts, model, holder=None: (calls.append(ladder.endswith(".partial")), next(answers))[1])
+    monkeypatch.setattr(work, "unreachable", lambda t: "could not reach" in t)
+    monkeypatch.setattr(work, "REVIEW_RETRY_WAITS_S", (0,))
+    assert chain() == 0
+    assert calls == [True, False], "the early review failed to reach its API; one more review ran over the final ladder"
+    assert "land" in [c[0] for c in chain.calls]
+
+
+def test_the_early_review_pool_is_review_at_once_wide_9189(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    """#9189: only 2 model reviews ran at once across all lanes; `[review].at_once` (default 6) sizes the pool."""
+    (tmp_path / "harness.toml").write_text("[review]\nat_once = 4\n")
+    assert work.early_pool(tmp_path)._max_workers == 4
+    (tmp_path / "harness.toml").write_text("[check]\n")
+    assert work.early_pool(tmp_path)._max_workers == 6, "unset: the default"
+    (tmp_path / "harness.toml").write_text("[review]\nat_once = 0\n")
+    assert work.early_pool(tmp_path)._max_workers == 6, "a bad width keeps the pool as it is"
+    (tmp_path / "harness.toml").write_text('[review]\nat_once = ["x"]\n')
+    assert work.early_pool(tmp_path)._max_workers == 6
+    assert [r["step"] for r in journal.read() if r.get("step") == "review-pool"], "one row says why"
