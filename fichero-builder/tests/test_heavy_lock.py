@@ -791,3 +791,19 @@ def test_a_build_with_no_host_lock_runs_beside_one_holding_the_host_lock(tmp_pat
                                                                 wait_s=1, limit_s=30)], timeout=30)
     assert ios.returncode == 0 and mac.wait(timeout=30) == 0
     assert log.read_text().split() == ["mac-start", "ios", "mac-end"]
+
+
+def test_a_default_build_lock_caller_gives_up_at_build_lock_wait_s_with_a_wait_expired_row(state, tmp_path):
+    """local.reliable.build-lock-wait-is-bounded (#8728): a caller that passes no wait_s no longer blocks as long as the holder runs."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.4)
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        t0 = time.time()
+        with pytest.raises(TimeoutError), check_tool.build_lock(cfg, train=False):
+            pass
+    assert 0.4 <= time.time() - t0 < 10
+    rows = [r for r in journal.read() if r.get("state") == "wait-expired"]
+    assert len(rows) == 1 and "the holder" in rows[0]["holder"]
