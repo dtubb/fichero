@@ -980,7 +980,7 @@ def _stage_tick(lane: dict, procs: Procs, handles: dict, chains: dict | None, pu
     writing = lane["cursor"] < len(steps) and steps[lane["cursor"]]["state"] in ACTIVE  # the lane's session is at work on a later step
     heads, key = tuple(x["head"] for x in held), lane["id"] + "#stage"
     fut = (chains or {}).get(key)
-    if fut is None and chains is not None and not DRAIN[0]:  # #8091: no stage check starts while the loop drains for a re-exec
+    if fut is None and chains is not None and not check_drain():  # #8091: no stage check starts while the loop drains for a re-exec (#9189: unless a train runs: the re-exec waits for it)
         chains[key] = chains["pool"].submit(_run_stage, procs, lane, [dict(x) for x in held])
         chains[key].heads = heads
         return False
@@ -1560,11 +1560,11 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
     elif chains is None:
         r = chain()
     elif fut is None:
-        if DRAIN[0] and DRAIN_GRACE_S[0] is not None:  # local.safe.drain-has-a-short-clock: queued checks still start under the grace
+        if check_drain() and DRAIN_GRACE_S[0] is not None:  # local.safe.drain-has-a-short-clock: queued checks still start under the grace
             DRAIN_SINCE[0] = DRAIN_SINCE[0] or time.time()
             if time.time() - DRAIN_SINCE[0] >= DRAIN_GRACE_S[0]:
                 return True  # the re-exec comes at the end of this tick; the check starts on the new code
-        elif DRAIN[0]:  # new code waits: no new chain starts, so the loop can re-exec between chains
+        elif check_drain():  # new code waits: no new chain starts, so the loop can re-exec between chains
             DRAIN_SINCE[0] = DRAIN_SINCE[0] or time.time()
             if time.time() - DRAIN_SINCE[0] < DRAIN_MAX_S:
                 if lane.get("drain_head") != s.get("head"):  # one row per head: the wait is visible (2026-11-11: ux's retry and done sat 5 h with no row)
@@ -4564,6 +4564,14 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
 
 
 DRAIN: list = [False]
+
+
+def check_drain() -> bool:
+    """#9189: a drain holds new check starts only while no train runs. The re-exec waits for the train (restart_due), so a check start held
+    behind it idled the slots 30-55 min (2026-12-29 02:50, 10:25, 15:36); the drain still holds new trains (the train start reads DRAIN)."""
+    return DRAIN[0] and not train_running()
+
+
 DRAIN_MAX_S = 15 * 60  # 2026-11-11: a live worker session held the re-exec off 5 h; every other lane's check waited, silently, for a hand restart
 DRAIN_ALERTED: list = [0.0]  # the DRAIN_SINCE a `drain-stalled` alert was raised for: one alert a drain spell
 

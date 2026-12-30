@@ -4219,3 +4219,16 @@ def test_nothing_to_land_counts_commits_over_origin_by_patch_against_real_git(tm
     git(wt, "add", "b"), git(wt, "commit", "-qm", "b")
     assert not done_range.nothing_to_land(str(wt), "main")
     assert not done_range.nothing_to_land(str(tmp_path / "nowhere"), "main")
+
+
+def test_a_drain_holds_no_check_start_while_a_train_runs_9189(monkeypatch):
+    """#9189: the re-exec waits for the running train, so a drain held every check start 30-55 min (2026-12-29): while a train runs the
+    drain holds only new trains; with none running it holds checks as before."""
+    from fichero_builder import work
+    monkeypatch.setattr(queue, "DRAIN", [True])
+    monkeypatch.setattr(queue, "train_running", lambda: False)
+    assert queue.check_drain() is True and work.DRAINING[0]() is True
+    monkeypatch.setattr(queue, "train_running", lambda: True)
+    assert queue.check_drain() is False and work.DRAINING[0]() is False, "a running train: checks start"
+    monkeypatch.setattr(queue, "DRAIN", [False])
+    assert queue.check_drain() is False

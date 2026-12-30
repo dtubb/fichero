@@ -481,7 +481,7 @@ def do_fetch(a, repo: str, branch: str) -> str:
 
 
 _LANE = threading.local()
-DRAINING = [lambda: __import__("fichero_builder.queue", fromlist=["DRAIN"]).DRAIN[0]]  # #8091: the loop drains for a re-exec: no ladder starts
+DRAINING = [lambda: __import__("fichero_builder.queue", fromlist=["check_drain"]).check_drain()]  # #8091: the loop drains for a re-exec: no ladder starts
 
 
 def _activity(**kw) -> None:
