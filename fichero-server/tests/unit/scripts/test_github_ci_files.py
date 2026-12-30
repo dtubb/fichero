@@ -518,3 +518,22 @@ def test_issue_milestone_workflow_adds_no_milestone_when_opened_or_demilestoned_
     assert len(add) == 1 and len(rem) == 1, "one add and one remove, one code path"
     assert "milestone == null" in add[0]["if"] and "milestone != null" in rem[0]["if"]
     assert "from-user" in steps and "opened" in steps["from-user"]["if"], "from-user labels only a newly opened issue"
+
+
+def test_hosted_swift_cache_is_saved_right_after_the_build_and_an_integration_push_only_seeds_it():
+    """#9184: a cancel after the build keeps the cache; a landing on integration builds and saves, no shard jobs; the trains restore its entries."""
+    wf = _workflow("swift-shards.yml")
+    names = [s.get("name", "") for s in wf["jobs"]["build"]["steps"]]
+    order = [names.index(n) for n in ("Build for testing (Dev Local, macOS)", "Save DerivedData", "Enumerate and split the tests", "Pack the products")]
+    assert order == sorted(order)
+    assert "integration" in wf["on"]["push"]["branches"]
+    assert wf["jobs"]["shard"]["if"] == "${{ github.ref_name != 'integration' }}"
+    restore = next(s for s in wf["jobs"]["build"]["steps"] if s.get("id") == "dd")["with"]["restore-keys"].splitlines()
+    assert restore[1].endswith("-integration-") and restore[0].endswith("${{ env.CACHE_REF }}-")
+    summary = next(s for s in wf["jobs"]["build"]["steps"] if s.get("name") == "Times")["run"]
+    assert "cache warm:" in summary and "build-for-testing:" in summary
+
+
+def test_the_security_workflow_keeps_no_uv_cache():
+    uv = next(s for j in _workflow("security.yml")["jobs"].values() for s in j["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
+    assert uv["with"]["enable-cache"] is False
