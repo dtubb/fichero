@@ -1259,18 +1259,18 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
     from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, land_tool, machines, xctestplan
-    from fichero_builder.train_files import already_present, files_changed
+    from fichero_builder.train_files import _diff, already_present, files_changed
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
     hosted = hosted_swift_setup(pinned, repo)
     base = base or land_tool.resolve_branch(repo, branch)  # a second train's base is the first one's candidate
-    n = [0]
+    n, made = [0], {}
 
     def merge(heads):
         n[0] += 1
         cand, bad = git_merge(repo, base, heads, f"refs/train/{tid}-{n[0]}", tuple(cfg.generated), rebake if cfg.rebake else None, tid)
         if cand:
-            CAND.setdefault(tid, cand)
+            CAND.setdefault(tid, cand); made[tuple(heads)] = cand  # noqa: E702
         return cand, bad
 
     def rebake(merged: str, only: list | None = None) -> dict | None:
@@ -1672,7 +1672,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def rungs_for(heads):
         heads_now[:] = list(heads)
-        files = sorted({f for h in heads for f in files_changed(repo, base, h)})
+        files = sorted(_diff(repo, "--name-only", base, made[tuple(heads)]).stdout.split()) if tuple(heads) in made else sorted({f for h in heads for f in files_changed(repo, base, h)})  # ponytail: the union only for heads no merge was made of
         names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk := tuple(check_tool.swift_packages(repo)), core := check_tool.swift_core_required(files, list(pk)), route=package_only.route_for(repo, base, heads, files, pk, core))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")
