@@ -81,6 +81,7 @@ _DEF = re.compile(r"^\s*(?:async\s+def|def)\s+([A-Za-z]\w*)\s*\(|^\s*(?:[a-z]+\s
 _ROUTE = re.compile(r"""^\s*@\w+\.(?:get|post|put|patch|delete)\(\s*["']([^"']+)""")
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 _JOBFILE = re.compile(r"(^|/)(scripts/[^/]+\.(?:py|sh)|[^/]*workflows/[^/]+\.ya?ml)$")
+_TESTDIR = re.compile(r"(^|/)tests?/")
 _STOP = {"get", "set", "is", "has", "new", "make", "build", "do", "run", "the", "a", "an", "of", "to", "for", "and", "from", "with", "by", "on", "in", "check", "test"}
 
 
@@ -114,7 +115,7 @@ def diff_adds(diff: str) -> dict:
             line = int(m[1])
         elif ln.startswith("+") and path:
             body = ln[1:]
-            if (d := _DEF.match(body)) and not (d[1] or d[2]).startswith("_") and not re.search(r"(^|/)tests?/", path):
+            if (d := _DEF.match(body)) and not (d[1] or d[2]).startswith("_") and not _TESTDIR.search(path):
                 out["defs"].append((path, line, d[1] or d[2]))
             elif r := _ROUTE.match(body):
                 out["routes"].append((path, line, r[1]))
@@ -142,7 +143,7 @@ def one_path_block(diff: str, existing_defs: list[tuple[str, int, str]], existin
     for path, ln, name in adds["defs"]:
         cands = {d for w in job_words(name) for d in by_word.get(w, ())}
         old = [f"{op}:{ol} {on}" for op, ol, on in sorted(cands)
-               if (op, on) not in added and (op, on) not in adds["removed"] and on != name and "test" not in op.lower() and same_job(name, on)]
+               if (op, on) not in added and (op, on) not in adds["removed"] and on != name and not _TESTDIR.search(op) and same_job(name, on)]
         lines.append(f"NEW function {path}:{ln} {name}" + (f" ~ SAME JOB AS {'; '.join(old[:5])}" if old else " (no existing function of the same job by name)"))
     lines += [f"NEW route {p}:{n} {r}" for p, n, r in adds["routes"]]
     for path in adds["files"]:
