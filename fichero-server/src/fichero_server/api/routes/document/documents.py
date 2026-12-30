@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from fichero_server.api.auth import action_context
 from fichero_server.api.change_stream import emit_change
@@ -262,9 +262,20 @@ class DocumentSetLanguageScriptParams(BaseModel):
     resolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal.
     """
 
-    document_ids: list[str] = Field(min_length=1, description="The documents to set.")
+    document_ids: list[str] = Field(default_factory=list, description="The documents to set, by id.")
+    folder_id: str | None = Field(default=None, description="Set the documents directly inside this folder.")
+    name_prefix: str | None = Field(
+        default=None,
+        description="Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given.",
+    )
     language: str | None = Field(default=None, description="The language they are written in, by name.")
     script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
+
+    @model_validator(mode="after")
+    def _needs_a_selector(self) -> "DocumentSetLanguageScriptParams":
+        if not self.document_ids and self.folder_id is None and self.name_prefix is None:
+            raise ValueError("give document_ids, a folder_id, or a name_prefix to say which documents to set.")
+        return self
 
 
 class DocumentBatchExcludeRequest(BaseModel):
@@ -4072,7 +4083,15 @@ def _action_set_document_language_script(
     if params.script is not None:
         assert_known_script(db, params.script)
 
-    docs = [_document_or_404(db, doc_id) for doc_id in params.document_ids]
+    if params.document_ids:
+        docs = [_document_or_404(db, doc_id) for doc_id in params.document_ids]
+    else:
+        docs = [d for d in db.query(Document, parent_id=params.folder_id) if not d.deleted_at] \
+            if params.folder_id is not None else [d for d in db.query(Document) if not d.deleted_at]
+    if params.document_ids and params.folder_id is not None:
+        docs = [d for d in docs if d.parent_id == params.folder_id]
+    if params.name_prefix is not None:
+        docs = [d for d in docs if (d.name or "").startswith(params.name_prefix)]
     befores = [doc.model_dump(mode="json") for doc in docs]
     for doc in docs:
         if language is not None:
