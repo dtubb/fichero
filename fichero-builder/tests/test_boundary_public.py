@@ -67,7 +67,6 @@ def test_land_by_hand_refuses_a_boundary_hit_and_a_head_that_does_not_fast_forwa
 
 def test_an_empty_boundary_refuses_and_a_merge_resolution_is_scanned(tmp_path):
     """#8752: an empty pattern list is a refusal hit, never "clear"; a path that only a merge resolution introduces is judged."""
-    import pytest
     w = tmp_path / "w"
     w.mkdir()
     git(w, "init", "-q", "-b", "main")
