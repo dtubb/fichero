@@ -4137,9 +4137,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
         return
     if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
         if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
-            if FOLLOW_BEFORE_REFUSE[0] and _follow_once(root_):  # #9191: rules newer than this code: the train waits, the re-exec comes first
-                return
-            if RULES_ALERT[0] != why:
+            if RULES_ALERT[0] != why and not (FOLLOW_BEFORE_REFUSE[0] and rules_newer_follow(None, root_)):  # #9191: follow first (re-exec), no alert
                 RULES_ALERT[0] = why
                 alert("-", "train", f"no merge train starts: harness.toml does not load: {why}", str(journal.path()), [])
             return
@@ -4297,9 +4295,7 @@ def rules_problem(root) -> str:
     from fichero_builder import check_tool
     try:
         check_tool.load(root)
-        rules = tomllib.loads((Path(root) / "harness.toml").read_text())
-        train.load(rules)
-        ci.load(rules)  # #9191: [check], [train] and [ci] are judged together, before boarding
+        [load(tomllib.loads((Path(root) / "harness.toml").read_text())) for load in (train.load, ci.load)]  # #9191: [check], [train], [ci] judged together
     except (ValueError, tomllib.TOMLDecodeError, OSError) as e:
         return f"{type(e).__name__}: {e}"[:300]
     return ""
@@ -4964,13 +4960,8 @@ def rules_newer_follow(e: BaseException, root) -> bool:
     """local.safe.follow-before-refuse: with [loop].follow_before_refuse, rules that do not load on this code but that the landed
     builder code knows (check_tool.newer_code_knows said so) are followed first: True when this process followed (or already did) and
     re-execs at once, so the caller refuses nothing (no lane-error row, no blocked step, no alert, no slots row). False: refuse as today."""
-    if not (FOLLOW_BEFORE_REFUSE[0] and root and rules_error(e) and NEWER_KNOWS in str(e)):
+    if not (FOLLOW_BEFORE_REFUSE[0] and root and (e is None or rules_error(e) and NEWER_KNOWS in str(e))):  # e None: rules_problem's refusal
         return False
-    return _follow_once(root)
-
-
-def _follow_once(root) -> bool:
-    """True when this process followed the landed code (now or earlier) and re-execs at once."""
     with FOLLOW_LOCK:
         if FOLLOWED[0]:
             return True

@@ -145,8 +145,7 @@ class Result:
     result: str = ""                             # green | red | conflict | unresolved
     ci: dict = field(default_factory=dict)       # local.ci.train-lands-on-green-checks: the hosted checks of the candidate
     tooling: bool = False                        # a rerun of the failing cases ran no test: the train judged nothing, no step rides alone for it
-    base_red: bool = False                       # the land branch was red on the same Swift selection: the size is unchanged
-    base_not_run: bool = False                   # #9191: the base did not run (BaseNotRun): it judged nothing, no step rides alone for it
+    base_red: bool = False; base_not_run: bool = False  # noqa: E702  # the land branch was red on the same selection: the size is unchanged; #9191: the base did not run, no step rides alone for it
     aside: list = field(default_factory=list)    # app steps set aside on a Swift NOT RUN while the rest landed: they wait again
     runner: str = ""                             # infra: the runner whose rung proved nothing
     why: str = ""                                # infra | interrupted: the reason, one line
@@ -280,8 +279,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
         res.bisect.append("unresolved by tooling: the rerun of the failing cases ran no test, so it judges nothing: no step is sent back")
         return res
     if isinstance(e, BaseRed):
-        res.again, res.result, res.base_red = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True
-        res.base_not_run = isinstance(e, BaseNotRun)
+        res.again, res.result, res.base_red, res.base_not_run = [s["key"] for s in steps if s["key"] not in res.back], "unresolved", True, isinstance(e, BaseNotRun)
         res.bisect.append("the base did not run: it judges nothing, no step is sent back" if isinstance(e, BaseNotRun)
                           else "the land branch is red on the same selection: no step is sent back")
         return res
