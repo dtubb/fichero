@@ -16,7 +16,7 @@ BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's fi
 
 def family(area: str) -> str:
     """The three-way split the speed and health numbers keep: app (with app+engine), docs, other (builder and engine)."""
-    return {"builder": "other", "engine": "other", "app+engine": "app"}.get(area, area)
+    return FALLBACK.get(area, area)
 
 
 def parse(t: dict) -> dict:
