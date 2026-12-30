@@ -3616,12 +3616,12 @@ def reach_plan(root, changed: list[str], dirs: tuple, cfg: Config) -> dict:
             "ran": sum(len(v) for v in only.values()), "left_out": left}
 
 
-def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None) -> dict:
+def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True, everything: bool = False, base=None, end_known: bool = False) -> dict:
     """The unit rung (speed-tests-1): the tests this batch can affect (`affected.select`: the importers of every changed source file, the
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
     red-on-base (`tests_run_elsewhere`) and is not run twice, unless the whole suite runs. The nightly `verify-all --full` runs everything.
     Journals how many test files ran, how many tests passed, and why. Off with no `[check].always_tests`. `everything`: the whole suite
-    (the merge train's unit tier, once per train). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
+    (the merge train's unit tier, once per train). `end_known`: a green run ends the known reds whose file it ran (the train's selected run; a fallback to a directory run ends nothing, entries name files). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
     from . import affected
     if not cfg.always_tests and not cfg.preboard_affected:
         return {"ok": True, "skipped": True, "stdout_tail": ("no full suite: the unit tier ran nothing, " if everything else "skipped: ") + "no [check].always_tests", "results": []}
@@ -3639,7 +3639,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     if not files:
         journal.append("check", state="unit-selection", rung="unit", files=0, tests=0, why=why)
         return {"ok": True, "skipped": True, "stdout_tail": f"not required: {why}, none left to run here", "stderr_tail": "", "results": []}
-    r, left_out = _past_known_reds(lambda: green_runs(root, files, whole, cfg, 1800), changed, list(blobs), base, everything)
+    r, left_out = _past_known_reds(lambda: green_runs(root, files, whole, cfg, 1800), changed, list(blobs), base, everything, files if end_known else None)
     n = sum(int(m.group(1)) for x in r.get("runs", []) for m in [re.search(r"(\d+) passed", x.get("stdout_tail") or "")] if m)
     journal.append("check", state="unit-selection", rung="unit", files=len(files), tests=n, why=why, ok=r["ok"])
     said = f"; {len(left_out)} known red(s) left out (red on base too): {', '.join(left_out)}" if left_out else ""
@@ -3664,7 +3664,7 @@ def _known_reds(change=None) -> dict:
     return d
 
 
-def _past_known_reds(run, changed: list[str], tracked: list[str], base, everything: bool) -> tuple[dict, list[str]]:
+def _past_known_reds(run, changed: list[str], tracked: list[str], base, everything: bool, ended_in: list[str] | None = None) -> tuple[dict, list[str]]:
     """#6894: the unit run, again without its known reds until it is green or a red is the lane's. A failing case is a known red when
     its file is not one the lane changed and it is on the list, or (`base`: file -> red on the lane's base) its file is red on base too;
     a new one is listed with one issue and a `known-red` row. The merge train's whole run (`everything`, on what becomes the land
@@ -3699,11 +3699,11 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
         if new:
             known = _known_reds(add)
         left_out += cases
-    if everything and r.get("ok"):
+    if (everything or ended_in is not None) and r.get("ok"):  # ended_in: the selected run ends only the entries whose file it ran
         def end(d):
-            for c in [c for c in d if c not in left_out]:
+            for c in [c for c in d if c not in left_out and (everything or d[c].get("file") in ended_in)]:
                 del d[c]
-                journal.append("known-red-ended", test=c, detail="green in the merge train's whole unit run")
+                journal.append("known-red-ended", test=c, detail=f"green in the merge train's {'whole' if everything else 'selected'} unit run")
         _known_reds(end)
     return r, left_out
 

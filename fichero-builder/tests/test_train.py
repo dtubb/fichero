@@ -2344,3 +2344,18 @@ def test_a_whole_tests_rung_that_was_not_run_for_want_of_a_runner_is_run_again_o
     assert ok is True and ran == [("pkg/tests",)] * 2 and "reused" not in said, "the second train ran it, not a cached result"
     assert rung.facts.last.get("dirs") == ["pkg/tests"], "its green names the owed dir it ran"
     assert not [r for r in journal.read() if r.get("state") == "rung-reused"]
+
+
+def test_with_tests_by_reach_the_trains_unit_tier_runs_the_selection_and_without_it_the_whole_suite(monkeypatch, tmp_path):
+    """#9092 item 1: the train's unit tier runs the tests its steps touch (plus always_tests) when `[check].tests_by_reach` is on."""
+    from fichero_builder import check_tool
+    for key, expect in ((True, False), (False, True)):
+        seen = []
+
+        def unit(tree, files, cfg, seen=seen, **kw):
+            seen.append(kw)
+            return {"ok": True, "results": [{}], "stdout_tail": "ok"}
+        rung, head, _ = _real_rung(monkeypatch, tmp_path, [], tests_by_reach=key)
+        monkeypatch.setattr(check_tool, "unit", unit)
+        ok, _out = rung("unit", head)
+        assert ok is True and seen == [{"tests_run_elsewhere": False, "end_known": True} if key else {"everything": True}], (key, seen)  # the selected run keeps a changed test and ends known reds
