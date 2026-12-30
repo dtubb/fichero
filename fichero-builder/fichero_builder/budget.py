@@ -47,6 +47,19 @@ def swap_mb() -> float | None:
     return None if not m else float(m.group(1)) * (1024 if m.group(2) == "G" else 1)
 
 
+RSS_DEFAULT_MB = 200  # one writer's memory when no `claude` process runs to measure
+
+
+def session_rss_mb() -> float:
+    """Mean resident MB of the running `claude` processes (`ps -axo rss,command`); RSS_DEFAULT_MB when none runs."""
+    rows = []
+    for line in _out(["ps", "-axo", "rss,command"]).splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and parts[0].isdigit() and os.path.basename(parts[1].split()[0]) == "claude":
+            rows.append(int(parts[0]) / 1024)
+    return sum(rows) / len(rows) if rows else float(RSS_DEFAULT_MB)
+
+
 def pressure() -> str:
     """This Mac's memory pressure level: normal, warn, critical, or "?" when unread. One sysctl, no `memory_pressure` run."""
     return PRESSURE.get((_out(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]) or "").strip(), "?")
