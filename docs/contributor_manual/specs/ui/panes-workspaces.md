@@ -1696,6 +1696,8 @@ tests miss.
 - Tests: fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
 - Depends on: 5.1
 - Size: M
+- Files: fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/fichero/Models/PaneListModel.swift
+- Done when: PaneListTests, PaneHideShowRoundTripTests
 
 #### Step 5.3 — a split pane as a minimap of another (#1932)
 - Behaviours: `panes.split.minimap`
