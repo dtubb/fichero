@@ -17,7 +17,7 @@ def test_create_stores_the_language_and_script_it_is_given(client, db):
         json={"name": "letter.pdf", "doc_type": "file", "language": "Italian", "script": "Latn"},
     )
 
-    assert r.status_code == 200, r.text
+    assert r.status_code == 201, r.text
     stored = db.get(Document, r.json()["id"])
     assert stored.language == "Italian"
     assert stored.script == "Latn"
@@ -26,7 +26,7 @@ def test_create_stores_the_language_and_script_it_is_given(client, db):
 def test_create_without_them_leaves_the_document_untagged(client, db):
     r = client.post("/api/documents", json={"name": "plain.pdf", "doc_type": "file"})
 
-    assert r.status_code == 200, r.text
+    assert r.status_code == 201, r.text
     stored = db.get(Document, r.json()["id"])
     assert stored.language in (None, "")
     assert stored.script in (None, "")
