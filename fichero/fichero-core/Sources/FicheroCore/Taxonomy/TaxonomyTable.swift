@@ -1,13 +1,24 @@
 import Foundation
 
-private struct TaxonomyCategoryWire: Decodable {
-    let key: String
-    let label: String
-    let parentKey: String?
-    let retired: Bool
-    let own: Int
-    let beneath: Int
-    let proposed: Int
+/// One category as the engine's tree read has it (`CategoryRow`).
+public struct TaxonomyCategoryWire: Decodable {
+    public let key: String
+    public let label: String
+    public let parentKey: String?
+    public let retired: Bool
+    public let own: Int
+    public let beneath: Int
+    public let proposed: Int
+
+    public init(key: String, label: String, parentKey: String?, retired: Bool, own: Int, beneath: Int, proposed: Int) {
+        self.key = key
+        self.label = label
+        self.parentKey = parentKey
+        self.retired = retired
+        self.own = own
+        self.beneath = beneath
+        self.proposed = proposed
+    }
 
     enum CodingKeys: String, CodingKey {
         case key, label, retired, own, beneath, proposed
@@ -24,7 +35,10 @@ public enum TaxonomyTable {
     /// Rows in tree order (a parent, then its children in the engine's order). A category whose parent is
     /// not in the tree is shown at the top, never dropped.
     public static func rows(from data: Data) throws -> [TaxonomyRow] {
-        let categories = try JSONDecoder().decode(TaxonomyTreeWire.self, from: data).categories
+        rows(from: try JSONDecoder().decode(TaxonomyTreeWire.self, from: data).categories)
+    }
+
+    public static func rows(from categories: [TaxonomyCategoryWire]) -> [TaxonomyRow] {
         let known = Set(categories.map(\.key))
         var children: [String?: [TaxonomyCategoryWire]] = [:]
         for category in categories {
