@@ -993,3 +993,17 @@ def test_a_download_sha_with_header_characters_is_refused_not_echoed(tmp_path, m
         assert e.value.code == 404
     finally:
         srv.shutdown()
+
+
+def test_the_lanes_card_lists_moving_lanes_first_then_those_needing_the_owner_then_the_rest():
+    """#8735 (`console.abandoned-after-six-hours`): the page sorts lanes by `LANE_ORDER`; a lane whose process died past
+    STALE_HOURS is not moving, so it never sorts among the working ones."""
+    import re
+    page = (Path(console.__file__).parent / "console.html").read_text()
+    body = re.search(r"const LANE_ORDER = \{(.*?)\};", page).group(1)
+    order = {k or j: int(v) for k, j, v in re.findall(r'(?:"([^"]+)"|(\w[\w-]*)):\s*(\d+)', body)}
+    assert "LANE_ORDER[a.state] ?? 5) - (LANE_ORDER[b.state] ?? 5)" in page, "the page sorts by LANE_ORDER, an unknown state as idle"
+    states = ["landed", "idle", "parked", "queued", "done, not landed yet", "blocked", "working"]
+    assert sorted(states, key=lambda s: order.get(s, 5)) == ["working", "blocked", "done, not landed yet", "queued", "parked", "idle", "landed"]
+    assert {order[s] for s in ("working", "running", "sent", "checking", "reviewing")} == {0}, "moving first"
+    assert order["blocked"] == order["no-session"] == 1 and max(order[s] for s in ("working", "blocked")) < order["queued"], "then the owner's"
