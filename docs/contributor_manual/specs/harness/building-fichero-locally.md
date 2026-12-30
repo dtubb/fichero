@@ -2102,7 +2102,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   `git diff --name-only <base> <candidate>`: what the train's merge actually changes. A step whose commits already reached the base by another
   route (hand-landed cherry-picks, a stacked parent that landed) does not list those files (2026-12-22: an old branch still listed
   `fichero.xctestplan`, so two trains chose the whole Swift suite, both hung). A step whose diff against the base is empty lands as
-  already-present and does not board. Serves: fast, reliable. Rung selection reads `git diff --name-only <base> <candidate>` of the merge the train made (#8758). Tests: `fichero-builder/tests/test_train.py::test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed`, `fichero-builder/tests/test_swift_not_run.py::test_rung_selection_reads_the_merged_candidates_diff_not_the_union_of_the_heads`.
+  already-present and does not board. Serves: fast, reliable. Tests: `fichero-builder/tests/test_train.py::test_local_train_files_are_the_candidates_diff_a_normal_head_lists_what_it_changed`, `fichero-builder/tests/test_swift_not_run.py::test_rung_selection_reads_the_merged_candidates_diff_not_the_union_of_the_heads`. Built: rung selection reads `git diff --name-only <base> <candidate>` of the merge the train made (#8758).
 - `local.check.swift-probe-uses-smoke` [OK] (#8422, #8420) — while Swift is down, `check_tool.swift_probe` runs only `[check].swift_smoke`
   (the canary suite when none is set), never the whole plan (the 02:42 recovery probe ran 5210 tests in 1398 s). A probe that executed
   cases turns the down fact into recovering and credits no green toward `SWIFT_UP_GREENS`. Serves: fast, reliable. Tests:
