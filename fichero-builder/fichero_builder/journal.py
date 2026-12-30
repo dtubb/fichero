@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import errno
 import fcntl
 import json
 import os
@@ -37,9 +38,59 @@ def append(event: str, **fields) -> dict:
     line = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": event, **fields}
     p = path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as f:
-        f.write(json.dumps(line, sort_keys=True) + "\n")
+    with _HELD_LOCK:
+        queued = [*_HELD, *([_dropped_row()] if _DROPPED[0] else []), line]
+        data = "".join(json.dumps(r, sort_keys=True) + "\n" for r in queued).encode()
+        try:
+            _write_whole(p, data)
+        except OSError as e:
+            if e.errno != errno.ENOSPC:
+                raise
+            # local.reliable.full-disk-does-not-kill-the-loop (#8717): keep the row in memory, say so once, go on ticking
+            if not _HELD:
+                n = next_alert_number()  # read while the disk is full, as queue.alert does: the id ends in the alert's number
+                what = f"the disk holding {p.parent} is full: journal rows are held in memory until they can be written"
+                _HELD.append({"ts": line["ts"], "event": "alert", "id": f"harness-journal-{n}", "lane": "harness", "step": "journal", "what": what,
+                              "evidence": str(p), "actions": []})
+                print(f"journal: {what}", file=sys.stderr, flush=True)
+            _hold(line)
+        else:
+            _HELD.clear()
+            _DROPPED[0] = 0
     return line
+
+
+HELD_CAP = 10_000  # rows kept in memory while the disk is full; beyond it the per-tick noise goes first, then the oldest
+_HELD: list[dict] = []  # rows the full disk refused, written in order by the next append that succeeds (the first is the alert)
+_HELD_LOCK = threading.RLock()
+_DROPPED = [0]
+
+
+def _hold(line: dict) -> None:
+    _HELD.append(line)
+    if len(_HELD) > HELD_CAP:
+        noisy = next((i for i, r in enumerate(_HELD) if i and (r.get("event") in ("runner", "slots") or r.get("state") == "tick")), 1)
+        del _HELD[noisy]  # never index 0: the alert
+        _DROPPED[0] += 1
+
+
+def _dropped_row() -> dict:
+    return {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": "journal-dropped", "count": _DROPPED[0], "detail": f"{_DROPPED[0]} rows were dropped while the disk was full"}
+
+
+def _write_whole(p: Path, data: bytes) -> None:
+    """One O_APPEND write of `data`; a short write (the disk filled part way) is cut back to the size before it, so no row is half written
+    and none is written twice when the held rows are tried again. ENOSPC is raised either way."""
+    fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        before = os.fstat(fd).st_size
+        n = os.write(fd, data)  # a write that raises wrote nothing: any growth since `before` is another process's rows, never cut
+        if n < len(data):
+            if os.fstat(fd).st_size == before + n:  # nobody else appended meanwhile (ponytail: another append can still land between this fstat and the ftruncate; a lock would close it)
+                os.ftruncate(fd, before)
+            raise OSError(errno.ENOSPC, "No space left on device")
+    finally:
+        os.close(fd)
 
 
 def read() -> list[dict]:

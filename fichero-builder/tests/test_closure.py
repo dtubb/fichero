@@ -104,3 +104,13 @@ def test_a_builder_only_issue_closes_with_its_shas_and_one_with_an_unchecked_box
     assert closure.decide(**kw).action == "label-test", "an app change keeps the manager-check path"
     d = closure.decide(**kw, builder=True, unchecked=closure.unchecked_items("- [x] a\n- [ ] b\n  - [ ] c"))
     assert d.action == "comment" and "2 item(s)" in d.comment
+
+
+def test_a_direct_landing_of_a_bug_with_no_test_stays_open_with_one_comment():
+    """#8750: reconcile never closes a type:bug without a test; the landing closer holds the same line."""
+    kw = dict(labels=["type:bug"], sha="0123456789abc", bug=True)
+    d = closure.decide(**kw)
+    assert d.action == "comment" and "test" in d.comment
+    assert closure.decide(**kw, said=d.comment).action == "hold", "said once, not repeated"
+    assert closure.decide(**kw, test="t.py::t").action == "close"
+    assert closure.decide(labels=[], sha="0123456789abc").action == "close", "not a bug: unchanged"
