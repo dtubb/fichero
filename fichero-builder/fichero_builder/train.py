@@ -680,7 +680,6 @@ def suites_of(failing: list[str], target: str) -> list[str] | None:
 
 
 BASE_REDS = "base-reds.json"  # {case: {"first_seen": t, "line": last failure line, "base": sha}}; "_alerted": [cases alerted on]
-BASE_RED_ALERT_S = 2 * 3600
 REPO = [""]  # the engine repo, set by real_runners: where a base red's test file is looked up
 
 
@@ -765,7 +764,7 @@ def _base_reds_seen(known: list[str], only, out: str, base: str, now: float | No
         d[c]["base"] = base  # red on this base as of now: the listed shortcut trusts an entry only on the base it was last confirmed on
         if not d[c].get("line"):
             d[c]["line"] = _failure_line(c, out)
-    due = sorted(c for c in d if swift(c) and c not in alerted)  # #8726: at once, not after BASE_RED_ALERT_S
+    due = sorted(c for c in d if swift(c) and c not in alerted)  # #8726: at once
     if due and not reds_on():  # the one list files a fix step an entry instead (local.reds.each-entry-has-a-fix-step-a-cap-and-an-end)
         brief = journal.STATE / "base-reds-brief.md"
         rows = [f"- `{c}` in `{_test_file(_suite_name(c)) or '(file not found)'}`: {d[c].get('line') or '(no failure line read)'}" for c in sorted(d) if swift(c)]

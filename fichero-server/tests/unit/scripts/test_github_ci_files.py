@@ -543,6 +543,7 @@ def test_the_security_workflow_keeps_no_uv_cache():
     uv = next(s for j in _workflow("security.yml")["jobs"].values() for s in j["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
     assert uv["with"]["enable-cache"] is False
 
+
 def test_the_base_leg_is_red_only_on_a_failing_assertion_and_every_other_failure_is_not_run():
     """#8474: run the workflow's own base loop with a stub `pyt`; exit 1 is the owed red, 0 is OWED-GREEN, 2-5 are NOT RUN."""
     import subprocess
