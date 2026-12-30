@@ -1147,3 +1147,16 @@ def test_earlier_files_reads_the_commits_an_earlier_landing_comment_names(tmp_pa
     short = _g(tmp_path, "rev-parse", "--short=7", "HEAD")
     assert landed._earlier_files(tmp_path, f"landed on integration at 1234567: {short} fix") == ["A.swift"]
     assert landed._earlier_files(tmp_path, "") == []
+
+
+def test_a_held_issue_the_landing_meant_to_close_raises_left_open(world):
+    """#8751: the alert subtracted every intended closure; #7 (Fixes) carries manager-check, so it is held, stays open and is a row and an alert."""
+    gh = world.tmp / "gh-held"
+    gh.write_text(f"#!/bin/sh\n[ \"$1 $2\" = \"issue view\" ] && [ \"$3\" = 7 ] && echo manager-check\n[ \"$1 $2\" = \"issue view\" ] && exit 0\n"
+                  f"printf '%s\\n' \"$*\" >> {shlex.quote(str(world.gh_log))}\n")
+    gh.chmod(0o755)
+    world.ready(), world.green()
+    assert cli.main(["landed", world.sha, "--root", str(world.tmp), "--verdicts", str(world.store), "--gh", str(gh), "--state", str(world.tmp / "s"), "--push"]) == 0
+    row = [r for r in journal.read() if r["event"] == "left-open"]
+    assert row and 7 in row[0]["issues"], row
+    assert not any(c.startswith("issue close 7") for c in world.gh_log.read_text().splitlines())
