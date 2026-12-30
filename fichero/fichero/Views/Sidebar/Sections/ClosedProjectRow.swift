@@ -14,3 +14,27 @@ struct ClosedProjectRow: View {
             .accessibilityHint("Closed. Opens the project.")
     }
 }
+
+extension SidebarView {
+    /// A project the engine knows that is closed shows dimmed, and a click opens it (#9097, owner 2026-12-30). Local engine only:
+    /// a remote Mac's known list is its own.
+    var closedProjectRows: [KnownLibraryMenuEntry] {
+        EngineConfig.requiresExternalBackendConnection ? [] : ClosedProjectRows.rows(
+            known: KnownLibraryRegistryStore.shared.libraries,
+            openPaths: libraryManager.openLibraries.map(\.url.path),
+            exists: { FileManager.default.fileExists(atPath: $0) })
+    }
+}
+
+extension View {
+    /// The sidebar reads the engine's known list again every few seconds, so a project made from the CLI, MCP or AppleScript
+    /// shows without Finder (#9097).
+    func refreshingKnownProjects() -> some View {
+        task {
+            while !Task.isCancelled {
+                await KnownLibraryRegistryStore.shared.refresh()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+}
