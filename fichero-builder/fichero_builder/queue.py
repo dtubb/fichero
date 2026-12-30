@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
+from fichero_builder import tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
@@ -5814,7 +5814,6 @@ class Adopted:
 
 
 def real_procs(root) -> Procs:
-    from fichero_builder import worker_reap
     root = Path(root)
     rules = tomllib.loads((root / "harness.toml").read_text())
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
