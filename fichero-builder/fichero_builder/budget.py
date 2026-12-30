@@ -33,6 +33,12 @@ def machine() -> dict:
     return {"free_mb": free, "pressure": PRESSURE.get(level, "?"), "load1": round(os.getloadavg()[0], 2)}
 
 
+def capacity_reading(pressure: str | None) -> tuple[float, float, str]:
+    """(free_mb, session_rss_mb, pressure) for the writers' count: one `machine()` read gives the free memory and the pressure level."""
+    m = machine()
+    return m["free_mb"], session_rss_mb(), m["pressure"] if pressure is None else pressure
+
+
 SWAP_MB_MAX = 4096  # over this the swap is LOOKED at (swap_tight); alone it refuses nothing (#7762). ponytail: one bound for the Pro and every runner
 SWAP_MB_HARD = 32768  # over this the machine takes no new work whatever its pressure says: true thrashing (2026-12-13/14: the 16 GB Pro
 # tester sat at 16 to 19 GB of swap in use, steady, for most of its fit hours, so 16 GB would have kept it out half the time)

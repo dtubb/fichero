@@ -3246,9 +3246,7 @@ def velocity_when_due(root="") -> None:
         return
     VELOCITY_AT[0] = _now()
     try:
-        j = jail.load(root) if root else None
-        shared = Path(j.workroot) / "state" / "journal.jsonl" if j is not None and j.workroot else None
-        watchdog.velocity_check(load(), journal.velocity_rows(shared), TRAIN_SIZE[0], _now(),
+        watchdog.velocity_check(load(), journal.velocity_rows(work.worker_journal(root)), TRAIN_SIZE[0], _now(),
                                 alert=lambda why: alert("-", "velocity", why, str(journal.STATE / "journal.jsonl"), ["dismiss"]))
     except Exception:  # noqa: BLE001 - the velocity check never stops the tick
         journal.append("loop", state="velocity-error", detail=traceback.format_exc()[-1500:])
