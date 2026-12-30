@@ -988,6 +988,39 @@ def test_a_second_batch_on_the_same_base_with_another_selection_does_no_base_run
     assert runs == [1, 1], "a suite no base run covered is run"
 
 
+def test_a_swift_base_result_is_kept_per_base_sha_and_suite_set_and_the_next_train_on_that_base_reuses_it(tmp_path, monkeypatch):
+    """#8600 swift-base-cache: the base result is a file keyed by (base sha, suite set); a second train on the same base and suites runs
+    no base, whether the base was red or green; another base sha, or a suite set no kept run covers, runs it again."""
+    import json
+
+    from fichero_builder import journal
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    runs = []
+
+    def base_red():
+        runs.append("red")
+        return {"ok": False, "failing": ["NavTests.a()"]}
+
+    def base_green():
+        runs.append("green")
+        return {"ok": True}
+    suites = ["FicheroTests/NavTests", "FicheroTests/PaneTests"]
+    x, y = "a" * 40, "b" * 40
+    ok, _ = train.against_base(["NavTests.a()"], "RED", x, base_red, suites)
+    kept = sorted(f.name for f in tmp_path.glob(f"swift-base-{x}-*.json"))
+    assert ok and len(kept) == 1, "one result file per (base sha, suite set)"
+    assert json.loads((tmp_path / kept[0]).read_text()) == {"failing": ["NavTests.a()"], "suites": sorted(suites)}
+    ok, _ = train.against_base(["NavTests.a()"], "RED", x, base_red, suites)
+    assert ok and runs == ["red"], "the second train on the same base and suites reuses the kept result"
+    ok, out = train.against_base(["NavTests.new()"], "RED", x, base_red, suites)
+    assert not ok and "failing: NavTests.new()" in out and runs == ["red"], "a red judged against the kept base costs no second base run"
+    train.against_base(["NavTests.a()"], "RED", y, base_green, suites)
+    assert runs == ["red", "green"], "another base sha misses: the base runs again"
+    ok, _ = train.against_base(["NavTests.a()"], "RED", y, base_green, suites)
+    assert not ok and runs == ["red", "green"], "a green base is kept too (the case is new against it) and runs once"
+    assert sorted(f.name for f in tmp_path.glob(f"swift-base-{x}-*.json")) == kept, "the other base's run did not touch this base's file"
+
+
 def test_a_train_killed_mid_rungs_resumes_on_its_candidate_and_runs_only_the_rungs_not_passed():
     """2026-12-01/02: a loop restart cut 9 batches; the rungs that had passed ran again from a new merge."""
     heard = []
