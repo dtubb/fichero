@@ -554,8 +554,9 @@ Spec-change: owner 2026-11-20.
   landing comments the issue with the test (`fichero-builder/fichero_builder/landed.py`), and the step brief's head says
   it (`fichero-builder/fichero_builder/brief_tool.py`). Left: the common prompt (`fichero-builder/agents/common/common.md`)
   does not say it; the fix brief sent after a NOT RED ON BASE refusal does not say it; and the rung does not check that
-  the declaring commit touches tests only. Serves: reliable.
-  Done-check 2026-12-27 for `local.already-built-is-declared`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
+  the declaring commit touches tests only (the declaring commit's own file set is checked by `already_built_files`). Serves: reliable.
+  Test: `fichero-builder/tests/test_already_built_declared.py`.
+  Done-check 2026-12-27 for `local.already-built-is-declared`: open defect or owed test: #8738 (test written; tag unchanged: the Left items above stay). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.diff-bound-skips-generated` [OK] (2026-12-09: observable-data-layer s2 was ~2,565 changed lines of which ~860 were regenerated contract snapshots; the code-organization 0.1 part 2 step was 405,910 lines, 403,000 of them the generated Swift API types and client) — `check_tool.diff_bound` counts neither files nor lines of a path in `[check].generated`, under a folder named Generated, named `*.generated.*`, or matching a `[check].bound_exclude` glob (harness.toml lists the contract snapshots); the row still reports the excluded count (`+N generated files, M lines, not counted`). Test: `fichero-builder/tests/test_diff_bound_generated.py`.
 - `local.diff-bound-splits-the-step` [GAP] (#6589) — a batch over the diff bound is split by the loop, not sent back to a
   person: a core that fits the bound stays the step, and the rest becomes a new step `<lane>-part2` queued behind it on
@@ -587,14 +588,15 @@ Spec-change: owner 2026-11-20.
   tests). Left: on 2026-11-19 a dismissed alert parked a step whose session was at work on the finding; no test covers
   an alert whose step has since been sent back or retried, or a blocked step with a live session. Acceptance: Dismiss
   and Dismiss All leave such a step where it is and say so in the row. Serves: reliable.
-  Done-check 2026-12-27 for `local.dismiss-never-parks-in-flight`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
+  Test: `fichero-builder/tests/test_alerts_clear.py::test_dismissing_an_alert_leaves_a_step_whose_session_is_at_work_where_it_is` (sent, fixing, blocked; the "say so in the row" half is not built).
+  Done-check 2026-12-27 for `local.dismiss-never-parks-in-flight`: open defect or owed test: #8738 (test written; tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.restart-resumes-the-night` [PARTIAL] (#6589) — after a crash or a restart of the machine the loop starts by
   itself and carries on: steps keep their state, a live session is adopted, and a session that was lost is queued again
   from its tree. Built: the LaunchAgents of `dev-workflows.run.loop-launchd`, and for a managed lane the adopt-or-queue
   rule in `fichero-builder/fichero_builder/queue.py` (`dev-workflows.run.restart-adopts-live-window`). Left: an external
   lane whose session died gets one alert a day and waits (`dev-workflows.run.loop-no-session`); a chain, a check or a
-  release stage that was running at the crash has no test that it starts again. Serves: reliable, with little supervision.
-  Done-check 2026-12-27 for `local.restart-resumes-the-night`: open defect or owed test: #8738 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
+  release stage that was running at the crash has no test that it starts again (a check and a review stage do: `fichero-builder/tests/test_loop.py::test_a_restart_mid_chain_resumes_the_step_and_never_lands_it_twice`, `::test_a_restart_mid_review_starts_the_review_again_and_lands_once`; a release stage has none). Serves: reliable, with little supervision.
+  Done-check 2026-12-27 for `local.restart-resumes-the-night`: open defect or owed test: #8738 (tests written; tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.network-outage-is-infra` [PARTIAL] (#6589) — a network outage during a fetch, a rebase, a check or a GitHub call
   is infra: the step waits and the call is tried again until the network is back, with one row. It is never a conflict,
   a red or an alert for a person. Built: the rebase tries once more after 20 seconds on a network error, then says "the network is down"
