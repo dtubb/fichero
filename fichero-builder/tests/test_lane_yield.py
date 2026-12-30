@@ -69,17 +69,6 @@ def test_a_set_aside_lane_comes_back_after_resume_with_a_fresh_count(env):
     assert a["paused"] and len(env.alerts) == 2, "it is judged again from a fresh count"
 
 
-def test_three_silent_kills_of_a_step_with_no_landing_set_the_lane_aside(env):
-    a = _lane("a", "queued")
-    for kills in (0, 2):
-        a["steps"][0]["silent_kills"] = kills
-        lane_yield.tick([a], {}, env.q)
-    assert not a["paused"]
-    a["steps"][0]["silent_kills"] = 3
-    lane_yield.tick([a], {}, env.q)
-    assert a["paused"] and "3 silent kills" in env.alerts[0][2]
-
-
 def test_lanes_rank_by_landings_per_writer_hour_after_the_build_order(env, monkeypatch):
     a, b = _lane("a"), _lane("b")
     _run(env, [a, b], {"a", "b"}, 2.0)

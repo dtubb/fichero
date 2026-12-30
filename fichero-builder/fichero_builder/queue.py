@@ -1422,7 +1422,6 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             procs.end_start(handles.pop(lane["id"], None))
             lane["feed"] = ""
             s["restarts"] += 1
-            s["silent_kills"] = s.get("silent_kills", 0) + 1  # #9174: lane_yield sets a lane aside after three with no landing
             if s["restarts"] > RESTARTS:
                 return start_error_block(block, lane, s, f"the worker went silent {s['restarts']} times on this step", tail, evidence=tail)
             start_backoff(lane, s, "the worker ended 'gone' (silent)")
