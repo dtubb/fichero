@@ -6998,7 +6998,7 @@ No unbounded wait:
   one `wait-expired` row naming the key the holder wrote, and the caller's NOT RUN rule applies. Serves rule 2. Test (to
   write):
   `fichero-builder/tests/test_heavy_lock.py`, cases `test_a_build_lock_held_past_the_limit_is_not_run_naming_the_holder`, `test_a_default_build_lock_caller_gives_up_at_build_lock_wait_s_with_a_wait_expired_row`:
-  a second process holds the build lock; today the call blocks until the holder lets go. Done-check 2026-12-27: `build_lock(wait_s=…)` and the canary and train callers are bounded; the default caller is bounded by `[check].build_lock_wait_s` (3600 s, 0 = no limit), `daily_lock.flock_within`, with a `wait-expired` row (#8728); the daily builds keep their own poll.
+  a second process holds the build lock; today the call blocks until the holder lets go. Done-check 2026-12-27: `build_lock(wait_s=…)` and the canary and train callers are bounded; the default caller is bounded by `[check].build_lock_wait_s` (3600 s, 0 = no limit) through `build_lock`'s `wait_s` branch, with a `wait-expired` row (#8728); the daily builds keep their own poll.
 - `local.reliable.canary-join-is-bounded` [OK] (#6589; review rank 4; train-20261206-110449: the swift-tests row
   took 1,610 s and its tail is the two-second answer that no build runner fits) — the train's Swift rung waits for the
   canary thread at most `[check].swift_canary_limit_s`, then routes on the last canary record it has, with one
