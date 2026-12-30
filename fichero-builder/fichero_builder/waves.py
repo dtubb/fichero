@@ -194,20 +194,30 @@ def format_simulation(s: dict) -> str:
 class GhClient:
     """`gh api` as a client; tests pass a fake with the same `get`."""
 
-    def __init__(self, gh: str = "gh", repo: str = REPO):
-        self.gh, self.repo = gh, repo
+    def __init__(self, gh: str = "gh", repo: str = REPO, cwd=None):
+        self.gh, self.repo, self.cwd = gh, repo, cwd
+
+    def _run(self, cmd: list[str]) -> str:
+        """One `gh api` call: a transient network error is retried, a rate limit is waited out (a minute, four times); a real refusal is not."""
+        kw = {"cwd": self.cwd} if self.cwd else {}
+        for attempt in range(5):
+            r = subprocess.run(cmd, capture_output=True, text=True, **kw)
+            limited = "rate limit" in r.stderr.lower()
+            if not r.returncode or not (limited or any(w in r.stderr for w in ("timeout", "TLS", "EOF", "reset", "502", "503"))):
+                break
+            time.sleep(60 if limited else 2 * (attempt + 1))
+        if r.returncode:
+            raise RuntimeError(f"{' '.join(cmd[1:4])}: {r.stderr.strip()[:200]}")
+        return r.stdout
+
+    def post(self, path: str, **fields) -> dict:
+        """POST with form fields (`gh api -F`); the parsed answer."""
+        out = self._run([self.gh, "api", f"repos/{self.repo}/{path}", "-X", "POST", *(a for k, v in fields.items() for a in ("-F", f"{k}={v}"))])
+        return json.loads(out) if out.strip() else {}
 
     def get(self, path: str, paginate: bool = False) -> list | dict:
-        cmd = [self.gh, "api", f"repos/{self.repo}/{path}"] + (["--paginate"] if paginate else [])
-        for attempt in range(4):  # a transient network error is retried; a real refusal is not
-            r = subprocess.run(cmd, capture_output=True, text=True)
-            if not r.returncode or not any(w in r.stderr for w in ("timeout", "TLS", "EOF", "reset", "502", "503")):
-                break
-            time.sleep(2 * (attempt + 1))
-        if r.returncode:
-            raise RuntimeError(f"gh api {path}: {r.stderr.strip()[:200]}")
+        txt = self._run([self.gh, "api", f"repos/{self.repo}/{path}"] + (["--paginate"] if paginate else []))
         dec, pos, out = json.JSONDecoder(), 0, []
-        txt = r.stdout
         while pos < len(txt):  # --paginate prints one JSON array per page
             while pos < len(txt) and txt[pos].isspace():
                 pos += 1

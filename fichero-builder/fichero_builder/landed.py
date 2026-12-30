@@ -787,24 +787,6 @@ def main(a) -> int:
             journal.append("spec-ok-proposed", lane=getattr(a, "lane", "") or "", sha=sha, **ch)
         return ("proposed, not written (the lane folds them in): " + "; ".join(f"{ch['file']}: `{ch['id']}` [OK]" for ch in changed)) if changed else "no behaviour line named"
 
-    def plan_specs():
-        """#8649 step 25.2: each spec this landing changed is synced to its step issues; a failure is a row and a message, never a red landing (the push is done)."""
-        if a.no_issues:
-            return "skipped (--no-issues)"
-        from fichero_builder import plan_sync
-        from fichero_builder.steps import Refused
-        out = []
-        for f in sorted({f for c in commits_of(repo, base, sha) for f in c["files"] if f.startswith("docs/contributor_manual/specs/") and f.endswith(".md")}):
-            try:
-                text = _git(repo, "show", f"{sha}:{f}").stdout
-                r = plan_sync.run(f, gh=a.gh, cwd=a.root, text=text) if "#### Step " in text else None
-            except (Refused, ValueError, OSError) as e:
-                journal.append("plan-sync", spec=f, action="failed", why=str(e)[:300])
-                out.append(f"{f}: not synced ({str(e)[:120]})")
-                continue
-            out.append(f"{f}: {len(r['issues'])} steps" if r else f"{f}: no steps")
-        return "; ".join(out) or "no spec changed"
-
     # a rerun after a red step past the refresh: the local branch has moved, so the range is empty and only the first run's base names it
     earlier = [r for r in journal.read() if r.get("event") == "landed" and r.get("sha") == sha]
     resume = None if any(r.get("step") == "done" for r in earlier) else next((r for r in earlier if r.get("step") == "refresh" and r.get("ok") and r.get("base")), None)
@@ -814,7 +796,7 @@ def main(a) -> int:
     base = resume["base"] if resume else _git(repo, "merge-base", f"refs/remotes/origin/{branch}", sha).stdout.strip()
     steps = [("verdict", verdict), ("check-row", check_row), ("fast-forward", fast_forward), ("boundary", boundary), ("spec-clean", spec_clean), ("push", push), ("on-origin", on_origin),
              # the push is the landing: its issues close at once, so a refresh that fails never loses them (manager 2026-11-02)
-             ("issues", issues), ("refresh", refresh), ("pinned", pinned), ("jail-root", jail_root), ("scratch", scratch), ("specs", specs), ("plan-sync", plan_specs)]
+             ("issues", issues), ("refresh", refresh), ("pinned", pinned), ("jail-root", jail_root), ("scratch", scratch), ("specs", specs)]
     if getattr(a, "train", ""):
         steps = [("train", train_verdict), ("train-merge", train_merge), *steps[3:]]
     if resume:

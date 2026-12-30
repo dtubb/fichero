@@ -13,7 +13,7 @@ from fichero_builder import journal
 
 _STEP = re.compile(r"^####\s+Step\s+(\d+\.\d+)\s+—\s+(.*?)(?:\s+\(#\d+\))?\s*$")
 _STAGE = re.compile(r"^###\s+Stage\s+(\d+)\b")
-_FIELD = re.compile(r"^-\s+(Behaviours|Tests|Depends on|Size):\s*(.*?)\s*$")
+_FIELD = re.compile(r"^-\s+(Behaviours|Tests|Depends on|Size|Files|After|Done when):\s*(.*?)\s*$")
 
 
 class Refused(Exception):
@@ -53,6 +53,8 @@ def parse(text: str) -> tuple[str, list[dict]]:
             s["depends"] = [prev["id"]] if prev else []
         else:
             s["depends"] = [d.strip() for d in dep.split(",") if re.fullmatch(r"\d+\.\d+", d.strip())]
+        after = s["fields"].get("After", "")  # #8651: the steps and issues this one waits for (GitHub's Blocked-by)
+        s["after"] = [("step", x) for x in re.findall(r"(?<![\w#.])(\d+\.\d+)\b", after)] + [("issue", int(x)) for x in re.findall(r"#(\d+)", after)]
     return m.group(1), steps
 
 
@@ -64,6 +66,7 @@ def body_of(step: dict, spec: str, numbers: dict[str, int]) -> str:
     f = step["fields"]
     out = [f"Step: {step['id']}", f"Spec: {spec}", "", f"Behaviours: {f.get('Behaviours', '')}", f"Tests: {f.get('Tests', '')}",
            f"Size: {f.get('Size', '')}"]
+    out += [f"{k}: {f[k]}" for k in ("Files", "After", "Done when") if f.get(k)]
     if step["depends"]:
         out.append("Depends on: " + ", ".join(f"#{numbers[d]}" if d in numbers else f"step {d} (not filed yet)" for d in step["depends"]))
     return "\n".join(out) + "\n"
@@ -156,3 +159,56 @@ def run(spec_path, *, gh: str = "gh", dry_run: bool = False, say=print, cwd=None
         numbers[s["id"]] = n
         journal.append("steps", spec=spec.as_posix(), step=s["id"], action=action, issue=n, title=title)
         say(f"{action}d #{n}: {title}")
+
+
+PARENT = "spec-parent"
+
+
+def link(spec_path, *, gh: str = "gh", cwd=None, text: str | None = None, client=None, say=print) -> dict:
+    """#8651 (`plan.waves.spec-parent-and-sub-issues`, `plan.waves.removed-step-reported`), after `run` has filed the steps: the spec's one
+    `Spec track: <spec>` issue (label `spec-parent`) holds the step issues as sub-issues in step order, each `After:` step or `#N` is a
+    Blocked-by link, and a step issue whose step is gone from the spec is a `steps-link` row, never closed. Links already there are not
+    made again, so a second run writes nothing. REST goes through `waves.GhClient`, which waits out the rate limit."""
+    from fichero_builder import waves
+    spec = Path(spec_path)
+    slug, parsed = parse(spec.read_text() if text is None else text)
+    have = listing(gh, slug, cwd=cwd)
+    if have is None:
+        raise Refused(f"gh issue list --milestone {slug} failed; nothing linked")
+    client = client or waves.GhClient(gh, "{owner}/{repo}", cwd=cwd)
+    numbers = {s["id"]: have[t]["number"] for s in parsed if (t := title_of(slug, s)) in have}
+    title = f"Spec track: {spec.stem}"
+    if title in have:
+        parent = have[title]["number"]
+    else:
+        ensure_labels(gh, [PARENT], cwd=cwd)
+        parent = int(_gh(gh, "issue", "create", "--milestone", slug, "--title", title, "--body", f"The steps of {spec.as_posix()}, in order.\n",
+                         "--label", PARENT, cwd=cwd).strip().rsplit("/", 1)[-1])
+        journal.append("steps-link", spec=spec.as_posix(), action="parent", issue=parent, title=title)
+    ids: dict[int, int] = {}
+
+    def issue_id(n: int) -> int:
+        return ids.setdefault(n, client.get(f"issues/{n}")["id"])  # the REST link calls take the issue's id, not its number
+    attached = {x["number"] for x in client.get(f"issues/{parent}/sub_issues", paginate=True)}
+    for s in parsed:
+        n = numbers.get(s["id"])
+        if n is None:
+            continue
+        if n not in attached:
+            client.post(f"issues/{parent}/sub_issues", sub_issue_id=issue_id(n))
+            attached.add(n)
+            journal.append("steps-link", spec=spec.as_posix(), action="sub-issue", issue=n, parent=parent)
+        want = {numbers.get(v) if k == "step" else v for k, v in s["after"]} - {None, n}
+        if not want:
+            continue
+        blocked = {x["number"] for x in client.get(f"issues/{n}/dependencies/blocked_by", paginate=True)}
+        for b in sorted(want - blocked):
+            client.post(f"issues/{n}/dependencies/blocked_by", issue_id=issue_id(b))
+            journal.append("steps-link", spec=spec.as_posix(), action="blocked-by", issue=n, blocker=b)
+    ids_now = {s["id"] for s in parsed}
+    removed = sorted(r["number"] for t, r in have.items() if t.startswith(f"{slug} Step ") and r["number"] not in numbers.values()
+                     and any(x.startswith("step:") and x[5:] not in ids_now for x in _names(r.get("labels"))))
+    for n in removed:
+        journal.append("steps-link", spec=spec.as_posix(), action="removed-step", issue=n, why="its step is no longer in the spec; the issue is left open for review")
+        say(f"step issue #{n} has no step in {spec.name} any more: left open for review")
+    return {"parent": parent, "issues": numbers, "removed": removed}
