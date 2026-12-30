@@ -1060,3 +1060,16 @@ def test_a_writer_whose_edits_keep_growing_after_its_first_commit_is_never_decla
     working = [{**HEALTHY, "turns": 2 + i, "tool_calls": {"Edit": i + 1}} for i in range(40)]
     told, steps, _ = _ended_run(root, [HEALTHY, {**HEALTHY, "moved": True}, *working], heads=("aaaa111", "bbbb222"))
     assert told == [] and steps == [], "a working writer gets no stall nudge and its step is not ended"
+
+
+def test_a_prediction_that_cannot_run_for_a_missing_tool_alerts_once_a_day_naming_it(root):
+    """#8727: ruff off the PATH used to write only a `watch` row each time; now one alert a day per tool names it."""
+    def boom(head):
+        raise FileNotFoundError(2, "No such file or directory", "ruff")
+    for _ in range(2):
+        fake = Fake([HEALTHY, {**HEALTHY, "idle": True, "moved": True, "last_text": "DONE bbbb222"}, HEALTHY])
+        fake.procs.predict = boom
+        assert run.run(root, root / "wt", root / "b.txt", name="w", procs=fake.procs, out=lambda s: None) == "done"
+    got = [r for r in journal.read() if r["event"] == "alert"]
+    assert len(got) == 1 and got[0]["step"] == "missing-tool-ruff" and "ruff" in got[0]["what"], got
+    assert "the ladder judges" in got[0]["what"]

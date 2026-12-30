@@ -178,3 +178,13 @@ def test_daily_alert_is_cleared_by_a_run_with_no_failed_job(root):
     green = [{**j, "conclusion": "success"} for j in jobs]
     gh_watch.main_run(root, world=world(root, tests_jobs=green), out=lambda s: None)
     assert not [a for a in alerts() if a.startswith("Tests is red")]
+
+
+def test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothing(root):
+    """#8718: every stuck run used to raise its own alert and supersede the last, so each pass re-alerted."""
+    stuck = [{"databaseId": 100 + i, "status": "queued", "conclusion": "", "headSha": "c" * 40, "createdAt": f"2026-11-25T1{i}:00:00Z"} for i in range(5)]
+    for _ in range(3):
+        gh_watch.main_run(root, world=world(root, extra_runs=stuck), out=lambda s: None)
+    got = [a for a in alerts() if "stuck" in a]
+    assert len(got) == 1, got
+    assert len([r for r in journal.read() if r["event"] == "alert" and "stuck" in r["what"]]) == 1, "no second alert was ever written"

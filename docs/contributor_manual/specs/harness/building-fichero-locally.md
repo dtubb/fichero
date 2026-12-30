@@ -925,7 +925,8 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   a part's
   machine unreachable over ssh, no FICHERO_NIGHTLY_TEXT_TO; at the night's start that is one `preflight-red` row and one alert, and
   the night still runs. Tests: `fichero-builder/tests/test_nightly.py::test_the_local_parts_run_with_the_project_venv_first_and_the_dmg_clone_has_its_venv`,
-  `::test_the_preflight_names_each_red_of_that_night_before_any_build`.
+  `::test_the_preflight_names_each_red_of_that_night_before_any_build`,
+  `::test_the_preflight_names_the_briefcase_requires_the_venv_lacks_in_one_row` (#6444 item 3: one row names the `[tool.briefcase...] requires` the project venv lacks). Fixed sleeps (#6444 item 4): `scripts/check_no_fixed_sleeps_in_tests.py` is red on a fixed sleep a batch adds to a test unless the line says `# poll: ok`; test `fichero-builder/tests/test_check_no_fixed_sleeps_in_tests.py`.
 - `local.watchdog.slow-work` [OK] (#6589) — every tick the loop looks for work taking too long, in the lanes it is running only:
   in `[loop].only`, not paused, the cursor step sent, done, checking, reviewing or fixing (a parked, held, queued or blocked step
   is never judged). Three causes: a step in state `sent` past the larger of twice its lane's median land time
@@ -6921,7 +6922,7 @@ Fail closed:
   `fichero-builder/tests/test_swift_not_run.py`, case
   `test_whole_tests_runs_the_dirs_the_steps_owe_when_the_candidate_diff_names_none`: two steps that each owe a dir, a
   candidate whose diff against the base names neither; today the rung is NOT RUN and the train is cancelled. Done-check 2026-12-27: built and tested; `fichero-builder/tests/test_train.py::test_the_train_runs_the_owed_whole_dirs_once_and_is_red_only_for_cases_green_on_its_base` passes; the "no prefix named" case is not traced.
-- `local.reliable.missing-tool-is-an-alert` [BROKEN] (#6589; test review I1 and I2; the worker journal says the
+- `local.reliable.missing-tool-is-an-alert` [PARTIAL] (#6589; test review I1 and I2; the worker journal says the
   prediction failed for want of ruff 307 times, and the lint tests skip on every runner because the gate's PATH holds
   neither ruff nor swiftlint) — a check that cannot run because its tool is missing is said, once a day per tool and
   place, as an alert naming the tool; it is never silent and never a skip. A prediction at DONE that cannot run leaves
@@ -6930,7 +6931,8 @@ Fail closed:
   `fichero-builder/tests/test_dry_run.py`, case
   `test_a_prediction_that_cannot_run_for_a_missing_tool_alerts_once_a_day_naming_it`, and
   `fichero-builder/tests/test_lint.py`, case `test_a_lint_test_fails_naming_the_tool_when_it_is_missing`: ruff off the
-  PATH; today the first writes only a `watch` row each time and the second is skipped. Done-check 2026-12-27: open defect or owed test: #8727 (tag unchanged; the review finding is reported, not yet reproduced here).
+  PATH; today the first writes only a `watch` row each time and the second is skipped. Done-check 2026-12-27: #8727, the prediction half is built (see Built).
+  Built (#8727): `run._missing_tool_alert` raises one `missing-tool-<tool>` alert a day naming the tool when the prediction hits a FileNotFoundError; test `fichero-builder/tests/test_dry_run.py::test_a_prediction_that_cannot_run_for_a_missing_tool_alerts_once_a_day_naming_it`. Not built: the lint test failing naming its tool (it edits an existing test, left to the manager) and the gate's tool list.
 
 No unbounded wait:
 
@@ -7271,13 +7273,14 @@ The loop does not die, and does not repeat an error in silence:
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_a_lane_raising_the_same_exception_three_ticks_running_is_paused_with_one_alert`: three ticks, one failing lane;
   today there are three rows, no alert and no pause.
-- `local.reliable.one-alert-per-cause` [BROKEN] (#6589; review rank 13; 170 `gh-Tests-stuck` alerts since 2026-12-03
+- `local.reliable.one-alert-per-cause` [PARTIAL] (#6589; review rank 13; 170 `gh-Tests-stuck` alerts since 2026-12-03
   repeat the same run ids every 10 minutes, and 103 report-only `rung-security` alerts) — an alert is raised once per
   cause: a stuck hosted run alerts once per run id, a report-only rung once per changed finding set. A repeat updates
   the open alert's count and last-seen time and writes no new one. Serves: the alerts that matter are read. Test (to
   write):
   `fichero-builder/tests/test_gh_watch.py`, case `test_a_stuck_hosted_run_alerts_once_per_run_id`: three watch turns
-  over the same stuck run id; today there are three alerts. Done-check 2026-12-27: open defect or owed test: #8718 (tag unchanged; the review finding is reported, not yet reproduced here).
+  over the same stuck run id; today there are three alerts. Done-check 2026-12-27: #8718, the stuck-run part is built (see Built).
+  Built (#8718): `gh_watch.Pass.workflow` raises one `gh-<workflow>-stuck` alert for the oldest stuck run, however many runs are stuck; test `fichero-builder/tests/test_gh_watch.py::test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothing` (in place of the owed `..._once_per_run_id`). Not built: the report-only `rung-security` alerts once per changed finding set, and the open alert's count and last-seen update.
 
 A rules edit, a restart:
 

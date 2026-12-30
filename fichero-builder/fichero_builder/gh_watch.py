@@ -157,12 +157,16 @@ class Pass:
         runs = self.w.gh_json("run", "list", "--workflow", name, "--branch", cfg.branch, "--limit", "20",
                               "--json", "databaseId,status,conclusion,headSha,createdAt") or []
         now = datetime.now(timezone.utc)
+        stuck = []
         for r in runs:
             if r.get("status") != "completed":
                 age = (now - datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00"))).total_seconds() / 60
                 if age > cfg.stuck_min:
-                    self.raise_(f"{prefix}stuck", str(r["databaseId"]), f"{name} run {r['databaseId']} on {cfg.branch} has run {age:.0f} min "
-                                f"(over {cfg.stuck_min}): stuck in GitHub's queue or a hung job", f"gh run view {r['databaseId']}")
+                    stuck.append((age, r["databaseId"]))
+        if stuck:  # #8718: one alert per cause, keyed on the oldest stuck run, whatever other runs pile up behind it
+            age, rid = max(stuck)
+            self.raise_(f"{prefix}stuck", str(rid), f"{name} run {rid} on {cfg.branch} has run {age:.0f} min "
+                        f"(over {cfg.stuck_min}): stuck in GitHub's queue or a hung job", f"gh run view {rid}")
         done = next((r for r in runs if r.get("status") == "completed" and r.get("conclusion") != "cancelled"), None)
         if done is None:
             return
