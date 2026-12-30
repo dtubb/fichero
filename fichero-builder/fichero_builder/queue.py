@@ -3859,9 +3859,8 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
             groups.setdefault(area, []).append(p)
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
-    full = lambda a: any(b != a and len(h) >= train_areas.overlay(TRAIN[0], b).min_steps for b, h in groups.items())  # noqa: E731  #8354: a full batch of another area waits
     ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= 3
-             or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a, full(a))}
+             or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a, any(b != a and len(h) >= train_areas.overlay(TRAIN[0], b).min_steps for b, h in groups.items()))}  # #8354: rival = a full batch of another area waits
     if not ready:
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
