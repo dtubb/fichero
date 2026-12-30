@@ -21,6 +21,10 @@ def limit_s(rows: list[dict], rung: str) -> float:
     return max(FLOOR_S, FACTOR * p90)
 
 
+def limit_s_of(rung: str) -> float:
+    return limit_s(journal.rows(), rung)
+
+
 def children() -> int:
     """Live descendant processes of this process (a rung running xcodebuild, git, ssh or a test has one)."""
     import os
@@ -78,9 +82,10 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
             done.set()
 
 
-def supervise(fn: Callable, rung: str, *args, tid: str, limit_s: float, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw):
+def supervise(fn: Callable, rung: str, *args, tid: str, limit_s: float | None = None, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw):
     """fn(rung, *args, **kw)'s result, run under the stall watchdog above (`limit_s` seconds without a child process ends it, once retried)."""
     poll_s, kids = POLL_S if poll_s is None else poll_s, kids or children
+    limit_s = limit_s_of(rung) if limit_s is None else limit_s
     journal.append("train", id=tid, state="rung-heartbeat", rung=rung)
     for retry in (True, False):
         done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit_s, poll_s=poll_s, kids=kids)
