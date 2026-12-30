@@ -20,7 +20,7 @@ on:
         description: the train or branch name the cache is keyed by
         required: true
   push:
-    branches: ['trial/**']
+    branches: ['trial/**', 'integration']  # #9184: a landing seeds the cache the trains restore from
 
 permissions:
   contents: read
@@ -74,6 +74,7 @@ jobs:
           key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
           restore-keys: |
             shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
+            shards2-dd-xcode${{ env.XCODE_MAJOR }}-integration-
             shards2-dd-xcode${{ env.XCODE_MAJOR }}-
       - name: Restore source mtimes for unchanged files
         # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
@@ -98,6 +99,30 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
             COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_CODE_COVERAGE=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -n 120
           echo "BUILD_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+      - name: Write the mtime manifest
+        # #9184: right after the build, so a cancel during the enumerate, pack or upload steps keeps the cache the build made
+        id: trim
+        run: |
+          python3 scripts/ci_mtimes.py save "$DERIVED/mtimes.txt"
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
+          du -sh "$DERIVED" || true
+          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
+          # DerivedData and SwiftPM over 8 GB would not fit the next runner beside a build (#8489)
+          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Save DerivedData
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' }}
+        continue-on-error: true  # a cache fault is never a red
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/DerivedData
+          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+      - name: Save SwiftPM
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' && steps.spm.outputs.cache-hit != 'true' }}
+        continue-on-error: true  # a cache fault is never a red
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/SourcePackages
+          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Enumerate and split the tests
         run: |
           set -o pipefail
@@ -160,29 +185,6 @@ jobs:
           name: shards
           path: shards/
           retention-days: 3
-      - name: Write the mtime manifest
-        id: trim
-        run: |
-          python3 scripts/ci_mtimes.py save "$DERIVED/mtimes.txt"
-          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
-          du -sh "$DERIVED" || true
-          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
-          # DerivedData and SwiftPM over 8 GB would not fit the next runner beside a build (#8489)
-          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Save DerivedData
-        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' }}
-        continue-on-error: true  # a cache fault is never a red
-        uses: actions/cache/save@v5
-        with:
-          path: .ci/DerivedData
-          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
-      - name: Save SwiftPM
-        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' && steps.spm.outputs.cache-hit != 'true' }}
-        continue-on-error: true  # a cache fault is never a red
-        uses: actions/cache/save@v5
-        with:
-          path: .ci/SourcePackages
-          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Times
         if: always()
         env:
@@ -202,6 +204,7 @@ jobs:
           {
             echo "### build job"
             echo "- DerivedData cache hit: '$HIT' (matched key: '$MATCHED')"
+            if [ -n "$MATCHED" ]; then echo "- cache warm: yes (restored $MATCHED)"; else echo "- cache warm: no (built cold)"; fi
             echo "- cache restore + checkout: $(( ${T_RESTORED:-0} - ${T_START:-0} ))s"
             echo "- build-for-testing: ${BUILD_SECS:-?}s"
             echo "- pack: ${PACK_SECS:-?}s"
