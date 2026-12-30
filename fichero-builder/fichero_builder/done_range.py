@@ -58,7 +58,9 @@ def origin_landing(worktree: str, branch: str, step: dict, other_heads: list) ->
         since = step.get("queued_at")  # a step queued before this field existed fails closed
         if since is None:
             return ""
-        finish = [_git(worktree, "log", origin, "--format=%H", f"--since={int(since)}", "-E", f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)").stdout.split() for n in issues]
+        # the commit time is compared here: git reads a small `--since=<n>` (0, 100) as an approximate date, not epoch seconds
+        logs = [_git(worktree, "log", origin, "--format=%H %ct", "-E", f"--grep=^(Fixes|Closes|Resolves) #{n}([^0-9]|$)").stdout.split("\n") for n in issues]
+        finish = [[c for c, t in (ln.split() for ln in log if ln) if int(t) >= since] for log in logs]
         return finish[0][0] if all(finish) else ""
     head = step["head"]
     if head in other_heads:
