@@ -7271,13 +7271,14 @@ The loop does not die, and does not repeat an error in silence:
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_a_lane_raising_the_same_exception_three_ticks_running_is_paused_with_one_alert`: three ticks, one failing lane;
   today there are three rows, no alert and no pause.
-- `local.reliable.one-alert-per-cause` [BROKEN] (#6589; review rank 13; 170 `gh-Tests-stuck` alerts since 2026-12-03
+- `local.reliable.one-alert-per-cause` [PARTIAL] (#6589; review rank 13; 170 `gh-Tests-stuck` alerts since 2026-12-03
   repeat the same run ids every 10 minutes, and 103 report-only `rung-security` alerts) — an alert is raised once per
   cause: a stuck hosted run alerts once per run id, a report-only rung once per changed finding set. A repeat updates
   the open alert's count and last-seen time and writes no new one. Serves: the alerts that matter are read. Test (to
   write):
   `fichero-builder/tests/test_gh_watch.py`, case `test_a_stuck_hosted_run_alerts_once_per_run_id`: three watch turns
-  over the same stuck run id; today there are three alerts. Done-check 2026-12-27: open defect or owed test: #8718 (tag unchanged; the review finding is reported, not yet reproduced here).
+  over the same stuck run id; today there are three alerts. Done-check 2026-12-27: #8718, the stuck-run part is built (see Built).
+  Built (#8718): `gh_watch.Pass.workflow` raises one `gh-<workflow>-stuck` alert for the oldest stuck run, however many runs are stuck; test `fichero-builder/tests/test_gh_watch.py::test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothing` (in place of the owed `..._once_per_run_id`). Not built: the report-only `rung-security` alerts once per changed finding set, and the open alert's count and last-seen update.
 
 A rules edit, a restart:
 
