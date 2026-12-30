@@ -565,11 +565,25 @@ def test_the_review_model_is_sonnet_unless_the_range_touches_harness_paths_or_it
     a.last_step = True
     assert work.pick_reviewer(a, str(tmp_path), "integration", head, "opus") == "opus", "the milestone's last step: one opus pass"
     a.last_step = False
-    (tmp_path / "fichero-builder").mkdir()
-    (tmp_path / "fichero-builder" / "x.py").write_text("x")
+    (tmp_path / "fichero-builder" / "fichero_builder").mkdir(parents=True)
+    (tmp_path / "fichero-builder" / "fichero_builder" / "jail.py").write_text("x")  # #9190: the trust boundary, not all of fichero-builder/
     g("add", "."), g("commit", "-qm", "harness")
     assert work.pick_reviewer(a, str(tmp_path), "integration", g("rev-parse", "HEAD"), "opus") == "opus", "a harness path: opus"
     assert work.pick_reviewer(types.SimpleNamespace(), str(tmp_path), "integration", head, "opus") == "opus", "no fast reviewer set: the full one"
+
+
+def test_harness_toml_sends_trust_boundary_paths_to_the_full_reviewer_and_every_other_path_to_the_fast_one():
+    """#9190 (owner 2026-12-30): the Opus reviewer only on the riskier paths; every other path still gets the fast reviewer, so nothing goes unreviewed."""
+    import tomllib
+    from pathlib import Path
+
+    paths = tuple(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["models"]["reviewer_paths"])
+    assert paths == tuple(work.OPUS_PATHS), "the code default and harness.toml name the same paths"
+    full = ["fichero-builder/fichero_builder/jail.py", "fichero-builder/fichero_builder/policy_hook.py", "fichero-builder/fichero_builder/land_tool.py",
+            "scripts/harness_review.py", "scripts/harness_land.py", "scripts/lane_ready_check.sh", "harness.toml"]
+    fast = ["fichero-builder/fichero_builder/queue.py", "fichero-builder/fichero_builder/console.py", "fichero-builder/tests/test_queue_verb.py", "fichero/App.swift", "docs/x.md"]
+    assert all(n.startswith(paths) for n in full), [n for n in full if not n.startswith(paths)]
+    assert not any(n.startswith(paths) for n in fast), [n for n in fast if n.startswith(paths)]
 
 
 class _Waited(Exception):

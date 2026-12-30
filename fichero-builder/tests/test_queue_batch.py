@@ -266,3 +266,27 @@ def test_a_step_sums_usd_seconds_and_turns_over_its_attempts_and_keeps_the_first
     queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
     (s,) = steps()
     assert (s["usd"], s["seconds"], s["turns"], s["tokens_first"]) == (1.5, 90, 6, 111)
+
+
+def _sized(state, first, second):
+    two_steps(state)
+    lanes = queue.load()
+    lanes[0]["steps"][0]["sized"], lanes[0]["steps"][1]["sized"] = first, second
+    queue.save(lanes)
+    fake = Fake()
+    fake.procs.model_of = lambda lane: ""
+    queue.run(fake.procs, workers_n=1, push=False, out=lambda s: None)
+    return fake
+
+
+def test_a_sized_step_on_the_model_the_live_session_runs_keeps_that_session(state):
+    """#9190: a sized step whose wanted model equals the running one no longer kills the lane's session."""
+    fake = _sized(state, "sonnet", "sonnet")
+    assert len(fake.starts) == 1 and fake.sent == ["brief b"], "the second step went into the live session"
+    assert not any(k == "session-fresh" for _, k, _ in session_rows())
+
+
+def test_a_sized_step_on_another_model_still_gets_a_session_of_its_own(state):
+    fake = _sized(state, "sonnet", "haiku")
+    assert len(fake.starts) == 2
+    assert any(k == "session-fresh" and "haiku" in d for _, k, d in session_rows())

@@ -1030,7 +1030,8 @@ def early_pool(pinned):
     if _EARLY._max_workers != n:
         _EARLY = type(_EARLY)(max_workers=n)
     return _EARLY
-OPUS_PATHS = ("fichero-builder/", "scripts/harness_", "scripts/lane_ready_check.sh", "harness.toml")
+# #9190 (owner 2026-12-30): the trust boundary only (jail, policy hook, land, the harness scripts that review and land, harness.toml); the rest gets the fast reviewer
+OPUS_PATHS = ("fichero-builder/fichero_builder/jail", "fichero-builder/fichero_builder/policy_hook", "fichero-builder/fichero_builder/land", "scripts/harness_", "scripts/lane_ready_check.sh", "harness.toml")
 
 
 def pick_reviewer(a, repo: str, branch: str, head: str, full: str) -> str:
