@@ -5105,6 +5105,7 @@ def register_generated_openapi_commands(
         ctx: typer.Context,
         doc_type: Optional[str] = typer.Option(None, '--doc-type', help='Type of document node in the hierarchy. One of: folder, group, file, page, chunk.'),
         file_type: Optional[str] = typer.Option(None, '--file-type', help='Type of source file. One of: image, pdf, audio, video, text, word, docx, epub, spreadsheet, presentation, other.'),
+        language: Optional[str] = typer.Option(None, '--language', help='The language they are written in, by name.'),
         metadata: Optional[str] = typer.Option(None, '--metadata', help='Free metadata, a JSON object. Default: {}. JSON.'),
         name: str = typer.Option(..., '--name', help="The new node's name."),
         node_kind: Optional[str] = typer.Option(None, '--node-kind', help="The node's kind (folder, page, document, ...)."),
@@ -5117,6 +5118,7 @@ def register_generated_openapi_commands(
         prototype_key: Optional[str] = typer.Option(None, '--prototype-key', help='The prototype (kind of record) the node takes its attributes from.'),
         rotation_z: Optional[float] = typer.Option(None, '--rotation-z', help='Its rotation on the canvas, in degrees.'),
         scale: Optional[float] = typer.Option(None, '--scale', help='Its scale on the canvas.'),
+        script: Optional[str] = typer.Option(None, '--script', help='The ISO 15924 script code they are written in, e.g. Latn.'),
         z_index: Optional[int] = typer.Option(None, '--z-index', help='Its stacking order on the canvas.'),
     ) -> None:
         """Create Document (POST /api/documents)."""
@@ -5126,6 +5128,7 @@ def register_generated_openapi_commands(
             payload = _build_json_payload({
                 "doc_type": doc_type,
                 "file_type": file_type,
+                "language": language,
                 "metadata": metadata,
                 "name": name,
                 "node_kind": node_kind,
@@ -5138,10 +5141,12 @@ def register_generated_openapi_commands(
                 "prototype_key": prototype_key,
                 "rotation_z": rotation_z,
                 "scale": scale,
+                "script": script,
                 "z_index": z_index,
             }, {
                 "doc_type": {'type': 'string', 'enum': ['folder', 'group', 'file', 'page', 'chunk'], 'title': 'DocType', 'description': 'Type of document node in the hierarchy.', 'x-cli-required': False},
                 "file_type": {'type': 'string', 'enum': ['image', 'pdf', 'audio', 'video', 'text', 'word', 'docx', 'epub', 'spreadsheet', 'presentation', 'other'], 'title': 'FileType', 'description': 'Type of source file.', 'x-cli-required': False},
+                "language": {'type': 'string', 'minLength': 1, 'nullable': True, 'title': 'Language', 'description': 'The language they are written in, by name.', 'x-cli-required': False},
                 "metadata": {'additionalProperties': True, 'type': 'object', 'title': 'Metadata', 'description': 'Free metadata, a JSON object.', 'default': {}, 'x-cli-required': False},
                 "name": {'type': 'string', 'minLength': 1, 'title': 'Name', 'description': "The new node's name.", 'x-cli-required': True},
                 "node_kind": {'type': 'string', 'nullable': True, 'title': 'Node Kind', 'description': "The node's kind (folder, page, document, ...).", 'x-cli-required': False},
@@ -5154,6 +5159,7 @@ def register_generated_openapi_commands(
                 "prototype_key": {'type': 'string', 'nullable': True, 'title': 'Prototype Key', 'description': 'The prototype (kind of record) the node takes its attributes from.', 'x-cli-required': False},
                 "rotation_z": {'type': 'number', 'nullable': True, 'title': 'Rotation Z', 'description': 'Its rotation on the canvas, in degrees.', 'x-cli-required': False},
                 "scale": {'type': 'number', 'nullable': True, 'title': 'Scale', 'description': 'Its scale on the canvas.', 'x-cli-required': False},
+                "script": {'type': 'string', 'nullable': True, 'title': 'Script', 'description': 'The ISO 15924 script code they are written in, e.g. Latn.', 'x-cli-required': False},
                 "z_index": {'type': 'integer', 'nullable': True, 'title': 'Z Index', 'description': 'Its stacking order on the canvas.', 'x-cli-required': False},
             }, required=True)
             return client.request("POST", endpoint_path, params=params, json=payload)
@@ -5356,8 +5362,10 @@ def register_generated_openapi_commands(
     @target_app.command("set-language-script")
     def documents_set_language_script_patch(
         ctx: typer.Context,
-        document_ids: list[str] = typer.Option(..., '--document-ids', help='The documents to set. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        document_ids: Optional[list[str]] = typer.Option(None, '--document-ids', help='The documents to set, by id. A list: repeat the flag, or give the values comma-separated, or as JSON.'),
+        folder_id: Optional[str] = typer.Option(None, '--folder-id', help='Set the documents directly inside this folder.'),
         language: Optional[str] = typer.Option(None, '--language', help='The language they are written in, by name.'),
+        name_prefix: Optional[str] = typer.Option(None, '--name-prefix', help='Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given.'),
         script: Optional[str] = typer.Option(None, '--script', help='The ISO 15924 script code they are written in, e.g. Latn.'),
     ) -> None:
         """Set Documents Language Script (PATCH /api/documents/language-script)."""
@@ -5366,11 +5374,15 @@ def register_generated_openapi_commands(
             params = None
             payload = _build_json_payload({
                 "document_ids": document_ids,
+                "folder_id": folder_id,
                 "language": language,
+                "name_prefix": name_prefix,
                 "script": script,
             }, {
-                "document_ids": {'items': {'type': 'string'}, 'type': 'array', 'minItems': 1, 'title': 'Document Ids', 'description': 'The documents to set.', 'x-cli-required': True},
+                "document_ids": {'items': {'type': 'string'}, 'type': 'array', 'title': 'Document Ids', 'description': 'The documents to set, by id.', 'x-cli-required': False},
+                "folder_id": {'type': 'string', 'nullable': True, 'title': 'Folder Id', 'description': 'Set the documents directly inside this folder.', 'x-cli-required': False},
                 "language": {'type': 'string', 'nullable': True, 'title': 'Language', 'description': 'The language they are written in, by name.', 'x-cli-required': False},
+                "name_prefix": {'type': 'string', 'nullable': True, 'title': 'Name Prefix', 'description': 'Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given.', 'x-cli-required': False},
                 "script": {'type': 'string', 'nullable': True, 'title': 'Script', 'description': 'The ISO 15924 script code they are written in, e.g. Latn.', 'x-cli-required': False},
             }, required=True)
             return client.request("PATCH", endpoint_path, params=params, json=payload)

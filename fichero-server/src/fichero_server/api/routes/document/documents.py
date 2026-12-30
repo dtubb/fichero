@@ -207,6 +207,8 @@ class DocumentCreate(BaseModel):
     rotation_z: Optional[float] = Field(default=None, description='Its rotation on the canvas, in degrees.')
     scale: Optional[float] = Field(default=None, description='Its scale on the canvas.')
     z_index: Optional[int] = Field(default=None, description='Its stacking order on the canvas.')
+    language: Optional[str] = Field(default=None, min_length=1, description='The language they are written in, by name.')
+    script: Optional[str] = Field(default=None, description='The ISO 15924 script code they are written in, e.g. Latn.')
 
     def audit_params(self) -> dict:
         """Every argument except the page's text, which the document row holds once (#5057, the
@@ -2894,6 +2896,19 @@ async def cleanup_orphan_documents(
 # =============================================================================
 
 
+def apply_language_script(doc: Document, *, language: str | None, script: str | None) -> None:
+    """Record a user's language and/or script on one document (#8460): the one writer the PATCH action and
+    document creation both use. The language goes through the resolver; the script is an ISO 15924 code the
+    caller has already checked. A fact left None stays as it is."""
+    from fichero_server.llm.language_policy import SOURCE_USER, STATUS_KNOWN, build_language_meta, set_user_language
+
+    if language is not None:
+        set_user_language(doc, language)
+    if script is not None:
+        doc.script = script
+        doc.script_meta = build_language_meta(status=STATUS_KNOWN, source=SOURCE_USER, basis="asserted by a user")
+
+
 def create_document_impl(db: Database, doc: "DocumentCreate") -> Document:
     """Create + persist a new document (validating the parent if specified)."""
     try:
@@ -2928,6 +2943,11 @@ def create_document_impl(db: Database, doc: "DocumentCreate") -> Document:
         scale=doc.scale,
         z_index=doc.z_index or 0,
     )
+    if doc.script is not None:
+        from fichero_server.models.source_declarations import assert_known_script
+
+        assert_known_script(db, doc.script)
+    apply_language_script(new_doc, language=doc.language, script=doc.script)
     if doc.parent_id:
         parent = _get_document_row(db, doc.parent_id)
         if not parent:
@@ -4067,12 +4087,6 @@ def _action_set_document_language_script(
 ) -> tuple[dict, ChangeSpec]:
     """Set a document's language and/or script, one audited action for the whole selection (#8460)."""
     from fichero_server.core.timeutil import utc_now as _utc_now
-    from fichero_server.llm.language_policy import (
-        SOURCE_USER,
-        STATUS_KNOWN,
-        build_language_meta,
-        set_user_language,
-    )
     from fichero_server.models.source_declarations import assert_known_script
 
     if params.language is None and params.script is None:
@@ -4094,13 +4108,7 @@ def _action_set_document_language_script(
         docs = [d for d in docs if (d.name or "").startswith(params.name_prefix)]
     befores = [doc.model_dump(mode="json") for doc in docs]
     for doc in docs:
-        if language is not None:
-            set_user_language(doc, language)
-        if params.script is not None:
-            doc.script = params.script
-            doc.script_meta = build_language_meta(
-                status=STATUS_KNOWN, source=SOURCE_USER, basis="asserted by a user",
-            )
+        apply_language_script(doc, language=language, script=params.script)
         doc.updated_at = _utc_now()
         db.save(doc)
 

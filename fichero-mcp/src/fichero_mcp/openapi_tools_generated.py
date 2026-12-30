@@ -2340,6 +2340,7 @@ def fichero_documents_create(
     *,
     doc_type: Annotated[Optional[str], Field(description='Type of document node in the hierarchy. One of: folder, group, file, page, chunk.')] = None,
     file_type: Annotated[Optional[str], Field(description='Type of source file. One of: image, pdf, audio, video, text, word, docx, epub, spreadsheet, presentation, other.')] = None,
+    language: Annotated[Optional[str], Field(description='The language they are written in, by name.')] = None,
     metadata: Annotated[Optional[dict[str, Any]], Field(description='Free metadata, a JSON object. Default: {}.')] = None,
     name: Annotated[str, Field(description="The new node's name.")],
     node_kind: Annotated[Optional[str], Field(description="The node's kind (folder, page, document, ...).")] = None,
@@ -2352,10 +2353,11 @@ def fichero_documents_create(
     prototype_key: Annotated[Optional[str], Field(description='The prototype (kind of record) the node takes its attributes from.')] = None,
     rotation_z: Annotated[Optional[float], Field(description='Its rotation on the canvas, in degrees.')] = None,
     scale: Annotated[Optional[float], Field(description='Its scale on the canvas.')] = None,
+    script: Annotated[Optional[str], Field(description='The ISO 15924 script code they are written in, e.g. Latn.')] = None,
     z_index: Annotated[Optional[int], Field(description='Its stacking order on the canvas.')] = None,
 ) -> Any:
     'Create Document\n\nCreate a new document.\n\nRoute: POST /api/documents (toolset `documents`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/documents", json=_rt.body({"doc_type": doc_type, "file_type": file_type, "metadata": metadata, "name": name, "node_kind": node_kind, "page_content": page_content, "parent_id": parent_id, "path": path, "position_x": position_x, "position_y": position_y, "position_z": position_z, "prototype_key": prototype_key, "rotation_z": rotation_z, "scale": scale, "z_index": z_index}))
+    return _rt.call("POST", "/api/documents", json=_rt.body({"doc_type": doc_type, "file_type": file_type, "language": language, "metadata": metadata, "name": name, "node_kind": node_kind, "page_content": page_content, "parent_id": parent_id, "path": path, "position_x": position_x, "position_y": position_y, "position_z": position_z, "prototype_key": prototype_key, "rotation_z": rotation_z, "scale": scale, "script": script, "z_index": z_index}))
 
 
 def fichero_documents_batch_exclude(
@@ -2452,12 +2454,14 @@ def fichero_documents_pages_in_icloud(
 
 def fichero_documents_set_language_script(
     *,
-    document_ids: Annotated[list[Any], Field(description='The documents to set.')],
+    document_ids: Annotated[Optional[list[Any]], Field(description='The documents to set, by id.')] = None,
+    folder_id: Annotated[Optional[str], Field(description='Set the documents directly inside this folder.')] = None,
     language: Annotated[Optional[str], Field(description='The language they are written in, by name.')] = None,
+    name_prefix: Annotated[Optional[str], Field(description='Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given.')] = None,
     script: Annotated[Optional[str], Field(description='The ISO 15924 script code they are written in, e.g. Latn.')] = None,
 ) -> Any:
     'Set Documents Language Script\n\nSet the language and/or script of one or many documents, audited and undoable (#8460).\n\nRoute: PATCH /api/documents/language-script (toolset `documents`; changes data, as the agent account when one exists).'
-    return _rt.call("PATCH", "/api/documents/language-script", json=_rt.body({"document_ids": document_ids, "language": language, "script": script}))
+    return _rt.call("PATCH", "/api/documents/language-script", json=_rt.body({"document_ids": document_ids, "folder_id": folder_id, "language": language, "name_prefix": name_prefix, "script": script}))
 
 
 def fichero_documents_missing_originals(
