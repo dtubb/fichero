@@ -1468,11 +1468,14 @@ def test_an_early_review_that_could_not_reach_its_api_is_retried_not_a_fix_round
 
 
 def test_the_early_review_pool_is_review_at_once_wide_9189(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
     """#9189: only 2 model reviews ran at once across all lanes; `[review].at_once` (default 6) sizes the pool."""
     (tmp_path / "harness.toml").write_text("[review]\nat_once = 4\n")
     assert work.early_pool(tmp_path)._max_workers == 4
     (tmp_path / "harness.toml").write_text("[check]\n")
     assert work.early_pool(tmp_path)._max_workers == 6, "unset: the default"
     (tmp_path / "harness.toml").write_text("[review]\nat_once = 0\n")
-    with pytest.raises(ValueError):
-        work.early_pool(tmp_path)
+    assert work.early_pool(tmp_path)._max_workers == 6, "a bad width keeps the pool as it is"
+    (tmp_path / "harness.toml").write_text('[review]\nat_once = ["x"]\n')
+    assert work.early_pool(tmp_path)._max_workers == 6
+    assert [r["step"] for r in journal.read() if r.get("step") == "review-pool"], "one row says why"

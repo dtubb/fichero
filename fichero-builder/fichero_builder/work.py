@@ -1016,14 +1016,19 @@ REVIEW_AT_ONCE = 6  # #9189: `[review].at_once` default; was a fixed 2 across al
 
 
 def early_pool(pinned):
-    """The early-review pool, `[review].at_once` wide (#9189, default 6) as the pinned rules say; a changed width makes a new pool, the old one finishes its reviews."""
+    """The early-review pool, `[review].at_once` wide (#9189, default 6) as the pinned rules say; a changed width makes a new pool, the old one finishes its reviews.
+    A value that is not a whole number of at least 1 keeps the current width and writes one row: a typo in the rules never stops a lane's chain."""
     global _EARLY
+    n = REVIEW_AT_ONCE
     try:
-        n = int(tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("review", {}).get("at_once", REVIEW_AT_ONCE))
+        n = tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("review", {}).get("at_once", REVIEW_AT_ONCE)
     except (OSError, ValueError):
-        n = REVIEW_AT_ONCE
-    if n < 1:
-        raise ValueError(f"harness.toml [review].at_once must be at least 1 (got {n})")
+        pass
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        if getattr(early_pool, "told", None) != n:
+            early_pool.told = n
+            journal.append("work", step="review-pool", ok=False, detail=f"[review].at_once = {n!r} is not a whole number of at least 1: the pool stays {_EARLY._max_workers} wide")
+        return _EARLY
     if _EARLY._max_workers != n:
         _EARLY = type(_EARLY)(max_workers=n)
     return _EARLY
