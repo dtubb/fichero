@@ -7241,13 +7241,13 @@ The loop does not die, and does not repeat an error in silence:
   `helper-error` alert. Not yet: the case list is written in the test and checked against the source, not read from
   it, so a new unguarded helper is not caught. Tests: the case above and
   `test_the_same_helper_error_three_ticks_running_is_one_alert`. Done-check 2026-12-27: built (#7308: `queue._safe`; `fichero-builder/tests/test_loop_survives.py` passes); not yet: the helper list is hand-written.
-- `local.reliable.full-disk-does-not-kill-the-loop` [BROKEN] (#6589; test review G2; three loop deaths with no space
+- `local.reliable.full-disk-does-not-kill-the-loop` [BUILT] (#6589; test review G2; three loop deaths with no space
   left, in the journal's lock) — a full disk does not raise out of `journal.Lock` or `journal.append` into the tick
   (`journal.py:85`): the loop holds new work, raises one alert naming the volume, keeps the row in memory until it can
   be written, and goes on ticking. Serves rules 1 and 2. Test (to write):
   `fichero-builder/tests/test_journal.py`, case
   `test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert`: the write raises
-  `ENOSPC`; today the exception ends the loop. Done-check 2026-12-27: open defect or owed test: #8717 (tag unchanged; the review finding is reported, not yet reproduced here).
+  `ENOSPC`; today the exception ends the loop. Built (#8717): `journal.append` catches `ENOSPC`, holds rows in memory, raises one alert, writes them on the next success; test passes. `journal.Lock` is not guarded.
 - `local.reliable.loop-agent-start-is-proven` [GAP] (#6589; test review G3; the loop agent restarted 106 times in 35
   minutes because its code root was missing) — the loop agent's own command, run with its own environment, imports the
   package; a start that cannot import writes one alert and backs off, where today the agent restarts at once. Today the

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import errno
 import fcntl
 import json
 import os
@@ -37,9 +38,28 @@ def append(event: str, **fields) -> dict:
     line = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "event": event, **fields}
     p = path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open("a") as f:
-        f.write(json.dumps(line, sort_keys=True) + "\n")
+    with _HELD_LOCK:
+        queued = [*_HELD, line]
+        try:
+            with p.open("a") as f:
+                f.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in queued))
+        except OSError as e:
+            if e.errno != errno.ENOSPC:
+                raise
+            # local.reliable.full-disk-does-not-kill-the-loop (#8717): keep the row in memory, say so once, go on ticking
+            if not _HELD:
+                alert = {"ts": line["ts"], "event": "alert", "id": f"journal-disk-full-{os.getpid()}-{int(time.time())}", "lane": "loop", "step": "journal",
+                         "what": f"the disk holding {p.parent} is full: journal rows are held in memory until they can be written", "evidence": str(p), "actions": []}
+                _HELD.append(alert)
+                print(f"journal: {alert['what']}", file=sys.stderr, flush=True)
+            _HELD.append(line)
+        else:
+            _HELD.clear()
     return line
+
+
+_HELD: list[dict] = []  # rows the full disk refused, written in order by the next append that succeeds
+_HELD_LOCK = threading.RLock()
 
 
 def read() -> list[dict]:
