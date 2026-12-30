@@ -1819,9 +1819,9 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         send_fix(lane, s, text, r.get("findings") or r["why"], r["why"], procs, handles, move)
         return True
     judged = s.get("head") or s.get("checked_head", "")
-    if r.get("kind") == "error" and not r.get("crash") and lane.get("kind") != "external" and s.get("env_retry_head") != judged:
-        # #6893: a check that could not run (runner, network, fetch) is run once more at once by the rule; the same error again at that head
-        # is an alert as before: a worker cannot fix a runner
+    if r.get("kind") == "error" and str(r.get("why", "")).startswith(work.NETWORK_DOWN):  # #8634: a chain's rebase met an outage: the done step waits and is checked again, one alert
+        return net_outage.requeue(alert, move, lane["id"], s, r["why"], "done")
+    if r.get("kind") == "error" and not r.get("crash") and lane.get("kind") != "external" and s.get("env_retry_head") != judged:  # #6893: a check that could not run is run once more at once; the same error again is an alert
         s["env_retry_head"] = judged
         journal.append("auto", rule="environment-red-retries", lane=lane["id"], step=s["step"], detail=f"retried at once at {judged[:9]}: {r['why'][:200]}")
         move(s, "done", f"environment red, retried at once: {r['why']}")

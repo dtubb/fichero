@@ -603,7 +603,7 @@ Spec-change: owner 2026-11-20.
   sleeps; a check chain's own rebase is never answered from the pause and really tries the network (`test_work_verb.py`, the chain case of the same test); the queue puts the step back to queued, with one alert per outage (`fichero-builder/fichero_builder/net_outage.py`), never a conflict or a block (#8634; tests
   `fichero-builder/tests/test_work_verb.py::test_a_dns_outage_is_one_retry_then_network_down_and_the_next_tries_wait_without_sleeping`,
   `fichero-builder/tests/test_auto_rules.py::test_ten_steps_hit_by_one_network_outage_raise_one_alert`,
-  `fichero-builder/tests/test_auto_rules.py::test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked`). A base run that cannot start is infra, not a verdict
+  `fichero-builder/tests/test_auto_rules.py::test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked`); a done step whose check chain's rebase met the outage goes back to done, not to the environment-red retry that blocks after one more try, and is checked again on the next tick, the first failure of the outage the one alert (`net_outage.requeue(..., "done")` from `queue.tick_lane`; `fichero-builder/tests/test_auto_rules.py::test_a_done_step_whose_check_chain_rebase_met_the_network_down_is_checked_again_never_blocked`). A base run that cannot start is infra, not a verdict
   (`fichero-builder/fichero_builder/check_tool.py`). Left: a push or a GitHub call that meets an outage. Acceptance: with the remote unreachable for ten ticks a step in rebase stays in
   one `infra-wait` state with one row and no alert, and goes on by itself when the remote answers. Serves: reliable.
   Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23)
