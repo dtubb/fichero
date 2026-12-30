@@ -3,7 +3,8 @@ name: Swift shards
 # Spec: docs/contributor_manual/specs/harness/builder-throughput.md (local.throughput.hosted-swift-beside-the-macs).
 # A whole Swift check on hosted macOS runners, beside the iMac and the Pro: the builder dispatches it on a train candidate
 # (inputs `sha` and `ref`), polls the run and reads the result-* artifacts. Report-only on GitHub: it is never a required check.
-# build: build-for-testing once (DerivedData + SwiftPM cached per `ref`, so a candidate starts warm; source mtimes restored for
+# build: build-for-testing once (DerivedData + SwiftPM cached per `ref`, saved right after the build so a cancel keeps it; a push to
+#        `integration` runs only this job and seeds the `integration-` entries the trains restore from (#9184); so a candidate starts warm; source mtimes restored for
 #        unchanged blobs so a warm run is incremental; Xcode compilation caching off and its store never
 #        cached: it filled the disk on restore, #8489; disk freed first; `shards2-` entries only), enumerate the tests, split them by suite into
 #        SHARDS shards, upload the Products (tar, symlinks kept) and the shard lists.
@@ -20,10 +21,15 @@ on:
         description: the train or branch name the cache is keyed by
         required: true
   push:
-    branches: ['trial/**']
+    branches: ['trial/**', 'integration']  # #9184: a landing seeds the cache the trains restore from
 
 permissions:
   contents: read
+
+# #9184: landings on integration queue one build behind the running one (never cancelled, the cache is saved after the build); a dispatch has its own group per sha
+concurrency:
+  group: ${{ github.event_name == 'push' && format('swift-shards-push-{0}', github.ref) || format('swift-shards-{0}', inputs.sha) }}
+  cancel-in-progress: false
 
 env:
   XCODE_MAJOR: '27'
@@ -74,6 +80,7 @@ jobs:
           key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
           restore-keys: |
             shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-
+            shards2-dd-xcode${{ env.XCODE_MAJOR }}-integration-
             shards2-dd-xcode${{ env.XCODE_MAJOR }}-
       - name: Restore source mtimes for unchanged files
         # A fresh checkout stamps every file with now, which makes Xcode rebuild everything. The manifest saved with the
@@ -98,7 +105,32 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation CODE_SIGNING_ALLOWED=NO \
             COMPILATION_CACHE_ENABLE_CACHING=NO ENABLE_CODE_COVERAGE=NO COMPILER_INDEX_STORE_ENABLE=NO | tail -n 120
           echo "BUILD_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
+      - name: Write the mtime manifest
+        # #9184: right after the build, so a cancel during the enumerate, pack or upload steps keeps the cache the build made
+        id: trim
+        run: |
+          python3 scripts/ci_mtimes.py save "$DERIVED/mtimes.txt"
+          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
+          du -sh "$DERIVED" || true
+          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
+          # DerivedData and SwiftPM over 8 GB would not fit the next runner beside a build (#8489)
+          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Save DerivedData
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' }}
+        continue-on-error: true  # a cache fault is never a red
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/DerivedData
+          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
+      - name: Save SwiftPM
+        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' && steps.spm.outputs.cache-hit != 'true' }}
+        continue-on-error: true  # a cache fault is never a red
+        uses: actions/cache/save@v5
+        with:
+          path: .ci/SourcePackages
+          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Enumerate and split the tests
+        if: ${{ github.event_name != 'push' || github.ref_name != 'integration' }}
         run: |
           set -o pipefail
           xctestrun="$(ls "$DERIVED"/Build/Products/*.xctestrun | head -1)"
@@ -139,6 +171,7 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as s: s.write(f"- {msg}\n")
           PY
       - name: Pack the products
+        if: ${{ github.event_name != 'push' || github.ref_name != 'integration' }}
         run: |
           t0=$(date +%s)
           du -sh "$DERIVED/Build/Products" || true
@@ -150,39 +183,18 @@ jobs:
           ls -lh products.tar.zst
           echo "PACK_SECS=$(( $(date +%s) - t0 ))" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v6
+        if: ${{ github.event_name != 'push' || github.ref_name != 'integration' }}
         with:
           name: products
           path: products.tar.zst
           compression-level: 0
           retention-days: 3
       - uses: actions/upload-artifact@v6
+        if: ${{ github.event_name != 'push' || github.ref_name != 'integration' }}
         with:
           name: shards
           path: shards/
           retention-days: 3
-      - name: Write the mtime manifest
-        id: trim
-        run: |
-          python3 scripts/ci_mtimes.py save "$DERIVED/mtimes.txt"
-          rm -rf "$DERIVED/Logs" "$DERIVED/Index.noindex" "$DERIVED/CompilationCache.noindex"
-          du -sh "$DERIVED" || true
-          size="$(du -sg .ci 2>/dev/null | awk '{print $1}')"
-          # DerivedData and SwiftPM over 8 GB would not fit the next runner beside a build (#8489)
-          if [ "${size:-0}" -le 8 ]; then echo "save=true" >> "$GITHUB_OUTPUT"; else echo "save=false" >> "$GITHUB_OUTPUT"; fi
-      - name: Save DerivedData
-        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' }}
-        continue-on-error: true  # a cache fault is never a red
-        uses: actions/cache/save@v5
-        with:
-          path: .ci/DerivedData
-          key: shards2-dd-xcode${{ env.XCODE_MAJOR }}-${{ env.CACHE_REF }}-${{ env.CANDIDATE }}
-      - name: Save SwiftPM
-        if: ${{ !cancelled() && steps.trim.outputs.save == 'true' && steps.spm.outputs.cache-hit != 'true' }}
-        continue-on-error: true  # a cache fault is never a red
-        uses: actions/cache/save@v5
-        with:
-          path: .ci/SourcePackages
-          key: shards2-spm-xcode${{ env.XCODE_MAJOR }}-${{ hashFiles('fichero/fichero.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
       - name: Times
         if: always()
         env:
@@ -202,6 +214,7 @@ jobs:
           {
             echo "### build job"
             echo "- DerivedData cache hit: '$HIT' (matched key: '$MATCHED')"
+            if [ -n "$MATCHED" ]; then echo "- cache warm: yes (restored $MATCHED)"; else echo "- cache warm: no (built cold)"; fi
             echo "- cache restore + checkout: $(( ${T_RESTORED:-0} - ${T_START:-0} ))s"
             echo "- build-for-testing: ${BUILD_SECS:-?}s"
             echo "- pack: ${PACK_SECS:-?}s"
@@ -221,6 +234,7 @@ jobs:
   shard:
     name: shard ${{ matrix.shard }}
     needs: build
+    if: ${{ github.event_name != 'push' || github.ref_name != 'integration' }}  # #9184: an integration push only seeds the build's cache; a dispatch on integration runs the shards
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
