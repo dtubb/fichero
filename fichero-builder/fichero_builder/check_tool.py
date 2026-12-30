@@ -3478,8 +3478,7 @@ def _rung_alert(name: str, detail: str) -> None:
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
     rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the same text is not alerted again
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    step, what = f"rung-{name}", detail[:300]
-    report_only_security = name == "security" and "(report-only)" in what  # #8718: its alert is auto-dismissed, so "answered" must not reopen it
+    step, what, report_only_security = f"rung-{name}", detail[:300], name == "security" and "(report-only)" in detail[:300]  # #8718: auto-dismissed, so "answered" must not reopen it
     if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and (report_only_security or r.get("id") not in answered) for r in rows):
         return
     n = journal.next_alert_number()
