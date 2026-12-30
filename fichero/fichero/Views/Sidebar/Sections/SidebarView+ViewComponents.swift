@@ -65,6 +65,12 @@ extension SidebarView {
         let byMac = SidebarProjectSections.splitByMac(sections.projects) { header in
             libraryManager.openLibraries.first { $0.id == header.libraryId && $0.pinnedToHost }?.host.url.absoluteString
         }
+        // A project the engine knows that is closed shows dimmed, and a click opens it (#9097, owner 2026-12-30). Local engine only:
+        // a remote Mac's known list is its own.
+        let closedRows = EngineConfig.requiresExternalBackendConnection ? [] : ClosedProjectRows.rows(
+            known: KnownLibraryRegistryStore.shared.libraries,
+            openPaths: libraryManager.openLibraries.map(\.url.path),
+            exists: { FileManager.default.fileExists(atPath: $0) })
         List(selection: sidebarSelectionBinding) {
             // Its own section with no heading, so the Projects section after it is a peer, as Finder's
             // Favourites and Locations are (Daniel, 2026-10-11): a sidebar list draws a section's heading
@@ -79,7 +85,7 @@ extension SidebarView {
                     alwaysThereProjectItems(top)
                 }
             }
-            if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty || !MissingLibraryNotice.shared.paths.isEmpty {
+            if !byMac.local.isEmpty || !libraryManager.hostGoneRows.isEmpty || !MissingLibraryNotice.shared.paths.isEmpty || !closedRows.isEmpty {
                 Section {
                     ForEach(byMac.local) { libraryHeader in
                         unifiedLibrarySection(libraryHeader)
@@ -88,6 +94,9 @@ extension SidebarView {
                         HostGoneRowView(row: row) { libraryManager.forgetHostGoneRow(id: row.id) }
                     }
                     ForEach(MissingLibraryNotice.shared.paths, id: \.self) { MissingLibraryRow(path: $0) }
+                    ForEach(closedRows) { entry in
+                        ClosedProjectRow(entry: entry) { _ = libraryManager.openLibrary(at: URL(fileURLWithPath: entry.path)) }
+                    }
                 } header: {
                     Text(SidebarProjectSections.projectsHeading)
                         .accessibilityIdentifier(SidebarAccessibilityID.projectsHeading)
@@ -155,6 +164,14 @@ extension SidebarView {
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier(SidebarAccessibilityID.list)
+        // The sidebar reads the engine's known list again every few seconds, so a project made from the CLI, MCP or
+        // AppleScript shows without Finder (#9097).
+        .task {
+            while !Task.isCancelled {
+                await KnownLibraryRegistryStore.shared.refresh()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
         .confirmationDialog(
             machineToForget?.question ?? "",
             isPresented: Binding(get: { machineToForget != nil }, set: { if !$0 { machineToForget = nil } }),
