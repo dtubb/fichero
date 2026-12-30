@@ -348,7 +348,8 @@ def judge(h: Hosted, sha: str, base: str, cfg: Cfg, alert: Callable[[str], None]
         if end == "timeout":
             v.timeout, v.checks = True, [_row(c) for c in got.values()]
             return v
-        record([j for c in got.values() if c.get("run_id") for j in h.jobs(c["run_id"])] or list(got.values()), sha, cfg)
+        # an Actions check bills by its run's jobs; a check with no run (Xcode Cloud) bills as itself, in a mixed result too
+        record([j for c in got.values() for j in (h.jobs(c["run_id"]) if c.get("run_id") else [c])], sha, cfg)
         reds: dict = {}
         for name, c in got.items():
             if c["conclusion"] == "success":
@@ -591,6 +592,8 @@ def nightly_part(cfg: Cfg, h: Hosted, sha: str, night: str, alert: Callable[[str
     a train's are, against the last published night's sha. (rc, report: each check and its minutes). A fallback is rc 0: the local
     verify, which runs beside this, judges the night and the report says CI did not run. A red or missing check is rc 1."""
     b = f"nightly/{night}"
+    if why := at_cap(cfg, clock()):
+        return 0, f"CI did not run: {why}; the local verify judged the night"
     if err := h.push(sha, b):
         return 0, f"CI did not run: {b} was not pushed ({err}); the local verify judged the night"
     try:
