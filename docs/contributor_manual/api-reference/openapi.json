@@ -80375,7 +80375,8 @@
       "DocumentCitationsResponse": {
         "properties": {
           "self": {
-            "$ref": "#/components/schemas/Reference"
+            "$ref": "#/components/schemas/Reference",
+            "nullable": true
           },
           "references": {
             "items": {
@@ -80394,7 +80395,6 @@
         },
         "type": "object",
         "required": [
-          "self",
           "references",
           "links"
         ],
