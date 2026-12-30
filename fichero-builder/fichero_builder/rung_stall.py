@@ -63,10 +63,8 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
                 return
     t = threading.Thread(target=watch, name=f"rung-watch-{tid}-{rung}", daemon=True)
     t.start()
-    ok, res = False, None
     try:
-        res = fn(*args, **kw)
-        ok = True
+        return True, fn(*args, **kw), 0.0  # returned from inside the try: a Stalled landing after the result exists cannot throw a passed rung away for long
     except Stalled:
         pass
     finally:
@@ -76,7 +74,7 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
                     done.set()
             except Stalled:
                 pass
-    return (True, res, 0.0) if ok else (False, None, stalled[0] if stalled else limit)
+    return False, None, stalled[0] if stalled else limit
 
 
 def supervise(fn: Callable, rung: str, *args, tid: str, limit: float | None = None, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw) -> tuple[bool | None, str]:

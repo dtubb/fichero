@@ -2691,8 +2691,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     fcntl.flock(f, fcntl.LOCK_UN)
                 except BlockingIOError:  # #7816: say who holds it (daily-builds, another ladder), once, before the wait
                     holder = lp.read_text().strip() or "?"
-                    journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder,
-                                   detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
+                    journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder, detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
             if wait_s is not None:
                 t0 = time.time()
                 while True:
@@ -2734,7 +2733,8 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
                     time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
-        print(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}", end="", file=f, flush=True)  # #8306
+        f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
+        f.flush()
         yield
         if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
             lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()
