@@ -105,9 +105,6 @@ def load(rules: dict) -> Cfg:
     return train_areas.apply(cfg, t)
 
 
-BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's files
-
-
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
     """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
     [check.guard_inputs] entry naming a file, or a path under one); "app" when a path is under `build_paths` and all are, "app+engine" when a Swift path comes with any other (#9183); else "builder" when every path is under fichero-builder/ or scripts/, else "engine" (Python outside the builder, alone or with builder files; also a non-Python, non-doc file such as AGENTS.md). An `.md`
@@ -119,10 +116,7 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
     if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
         return "docs"
-    builder = [f for f in files if f.startswith(BUILDER_PATHS)]
-    app = [f for f in files if f.startswith(tuple(build_paths or ("\0",))) and f not in work.CONTRACT_OUTPUTS]  # a generated contract output is not Swift evidence
-    engine = [f for f in files if f not in builder and f not in app and not (app and (f in work.CONTRACT_OUTPUTS or f.startswith("docs/") or ("/" not in f and f.endswith(".md"))))]  # beside Swift, a doc or a contract output is no Python
-    return ("app+engine" if engine or builder else "app") if app else "builder" if builder and not engine else "engine"
+    return train_areas.python_area(files, build_paths, work.CONTRACT_OUTPUTS)
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:

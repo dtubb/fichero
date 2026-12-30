@@ -10,6 +10,17 @@ MEM = ("docs", *PY, "app+engine")  # the areas with a size memory of their own (
 TESTERS = ("hosted-linux", "mac", "hosted-macos", "mac-swift")  # #9183: who may give an area's train its verdict: GitHub's Linux and a Mac gate (builder, engine), GitHub's macOS and the Mac Swift runners (app, app+engine); docs names none (the guards only)
 AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps", "testers")  # what an area table may set; the rest of [train] is shared
 
+BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's files
+
+
+def python_area(files: list[str], build_paths: tuple, contract: frozenset | set | tuple) -> str:
+    """#9183: the area of a diff that is not docs: app (Swift only), app+engine (Swift with any other path), builder (BUILDER_PATHS only), else engine.
+    A generated contract output is not Swift evidence, and beside Swift a doc or a contract output is no Python."""
+    builder = [f for f in files if f.startswith(BUILDER_PATHS)]
+    app = [f for f in files if f.startswith(tuple(build_paths or ("\0",))) and f not in contract]
+    engine = [f for f in files if f not in builder and f not in app and not (app and (f in contract or f.startswith("docs/") or ("/" not in f and f.endswith(".md"))))]
+    return ("app+engine" if engine or builder else "app") if app else "builder" if builder and not engine else "engine"
+
 
 def family(area: str) -> str:
     """The three-way split the speed and health numbers keep: app (with app+engine), docs, other (builder and engine)."""
