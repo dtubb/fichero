@@ -124,14 +124,24 @@ def diff_adds(diff: str) -> dict:
     return out
 
 
+def same_job_words(diff: str) -> list[str]:
+    """The job words of the diff's new public functions: what the existing tree is searched for."""
+    return sorted({w for _, _, n in diff_adds(diff)["defs"] for w in job_words(n)})
+
+
 def one_path_block(diff: str, existing_defs: list[tuple[str, int, str]], existing_files: list[str]) -> str:
     """The prompt's ONE-PATH block (#8512): the diff's new public functions, routes, scripts and workflow files, each beside the
     existing code with the same job (`file:line`); a def or file the diff itself removes is not an existing path. Never empty."""
     adds = diff_adds(diff)
     added = {(p, n) for p, _, n in adds["defs"]}
     lines = []
+    by_word: dict[str, list] = {}  # one pass over the tree's names: a new name is compared only with those sharing a job word
+    for d in existing_defs:
+        for w in job_words(d[2]):
+            by_word.setdefault(w, []).append(d)
     for path, ln, name in adds["defs"]:
-        old = [f"{op}:{ol} {on}" for op, ol, on in existing_defs
+        cands = {d for w in job_words(name) for d in by_word.get(w, ())}
+        old = [f"{op}:{ol} {on}" for op, ol, on in sorted(cands)
                if (op, on) not in added and (op, on) not in adds["removed"] and on != name and "test" not in op.lower() and same_job(name, on)]
         lines.append(f"NEW function {path}:{ln} {name}" + (f" ~ SAME JOB AS {'; '.join(old[:5])}" if old else " (no existing function of the same job by name)"))
     lines += [f"NEW route {p}:{n} {r}" for p, n, r in adds["routes"]]
