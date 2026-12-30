@@ -9,7 +9,7 @@ import SwiftUI
 struct ReferenceEditSheet: View {
     let reference: Components.Schemas.Reference
     /// Async save; throwing surfaces an inline error and keeps the sheet open.
-    let onSave: @MainActor ([String: Any]) async throws -> Void
+    let onSave: @MainActor (Components.Schemas.ReferencePatchRequest) async throws -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var title: String
@@ -22,7 +22,7 @@ struct ReferenceEditSheet: View {
 
     init(
         reference: Components.Schemas.Reference,
-        onSave: @escaping @MainActor ([String: Any]) async throws -> Void
+        onSave: @escaping @MainActor (Components.Schemas.ReferencePatchRequest) async throws -> Void
     ) {
         self.reference = reference
         self.onSave = onSave
@@ -94,22 +94,19 @@ struct ReferenceEditSheet: View {
         }
     }
 
-    /// Snake-case patch matching the backend Reference fields. Empty text clears
-    /// the string field; a blank year is omitted (not cleared).
-    private func buildPatch() -> [String: Any] {
+    /// The patch the backend's Reference fields take. Empty text clears the string field; a blank year is
+    /// omitted (not cleared).
+    private func buildPatch() -> Components.Schemas.ReferencePatchRequest {
         let parsedAuthors = authors
             .split(separator: ",")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        var patch: [String: Any] = [
-            "title": title.trimmingCharacters(in: .whitespaces),
-            "authors": parsedAuthors,
-            "journal_or_book": journal.trimmingCharacters(in: .whitespaces),
-            "doi": doi.trimmingCharacters(in: .whitespaces)
-        ]
-        if let year = Int(yearText.trimmingCharacters(in: .whitespaces)) {
-            patch["year"] = year
-        }
-        return patch
+        return .init(
+            authors: parsedAuthors,
+            title: title.trimmingCharacters(in: .whitespaces),
+            year: Int(yearText.trimmingCharacters(in: .whitespaces)),
+            journalOrBook: journal.trimmingCharacters(in: .whitespaces),
+            doi: doi.trimmingCharacters(in: .whitespaces)
+        )
     }
 }

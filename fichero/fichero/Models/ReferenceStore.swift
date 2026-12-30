@@ -99,9 +99,8 @@ final class ReferenceStore: ObservableDomainStore {
 
     /// Patch a reference's metadata (undoable, 409-guarded server-side). The
     /// server returns the updated reference, which replaces its row by id.
-    func patchReference(_ referenceId: String, patch: [String: Any]) async throws {
-        let data = try await entityService.patchReference(referenceId, patch: patch)
-        let updated = try JSONDecoder().decode(Components.Schemas.Reference.self, from: data)
+    func patchReference(_ referenceId: String, patch: Components.Schemas.ReferencePatchRequest) async throws {
+        let updated = try await entityService.patchReference(referenceId, patch: patch)
         if let index = references.firstIndex(where: { $0.id == referenceId }) {
             references[index] = updated
         }
@@ -119,8 +118,7 @@ final class ReferenceStore: ObservableDomainStore {
 
     private func refetchSelfRef() async throws {
         guard let selfId = selfRef?.id else { return }
-        let data = try await entityService.getReference(selfId)
-        selfRef = try JSONDecoder().decode(Components.Schemas.Reference.self, from: data)
+        selfRef = try await entityService.getReference(selfId).reference
     }
 
     // MARK: - ObservableDomainStore
