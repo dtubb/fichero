@@ -141,7 +141,27 @@ def _live_milestones() -> set[str] | None:
     return {line.strip() for line in proc.stdout.splitlines() if line.strip()}
 
 
+def write_known() -> int:
+    """#9176 `--write`: the known file with the current tree's new offenders APPENDED (a plan file, a spec with no or an off-list milestone,
+    a spec with build-order sections the file does not list). Nothing is removed and no count is raised: what still fails after this is a
+    person's, and the loop (`milestones-known-regen`) commits the file only when it differs by appended entries."""
+    known, targets = _known(), _targets()
+    known["plans"] += [p for p in _plan_files() if p not in known["plans"]]
+    for spec in (p for p in scan_rglob(SPECS_DIR, "*.md") if not _is_scaffold(p)):
+        rel, name = spec.relative_to(SPECS_DIR).as_posix(), _declared_milestone(spec)
+        if name is None and rel not in known["no_milestone"] and spec.stem not in MILESTONE_GRANDFATHERED:
+            known["no_milestone"].append(rel)
+        elif name is not None and target_milestones.milestone_name(name) not in targets and rel not in known["off_list"]:
+            known["off_list"][rel] = name
+        if rel not in known["build_orders"] and (n := len(BUILD_ORDER.findall(spec.read_text(encoding="utf-8")))):
+            known["build_orders"][rel] = n
+    KNOWN.write_text(json.dumps(known, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
 def main() -> int:
+    if "--write" in sys.argv:
+        return write_known()
     if not SPECS_DIR.exists():
         print(f"FAIL: specs directory missing: {SPECS_DIR}")
         return 1
