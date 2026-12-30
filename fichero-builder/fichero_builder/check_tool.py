@@ -3621,7 +3621,7 @@ def unit(root, changed: list[str], cfg: Config, tests_run_elsewhere: bool = True
     changed tests, `[check].always_tests`), or the whole suite when a change cannot be placed. A changed test file already ran in
     red-on-base (`tests_run_elsewhere`) and is not run twice, unless the whole suite runs. The nightly `verify-all --full` runs everything.
     Journals how many test files ran, how many tests passed, and why. Off with no `[check].always_tests`. `everything`: the whole suite
-    (the merge train's unit tier, once per train). `end_known`: a green run ends the known reds whose file it ran (the train's selected run). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
+    (the merge train's unit tier, once per train). `end_known`: a green run ends the known reds whose file it ran (the train's selected run; a fallback to a directory run ends nothing, entries name files). `base`: files -> {file: red on the lane's base}, for the known reds (#6894)."""
     from . import affected
     if not cfg.always_tests and not cfg.preboard_affected:
         return {"ok": True, "skipped": True, "stdout_tail": ("no full suite: the unit tier ran nothing, " if everything else "skipped: ") + "no [check].always_tests", "results": []}
@@ -3703,7 +3703,7 @@ def _past_known_reds(run, changed: list[str], tracked: list[str], base, everythi
         def end(d):
             for c in [c for c in d if c not in left_out and (everything or d[c].get("file") in ended_in)]:
                 del d[c]
-                journal.append("known-red-ended", test=c, detail="green in the merge train's whole unit run")
+                journal.append("known-red-ended", test=c, detail=f"green in the merge train's {'whole' if everything else 'selected'} unit run")
         _known_reds(end)
     return r, left_out
 

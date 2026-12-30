@@ -91,9 +91,13 @@ def test_the_trains_selected_run_ends_only_the_entries_whose_file_it_ran_green(u
     repo, cfg, reds, _runs, _gh = unit_env
     check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=lambda files: dict.fromkeys(files, True))
     assert OLD in _listed()
+    unrun = "pkg/tests/test_unrun.py::test_x"  # listed, but its file is not in the selection
+    check_tool._known_reds(lambda d: d.update({unrun: {"file": "pkg/tests/test_unrun.py", "first_seen": "t", "issue": 902}}))
     reds.clear()  # fixed on the land branch
     assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False)["ok"] and OLD in _listed(), "a selection run without end_known leaves it listed"
-    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False, end_known=True)["ok"] and _listed() == {}
+    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False, end_known=True)["ok"]
+    assert set(_listed()) == {unrun}, "OLD's file ran green and ended; the entry whose file did not run stays"
+    assert [(x["test"], "selected" in x["detail"]) for x in journal.read() if x["event"] == "known-red-ended"] == [(OLD, True)]
 
 
 def test_the_base_judge_runs_the_files_on_a_tree_of_the_lanes_base_and_drops_it(monkeypatch):
