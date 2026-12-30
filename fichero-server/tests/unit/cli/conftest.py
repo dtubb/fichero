@@ -1,5 +1,5 @@
 """The CLI unit tests read credentials from files (`_TOKEN_PATH`, the app container's copy, `cli-session.json`); one that did not
-name them read the machine's own keys, (#7410). Every test here starts
+name them read the machine's own keys (#7410). Every test here starts
 with all three in a temp dir; a test that needs a key writes its own and patches the path itself."""
 from __future__ import annotations
 

@@ -13,7 +13,7 @@ import pytest
 
 from fichero_builder import __main__ as cli
 from fichero_builder import console, done_range, journal, queue
-from test_queue_verb import Fake, lane, steps
+from test_queue_verb import Fake, _feeding, lane, steps
 
 
 @pytest.fixture
@@ -127,18 +127,7 @@ def test_a_lane_with_no_open_step_left_rolls_on_to_the_next_milestone_and_builds
     """run.loop-rolls-on: when a lane's milestone has no open step, the lane takes the first milestone no lane holds; the loop
     builds nothing at a milestone's end (run.nightly-build)."""
     fake = Fake()
-    names = ["ma", "mb"]
-    for n in names:
-        (state / f"b{n}").write_text(f"brief {n}")
-    taken_log = []
-
-    def next_milestone(taken):
-        n = next((x for x in names if x not in taken), None)
-        if n is None:
-            return None
-        taken_log.append(n)
-        return n, f"/w/{n}", [{"step": f"{n}.1", "brief": str(state / f"b{n}"), "issues": [1], "waits": []}]
-    fake.procs.next_milestone = next_milestone
+    taken_log = _feeding(fake, state, ["ma", "mb"])
     assert queue.run(fake.procs, workers_n=1, push=True, lanes_n=1, out=lambda s: None) == 0
     assert taken_log == ["ma", "mb"] and [h for h, _ in fake.landed_calls] == ["hma.1", "hmb.1"]
     rows = [r["state"] for r in journal.read() if r["event"] == "queue"]

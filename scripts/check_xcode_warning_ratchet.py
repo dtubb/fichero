@@ -264,11 +264,11 @@ def main(argv: list[str] | None = None) -> int:
             if bad:
                 print("xcode warning baseline REFUSED: a baseline may only be lowered")
             return 1 if bad else 0
-        if not (a.baseline or DEFAULT_BASELINE).exists() and not a.update_baseline and not a.hold_only:  # #4382: absent = nothing checked; --hold-only (the build rung) is BLIND below, never red
+        if not (a.baseline or DEFAULT_BASELINE).exists() and not a.update_baseline:  # #4382: absent = nothing checked; --hold-only (the build rung) is BLIND, never red (#7410)
+            if a.hold_only:
+                raise Blind(f"no baseline at {a.baseline or DEFAULT_BASELINE}")
             print(f"check_xcode_warning_ratchet: FAIL: no baseline at {a.baseline or DEFAULT_BASELINE}")
             return 1
-        if a.hold_only and not (a.baseline or DEFAULT_BASELINE).exists():  # #7410: the build rung's hold with no baseline is BLIND, never a skipped 0
-            raise Blind(f"no baseline at {a.baseline or DEFAULT_BASELINE}")
         if not a.bundle and not a.log and a.since is None and not a.update_baseline:
             # the guards rung runs every check_*.py before any build: no bundle was named, so there is nothing to read, and that is not red
             print("check_xcode_warning_ratchet: skipped: no build to read")

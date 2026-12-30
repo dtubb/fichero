@@ -375,7 +375,7 @@ def test_a_whole_train_swift_rung_on_report_yml_decides_on_the_mac_never_waits_f
     release.set()
     deadline = time.time() + 30
     while time.time() < deadline and not ([x for x in journal.read() if x.get("state") == "hosted-swift"] and len(alerted) >= alerts):  # the alert follows the row
-        time.sleep(0.05)
+        time.sleep(0.05)  # poll: ok
     (row,) = [x for x in journal.read() if x.get("state") == "hosted-swift"]
     assert asked == [["FicheroTests/ATests"]] and row["mode"] == "report" and row["workflow"] == "swift.yml"
     assert row["local"] is True and row["agreed"] is agreed and len(alerted) == alerts
