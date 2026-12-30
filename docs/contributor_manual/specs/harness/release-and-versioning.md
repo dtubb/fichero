@@ -210,7 +210,7 @@ The 2026.11.22 nightly took about four hours of manager hand work; a manual fix 
 - `release.nightly.one-command` — **[PARTIAL]** (#6665) stages in order: pause, sweep, freeze, guard, verify, build (the Mac DMG, notarize, and
   the iOS build), publish, merge, restore, text. The candidate is the `origin/integration` head, journalled by the `freeze` stage. A failed
   stage stops the run, and the next run resumes at that stage, not at the top; a build that failed on disk frees from the
-  list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build
+  list and goes on with `release-all.sh --skip-app-build` once the app is staged. The owner is texted when a stage is red or the run ends. Not yet run end to end on the Pro. *Test:* `fichero-builder/tests/test_release_run.py` (stage order, resume, build Built 2026-12-30 (#8764): the TestFlight wait polls App Store processing when the ASC key is set.
   arguments); `fichero-server/tests/unit/scripts/test_release_scripts.py` (the script is one `builder release` call, no push of main).
   Test fix 2026-12-24 (#7768): the create-release dry run test copies the release tree without Swift build output (`.build`, `.swiftpm`,
   `DerivedData`, `build`, `__pycache__`) and measures what it left with `du`; `::test_the_release_tree_copy_leaves_swift_build_output_behind`.
