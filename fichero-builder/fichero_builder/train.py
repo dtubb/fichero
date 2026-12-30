@@ -1224,7 +1224,6 @@ def git_merge(repo, base: str, heads: list[str], ref: str, generated: tuple = ()
 
 GUARD_DATA_REGEN = {  # #9176 (#6891, first slice): guard data rewritten by its own guard on the merged candidate, never merged by hand. ponytail: a table; upgrade: [check] names it
     "scripts/check_python_file_size_ratchet_baseline.json": ("scripts/check_python_file_size_ratchet.py", "--generate"),
-    "scripts/check_spec_milestones_known.json": ("scripts/check_spec_milestones.py", "--write"),
 }
 
 
