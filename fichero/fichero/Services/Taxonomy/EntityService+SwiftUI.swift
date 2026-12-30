@@ -21,7 +21,10 @@ extension EntityService {
 
     /// The tree as the engine sends it.
     func taxonomyTree(_ tree: String) async throws -> Components.Schemas.TreeWithCounts {
-        let response = try await client.api.treeWithCountsApiTaxonomyTreesTreeGet(path: .init(tree: tree))
+        guard let dimension = Components.Schemas.ClassificationDimension(rawValue: tree) else {
+            throw ServiceError.validationError("Unknown taxonomy tree: \(tree)")
+        }
+        let response = try await client.api.treeWithCountsApiTaxonomyTreesTreeGet(path: .init(tree: dimension))
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json
