@@ -394,6 +394,7 @@ combination, with nothing hardcoded per language or per calendar. Links: `../exp
   (`BundledFonts`, loaded in `fichero/fichero/Views/Library/Workspace/LibraryWorkspaceRoot.swift`).
   Tests: `fichero-server/tests/unit/api/test_bundled_fonts.py::test_every_mufi_letter_on_clm_13027_38r_has_a_bundled_font`,
   `fichero/Tests/Unit/general/Models/BundledFontsTests.swift::testAMufiLetterFindsJunicodeThroughTheCascade`.
+  A face the engine fails to serve is logged and listed in `BundledFonts.failedFaces`, and the next launch fetches it again (#8802, `testAFailedFaceFetchIsRecordedAndTheNextLaunchRetriesIt`).
   Not built: a font for the CJK Extension B to I ranges; a diplomatic-view face.
 - `histnorm.render.rtf-hex-escape-leak` — **[OK]** (fixed and tested, distinct bug; → #4666
   still open pending close) RTF hex escapes (`\'f1`) leaking into stored KG statements as literal

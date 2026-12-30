@@ -119,7 +119,7 @@ final class ActionStore: ObservableDomainStore {
 
     /// A created or updated event fetches only the named action ids and splices them into `actions`; a deleted
     /// event removes them. The two derived lists, categories and recent actions, are re-fetched on their own
-    /// (never the whole action list).
+    /// (never the whole action list) and only when the event can change them (#8807).
     func apply(_ event: ChangeEvent) {
         changeToken &+= 1
         let ids = event.actionIds
@@ -127,9 +127,12 @@ final class ActionStore: ObservableDomainStore {
         case "deleted":
             guard !ids.isEmpty else { return }
             let gone = Set(ids)
+            let leftCategories = Set(actions.filter { gone.contains($0.id) }.map(\.category))
             actions.removeAll { gone.contains($0.id) }
             recentActions.removeAll { gone.contains($0.id) }
-            refreshDerivedLists()
+            // A category can vanish only when a removed row was the last one in it.
+            let categoryMayVanish = leftCategories.contains { category in !actions.contains { $0.category == category } }
+            refreshDerivedLists(categories: categoryMayVanish, recent: false)
         case "created", "updated":
             guard !ids.isEmpty else { return }
             spliceNamedRows(ids)
@@ -145,29 +148,37 @@ final class ActionStore: ObservableDomainStore {
             guard let self else { return }
             do {
                 let rows = try await self.actionsService.fetch(ids: ids)
+                let heldRecent = Set(self.recentActions.map(\.id))
+                var categoryChanged = false
+                var recentChanged = false
                 for row in rows {
+                    categoryChanged = categoryChanged || !self.categories.contains(row.category)
+                    recentChanged = recentChanged || heldRecent.contains(row.id) || row.lastUsedAt != nil
                     if let index = self.actions.firstIndex(where: { $0.id == row.id }) {
                         self.actions[index] = row
                     } else {
                         self.actions.append(row)
                     }
                 }
-                self.refreshDerivedLists()
+                self.refreshDerivedLists(categories: categoryChanged, recent: recentChanged)
             } catch {
                 self.log.error("Failed to fetch the actions a change event named: \(error.localizedDescription, privacy: .public)")
             }
         }
     }
 
-    private func refreshDerivedLists() {
+    /// Re-read a derived list only when the event can have changed it: categories when a spliced row names one not
+    /// held (or a removed row was the last in its own), recent actions when a held recent row changed or a spliced
+    /// row has been used.
+    private func refreshDerivedLists(categories: Bool, recent: Bool) {
+        guard categories || recent else { return }
         Task { [weak self] in
-            await self?.loadCategories()
-            await self?.loadRecentActions()
+            if categories { await self?.loadCategories() }
+            if recent { await self?.loadRecentActions() }
         }
     }
 
-    /// Holds the shared 300ms trailing-reload debouncer (#1973). `scheduleReload()`
-    /// (called above for create/update/delete) and `resync()` are provided by the
-    /// `ObservableDomainStore` extension — no per-store copies.
+    /// Holds the shared 300ms trailing-reload debouncer (#1973); `resync()` is provided by the
+    /// `ObservableDomainStore` extension — no per-store copy.
     let reloadDebouncer = ReloadDebouncer()
 }
