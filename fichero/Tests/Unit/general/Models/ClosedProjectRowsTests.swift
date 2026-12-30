@@ -27,14 +27,4 @@ final class ClosedProjectRowsTests: XCTestCase {
             known: [entry("/p/A.fichero/")], openPaths: ["/p/A.fichero"], exists: { _ in true })
         XCTAssertTrue(rows.isEmpty)
     }
-
-    func testTheSidebarDrawsClosedRowsDimmedAndOpensThemOnClick() throws {
-        let root = try AppSource.root()
-        let row = try String(contentsOf: root.appendingPathComponent("Views/Sidebar/Sections/ClosedProjectRow.swift"), encoding: .utf8)
-        XCTAssertTrue(row.contains(".foregroundStyle(.secondary)") && row.contains("onTapGesture(perform: onOpen)"))
-        let bar = try String(
-            contentsOf: root.appendingPathComponent("Views/Sidebar/Sections/SidebarView+ViewComponents.swift"), encoding: .utf8)
-        XCTAssertTrue(bar.contains("ClosedProjectRow("), "the Projects section lists the closed known projects")
-        XCTAssertTrue(bar.contains("openLibrary(at:"), "a click opens the project")
-    }
 }

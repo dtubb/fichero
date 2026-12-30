@@ -15,6 +15,13 @@ struct ClosedProjectRow: View {
     }
 }
 
+#Preview {
+    ClosedProjectRow(
+        entry: KnownLibraryMenuEntry(id: "/p/A.fichero", path: "/p/A.fichero", name: nil, addedAt: nil, lastAccessed: nil),
+        onOpen: {})
+        .padding()
+}
+
 extension SidebarView {
     /// A project the engine knows that is closed shows dimmed, and a click opens it (#9097, owner 2026-12-30). Local engine only:
     /// a remote Mac's known list is its own.
