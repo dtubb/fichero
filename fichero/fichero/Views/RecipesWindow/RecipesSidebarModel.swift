@@ -104,7 +104,8 @@ enum RecipesSidebarModel {
                            row: .step($0.id))
             }
             if folder.isEmpty { return nil }
-            return SidebarRow(id: "folder:\(folder)", title: folder, count: all.count, state: nil, row: nil, children: leaves)
+            return SidebarRow(id: "folder:\(folder)", title: String(folder.drop(while: { $0 == "/" })), count: all.count,
+                              state: nil, row: nil, children: leaves)
         } + (folders[""] ?? []).filter { keep($0.name) }.map {
             SidebarRow(id: $0.id, title: $0.name, count: nil, state: state(locked: $0.isLocked, untested: $0.isUntested),
                        row: .step($0.id))

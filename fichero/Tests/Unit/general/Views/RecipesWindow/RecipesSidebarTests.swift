@@ -30,6 +30,16 @@ struct RecipesSidebarTests {
         #expect(RecipesSidebarModel.sections(library, query: "zzz").allSatisfy { $0.rows.isEmpty })
     }
 
+    /// `recipes-window.sidebar.group-names-have-no-leading-slash` (#8341): the folder path keeps its slash as the key,
+    /// but the group row's name does not show it.
+    @Test func groupNamesHaveNoLeadingSlash() {
+        let slashed = RecipesSidebarModel.Library(
+            steps: [.init(id: "s3", name: "Count Books", folder: "/Books", isLocked: false, isUntested: false)])
+        let group = RecipesSidebarModel.sections(slashed)[3].rows[0]
+        #expect(group.title == "Books")
+        #expect(group.id == "folder:/Books")
+    }
+
     @Test func withNoProjectThisProjectSaysToOpenOneAndMyRecipesSaysWhatToDo() {
         #expect(RecipesSidebarModel.emptyLine(.thisProject, hasProject: false) == "Open a project to see its recipe.")
         #expect(RecipesSidebarModel.emptyLine(.myRecipes, hasProject: true) == "Duplicate a built-in recipe or make a new one.")
