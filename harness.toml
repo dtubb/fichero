@@ -521,6 +521,7 @@ rules = [
   { re = '\bpkill\b', reason = "pkill by pattern kills other agents' processes" },
   { re = '\bkillall\b', reason = "killall by pattern kills other agents' processes" },
   { re = '\bls\b[^|;&]*(&&|;|\|)[^|;&]*\brm\s+-\w*[rR]', reason = "an ls and an rm -r in one command wiped a directory once; list, then delete as separate steps" },
+  { re = '^(?!.*(?:\.py\b|::))(?:.*?(?:&&|;|\|\|?|\())?\s*(?:\w+=\S*\s+)*(?:\S*/)?(?:\S*python[\d.]*\s+(?:\S+\s+)*?-m\s+)?pytest\b', reason = "a session pytest names its test file (a .py path or a ::test id): whole suites, directory runs and -k without a file belong to the check slots and the train (#9188)" },
 ]
 # one trailer, `Written-By: <MODEL> using <HARNESS> using Fichero Builder` (owner 2026-11-16, agent-profiles.trailer.one-line); policy_hook.py checks the exact shape
 required_trailers = ["Written-By: "]

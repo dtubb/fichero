@@ -49,7 +49,7 @@ def test_each_forbidden_command_is_refused_with_a_reason(cfg, tmp_path, cmd, wor
 
 @pytest.mark.parametrize("cmd", ["git status", "git commit -m x", "python -m pytest -q tests/x.py", "rm -rf build",
                                  "cd . && ls", "git reset --hard HEAD~1", "git checkout -- src/a.py", "git clean -fd",
-                                 "git -C /w/other-lane log --oneline -3", "pytest -q 2>&1 > /dev/null", "echo x > out.txt"])
+                                 "git -C /w/other-lane log --oneline -3", "pytest -q tests/x.py 2>&1 > /dev/null", "echo x > out.txt"])
 def test_ordinary_commands_pass(cfg, tmp_path, cmd):
     assert ph.check(_bash(cmd), cfg, worktree=tmp_path / "wt", scratch=tmp_path / "scratch") is None
 
