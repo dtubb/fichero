@@ -130,8 +130,10 @@ extension ZoomableImagePreview {
     // inspector, which has its own affordances).
     /// A pane that never chose Show Image starts at its workspace's value, else on; a pane's own choice is never replaced (#8333).
     func adoptWorkspaceImageVisibility() {
-        guard !_imageVisible.hasChoice, let workspace = panePreviewLayers?.image else { return }
-        imageVisible = workspace
+        let start = PaneLayerChoice.start(
+            hasChoice: _imageVisible.hasChoice, current: imageVisible, workspace: panePreviewLayers?.image
+        )
+        if start != imageVisible { imageVisible = start }
     }
 
     var readerToolbar: some View {
