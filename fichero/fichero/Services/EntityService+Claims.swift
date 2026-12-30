@@ -7,108 +7,229 @@ import OSLog
 extension EntityService {
     // MARK: - Claims, entities, registries, and multilingual wiring (#1424)
 
-    func getClaimLink(_ linkId: String) async throws -> Data {
-        try await endpointData(path: "/api/claim-links/\(linkId)")
+    func getClaimLink(_ linkId: String) async throws -> Components.Schemas.KnowledgeClaimLink {
+        let response = try await client.api.getClaimLinkApiClaimLinksLinkIdGet(path: .init(linkId: linkId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func updateClaimLink(
         _ linkId: String,
-        patch: [String: Any]
-    ) async throws -> Data {
-        try await endpointData(
-            path: "/api/claim-links/\(linkId)",
-            method: "PATCH",
-            jsonBody: patch
+        patch: Components.Schemas.ClaimLinkUpdateRequest
+    ) async throws -> Components.Schemas.KnowledgeClaimLink {
+        let response = try await client.api.updateClaimLinkApiClaimLinksLinkIdPatch(
+            path: .init(linkId: linkId),
+            body: .json(patch)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func deleteClaimLink(_ linkId: String) async throws {
-        _ = try await endpointData(path: "/api/claim-links/\(linkId)", method: "DELETE")
+    @discardableResult
+    func deleteClaimLink(_ linkId: String) async throws -> Components.Schemas.ClaimLinkDeletedResponse {
+        let response = try await client.api.deleteClaimLinkApiClaimLinksLinkIdDelete(path: .init(linkId: linkId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func assignClaimTimePeriod(
+        _ request: Components.Schemas.ClaimAssignTimePeriodRequest
+    ) async throws -> Components.Schemas.ClaimAssignTimePeriodResponse {
+        let response = try await client.api.assignTimePeriodApiClaimsAssignTimePeriodPost(body: .json(request))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func unreviewedClaimsQueue(
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> Components.Schemas.QueueListResponse {
+        let response = try await client.api.getUnreviewedQueueApiClaimsQueuesUnreviewedGet(
+            query: .init(limit: limit, offset: offset)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func shortlistedClaimsQueue(
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> Components.Schemas.QueueListResponse {
+        let response = try await client.api.getShortlistedQueueApiClaimsQueuesShortlistedGet(
+            query: .init(limit: limit, offset: offset)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func curatedClaimsQueue(
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> Components.Schemas.QueueListResponse {
+        let response = try await client.api.getCuratedQueueApiClaimsQueuesCuratedGet(
+            query: .init(limit: limit, offset: offset)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func rejectedClaimsQueue(
+        limit: Int = 100,
+        offset: Int = 0
+    ) async throws -> Components.Schemas.QueueListResponse {
+        let response = try await client.api.getRejectedQueueApiClaimsQueuesRejectedGet(
+            query: .init(limit: limit, offset: offset)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func resolveClaimSource(claimId: String) async throws -> Components.Schemas.ClaimSourceResolveResponse {
+        let response = try await client.api.resolveClaimSourceApiClaimsResolveSourcePost(
+            body: .json(.init(claimId: claimId))
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
+    }
+
+    func relatedClaims(
         claimId: String,
-        timePeriodId: String
-    ) async throws -> Data {
-        try await endpointData(
-            path: "/api/claims/assign-time-period",
-            method: "POST",
-            jsonBody: ["claim_id": claimId, "time_period_id": timePeriodId]
+        relationType: Components.Schemas.ClaimRelationType? = nil
+    ) async throws -> Components.Schemas.ClaimListResponse {
+        let response = try await client.api.getRelatedClaimsApiClaimsClaimIdRelatedGet(
+            path: .init(claimId: claimId),
+            query: .init(relationType: relationType)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func unreviewedClaimsQueue(limit: Int = 100, offset: Int = 0) async throws -> Data {
-        try await claimsQueue(path: "/api/claims/queues/unreviewed", limit: limit, offset: offset)
+    func listClassifications(dimension: Components.Schemas.ClassificationDimension? = nil) async throws -> Components.Schemas.ClassificationListResponse {
+        let response = try await client.api.listValuesApiClassificationsGet(query: .init(dimension: dimension))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func shortlistedClaimsQueue(limit: Int = 100, offset: Int = 0) async throws -> Data {
-        try await claimsQueue(path: "/api/claims/queues/shortlisted", limit: limit, offset: offset)
+    func createClassification(_ body: Components.Schemas.ClassificationCreateRequest) async throws -> Components.Schemas.ClassificationValue {
+        let response = try await client.api.createValueApiClassificationsPost(body: .json(body))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func curatedClaimsQueue(limit: Int = 100, offset: Int = 0) async throws -> Data {
-        try await claimsQueue(path: "/api/claims/queues/curated", limit: limit, offset: offset)
-    }
-
-    func rejectedClaimsQueue(limit: Int = 100, offset: Int = 0) async throws -> Data {
-        try await claimsQueue(path: "/api/claims/queues/rejected", limit: limit, offset: offset)
-    }
-
-    func resolveClaimSource(claimId: String) async throws -> Data {
-        try await endpointData(
-            path: "/api/claims/resolve-source",
-            method: "POST",
-            jsonBody: ["claim_id": claimId]
+    func patchClassification(
+        _ valueId: String,
+        patch: Components.Schemas.ClassificationPatchRequest
+    ) async throws -> Components.Schemas.ClassificationValue {
+        let response = try await client.api.patchValueApiClassificationsValueIdPatch(
+            path: .init(valueId: valueId),
+            body: .json(patch)
         )
-    }
-
-    func relatedClaims(claimId: String, limit: Int = 10) async throws -> Data {
-        try await endpointData(
-            path: "/api/claims/\(claimId)/related",
-            queryItems: [URLQueryItem(name: "limit", value: "\(limit)")]
-        )
-    }
-
-    func listClassifications(dimension: String? = nil) async throws -> Data {
-        try await endpointData(
-            path: "/api/classifications",
-            queryItems: dimension.map { [URLQueryItem(name: "dimension", value: $0)] } ?? []
-        )
-    }
-
-    func createClassification(_ body: [String: Any]) async throws -> Data {
-        try await endpointData(path: "/api/classifications", method: "POST", jsonBody: body)
-    }
-
-    func patchClassification(_ valueId: String, patch: [String: Any]) async throws -> Data {
-        try await endpointData(
-            path: "/api/classifications/\(valueId)",
-            method: "PATCH",
-            jsonBody: patch
-        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func deleteClassification(_ valueId: String) async throws {
-        _ = try await endpointData(path: "/api/classifications/\(valueId)", method: "DELETE")
-    }
-
-    func entityAliasMap() async throws -> Data {
-        try await endpointData(path: "/api/entities/alias-map")
-    }
-
-    func entityClaimCountsData() async throws -> Data {
-        try await endpointData(path: "/api/entities/claim-counts")
-    }
-
-    func resolveEntityValue(_ value: String) async throws -> Data {
-        let encoded = value.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? value
-        return try await endpointData(path: "/api/entities/resolve/\(encoded)")
-    }
-
-    func topEntities(limit: Int = 25) async throws -> Data {
-        try await endpointData(
-            path: "/api/entities/top",
-            queryItems: [URLQueryItem(name: "limit", value: "\(limit)")]
-        )
+        let response = try await client.api.deleteValueApiClassificationsValueIdDelete(path: .init(valueId: valueId))
+        switch response {
+        case .noContent:
+            return
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func addEntityAliases(_ entityId: String, aliases: [String]) async throws -> Data {
