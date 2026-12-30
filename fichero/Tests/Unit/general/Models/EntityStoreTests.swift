@@ -529,7 +529,7 @@ final class EntityStoreTests: XCTestCase {
                 .init(
                     method: "POST", path: "/api/kg/entity-curation/authority/link",
                     statusCode: 200,
-                    body: Data("{}".utf8)
+                    body: Self.authorityLinkAudit
                 )
             ]
         )
@@ -592,7 +592,7 @@ final class EntityStoreTests: XCTestCase {
                 ),
                 .init(
                     method: "POST", path: "/api/kg/entity-curation/authority/link",
-                    statusCode: 200, body: Data("{}".utf8)
+                    statusCode: 200, body: Self.authorityLinkAudit
                 ),
                 .init(
                     method: "GET", path: "/api/entities/entity-1",
@@ -634,7 +634,7 @@ final class EntityStoreTests: XCTestCase {
                 ),
                 .init(
                     method: "POST", path: "/api/kg/entity-curation/authority/link",
-                    statusCode: 200, body: Data("{}".utf8)
+                    statusCode: 200, body: Self.authorityLinkAudit
                 ),
                 .init(
                     method: "GET", path: "/api/entities/entity-1",
@@ -825,4 +825,10 @@ final class EntityStoreTests: XCTestCase {
         // No id → stable type:name key (aggEntity uses .person).
         XCTAssertEqual(EntityStore.aggregationKey(for: aggEntity(id: nil, name: "Ada")), "person:Ada")
     }
+
+    private static let authorityLinkAudit = Data(
+        (#"{"id":"audit-1","operation_type":"authority_link","source_entity_ids":[],"#
+            + #""target_entity_id":"entity-1","alias_changes":{},"reversal_id":null,"#
+            + #""created_by":"user","created_at":"2026-12-30T10:00:00Z"}"#).utf8
+    )
 }
