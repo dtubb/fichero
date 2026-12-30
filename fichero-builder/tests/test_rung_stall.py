@@ -3,10 +3,11 @@ run again once, then alerted; the hourly report lists the stall minutes per trai
 its Swift canary, only a loop restart moved it.)"""
 from __future__ import annotations
 
+import fcntl
 import threading
 import time
 
-from fichero_builder import health, journal, rung_stall, train
+from fichero_builder import check_tool, health, journal, rung_stall, train
 
 
 def _idle(ev):
@@ -212,3 +213,34 @@ def test_a_new_child_of_a_lane_alive_before_the_rung_is_not_the_rungs_life(monke
     base = {me + 1}  # the lane's session, taken at the snapshot
     monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 1} {me}\n{me + 5} {me + 1}\n{me + 6} {me + 5}\n{me + 9} {me}\n")  # tmux, git under the lane; the listing's ps
     assert rung_stall.children(base) == 0
+
+
+def test_a_train_rung_waiting_in_the_build_lock_is_not_stalled(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    cfg = check_tool.Config(build_lock=str(tmp_path / "build.lock"))
+    holder = open(check_tool._build_lock_path(cfg), "a")
+    fcntl.flock(holder, fcntl.LOCK_EX)
+    threading.Timer(2.5, lambda: (fcntl.flock(holder, fcntl.LOCK_UN), holder.close())).start()  # longer than the 1 s limit
+    monkeypatch.setattr(check_tool.TRAIN_LIMIT, "at", time.time() + 600, raising=False)
+
+    def rung(name, cand, **kw):
+        with check_tool.build_lock(cfg, train=True):
+            return True, "ok"
+    got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=1.0, poll_s=0.05, kids=lambda: 0)
+    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "stalled"]
+
+
+def test_a_non_swift_rung_that_stalls_twice_ends_the_train_cancelled_with_the_stall_text(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(rung_stall, "FLOOR_S", 0.2)
+    monkeypatch.setattr(rung_stall, "POLL_S", 0.02)
+    monkeypatch.setattr(rung_stall, "children", lambda base=(): 0)
+    monkeypatch.setattr(rung_stall, "pids", set)
+    stuck = threading.Event()
+
+    def rung(name, cand, only=(), retry=False):
+        _idle(stuck)
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["unit"], tid="t8")
+    stuck.set()
+    assert r.result == "cancelled" and "stall" in r.why.lower()

@@ -250,6 +250,20 @@ WAIT_LIMIT: contextvars.ContextVar[float | None] = contextvars.ContextVar("lock_
 ACQUIRING: dict[int, int] = {}  # #9096: thread -> nested Lock.__enter__ depth (a wait is life, not a stall; the journal append inside a wait nests)
 
 
+@contextlib.contextmanager
+def waiting():
+    """A wait for a lock (a flock or a polling loop, no child process) is life for the rung watchdog, not a stall; nests."""
+    me = threading.get_ident()
+    ACQUIRING[me] = ACQUIRING.get(me, 0) + 1
+    try:
+        yield
+    finally:
+        if ACQUIRING[me] == 1:
+            del ACQUIRING[me]
+        else:
+            ACQUIRING[me] -= 1
+
+
 class Lock:
     """flock on a file under the state dir; wait=False raises BlockingIOError when someone else holds it. Under a WAIT_LIMIT (the DONE
     prediction sets one) a wait that long is a `gave-up` row naming the holder and a TimeoutError."""
@@ -260,20 +274,14 @@ class Lock:
         self.name, self.p, self.wait, self.fd, self.what = name, STATE / f"{name}.lock", wait, None, what
 
     def __enter__(self):
-        me = threading.get_ident()
-        ACQUIRING[me] = ACQUIRING.get(me, 0) + 1
         try:
-            return self._acquire()
+            with waiting():
+                return self._acquire()
         except BaseException:  # #9096: a rung ended inside the acquire leaks neither the descriptor nor the flock
             if self.fd is not None:
                 os.close(self.fd)
                 self.fd = None
             raise
-        finally:
-            if ACQUIRING[me] == 1:
-                del ACQUIRING[me]
-            else:
-                ACQUIRING[me] -= 1
 
     def _acquire(self):
         self.p.parent.mkdir(parents=True, exist_ok=True)

@@ -2684,57 +2684,57 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
     with open(lp, "a") as f:
-        if train and wait_s is None:
-            try:
-                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                fcntl.flock(f, fcntl.LOCK_UN)
-            except BlockingIOError:  # #7816: say who holds it (daily-builds, another ladder), once, before the wait
-                holder = lp.read_text().strip() or "?"
-                journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder,
-                               detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
-        if wait_s is not None:
-            t0 = time.time()
-            while True:
+        with journal.waiting():  # #9096: a wait on the lock is the rung's life, not a stall
+            if train and wait_s is None:
                 try:
                     fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
+                    fcntl.flock(f, fcntl.LOCK_UN)
+                except BlockingIOError:  # #7816: say who holds it (daily-builds, another ladder), once, before the wait
+                    holder = lp.read_text().strip() or "?"
+                    journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder,
+                                   detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
+            if wait_s is not None:
+                t0 = time.time()
+                while True:
+                    try:
+                        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
+                            break
+                        fcntl.flock(f, fcntl.LOCK_UN)
+                        raise BlockingIOError
+                    except BlockingIOError:
+                        if time.time() - t0 >= wait_s:
+                            raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
+                        time.sleep(min(1.0, wait_s / 4))
+            elif train:
+                want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
+                want.write_text(str(_KEY[0]))
+                at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()  # the wait ends in a build-lock-got row (#8107: the waits measured)
+                try:
+                    while True:  # #7730: a train rung waits no longer than the train's deadline (TRAIN_LIMIT.at), then a TimeoutError says why
+                        try:
+                            fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if at is not None else 0))
+                            break
+                        except BlockingIOError:
+                            if time.time() >= at:
+                                raise TimeoutError(f"could not get the build lock in {(time.time() - t0) / 60:.0f} min, before the train's deadline") from None
+                            time.sleep(max(0.05, min(1.0, at - time.time())))
+                finally:
+                    want.unlink(missing_ok=True)
+                journal.append("check", state="build-lock-got", rung=str(_KEY[0]), waited_s=round(time.time() - t0, 1), holder=lp.read_text().strip()[:80])
+            else:
+                said, daily = False, str(_KEY[0]) == "daily-builds"
+                while True:
+                    daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line
+                    if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
                         break
                     fcntl.flock(f, fcntl.LOCK_UN)
-                    raise BlockingIOError
-                except BlockingIOError:
-                    if time.time() - t0 >= wait_s:
-                        raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
-                    time.sleep(min(1.0, wait_s / 4))
-        elif train:
-            want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
-            want.write_text(str(_KEY[0]))
-            at, t0 = getattr(TRAIN_LIMIT, "at", None), time.time()  # the wait ends in a build-lock-got row (#8107: the waits measured)
-            try:
-                while True:  # #7730: a train rung waits no longer than the train's deadline (TRAIN_LIMIT.at), then a TimeoutError says why
-                    try:
-                        fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if at is not None else 0))
-                        break
-                    except BlockingIOError:
-                        if time.time() >= at:
-                            raise TimeoutError(f"could not get the build lock in {(time.time() - t0) / 60:.0f} min, before the train's deadline") from None
-                        time.sleep(max(0.05, min(1.0, at - time.time())))
-            finally:
-                want.unlink(missing_ok=True)
-            journal.append("check", state="build-lock-got", rung=str(_KEY[0]), waited_s=round(time.time() - t0, 1), holder=lp.read_text().strip()[:80])
-        else:
-            said, daily = False, str(_KEY[0]) == "daily-builds"
-            while True:
-                daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line
-                if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
-                    break
-                fcntl.flock(f, fcntl.LOCK_UN)
-                if not said:
-                    said = True
-                    journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
-                time.sleep(BUILD_YIELD_S)
+                    if not said:
+                        said = True
+                        journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
+                    time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
-        f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
-        f.flush()
+        print(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}", end="", file=f, flush=True)  # #8306
         yield
         if train:  # #8107 (train 044159 waited about 50 of 55 min: checks' Swift runs took the lock between its rungs): its next rung goes first
             lp.with_name(f"{lp.name}.train-{os.getpid()}-linger").touch()

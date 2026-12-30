@@ -288,7 +288,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
         res.why = str(e.args[2]).strip().splitlines()[0][:300] if str(e.args[2]).strip() else "swift-tests or ui-smoke not run"
         res.bisect.append(f"swift-held {'%.0f' % (clock() - e.args[1])} s in: {res.why}: its steps wait for a runner that fits")
         return res
-    res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
+    res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled", "" if len(e.args) < 3 else str(e.args[2])[:300]
     res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
                       else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
     return res
