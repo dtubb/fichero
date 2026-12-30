@@ -55,8 +55,8 @@ extension EntityStore {
         scope: String,
         folderId: String?
     ) async throws -> [EntityReconciliationCandidate] {
-        let data = try await entityService.reconciliationCandidates(scope: scope, folderId: folderId)
-        return Self.parseReconciliationCandidates(data)
+        let envelope = try await entityService.reconciliationCandidates(scope: scope, folderId: folderId)
+        return Self.parseReconciliationCandidates(items: envelope.items.compactMap { $0.value as? [String: Any] })
     }
 
     /// Parse the candidate-pairs envelope (`{ items: [...], count }`) into typed
@@ -65,7 +65,11 @@ extension EntityStore {
     static func parseReconciliationCandidates(_ data: Data) -> [EntityReconciliationCandidate] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let items = obj["items"] as? [[String: Any]] else { return [] }
-        return items.compactMap { item -> EntityReconciliationCandidate? in
+        return parseReconciliationCandidates(items: items)
+    }
+
+    static func parseReconciliationCandidates(items: [[String: Any]]) -> [EntityReconciliationCandidate] {
+        items.compactMap { item -> EntityReconciliationCandidate? in
             guard let aId = item["entity_a_id"] as? String,
                   let bId = item["entity_b_id"] as? String,
                   aId != bId else { return nil }

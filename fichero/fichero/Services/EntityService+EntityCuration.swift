@@ -51,43 +51,80 @@ extension EntityService {
 
     /// Graph-context merge candidate pairs (Jaccard over co-occurrence
     /// neighborhoods) for the chosen scope. Backed by
-    /// `/api/kg/entity-curation/candidates` (#3318). Returns the raw JSON so the
-    /// store parses the freeform `items` (the OpenAPI envelope is untyped).
-    func reconciliationCandidates(scope: String, folderId: String?) async throws -> Data {
-        var items = [URLQueryItem(name: "scope", value: scope)]
-        if let folderId, !folderId.isEmpty {
-            items.append(URLQueryItem(name: "folder_id", value: folderId))
+    /// `/api/kg/entity-curation/candidates` (#3318). Returns the generated
+    /// envelope; the store parses its freeform `items`.
+    func reconciliationCandidates(
+        scope: String, folderId: String?
+    ) async throws -> Components.Schemas.KGGraphListResponse {
+        guard let scopeValue = Operations.CandidatePairsApiKgEntityCurationCandidatesGet.Input.Query.ScopePayload(
+            rawValue: scope
+        ) else {
+            throw ServiceError.validationError("Unknown reconciliation scope: \(scope)")
         }
-        return try await endpointData(
-            path: "/api/kg/entity-curation/candidates",
-            queryItems: items
+        let response = try await client.api.candidatePairsApiKgEntityCurationCandidatesGet(
+            query: .init(scope: scopeValue, folderId: folderId?.isEmpty == false ? folderId : nil)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// POST /api/kg/entity-curation/authority/refresh (#3757) — fetch and cache
     /// external-authority snapshots (Wikidata / VIAF / LoC) matching `query`.
-    /// Returns the raw `{ items, count }` envelope; the store parses it. This is
+    /// Returns the generated `{ items, count }` envelope; the store parses it. This is
     /// the only opt-in outbound-network call — refresh is always explicit.
     func refreshAuthoritySnapshots(
         query: String, limit: Int = 10, authorities: [String] = ["wikidata", "viaf", "loc", "wikipedia"]
-    ) async throws -> Data {
-        try await endpointData(
-            path: "/api/kg/entity-curation/authority/refresh",
-            method: "POST",
-            jsonBody: ["query": query, "limit": limit, "authorities": authorities]
+    ) async throws -> Components.Schemas.KGGraphListResponse {
+        typealias Kind = Components.Schemas.AuthorityRefreshRequest.AuthoritiesPayloadPayload
+        let kinds = try authorities.map { name -> Kind in
+            guard let kind = Kind(rawValue: name) else {
+                throw ServiceError.validationError("Unknown authority: \(name)")
+            }
+            return kind
+        }
+        let response = try await client.api.refreshExternalAuthorityApiKgEntityCurationAuthorityRefreshPost(
+            body: .json(.init(query: query, limit: limit, authorities: kinds))
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// POST /api/kg/entity-curation/authority/link (#3757) — persist an
     /// entity→authority link from a previously refreshed snapshot. Returns the
-    /// raw audit envelope; the store treats a non-throwing call as success.
+    /// generated audit record; the store treats a non-throwing call as success.
     @discardableResult
-    func linkAuthority(entityId: String, authority: String, authorityId: String) async throws -> Data {
-        try await endpointData(
-            path: "/api/kg/entity-curation/authority/link",
-            method: "POST",
-            jsonBody: ["entity_id": entityId, "authority": authority, "authority_id": authorityId]
+    func linkAuthority(
+        entityId: String, authority: String, authorityId: String
+    ) async throws -> Components.Schemas.EntityAuditResponse {
+        guard let kind = Components.Schemas.AuthorityLinkRequest.AuthorityPayload(rawValue: authority) else {
+            throw ServiceError.validationError("Unknown authority: \(authority)")
+        }
+        let response = try await client.api.linkExternalAuthorityApiKgEntityCurationAuthorityLinkPost(
+            body: .json(.init(entityId: entityId, authority: kind, authorityId: authorityId))
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// Merge multiple entities into a single absorbing entity with audit.

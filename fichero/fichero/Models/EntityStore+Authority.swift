@@ -30,8 +30,8 @@ extension EntityStore {
     /// the returned candidates. Throws so the view can surface the failure —
     /// notably a 403 when external authority linking is disabled.
     func refreshAuthorityCandidates(query: String, limit: Int = 10) async throws -> [AuthorityCandidate] {
-        let data = try await entityService.refreshAuthoritySnapshots(query: query, limit: limit)
-        return Self.parseAuthorityCandidates(data)
+        let envelope = try await entityService.refreshAuthoritySnapshots(query: query, limit: limit)
+        return Self.parseAuthorityCandidates(items: envelope.items.compactMap { $0.value as? [String: Any] })
     }
 
     /// Parse the `{ items: [...], count }` authority envelope. The OpenAPI
@@ -40,7 +40,11 @@ extension EntityStore {
     static func parseAuthorityCandidates(_ data: Data) -> [AuthorityCandidate] {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let items = obj["items"] as? [[String: Any]] else { return [] }
-        return items.compactMap { item -> AuthorityCandidate? in
+        return parseAuthorityCandidates(items: items)
+    }
+
+    static func parseAuthorityCandidates(items: [[String: Any]]) -> [AuthorityCandidate] {
+        items.compactMap { item -> AuthorityCandidate? in
             guard let authority = item["authority"] as? String,
                   let authorityId = item["authority_id"] as? String,
                   let label = item["label"] as? String else { return nil }
@@ -77,9 +81,8 @@ extension EntityStore {
             authority: authority,
             authorityId: authorityId
         )
-        let auditId = (try? JSONSerialization.jsonObject(with: answer) as? [String: Any])?["id"] as? String
         await refreshLinkedEntity(entityId)
-        return auditId
+        return answer.id
     }
 
     /// Take back one link step (the audited, undoable `entity.link_authority`), then re-read the entity.

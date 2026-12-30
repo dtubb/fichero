@@ -245,11 +245,14 @@ final class EntityServiceTransportTests: XCTestCase {
             Stub(
                 pathContains: "/api/kg/entity-curation/enrich/preview",
                 status: 200,
-                body: Data(#"{"statements":[]}"#.utf8)
+                body: Data(
+                    (#"{"entity_id":"ent-1","qid":"Q42","endpoint":"wikidata","#
+                        + #""subject_label":"Douglas Adams","statements":[]}"#).utf8
+                )
             )
         ])
-        let data = try await service.enrichPreview(entityId: "ent-1", qid: "Q42")
-        XCTAssertFalse(data.isEmpty)
+        let preview = try await service.enrichPreview(entityId: "ent-1", qid: "Q42")
+        XCTAssertEqual(preview.qid, "Q42")
         assertRecorded(pathContains: "/api/kg/entity-curation/enrich/preview", method: "POST")
     }
 
@@ -258,13 +261,13 @@ final class EntityServiceTransportTests: XCTestCase {
             Stub(
                 pathContains: "/api/kg/entity-curation/enrich/import",
                 status: 200,
-                body: Data(#"{"imported":0,"claim_ids":[]}"#.utf8)
+                body: Data(#"{"entity_id":"ent-1","imported":0,"claim_ids":[]}"#.utf8)
             )
         ])
         _ = try await service.enrichImport(
             entityId: "ent-1",
             qid: "Q42",
-            statements: [["property": "P569", "value": "1900"]]
+            statements: [.init(propertyId: "P569", propertyLabel: "date of birth", valueLabel: "1900")]
         )
         assertRecorded(pathContains: "/api/kg/entity-curation/enrich/import", method: "POST")
     }
