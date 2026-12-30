@@ -22,7 +22,7 @@ struct SelectionGrammarInspectorTests {
             ([], []),
             ([.command], [.command]),
             ([.shift], [.shift]),
-            ([.shift, .command], [.shift, .command]),
+            ([.shift, .command], [.shift, .command])
         ]
         let ids = Self.ids
         for (inspectorModifiers, grammarModifiers) in cases {
