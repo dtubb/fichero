@@ -818,7 +818,7 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
             s.pop("stack_base", None)
             store(lane)
             return None
-        if pieces.stack_waits(lane, i - 1) and s["state"] != "parked":  # #9181: every step of the stack under it waits for the train
+        if all(t["state"] == "train" and "train_back" not in t for t in live_steps(lane)[:-1]) and s["state"] != "parked":  # #9181: every step of the stack under it waits for the train
             return carry()  # #9181: the stack under it waits: the next step goes on it, or its set-aside work goes back
         if fut is not None and not fut.done():
             return True  # N+1's check ends first; its result is dropped

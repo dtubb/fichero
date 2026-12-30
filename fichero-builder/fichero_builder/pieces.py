@@ -251,14 +251,3 @@ def stack_next(lane: dict, i: int, s: dict, store, row) -> bool:
     store(lane)
     row(nxt, "stacked", f"on {s['step']} at {s['head'][:9]}, which waits for the train")
     return True
-
-
-def stack_waits(lane: dict, j: int) -> bool:
-    """#9181: step j and every step it is stacked on wait for the train (state `train`, not sent back); a landed one under them is past."""
-    while True:
-        s = lane["steps"][j]
-        if s["state"] != "train" or "train_back" in s:
-            return False
-        if not (s.get("stacked_on") and j and lane["steps"][j - 1]["step"] == s["stacked_on"] and lane["steps"][j - 1]["state"] != "landed"):
-            return True
-        j -= 1
