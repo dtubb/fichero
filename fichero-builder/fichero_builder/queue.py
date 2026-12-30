@@ -4722,7 +4722,7 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float = 2**40, rss_mb: float = 0.0) -> int:
+                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float | None = None, rss_mb: float = 0.0) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
     under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
@@ -4731,11 +4731,11 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the
     start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
     The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
-    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than
-    PACE_TRAINS trains in the journal this rule does not move them."""
+    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.machine, session_rss_mb: subprocesses) is read here, once `[loop].lanes_max` is set, unless the caller passes it."""
     if not LANES_MAX[0]:
         WRITERS[0] = 0
         return 0
+    free_mb, rss_mb = (budget.machine()["free_mb"], budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
     floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
     cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
     if not slots:
@@ -5096,7 +5096,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
-            _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured), free_mb=budget.machine()["free_mb"], rss_mb=budget.session_rss_mb())
+            _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
             _safe(check_stall)  # after the probe: it reads the runners' rows
             _safe(machines_tick, root)
             _safe(publish_all, root, out)  # #6851
