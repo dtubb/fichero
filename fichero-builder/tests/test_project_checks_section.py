@@ -24,7 +24,7 @@ def test_diff_bound_numbers_match_harness():
     assert f"{CHECK['max_lines']} changed lines" in line
 
 
-def test_every_common_red_is_named():
+def test_every_red_is_named():
     text = _section()
     for name in ("diff-bound", "spec-touched", "guards", "pinned files", "red-on-base", "ready",
                  "check_python_file_size_ratchet_baseline.json", "lane_ready_check.sh", "lower number"):
