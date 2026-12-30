@@ -1,6 +1,6 @@
 """Release gate: the engine about to ship opens a user's older app-support folder (#8041, #8049).
 
-Two checks, each on a throwaway HOME built by tests/fixtures/upgrade_launch/build_fixture.py:
+Three checks, each on a throwaway HOME built by tests/fixtures/upgrade_launch/build_fixture.py:
 
   launch  an old-schema app.duckdb (+ optionally a `.wal` left by a killed process) is opened by the engine and
           /api/health must answer within the budget; if not, the problem names the last Error line of the log.
@@ -15,7 +15,7 @@ the `corrupt` fixture is the case that must FAIL. The kill matrix is what keeps 
 
   backlog a project holds a backlog of PDFs; thumbnails and displays of every one are asked for concurrently, the engine is
           SIGKILLed mid-work and started again, the requests are made again, and after the derivative queue empties
-          the restarted engine must be the same pid, still alive, with no new Fichero crash report since the gate began.
+          the restarted engine must still be running, no job unfinished, and no new Fichero crash report since the gate began.
 
 Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|backlog|both] [--budget SECONDS]
 Exit 0 when clean, 1 with the problems printed one per line.
@@ -228,11 +228,11 @@ def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
 
 
 def _queue_empty(sock: str, headers: dict) -> bool:
-    """No job of any kind is running or waiting: queued thumbnail rows count as well as the in-memory derivative queue."""
+    """No job of any kind is unfinished (running, waiting, paused or stalled): a row left stalled by the kill counts."""
     try:
         with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
             r = c.get("/api/activity/jobs", headers=headers)
-        return r.status_code == 200 and not any(j.get("state") in ("running", "waiting") for j in r.json().get("jobs", []))
+        return r.status_code == 200 and not any(j.get("state") in ("running", "waiting", "paused", "stalled") for j in r.json().get("jobs", []))
     except (httpx.HTTPError, ValueError):
         return False
 
