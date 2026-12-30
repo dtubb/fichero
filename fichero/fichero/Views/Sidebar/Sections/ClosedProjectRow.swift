@@ -43,8 +43,9 @@ extension SidebarView {
 extension View {
     /// The sidebar reads the engine's known list again every few seconds, so a project made from the CLI, MCP or AppleScript
     /// shows without Finder (#9097).
-    func refreshingKnownProjects() -> some View {
-        task {
+    func refreshingKnownProjects(openPaths: [String]) -> some View {
+        task(id: openPaths) { await KnownLibraryRegistryStore.shared.cacheKeys(for: openPaths) }
+        .task {
             while !Task.isCancelled {
                 await KnownLibraryRegistryStore.shared.refresh()
                 try? await Task.sleep(for: .seconds(5))

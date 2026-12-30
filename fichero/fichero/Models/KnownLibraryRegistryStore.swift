@@ -88,7 +88,7 @@ final class KnownLibraryRegistryStore {
                 // Assign only on change: every assignment re-renders the sidebar, and this runs every 5 s.
                 if fresh != libraries { libraries = fresh }
                 if onDisk != pathsOnDisk { pathsOnDisk = onDisk }
-                if keys != canonicalKeys { canonicalKeys = keys }
+                if !keys.allSatisfy({ canonicalKeys[$0.key] == $0.value }) { canonicalKeys.merge(keys) { _, new in new } }
                 fetchError = nil
             default:
                 fetchError = "Unexpected response from registry"
@@ -97,6 +97,19 @@ final class KnownLibraryRegistryStore {
             fetchError = error.localizedDescription
         }
         await refreshOpenPaths()
+    }
+
+    /// Keys paths the sidebar shows open (they may be spelled differently from the known list) off the main actor, so
+    /// `ClosedProjectRows` never matches an open project by spelling alone (#9097).
+    func cacheKeys(for paths: [String]) async {
+        let missing = paths.filter { canonicalKeys[$0] == nil }
+        guard !missing.isEmpty else { return }
+        let keys = await Task.detached {
+            Dictionary(
+                missing.map { ($0, LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0))) },
+                uniquingKeysWith: { first, _ in first })
+        }.value
+        canonicalKeys.merge(keys) { _, new in new }
     }
 
     private static func menuEntry(_ lib: Components.Schemas.KnownLibrary) -> KnownLibraryMenuEntry {
@@ -283,8 +296,8 @@ struct KnownLibraryMenuEntry: Identifiable, Equatable {
 enum ClosedProjectRows {
     /// The known projects to show closed: not open here, not the always-there project, and still on disk (a missing
     /// package has its own row).
-    /// `keys` are the store's precomputed canonical keys; a path it does not hold (an open project that is not in the known list)
-    /// is keyed by its standardised spelling, which touches no disk.
+    /// `keys` are the store's precomputed canonical keys for the known and the open paths; a path it does not hold yet (a
+    /// project opened a moment ago) is keyed by its standardised spelling, which touches no disk, until `cacheKeys` has it.
     static func rows(
         known: [KnownLibraryMenuEntry], openPaths: [String], exists: (String) -> Bool, keys: [String: String] = [:]
     ) -> [KnownLibraryMenuEntry] {

@@ -27,4 +27,23 @@ final class ClosedProjectRowsTests: XCTestCase {
             known: [entry("/p/A.fichero/")], openPaths: ["/p/A.fichero"], exists: { _ in true })
         XCTAssertTrue(rows.isEmpty)
     }
+
+    func testTwoSpellingsOfOnePathAreOneProjectWhenTheyShareACanonicalKey() {
+        let rows = ClosedProjectRows.rows(
+            known: [entry("/p/A.fichero")], openPaths: ["/P/a.fichero"], exists: { _ in true },
+            keys: ["/p/A.fichero": "/p/a.fichero", "/P/a.fichero": "/p/a.fichero"])
+        XCTAssertTrue(rows.isEmpty)
+    }
+
+    func testASymlinkSpellingOfAnOpenProjectIsNotAClosedRow() throws {
+        let real = FileManager.default.temporaryDirectory.appendingPathComponent("closed-rows-\(UUID().uuidString)")
+        let link = real.deletingLastPathComponent().appendingPathComponent("link-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        defer { try? FileManager.default.removeItem(at: real); try? FileManager.default.removeItem(at: link) }
+        let paths = [real.path, link.path]
+        let keys = Dictionary(uniqueKeysWithValues: paths.map { ($0, LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0))) })
+        let rows = ClosedProjectRows.rows(known: [entry(link.path)], openPaths: [real.path], exists: { _ in true }, keys: keys)
+        XCTAssertTrue(rows.isEmpty)
+    }
 }

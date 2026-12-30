@@ -158,7 +158,7 @@ extension SidebarView {
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier(SidebarAccessibilityID.list)
-        .refreshingKnownProjects()
+        .refreshingKnownProjects(openPaths: libraryManager.openLibraries.map(\.url.path))
         .confirmationDialog(
             machineToForget?.question ?? "",
             isPresented: Binding(get: { machineToForget != nil }, set: { if !$0 { machineToForget = nil } }),
