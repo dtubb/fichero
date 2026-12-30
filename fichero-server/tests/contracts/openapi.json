@@ -80757,6 +80757,19 @@
             "nullable": true,
             "title": "Z Index",
             "description": "Its stacking order on the canvas."
+          },
+          "language": {
+            "type": "string",
+            "minLength": 1,
+            "nullable": true,
+            "title": "Language",
+            "description": "The language they are written in, by name."
+          },
+          "script": {
+            "type": "string",
+            "nullable": true,
+            "title": "Script",
+            "description": "The ISO 15924 script code they are written in, e.g. Latn."
           }
         },
         "additionalProperties": false,
@@ -81268,9 +81281,20 @@
               "type": "string"
             },
             "type": "array",
-            "minItems": 1,
             "title": "Document Ids",
-            "description": "The documents to set."
+            "description": "The documents to set, by id."
+          },
+          "folder_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Folder Id",
+            "description": "Set the documents directly inside this folder."
+          },
+          "name_prefix": {
+            "type": "string",
+            "nullable": true,
+            "title": "Name Prefix",
+            "description": "Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given."
           },
           "language": {
             "type": "string",
@@ -81286,9 +81310,6 @@
           }
         },
         "type": "object",
-        "required": [
-          "document_ids"
-        ],
         "title": "DocumentSetLanguageScriptParams",
         "description": "Params for document.set_language_script (#8460): one or many documents, and at least one fact.\n\nOmitted facts are left as they are. ``language`` is recorded as a user assertion through the same\nresolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal."
       },

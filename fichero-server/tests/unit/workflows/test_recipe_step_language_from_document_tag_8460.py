@@ -27,7 +27,7 @@ def test_a_document_tag_overrides_the_projects_language_in_a_recipe_step(client,
         requested=None, documents=[tagged], project_language="English",
     )
 
-    assert resolution.language == "it"
+    assert resolution.language == "Italian"
 
 
 def test_a_document_with_no_tag_takes_the_projects_language(client, db):
@@ -38,4 +38,4 @@ def test_a_document_with_no_tag_takes_the_projects_language(client, db):
         requested=None, documents=[db.get(Document, doc.id)], project_language="English",
     )
 
-    assert resolution.language == "en"
+    assert resolution.language == "English"
