@@ -9,6 +9,7 @@ import json
 import os
 import tempfile
 import threading
+import time
 import tomllib
 from pathlib import Path
 
@@ -217,3 +218,11 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
                        for r in ci("hosted-swift") if f(r, "cache_hit") is not None],
             "swift": verdicts("hosted-swift", "agreed"), "python": verdicts("train-python-report", "agree"), "first": first,
             "minutes": {"used": sum(f(r, "minutes") or 0 for r in jobs), "allowance": allowance}}
+
+
+def github_today(root) -> dict:
+    """The GitHub tab's data: the index brought up to date, then today's panel against `[ci].actions_minutes_month` of the root's harness.toml."""
+    from fichero_builder import ci
+    update()
+    toml = Path(root) / "harness.toml"
+    return github_panel(time.strftime("%Y-%m-%d"), ci.load(tomllib.loads(toml.read_text()) if toml.is_file() else {}).actions_minutes_month)
