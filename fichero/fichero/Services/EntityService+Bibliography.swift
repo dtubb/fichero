@@ -140,9 +140,14 @@ extension EntityService {
         documentId: String,
         style: String = "bibtex"
     ) async throws -> Components.Schemas.FicheroServerApiRoutesCitationRenderingCitationResponse {
+        guard let stylePayload = Operations.CiteDocumentApiCitationsDocumentDocumentIdGet.Input.Query.StylePayload(
+            rawValue: style)
+        else {
+            throw ServiceError.validationError("Unknown citation style: \(style)")
+        }
         let response = try await client.api.citeDocumentApiCitationsDocumentDocumentIdGet(
             path: .init(documentId: documentId),
-            query: .init(style: style)
+            query: .init(style: stylePayload)
         )
         switch response {
         case .ok(let okResponse):
