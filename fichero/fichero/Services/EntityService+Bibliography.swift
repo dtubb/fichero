@@ -83,185 +83,238 @@ extension EntityService {
         }
     }
 
-    private func bibliographyData(
-        path: String,
-        method: String = "GET",
-        queryItems: [URLQueryItem] = [],
-        jsonBody: [String: Any]? = nil
-    ) async throws -> Data {
-        try await endpointData(
-            path: path,
-            method: method,
-            queryItems: queryItems,
-            jsonBody: jsonBody
-        )
-    }
-
-    private func bibliographyText(
-        path: String,
-        method: String = "GET",
-        queryItems: [URLQueryItem] = [],
-        jsonBody: [String: Any]? = nil
-    ) async throws -> String {
-        let data = try await bibliographyData(
-            path: path,
-            method: method,
-            queryItems: queryItems,
-            jsonBody: jsonBody
-        )
-        return String(data: data, encoding: .utf8) ?? ""
-    }
-
     func exportBibliographyBib(documentIds: [String]) async throws -> String {
-        try await bibliographyText(
-            path: "/api/bibliography/export.bib",
-            method: "POST",
-            jsonBody: ["document_ids": documentIds]
+        let response = try await client.api.exportBibtexApiBibliographyExportBibPost(
+            body: .json(.init(documentIds: documentIds))
         )
+        switch response {
+        case .ok(let okResponse):
+            return try await String(collecting: okResponse.body.plainText, upTo: 1 << 24)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func importBibliography(text: String, format: String? = nil) async throws -> Data {
-        var body: [String: Any] = ["text": text]
-        if let format {
-            body["format"] = format
-        }
-        return try await bibliographyData(
-            path: "/api/bibliography/import",
-            method: "POST",
-            jsonBody: body
+    func importBibliography(
+        text: String,
+        format: String? = nil
+    ) async throws -> Components.Schemas.FicheroServerApiRoutesCitationBibliographyImportResponse {
+        let response = try await client.api.importBibliographyApiBibliographyImportPost(
+            body: .json(.init(text: text, format: format))
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func resolveBibliography(
         doi: String? = nil,
         isbn: String? = nil,
         documentId: String? = nil
-    ) async throws -> Data {
-        var body: [String: Any] = [:]
-        if let doi {
-            body["doi"] = doi
-        }
-        if let isbn {
-            body["isbn"] = isbn
-        }
-        let queryItems = documentId.map {
-            [URLQueryItem(name: "document_id", value: $0)]
-        } ?? []
-        return try await bibliographyData(
-            path: "/api/bibliography/resolve",
-            method: "POST",
-            queryItems: queryItems,
-            jsonBody: body
+    ) async throws -> Components.Schemas.MetadataResponse {
+        let response = try await client.api.resolveApiBibliographyResolvePost(
+            query: .init(documentId: documentId),
+            body: .json(.init(doi: doi, isbn: isbn))
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func renderDocumentCitation(
         documentId: String,
         style: String = "bibtex"
-    ) async throws -> Data {
-        try await bibliographyData(
-            path: "/api/citations/document/\(documentId)",
-            queryItems: [URLQueryItem(name: "style", value: style)]
+    ) async throws -> Components.Schemas.FicheroServerApiRoutesCitationRenderingCitationResponse {
+        let response = try await client.api.citeDocumentApiCitationsDocumentDocumentIdGet(
+            path: .init(documentId: documentId),
+            query: .init(style: style)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func documentBibtexCitation(documentId: String) async throws -> String {
-        try await bibliographyText(path: "/api/citations/document/\(documentId).bib")
+        let response = try await client.api.citeDocumentBibtexApiCitationsDocumentDocumentIdBibGet(
+            path: .init(documentId: documentId)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try await String(collecting: okResponse.body.plainText, upTo: 1 << 24)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func exportCitationsBibtex(documentIds: [String]) async throws -> String {
-        try await bibliographyText(
-            path: "/api/citations/export",
-            queryItems: documentIds.map {
-                URLQueryItem(name: "document_ids", value: $0)
-            }
-        )
+        let response = try await client.api.exportBibtexApiCitationsExportGet(query: .init(documentIds: documentIds))
+        switch response {
+        case .ok(let okResponse):
+            return try await String(collecting: okResponse.body.plainText, upTo: 1 << 24)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func listReferences(limit: Int = 100, offset: Int = 0) async throws -> Data {
-        try await bibliographyData(
-            path: "/api/references",
-            queryItems: [
-                URLQueryItem(name: "limit", value: "\(limit)"),
-                URLQueryItem(name: "offset", value: "\(offset)")
-            ]
-        )
+    func listReferences(limit: Int = 100, offset: Int = 0) async throws -> Components.Schemas.ReferenceListResponse {
+        let response = try await client.api.listReferencesApiReferencesGet(query: .init(limit: limit, offset: offset))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func getReference(_ referenceId: String) async throws -> Data {
-        try await bibliographyData(path: "/api/references/\(referenceId)")
+    func getReference(_ referenceId: String) async throws -> Components.Schemas.ReferenceWithProvenanceResponse {
+        let response = try await client.api.getReferenceApiReferencesReferenceIdGet(
+            path: .init(referenceId: referenceId)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func patchReference(
         _ referenceId: String,
-        patch: [String: Any]
-    ) async throws -> Data {
-        try await bibliographyData(
-            path: "/api/references/\(referenceId)",
-            method: "PATCH",
-            jsonBody: patch
+        patch: Components.Schemas.ReferencePatchRequest
+    ) async throws -> Components.Schemas.Reference {
+        let response = try await client.api.patchReferenceApiReferencesReferenceIdPatch(
+            path: .init(referenceId: referenceId),
+            body: .json(patch)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func deleteReference(_ referenceId: String) async throws {
-        _ = try await bibliographyData(
-            path: "/api/references/\(referenceId)",
-            method: "DELETE"
+    @discardableResult
+    func deleteReference(
+        _ referenceId: String
+    ) async throws -> Components.Schemas.FicheroServerApiRoutesCitationReferencesDeletedResponse {
+        let response = try await client.api.deleteReferenceApiReferencesReferenceIdDelete(
+            path: .init(referenceId: referenceId)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    func listSources() async throws -> Data {
-        try await bibliographyData(path: "/api/sources")
+    func listSources() async throws -> Components.Schemas.SourceListResponse {
+        let response = try await client.api.listSourcesApiSourcesGet()
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func upsertSource(
-        title: String,
-        filePath: String,
-        id: String? = nil,
-        metadata: [String: Any] = [:]
-    ) async throws -> Data {
-        var body: [String: Any] = [
-            "title": title,
-            "file_path": filePath,
-            "document_type": "source",
-            "metadata": metadata
-        ]
-        if let id {
-            body["id"] = id
+        _ request: Components.Schemas.SourceUpsertRequest
+    ) async throws -> Components.Schemas.SourceUpsertResponse {
+        let response = try await client.api.upsertSourceApiSourcesPost(body: .json(request))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
         }
-        return try await bibliographyData(
-            path: "/api/sources",
-            method: "POST",
-            jsonBody: body
-        )
     }
 
-    func getSource(_ sourceId: String) async throws -> Data {
-        try await bibliographyData(path: "/api/sources/\(sourceId)")
+    func getSource(_ sourceId: String) async throws -> Components.Schemas.SourceUpsertResponse {
+        let response = try await client.api.getSourceApiSourcesSourceIdGet(path: .init(sourceId: sourceId))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func updateSource(
         _ sourceId: String,
-        title: String,
-        filePath: String,
-        metadata: [String: Any] = [:]
-    ) async throws -> Data {
-        try await bibliographyData(
-            path: "/api/sources/\(sourceId)",
-            method: "PUT",
-            jsonBody: [
-                "title": title,
-                "file_path": filePath,
-                "document_type": "source",
-                "metadata": metadata
-            ]
+        _ request: Components.Schemas.SourceUpsertRequest
+    ) async throws -> Components.Schemas.SourceUpsertResponse {
+        let response = try await client.api.updateSourceApiSourcesSourceIdPut(
+            path: .init(sourceId: sourceId),
+            body: .json(request)
         )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     func deleteSource(_ sourceId: String) async throws {
-        _ = try await bibliographyData(
-            path: "/api/sources/\(sourceId)",
-            method: "DELETE"
-        )
+        let response = try await client.api.deleteSourceApiSourcesSourceIdDelete(path: .init(sourceId: sourceId))
+        switch response {
+        case .noContent:
+            return
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 }

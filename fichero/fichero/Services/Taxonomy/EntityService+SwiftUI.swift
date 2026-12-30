@@ -11,24 +11,51 @@ import Foundation
 extension EntityService {
     /// The tree ("thing_category" or "person_category") as table rows, with counts.
     func taxonomyRows(tree: String) async throws -> [TaxonomyRow] {
-        try TaxonomyTable.rows(from: try await endpointData(path: "/api/taxonomy/trees/\(tree)"))
+        let read = try await taxonomyTree(tree)
+        return TaxonomyTable.rows(from: read.categories.map {
+            TaxonomyCategoryWire(
+                key: $0.key, label: $0.label, parentKey: $0.parentKey, retired: $0.retired,
+                own: $0.own, beneath: $0.beneath, proposed: $0.proposed)
+        })
+    }
+
+    /// The tree as the engine sends it.
+    func taxonomyTree(_ tree: String) async throws -> Components.Schemas.TreeWithCounts {
+        guard let dimension = Components.Schemas.ClassificationDimension(rawValue: tree) else {
+            throw ServiceError.validationError("Unknown taxonomy tree: \(tree)")
+        }
+        let response = try await client.api.treeWithCountsApiTaxonomyTreesTreeGet(path: .init(tree: dimension))
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// The closed list of kinds.
-    func taxonomyKinds() async throws -> [String] {
-        let data = try await endpointData(path: "/api/taxonomy/kinds")
-        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (object?["kinds"] as? [[String: Any]])?.compactMap { $0["kind"] as? String } ?? []
+    func taxonomyKinds() async throws -> Components.Schemas.KindList {
+        let response = try await client.api.listKindsApiTaxonomyKindsGet()
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
-    /// The starter trees the app offers: id and title.
-    func starterTrees() async throws -> [(id: String, title: String)] {
-        let data = try await endpointData(path: "/api/taxonomy/starter-trees")
-        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return (object?["trees"] as? [[String: Any]])?.compactMap { tree -> (id: String, title: String)? in
-            guard let id = tree["id"] as? String else { return nil }
-            return (id, (tree["title"] as? [String: String])?["en"] ?? id)
-        } ?? []
+    /// The starter trees the app offers.
+    func starterTrees() async throws -> Components.Schemas.StarterTreeList {
+        let response = try await client.api.listStarterTreesApiTaxonomyStarterTreesGet()
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// Copy a starter tree into the project, on a person's asking. One undo step for all its categories.
@@ -47,24 +74,42 @@ extension EntityService {
 
     /// Propose an entity into a category; a person decides it later.
     @MainActor
+    @discardableResult
     func proposeMembership(
         entityId: String, categoryKey: String, undo: (any UndoSetEngine)?, steps: WindowSteps?
-    ) async throws {
-        let data = try await endpointData(
-            path: "/api/taxonomy/entities/\(entityId)/memberships", method: "POST",
-            jsonBody: ["category_key": categoryKey])
-        filed(data, named: "Propose Category", undo: undo, steps: steps)
+    ) async throws -> Components.Schemas.EntityTaxonomy {
+        let response = try await client.api.postMembershipApiTaxonomyEntitiesEntityIdMembershipsPost(
+            path: .init(entityId: entityId), body: .json(.init(categoryKey: categoryKey)))
+        switch response {
+        case .ok(let okResponse):
+            return filed(try okResponse.body.json, named: "Propose Category", undo: undo, steps: steps)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// Accept or reject a proposed membership.
     @MainActor
+    @discardableResult
     func decideMembership(
         entityId: String, categoryKey: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?
-    ) async throws {
-        let data = try await endpointData(
-            path: "/api/taxonomy/entities/\(entityId)/memberships/decision", method: "POST",
-            jsonBody: ["category_key": categoryKey, "accept": accept])
-        filed(data, named: accept ? "Accept Category" : "Reject Category", undo: undo, steps: steps)
+    ) async throws -> Components.Schemas.EntityTaxonomy {
+        let response = try await client.api.postDecisionApiTaxonomyEntitiesEntityIdMembershipsDecisionPost(
+            path: .init(entityId: entityId), body: .json(.init(categoryKey: categoryKey, accept: accept)))
+        switch response {
+        case .ok(let okResponse):
+            return filed(
+                try okResponse.body.json, named: accept ? "Accept Category" : "Reject Category",
+                undo: undo, steps: steps)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     /// One decision over every proposal in a category and beneath it; one undo step.
@@ -81,16 +126,31 @@ extension EntityService {
 
     /// Set an entity's kinds (a subset of the closed list).
     @MainActor
-    func setKinds(entityId: String, kinds: [String], undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
-        let data = try await endpointData(
-            path: "/api/taxonomy/entities/\(entityId)/kinds", method: "PUT", jsonBody: ["kinds": kinds])
-        filed(data, named: "Set Kinds", undo: undo, steps: steps)
+    @discardableResult
+    func setKinds(
+        entityId: String, kinds: Components.Schemas.KindsBody, undo: (any UndoSetEngine)?, steps: WindowSteps?
+    ) async throws -> Components.Schemas.EntityTaxonomy {
+        let response = try await client.api.putKindsApiTaxonomyEntitiesEntityIdKindsPut(
+            path: .init(entityId: entityId), body: .json(kinds))
+        switch response {
+        case .ok(let okResponse):
+            return filed(try okResponse.body.json, named: "Set Kinds", undo: undo, steps: steps)
+        case .unprocessableContent(let error):
+            let detail = try? error.body.json
+            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
+        case .undocumented(let code, _):
+            throw ServiceError.unexpectedResponse(code)
+        }
     }
 
     @MainActor
-    private func filed(_ data: Data, named name: String, undo: (any UndoSetEngine)?, steps: WindowSteps?) {
-        let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        UndoableChange.register([object?["audit_id"] as? String].compactMap { $0 }, named: name,
-                                service: undo, steps: steps)
+    private func filed(
+        _ taxonomy: Components.Schemas.EntityTaxonomy,
+        named name: String,
+        undo: (any UndoSetEngine)?,
+        steps: WindowSteps?
+    ) -> Components.Schemas.EntityTaxonomy {
+        UndoableChange.register([taxonomy.auditId], named: name, service: undo, steps: steps)
+        return taxonomy
     }
 }

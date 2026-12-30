@@ -1,20 +1,5 @@
 import Foundation
 
-private struct TaxonomyCategoryWire: Decodable {
-    let key: String
-    let label: String
-    let parentKey: String?
-    let retired: Bool
-    let own: Int
-    let beneath: Int
-    let proposed: Int
-
-    enum CodingKeys: String, CodingKey {
-        case key, label, retired, own, beneath, proposed
-        case parentKey = "parent_key"
-    }
-}
-
 private struct TaxonomyTreeWire: Decodable {
     let categories: [TaxonomyCategoryWire]
 }
@@ -24,7 +9,10 @@ public enum TaxonomyTable {
     /// Rows in tree order (a parent, then its children in the engine's order). A category whose parent is
     /// not in the tree is shown at the top, never dropped.
     public static func rows(from data: Data) throws -> [TaxonomyRow] {
-        let categories = try JSONDecoder().decode(TaxonomyTreeWire.self, from: data).categories
+        rows(from: try JSONDecoder().decode(TaxonomyTreeWire.self, from: data).categories)
+    }
+
+    public static func rows(from categories: [TaxonomyCategoryWire]) -> [TaxonomyRow] {
         let known = Set(categories.map(\.key))
         var children: [String?: [TaxonomyCategoryWire]] = [:]
         for category in categories {
