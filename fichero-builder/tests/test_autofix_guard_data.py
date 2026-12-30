@@ -86,7 +86,7 @@ def test_a_guard_that_hangs_leaves_the_train_conflict_standing_not_a_crash(tmp_p
         (r / f).write_text(json.dumps({"o": {"a.py": n}}, indent=2) + "\n")
         g("commit", "-qam", name)
         heads.append(g("rev-parse", "HEAD"))
-    monkeypatch.setattr(train, "REGEN_TIMEOUT_S", 1)
+    monkeypatch.setattr(autofix, "REGEN_TIMEOUT_S", 1)
     _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-3", tid="t")
     assert list(bad) == [heads[1]]
     assert any(x.get("event") == "rebake" and x.get("ok") is False for x in journal.read())
