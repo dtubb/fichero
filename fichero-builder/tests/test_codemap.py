@@ -294,3 +294,29 @@ def test_a_dead_index_server_raises_one_alert_and_the_session_still_starts(tmp_p
     sent, rows = _run(tmp_path, monkeypatch, False, [HEALTHY])
     alerts = [r for r in rows if r["event"] == "watch" and r["what"].startswith("alert: the code index did not answer")]
     assert len(alerts) == 1 and len(sent) == 1
+
+
+def _cluster_brief(tmp_path):
+    from fichero_builder import brief_tool
+
+    rules = "Python is the venv. Every commit cites #N.\n- Find code with the jcodemunch tools (search_symbols, get_file_outline, get_symbol_source, find_references, search_text); Read only a file you edit.\n- Run one pytest at a time."
+    text = brief_tool.cluster([{"number": 7, "title": "t", "body": "Fix src/m.py.", "comments": []}], repo="o/r", branch="b", base="main", rules=rules)
+    p = tmp_path / "brief.txt"
+    p.write_text(text)
+    return p
+
+
+def test_the_index_rule_line_in_every_brief_is_replaced_by_the_grep_line(tmp_path):
+    """local.pace.index-rule-is-replaced-in-every-brief: a brief written by brief_tool joins [brief].rules into one line, and the grep line still replaces the index rule."""
+    from fichero_builder import run
+
+    b = _cluster_brief(tmp_path)
+    assert run.INDEX_RULE in b.read_text() and not any(ln.startswith(run.INDEX_RULE) for ln in b.read_text().split("\n"))  # mid-line, as in a cluster brief
+    out = run.without_index_rule(b, tmp_path, "w").read_text()
+    assert run.GREP_RULE in out and run.INDEX_RULE not in out
+    for tool in ("search_symbols", "get_file_outline", "get_symbol_source", "find_references", "search_text", "jcodemunch"):
+        assert tool not in out
+    assert "Run one pytest at a time." in out and "Every commit cites #7." in out  # the other rules stay
+    lone = tmp_path / "lone.txt"
+    lone.write_text(f"head\n{run.NAV_INSTRUCTION}\nDONE <sha>\n")
+    assert run.GREP_RULE in run.without_index_rule(lone, tmp_path, "l").read_text() and "resolve_repo" not in run.without_index_rule(lone, tmp_path, "l").read_text()

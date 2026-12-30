@@ -395,3 +395,12 @@ def test_the_ladder_process_reads_the_journalled_row_not_a_global(monkeypatch):
 
 def test_the_probe_script_reads_the_system_data_volume():
     assert "/System/Volumes/Data" in check_tool.PROBE and "sysfree" in check_tool.PROBE
+
+
+def test_a_machine_without_the_capability_is_never_chosen_whatever_its_place_in_the_list():
+    """pool.machines-declare-capabilities: a runner declaring check_slots = 0 gets no check, listed first or last, however idle."""
+    doc = {**DOC, "machines": {**DOC["machines"], "imac": {**DOC["machines"]["imac"], "check_slots": 0}}}
+    for order in (("imac", "m4air"), ("m4air", "imac")):
+        ms = _ms(doc)
+        picked = [machines.place([ms[n] for n in order], ROWS, "check", 1010.0)[0] for _ in range(3)]
+        assert [m.name for m in picked] == ["m4air"] * 3
