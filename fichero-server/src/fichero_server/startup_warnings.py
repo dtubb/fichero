@@ -50,7 +50,7 @@ def as_dependencies() -> dict[str, str]:
         from fichero_server.core.duckdb_session import wal_set_aside_notes
 
         if notes := wal_set_aside_notes():
-            out["wal_set_aside"] = " ".join(notes)
+            out["wal_set_aside"] = "\n".join(notes)
         if _MULTIUSER_WORDS:
             out["multiuser"] = _MULTIUSER_WORDS
         return out
