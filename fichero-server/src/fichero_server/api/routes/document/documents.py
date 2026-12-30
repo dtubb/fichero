@@ -1918,6 +1918,23 @@ async def batch_exclude_documents(
     return DocumentBatchExcludeResponse.model_validate(result.result)
 
 
+@router.patch("/language-script")
+async def set_documents_language_script(
+    request: DocumentSetLanguageScriptParams,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: "ActionContext" = Depends(action_context),
+) -> dict:
+    """Set the language and/or script of one or many documents, audited and undoable (#8460)."""
+    result = await _run_document_write(
+        registry.invoke,
+        db,
+        "document.set_language_script",
+        request.model_dump(mode="json", exclude_unset=True),
+        ctx,
+    )
+    return result.result
+
+
 def assign_document_prototype_impl(
     db: Database, doc_id: str, request: "PrototypeAssignRequest", *, source: dict | None = None
 ) -> tuple[PrototypeAssignResponse, list[str]]:
@@ -4004,6 +4021,80 @@ def _action_set_document_language(
         document_ids=[doc.id],
     )
     return doc.model_dump(mode="json"), spec
+
+
+class DocumentSetLanguageScriptParams(BaseModel):
+    """Params for document.set_language_script (#8460): one or many documents, and at least one fact.
+
+    Omitted facts are left as they are. ``language`` is recorded as a user assertion through the same
+    resolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal.
+    """
+
+    document_ids: list[str] = Field(min_length=1, description="The documents to set.")
+    language: str | None = Field(default=None, description="The language they are written in, by name.")
+    script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
+
+
+def _invert_restore_documents(
+    before: dict | None, after: dict | None, ctx: ActionContext
+) -> tuple[str, dict] | None:
+    """Inverse for a bulk document edit: ``before`` holds each document's full snapshot, restored verbatim."""
+    if not before or not before.get("documents"):
+        return None
+    return ("document.restore", {"documents": before["documents"]})
+
+
+@action(
+    "document.set_language_script",
+    DocumentSetLanguageScriptParams,
+    domains=["document"],
+    undoable=True,
+    invert=_invert_restore_documents,
+)
+def _action_set_document_language_script(
+    db: Database, params: DocumentSetLanguageScriptParams, ctx: ActionContext
+) -> tuple[dict, ChangeSpec]:
+    """Set a document's language and/or script, one audited action for the whole selection (#8460)."""
+    from fichero_server.core.timeutil import utc_now as _utc_now
+    from fichero_server.llm.language_policy import (
+        SOURCE_USER,
+        STATUS_KNOWN,
+        build_language_meta,
+        set_user_language,
+    )
+    from fichero_server.models.source_declarations import assert_known_script
+
+    if params.language is None and params.script is None:
+        raise HTTPException(status_code=422, detail="give a language, a script, or both.")
+    language = params.language.strip() if params.language is not None else None
+    if params.language is not None and not language:
+        raise HTTPException(status_code=422, detail="language must be a language name, not blank.")
+    if params.script is not None:
+        assert_known_script(db, params.script)
+
+    docs = [_document_or_404(db, doc_id) for doc_id in params.document_ids]
+    befores = [doc.model_dump(mode="json") for doc in docs]
+    for doc in docs:
+        if language is not None:
+            set_user_language(doc, language)
+        if params.script is not None:
+            doc.script = params.script
+            doc.script_meta = build_language_meta(
+                status=STATUS_KNOWN, source=SOURCE_USER, basis="asserted by a user",
+            )
+        doc.updated_at = _utc_now()
+        db.save(doc)
+
+    ids = [doc.id for doc in docs]
+    spec = ChangeSpec(
+        domains=["document"],
+        target_ids=ids,
+        before={"documents": befores},
+        after={"documents": [doc.model_dump(mode="json") for doc in docs]},
+        emit_type="document.updated",
+        document_ids=ids,
+    )
+    return {"updated": len(ids), "document_ids": ids}, spec
 
 
 @action(
