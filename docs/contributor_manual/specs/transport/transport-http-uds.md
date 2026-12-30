@@ -65,7 +65,7 @@ remote host can't redirect a hermetic test).
   compared across transports, so the tag is PARTIAL, not OK. Not built: one write read back with the same result over UDS, HTTPS and
   in-process (Step 1.8). The test still to be written is test_a_write_reads_back_the_same_over_each_transport, in that same file.
   Remote KG panes are their own behaviour, `transport.remote-kg-pane-through-pinned-transport`.
-- `transport.same-registry` [PARTIAL] (#8957) Owner ruling 2026-12-30 (#8957): parity is checked on the engine side only and the app shows what the engine reports; a Swift test pins that the app holds no parity check of its own: <fichero/Tests/Unit/general/Transport/TransportRegistryParityTests.swift>. — the engine's action registry is the same over UDS, HTTPS and the in-process ASGI app.
+- `transport.same-registry` [PARTIAL] (#8957) Owner ruling 2026-12-30 (#8957): parity is checked on the engine side only and the app shows what the engine reports; no app-side test. — the engine's action registry is the same over UDS, HTTPS and the in-process ASGI app.
   Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`.
 - `transport.event-delivery` [PARTIAL] — a `claim.updated` change-stream event reaches the **Swift**
   client over each transport; the engine round-trip proves the engine, not the Swift client's
