@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// The alert at launch for a set-aside WAL (`data.recovery.unreplayable-wal-is-set-aside`, #8775): the engine could not
@@ -24,13 +23,10 @@ enum SetAsideWalAlert {
     static func showIfNeeded(dependencies: [String: String]) {
         for note in pending(health: dependencies[healthKey]) {
             markAlerted(note)
-            let alert = NSAlert()
-            alert.messageText = "Unsaved Changes Were Set Aside"
-            alert.informativeText = note
-                + " The set-aside file is kept, never deleted; changes made since the last save are not in the database."
-            alert.alertStyle = .warning
-            alert.addButton(withTitle: "OK")
-            alert.runModal()
+            presentPlatformAlert(
+                title: "Unsaved Changes Were Set Aside",
+                message: note + " The set-aside file is kept, never deleted; changes made since the last save are not in the database.",
+                buttons: [(title: "OK", destructive: false)], done: { _ in })
         }
     }
 }

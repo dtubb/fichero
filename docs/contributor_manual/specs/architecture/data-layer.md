@@ -175,7 +175,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `fichero-server/tests/unit/scripts/test_release_signing_and_appcast_deploy_8040.py`. #8040.
 - `data.durability.alter-through-one-door` [OK] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
-  today: `db/app.py:448-499`,
+  today: the shared settings store in `db/` (lines 448-499),
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
   Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
@@ -396,7 +396,7 @@ imported and its tests were not run.
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py`
   (`test_connect_utc_sets_an_unreplayable_wal_aside_and_opens`, `test_a_second_failure_on_the_same_file_is_not_set_aside_again`,
   `test_another_internal_error_is_not_swallowed`), `test_app_db_backup.py`. Owner 2026-12-27: the person sees one alert on the window at launch, naming the file and the backup, and one Activity
-  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`, one sentence per file, newline-joined), writes one Activity note per file (`test_set_aside_wal_activity_note.py`), and the app shows one alert per set-aside file at launch (`SetAsideWalAlert.swift`, called from `AppState+HealthCheck.swift`). Tests: `SetAsideWalAlertTests.testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`, `testTheAlertIsShownOncePerSetAsideFile`. #8041 (closed).
+  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`, one sentence per file, newline-joined), writes one Activity note per file (`test_set_aside_wal_activity_note.py`), and the app shows one alert per set-aside file at launch (`fichero/fichero/App/Alerts/SetAsideWalAlert.swift`, called from `AppState+HealthCheck.swift`). Tests: `fichero/Tests/Unit/general/App/SetAsideWalAlertTests.swift` (`testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`, `testTheAlertIsShownOncePerSetAsideFile`). #8041 (closed).
 - `data.recovery.failure-is-not-swallowed` [PARTIAL] App half not built: the app does not yet show the open failure and the recovery offer; Test (to write): <fichero/Tests/Unit/DatabaseRecoveryTests.swift>. — when `app.duckdb` cannot open, one thing happens: the engine
   says it on health and ends non-zero. `/api/health`, which answers without the database
   (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers not ready
