@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 // `sidebar.project.click-selects-and-inspects` (#5422): a project row in the sidebar is a
@@ -176,8 +177,8 @@ struct ProjectInspector: View {
         guard !Task.isCancelled else { return }
         recipeStore = store
         do {
-            if case .ok(let success) = try await library.ficheroClient.api.getStatsApiStatsGet() {
-                stats = try success.body.json
+            if let counts = try await library.ficheroClient.libraryStats() {
+                stats = counts
             } else {
                 statsError = "Could not read this project's counts."
             }

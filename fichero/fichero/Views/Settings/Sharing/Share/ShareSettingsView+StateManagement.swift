@@ -1,3 +1,4 @@
+import FicheroCore
 #if canImport(AppKit)
 import FicheroAPIClient
 import SwiftUI
@@ -127,8 +128,7 @@ extension ShareSettingsView {
     /// Asks health who is running. A failed read keeps the last pid: a health check in flight must not make the card forget
     /// which engine its code came from.
     func refreshEnginePID() async {
-        guard let response = try? await appState.ficheroClient.api.healthCheckApiHealthGet(headers: .init()),
-              case .ok(let okResponse) = response, let pid = (try? okResponse.body.json)?.enginePid else { return }
+        guard let pid = await appState.ficheroClient.engineHealthPID() else { return }
         healthEnginePID = pid
     }
 

@@ -459,6 +459,9 @@ final class LibraryChangeStream {
         }
     }
 
+    /// The frame type the engine emits when it dropped events for an overflowing subscriber (`change_stream.py`).
+    nonisolated static let gapEventType = "stream.gap"
+
     /// Open one SSE subscription and classify frames until it ends. `internal`
     /// (not `private`) so `@testable` tests can drive it directly with a stub
     /// transport, skipping the reconnect loop.
@@ -495,12 +498,20 @@ final class LibraryChangeStream {
                 continue  // keepalive comment / blank / event-type line
             }
             if sharingStopped { break }
-            if line.hasPrefix("data:") {
-                let json = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
-                if let event = decode(json) {
-                    route(event)
-                }
-            }
+            if line.hasPrefix("data:") { await handleData(line) }
+        }
+    }
+
+    /// One `data:` line: a `stream.gap` frame resyncs every consumer once (the engine dropped events for this slow
+    /// subscriber; silent apart from one log line, `observable.stream-gap-resyncs`); any other event is routed.
+    private func handleData(_ line: String) async {
+        let json = String(line.dropFirst(5)).trimmingCharacters(in: .whitespaces)
+        guard let event = decode(json) else { return }
+        if event.type == Self.gapEventType {
+            changeStreamLogger.info("change-stream gap: resyncing every consumer")
+            await resyncConsumers()
+        } else {
+            route(event)
         }
     }
 
