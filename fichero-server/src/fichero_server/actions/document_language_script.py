@@ -42,8 +42,9 @@ class LanguageScriptFields(BaseModel):
     language: str | None = Field(default=None, min_length=1, description="The language they are written in, by name.")
     script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
 
-    def apply_to(self, doc: Document, db: Database) -> None:
+    def apply_to(self, doc: Document, db: Database) -> Document:
         apply_language_script(doc, language=self.language, script=self.script, db=db)
+        return doc
 
 
 def apply_language_script(doc: Document, *, language: str | None, script: str | None, db: Database | None = None) -> None:

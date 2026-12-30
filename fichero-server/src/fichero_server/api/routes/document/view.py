@@ -75,7 +75,8 @@ async def set_documents_language_script(
     result = await _run_document_write(
         registry.invoke, db, "document.set_language_script", request.model_dump(mode="json", exclude_unset=True), ctx
     )
-    return LanguageScriptResponse(**result.result, audit_id=result.audit_id)
+    # Nothing changed, nothing to undo: no audit id is answered.
+    return LanguageScriptResponse(**result.result, audit_id=result.audit_id if result.result["updated"] else None)
 
 
 class DocumentViewAttachments(BaseModel):
