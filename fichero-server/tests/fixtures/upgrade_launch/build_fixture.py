@@ -69,6 +69,21 @@ def _leave_wal(state: Path, mode: str) -> None:
     os.kill(os.getpid(), signal.SIGKILL)  # no close, no checkpoint: the ALTER stays in the WAL
 
 
+def build_pdfs(folder: Path, count: int = 12, pages: int = 6) -> list[Path]:
+    """`count` made-up PDFs of `pages` pages each (the backlog the built-engine gate asks derivatives of, #8676)."""
+    if str(HERE.parents[3]) not in sys.path:
+        sys.path.insert(0, str(HERE.parents[3]))
+    from tests.pdf_writer import write_pdf
+
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for n in range(count):
+        path = folder / f"backlog-{n:02d}.pdf"
+        write_pdf(path, [f"Backlog document {n}, page {p}" for p in range(pages)])
+        paths.append(path)
+    return paths
+
+
 def build(home: Path, wal: str = "none") -> Path:
     """Make the fixture under HOME and return the state dir (the running Python must import fichero_server's dependencies)."""
     if wal not in WAL_MODES:

@@ -1,6 +1,6 @@
 """Release gate: the engine about to ship opens a user's older app-support folder (#8041, #8049).
 
-Two checks, each on a throwaway HOME built by tests/fixtures/upgrade_launch/build_fixture.py:
+Three checks, each on a throwaway HOME built by tests/fixtures/upgrade_launch/build_fixture.py:
 
   launch  an old-schema app.duckdb (+ optionally a `.wal` left by a killed process) is opened by the engine and
           /api/health must answer within the budget; if not, the problem names the last Error line of the log.
@@ -13,13 +13,18 @@ it passes only when the engine starts, /api/health says `wal_set_aside` and the 
 `app.duckdb.wal.unreplayable-<stamp>`. A corrupt app.duckdb main file cannot be opened by anything, so `launch` on
 the `corrupt` fixture is the case that must FAIL. The kill matrix is what keeps a build from poisoning a WAL.
 
-Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|both] [--budget SECONDS]
+  backlog a project holds a backlog of PDFs; thumbnails and displays of every one are asked for concurrently, the engine is
+          SIGKILLed mid-work and started again, the requests are made again, and after the derivative queue empties
+          the restarted engine must still be running, no job unfinished, and no new Fichero crash report since the gate began.
+
+Usage: python upgrade_launch_gate.py --engine src|<Fichero Server.app> [--mode launch|kill|backlog|both] [--budget SECONDS]
 Exit 0 when clean, 1 with the problems printed one per line.
 """
 
 from __future__ import annotations
 
 import argparse
+import concurrent.futures
 import os
 import secrets
 import shutil
@@ -37,8 +42,10 @@ HERE = Path(__file__).resolve()
 SERVER = HERE.parents[1]
 # The release interpreter runs this file with no PYTHONPATH (#8495): the engine is imported from its own checkout.
 sys.path.insert(0, str(SERVER / "src"))
+sys.path.insert(0, str(HERE.parents[2] / "scripts"))  # the repository's ios_launch_check, the one crash-report scanner
 sys.path.insert(0, str(SERVER / "tests" / "fixtures" / "upgrade_launch"))
 import build_fixture  # noqa: E402
+from ios_launch_check import crash_reports  # noqa: E402
 
 KILL_POINTS = ("wal-appears", "wal+0.5s", "after-health")
 
@@ -202,10 +209,100 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
     return problems
 
 
+CRASH_REPORTS = Path.home() / "Library" / "Logs" / "DiagnosticReports"
+
+
+def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
+    """Ask for the thumbnail and the display of every document at once; answers and failures are not judged here:
+    the engine being killed under these requests is the point."""
+    urls = [f"/api/storage/{kind}/{d}" for d in doc_ids for kind in ("thumbnail", "display")]
+    with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=30) as c:
+        def one(url: str) -> None:
+            try:
+                c.get(url, headers=headers)
+            except httpx.HTTPError:
+                pass
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            list(pool.map(one, urls))
+
+
+def _unfinished(sock: str, headers: dict) -> list[str]:
+    """`kind:state` of every job running, waiting, paused or stalled (a row left stalled by the kill counts); a list that cannot be read is one `unreadable:` entry."""
+    try:
+        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
+            r = c.get("/api/activity/jobs", headers=headers)
+        if r.status_code != 200:
+            return [f"unreadable: {r.status_code} {r.text[:150]}"]
+        # An embed row waits paused for the search model, which the scratch HOME does not have: not derivative work.
+        return [f"{j.get('task_type')}:{j.get('state')}" for j in r.json().get("jobs", [])
+                if j.get("state") in ("running", "waiting", "paused", "stalled") and (j.get("task_type"), j.get("state")) != ("embed", "paused")]
+    except (httpx.HTTPError, ValueError) as exc:
+        return [f"unreadable: {type(exc).__name__} {exc}"]
+
+
+def _queue_empty(sock: str, headers: dict) -> bool:
+    return _unfinished(sock, headers) == []
+
+
+def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = None) -> list[str]:
+    reports_dir = CRASH_REPORTS if reports_dir is None else reports_dir
+    work = Path(tempfile.mkdtemp(prefix="fich_gate_", dir="/tmp"))
+    sock, log = f"/tmp/fich_gate_{secrets.token_hex(4)}.sock", work / "engine.log"
+    started_at = time.time()
+    try:
+        home = work / "home"
+        build_fixture.build(home, "none")
+        pdfs = build_fixture.build_pdfs(work / "pdfs")
+        library = work / "Backlog.fichero"
+        headers = {"X-Fichero-Library-Path": str(library)}
+        ep = _start(engine, home, sock, log)
+        try:
+            if not _wait(ep, engine, sock, budget):
+                return [f"backlog: the engine did not answer /api/health within {budget:g}s: {_last_error(log)}"]
+            with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=60) as c:
+                made = c.post("/api/library", json={"path": str(library)})
+                if made.status_code != 200:
+                    return [f"backlog: the project was not created ({made.status_code}): {made.text[:200]}"]
+                ids = []
+                for pdf in pdfs:
+                    r = c.post("/api/ingest/file", json={"path": str(pdf), "copy_mode": True, "auto_embed": False}, headers=headers)
+                    if r.status_code != 200:
+                        return [f"backlog: ingest of {pdf.name} answered {r.status_code}: {r.text[:200]}"]
+                    ids.append(r.json()["id"])
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as one:
+                requests = one.submit(_request_derivatives, sock, headers, ids)
+                time.sleep(0.5)
+                _end(ep, signal.SIGKILL)  # mid-work: the requests above are still in flight
+                requests.result()
+        finally:
+            ep.stop()
+        again = _start(engine, home, sock, log)
+        try:
+            if not _wait(again, engine, sock, budget):
+                return [f"backlog: after SIGKILL under {len(pdfs)} PDFs the engine did not answer again: {_last_error(log)}"]
+            _request_derivatives(sock, headers, ids)
+            if not _wait(again, engine, sock, budget, until=lambda: _queue_empty(sock, headers)):
+                return [f"backlog: the derivative queue did not empty within {budget:g}s or the engine exited; still unfinished: {_unfinished(sock, headers)}; {_last_error(log)}"]
+            time.sleep(2)  # a native crash after the last answer shows here
+            problems = []
+            if again.proc.poll() is not None or not _queue_empty(sock, headers):
+                problems.append(f"backlog: the engine exited, or work was queued again, after the derivative queue emptied: {_last_error(log)}")
+            crashes = crash_reports(reports_dir, started_at)  # `Fichero*` only: a source engine's own crash is a `Python*` report and is not counted
+            if crashes:
+                problems.append(f"backlog: new crash report(s) since the gate began: {', '.join(p.name for p in crashes)}")
+            return problems
+        finally:
+            _end(again, signal.SIGTERM)
+    finally:
+        Path(sock).unlink(missing_ok=True)
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--engine", required=True, help="`src` or a Fichero Server.app")
-    ap.add_argument("--mode", choices=("launch", "kill", "both"), default="both")
+    ap.add_argument("--mode", choices=("launch", "kill", "backlog", "both"), default="both")
     ap.add_argument("--budget", type=float, default=120)
     ap.add_argument("--wal", choices=build_fixture.WAL_MODES, default=None,
                     help="one WAL case; by default `--mode both` runs replayable and poisoned, otherwise replayable")
@@ -217,6 +314,8 @@ def main(argv: list[str] | None = None) -> int:
             problems += launch_check(args.engine, wal, args.budget)
     if args.mode in ("kill", "both"):
         problems += kill_check(args.engine, args.budget)
+    if args.mode in ("backlog", "both"):
+        problems += backlog_check(args.engine, args.budget)
     for p in problems:
         print(f"UPGRADE-LAUNCH GATE: {p}", file=sys.stderr)
     return 1 if problems else 0
