@@ -131,7 +131,7 @@ extension ZoomableImagePreview {
     /// A pane that never chose Show Image starts at its workspace's value, else on; a pane's own choice is never replaced (#8333).
     func adoptWorkspaceImageVisibility() {
         let start = PaneLayerChoice.start(
-            hasChoice: _imageVisible.hasChoice, current: imageVisible, workspace: panePreviewLayers?.image
+            hasChoice: imageVisibleHasChoice, current: imageVisible, workspace: panePreviewLayers?.image
         )
         if start != imageVisible { imageVisible = start }
     }

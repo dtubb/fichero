@@ -221,6 +221,8 @@ struct ZoomableImagePreview: View {
     /// The PANE's own choice (#8333), kept while paging and across documents and saved with the pane; a pane that
     /// never chose starts at its workspace's value (`panePreviewLayers`), else on. Never read from the source.
     @PaneOnlyStorage("preview.imageVisible") var imageVisible = true
+    /// Whether this pane made its own Show Image choice (the wrapper's storage is private to this file).
+    var imageVisibleHasChoice: Bool { _imageVisible.hasChoice }
     /// What the bar's Filter finds on this page; the matching lines are highlighted (`PageFind`).
     @State var pageFindQuery = ""
     @Environment(\.panePreviewLayers) var panePreviewLayers
