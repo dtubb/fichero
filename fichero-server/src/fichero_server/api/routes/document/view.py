@@ -44,15 +44,38 @@ from .documents import (
     _list_documents,
     _normalize_document_id,
     _ordered_by_sort_order,
+    _run_document_write,
     _with_child_counts,
 )
 from fichero_server.api.errors import ErrorDetail as _RefusalBody
-from fichero_server.api.routes.document.language_script import router as language_script_router
+from fichero_server.actions.document_language_script import DocumentSetLanguageScriptParams
+from fichero_server.actions.registry import ActionContext, registry
+from fichero_server.api.auth import action_context
+from fichero_server.api.main import get_library_database_for_write
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-router.include_router(language_script_router)  # PATCH /language-script (#8460)
+
+class LanguageScriptResponse(BaseModel):
+    """What the bulk language/script set changed; `audit_id` is the row that undoes it (#8460)."""
+
+    updated: int
+    document_ids: list[str]
+    audit_id: str | None = None
+
+
+@router.patch("/language-script", response_model=LanguageScriptResponse, response_model_exclude_none=True)
+async def set_documents_language_script(
+    request: DocumentSetLanguageScriptParams,
+    db: Database = Depends(get_library_database_for_write),
+    ctx: ActionContext = Depends(action_context),
+) -> LanguageScriptResponse:
+    """Set the language and/or script of one or many documents, audited and undoable (#8460)."""
+    result = await _run_document_write(
+        registry.invoke, db, "document.set_language_script", request.model_dump(mode="json", exclude_unset=True), ctx
+    )
+    return LanguageScriptResponse(**result.result, audit_id=result.audit_id)
 
 
 class DocumentViewAttachments(BaseModel):

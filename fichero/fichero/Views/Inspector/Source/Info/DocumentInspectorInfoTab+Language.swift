@@ -166,10 +166,10 @@ struct DocumentLanguagePicker: View {
         isSaving = true
         defer { isSaving = false }
         do {
-            try await UndoableChange.invoke(
-                "document.set_language_script",
-                params: SetScriptParams(documentId: documentId, script: trimmed),
-                named: "Set Script", service: service, steps: windowSteps
+            try await UndoableChange.run(
+                named: "Set Script", service: service, steps: windowSteps,
+                { try await service.setDocumentsLanguageScript(documentIds: [documentId], script: trimmed) },
+                auditIds: { $0.map { [$0] } ?? [] }
             )
             scriptDraft = ""
         } catch {
@@ -209,24 +209,6 @@ struct DocumentLanguagePicker: View {
             // accepted the write (mirrors the prototype picker).
             logger.error("set_language failed: \(error.localizedDescription)")
         }
-    }
-}
-
-/// Typed params for `document.set_language_script` (#8460): the wire shape of the bulk
-/// `PATCH /api/documents/language-script` with this one id. Not `additionalProperties`.
-struct SetScriptParams: Encodable {
-    let documentId: String
-    let script: String
-
-    enum CodingKeys: String, CodingKey {
-        case documentIds = "document_ids"
-        case script
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode([documentId], forKey: .documentIds)
-        try container.encode(script, forKey: .script)
     }
 }
 
