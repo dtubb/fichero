@@ -155,7 +155,7 @@ def record(jobs: list[dict], sha: str, cfg: Cfg, seen: set | None = None) -> Non
         have.add(j.get("id"))
         xc = j.get("kind") == "xcode"
         journal.append("ci", state="job", job=j.get("id"), sha=sha, name=j.get("name", ""), kind="xcode" if xc else "actions",
-                       minutes=0 if xc else billed(j, cfg), hours=round(float(j.get("seconds", 0)) / 3600, 3) if xc else 0)
+                       minutes=0 if xc else billed(j, cfg), os=j.get("os", ""), queued_s=j.get("queued_s"), hours=round(float(j.get("seconds", 0)) / 3600, 3) if xc else 0)
 
 
 def month(rows: list[dict], now: float | None = None) -> dict:
@@ -225,7 +225,7 @@ class Hosted:
         """The run's jobs: {id, name, conclusion, os, seconds, steps: [{name, conclusion}]}."""
         return [{"id": j["id"], "name": j["name"], "conclusion": j.get("conclusion") or "", "status": j.get("status", ""),
                  "os": next((lb for lb in j.get("labels", []) if lb.startswith(("macos", "ubuntu"))), ""),
-                 "seconds": _secs(j.get("started_at"), j.get("completed_at")), "kind": "actions",
+                 "seconds": _secs(j.get("started_at"), j.get("completed_at")), "kind": "actions", "queued_s": _secs(j.get("created_at"), j.get("started_at")),
                  "steps": [{"name": s["name"], "conclusion": s.get("conclusion") or ""} for s in j.get("steps", [])]}
                 for j in self._api(f"actions/runs/{run_id}/jobs?per_page=100").get("jobs", [])]
 

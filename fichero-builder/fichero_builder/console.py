@@ -1394,6 +1394,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return _json(self, 200, history.views(rng if rng in history.RANGES else "30"))
             except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
                 return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
+        if path == "/api/github":  # #9193: the GitHub panel (acquire rate, wait, builds, verdicts, first runner, minutes) for today
+            from fichero_builder import ci, history
+            try:
+                history.update()
+                toml = Path(ROOT) / "harness.toml"
+                cfg = ci.load(tomllib.loads(toml.read_text()) if toml.is_file() else {})
+                return _json(self, 200, history.github_panel(time.strftime("%Y-%m-%d"), cfg.actions_minutes_month))
+            except Exception as e:  # noqa: BLE001 - no duckdb, or no index yet
+                return _json(self, 503, {"error": f"the history index is not ready: {e}"[:300]})
         if path == "/api/issues":
             return _json(self, 200, {"issues": issues_today(journal.status_rows(), repo_url(ROOT))})
         if path == "/api/release":

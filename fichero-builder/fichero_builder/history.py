@@ -5,6 +5,7 @@ or with other first bytes is indexed again from the start). Nothing is ever drop
 reader asks the console's API or opens the file read-only. duckdb is imported lazily: the builder itself stays stdlib-only."""
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import threading
@@ -181,3 +182,38 @@ def views(rng: str = "30", today: str = "") -> dict:
                        f"count(*) FILTER (WHERE event = 'queue' AND state = 'red') reds FROM rows WHERE {w} AND lane IS NOT NULL AND lane <> '-' "
                        f"GROUP BY lane HAVING landings > 0 OR usd > 0 ORDER BY landings DESC, usd DESC NULLS LAST"),
     }
+
+
+def github_panel(today: str, allowance: float = 0.0) -> dict:
+    """#9193 the console's GitHub panel for the day `today` (YYYY-MM-DD), from the indexed journal's `ci` and `alert` rows: jobs acquired and
+    "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
+    (`cache_hit`) with its shards, the Swift and Python verdicts agreed, disagreed and not compared with whether GitHub decides
+    (the last DECIDE_AFTER compared rows all agree), which runner answered each train first, and the day's billed minutes against `allowance`."""
+    day = f"CAST(ts AS DATE) = DATE '{today}'"
+    ci = lambda state, extra="": query(f"SELECT * FROM rows WHERE event = 'ci' AND state = '{state}' AND {day} {extra} ORDER BY ts")  # noqa: E731
+    f = lambda r, k: json.loads(r["raw"]).get(k)  # noqa: E731
+    jobs = ci("job")
+    hours: dict = {}
+    for r in jobs:
+        hours.setdefault(r["ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["acquired"] += 1
+    for r in query(f"SELECT ts FROM rows WHERE event = 'alert' AND {day} AND lower(json_extract_string(raw, '$.what')) LIKE '%not acquired%'"):
+        hours.setdefault(r["ts"].strftime("%H"), {"acquired": 0, "not_acquired": 0})["not_acquired"] += 1
+    waits = sorted(w for r in jobs if (w := f(r, "queued_s")) is not None)
+
+    def verdicts(state: str, key: str) -> dict:
+        v = [f(r, key) for r in ci(state)]
+        every = [r[key] for r in query(f"SELECT json_extract(raw, '$.{key}') {key} FROM rows WHERE event = 'ci' AND state = '{state}' "
+                                       f"AND json_extract(raw, '$.{key}') IS NOT NULL ORDER BY ts")]
+        return {"agreed": v.count(True), "disagreed": v.count(False), "not_compared": v.count(None),
+                "decides": len(every) >= journal.DECIDE_AFTER and all(every[-journal.DECIDE_AFTER:])}
+    first: dict = {}
+    for r in ci("train-python-rung"):
+        first[f(r, "train")] = f(r, "winner")
+    for r in ci("hosted-swift", "AND json_extract_string(raw, '$.mode') IN ('decide', 'down')"):
+        first.setdefault(f(r, "train"), "github")
+    return {"acquire": [{"hour": h, **c} for h, c in sorted(hours.items())],
+            "queue_wait_median_s": waits[(len(waits) - 1) // 2] if waits else None,
+            "builds": [{"train": f(r, "train"), "seconds": f(r, "seconds"), "cache": {True: "warm", False: "cold"}.get(f(r, "cache_hit"), "unknown"), "shards": f(r, "shards")}
+                       for r in ci("hosted-swift") if f(r, "cache_hit") is not None],
+            "swift": verdicts("hosted-swift", "agreed"), "python": verdicts("train-python-report", "agree"), "first": first,
+            "minutes": {"used": sum(f(r, "minutes") or 0 for r in jobs), "allowance": allowance}}
