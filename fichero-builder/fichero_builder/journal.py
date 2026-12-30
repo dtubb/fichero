@@ -130,6 +130,7 @@ HARD_CAP = 300_000  # #8550: no key ever holds more rows than this, whatever its
 ROWS_CAP = 100_000  # the loop's `rows()` keeps the newest this many rows that are not noise
 TAIL_ROWS = 40_000  # the status page renders from the newest this many
 KEY_CAP = 20_000  # a reader of a few events (heartbeat, trains, checks) keeps this many of them
+TICKS_24H = 4_000  # the rolling speed row reads 24 h of loop ticks (2,880 at the 30 s tick), not the 7 days that KEY_CAP would hold
 
 
 def cached_rows() -> int:
@@ -148,12 +149,41 @@ def ticks(n: int = 20) -> list[dict]:
     return read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=n)
 
 
-def velocity_rows() -> list[dict]:
-    """The rows `watchdog.velocity` reads, in time order, from two small caches: every event but `runner` (30 h of landings), and the newest
-    `runner` rows (an hour of them). The whole-file `read()` costs seconds at 500 MB (#8550)."""
+def worker_journal(root) -> Path | None:
+    """The jail user's shared journal (the `journal.jsonl` in `state` under `[jail].workroot` of the root's harness.toml) when it is a file
+    and not the owner's own journal; else None. The one resolver: the console, the history index and the velocity reader use it."""
+    import tomllib
+    f = Path(root) / "harness.toml" if root else None
+    workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f and f.is_file() else None
+    shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
+    return shared if shared and shared.is_file() and shared.resolve() != path().resolve() else None
+
+
+def _worker_cost(r: dict) -> bool:
+    """A cost row of the jail user's file the speed numbers can read: a 19-character naive stamp that parses, `seconds` a number in (0, 86400],
+    `usd` missing or a number. The worker writes that file, so a bad row is left out here and never stops a velocity pass."""
+    ts, sec, usd = r.get("ts"), r.get("seconds"), r.get("usd")
+    try:
+        ok = isinstance(ts, str) and len(ts) == 19 and time.strptime(ts, "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return False
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    return r.get("event") == "cost" and bool(ok) and num(sec) and 0 < sec <= 86400 and (usd is None or num(usd))
+
+
+def velocity_rows(shared: Path | None = None) -> list[dict]:
+    """The rows `watchdog.velocity` reads, in time order, from small caches: every event but `runner` (30 h of landings, with `cost` and `speed`),
+    the newest `runner` rows (an hour of them), the loop's `tick` rows (the loop-gap rule), and, from the worker's `shared` journal when it is
+    another file, only its `cost` rows (the jailed lanes' writer-hours; as console.rows_of, a worker cannot put a check or a landing here).
+    The whole-file `read()` costs seconds at 500 MB (#8550)."""
     import heapq
-    other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"'), cap=ROWS_CAP)
-    return list(heapq.merge(other, read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP), key=lambda r: r.get("ts", "")))
+    other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"',
+                                          b'"event": "cost"', b'"event": "speed"'), cap=ROWS_CAP)  # #9179: writer-hours and the last rolling speed row
+    runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
+    parts = [other, runner, ticks(TICKS_24H)]
+    if shared is not None:
+        parts.append(read_cached(shared, keep=_worker_cost, markers=(b'"event": "cost"',), cap=ROWS_CAP))
+    return list(heapq.merge(*parts, key=lambda r: r.get("ts", "")))
 
 
 def alert_rows() -> list[dict]:
@@ -195,7 +225,7 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
     used to keep every row of every key for the life of the process, 4.7 GB after 36 h); `limit`: the list returned is its newest rows only."""
     cap = None if cap is None else min(cap, HARD_CAP)
     p = Path(p or path())
-    ck = str(p) + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
+    ck = f"{p}|cap{cap}" + "".join("|" + m.decode() for m in markers) + "".join("|!" + m.decode() for m in skip)
     drop = re.compile(b"|".join(re.escape(m) for m in skip)) if skip else None
     with _CACHED_LOCK:
         try:

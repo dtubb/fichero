@@ -15,7 +15,9 @@ from fichero_builder import journal
 
 HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pinned", "red-on-base", "slow-step",
         "the brief asks", "the worktree has no comm", "NOT READY")
-SKIP = (b'"event": "runner"', b'"state": "tick"')
+SKIP = (b'"event": "runner"',)
+GAP_S = 600  # a loop gap (#9179): two `loop tick` rows further apart than this
+AREAS = ("app", "docs", "other")
 NUMBERS = ("landed", "trains", "steps_per_train", "green_pct", "wait50", "wait90", "check50", "check90", "train50", "train90",
            "sends", "checks", "lead50", "stalls", "restarts", "cut_checks", "drain_min", "faults", "parked_by_cap", "usd_per_landing", "usd_per_hour")
 HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped $/land $/hour"
@@ -59,6 +61,10 @@ def _q(v: list, p: float):
     return round(v[min(len(v) - 1, int(p * len(v)))], 1) if v else None
 
 
+def area(r: dict) -> str:
+    return r.get("area") if r.get("area") in AREAS else "app"  # a train row with no area is the app one (queue: area_of None = "app")
+
+
 def _t(ts: str) -> dt.datetime:
     return dt.datetime.fromisoformat(ts)
 
@@ -69,6 +75,16 @@ def _share(start: str, end: str, since: str, until: str) -> tuple[str, float] | 
     if not since or hi <= lo:
         return (start[:10], (_t(end) - _t(start)).total_seconds() / 60) if not since else None
     return lo[:10], (_t(hi if len(hi) > 10 else hi + "T00:00:00") - _t(lo if len(lo) > 10 else lo + "T00:00:00")).total_seconds() / 60
+
+
+def _union_h(spans: list[tuple[str, str]]) -> float:
+    """Hours covered by the [start, end) stamp pairs, overlaps counted once."""
+    total, end = 0.0, None
+    for a, b in sorted(spans):
+        a = max(a, end) if end else a
+        total += max(0.0, (_t(b) - _t(a)).total_seconds()) if b > a else 0.0
+        end = max(end, b) if end else b
+    return total / 3600
 
 
 def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
@@ -82,13 +98,22 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
     check_open, check_dur, restarts, cut, drain, drain_from = {}, D(list), D(int), D(int), D(float), ""
     results, causes = collections.Counter(), collections.Counter()
     reds_at, autofixed, capped = D(collections.Counter), set(), D(int)
+    last_tick, gap_s, by_area, green_area, green_min = None, D(float), D(collections.Counter), D(collections.Counter), D(lambda: D(list))  # #9179
+    app_spans, steps_green, n_green, lane_min, landed_lanes = D(list), D(int), D(int), D(float), D(set)
     for r in rs:
         ts = str(r.get("ts", ""))
         d, e, k = ts[:10], r.get("event"), (r.get("lane"), r.get("step"))
+        if e == "loop" and r.get("state") == "tick":
+            if last_tick and (gap := (_t(ts) - _t(last_tick)).total_seconds()) > GAP_S and (not since or since <= ts < until):
+                gap_s[d] += gap  # a gap belongs to the day its end tick is in
+            last_tick = ts
         if e == "train" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
             train_min[sh[0]].append(sh[1])
+            if r.get("result") == "green":
+                green_min[area(r)][sh[0]].append(sh[1])
         elif e == "cost" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
             session_min[sh[0]] += sh[1]
+            lane_min[(sh[0], r.get("task"))] += sh[1]
             spent[sh[0]] += float(r.get("usd") or 0) * sh[1] * 60 / r["seconds"]
         if e == "activity" and r.get("kind") == "check":  # a check's start or end is read at any time, for its share of the window
             key = r.get("key") or k
@@ -113,6 +138,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
                     wait[d].append((_t(ts) - _t(done.pop(k))).total_seconds() / 60)
             elif s == "landed":
                 landed[d] += 1
+                landed_lanes[d].add(r.get("lane"))
                 per[d].append((sends.pop(k, 0), checks.pop(k, 0)))
                 if k in first_done:
                     lead[d].append((_t(ts) - _t(first_done.pop(k))).total_seconds() / 60)
@@ -128,6 +154,13 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             n = max(len(r.get("steps") or []), len(r.get("landed") or []) + len(r.get("again") or []) + len(r.get("back") or {}))
             trains[d].append((r["result"], n, bool(r.get("landed"))))
             results[r["result"]] += 1
+            by_area[d][area(r)] += 1
+            if r["result"] == "green":
+                green_area[d][area(r)] += 1
+                n_green[d] += 1
+                steps_green[d] += len(r.get("landed") or [])
+            if area(r) == "app" and r.get("seconds"):
+                app_spans[d].append(((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts))
             causes[r.get("cause") or "-"] += 1
         elif e == "alert" and any(h in str(r.get("what") or "")[:200] for h in HOLD):
             alerts[r.get("id")] = ts
@@ -165,12 +198,19 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             "restarts": sum(restarts[d] for d in days), "cut_checks": sum(cut[d] for d in days),
             "drain_min": round(sum(drain[d] for d in days)), "faults": sum(faults[d] for d in days),
             "parked_by_cap": sum(capped[d] for d in days),
+            "loop_gap_h": round(sum(gap_s[d] for d in days) / 3600, 2),
+            "trains_by_area": {a: sum(by_area[d][a] for d in days) for a in AREAS}, "green_by_area": {a: sum(green_area[d][a] for d in days) for a in AREAS},
+            "green_min50_by_area": {a: _q([m for d in days for m in green_min[a][d]], .5) for a in AREAS},
+            "app_busy_h": round(sum(_union_h(app_spans[d]) for d in days), 2),
+            "steps_per_green": round(sum(steps_green[d] for d in days) / sum(n_green[d] for d in days), 2) if sum(n_green[d] for d in days) else None,
+            "first_pass": round(sum(x[1] <= 1 for x in v) / len(v), 2) if land else None,
+            "zero_landing_session_h": round(sum(m for (d, lane), m in lane_min.items() if d in days and lane not in landed_lanes[d]) / 60, 1),
             "session_h": round(sum(session_min[d] for d in days) / 60, 1), "usd": round(sum(spent[d] for d in days), 2),
             "usd_per_landing": round(sum(spent[d] for d in days) / land, 2) if land else None,
             "usd_per_hour": round(sum(spent[d] for d in days) / max(1, n_days) / 24, 2),
             "_trains": len(t), "_landed_trains": sum(x[2] for x in t), "_landings": land,
         }
-    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur))
+    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur) | set(gap_s) | set(session_min))
     repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
     return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers,
             "repeat_reds": repeat.most_common(15)}

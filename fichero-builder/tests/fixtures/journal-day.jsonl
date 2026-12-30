@@ -1,0 +1,527 @@
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T00:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T01:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T02:00:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s0", "ts": "2026-12-26T03:00:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s0", "ts": "2026-12-26T03:05:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s1", "ts": "2026-12-26T03:14:24"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s1", "ts": "2026-12-26T03:19:24"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s2", "ts": "2026-12-26T03:28:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:30:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s2", "ts": "2026-12-26T03:33:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:40:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s3", "ts": "2026-12-26T03:43:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:45:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s3", "ts": "2026-12-26T03:48:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T03:55:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s4", "ts": "2026-12-26T03:57:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:00:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s4", "ts": "2026-12-26T04:02:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:05:00"}
+{"area": "docs", "event": "train", "id": "t-docs-0", "landed": ["L2/44-0"], "result": "green", "seconds": 300, "steps": ["L2/44-0"], "ts": "2026-12-26T04:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:10:00"}
+{"area": "docs", "event": "train", "id": "t-docs-1", "landed": ["L3/45-0"], "result": "green", "seconds": 300, "steps": ["L3/45-0"], "ts": "2026-12-26T04:11:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s5", "ts": "2026-12-26T04:12:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:15:00"}
+{"area": "docs", "event": "train", "id": "t-docs-2", "landed": ["L4/46-0"], "result": "green", "seconds": 300, "steps": ["L4/46-0"], "ts": "2026-12-26T04:17:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s5", "ts": "2026-12-26T04:17:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:20:00"}
+{"area": "docs", "event": "train", "id": "t-docs-3", "landed": ["L5/47-0"], "result": "green", "seconds": 300, "steps": ["L5/47-0"], "ts": "2026-12-26T04:23:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:25:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s6", "ts": "2026-12-26T04:26:24"}
+{"area": "docs", "event": "train", "id": "t-docs-4", "landed": ["L6/48-0"], "result": "green", "seconds": 300, "steps": ["L6/48-0"], "ts": "2026-12-26T04:29:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:30:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s6", "ts": "2026-12-26T04:31:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:35:00"}
+{"area": "docs", "event": "train", "id": "t-docs-5", "landed": ["L0/49-0"], "result": "green", "seconds": 300, "steps": ["L0/49-0"], "ts": "2026-12-26T04:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:40:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s7", "ts": "2026-12-26T04:40:48"}
+{"area": "docs", "event": "train", "id": "t-docs-6", "landed": ["L1/50-0"], "result": "green", "seconds": 300, "steps": ["L1/50-0"], "ts": "2026-12-26T04:41:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:45:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s7", "ts": "2026-12-26T04:45:48"}
+{"area": "docs", "event": "train", "id": "t-docs-7", "landed": ["L2/51-0"], "result": "green", "seconds": 300, "steps": ["L2/51-0"], "ts": "2026-12-26T04:47:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:50:00"}
+{"area": "docs", "event": "train", "id": "t-docs-8", "landed": ["L3/52-0"], "result": "green", "seconds": 300, "steps": ["L3/52-0"], "ts": "2026-12-26T04:53:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T04:55:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s8", "ts": "2026-12-26T04:55:12"}
+{"area": "docs", "cause": "red", "event": "train", "id": "t-docs-9", "landed": [], "result": "red", "seconds": 300, "steps": ["L2/r9"], "ts": "2026-12-26T04:59:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:00:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s8", "ts": "2026-12-26T05:00:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:05:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s9", "ts": "2026-12-26T05:09:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:10:00"}
+{"area": "other", "event": "train", "id": "t-other-0", "landed": ["L4/18-0", "L4/18-1"], "result": "green", "seconds": 600, "steps": ["L4/18-0", "L4/18-1"], "ts": "2026-12-26T05:10:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s9", "ts": "2026-12-26T05:14:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:20:00"}
+{"area": "other", "event": "train", "id": "t-other-1", "landed": ["L5/19-0", "L5/19-1"], "result": "green", "seconds": 600, "steps": ["L5/19-0", "L5/19-1"], "ts": "2026-12-26T05:21:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s10", "ts": "2026-12-26T05:24:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:25:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s10", "ts": "2026-12-26T05:29:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:30:00"}
+{"area": "other", "event": "train", "id": "t-other-2", "landed": ["L6/20-0", "L6/20-1"], "result": "green", "seconds": 600, "steps": ["L6/20-0", "L6/20-1"], "ts": "2026-12-26T05:32:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:35:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s11", "ts": "2026-12-26T05:38:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:40:00"}
+{"area": "other", "event": "train", "id": "t-other-3", "landed": ["L0/21-0", "L0/21-1"], "result": "green", "seconds": 600, "steps": ["L0/21-0", "L0/21-1"], "ts": "2026-12-26T05:43:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s11", "ts": "2026-12-26T05:43:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:50:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s12", "ts": "2026-12-26T05:52:48"}
+{"area": "other", "event": "train", "id": "t-other-4", "landed": ["L1/22-0"], "result": "green", "seconds": 600, "steps": ["L1/22-0"], "ts": "2026-12-26T05:54:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T05:55:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s12", "ts": "2026-12-26T05:57:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:05:00"}
+{"area": "other", "event": "train", "id": "t-other-5", "landed": ["L2/23-0"], "result": "green", "seconds": 600, "steps": ["L2/23-0"], "ts": "2026-12-26T06:05:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s13", "ts": "2026-12-26T06:07:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:10:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s13", "ts": "2026-12-26T06:12:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:15:00"}
+{"area": "other", "event": "train", "id": "t-other-6", "landed": ["L3/24-0"], "result": "green", "seconds": 600, "steps": ["L3/24-0"], "ts": "2026-12-26T06:16:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:20:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s14", "ts": "2026-12-26T06:21:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:25:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s14", "ts": "2026-12-26T06:26:36"}
+{"area": "other", "event": "train", "id": "t-other-7", "landed": ["L4/25-0"], "result": "green", "seconds": 600, "steps": ["L4/25-0"], "ts": "2026-12-26T06:27:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:30:00"}
+{"area": "app", "event": "train", "id": "t-app-0", "landed": ["L0/0-0", "L0/0-1"], "result": "green", "seconds": 1800, "steps": ["L0/0-0", "L0/0-1"], "ts": "2026-12-26T06:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:35:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s15", "ts": "2026-12-26T06:36:00"}
+{"area": "other", "event": "train", "id": "t-other-8", "landed": ["L5/26-0"], "result": "green", "seconds": 600, "steps": ["L5/26-0"], "ts": "2026-12-26T06:38:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:40:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s15", "ts": "2026-12-26T06:41:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:45:00"}
+{"area": "other", "event": "train", "id": "t-other-9", "landed": ["L6/27-0"], "result": "green", "seconds": 600, "steps": ["L6/27-0"], "ts": "2026-12-26T06:49:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:50:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s16", "ts": "2026-12-26T06:50:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T06:55:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s16", "ts": "2026-12-26T06:55:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:00:00"}
+{"area": "other", "event": "train", "id": "t-other-10", "landed": ["L0/28-0"], "result": "green", "seconds": 600, "steps": ["L0/28-0"], "ts": "2026-12-26T07:00:00"}
+{"area": "app", "event": "train", "id": "t-app-1", "landed": ["L1/1-0", "L1/1-1"], "result": "green", "seconds": 1800, "steps": ["L1/1-0", "L1/1-1"], "ts": "2026-12-26T07:01:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s17", "ts": "2026-12-26T07:04:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:05:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s17", "ts": "2026-12-26T07:09:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:10:00"}
+{"area": "other", "event": "train", "id": "t-other-11", "landed": ["L1/29-0"], "result": "green", "seconds": 600, "steps": ["L1/29-0"], "ts": "2026-12-26T07:11:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:15:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s18", "ts": "2026-12-26T07:19:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:20:00"}
+{"area": "other", "event": "train", "id": "t-other-12", "landed": ["L2/30-0"], "result": "green", "seconds": 600, "steps": ["L2/30-0"], "ts": "2026-12-26T07:22:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s18", "ts": "2026-12-26T07:24:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:30:00"}
+{"area": "app", "event": "train", "id": "t-app-2", "landed": ["L2/2-0", "L2/2-1"], "result": "green", "seconds": 1800, "steps": ["L2/2-0", "L2/2-1"], "ts": "2026-12-26T07:32:00"}
+{"area": "other", "event": "train", "id": "t-other-13", "landed": ["L3/31-0"], "result": "green", "seconds": 600, "steps": ["L3/31-0"], "ts": "2026-12-26T07:33:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s19", "ts": "2026-12-26T07:33:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:35:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s19", "ts": "2026-12-26T07:38:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:40:00"}
+{"area": "other", "event": "train", "id": "t-other-14", "landed": ["L4/32-0"], "result": "green", "seconds": 600, "steps": ["L4/32-0"], "ts": "2026-12-26T07:44:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:45:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s20", "ts": "2026-12-26T07:48:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:50:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s20", "ts": "2026-12-26T07:53:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T07:55:00"}
+{"area": "other", "event": "train", "id": "t-other-15", "landed": ["L5/33-0"], "result": "green", "seconds": 600, "steps": ["L5/33-0"], "ts": "2026-12-26T07:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:00:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s21", "ts": "2026-12-26T08:02:24"}
+{"area": "app", "event": "train", "id": "t-app-3", "landed": ["L3/3-0", "L3/3-1"], "result": "green", "seconds": 1800, "steps": ["L3/3-0", "L3/3-1"], "ts": "2026-12-26T08:03:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:05:00"}
+{"area": "other", "event": "train", "id": "t-other-16", "landed": ["L6/34-0"], "result": "green", "seconds": 600, "steps": ["L6/34-0"], "ts": "2026-12-26T08:06:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s21", "ts": "2026-12-26T08:07:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:15:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s22", "ts": "2026-12-26T08:16:48"}
+{"area": "other", "event": "train", "id": "t-other-17", "landed": ["L0/35-0"], "result": "green", "seconds": 600, "steps": ["L0/35-0"], "ts": "2026-12-26T08:17:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:20:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s22", "ts": "2026-12-26T08:21:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:25:00"}
+{"area": "other", "event": "train", "id": "t-other-18", "landed": ["L1/36-0"], "result": "green", "seconds": 600, "steps": ["L1/36-0"], "ts": "2026-12-26T08:28:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:30:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s23", "ts": "2026-12-26T08:31:12"}
+{"area": "app", "event": "train", "id": "t-app-4", "landed": ["L4/4-0", "L4/4-1"], "result": "green", "seconds": 1800, "steps": ["L4/4-0", "L4/4-1"], "ts": "2026-12-26T08:34:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:35:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s23", "ts": "2026-12-26T08:36:12"}
+{"area": "other", "event": "train", "id": "t-other-19", "landed": ["L2/37-0"], "result": "green", "seconds": 600, "steps": ["L2/37-0"], "ts": "2026-12-26T08:39:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:45:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s24", "ts": "2026-12-26T08:45:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:50:00"}
+{"area": "other", "event": "train", "id": "t-other-20", "landed": ["L3/38-0"], "result": "green", "seconds": 600, "steps": ["L3/38-0"], "ts": "2026-12-26T08:50:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s24", "ts": "2026-12-26T08:50:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T08:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:00:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s25", "ts": "2026-12-26T09:00:00"}
+{"area": "other", "event": "train", "id": "t-other-21", "landed": ["L4/39-0"], "result": "green", "seconds": 600, "steps": ["L4/39-0"], "ts": "2026-12-26T09:01:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:05:00"}
+{"area": "app", "event": "train", "id": "t-app-5", "landed": ["L5/5-0", "L5/5-1"], "result": "green", "seconds": 1800, "steps": ["L5/5-0", "L5/5-1"], "ts": "2026-12-26T09:05:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s25", "ts": "2026-12-26T09:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:10:00"}
+{"area": "other", "event": "train", "id": "t-other-22", "landed": ["L5/40-0"], "result": "green", "seconds": 600, "steps": ["L5/40-0"], "ts": "2026-12-26T09:12:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s26", "ts": "2026-12-26T09:14:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:15:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s26", "ts": "2026-12-26T09:19:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:20:00"}
+{"area": "other", "event": "train", "id": "t-other-23", "landed": ["L6/41-0"], "result": "green", "seconds": 600, "steps": ["L6/41-0"], "ts": "2026-12-26T09:23:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:25:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s27", "ts": "2026-12-26T09:28:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:30:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s27", "ts": "2026-12-26T09:33:48"}
+{"area": "other", "event": "train", "id": "t-other-24", "landed": ["L0/42-0"], "result": "green", "seconds": 600, "steps": ["L0/42-0"], "ts": "2026-12-26T09:34:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:35:00"}
+{"area": "app", "event": "train", "id": "t-app-6", "landed": ["L6/6-0", "L6/6-1"], "result": "green", "seconds": 1800, "steps": ["L6/6-0", "L6/6-1"], "ts": "2026-12-26T09:36:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:40:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s28", "ts": "2026-12-26T09:43:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:45:00"}
+{"area": "other", "event": "train", "id": "t-other-25", "landed": ["L1/43-0"], "result": "green", "seconds": 600, "steps": ["L1/43-0"], "ts": "2026-12-26T09:45:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s28", "ts": "2026-12-26T09:48:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T09:55:00"}
+{"area": "other", "cause": "red", "event": "train", "id": "t-other-26", "landed": [], "result": "red", "seconds": 600, "steps": ["L5/r26"], "ts": "2026-12-26T09:56:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s29", "ts": "2026-12-26T09:57:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:00:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s29", "ts": "2026-12-26T10:02:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:05:00"}
+{"area": "app", "event": "train", "id": "t-app-7", "landed": ["L0/7-0", "L0/7-1"], "result": "green", "seconds": 1800, "steps": ["L0/7-0", "L0/7-1"], "ts": "2026-12-26T10:07:00"}
+{"area": "other", "cause": "red", "event": "train", "id": "t-other-27", "landed": [], "result": "red", "seconds": 600, "steps": ["L6/r27"], "ts": "2026-12-26T10:07:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:10:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s30", "ts": "2026-12-26T10:12:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:15:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s30", "ts": "2026-12-26T10:17:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:25:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s31", "ts": "2026-12-26T10:26:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:30:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s31", "ts": "2026-12-26T10:31:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:35:00"}
+{"area": "app", "event": "train", "id": "t-app-8", "landed": ["L1/8-0", "L1/8-1"], "result": "green", "seconds": 1800, "steps": ["L1/8-0", "L1/8-1"], "ts": "2026-12-26T10:38:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:40:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s32", "ts": "2026-12-26T10:40:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:45:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s32", "ts": "2026-12-26T10:45:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T10:55:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s33", "ts": "2026-12-26T10:55:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:00:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s33", "ts": "2026-12-26T11:00:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:05:00"}
+{"area": "app", "event": "train", "id": "t-app-9", "landed": ["L2/9-0", "L2/9-1"], "result": "green", "seconds": 1800, "steps": ["L2/9-0", "L2/9-1"], "ts": "2026-12-26T11:09:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s34", "ts": "2026-12-26T11:09:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:10:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s34", "ts": "2026-12-26T11:14:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:20:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s35", "ts": "2026-12-26T11:24:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:25:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s35", "ts": "2026-12-26T11:29:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:35:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s36", "ts": "2026-12-26T11:38:24"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s36", "ts": "2026-12-26T11:39:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:40:00"}
+{"area": "app", "event": "train", "id": "t-app-10", "landed": ["L3/10-0", "L3/10-1"], "result": "green", "seconds": 1800, "steps": ["L3/10-0", "L3/10-1"], "ts": "2026-12-26T11:40:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s36", "ts": "2026-12-26T11:43:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:50:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s37", "ts": "2026-12-26T11:52:48"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s37", "ts": "2026-12-26T11:53:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T11:55:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s37", "ts": "2026-12-26T11:57:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:05:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s38", "ts": "2026-12-26T12:07:12"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s38", "ts": "2026-12-26T12:08:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:10:00"}
+{"area": "app", "event": "train", "id": "t-app-11", "landed": ["L4/11-0", "L4/11-1"], "result": "green", "seconds": 1800, "steps": ["L4/11-0", "L4/11-1"], "ts": "2026-12-26T12:11:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s38", "ts": "2026-12-26T12:12:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:20:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s39", "ts": "2026-12-26T12:21:36"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s39", "ts": "2026-12-26T12:22:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:25:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s39", "ts": "2026-12-26T12:26:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:35:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s40", "ts": "2026-12-26T12:36:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s40", "ts": "2026-12-26T12:37:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:40:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s40", "ts": "2026-12-26T12:41:00"}
+{"area": "app", "event": "train", "id": "t-app-12", "landed": ["L5/12-0", "L5/12-1"], "result": "green", "seconds": 1800, "steps": ["L5/12-0", "L5/12-1"], "ts": "2026-12-26T12:42:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:50:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s41", "ts": "2026-12-26T12:50:24"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s41", "ts": "2026-12-26T12:51:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T12:55:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s41", "ts": "2026-12-26T12:55:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:00:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s42", "ts": "2026-12-26T13:04:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:05:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s42", "ts": "2026-12-26T13:05:48"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s42", "ts": "2026-12-26T13:09:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:10:00"}
+{"area": "app", "event": "train", "id": "t-app-13", "landed": ["L6/13-0", "L6/13-1"], "result": "green", "seconds": 1800, "steps": ["L6/13-0", "L6/13-1"], "ts": "2026-12-26T13:13:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:15:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s43", "ts": "2026-12-26T13:19:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:20:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s43", "ts": "2026-12-26T13:20:12"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s43", "ts": "2026-12-26T13:24:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:30:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s44", "ts": "2026-12-26T13:33:36"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s44", "ts": "2026-12-26T13:34:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:35:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s44", "ts": "2026-12-26T13:38:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:40:00"}
+{"area": "app", "event": "train", "id": "t-app-14", "landed": ["L0/14-0", "L0/14-1"], "result": "green", "seconds": 1800, "steps": ["L0/14-0", "L0/14-1"], "ts": "2026-12-26T13:44:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:45:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s45", "ts": "2026-12-26T13:48:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s45", "ts": "2026-12-26T13:49:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:50:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s45", "ts": "2026-12-26T13:53:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T13:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T14:00:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s46", "ts": "2026-12-26T14:02:24"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s46", "ts": "2026-12-26T14:03:24"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s46", "ts": "2026-12-26T14:07:24"}
+{"area": "app", "event": "train", "id": "t-app-15", "landed": ["L1/15-0", "L1/15-1"], "result": "green", "seconds": 1800, "steps": ["L1/15-0", "L1/15-1"], "ts": "2026-12-26T14:15:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s47", "ts": "2026-12-26T14:16:48"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s47", "ts": "2026-12-26T14:17:48"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s47", "ts": "2026-12-26T14:21:48"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s48", "ts": "2026-12-26T14:31:12"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s48", "ts": "2026-12-26T14:32:12"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s48", "ts": "2026-12-26T14:36:12"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s49", "ts": "2026-12-26T14:45:36"}
+{"area": "app", "event": "train", "id": "t-app-16", "landed": ["L2/16-0", "L2/16-1"], "result": "green", "seconds": 1800, "steps": ["L2/16-0", "L2/16-1"], "ts": "2026-12-26T14:46:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s49", "ts": "2026-12-26T14:46:36"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s49", "ts": "2026-12-26T14:50:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:00:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s50", "ts": "2026-12-26T15:00:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s50", "ts": "2026-12-26T15:01:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:05:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s50", "ts": "2026-12-26T15:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:10:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s51", "ts": "2026-12-26T15:14:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:15:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s51", "ts": "2026-12-26T15:15:24"}
+{"area": "app", "event": "train", "id": "t-app-17", "landed": ["L3/17-0", "L3/17-1"], "result": "green", "seconds": 1800, "steps": ["L3/17-0", "L3/17-1"], "ts": "2026-12-26T15:17:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s51", "ts": "2026-12-26T15:19:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:25:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s52", "ts": "2026-12-26T15:28:48"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s52", "ts": "2026-12-26T15:29:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:30:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s52", "ts": "2026-12-26T15:33:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:40:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s53", "ts": "2026-12-26T15:43:12"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s53", "ts": "2026-12-26T15:44:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:45:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-18", "landed": [], "result": "red", "seconds": 1800, "steps": ["L4/r18"], "ts": "2026-12-26T15:48:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s53", "ts": "2026-12-26T15:48:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T15:55:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s54", "ts": "2026-12-26T15:57:36"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s54", "ts": "2026-12-26T15:58:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:00:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s54", "ts": "2026-12-26T16:02:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:10:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s55", "ts": "2026-12-26T16:12:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s55", "ts": "2026-12-26T16:13:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:15:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s55", "ts": "2026-12-26T16:17:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-19", "landed": [], "result": "red", "seconds": 1800, "steps": ["L5/r19"], "ts": "2026-12-26T16:19:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:25:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s56", "ts": "2026-12-26T16:26:24"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s56", "ts": "2026-12-26T16:27:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:30:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s56", "ts": "2026-12-26T16:31:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:40:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s57", "ts": "2026-12-26T16:40:48"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s57", "ts": "2026-12-26T16:41:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:45:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s57", "ts": "2026-12-26T16:45:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:50:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-20", "landed": [], "result": "red", "seconds": 1800, "steps": ["L6/r20"], "ts": "2026-12-26T16:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T16:55:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s58", "ts": "2026-12-26T16:55:12"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s58", "ts": "2026-12-26T16:56:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:00:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s58", "ts": "2026-12-26T17:00:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:05:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s59", "ts": "2026-12-26T17:09:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:10:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s59", "ts": "2026-12-26T17:10:36"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s59", "ts": "2026-12-26T17:14:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:20:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-21", "landed": [], "result": "red", "seconds": 1800, "steps": ["L0/r21"], "ts": "2026-12-26T17:21:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s60", "ts": "2026-12-26T17:24:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:25:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s60", "ts": "2026-12-26T17:25:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s60", "ts": "2026-12-26T17:29:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:35:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s61", "ts": "2026-12-26T17:38:24"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s61", "ts": "2026-12-26T17:39:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:40:00"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s61", "ts": "2026-12-26T17:43:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:50:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-22", "landed": [], "result": "red", "seconds": 1800, "steps": ["L1/r22"], "ts": "2026-12-26T17:52:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s62", "ts": "2026-12-26T17:52:48"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s62", "ts": "2026-12-26T17:53:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T17:55:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s62", "ts": "2026-12-26T17:57:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:05:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s63", "ts": "2026-12-26T18:07:12"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s63", "ts": "2026-12-26T18:08:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:10:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s63", "ts": "2026-12-26T18:12:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:20:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s64", "ts": "2026-12-26T18:21:36"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s64", "ts": "2026-12-26T18:22:36"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-23", "landed": [], "result": "red", "seconds": 1800, "steps": ["L2/r23"], "ts": "2026-12-26T18:23:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:25:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s64", "ts": "2026-12-26T18:26:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:35:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s65", "ts": "2026-12-26T18:36:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s65", "ts": "2026-12-26T18:37:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:40:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s65", "ts": "2026-12-26T18:41:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:50:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s66", "ts": "2026-12-26T18:50:24"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s66", "ts": "2026-12-26T18:51:24"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-24", "landed": [], "result": "red", "seconds": 1800, "steps": ["L3/r24"], "ts": "2026-12-26T18:54:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T18:55:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s66", "ts": "2026-12-26T18:55:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:00:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s67", "ts": "2026-12-26T19:04:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:05:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s67", "ts": "2026-12-26T19:05:48"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s67", "ts": "2026-12-26T19:09:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:15:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s68", "ts": "2026-12-26T19:19:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:20:00"}
+{"event": "queue", "lane": "L5", "state": "checking", "step": "s68", "ts": "2026-12-26T19:20:12"}
+{"event": "queue", "lane": "L5", "state": "landed", "step": "s68", "ts": "2026-12-26T19:24:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:25:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-25", "landed": [], "result": "red", "seconds": 1800, "steps": ["L4/r25"], "ts": "2026-12-26T19:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:30:00"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s69", "ts": "2026-12-26T19:33:36"}
+{"event": "queue", "lane": "L6", "state": "checking", "step": "s69", "ts": "2026-12-26T19:34:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:35:00"}
+{"event": "queue", "lane": "L6", "state": "landed", "step": "s69", "ts": "2026-12-26T19:38:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:45:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s70", "ts": "2026-12-26T19:48:00"}
+{"event": "queue", "lane": "L0", "state": "checking", "step": "s70", "ts": "2026-12-26T19:49:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:50:00"}
+{"event": "queue", "lane": "L0", "state": "landed", "step": "s70", "ts": "2026-12-26T19:53:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T19:55:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-26", "landed": [], "result": "red", "seconds": 1800, "steps": ["L5/r26"], "ts": "2026-12-26T19:56:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:00:00"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s71", "ts": "2026-12-26T20:02:24"}
+{"event": "queue", "lane": "L1", "state": "checking", "step": "s71", "ts": "2026-12-26T20:03:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:05:00"}
+{"event": "queue", "lane": "L1", "state": "landed", "step": "s71", "ts": "2026-12-26T20:07:24"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:15:00"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s72", "ts": "2026-12-26T20:16:48"}
+{"event": "queue", "lane": "L2", "state": "checking", "step": "s72", "ts": "2026-12-26T20:17:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:20:00"}
+{"event": "queue", "lane": "L2", "state": "landed", "step": "s72", "ts": "2026-12-26T20:21:48"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:25:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-27", "landed": [], "result": "red", "seconds": 1800, "steps": ["L6/r27"], "ts": "2026-12-26T20:27:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:30:00"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s73", "ts": "2026-12-26T20:31:12"}
+{"event": "queue", "lane": "L3", "state": "checking", "step": "s73", "ts": "2026-12-26T20:32:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:35:00"}
+{"event": "queue", "lane": "L3", "state": "landed", "step": "s73", "ts": "2026-12-26T20:36:12"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:45:00"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s74", "ts": "2026-12-26T20:45:36"}
+{"event": "queue", "lane": "L4", "state": "checking", "step": "s74", "ts": "2026-12-26T20:46:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:50:00"}
+{"event": "queue", "lane": "L4", "state": "landed", "step": "s74", "ts": "2026-12-26T20:50:36"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T20:55:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-28", "landed": [], "result": "red", "seconds": 1800, "steps": ["L0/r28"], "ts": "2026-12-26T20:58:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:25:00"}
+{"area": "app", "cause": "red", "event": "train", "id": "t-app-29", "landed": [], "result": "red", "seconds": 1800, "steps": ["L1/r29"], "ts": "2026-12-26T21:29:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T21:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:00:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T22:55:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:00:00"}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L0", "ts": "2026-12-26T23:00:00", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L1", "ts": "2026-12-26T23:00:01", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L2", "ts": "2026-12-26T23:00:02", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L3", "ts": "2026-12-26T23:00:03", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L4", "ts": "2026-12-26T23:00:04", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L5", "ts": "2026-12-26T23:00:05", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L6", "ts": "2026-12-26T23:00:06", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L7", "ts": "2026-12-26T23:00:07", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L8", "ts": "2026-12-26T23:00:08", "usd": 1.0}
+{"end": "done", "event": "cost", "model": "m", "seconds": 14400, "task": "L9", "ts": "2026-12-26T23:00:09", "usd": 1.0}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:05:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:10:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:15:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:20:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:25:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:30:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:35:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:40:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:45:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:50:00"}
+{"event": "loop", "state": "tick", "ts": "2026-12-26T23:55:00"}
