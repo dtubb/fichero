@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fichero_builder import journal
@@ -80,6 +81,18 @@ def _gh(gh: str, *args, cwd=None) -> str:
     if r.returncode:
         raise Refused(f"gh {' '.join(args[:2])} failed: {r.stderr.strip()[-300:]}")
     return r.stdout
+
+
+def file_by_key(gh, milestone: str, key: str, title: str, body: str, issues: list[dict], label: str = "filed-by-claude") -> tuple[int, bool]:
+    """(number, new): the open issue in `issues` whose body starts with `key`, else a new one in `milestone` whose body starts with the key.
+    The new one is appended to `issues`, so a second call in the same run finds it. `gh` is a callable taking the gh arguments."""
+    for i in issues:
+        if (i.get("body") or "").lstrip().startswith(key):
+            return i["number"], False
+    url = gh("issue", "create", "--milestone", milestone, "--label", label, "--title", title, "--body", f"{key}\n\n{body}").strip()
+    n = int(url.rstrip("/").rsplit("/", 1)[-1])
+    issues.append({"number": n, "title": title, "body": f"{key}\n\n{body}", "createdAt": datetime.now(timezone.utc).isoformat()})
+    return n, True
 
 
 def find(gh: str, slug: str, title: str, cwd=None) -> int | None:

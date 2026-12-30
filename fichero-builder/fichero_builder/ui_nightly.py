@@ -6,6 +6,8 @@ from __future__ import annotations
 import json
 import re
 
+from fichero_builder import steps
+
 MILESTONE = "ui-testing-strategy"  # ponytail: one milestone for every screen; a per-screen map is the upgrade
 LABEL = "filed-by-claude"
 CASE = re.compile(r"Test Case '-\[(?:\w+\.)?(\w+) (\w+)\]' failed")
@@ -32,18 +34,14 @@ def _key(test: str) -> str:
 
 
 def file_reds(reds: list[dict], night: str, sha: str, results: str, gh) -> list[int]:
-    """One issue per red test: the open one with its key gets a comment for this night, else one is created. Returns the issue numbers."""
-    have = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number,body,state", "--limit", "1000") or "[]")
-    by_key = {(i.get("body") or "").split("\n", 1)[0]: i["number"] for i in have}
+    """One issue per red test (`steps.file_by_key`); an open one found by its key gets a comment for this night. Returns the issue numbers."""
+    issues = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number,body,state", "--limit", "1000") or "[]")
     shots = f"{results}/screenshots" if results else "(no results dir reported)"
     nums = []
     for r in reds:
         what = f"night {night}, {sha[:9]}: {r['failure'] or 'failed'}\nscreenshots and xcresult on the UX machine: {shots}"
-        if (n := by_key.get(_key(r["test"]))) is not None:
+        n, new = steps.file_by_key(gh, MILESTONE, _key(r["test"]), f"UI test red: {r['test']}", f"The nightly UX gate found this test red. {what}", issues, LABEL)
+        if not new:
             gh("issue", "comment", str(n), "--body", f"Red again. {what}")
-            nums.append(n)
-            continue
-        url = gh("issue", "create", "--milestone", MILESTONE, "--label", LABEL, "--title", f"UI test red: {r['test']}",
-                 "--body", f"{_key(r['test'])}\n\nThe nightly UX gate found this test red. {what}").strip()
-        nums.append(int(url.rstrip("/").rsplit("/", 1)[-1]))
+        nums.append(n)
     return nums

@@ -24,7 +24,7 @@ import tomllib
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import journal, steps
 
 PARTS = ("python", "swift", "support", "backlog", "scan")
 MILESTONE = "Security and dependencies"
@@ -98,16 +98,12 @@ class Ctx:
 
     def file(self, key: str, title: str, body: str) -> tuple[int, bool]:
         """(number, new): the open issue whose body starts with `key`, else a new one in the milestone."""
-        for i in self.issues():
-            if (i.get("body") or "").lstrip().startswith(key):
-                return i["number"], False
-        if self.dry:
+        if self.dry and not any((i.get("body") or "").lstrip().startswith(key) for i in self.issues()):
             return 0, False
-        url = self.gh("issue", "create", "--milestone", MILESTONE, "--label", LABEL, "--title", title, "--body", f"{key}\n\n{body}").strip()
-        n = int(url.rstrip("/").rsplit("/", 1)[-1])
-        self.issues().append({"number": n, "title": title, "body": f"{key}\n\n{body}", "createdAt": datetime.now(timezone.utc).isoformat()})
-        self.filed.append(n)
-        return n, True
+        n, new = steps.file_by_key(self.gh, MILESTONE, key, title, body, self.issues(), LABEL)
+        if new:
+            self.filed.append(n)
+        return n, new
 
 
 def age_days(iso: str, now: datetime | None = None) -> float:

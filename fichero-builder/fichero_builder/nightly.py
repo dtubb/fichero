@@ -274,15 +274,21 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
     return published
 
 
-def _ui_part(r: Runners, sha: str, night: str) -> None:
+def _row_part(runner: Callable[[str], tuple], name: str, sha: str, night: str) -> tuple[int, str, str]:
+    """(rc, output, kept log path) of one of the night's row parts: a runner that cannot run is red with its reason, a log that cannot be kept is said."""
     try:
-        rc, out = r.ui(sha)
+        rc, out = runner(sha)
     except (RuntimeError, OSError, ValueError) as e:
         rc, out = 1, f"{type(e).__name__}: {e}"
     try:
-        log = str(keep_log(night, "ui", out))
+        log = str(keep_log(night, name, out))
     except OSError as e:
         log, out = "", f"{out}\nlog not kept: {e}"
+    return rc, out, log
+
+
+def _ui_part(r: Runners, sha: str, night: str) -> None:
+    rc, out, log = _row_part(r.ui, "ui", sha, night)
     journal.append("nightly", state=f"ui-{'red' if rc else 'green'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
     if rc:
         reds, results = ui_nightly.parse(out)
@@ -293,14 +299,7 @@ def _ui_part(r: Runners, sha: str, night: str) -> None:
 
 
 def _perf_part(r: Runners, sha: str, night: str) -> None:
-    try:
-        rc, out = r.perf(sha)
-    except (RuntimeError, OSError, ValueError) as e:
-        rc, out = 1, f"{type(e).__name__}: {e}"
-    try:
-        log = str(keep_log(night, "perf", out))
-    except OSError as e:
-        log, out = "", f"{out}\nlog not kept: {e}"
+    rc, out, log = _row_part(r.perf, "perf", sha, night)
     verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
 
@@ -321,14 +320,7 @@ def bench_verdict(out: str) -> str:
 
 
 def _bench_part(r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> None:
-    try:
-        rc, out = r.bench(sha)
-    except (RuntimeError, OSError, ValueError) as e:
-        rc, out = 1, f"{type(e).__name__}: {e}"
-    try:
-        log = str(keep_log(night, "bench", out))
-    except OSError as e:
-        log, out = "", f"{out}\nlog not kept: {e}"
+    rc, out, log = _row_part(r.bench, "bench", sha, night)
     verdict = "red" if rc else bench_verdict(out)
     journal.append("nightly", state=f"bench-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
     if verdict == "red" and not rc:  # a regression the trials found; a failed run is a row (like perf's), never an alert
