@@ -24,7 +24,7 @@ def reach_of(name: str, train_files: frozenset) -> frozenset:
     return frozenset(train_files)
 
 
-def reads_of(name: str, landed: frozenset, cfg) -> frozenset:
+def reads_of(name: str, landed: frozenset, cfg: check_tool.Config) -> frozenset:
     """The landed files a rung reads that are not the train's own: a Python rung's test files (`affected.is_test`: the project's
     `test_globs` and `conftest.py`), the guards' scripts (`cfg.guard_glob`), a Swift rung's `*Tests/` sources. A docs file is read by
     no rung, so a docs-only move keeps every green; the guards still run on the merge first (`area_trains.merged`), which covers the
@@ -38,7 +38,7 @@ def reads_of(name: str, landed: frozenset, cfg) -> frozenset:
     return frozenset()
 
 
-def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable, cfg=None):
+def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable, cfg: check_tool.Config | None = None):
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
     (`run_again(resume)`). `cfg`: the project's check config (default: `check_tool.Config()`). `runners()` -> (merge, rung) over the tip as it is now; `passed` {rung: row} of the cancelled run."""

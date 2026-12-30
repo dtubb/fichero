@@ -6712,7 +6712,7 @@ Running at once:
   `fichero-builder/tests/test_train_rebase.py` (reach, restart, conflict, red guard, unreadable files) and
   `fichero-builder/tests/test_train_queue.py::test_a_landing_that_touches_a_step_file_restarts_the_running_train_on_the_new_tip`.
   The queue's `train_run` calls the restart in place of its return; the harness calls it the same way, so the queue line itself is not run by a test, but `train_rebase.again` builds its rerun and `::test_a_restart_runs_the_train_again_with_its_own_deadline_unhosted` pins that it keeps the train's deadline and runs unhosted.
-  Built (#9182): a restart also counts a landed test file or guard script against the rungs that read it (`train_rebase.reads_of`/`reached`):
+  Built (#9182): a restart also counts a landed test file or guard script against the rungs that read it (`train_rebase.reads_of`):
   a landed test file (the project's `test_globs`, or a `conftest.py`: `affected.is_test`, shared with `work.py`) reaches the guards and the Python rungs (`whole-tests`, `unit`, `security`), a landed guard script (`guard_glob`) reaches the guards,
   a landed Swift test source reaches the Swift rungs; every other green rung stands, and a docs-only move reaches none. This acts only on a train
   already restarted for a shared file; the disjoint rule above is unchanged. Tests: `fichero-builder/tests/test_train_rebase_keep_green.py`.
