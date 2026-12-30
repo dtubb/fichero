@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 
 import pytest
 
@@ -27,44 +28,36 @@ def _repo(tmp_path):
     return r, g
 
 
-def test_two_steps_that_both_lower_the_ratchet_merge_on_a_train_with_no_conflict(tmp_path):
-    r, g = _repo(tmp_path)
-    f = "scripts/check_python_file_size_ratchet_baseline.json"
-    (r / "scripts").mkdir()
-    (r / f).write_text(json.dumps({"over-line": {"a.py": 1700, "b.py": 1600}}, indent=2) + "\n")
-    (r / "scripts" / "check_python_file_size_ratchet.py").write_text(
-        "import json, sys\nprint(json.dumps({'over-line': {'a.py': 1500, 'b.py': 1500}}, indent=2))\n")
-    g("init", "-q", "-b", "main"), g("add", "."), g("commit", "-qm", "base")
-    base = g("rev-parse", "HEAD")
-    heads = []
-    for name, lowered in (("a", {"a.py": 1500, "b.py": 1600}), ("b", {"a.py": 1700, "b.py": 1500})):
-        g("checkout", "-q", "-b", name, base)
-        (r / f).write_text(json.dumps({"over-line": lowered}, indent=2) + "\n")
-        g("commit", "-qam", name)
-        heads.append(g("rev-parse", "HEAD"))
-    cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-1", tid="t")
-    assert bad == {}
-    out = json.loads(subprocess.run(["git", "show", f"{cand}:{f}"], cwd=r, capture_output=True, text=True).stdout)
-    assert out == {"over-line": {"a.py": 1500, "b.py": 1500}}
-    assert any(x.get("event") == "rebake" and x.get("ok") for x in journal.read())
+F = "scripts/check_python_file_size_ratchet_baseline.json"
+GUARD = "scripts/check_python_file_size_ratchet.py"
 
 
-def test_a_train_conflict_in_guard_data_whose_regeneration_would_grow_it_stands(tmp_path):
+def _two_heads(tmp_path, base_data, guard_out, sides):
+    """A repo whose two branches each write the baseline; the stub guard prints `guard_out` for --generate."""
     r, g = _repo(tmp_path)
-    f = "scripts/check_python_file_size_ratchet_baseline.json"
     (r / "scripts").mkdir()
-    (r / f).write_text(json.dumps({"o": {"a.py": 1700}}, indent=2) + "\n")
-    (r / "scripts" / "check_python_file_size_ratchet.py").write_text("import json\nprint(json.dumps({'o': {'a.py': 1900}}))\n")
+    (r / F).write_text(json.dumps(base_data, indent=2) + "\n")
+    (r / GUARD).write_text(f"import json\nprint(json.dumps({guard_out!r}, indent=2))\n")
     g("init", "-q", "-b", "main"), g("add", "."), g("commit", "-qm", "base")
-    base = g("rev-parse", "HEAD")
-    heads = []
-    for name, n in (("a", 1600), ("b", 1650)):
+    base, heads = g("rev-parse", "HEAD"), []
+    for name, data in zip("ab", sides):
         g("checkout", "-q", "-b", name, base)
-        (r / f).write_text(json.dumps({"o": {"a.py": n}}, indent=2) + "\n")
+        (r / F).write_text(json.dumps(data, indent=2) + "\n")
         g("commit", "-qam", name)
         heads.append(g("rev-parse", "HEAD"))
-    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-2", tid="t")
-    assert list(bad) == [heads[1]]
+    return r, base, heads
+
+
+def _rebake_for(r, tmp_path):
+    """A `rebake(merged, only)` as train.real_runners gives: the guard-data lines run in a checkout of `merged`."""
+    def rebake(merged, only=None):
+        tree = tmp_path / f"tree-{merged[:8]}"
+        tree.mkdir()
+        subprocess.run(f"git archive {merged} | tar -x -C {tree}", shell=True, cwd=r, check=True)
+        for line in autofix.guard_data_lines(sys.executable, only):
+            subprocess.run(line, shell=True, cwd=tree, check=True)
+        return {f: (tree / f).read_text() for f in only}
+    return rebake
 
 
 @pytest.fixture(autouse=True)
@@ -72,21 +65,41 @@ def _state(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path / "state")
 
 
-def test_a_guard_that_hangs_leaves_the_train_conflict_standing_not_a_crash(tmp_path, monkeypatch):
-    r, g = _repo(tmp_path)
-    f = "scripts/check_python_file_size_ratchet_baseline.json"
-    (r / "scripts").mkdir()
-    (r / f).write_text(json.dumps({"o": {"a.py": 1700}}, indent=2) + "\n")
-    (r / "scripts" / "check_python_file_size_ratchet.py").write_text("import time\ntime.sleep(60)\n")
-    g("init", "-q", "-b", "main"), g("add", "."), g("commit", "-qm", "base")
-    base = g("rev-parse", "HEAD")
-    heads = []
-    for name, n in (("a", 1600), ("b", 1650)):
-        g("checkout", "-q", "-b", name, base)
-        (r / f).write_text(json.dumps({"o": {"a.py": n}}, indent=2) + "\n")
-        g("commit", "-qam", name)
-        heads.append(g("rev-parse", "HEAD"))
-    monkeypatch.setattr(autofix, "REGEN_TIMEOUT_S", 1)
-    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-3", tid="t")
+def test_two_steps_that_both_lower_the_ratchet_merge_on_a_train_with_no_conflict(tmp_path):
+    r, base, heads = _two_heads(tmp_path, {"over-line": {"a.py": 1700, "b.py": 1600}}, {"over-line": {"a.py": 1500, "b.py": 1500}},
+                                [{"over-line": {"a.py": 1500, "b.py": 1600}}, {"over-line": {"a.py": 1700, "b.py": 1500}}])
+    cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-1", rebake=_rebake_for(r, tmp_path), tid="t")
+    assert bad == {}
+    out = json.loads(subprocess.run(["git", "show", f"{cand}:{F}"], cwd=r, capture_output=True, text=True).stdout)
+    assert out == {"over-line": {"a.py": 1500, "b.py": 1500}}
+    assert any(x.get("event") == "rebake" and x.get("ok") for x in journal.read())
+
+
+def test_a_train_conflict_in_guard_data_whose_regeneration_would_grow_it_stands(tmp_path):
+    r, base, heads = _two_heads(tmp_path, {"o": {"a.py": 1700}}, {"o": {"a.py": 1900}}, [{"o": {"a.py": 1600}}, {"o": {"a.py": 1650}}])
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-2", rebake=_rebake_for(r, tmp_path), tid="t")
     assert list(bad) == [heads[1]]
     assert any(x.get("event") == "rebake" and x.get("ok") is False for x in journal.read())
+
+
+def test_a_rebake_that_raises_leaves_the_train_conflict_standing_not_a_crash(tmp_path):
+    r, base, heads = _two_heads(tmp_path, {"o": {"a.py": 1700}}, {"o": {"a.py": 1500}}, [{"o": {"a.py": 1600}}, {"o": {"a.py": 1650}}])
+
+    def boom(merged, only=None):
+        raise TimeoutError("the guard hung")
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-3", rebake=boom, tid="t")
+    assert list(bad) == [heads[1]]
+    assert any(x.get("event") == "rebake" and x.get("ok") is False and "TimeoutError" in x.get("detail", "") for x in journal.read())
+
+
+def test_guard_data_lines_run_each_files_guard_into_that_file():
+    (line,) = autofix.guard_data_lines("/v/py", [F])
+    assert line == f"/v/py {GUARD} --generate > {F}"
+
+
+def test_guard_data_grew_names_non_json_and_growth_and_passes_a_lowering():
+    sides = lambda f: [json.dumps({"o": {"a.py": 1700}}), json.dumps({"o": {"a.py": 1600}})]  # noqa: E731
+    assert "not JSON" in autofix.guard_data_grew({F: "oops"}, sides)
+    assert "more than either side" in autofix.guard_data_grew({F: json.dumps({"o": {"a.py": 1800}})}, sides)
+    assert autofix.guard_data_grew({F: json.dumps({"o": {"a.py": 1500}})}, sides) == ""
+    assert autofix.guard_data_grew({"other.json": "oops"}, sides) == ""

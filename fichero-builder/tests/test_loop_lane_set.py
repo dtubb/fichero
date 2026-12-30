@@ -21,12 +21,6 @@ def state(tmp_path, monkeypatch):
     return tmp_path
 
 
-@pytest.fixture(autouse=True)
-def _memory_plenty(monkeypatch):
-    monkeypatch.setattr(queue.budget, "machine", lambda: {"free_mb": 100000, "pressure": "normal", "load1": 0.0})
-    monkeypatch.setattr(queue.budget, "session_rss_mb", lambda: 200.0)
-
-
 def test_the_loop_ticks_only_the_lanes_it_names(state):
     queue.add("mine", "/w/mine", "1.1", str(state / "b"), [7])
     queue.add("old-milestone", "/w/old", "0.3", str(state / "b"), [8])
