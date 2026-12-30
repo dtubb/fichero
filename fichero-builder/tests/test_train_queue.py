@@ -442,6 +442,16 @@ def test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_boa
     assert not any(s.get("train_due") for x in queue.load() for s in x["steps"]), "the mark is spent once they board"
 
 
+def test_a_cancelled_speculative_train_leaves_no_green_row_for_landing_to_read(world, monkeypatch):
+    """local.train.speculative-cancel-is-no-result (#8747): the second train's own green row is written only once its base landed; a
+    cancelled one has the cancelled row alone, so a landing that reads the train's rows never finds a green one."""
+    calls = _two_trains(world, monkeypatch, first_back=True)
+    second = calls[1][0]
+    rows = [r for r in journal.read() if r.get("event") == "train" and r.get("id") == second]
+    assert [r["result"] for r in rows] == ["cancelled"], rows
+    assert not any(r.get("landed") for r in rows)
+
+
 def test_no_second_train_starts_unless_four_of_the_last_five_were_green(world, monkeypatch):
     calls = _two_trains(world, monkeypatch, greens=3)
     assert len(calls) == 1

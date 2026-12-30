@@ -22,6 +22,13 @@ def await_first(tid: str, abandoned: set) -> None:
     while (th := FIRST_THREADS.get(tid)) is not None and th.is_alive() and tid not in abandoned:
         th.join(5)
 
+
+def base_landed(tid: str, abandoned: set, done: dict) -> bool:
+    """Wait for the first train `tid`, then say whether it has a result and landed every step it held."""
+    await_first(tid, abandoned)
+    return (u := done.get(tid)) is not None and not u.back and not u.again and u.result == "green"
+
+
 PREFIX = "builder/train-hosted-"
 # the hosted check names that stand for a local rung (a rung with no entry is not run on the hosted side)
 HOSTED_OF = {"unit": ("engine (", "Engine contract tier", "Builder's own suite"), "whole-tests": ("engine (", "Engine contract tier", "Builder's own suite"),

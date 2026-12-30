@@ -1912,8 +1912,9 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   base did not land (`local.train.second-train-on-the-first`) is not a train result: it adds nothing to the last five results
   that `local.train.due-follows-the-green-share` reads and leaves the size of `local.train.size-follows-the-last-result`, so
   the base's one red is counted once. Its steps start the next train at once, below `min_steps` and before `max_wait_min`
-  (B starts alone); the mark is spent when they board. Test:
-  `fichero-builder/tests/test_train_queue.py::test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_board_the_next_train_at_once`.
+  (B starts alone); the mark is spent when they board. Tests:
+  `fichero-builder/tests/test_train_queue.py::test_a_second_train_cancelled_by_its_base_counts_no_result_and_its_steps_board_the_next_train_at_once`, `fichero-builder/tests/test_train_queue.py::test_a_cancelled_speculative_train_leaves_no_green_row_for_landing_to_read`.
+  *Built (#8747):* the second train's own `train` row is written only after its base landed, so a cancelled one has the `cancelled` row alone and a landing never reads a green one.
   Serves: fast.
 - `local.train.build-lock-first` [OK] (#6589; built 2026-11-26) — a merge train's build takes the next turn at `[check].build_lock`, ahead of
   any lane's build rung that waits for it: the train writes one wait file beside the lock while it waits, and a lane's build
