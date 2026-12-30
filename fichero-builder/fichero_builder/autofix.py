@@ -11,8 +11,12 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import shlex
+import subprocess
+import sys
+from typing import Callable
 
 ALLOWLIST_NAME = re.compile(r"KNOWN|ALLOW|EXEMPT", re.I)  # ponytail: by name; a REQUIRED_* list or a ratchet BASELINE never matches
 # a JSON allowlist by its kind of file, never a name pattern (review: a release_size_baseline.json key removed reads as a first run, looser)
@@ -156,6 +160,42 @@ def within(new, refs) -> bool:
     if isinstance(new, list):
         return all(any(isinstance(r, list) and e in r for r in refs) for e in new)
     return all(within(v, [r[k] for r in refs if isinstance(r, dict) and k in r]) and any(isinstance(r, dict) and k in r for r in refs) for k, v in new.items())
+
+
+GUARD_DATA_REGEN = {  # #9176 (#6891, first slice): guard data rewritten by its own guard on the merged candidate, never merged by hand. ponytail: a table; upgrade: [check] names it
+    "scripts/check_python_file_size_ratchet_baseline.json": ("scripts/check_python_file_size_ratchet.py", "--generate"),
+}
+
+
+REGEN_TIMEOUT_S = 300
+
+
+def guard_data_rebake(repo, wt: str, files: list[str]) -> Callable | None:
+    """The `rebake` of guard data (`train._rebaked` runs it over the merge): each file's own guard run in the merged tree, its output kept only
+    when it holds nothing neither side had (`within`: no added entry, no raised count). None when a file has no guard in GUARD_DATA_REGEN;
+    the rebake gives None, with `.why`, when a guard fails or hangs."""
+    from fichero_builder import land_tool
+    if not set(files) <= set(GUARD_DATA_REGEN):
+        return None
+    sides = {f: [t for r in (":2", ":3") if (t := subprocess.run([land_tool.GIT, "-C", wt, "show", f"{r}:{f}"], capture_output=True, text=True).stdout)] for f in files}  # ours, theirs
+
+    def rebake(merged: str) -> dict | None:
+        out = {}
+        for f in files:
+            script, flag = GUARD_DATA_REGEN[f]
+            r = subprocess.run([sys.executable, script, flag], cwd=wt, capture_output=True, text=True, timeout=REGEN_TIMEOUT_S,
+                               env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+            try:
+                ok = r.returncode == 0 and within(json.loads(r.stdout), [json.loads(t) for t in sides[f]])
+            except ValueError:
+                ok = False
+            if not ok:
+                rebake.why = f"{script} {flag} {'failed' if r.returncode else 'wrote more than either side held'}"
+                return None
+            out[f] = r.stdout if r.stdout.endswith("\n") else r.stdout + "\n"
+        return out
+    rebake.why = ""
+    return rebake
 
 
 STALE_HEAD = re.compile(r"(drop from the set|now clean; remove them|remove from)\b[^\n]*:\s*$", re.I)
