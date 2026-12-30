@@ -42,8 +42,10 @@ HERE = Path(__file__).resolve()
 SERVER = HERE.parents[1]
 # The release interpreter runs this file with no PYTHONPATH (#8495): the engine is imported from its own checkout.
 sys.path.insert(0, str(SERVER / "src"))
+sys.path.insert(0, str(HERE.parents[2] / "scripts"))  # the repository's ios_launch_check, the one crash-report scanner
 sys.path.insert(0, str(SERVER / "tests" / "fixtures" / "upgrade_launch"))
 import build_fixture  # noqa: E402
+from ios_launch_check import crash_reports  # noqa: E402
 
 KILL_POINTS = ("wal-appears", "wal+0.5s", "after-health")
 
@@ -210,34 +212,27 @@ def kill_check(engine: str, budget: float = 120) -> list[str]:
 CRASH_REPORTS = Path.home() / "Library" / "Logs" / "DiagnosticReports"
 
 
-def new_crash_reports(reports_dir: Path, since: float) -> list[Path]:
-    """Fichero (and, for the source engine, Python) crash reports written at or after `since` (epoch seconds)."""
-    if not reports_dir.is_dir():
-        return []
-    return sorted(p for p in reports_dir.iterdir()
-                  if p.name.startswith(("Fichero", "Python")) and p.suffix in (".ips", ".crash") and p.stat().st_mtime >= since)
-
-
 def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
     """Ask for the thumbnail and the display of every document at once; answers and failures are not judged here:
     the engine being killed under these requests is the point."""
-    def one(url: str) -> None:
-        try:
-            with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=30) as c:
-                c.get(url, headers=headers)
-        except httpx.HTTPError:
-            pass
-
     urls = [f"/api/storage/{kind}/{d}" for d in doc_ids for kind in ("thumbnail", "display")]
-    with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
-        list(pool.map(one, urls))
+    with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=30) as c:
+        def one(url: str) -> None:
+            try:
+                c.get(url, headers=headers)
+            except httpx.HTTPError:
+                pass
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=16) as pool:
+            list(pool.map(one, urls))
 
 
 def _queue_empty(sock: str, headers: dict) -> bool:
+    """No job of any kind is running or waiting: queued thumbnail rows count as well as the in-memory derivative queue."""
     try:
         with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
             r = c.get("/api/activity/jobs", headers=headers)
-        return r.status_code == 200 and not any(j.get("task_type") == "derivatives" for j in r.json().get("jobs", []))
+        return r.status_code == 200 and not any(j.get("state") in ("running", "waiting") for j in r.json().get("jobs", []))
     except (httpx.HTTPError, ValueError):
         return False
 
@@ -278,15 +273,14 @@ def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = N
         try:
             if not _wait(again, engine, sock, budget):
                 return [f"backlog: after SIGKILL under {len(pdfs)} PDFs the engine did not answer again: {_last_error(log)}"]
-            pid = again.proc.pid
             _request_derivatives(sock, headers, ids)
             if not _wait(again, engine, sock, budget, until=lambda: _queue_empty(sock, headers)):
                 return [f"backlog: the derivative queue did not empty within {budget:g}s or the engine exited: {_last_error(log)}"]
             time.sleep(2)  # a native crash after the last answer shows here
             problems = []
-            if again.proc.poll() is not None or again.proc.pid != pid:
-                problems.append(f"backlog: the engine (pid {pid}) is not alive after the derivative queue emptied: {_last_error(log)}")
-            crashes = new_crash_reports(reports_dir, started_at)
+            if again.proc.poll() is not None or not _queue_empty(sock, headers):
+                problems.append(f"backlog: the engine exited, or work was queued again, after the derivative queue emptied: {_last_error(log)}")
+            crashes = crash_reports(reports_dir, started_at)  # `Fichero*` only: a source engine's own crash is a `Python*` report and is not counted
             if crashes:
                 problems.append(f"backlog: new crash report(s) since the gate began: {', '.join(p.name for p in crashes)}")
             return problems

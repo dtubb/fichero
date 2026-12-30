@@ -71,7 +71,8 @@ def _leave_wal(state: Path, mode: str) -> None:
 
 def build_pdfs(folder: Path, count: int = 12, pages: int = 6) -> list[Path]:
     """`count` made-up PDFs of `pages` pages each (the backlog the built-engine gate asks derivatives of, #8676)."""
-    sys.path.insert(0, str(HERE.parents[3]))
+    if str(HERE.parents[3]) not in sys.path:
+        sys.path.insert(0, str(HERE.parents[3]))
     from tests.pdf_writer import write_pdf
 
     folder.mkdir(parents=True, exist_ok=True)

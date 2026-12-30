@@ -26,12 +26,12 @@ OK, DEAD, BUILD_FAILED, NO_RUNTIME = 0, 1, 2, 3
 REPORTS = Path("~/Library/Logs/DiagnosticReports").expanduser()
 
 
-def crash_reports(reports_dir: Path, since: float) -> list[Path]:
-    """Fichero crash reports (.ips, .crash) written at or after `since` (epoch seconds)."""
+def crash_reports(reports_dir: Path, since: float, prefixes: tuple[str, ...] = ("Fichero",)) -> list[Path]:
+    """Crash reports (.ips, .crash) whose name starts with one of `prefixes`, written at or after `since` (epoch seconds)."""
     if not reports_dir.is_dir():
         return []
     return sorted(p for p in reports_dir.iterdir()
-                  if p.name.startswith("Fichero") and p.suffix in (".ips", ".crash") and p.stat().st_mtime >= since)
+                  if p.name.startswith(prefixes) and p.suffix in (".ips", ".crash") and p.stat().st_mtime >= since)
 
 
 def decide(*, runtime: bool, built: bool, alive: bool, crashes: list[Path]) -> tuple[int, str]:

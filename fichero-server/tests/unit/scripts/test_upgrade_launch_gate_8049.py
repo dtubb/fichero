@@ -44,5 +44,5 @@ def test_only_fichero_reports_since_the_start_count(tmp_path):
     for p in (old, new, other):
         p.write_text("x")
     os.utime(old, (100, 100))
-    assert gate.new_crash_reports(tmp_path, 1000) == [new]
-    assert gate.new_crash_reports(tmp_path / "missing", 0) == []
+    assert gate.crash_reports(tmp_path, 1000) == [new]
+    assert gate.crash_reports(tmp_path / "missing", 0) == []

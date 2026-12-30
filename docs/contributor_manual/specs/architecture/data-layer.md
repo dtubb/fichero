@@ -158,7 +158,7 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   `fichero-server/tests/unit/scripts/test_release_all_runs_the_upgrade_launch_gate_8041.py`.
   Built (Step 1.13, #8676): `--mode backlog` (also run by `both`) ingests 12 made-up PDFs, asks for every thumbnail and
   display at once, kills the engine with `-9` mid-work, restarts it, asks again, and after the derivative queue empties
-  requires the same pid alive and no Fichero crash report in DiagnosticReports since the gate began. Tests:
+  requires the restarted engine still running, no job running or waiting, and no Fichero crash report in DiagnosticReports since the gate began. Tests:
   `test_a_kill_under_a_pdf_backlog_with_concurrent_requests_keeps_the_same_pid_alive`, `test_a_new_crash_report_fails_the_gate`
   in `test_upgrade_launch_gate_8049.py`.
 - `release.upgrade-launch` [OK] — `release-all.sh` does not reach Publish unless the gate above is green. The gate
