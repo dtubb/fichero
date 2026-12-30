@@ -35,7 +35,8 @@ def tick(lanes: list, handles: dict, q) -> list[str]:
     """Tally one tick for every lane (`q` is the queue module: alert); a lane no longer in `lanes` is forgotten. The ids set aside."""
     now, st, aside = CLOCK[0](), read(), []
     hour = int(now // 3600)
-    st = {k: v for k, v in st.items() if k in {x["id"] for x in lanes}}
+    ids = {x["id"] for x in lanes}
+    st = {k: v for k, v in st.items() if k in ids}
     for x in lanes:
         s, landed = _cursor(x), sum(1 for v in x["steps"] if v["state"] == "landed")
         r = st.setdefault(x["id"], {"t": now, "wh": 0.0, "seen": landed, "buckets": {}, "lands": [], "aside": False, "kbase": {}})
@@ -66,15 +67,11 @@ def tick(lanes: list, handles: dict, q) -> list[str]:
     return aside
 
 
-def figures(st: dict, lane_id: str) -> dict:
-    """Writer-hours since the last landing, landings and writer-hours over the last 12 h, from a parsed state file."""
-    r = st.get(lane_id) or {}
+def stats(lane_id: str, st: dict | None = None) -> dict:
+    """Writer-hours since the last landing, landings and writer-hours over the last 12 h, from the parsed state file `st` (read when None)."""
+    r = (read() if st is None else st).get(lane_id) or {}
     return {"writer_h": round(r.get("wh", 0.0) / 3600, 1), "landings_12h": len(r.get("lands", [])),
             "writer_h_12h": round(sum(r.get("buckets", {}).values()) / 3600, 1), "set_aside": bool(r.get("aside"))}
-
-
-def stats(lane_id: str, st: dict | None = None) -> dict:
-    return figures(read() if st is None else st, lane_id)
 
 
 def rate(lane_id: str, st: dict | None = None) -> float:
