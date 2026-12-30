@@ -320,6 +320,15 @@ extension ZoomableImagePreview {
         return SegmentStore.shared(for: segmentService).revision(for: documentId)
     }
 
+    /// No boxes drawn, and none of their ids kept.
+    func clearOCRGeometry() {
+        ocrGeometry = nil
+        ocrGeometryArtifactId = nil
+        ocrGeometrySelectionScope = nil
+        ocrGeometryPassId = nil
+        ocrGeometryDocumentId = nil
+    }
+
     /// This page's boxes, from the ONE seam (#4954, `source.app.overlays-draw-from-the-seam`): one
     /// engine call returns the page's passes and segments, and `SegmentDisplay.selected` names the pass
     /// to draw -- the engine's working pass, or the next with shapes (#5467). There is no second path:
@@ -328,22 +337,48 @@ extension ZoomableImagePreview {
     ///
     /// Lives here so the (large) preview struct body stays under the type-body-length budget.
     func loadOCRGeometry() async {
-        ocrGeometry = nil
-        ocrGeometryArtifactId = nil
-        ocrGeometrySelectionScope = nil
-        ocrGeometryPassId = nil
         // Loads regardless of the boxes TOGGLE (2026-08-23): the reader's
         // word-selection linking needs the geometry even when the full box
         // layer is off — the toggle gates drawing that layer, not knowing.
-        guard let documentId, let segmentService else { return }
-        let store = SegmentStore.shared(for: segmentService)
-        await store.load(documentId: documentId, seeingArtifactRevision: artifactEntityRevision)
-        if let error = store.loadError(documentId: documentId) {
-            // Surface in the log, render nothing — the toggle stays honest (no boxes ≠ silent success).
-            Self.logger.error("Segments load failed for \(documentId): \(error)")
+        guard let documentId, let segmentService else {
+            clearOCRGeometry()
+            ocrGeometryStale = false
             return
         }
-        guard let selected = SegmentDisplay.selected(for: documentId, store: store) else { return }
+        let store = SegmentStore.shared(for: segmentService)
+        // The boxes already drawn stay until a read succeeds (`source.app.overlays-keep-on-failed-reload`, #8463);
+        // one failed read is tried once more before they are marked stale.
+        await store.load(documentId: documentId, seeingArtifactRevision: artifactEntityRevision)
+        if store.loadError(documentId: documentId) != nil {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            await store.load(documentId: documentId, force: true)
+        }
+        let failure = store.loadError(documentId: documentId)
+        if let failure {
+            Self.logger.error("Segments load failed for \(documentId): \(failure)")
+        }
+        let kept = ocrGeometry.flatMap { geometry in
+            ocrGeometryPassId.map {
+                SegmentDisplay.Selected(geometry: geometry, artifactId: ocrGeometryArtifactId, passId: $0)
+            }
+        }
+        let after = SegmentDisplay.afterReload(
+            kept: kept, keptDocumentId: ocrGeometryDocumentId, documentId: documentId, loadFailed: failure != nil,
+            loaded: SegmentDisplay.selected(for: documentId, store: store)
+        )
+        ocrGeometryStale = after.stale
+        if failure != nil, after.shown == nil {
+            // The boxes held were another page's: none are drawn, and no edit verb keeps their ids.
+            clearOCRGeometry()
+        }
+        guard failure == nil else { return }
+        guard let selected = after.shown else {
+            // No pass, no boxes.
+            clearOCRGeometry()
+            return
+        }
+        ocrGeometryDocumentId = documentId
         ocrGeometry = selected.geometry
         // The artifact the DRAWN pass came from, so the curation verbs address the rows whose boxes
         // are on screen (2026-08-29) -- from the same answer as the geometry, never looked up again.

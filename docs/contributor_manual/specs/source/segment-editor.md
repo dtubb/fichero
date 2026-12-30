@@ -495,6 +495,7 @@ Reading before editing (the app's first step: it draws from the seam, and edits 
   than a second ranking. Pinned by
   `DrawingOrderTests.drawingOrderAuthorityBeatsRecency` (moved from `OCRGeometrySelectionTests`; the
   artifact path's `rankCandidates` it shared is deleted, #5467).
+- `source.app.overlays-keep-on-failed-reload` — **[PARTIAL]** (#8463) the image preview keeps the boxes it drew until a new read succeeds: a failed read is tried once more, then the old boxes stay with a small "Boxes may be stale" mark; a later success replaces them and clears the mark, whatever pass it names. Boxes are kept only for the same document: a failed read of another page shows none. Built: `SegmentDisplay.afterReload` and `loadOCRGeometry` (image preview). Not built: the PDF page's `loadOCRGeometry`. Test: `fichero/Tests/Unit/general/Models/SegmentStoreTests.swift` (`testAReloadThatFailsKeepsTheDrawnBoxesAndSaysTheyMayBeStale` and three more).
 - `source.app.overlays-draw-from-the-seam` — **[PARTIAL]** (→ #4954; an imported page's boxes → #5146) the boxes drawn over an image and
   over a PDF page both come from that store through one shared function, with the same
   drawing code as today and no new overlay; a page looks the same before and after the switch.
