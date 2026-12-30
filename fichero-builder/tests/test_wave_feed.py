@@ -212,3 +212,12 @@ def test_one_unreadable_issue_is_held_and_the_rest_of_the_round_is_still_queued(
     assert any(r.get("state") == "held" and r.get("issue") == 5 and "could not read" in r.get("why", "") for r in rows)
     assert any(r.get("state") == "handout" and r.get("issue") == 6 for r in rows)
     assert not any(r.get("state") == "handout" and r.get("issue") == 5 for r in rows)
+
+
+def test_while_a_live_step_edits_swift_a_python_only_issue_is_handed_out_before_a_swift_one():
+    busy = lane("wave-builder-1", [step([1], "queued")])
+    files = {1: {"App/A.swift"}, 5: {"App/B.swift"}, 6: {"engine/x.py"}}
+    r = waves.feed([5, 6], [busy, lane("wave-builder-2")], files, {})
+    assert r["assigned"] == [("wave-builder-2", 6)]
+    idle = waves.feed([5, 6], [lane("wave-builder-2")], files, {})
+    assert idle["assigned"] == [("wave-builder-2", 5)]
