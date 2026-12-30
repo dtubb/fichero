@@ -47,10 +47,12 @@ from .documents import (
     _with_child_counts,
 )
 from fichero_server.api.errors import ErrorDetail as _RefusalBody
+from fichero_server.api.routes.document.language_script import router as language_script_router
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+router.include_router(language_script_router)  # PATCH /language-script (#8460)
 
 
 class DocumentViewAttachments(BaseModel):
