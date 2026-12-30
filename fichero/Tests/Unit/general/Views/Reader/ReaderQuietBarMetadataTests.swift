@@ -14,7 +14,7 @@ final class ReaderQuietBarMetadataTests: XCTestCase {
         if let object = element as? NSAccessibilityElementProtocol {
             let id = object.accessibilityIdentifier?() ?? ""
             if !id.isEmpty {
-                found.append(Control(id: id, frame: object.accessibilityFrame?() ?? .zero))
+                found.append(Control(id: id, frame: object.accessibilityFrame()))
             }
         }
         let children = (element as? NSAccessibilityProtocol)?.accessibilityChildren() ?? []
