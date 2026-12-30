@@ -110,3 +110,19 @@ def test_a_tell_to_a_task_with_no_registered_worker_is_refused(tmp_path, monkeyp
     log = _fake_tmux(tmp_path, monkeypatch)
     rc, out = tell.send("%1", "hello", task="nobody", generation=1)
     assert rc == 1 and "no worker" in out and not log.exists()
+
+
+def test_a_task_whose_newest_worker_row_has_no_pane_or_generation_is_refused_with_a_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    journal.append("worker", task="w6", window="w")
+    rc, out = tell.send("%1", "hello", task="w6", generation=1)
+    assert rc == 1 and "no pane or generation" in out and "w6" in out and not log.exists()
+
+
+def test_a_task_or_a_generation_given_alone_is_refused_with_exit_2_and_types_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    assert cli.main(["tell", "%1", "--task", "w5", "hi"]) == 2
+    assert cli.main(["tell", "%1", "--generation", "1", "hi"]) == 2
+    assert "go together" in capsys.readouterr().out and not log.exists()
