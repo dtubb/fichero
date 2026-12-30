@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
+from fichero_builder import tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
@@ -3336,7 +3336,7 @@ def _remove_tree(lane: dict, step: str, tree: str, repo: str, on_removed: Callab
     if _cg(tree, "status", "--porcelain").stdout.strip():
         why = f"{tree} kept: it has uncommitted changes"
     else:
-        r = _cg(repo, "worktree", "remove", tree)
+        r = tick_lock.remove(lane["id"], load, _cg, repo, tree, _cg(tree, "rev-parse", "HEAD").stdout.strip())  # #9173: the removal is the one git call under queue.lock, checked against the lane just re-read
         if r.returncode == 0:
             CLEAN_KEPT.pop(key, None)
             _cleanup_row(lane, step, tree, "removed", f"{tree} removed")
@@ -4463,6 +4463,7 @@ def _mark(name: str) -> None:
     if PHASE_NOW[0]:
         PHASES[PHASE_NOW[0]] = PHASES.get(PHASE_NOW[0], 0.0) + now - PHASE_NOW[1]
     PHASE_NOW[:] = [name, now]
+    tick_lock.watch(name)  # #9173: a part over 120 s writes a tick-slow row naming it and its children
 
 
 TICK_MAX_S = 600  # #7725: a tick longer than this appends every thread's stack to tick-stack.txt, so the next hang names its line
@@ -4478,7 +4479,7 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
         try:
             return remote_lane.WINDOWS.update(on=True) or _tick(procs, handles, workers_n=workers_n, push=push, out=out, chains=chains)
         finally:
-            remote_lane.WINDOWS.clear()
+            remote_lane.WINDOWS.clear(), tick_lock.watch("")  # #9173: a raised tick leaves no phase timer armed
             faulthandler.cancel_dump_traceback_later()
             if (took := time.monotonic() - t0) > TICK_MAX_S:
                 journal.append("loop", state="tick-slow", detail=f"the tick took {took:.0f} s; the stacks are in tick-stack.txt")
@@ -4514,9 +4515,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
             busy = _land_cleared_off_cursor(lane, procs, workers_n, push, out) or busy
             busy = tick_lane(lane, procs, handles, workers_n, push, out, chains, lanes=lanes) or busy
             if procs.cleanup_ref and needs_clean_up(lane):  # #8256: only a lane with something to remove
-                with journal.Lock("queue"):  # a concurrent `builder done` resets land-<lane>; re-read the lane inside the lock, so HEAD is checked against the current queue
-                    if cur := next((x for x in load() if x["id"] == lane["id"]), None):
-                        clean_up(cur, procs.cleanup_ref, procs.drop_index)
+                tick_lock.clean_up_outside(lane["id"], load, lambda cur: clean_up(cur, procs.cleanup_ref, procs.drop_index))  # #9173: the lane is read under the lock, the git work runs outside it
         except Exception as e:  # noqa: BLE001 - the same for the tick's own work on a lane: a row, and the other lanes still tick
             if rules_newer_follow(e, getattr(procs, "root", "") or ""):  # local.safe.follow-before-refuse
                 continue
