@@ -218,9 +218,9 @@ struct ZoomableImagePreview: View {
     @PaneOnlyStorage("imagePreview.shadeByReadingOrder") var shadeByOrder = true
     /// The image layer (ruled 2026-09-27, Q2). On by default: a page with its picture hidden
     /// is a deliberate view, never where a person should land by accident.
-    /// The SOURCE's own setting (#6657, `SourceViewSettings`), else the pane's workspace
-    /// (`panePreviewLayers`), else on. The old app-wide key is not read: it kept a stale off.
-    @State var imageVisible = true
+    /// The PANE's own choice (#8333), kept while paging and across documents and saved with the pane; a pane that
+    /// never chose starts at its workspace's value (`panePreviewLayers`), else on. Never read from the source.
+    @PaneOnlyStorage("preview.imageVisible") var imageVisible = true
     /// What the bar's Filter finds on this page; the matching lines are highlighted (`PageFind`).
     @State var pageFindQuery = ""
     @Environment(\.panePreviewLayers) var panePreviewLayers
@@ -411,7 +411,7 @@ struct ZoomableImagePreview: View {
             publishHeadChrome()
             windowState?.offerRegionSelection(regionSelection)
             // The workspace's layer defaults, per pane (Q2). Nil fields leave the remembered value.
-            adoptSourceImageVisibility()
+            adoptWorkspaceImageVisibility()
             if let wordBoxes = panePreviewLayers?.wordBoxes { ocrBoxesEnabled = wordBoxes }
         }
         .onChange(of: renditionIndex) { _, _ in publishHeadChrome() }
@@ -491,9 +491,6 @@ struct ZoomableImagePreview: View {
             .onChange(of: regionSelection.revealCount) { _, _ in
                 if let rect = regionSelection.revealRect { imageCoordinator?.zoomToNormalizedRegion(rect) }
             }
-            // Show Image is the SOURCE's own setting (#6657): read when the source changes, written only by the
-            // person's toggle (`imageVisibleBinding`), never by arriving here.
-            .onChange(of: documentId) { _, _ in adoptSourceImageVisibility() }
             // Sticky markup tool (Daniel, 2026-08-30): arming highlight/note
             // in the bar arms the draw layer; disarming (or switching to a
             // non-drawing tool) stands it down. Cursor follows.

@@ -106,6 +106,12 @@ struct PaneOnlyStorage: DynamicProperty {
         Binding(get: { wrappedValue }, set: { wrappedValue = $0 })
     }
 
+    /// Whether this pane (or the unpaned view) has made its own choice.
+    var hasChoice: Bool {
+        guard let pane else { return unpaned != nil }
+        return PaneScopedOption.hasEntry(map.wrappedValue, pane: pane)
+    }
+
     /// Give this pane its own entry holding what it shows now (the seed, for a pane that never chose), so a later
     /// change in another pane no longer reaches it. A pane with an entry is left alone.
     func adoptSeed() {
