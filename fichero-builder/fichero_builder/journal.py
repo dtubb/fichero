@@ -130,6 +130,7 @@ HARD_CAP = 300_000  # #8550: no key ever holds more rows than this, whatever its
 ROWS_CAP = 100_000  # the loop's `rows()` keeps the newest this many rows that are not noise
 TAIL_ROWS = 40_000  # the status page renders from the newest this many
 KEY_CAP = 20_000  # a reader of a few events (heartbeat, trains, checks) keeps this many of them
+TICKS_24H = 4_000  # the rolling speed row reads 24 h of loop ticks (2,880 at the 30 s tick), not the 7 days that KEY_CAP would hold
 
 
 def cached_rows() -> int:
@@ -167,7 +168,7 @@ def velocity_rows(shared: Path | None = None) -> list[dict]:
     other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"',
                                           b'"event": "cost"', b'"event": "speed"'), cap=ROWS_CAP)  # #9179: writer-hours and the last rolling speed row
     runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
-    parts = [other, runner, ticks(KEY_CAP)]
+    parts = [other, runner, ticks(TICKS_24H)]
     if shared is not None:
         parts.append(read_cached(shared, keep=lambda r: r.get("event") == "cost", markers=(b'"event": "cost"',), cap=ROWS_CAP))
     return list(heapq.merge(*parts, key=lambda r: r.get("ts", "")))

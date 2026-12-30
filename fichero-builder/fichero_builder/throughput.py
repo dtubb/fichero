@@ -61,7 +61,7 @@ def _q(v: list, p: float):
     return round(v[min(len(v) - 1, int(p * len(v)))], 1) if v else None
 
 
-def _area(r: dict) -> str:
+def area(r: dict) -> str:
     return r.get("area") if r.get("area") in AREAS else "app"  # a train row with no area is the app one (queue: area_of None = "app")
 
 
@@ -110,7 +110,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
         if e == "train" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
             train_min[sh[0]].append(sh[1])
             if r.get("result") == "green":
-                green_min[_area(r)][sh[0]].append(sh[1])
+                green_min[area(r)][sh[0]].append(sh[1])
         elif e == "cost" and r.get("seconds") and (sh := _share((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts, since, until)):
             session_min[sh[0]] += sh[1]
             lane_min[(sh[0], r.get("task"))] += sh[1]
@@ -154,12 +154,12 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             n = max(len(r.get("steps") or []), len(r.get("landed") or []) + len(r.get("again") or []) + len(r.get("back") or {}))
             trains[d].append((r["result"], n, bool(r.get("landed"))))
             results[r["result"]] += 1
-            by_area[d][_area(r)] += 1
+            by_area[d][area(r)] += 1
             if r["result"] == "green":
-                green_area[d][_area(r)] += 1
+                green_area[d][area(r)] += 1
                 n_green[d] += 1
                 steps_green[d] += len(r.get("landed") or [])
-            if _area(r) == "app" and r.get("seconds"):
+            if area(r) == "app" and r.get("seconds"):
                 app_spans[d].append(((_t(ts) - dt.timedelta(seconds=r["seconds"])).isoformat(), ts))
             causes[r.get("cause") or "-"] += 1
         elif e == "alert" and any(h in str(r.get("what") or "")[:200] for h in HOLD):
@@ -210,7 +210,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             "usd_per_hour": round(sum(spent[d] for d in days) / max(1, n_days) / 24, 2),
             "_trains": len(t), "_landed_trains": sum(x[2] for x in t), "_landings": land,
         }
-    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur))
+    all_days = sorted(set(landed) | set(trains) | set(wait) | set(stalls) | set(faults) | set(restarts) | set(capped) | set(train_min) | set(spent) | set(check_dur) | set(gap_s) | set(session_min))
     repeat = collections.Counter(key for k, c in reds_at.items() if k not in autofixed for key, n in c.items() if n >= 2)
     return {"days": {d: numbers([d], 1) for d in all_days}, "results": dict(results), "causes": dict(causes), "_all": all_days, "_numbers": numbers,
             "repeat_reds": repeat.most_common(15)}

@@ -151,3 +151,19 @@ def test_a_row_with_no_or_a_bad_stamp_does_not_stop_the_velocity_pass(tmp_path, 
     hits = watchdog.velocity_check([], rows, 3, _at(_t(30)), alert=lambda why: "id")
     assert [h["metric"] for h in hits] == ["loop-gap"]
     assert [r["kind"] for r in journal.read() if r.get("event") == "speed"] == ["rolling"]
+
+
+def test_one_velocity_pass_computes_the_24_hour_speed_once_and_skips_a_bad_stamp(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(watchdog.check_tool, "swift_down", lambda: False)
+    calls = []
+    real = throughput.window
+    monkeypatch.setattr(throughput, "window", lambda *a, **k: calls.append(1) or real(*a, **k))
+    rows = [{"ts": "not a stamp", "event": "queue", "state": "landed", "lane": "A", "step": "x"}] + _rows()
+    watchdog.velocity_check([], rows, 3, _at("2026-12-27T00:00:00"), alert=lambda why: "id")
+    assert len(calls) == 1, "the zero-landing rule and the hourly row share one compute"
+
+
+def test_a_day_with_only_loop_gaps_or_session_time_still_has_its_day_row():
+    rows = [{"ts": "2026-12-26T01:00:00", "event": "loop", "state": "tick"}, {"ts": "2026-12-26T03:00:00", "event": "loop", "state": "tick"}]
+    assert throughput.window("2026-12-26", "2026-12-27", rs=rows)["window"]["loop_gap_h"] == 2.0
