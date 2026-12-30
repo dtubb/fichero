@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import git_locks, journal, package_only, runner_wait, swift_reach, work
+from fichero_builder import git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, work
 from fichero_builder.train_files import failure_line as _failure_line
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
@@ -315,6 +315,9 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
         on_candidate(cand)
     passed = dict(resume["passed"]) if resume else {}
 
+    def watched(name: str, on: str, **kw):  # #9096: a rung with no progress and no child process for its limit is ended and run once more
+        return rung_stall.supervise(rung, name, on, tid=tid, limit_s=rung_stall.limit_s(journal.rows(), name), **kw)
+
     def run(names: list[str], on: str, phase: str) -> tuple[str, str] | None:
         """The first red (name, output) of `names` on `on`, else None; one row each."""
         for name in names:
@@ -323,7 +326,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 res.rungs.append({**passed[name], "resumed": True})
                 continue
             t0 = clock()
-            ok, out = rung(name, on)
+            ok, out = watched(name, on)
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             if infra and ok is False and row.get("infra_final"):  # its retry on another runner was spent inside the rung
                 res.rungs.append(row)
@@ -332,7 +335,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 res.rungs.append({**row, "retried": True})
                 _stop(res, t_start, deadline, clock)
                 t0 = clock()
-                ok, out = rung(name, on, retry=True)
+                ok, out = watched(name, on, retry=True)
                 row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
                 if ok is False and row.get("infra") or ok is None and row.get("base_not_run"):
                     res.rungs.append(row)

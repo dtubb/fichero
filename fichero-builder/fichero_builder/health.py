@@ -7,7 +7,7 @@ import datetime as dt
 import json
 import time
 
-from fichero_builder import queue, throughput
+from fichero_builder import queue, rung_stall, throughput
 
 AREAS = ("docs", "app", "other")
 TARGETS = {"landed_h": 3.5, "trains_h": 1.0, "steps_per_train": 3.5, "green_pct": 75, "train90": 25.0, "lock90": 30.0,
@@ -68,6 +68,7 @@ def compute(rs: list[dict], lanes: list[dict], now: float, hours: float = 1.0, m
         "over_max_run": over, "builds_h": round(builds / h, 2), "remote_h": round(remote / h, 2),
         "runners": dict(sorted(runners.items())),
         "waste": round((extra + n["cut_checks"]) / landed, 2) if landed else None,
+        "stall_min": rung_stall.stall_minutes(rs),  # #9096: minutes a train's rungs sat with no progress and no child process
     }
     out["flags"] = flags(out)
     return out
@@ -98,6 +99,7 @@ def flags(c: dict) -> list[str]:
         f.append(f"{c['over_max_run']} step(s) in a train older than max_run_min")
     if c["waste"] is not None and c["waste"] >= T["waste"]:
         f.append(f"wasted-work ratio {c['waste']} >= {T['waste']}")
+    f += [f"train {k} stalled {v:g} min" for k, v in c["stall_min"].items()]
     return f + [f"runner {k} down" for k, ok in c["runners"].items() if not ok]
 
 
@@ -114,6 +116,7 @@ def text(c: dict) -> str:
         f" {c['over_max_run']} past max_run_min   target oldest train <= {T['train_wait_max']} min, 0 past",
         f"builds/h     {c['builds_h']}  remote tests/h {c['remote_h']}  runners " + (", ".join(f"{k} {'up' if ok else 'DOWN'}" for k, ok in c["runners"].items()) or "-"),
         f"waste        {v(c['waste'])}  (extra runs + cut checks per landing)   target < {T['waste']}",
+        "stalled      " + (", ".join(f"{k} {v:g} min" for k, v in c["stall_min"].items()) or "-") + "  (rungs with no progress and no child process, per train)",
         "OFF TARGET: " + "; ".join(c["flags"]) if c["flags"] else "all numbers on target",
     ])
 

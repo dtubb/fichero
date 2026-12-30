@@ -1,0 +1,100 @@
+"""#9096: a train rung with no progress and no live child process for its limit is logged as stuck, ended, its locks released and
+run again once, then alerted; the hourly report lists the stall minutes per train. (train-20261228-124553: silent 30+ min after
+its Swift canary, only a loop restart moved it.)"""
+from __future__ import annotations
+
+import threading
+import time
+
+from fichero_builder import health, journal, rung_stall, train
+
+
+def _idle(ev):
+    while not ev.is_set():  # Python code, not one C call: the monitor's exception lands between sleeps
+        time.sleep(0.01)
+
+
+def _rows(event="train"):
+    return [r for r in journal.read() if r.get("event") == event]
+
+
+def test_a_rung_that_sleeps_without_a_child_is_ended_and_run_again_once_and_the_stall_is_journaled(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    stuck, calls = threading.Event(), []
+
+    def rung(name, cand, **kw):
+        calls.append(name)
+        if len(calls) == 1:
+            _idle(stuck)  # the canary's silence: no output, no child
+            return False, "ended"
+        return True, "ok"
+    got = rung_stall.supervise(rung, "swift-tests", "cand", tid="t1", limit_s=0.2, poll_s=0.02, kids=lambda: 0)
+    stuck.set()
+    assert got == (True, "ok") and calls == ["swift-tests", "swift-tests"]
+    row = next(r for r in _rows() if r.get("state") == "rung-stalled")
+    assert (row["id"], row["rung"], row["retry"]) == ("t1", "swift-tests", True) and row["stall_s"] >= 0.2
+
+
+def test_a_rung_with_a_live_child_is_never_stalled(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    got = rung_stall.supervise(lambda n, c, **kw: (time.sleep(0.5), (True, "ok"))[1], "build", "c", tid="t1", limit_s=0.1, poll_s=0.02, kids=lambda: 2)
+    assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "rung-stalled"]
+
+
+def test_a_second_stall_alerts_and_holds_the_rung(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    stuck = threading.Event()
+    got = rung_stall.supervise(lambda n, c, **kw: (_idle(stuck), (True, "late"))[1], "build", "c", tid="t1", limit_s=0.1, poll_s=0.02, kids=lambda: 0)
+    stuck.set()
+    assert got[0] is None and "stalled twice" in got[1], "held: the train ends instead of waiting on a silent rung"
+    assert len([r for r in _rows() if r.get("state") == "rung-stalled"]) == 2
+    assert any("build" in r.get("what", "") for r in _rows("alert"))
+
+
+def test_a_stalled_rung_releases_the_locks_it_held_by_unwinding(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    stuck, calls = threading.Event(), []
+
+    def rung(name, cand, **kw):
+        calls.append(1)
+        with journal.Lock("build", what="swift-canary"):
+            if len(calls) == 1:
+                _idle(stuck)
+        return True, "ok"
+    got = rung_stall.supervise(rung, "swift-tests", "c", tid="t1", limit_s=0.2, poll_s=0.02, kids=lambda: 0)
+    stuck.set()
+    assert got == (True, "ok"), "the second run took the build lock the first still held"
+
+
+def test_the_limit_is_three_times_the_rungs_p90_and_never_under_the_floor():
+    ts = lambda i: f"2026-12-28T10:{i:02d}:00"  # noqa: E731
+    rows = [{"event": "activity", "state": "rung", "rung": "unit", "seconds": 1000, "ts": ts(i)} for i in range(10)]
+    assert rung_stall.limit_s(rows, "unit") == 3000
+    assert rung_stall.limit_s(rows, "build") == rung_stall.FLOOR_S, "no durations: the floor"
+
+
+def test_the_hourly_report_lists_stall_minutes_per_train():
+    rs = [{"event": "train", "state": "rung-stalled", "id": "t1", "rung": "swift-tests", "stall_s": 1200},
+          {"event": "train", "state": "rung-stalled", "id": "t1", "rung": "swift-tests", "stall_s": 600}]
+    assert rung_stall.stall_minutes(rs) == {"t1": 30.0}
+    c = health.compute(rs, [], time.time(), 1.0)
+    assert c["stall_min"] == {"t1": 30.0} and any("t1" in f and "30" in f for f in c["flags"])
+    assert "stalled" in health.text(c) and "t1 30" in health.text(c)
+
+
+def test_run_train_supervises_each_rung(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(rung_stall, "FLOOR_S", 0.2)
+    monkeypatch.setattr(rung_stall, "POLL_S", 0.02)
+    monkeypatch.setattr(rung_stall, "children", lambda: 0)
+    stuck, calls = threading.Event(), []
+
+    def rung(name, cand, only=(), retry=False):
+        calls.append(name)
+        if len(calls) == 1:
+            _idle(stuck)
+        return True, "ok"
+    r = train.run_train([{"key": "l/a", "head": "a"}], merge=lambda hs: ("c", {}), rung=rung, rungs_for=lambda hs: ["unit"], tid="t9")
+    stuck.set()
+    assert r.result == "green" and calls == ["unit", "unit"]
+    assert rung_stall.stall_minutes(journal.read()) == {"t9": round(next(x for x in _rows() if x.get("state") == "rung-stalled")["stall_s"] / 60, 1)}
