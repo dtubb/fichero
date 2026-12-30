@@ -102,6 +102,7 @@ def test_run_train_supervises_each_rung(tmp_path, monkeypatch):
 
 def test_a_rung_waiting_on_a_held_lock_with_no_child_is_not_stalled(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(journal.Lock, "WARN_S", 0)  # the wait writes its `waiting` row (a nested journal Lock) while it goes on
     holder = journal.Lock("build", what="owner")
     holder.__enter__()
     threading.Timer(2.5, lambda: holder.__exit__(None, None, None)).start()  # the wait polls once a second: longer than the 1 s limit

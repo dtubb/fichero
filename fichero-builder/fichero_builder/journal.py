@@ -247,7 +247,7 @@ def open_intents() -> list[dict]:
 WAIT_LIMIT: contextvars.ContextVar[float | None] = contextvars.ContextVar("lock_wait_limit", default=None)  # #7272: set, a waiting Lock gives up
 
 
-ACQUIRING: set[int] = set()  # #9096: threads inside Lock.__enter__ (a wait is life, not a stall)
+ACQUIRING: dict[int, int] = {}  # #9096: thread -> nested Lock.__enter__ depth (a wait is life, not a stall; the journal append inside a wait nests)
 
 
 class Lock:
@@ -260,7 +260,8 @@ class Lock:
         self.name, self.p, self.wait, self.fd, self.what = name, STATE / f"{name}.lock", wait, None, what
 
     def __enter__(self):
-        ACQUIRING.add(threading.get_ident())
+        me = threading.get_ident()
+        ACQUIRING[me] = ACQUIRING.get(me, 0) + 1
         try:
             return self._acquire()
         except BaseException:  # #9096: a rung ended inside the acquire leaks neither the descriptor nor the flock
@@ -269,7 +270,10 @@ class Lock:
                 self.fd = None
             raise
         finally:
-            ACQUIRING.discard(threading.get_ident())
+            if ACQUIRING[me] == 1:
+                del ACQUIRING[me]
+            else:
+                ACQUIRING[me] -= 1
 
     def _acquire(self):
         self.p.parent.mkdir(parents=True, exist_ok=True)
@@ -310,8 +314,10 @@ class Lock:
         return self
 
     def __exit__(self, *exc):
-        fcntl.flock(self.fd, fcntl.LOCK_UN)
-        os.close(self.fd)
+        try:
+            fcntl.flock(self.fd, fcntl.LOCK_UN)
+        finally:
+            os.close(self.fd)
 
 
 def ladder_slots(n: int) -> list[str]:
