@@ -2699,13 +2699,11 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
                             break
-                        fcntl.flock(f, fcntl.LOCK_UN)
-                        raise BlockingIOError
+                        fcntl.flock(f, fcntl.LOCK_UN); raise BlockingIOError  # noqa: E702
                     except BlockingIOError:
                         said = said or (_train_waiting(lp) and (journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True))  # the row is said once per wait, by whoever sees a train waiting
                         if time.time() - t0 >= wait_s:
-                            journal.append("check", state="wait-expired", rung=str(_KEY[0]), holder=(h := lp.read_text().strip()[:80]), detail=f"{_KEY[0]}: the build lock held by {h} stayed held for {wait_s:g} s")
-                            raise daily_lock.LockWaitExpired(f"the build lock stayed held for {wait_s:g} s") from None
+                            journal.append("check", state="wait-expired", rung=str(_KEY[0]), holder=(h := lp.read_text().strip()[:80]), detail=f"{_KEY[0]}: the build lock held by {h} stayed held for {wait_s:g} s"); raise daily_lock.LockWaitExpired(f"the build lock stayed held for {wait_s:g} s") from None  # noqa: E702
                         time.sleep(min(1.0, BUILD_YIELD_S, wait_s / 4))
             elif train:
                 want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
@@ -4504,8 +4502,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
             break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
-            if b.get("lock_busy"):  # the local build lock stayed held past its wait: nothing was built
-                return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}
+            if b.get("lock_busy"): return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}  # noqa: E701 - nothing was built
             break
     if b is None:
         why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red" + "".join(f"; {h} is canary-unfit: {w}" for h, w in bad.items())
@@ -4539,8 +4536,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     t = on(host, cmd, left)
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
-    if t.get("lock_busy"):
-        return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}
+    if t.get("lock_busy"): return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}  # noqa: E701
     if budget and t["results"][0].get("timed_out"): return hung_test.over_budget(t, host, t0, only, budget)  # noqa: E701
     if t.get("stuck"):
         return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)
