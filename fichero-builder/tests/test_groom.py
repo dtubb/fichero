@@ -88,7 +88,7 @@ def test_a_groom_step_writes_the_sweep_tsv_and_the_gaps_file_from_an_issues_json
     src = tmp_path / "issues.json"
     src.write_text(json.dumps(issues))
     out = groom.write_sweep("m2", groom.read_issues(src), STEPS, tmp_path / "o", {"1.3": "a.d [OK] test_x"})
-    rows = {r[0]: r for r in (l.split("\t") for l in out["sweep"].read_text().splitlines()[1:])}
+    rows = {r[0]: r for r in (ln.split("\t") for ln in out["sweep"].read_text().splitlines()[1:])}
     assert rows["2"][2] == "FOLD" and rows["2"][4] == "into #1"
     assert rows["3"][2] == "DONE" and "test_x" in rows["3"][4]
     assert rows["4"][2] == "KEEP" and rows["5"][2] == "KEEP"
