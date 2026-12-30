@@ -3,6 +3,7 @@ size-ratchet baseline regenerated on a train candidate instead of merged."""
 from __future__ import annotations
 
 import json
+import shlex
 import subprocess
 import sys
 
@@ -56,7 +57,9 @@ def _rebake_for(r, tmp_path):
         subprocess.run(["git", "archive", "-o", str(tree) + ".tar", merged], cwd=r, check=True)
         subprocess.run(["tar", "-xf", str(tree) + ".tar", "-C", str(tree)], check=True)
         for line in autofix.guard_data_lines(sys.executable, only):
-            subprocess.run(line, shell=True, cwd=tree, check=True)
+            cmd, out = line.split(" > ")  # `python guard --generate > file`: run without a shell, the output written here
+            res = subprocess.run(shlex.split(cmd), cwd=tree, check=True, capture_output=True, text=True)
+            (tree / shlex.split(out)[0]).write_text(res.stdout)
         return {f: (tree / f).read_text() for f in only}
     return rebake
 
