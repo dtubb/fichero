@@ -14,7 +14,6 @@ import signal
 import time
 from pathlib import Path
 
-from fichero_builder import journal
 
 FIRST_S = 600.0  # a daily build waiting this long gets the build lock before new check builds (after trains)
 POLL_S = 0.5  # under check_tool.BUILD_YIELD_S: a yielding check's gap is long enough for the daily builds to take the lock
@@ -56,24 +55,6 @@ def take(f, lp: Path, train_waiting) -> None:
         raise
     if not train_waiting(lp):  # a train waits: the caller lets go, and the place in line (want file, clock) stays meanwhile
         _leave(lp, want, state)
-
-
-def flock_within(f, lp: Path, limit_s: float, rung: str, train_waiting) -> None:
-    """local.reliable.build-lock-wait-is-bounded: the exclusive lock on `f`, polled; held past `limit_s` (0 = no limit) the wait ends in a
-    `wait-expired` row naming the holder and a TimeoutError. A train seen waiting meanwhile is said once (`build-lock-yield`)."""
-    t0, said = time.time(), False
-    while True:
-        try:
-            return fcntl.flock(f, fcntl.LOCK_EX | (fcntl.LOCK_NB if limit_s else 0))
-        except BlockingIOError:
-            if time.time() - t0 >= limit_s:
-                holder = lp.read_text().strip()[:80]
-                journal.append("check", state="wait-expired", rung=rung, holder=holder, detail=f"{rung}: the build lock held by {holder} stayed held for {limit_s:g} s")
-                raise TimeoutError(f"the build lock stayed held for {limit_s:g} s") from None
-            if not said and train_waiting(lp):
-                said = True
-                journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
-            time.sleep(min(0.05, limit_s / 4))
 
 
 def _leave(lp: Path, want: Path, state: Path) -> None:
