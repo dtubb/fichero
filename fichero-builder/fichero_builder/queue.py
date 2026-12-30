@@ -4379,7 +4379,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     continue
                 else:
                     st.pop("train_id", None)
-                    if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
+                    if res.result == "unresolved" and not res.tooling and not res.base_not_run:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result or a base that did not run judged nothing, #9191)
                         st["train_unresolved_head"] = st["head"]
                     # cancelled: its base did not land, it boards the next train at once (speed idea 4); swift-held: no runner fits, it waits for one
                     # (local.reliable.swift-held-is-its-own-result); infra: it re-boards after a back-off (local.train.dead-runners-are-probed-again, #8552)

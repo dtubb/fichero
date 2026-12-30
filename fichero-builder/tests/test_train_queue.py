@@ -1686,6 +1686,24 @@ def test_a_tooling_unresolved_train_stamps_no_step_and_sends_none_back_even_alon
     assert not any(st.get("train_unresolved_head") for lane in queue.load() for st in lane["steps"])
 
 
+def test_a_base_not_run_unresolved_train_stamps_no_step_so_none_rides_solo(world):
+    """#9191 (#9170): an unresolved train whose base did not run (`base_not_run`, with `base_red`) judged nothing about
+    the steps: none boards alone next, and a one-step train of that kind never sends the step back."""
+    t = Trained(*world, ["1", "2", "3"], cfg=train.Cfg(min_steps=3))
+
+    def run_train(spec, tid):
+        keys = [x["key"] for x in spec]
+        t.trains.append(keys)
+        return train.Result(id=tid, candidate="c", steps=keys, again=keys, result="unresolved", base_red=True, base_not_run=True,
+                            bisect=["the base did not run: it judges nothing, no step is sent back"])
+    t.fake.procs.train_run = run_train
+    hs: dict = {}
+    for _ in range(3):
+        queue.tick(t.fake.procs, hs, workers_n=3, push=True, out=lambda s: None)
+    assert not any(st.get("train_unresolved_head") for lane in queue.load() for st in lane["steps"])
+    assert not [r for r in journal.read() if r.get("state") == "train-sent-back"]
+
+
 def _stack_cycle_lanes(tmp):
     """2026-12-08 01:45-02:40: engine 1.3 stacked on 1.4; 1.4 rides after importer 1.3 and 1.4; importer 1.3 and 1.4 ride after engine 1.3."""
     for lid, n in (("le", "4"), ("le", "3"), ("li", "5"), ("li", "6")):
