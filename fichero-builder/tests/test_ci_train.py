@@ -190,7 +190,7 @@ def test_the_workflow_runs_on_train_branches_and_train_gate_is_green_when_each_t
 
 def test_in_report_mode_the_train_lands_on_its_local_rungs_and_records_each_check_and_its_agreement(state):
     cfg = ci.Cfg(train="report", xcode_cloud_hours_month=25)
-    h = FakeHosted({"cand": [[check("train-gate", "failure", seconds=1500)]], "base": [[check("train-gate", "success", cid=7)]]})
+    h = FakeHosted({"cand": [[check("train-gate", "failure", seconds=1500)], [check("train-gate", "failure", cid=2, seconds=1500)]], "base": [[check("train-gate", "success", cid=7)]]})
     clock = Clock()
     res = ci.land_on_checks(green_res(), cfg, h, "base", lambda m: None, clock=clock, sleep=clock.sleep)
     assert res.result == "green" and res.landed == ["a/1", "b/2"], "report mode: the local result stands"
@@ -203,7 +203,7 @@ def test_in_report_mode_the_train_lands_on_its_local_rungs_and_records_each_chec
 @pytest.mark.parametrize("ci_says", ["red", "missing"])
 def test_in_required_mode_a_green_local_train_with_a_red_or_missing_check_does_not_land(state, ci_says):
     cfg = ci.Cfg(train="required", xcode_cloud_hours_month=25)
-    cand = [[check("train-gate", "failure")]] if ci_says == "red" else [[check("engine (1/8)", status="in_progress", conclusion="")]]
+    cand = [[check("train-gate", "failure")], [check("train-gate", "failure", cid=2)]] if ci_says == "red" else [[check("engine (1/8)", status="in_progress", conclusion="")]]
     h = FakeHosted({"cand": cand, "base": [[check("train-gate", "success", cid=7)]]})
     clock, said = Clock(), []
     res = ci.land_on_checks(green_res(), cfg, h, "base", said.append, clock=clock, sleep=clock.sleep)
@@ -283,6 +283,23 @@ def test_a_case_red_twice_and_green_on_the_base_goes_to_the_step_search(state):
     res = ci.land_on_checks(green_res(), ci.Cfg(train="required", xcode_cloud_hours_month=25), h2, "base", lambda m: None,
                             search=lambda r, cases: searched.append(cases) or green_res(), clock=clock, sleep=clock.sleep)
     assert searched == [["tests/unit/test_x.py::test_a"]] and res.result == "green"
+
+
+def test_a_rerun_that_times_out_is_a_timeout_not_the_first_failure_again(state):
+    """#8762: the re-run never completed, so the first failure is not a second red."""
+    cfg = ci.Cfg(train="required", xcode_cloud_hours_month=25)
+    v, h, _ = _judge({"cand": [[check("train-gate", "failure", cid=1, run_id="r1")], [check("train-gate", None, cid=2, status="in_progress")]]},
+                     {"r1": [TEST_JOB]}, {("r1", 11): LOG}, cfg)
+    assert v.timeout and not v.ok and not v.cases, "a timeout, never a red the base is asked about"
+    assert not [c for c in h.calls if c[0] == "push"], "no base run was started"
+
+
+def test_two_failures_that_name_no_case_are_not_the_bases_red(state):
+    """#8762: red twice with nothing named and red on the base: it cannot be told apart, so the red stands."""
+    plan = {"cand": [[check("train-gate", "failure", cid=1, run_id="r1")], [check("train-gate", "failure", cid=2, run_id="r1")]],
+            "base": [[check("train-gate", "failure", cid=5, run_id="r9")]]}
+    v, _, _ = _judge(plan)
+    assert not v.ok and v.cases == ["train-gate (no cases named)"]
 
 
 def test_the_repos_ci_table_caps_xcode_cloud_at_24_hours_and_leaves_actions_uncapped():

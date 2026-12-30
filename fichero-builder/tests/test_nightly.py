@@ -471,7 +471,7 @@ def test_the_nightly_dispatches_ci_on_the_frozen_sha_and_verify_waits_for_its_ch
 def test_a_red_or_missing_nightly_check_publishes_nothing(state, ci_says):
     from test_ci_train import check
     sha = "a" * 40
-    plan = ({sha: [[check("train-gate", "failure"), check("Fichero Full Plan | Test", cid=3)]]} if ci_says == "red"
+    plan = ({sha: [[check("train-gate", "failure"), check("Fichero Full Plan | Test", cid=3)], [check("train-gate", "failure", cid=4), check("Fichero Full Plan | Test", cid=3)]]} if ci_says == "red"
             else {sha: [[check("engine (1/8)", status="in_progress", conclusion="")]]})
     n, h = _ci_night(plan)
     assert nightly.run_night(CFG, n.runners, sha, "2026-11-26", n.alerts.append) is False

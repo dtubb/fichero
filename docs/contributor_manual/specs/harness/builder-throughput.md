@@ -523,6 +523,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
 - `local.throughput.hosted-track-has-its-own-slot` [OK] (#8426, #8425) — the hosted train runs in its own slot (`queue.HOSTED`), beside the
   second train's (`queue.SECOND`): a running second train does not shut the hosted track out, and a running hosted train does not stop the second train on the first one's candidate (`local.train.second-train-on-the-first`). The
   hosted track boards while no hosted train runs. Test: fichero-builder/tests/test_hosted_track.py::test_a_hosted_train_boards_while_a_second_train_runs and, the other way, fichero-builder/tests/test_hosted_track.py::test_a_second_train_boards_while_a_hosted_train_runs.
+  Built: the report plans in `fichero-builder/tests/test_hosted_track.py` give a failing check a second failing run, as a real re-run does (#8762).
 
 - `local.throughput.preboard-affected` [OK] (#6589; review 2026-12-19: the builder lands about 2 steps an hour against 5-6, and a
   whole-test red found only on the combined train costs the whole train) — `[check].preboard_affected` (default false). On, the unit
