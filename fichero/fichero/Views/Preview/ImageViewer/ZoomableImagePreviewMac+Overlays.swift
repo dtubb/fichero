@@ -128,32 +128,10 @@ extension ZoomableImagePreview {
     // in the floating cluster beside the mini-map. This bar keeps only the
     // regions toggle — the ⓘ went too (2026-08-30: it only toggled the
     // inspector, which has its own affordances).
-    /// The source's stored Show Image, else the workspace's, else what the pane had (#6657). Writes nothing.
-    func adoptSourceImageVisibility() {
-        let stored = documentId.flatMap { documentStore?.resolveDocument($0) }
-            .flatMap { SourceViewSettings.showImage(in: $0.metadata) }
-        imageVisible = SourceViewSettings.startValue(
-            stored: stored, workspace: panePreviewLayers?.image, fallback: true
-        )
-    }
-
-    /// The What-to-show toggle: the one place Show Image is written, onto the source (#6657).
-    var imageVisibleBinding: Binding<Bool> {
-        Binding(
-            get: { imageVisible },
-            set: { visible in
-                imageVisible = visible
-                guard let id = documentId, let store = documentStore,
-                      let doc = store.resolveDocument(id) else { return }
-                let payload = SourceViewSettings.metadata(settingShowImage: visible, in: doc.metadata)
-                Task { @MainActor in
-                    // A metadata-only change: every cached copy takes it, the outline's included (#6657).
-                    if let saved = try? await store.documentService.updateDocument(id, metadataPayload: payload) {
-                        store.refreshLocalContent(saved)
-                    }
-                }
-            }
-        )
+    /// A pane that never chose Show Image starts at its workspace's value, else on; a pane's own choice is never replaced (#8333).
+    func adoptWorkspaceImageVisibility() {
+        guard !_imageVisible.hasChoice, let workspace = panePreviewLayers?.image else { return }
+        imageVisible = workspace
     }
 
     var readerToolbar: some View {
@@ -168,7 +146,7 @@ extension ZoomableImagePreview {
             fitToWindow: fitToWindow,
             actualSize: actualSize,
             textBoxesEnabled: $ocrBoxesEnabled,
-            imageEnabled: imageVisibleBinding,
+            imageEnabled: $imageVisible,
             annotationsEnabled: $annotationsEnabled,
             regionsEnabled: $regionsEnabled,
             linesEnabled: $linesEnabled,
