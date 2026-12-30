@@ -79,3 +79,19 @@ def test_groom_runs_one_milestone_ahead_and_matches_issues_to_steps(tmp_path, mo
     test_a_round_grooms_the_milestone_ahead_and_journals_one_row(tmp_path, monkeypatch)
     test_groom_runs_one_milestone_ahead()
     test_groom_matches_issues_to_steps()
+
+
+def test_a_groom_step_writes_the_sweep_tsv_and_the_gaps_file_from_an_issues_json_and_changes_no_issue(tmp_path):
+    import json
+    issues = [issue(1, "s Step 1.1: First", "step:1.1"), issue(2, "First again", "step:1.1"),
+              issue(3, "Third", "step:1.3"), issue(4, "A loose bug"), issue(5, "Gone", "step:9.9")]
+    src = tmp_path / "issues.json"
+    src.write_text(json.dumps(issues))
+    out = groom.write_sweep("m2", groom.read_issues(src), STEPS, tmp_path / "o", {"1.3": "a.d [OK] test_x"})
+    rows = {r[0]: r for r in (ln.split("\t") for ln in out["sweep"].read_text().splitlines()[1:])}
+    assert rows["2"][2] == "FOLD" and rows["2"][4] == "into #1"
+    assert rows["3"][2] == "DONE" and "test_x" in rows["3"][4]
+    assert rows["4"][2] == "KEEP" and rows["5"][2] == "KEEP"
+    gaps = out["gaps"].read_text()
+    assert "#5: step 9.9 is not in the spec" in gaps and "step 1.2: no issue" in gaps and "#4: no step names it" in gaps
+    assert out["sweep"].name == "groom-m2.tsv" and out["gaps"].name == "groom-m2.gaps.txt"

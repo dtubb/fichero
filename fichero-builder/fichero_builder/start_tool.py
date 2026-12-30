@@ -141,6 +141,10 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
         wrapper = shlex.quote(servers["jcodemunch"]["command"])
         settings["hooks"]["PreToolUse"].append({"matcher": "Read|Grep|Glob|Bash", "hooks": [{"type": "command", "command": f"{wrapper} hook-pretooluse"}]})
         settings["hooks"]["PostToolUse"].append({"matcher": "Edit|Write", "hooks": [{"type": "command", "command": f"{wrapper} hook-posttooluse"}]})
+    # #9246: the session's environment. Commands died at the 2-minute default (a test run takes longer), jcodemunch's connection timed out on a loaded
+    # machine, and the ready check found no Python with tomllib. FICHERO_PYTHON_BIN is the project's [check].python, as work.py passes it to its rungs
+    # (the builder's own interpreter when none is set). They live in settings.env, not the command's env prefix, so the pinned command words stay as they are.
+    settings["env"] = {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "1800000", "MCP_TIMEOUT": "120000", "FICHERO_PYTHON_BIN": check_tool._py(check_tool.load(root))}
     if effort:  # the adapter's "effort" answer: the row decides, the builder sets neither --effort nor CLAUDE_CODE_EFFORT_LEVEL
         settings[adapters.ClaudeCode.effort_key] = effort
     (scratch / "settings.json").write_text(json.dumps(settings, indent=1))
@@ -155,7 +159,8 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
     (scratch / "prompt.md").write_text(profiles.assemble(root, worktree=worktree, scratch=scratch, harness=adapters.ClaudeCode.harness, model=model,
                                role=role, stack=stack, project=project, servers=list(servers)))  # a file, never the text on tmux's line
     claude = [claude_bin, "--dangerously-skip-permissions", "--model", model, "--settings", str(scratch / "settings.json"),
-              "--setting-sources", "", "--strict-mcp-config", f"--mcp-config={scratch / 'mcp.json'}"]  # =form: --mcp-config is variadic and would swallow the brief
+              "--setting-sources", "", "--strict-mcp-config", f"--mcp-config={scratch / 'mcp.json'}",
+              "--tools=Bash,Read,Edit,Write", "--disable-slash-commands"]  # #9246: the schemas of the tools a worker never uses were most of a 68k-token start; MCP tools are not built-ins  # =form: --mcp-config is variadic and would swallow the brief
     # #7171: ENABLE_TOOL_SEARCH=false keeps the index's tools in the first turn's tool list, not behind a tool search.
     # #6589: CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 removes run_in_background and the timeout move to the background (the binary gates both on it),
     # so a worker never ends its turn waiting on a background task. CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS is not set: the same flag covers it.

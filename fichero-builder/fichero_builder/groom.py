@@ -8,6 +8,7 @@ writes the model's question and `read_answers` reads its reply. `run_groom` jour
 edits: the manager verifies a done-check and applies a proposal."""
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -138,3 +139,42 @@ def run_groom(root, client, spec_path_of=None) -> dict:
 def _find_spec(root, slug: str) -> str:
     hits = sorted((Path(root) / "docs" / "contributor_manual" / "specs").rglob(f"{slug}.md")) if slug else []
     return str(hits[0]) if hits else ""
+
+
+def read_issues(path) -> list[dict]:
+    """The milestone's issues as the brief gives them: a JSON list file (a jailed worker has no gh)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: expected a JSON list of issues")
+    return data
+
+
+def write_sweep(milestone: str, issues: list[dict], steps: list[dict], out_dir, done_steps: dict[str, str] | None = None) -> dict:
+    """The worker's output for `groom-<milestone>`: `groom-<ms>.tsv` (number, title, KEEP|FOLD|DONE, step, note: one row per open
+    issue; the manager closes a DONE with its evidence, folds a FOLD into the issue named, writes rank and waves) and
+    `groom-<ms>.gaps.txt` (what the spec and the issues disagree on). Reads and writes files only; no issue is touched.
+    ponytail: OBSOLETE needs reading the code, so the worker edits that verdict in by hand."""
+    m = match(issues, steps, done_steps)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    step_of = {**m["labelled"], **m["hinted"]}
+    done = {d["number"]: d["evidence"] for d in m["done_check"]}
+    fold = {n: g[0] for g in m["duplicates"] for n in g[1:]}
+    rows = ["number\ttitle\tverdict\tstep\tnote"]
+    for i in issues:
+        n = i["number"]
+        if not waves._is_open(i):
+            continue
+        verdict, note = "KEEP", ""
+        if n in done:
+            verdict, note = "DONE", done[n]
+        elif n in fold:
+            verdict, note = "FOLD", f"into #{fold[n]}"
+        rows.append("\t".join([str(n), i["title"].replace("\t", " "), verdict, step_of.get(n, ""), note.replace("\t", " ")]))
+    gaps = [f"#{e['number']}: step {e['step']} is not in the spec (propose a spec edit)" for e in m["spec_edit"]]
+    gaps += [f"#{n}: no step names it" for n in m["ask"]]
+    gaps += [f"step {sid}: no issue (the sync creates one)" for sid in m["no_issue"]]
+    paths = {"sweep": out / f"{kind(milestone)}.tsv", "gaps": out / f"{kind(milestone)}.gaps.txt"}
+    paths["sweep"].write_text("\n".join(rows) + "\n", encoding="utf-8")
+    paths["gaps"].write_text("\n".join(gaps) + ("\n" if gaps else ""), encoding="utf-8")
+    return paths

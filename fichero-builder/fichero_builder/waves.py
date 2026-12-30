@@ -300,7 +300,7 @@ def _taken(lanes: list[dict]) -> dict[int, str]:
 def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], spec_by: dict[int, str]) -> dict:
     """One round over the wave lanes (ids with WAVE_LANE_PREFIX) among `lanes` (all of the queue's). `handout` is the plan's numbers in
     order. A hungry lane takes the first handed-out issue that is not taken and names no file a live step of another wave lane holds;
-    among those it prefers an issue naming its own files, then one in its own spec, then the next in order. Two lanes never take
+    among those it prefers (while a live step names a .swift file) an issue naming none, then an issue naming its own files, then one in its own spec, then the next in order. Two lanes never take
     overlapping files in one round. Returns {"assigned": [(lane id, number)], "held": [(number, reason)]}, one row per issue not taken."""
     wave = [x for x in lanes if x["id"].startswith(WAVE_LANE_PREFIX)]
     taken = _taken(lanes)
@@ -311,6 +311,7 @@ def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], s
                 for n in s["issues"]:
                     for f in files_of.get(n, ()):
                         claims.setdefault(f, x["id"])
+    swift_busy = any(f.endswith(".swift") for x in wave for s in x["steps"] if s["state"] in LIVE_STEP for n in s["issues"] for f in files_of.get(n, ()))  # a live wave step edits Swift: a Swift build or test is likely running
     assigned, given = [], set()
     for x in wave:
         if not hungry(x):
@@ -322,7 +323,7 @@ def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], s
             fs = files_of.get(n, set())
             if n in taken or n in given or any(claims.get(f, x["id"]) != x["id"] for f in fs):
                 continue
-            key = (0 if fs & own else 1, 0 if spec_by.get(n) in own_specs else 1, idx)
+            key = (1 if swift_busy and any(f.endswith(".swift") for f in fs) else 0, 0 if fs & own else 1, 0 if spec_by.get(n) in own_specs else 1, idx)
             if best is None or key < best[0]:
                 best = (key, n)
         if best is None:

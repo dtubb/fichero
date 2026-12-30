@@ -8,7 +8,7 @@ import types
 import pytest
 
 from _fake_index import write_rules
-from fichero_builder import adapters, start_tool
+from fichero_builder import adapters, check_tool, start_tool
 
 QUESTIONS = ("system_prompt", "mcp", "model", "permission", "policy", "session_read")
 
@@ -178,3 +178,20 @@ def test_harness_start_refuses_a_jail_with_no_workroot(tmp_path, monkeypatch, ca
         runpy.run_path(str(script), run_name="__main__")
     assert e.value.code == 1 and not wrote
     assert "workroot" in capsys.readouterr().err
+
+
+def test_a_worker_session_starts_with_four_tools_no_slash_commands_a_python_with_tomllib_and_long_timeouts(tmp_path, monkeypatch):
+    """#9246: the tool schemas were most of a 68k-token start; the ready check found no tomllib; commands died at the 2-minute default."""
+    write_rules(tmp_path, '[models.display]\nsonnet = "Claude Sonnet 5.5"\n')
+    (tmp_path / "wt").mkdir()
+    subprocess.run(["git", "-C", str(tmp_path / "wt"), "init", "-q"], check=True)
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gc"))
+    argv, settings = _prepare(tmp_path, "scratch9246")
+    assert "--tools=Bash,Read,Edit,Write" in argv and "--disable-slash-commands" in argv
+    env = settings["env"]
+    assert env["FICHERO_PYTHON_BIN"] == check_tool._py(check_tool.load(tmp_path))
+    assert int(env["BASH_DEFAULT_TIMEOUT_MS"]) >= 600000 and int(env["BASH_MAX_TIMEOUT_MS"]) >= int(env["BASH_DEFAULT_TIMEOUT_MS"])
+    assert int(env["MCP_TIMEOUT"]) >= 60000
+    py = subprocess.run([env["FICHERO_PYTHON_BIN"], "-c", "import tomllib"], capture_output=True)
+    assert py.returncode == 0
