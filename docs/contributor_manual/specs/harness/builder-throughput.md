@@ -610,7 +610,7 @@ In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status 
 |---|---|
 | `local.train.base-reds-named` | its list becomes the one list (`local.reds.one-list`); its 2-hour alert and brief are replaced by the fix step of `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` |
 | `local.train.flaky-cases` | `flaky.json` becomes entries of state `flaky`; the 3-pass rule is kept |
-| `local.train.swift-tests-against-base`, `local.train.whole-tests-against-base` | the base run happens only for cases the list and `_bases` do not answer (`local.reds.only-new-reds-fail-a-train`) |
+| `local.train.swift-tests-against-base`, `local.train.whole-tests-against-base` | the base run happens only for cases the list and `_bases` do not answer (`local.reds.only-new-reds-fail-a-train`); a red package never discards the parallel packages already run (`keep_ran`, #9191) |
 | `local.loop.follows-landed-code` | gains the rules-newer follow and the pin (`local.safe.follow-before-refuse`, `local.safe.known-good-sha`) |
 | `local.tip.watch-runs-everything` | the real-runner proof it still owes is `local.tip.watch-is-on-hourly`; revert-first is new |
 | `local.speed.blocked-is-set-aside` | corrected by `local.flow.blocked-is-seen-and-holds-what-depends` |

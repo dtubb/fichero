@@ -1795,7 +1795,7 @@ def test_a_base_run_that_did_not_run_holds_the_rung_and_sends_no_step_back(tmp_p
     rung.last = {}
     r = train.run_train([{"key": f"l/{h}", "head": h} for h in "ab"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
                         rungs_for=lambda hs: ["build", "swift-tests"], tid="t")
-    assert not r.back and r.again == ["l/a", "l/b"] and r.result == "unresolved" and r.base_red
+    assert not r.back and r.again == ["l/a", "l/b"] and r.result == "unresolved" and r.base_red and r.base_not_run, "#9191: a stopped base-not-run train says so, so no step rides solo"
     assert any("the base did not run" in b for b in r.bisect)
 
 

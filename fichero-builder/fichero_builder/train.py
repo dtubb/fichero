@@ -1561,7 +1561,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
                 b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None, keep_ran=True)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
-                if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
+                if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones (packages run one at a time; a parallel fan-out keeps every result, #9191): the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
                     groups, nran = check_tool._by_package(pyfiles := [d for d in bdirs if d.endswith(".py")]), len(b.get("runs") or [])
                     unrun_files = {x for g in groups[nran:] for x in g}  # the file groups after the last one that ran
