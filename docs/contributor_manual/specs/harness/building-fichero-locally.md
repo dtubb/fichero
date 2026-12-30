@@ -2624,7 +2624,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   tool. A cluster brief with no `harness.toml` in the repo dir refuses with one line on stderr naming the file, exit 1, no brief
   (`test_the_brief_script_refuses_a_missing_harness_toml_in_one_line_and_prints_no_brief`). Tests: `fichero-server/tests/unit/workflows/test_brief_tool.py::test_a_cluster_brief_has_the_preamble_then_every_issue_and_never_tells_the_worker_to_use_gh`,
   `fichero-server/tests/unit/workflows/test_brief_tool.py::test_the_brief_script_puts_the_rules_files_text_in_a_cluster_brief`,
-  an owed test `test_cluster_run.py` (for the `workflows` tests). Done-check 2026-12-27: open defect or owed test: #8732 (tag unchanged; the review finding is reported, not yet reproduced here).
+  `fichero-builder/tests/test_cluster_run.py::test_a_cluster_runs_to_one_brief_with_every_issue_the_rules_and_the_done_line`,
+  `::test_a_cluster_over_the_line_cap_is_cut_into_chained_parts_each_with_its_own_brief` (**Built** for #8732).
 - `dev-workflows.worker.steers` [PROPOSED] — the worker owns the task's judgement and calls the steps as tools (`brief`,
   `check`, `request-review`, `verdicts`, `land`, `ask`, `hand-off`; `close`, `update-issue` and `file-bug` only once the
   guarded writer exists; for research `search`, `fetch`, `save-source`, `note`); it stops and asks when an acceptance line
