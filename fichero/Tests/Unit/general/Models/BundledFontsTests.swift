@@ -75,4 +75,34 @@ final class BundledFontsTests: XCTestCase {
             ["/api/fonts/Junicode-Regular.otf", "/api/fonts/NotoSansSyriac-Regular.otf"]
         )
     }
+
+    /// #8802: the fonts come through the generated operations; a hand-built path would bypass the client.
+    func testBundledFontsNamesNoHandBuiltRequestPath() throws {
+        let source = try String(
+            contentsOf: AppSource.root().appendingPathComponent("Models/BundledFonts.swift"), encoding: .utf8)
+        let handBuilt = ["request", "Data(path:"].joined()
+        XCTAssertNil(source.range(of: handBuilt), "BundledFonts fetches through the generated client")
+    }
+
+    /// #8802: a face that does not answer is logged in `failedFaces`, left out, and fetched again by the next launch.
+    func testAFailedFaceFetchIsRecordedAndTheNextLaunchRetriesIt() async throws {
+        let list = #"{"items":[{"family":"Junicode","url":"/api/fonts/Bad.otf","covers":"MUFI","#
+            + #""licence_url":"/api/fonts/OFL.txt"}],"count":1}"#
+        SpliceTransport.StubProtocol.reset([
+            SpliceTransport.Stub(pathContains: "/api/fonts/Bad", body: Data("not a font".utf8)),
+            SpliceTransport.Stub(pathContains: "/api/fonts", body: Data(list.utf8))
+        ])
+        let client = SpliceTransport.client()
+
+        let first = BundledFonts()
+        await first.load(from: client)
+        XCTAssertEqual(first.failedFaces, ["Bad.otf"], "the failed face is recorded, not swallowed")
+        XCTAssertTrue(first.cascade.isEmpty)
+        let fileRequests = { SpliceTransport.StubProtocol.recorded().filter { $0.url?.path.hasSuffix("/Bad.otf") == true }.count }
+        XCTAssertEqual(fileRequests(), 1)
+
+        let nextLaunch = BundledFonts()
+        await nextLaunch.load(from: client)
+        XCTAssertEqual(fileRequests(), 2, "nothing remembers the failure: the next launch fetches the face again")
+    }
 }

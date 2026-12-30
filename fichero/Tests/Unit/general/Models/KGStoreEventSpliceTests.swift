@@ -128,4 +128,28 @@ final class KGStoreEventSpliceTests: XCTestCase {
         XCTAssertTrue(store.items.isEmpty)
         XCTAssertEqual(SpliceTransport.StubProtocol.recorded().count, 0)
     }
+
+    /// #8806: a curation rule is not a claim row. Its `claim.updated` event carries rule ids and no `claim_ids`, so the
+    /// store bumps its token and neither changes a row nor makes a request (Decisions, 2026-12-27).
+    func testACurationRuleEventBumpsTheTokenAndFetchesNothing() async throws {
+        let rows = [claim("c1", text: "one"), claim("c2", text: "two")]
+        SpliceTransport.StubProtocol.reset([SpliceTransport.Stub(pathContains: "/api/claims", body: SpliceTransport.list(rows))])
+        let client = SpliceTransport.client()
+        let store = ClaimStore(
+            entityService: EntityService(ficheroClient: client),
+            kgCurationService: KGCurationService(ficheroClient: client),
+            libraryPath: "/tmp/SpliceTests.fichero")
+        await store.loadClaims(forDocument: "doc-1")
+        XCTAssertEqual(store.claims.compactMap(\.id), ["c1", "c2"], "test setup must seed two claims")
+        SpliceTransport.StubProtocol.reset([SpliceTransport.Stub(pathContains: "/api/claims", body: SpliceTransport.list([]))])
+        let token = store.changeToken
+
+        store.apply(try SpliceTransport.event("claim.updated", ["target_ids": ["rule-1", "rule-2"], "row_kind": "claim"]))
+        try await Task.sleep(for: .milliseconds(400))
+
+        XCTAssertEqual(store.changeToken, token + 1, "the token moves so a pane can refresh")
+        XCTAssertEqual(store.claims.compactMap(\.id), ["c1", "c2"], "no row changes")
+        XCTAssertEqual(store.claims.map(\.text), ["one", "two"])
+        XCTAssertEqual(SpliceTransport.StubProtocol.recorded().count, 0, "no request is made")
+    }
 }
