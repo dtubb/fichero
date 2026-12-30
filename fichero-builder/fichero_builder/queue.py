@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
+from fichero_builder import queue_tell, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
@@ -4578,7 +4578,7 @@ WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this proce
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
 
-PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "lanes_max", "lanes_min", "priority",
+PER_TICK_KEYS = ("stack_depth", "max_in_flight", "rounds", "max_rounds", "only", "dispatch", "blocked_hours", "sent_hours", "silent_minutes", "approved_pinned", "disk_floor_gb", "disk_thin_gb", "stale_hours", "done_stale_hours", "blocked_free_minutes", "slot_hours_without_landing", "lanes_max", "lanes_min", "priority",
                  "follow_before_refuse", "drain_grace_s", "canary", "canary_min", "good_after_min", "throughput_row", "daily_hours")  # #7762 Phase 0  # the `[loop]` keys `apply_loop_cfg` re-reads at every tick
 
 
@@ -4931,7 +4931,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     STALE_H[0] = {**stale.HOURS, **{str(k): float(v) for k, v in dict(cfg.get("stale_hours", {})).items()}}
     APPROVED_PINNED[0] = {str(k): str(v) for k, v in dict(cfg.get("approved_pinned", {})).items()}
     MAX_IN_FLIGHT[0] = int(cfg.get("max_in_flight", 0))
-    DONE_STALE_H[0], lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("done_stale_hours", 6)), float(cfg.get("blocked_free_minutes", 20))  # #8635
+    DONE_STALE_H[0], lane_priority.BLOCKED_FREE_MIN[0], lane_yield.LIMIT_H[0] = float(cfg.get("done_stale_hours", 6)), float(cfg.get("blocked_free_minutes", 20)), float(cfg.get("slot_hours_without_landing", 4))  # #8635; #9174
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
     STACK_DEPTH[0] = max(0, int(cfg.get("stack_depth", 0)))  # #9181: a stack is up to this many steps deep on its bottom step

@@ -1,5 +1,7 @@
 """Lane order and starvation for the lanes phase (#8315): which lanes have work, which priority lane ticks first, which queued heads wait too long."""
 
+from fichero_builder import lane_yield
+
 IDLE_STEPS = ("landed", "parked", "closed-out")  # a step in one of these states needs no tick
 PRIORITY: list = [()]  # [loop].priority: lanes whose queued head takes the next free writer slot before any other lane
 DEMAND: list = [False]  # set by order() at the start of each lanes phase (an eligible, not paused priority head waits with no session of its own): a priority head was waiting then, so the whole phase yields to it even after it starts
@@ -60,6 +62,7 @@ def yield_idle(ordered: list, handles: dict, procs, workers_n: int, q) -> None:
     """#9156: a priority head waits and every worker is held: the lowest-priority sent holder idle at its prompt or between pieces (a handoff
     newer than its last write; a session mid tool call has none) is closed and its step queued to resume from that handoff. One lane a tick.
     `q` is the queue module."""
+    lane_yield.tick(ordered, handles, q)  # #9174: the lane tally, and a lane with hours of writing and no landing gives its slot up
     if not DEMAND[0] or q._working(handles) < workers_n:
         return
     for lane in reversed(ordered):
@@ -108,7 +111,7 @@ def order(lanes: list, handles: dict, key, ours, needs_clean_up) -> list:
 
     def rank(x):
         b = build_order(x)
-        return (b is None, b or 0, not priority_ready(x, handles, PRIORITY[0]), key(x))
+        return (b is None, b or 0, not priority_ready(x, handles, PRIORITY[0]), -lane_yield.rate(x["id"]), key(x))
     return sorted((x for x in lanes if ours(x) and has_work(x, handles, needs_clean_up)), key=rank)
 
 
