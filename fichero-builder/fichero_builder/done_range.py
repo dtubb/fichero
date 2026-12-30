@@ -35,6 +35,23 @@ def tell_back(block, lane_id: str, s: dict, state: str, branch: str):
     return block(s, "the worker said DONE with no commit on this step")
 
 
+def ahead_of_base(worktree: str, base: str) -> bool:
+    """#9181: a stacked part's own range: the tree has a commit past `base` (the head of the part before it); git unable to say is False."""
+    r = _git(worktree, "rev-list", "--count", f"{base}..HEAD")
+    return r.returncode == 0 and int(r.stdout.strip() or 0) > 0
+
+
+def empty_range(procs, lane: dict, s: dict, row: dict, block, move, end):
+    """#9181: the DONE's empty-range outcome, or None when the range holds commits. A stacked part (`part_base`, the head of the part before
+    it) counts its range from that base; empty, it lands when origin holds its issue commits (#8565). Any other step counts from origin."""
+    if base := s.get("part_base"):
+        if row.get("moved") or (ahead_of_base(lane["worktree"], base) and procs.ahead_of_origin(lane)):  # #6507: a retried batch's commits predate the session; else it must be past the part before it AND past origin: a rebase onto newer commits of other lanes is not the part's work
+            return None
+        sha = procs.origin_landing(lane, s)
+        return land_on_origin(lane, s, sha, CITES, move, end) if sha else tell_back(block, lane["id"], s, *procs.range_state(lane))
+    return None if row.get("moved") or procs.ahead_of_origin(lane) else tell_back(block, lane["id"], s, *procs.range_state(lane))
+
+
 def nothing_to_land(worktree: str, branch: str) -> bool:
     """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)

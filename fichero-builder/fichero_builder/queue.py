@@ -744,7 +744,7 @@ def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     return True
 
 
-STACK_DEPTH: list = [0]  # [loop].stack_depth: 1 = a lane's next step starts on its step waiting for the train; 0 = after it lands
+STACK_DEPTH: list = [0]  # [loop].stack_depth: N = a lane's next steps start on the step waiting for the train, up to N deep (#9181); 0 = after it lands
 STACK_RESUMED = ("Continue from the tree: this step was set aside while the step under it was fixed, and its work is back: its commits on "
                  "that step's new head and its uncommitted changes as you left them. Go on from there under the same rules.")
 
@@ -753,9 +753,12 @@ def live_steps(x: dict) -> list[dict]:
     """The lane's steps in flight: its cursor step, and before it the step it is stacked on (local.step.stacks-on-a-waiting-step)."""
     if x["cursor"] >= len(x["steps"]):
         return []
-    s, i = x["steps"][x["cursor"]], x["cursor"]
-    u = x["steps"][i - 1] if s.get("stacked_on") and i and x["steps"][i - 1]["step"] == s["stacked_on"] and x["steps"][i - 1]["state"] != "landed" else None
-    return [u, s] if u is not None else [s]
+    s, i, out = x["steps"][x["cursor"]], x["cursor"], []
+    while s.get("stacked_on") and i and x["steps"][i - 1]["step"] == s["stacked_on"] and x["steps"][i - 1]["state"] != "landed":  # #9181: the whole stack under the cursor
+        i -= 1
+        s = x["steps"][i]
+        out.insert(0, s)
+    return out + [x["steps"][x["cursor"]]]
 
 
 def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None, out) -> bool | None:
@@ -803,6 +806,11 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
         store(lane)
         return True
 
+    def carry() -> bool | None:  # s waits for the train (on the stack under it, if any): the lane's next step stacks on it, or its set-aside work goes back on it
+        if ((nxt := lane["steps"][i + 1] if i + 1 < len(lane["steps"]) else None) is None or s["state"] != "train" or "train_back" in s or not s.get("head") or s.get("part2")
+                or s.get("left") or nxt["state"] == "parked" or (fut is not None and not fut.done())):
+            return None
+        return resume(nxt, s) if nxt.get("stack_held") else pieces.stack_next(lane, i, s, store, row) if STACK_DEPTH[0] > len(live_steps(lane)) - 1 and nxt["state"] == "queued" else None
     if s.get("stacked_on"):
         u = lane["steps"][i - 1] if i and lane["steps"][i - 1]["step"] == s["stacked_on"] else None
         if u is None or u["state"] == "landed":  # N landed: N+1 is a step like any other; its chain rebases it onto the land branch
@@ -810,8 +818,8 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
             s.pop("stack_base", None)
             store(lane)
             return None
-        if u["state"] == "train" and "train_back" not in u and s["state"] != "parked":
-            return None  # N waits for its train; N+1 goes on
+        if all(t["state"] == "train" and "train_back" not in t for t in live_steps(lane)[:-1]) and s["state"] != "parked":  # #9181: every step of the stack under it waits for the train
+            return carry()  # #9181: the stack under it waits: the next step goes on it, or its set-aside work goes back
         if fut is not None and not fut.done():
             return True  # N+1's check ends first; its result is dropped
         if fut is not None:
@@ -842,19 +850,7 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
         return True
     if s.get("stack_held") and s["state"] != "parked":  # the step under it landed: the kept work goes on the tree's head
         return resume(s, None)
-    nxt = lane["steps"][i + 1] if i + 1 < len(lane["steps"]) else None
-    if (nxt is None or s["state"] != "train" or "train_back" in s or not s.get("head") or s.get("part2") or s.get("left")
-            or nxt["state"] == "parked" or (fut is not None and not fut.done())):
-        return None
-    if nxt.get("stack_held"):  # N is green again: N+1's kept work goes on its new head
-        return resume(nxt, s)
-    if STACK_DEPTH[0] < 1 or nxt["state"] != "queued":
-        return None
-    nxt["stacked_on"], nxt["stack_base"] = s["step"], s["head"]
-    lane["cursor"] = i + 1
-    store(lane)
-    row(nxt, "stacked", f"on {s['step']} at {s['head'][:9]}, which waits for the train")
-    return True
+    return carry()
 
 
 def stack_ref(lane_id: str, step: str) -> str:
@@ -1493,7 +1489,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
         if s["step"].startswith("land-written") and procs.nothing_to_land(lane): return done_range.land_nothing(lane, s, lambda: (end_session(lane, s, handles, procs), moved_on(lane, s["step"])), move)  # noqa: E701  #8649: nothing over origin: done-empty, not a block
-        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
+        if (r := done_range.empty_range(procs, lane, s, row, block, move, lambda: (end_session(lane, s, handles, procs), moved_on(lane, s["step"])))) is not None: return r  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once; #9181: a stacked part's own range
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
@@ -1699,7 +1695,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             brief = Path(s["brief"]).with_name(f"{slug(lane['id'])}-{slug(name)}.txt")
             have = parts_of(Path(s["brief"]).read_text())
             brief.write_text("\n\n".join(have[p][1] for p in sorted(left_parts)) + "\n")  # the owner's own part text only: the worker's reasons are never in a brief the inliner reads
-            lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()))
+            lane["steps"].insert(lane["cursor"], {**pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()), "part_base": r["head"]})  # #9181: its range starts at this head
             journal.append("queue", lane=lane["id"], step=name, state="queued",
                            detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
         if not off_cursor:
@@ -3731,9 +3727,10 @@ def _waiting_for_train() -> list[tuple[dict, dict]]:
 
 def _under_first(got: list) -> list:
     out = [p for p in got if not p[1].get("stacked_on")]
-    for x, st in got:
-        if st.get("stacked_on") and (j := next((k for k, (y, u) in enumerate(out) if y["id"] == x["id"] and u["step"] == st["stacked_on"]), None)) is not None:
-            out.insert(j + 1, (x, st))
+    for _ in got:  # #9181: a stack of any depth rides behind its bottom, each step right behind the one it is stacked on
+        for x, st in got:
+            if st.get("stacked_on") and not any(y is x and u is st for y, u in out) and (j := next((k for k, (y, u) in enumerate(out) if y["id"] == x["id"] and u["step"] == st["stacked_on"]), None)) is not None:
+                out.insert(j + 1, (x, st))
     return out
 
 
@@ -4936,7 +4933,7 @@ def apply_loop_cfg(cfg: dict) -> None:
     DONE_STALE_H[0], lane_priority.BLOCKED_FREE_MIN[0] = float(cfg.get("done_stale_hours", 6)), float(cfg.get("blocked_free_minutes", 20))  # #8635
     LANES_MAX[0] = int(cfg.get("lanes_max", 0))
     LANES_MIN[0] = int(cfg.get("lanes_min", 1))
-    STACK_DEPTH[0] = min(1, int(cfg.get("stack_depth", 0)))  # one step stacks on one
+    STACK_DEPTH[0] = max(0, int(cfg.get("stack_depth", 0)))  # #9181: a stack is up to this many steps deep on its bottom step
     FOLLOW_BEFORE_REFUSE[0] = bool(cfg.get("follow_before_refuse", False))
     DRAIN_GRACE_S[0] = float(cfg["drain_grace_s"]) if cfg.get("drain_grace_s") is not None else None
     CANARY[0] = str(cfg.get("canary", "off") or "off")

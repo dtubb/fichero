@@ -241,3 +241,13 @@ def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[
         return sha, "", ""
     piece, why = first_piece(wt, base, sha, fits, lambda f: check_tool.inert(f, cfg))
     return piece, "" if why else sha, why
+
+
+def stack_next(lane: dict, i: int, s: dict, store, row) -> bool:
+    """#9181: the lane's next step starts on step i's head (stacked), the cursor moves to it."""
+    nxt = lane["steps"][i + 1]
+    nxt["stacked_on"], nxt["stack_base"] = s["step"], s["head"]
+    lane["cursor"] = i + 1
+    store(lane)
+    row(nxt, "stacked", f"on {s['step']} at {s['head'][:9]}, which waits for the train")
+    return True

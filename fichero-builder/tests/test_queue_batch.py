@@ -105,6 +105,7 @@ def test_parts_the_worker_left_are_requeued_alone_as_the_lanes_next_step(state):
     assert by["s1"]["state"] == "landed" and by["s1"]["issues"] == [7, 10], "the landed step names only the parts that were done"
     left = by["s1-left"]
     assert left["issues"] == [9] and left["state"] in ("landed", "queued")
+    assert left["part_base"] == by["s1"]["head"], "#9181: the left part's range starts at the head the part before it landed at"
     text = Path(left["brief"]).read_text()
     assert "brief b" in text and "brief a" not in text and "brief c" not in text
     assert "design call" not in text, "the worker's reason is not in the brief the inliner reads"
