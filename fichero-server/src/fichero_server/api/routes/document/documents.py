@@ -255,6 +255,18 @@ class DocumentExclusionScope(str, Enum):
     search = "search"
 
 
+class DocumentSetLanguageScriptParams(BaseModel):
+    """Params for document.set_language_script (#8460): one or many documents, and at least one fact.
+
+    Omitted facts are left as they are. ``language`` is recorded as a user assertion through the same
+    resolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal.
+    """
+
+    document_ids: list[str] = Field(min_length=1, description="The documents to set.")
+    language: str | None = Field(default=None, description="The language they are written in, by name.")
+    script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
+
+
 class DocumentBatchExcludeRequest(BaseModel):
     document_ids: list[str] = Field(description='The nodes to change.')
     excluded: bool = Field(description='True leaves them out; false brings them back.')
@@ -4021,18 +4033,6 @@ def _action_set_document_language(
         document_ids=[doc.id],
     )
     return doc.model_dump(mode="json"), spec
-
-
-class DocumentSetLanguageScriptParams(BaseModel):
-    """Params for document.set_language_script (#8460): one or many documents, and at least one fact.
-
-    Omitted facts are left as they are. ``language`` is recorded as a user assertion through the same
-    resolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal.
-    """
-
-    document_ids: list[str] = Field(min_length=1, description="The documents to set.")
-    language: str | None = Field(default=None, description="The language they are written in, by name.")
-    script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
 
 
 def _invert_restore_documents(
