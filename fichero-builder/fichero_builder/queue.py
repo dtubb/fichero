@@ -4722,7 +4722,7 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float = float("inf"), rss_mb: float = 0.0) -> int:
+                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float = 2**40, rss_mb: float = 0.0) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
     under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
