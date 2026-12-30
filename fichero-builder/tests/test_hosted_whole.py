@@ -416,6 +416,13 @@ def test_testers_is_a_list_of_known_names_and_the_committed_toml_names_them():
     assert cfg.areas["app+engine"]["testers"] == ("mac-swift", "hosted-macos")
 
 
+def test_a_testers_value_that_is_not_a_list_is_a_value_error_not_a_type_error():
+    """#8752 review: `testers = 5` must refuse as ValueError, the one error the boarding tick and the whole-tests rung catch."""
+    from fichero_builder import train
+    with pytest.raises(ValueError, match="testers"):
+        train.load({"train": {"builder": {"testers": 5}}})
+
+
 def test_agreement_and_deciding_share_one_cache_without_mixing_areas(world):
     """#9183 review: `agreement` and `deciding` read the same marker, so the rows each sees must not depend on which ran first."""
     _agree_rows("builder", 20)

@@ -81,3 +81,18 @@ def test_an_empty_boundary_refuses_and_a_merge_resolution_is_scanned(tmp_path):
     git(w, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "resolve")
     assert land_tool.boundary(w, base, "HEAD", []) and "empty" in land_tool.boundary(w, base, "HEAD", [])[0]
     assert any("pattern 0" in h for h in land_tool.boundary(w, base, "HEAD", PAT)), "the resolution's added line is scanned"
+
+
+def test_a_no_ff_merge_over_a_public_commit_with_an_owner_path_is_clear(tmp_path):
+    """#8752: a train candidate is a --no-ff merge; the merge's diff against its other parent holds the public commits' lines, which are not judged again."""
+    origin, w = tmp_path / "o.git", tmp_path / "w"
+    git(tmp_path, "init", "-q", "--bare", str(origin))
+    git(tmp_path, "clone", "-q", str(origin), str(w))
+    base = commit(w, "a", "base")
+    git(w, "checkout", "-q", "-b", "step")
+    commit(w, "s", "feat: the step")
+    git(w, "checkout", "-q", "-B", "integration", base)
+    pub = commit(w, "b", "fix: public", text=f"{OWNER}/y\n")
+    git(w, "push", "-q", "origin", "integration")
+    git(w, "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "--no-ff", "step", "-m", "train")
+    assert land_tool.boundary(w, pub, "HEAD", PAT) == []

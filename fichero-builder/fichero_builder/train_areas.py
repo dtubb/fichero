@@ -33,7 +33,7 @@ def parse(t: dict) -> dict:
         if not isinstance(t.get(a, {}), dict) or (bad := sorted(set(t.get(a, {})) - set(AREA_KEYS))):
             raise ValueError(f"harness.toml [train.{a}]: a table of {', '.join(AREA_KEYS)} only" + (f" (unknown keys {bad})" if isinstance(t.get(a, {}), dict) else ""))
     for a in AREAS:
-        if (bad := [x for x in t.get(a, {}).get("testers", ()) if x not in TESTERS]) or not isinstance(t.get(a, {}).get("testers", []), list):
+        if not isinstance(t.get(a, {}).get("testers", []), list) or (bad := [x for x in t.get(a, {}).get("testers", ()) if x not in TESTERS]):
             raise ValueError(f"harness.toml [train.{a}]: testers is a list of {', '.join(TESTERS)} (got {t[a]['testers']!r})")
     conv = lambda k, v: tuple(v) if k == "testers" else (int if k in ("min_steps", "max_steps") else float)(v)  # noqa: E731
     return {a: {k: conv(k, v) for k, v in t[a].items()} for a in AREAS if a in t}
