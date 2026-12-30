@@ -5017,6 +5017,8 @@ def pinned_violations(root, since: str, head: str, cfg: Config, pinned) -> list[
     for status, mode, f in _changes(root, since, head):
         parts = Path(f).parts
         name = parts[-1]
+        if f in pinned_set and status != "D" and (b := _blob(root, head, f)) and b == _blob(pinned, "HEAD", f):
+            continue  # #9249: the lane's copy is the pinned copy's (a landed step made the same edit): nothing changed for the rungs
         if f in pinned_set:
             bad.append(f"{f}: a pinned check file was {'deleted' if status == 'D' else 'changed'}")
         elif f.startswith(".claude/"):
