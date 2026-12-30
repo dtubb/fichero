@@ -52,7 +52,9 @@ def _merge_outside(lane: dict, fresh: dict) -> None:
             if x["step"] not in theirs:
                 continue  # dropped from outside
             x = theirs[x["step"]]
-        elif was is not None and x["step"] in theirs:  # touched by both: the file's changes to the fields the tick left
+        elif was is not None and x["step"] not in theirs:
+            continue  # dropped from outside while the tick changed a field of it: the drop stands
+        elif was is not None:  # touched by both: the file's changes to the fields the tick left
             _merge_fields(x, json.loads(was), theirs[x["step"]])
         mine.append(x)
     names = {x["step"] for x in mine}
