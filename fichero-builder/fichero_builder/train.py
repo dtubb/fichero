@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import autofix, git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, work
+from fichero_builder import autofix, git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, train_areas, work
 from fichero_builder.train_files import failure_line as _failure_line, writable as _writable
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
@@ -74,7 +74,7 @@ class Cfg:
 def load(rules: dict) -> Cfg:
     """`[train]` of the rules; a missing table is the defaults, an unknown key or a bad value refuses."""
     t = rules.get("train", {})
-    if unknown := sorted(set(t) - KEYS - {"docs", "app", "other"}):
+    if unknown := sorted(set(t) - KEYS - set(train_areas.AREAS)):
         raise ValueError(f"harness.toml [train]: unknown keys {unknown}")
     cfg = Cfg(enabled=bool(t.get("enabled", True)), min_steps=int(t.get("min_steps", 4)), max_wait_min=float(t.get("max_wait_min", 45)),
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
@@ -101,13 +101,15 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: size_floor is 0 (off) or more, size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
-    from fichero_builder import train_areas
     return train_areas.apply(cfg, t)
+
+
+BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's files
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
     """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". An `.md`
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when a path is under `build_paths` and all are, "app+engine" when a Swift path comes with any other (#9183); else "builder" when every path is under fichero-builder/ or scripts/, else "engine" (Python outside the builder, alone or with builder files). An `.md`
     anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
     is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
     guards its diff touches."""
@@ -116,7 +118,10 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
     if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
         return "docs"
-    return "app" if work.app_changed(files, build_paths) else "other"
+    builder = [f for f in files if f.startswith(BUILDER_PATHS)]
+    app = [f for f in files if f.startswith(tuple(build_paths or ("\0",))) and f not in work.CONTRACT_OUTPUTS]  # a generated contract output is not Swift evidence
+    engine = [f for f in files if f not in builder and f not in app and not (app and (f in work.CONTRACT_OUTPUTS or f.startswith("docs/") or ("/" not in f and f.endswith(".md"))))]  # beside Swift, a doc or a contract output is no Python
+    return ("app+engine" if engine or builder else "app") if app else "builder" if builder and not engine else "engine"
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:

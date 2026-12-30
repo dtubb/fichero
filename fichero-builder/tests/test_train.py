@@ -1475,16 +1475,28 @@ def test_xctestplan_skip_edit_still_runs_the_whole_plan_on_train(monkeypatch, tm
     assert ok is True and ran == [[]] and "fichero.xctestplan" in row["selection"]
 
 
+def test_the_five_areas_by_what_a_diff_touches():
+    """#9183: builder (fichero-builder/ and scripts/ only), engine (Python outside it), app (Swift only), app+engine (both), docs."""
+    bp, gi = ("fichero/",), {}
+    got = {
+        "builder": ["fichero-builder/fichero_builder/train.py", "scripts/check_x.py"], "engine": ["fichero-server/src/a.py", "fichero-cli/b.py"],
+        "app": ["fichero/A.swift"], "app+engine": ["fichero/A.swift", "fichero-server/src/a.py"], "docs": ["docs/a.md"]}
+    assert {a: train.area_of(f, bp, gi) for a, f in got.items()} == {a: a for a in got}
+    assert train.area_of(["fichero-builder/x.py", "fichero-server/src/a.py"], bp, gi) == "engine", "builder and engine files together: the wider Python area"
+    assert train.area_of(["fichero/A.swift", "fichero-builder/x.py"], bp, gi) == "app+engine"
+    assert train.area_of(["fichero/A.swift", "docs/a.md"], bp, gi) == "app", "a doc beside Swift is no Python"
+
+
 def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_reads():
     """local.train.one-area-per-train: docs, app (any build path), other; an unreadable or empty diff is app."""
     gi = {"check_agents": ["AGENTS.md", "fichero-server/src"], "check_spec": ["docs/contributor_manual", "scripts"]}
     bp = ("fichero/",)
     assert train.area_of(["docs/a.md", "README.md"], bp, gi) == "docs"
     assert train.area_of(["docs/contributor_manual/specs/x.md"], bp, gi) == "docs", "the docs train runs the guards its diff touches"
-    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "other", "a file a guard reads is not docs"
+    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "engine", "a file a guard reads is not docs (#9183: Python outside the builder is engine)"
     assert train.area_of(["docs/a.md", "fichero/x.swift"], bp, gi) == "app"
-    assert train.area_of(["scripts/x.py"], bp, gi) == "other"
-    assert train.area_of(["fichero-server/src/fichero_server/resources/prompts/catalogue/x.md"], bp, gi) == "other", "a prompt the server loads is code"
+    assert train.area_of(["scripts/x.py"], bp, gi) == "builder"
+    assert train.area_of(["fichero-server/src/fichero_server/resources/prompts/catalogue/x.md"], bp, gi) == "engine", "a prompt the server loads is code"
     assert train.area_of(["fichero/AGENTS.md"], bp, gi) == "app" and train.area_of(["docs/a.md", "fichero/AGENTS.md"], bp, gi) == "app"
     assert train.area_of(None, bp, gi) == "app" and train.area_of([], bp, gi) == "app"
 

@@ -7,7 +7,7 @@ import datetime as dt
 import json
 import time
 
-from fichero_builder import queue, rung_stall, throughput
+from fichero_builder import queue, rung_stall, throughput, train_areas
 
 AREAS = ("docs", "app", "other")
 TARGETS = {"landed_h": 3.5, "trains_h": 1.0, "steps_per_train": 3.5, "green_pct": 75, "train90": 25.0, "lock90": 30.0,
@@ -31,7 +31,7 @@ def compute(rs: list[dict], lanes: list[dict], now: float, hours: float = 1.0, m
         if e == "train" and "result" in r:
             extra += int(r.get("extra_runs") or 0)
             for k in r.get("landed") or []:
-                area_of[k] = r.get("area") or "app"
+                area_of[k] = train_areas.family(r.get("area") or "app")
         elif e == "check" and r.get("state") == "heavy-lock-got":
             lock.append(float(r.get("waited_s") or 0))
         elif e == "activity" and r.get("kind") == "build" and r.get("state") == "start":

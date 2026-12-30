@@ -4,8 +4,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-AREAS = ("docs", "app", "other")
+AREAS = ("docs", "app", "other", "builder", "engine", "app+engine")  # #9183: the five areas; "other" stays a valid name for old tables and journal rows
+PY = ("other", "builder", "engine")  # the areas with no Swift: an app train never delays them past three skips
+MEM = ("docs", *PY, "app+engine")  # the areas with a size memory of their own (app uses TRAIN_SIZE)
 AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps")  # what an area table may set; the rest of [train] is shared
+
+
+def family(area: str) -> str:
+    """The three-way split the speed and health numbers keep: app (with app+engine), docs, other (builder and engine)."""
+    return {"builder": "other", "engine": "other", "app+engine": "app"}.get(area, area)
 
 
 def parse(t: dict) -> dict:

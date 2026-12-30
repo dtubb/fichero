@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
+from fichero_builder import train_areas
+
 if TYPE_CHECKING:
     from fichero_builder.train import Cfg
 
@@ -24,6 +26,6 @@ def left(cfg: Cfg, waiting: list, now: float, base_tid: str, need: int, near_ste
     Never while `rival`: another area has a full batch (min_steps) waiting for the one train slot (#8354)."""
     if rival or cfg.lone_wait_min <= 0 or base_tid or need or not waiting or len(waiting) >= cfg.min_steps:
         return False
-    if any(s.get("train_area") not in ("docs", "other") for _l, s in waiting):
+    if any(s.get("train_area") not in ("docs", *train_areas.PY) for _l, s in waiting):
         return False
     return now - min(s.get("train_since", 0) for _l, s in waiting) >= cfg.lone_wait_min * 60 and not near_steps()

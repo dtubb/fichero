@@ -3794,7 +3794,7 @@ def _train_memory(save_it: bool = False) -> None:
     if save_it:
         d = {"size": TRAIN_SIZE[0], "recent": RECENT[-5:]}
         if TRAIN[0].by_area:
-            d["areas"] = {a: {"size": AREA_MEM[a][0][0], "recent": AREA_MEM[a][1][-5:]} for a in ("docs", "other") if a in AREA_MEM}
+            d["areas"] = {a: {"size": AREA_MEM[a][0][0], "recent": AREA_MEM[a][1][-5:]} for a in train_areas.MEM if a in AREA_MEM}
         d["gate"] = {a: g[-5:] for a, g in GATE.items()}
         f.write_text(json.dumps(d) + "\n")
         return
@@ -3804,7 +3804,7 @@ def _train_memory(save_it: bool = False) -> None:
     with contextlib.suppress(OSError, ValueError, TypeError, AttributeError):
         d = json.loads(f.read_text())
         TRAIN_SIZE[0], RECENT[:] = (lift := lambda n, a="app" if TRAIN[0].by_area else "": max(n, min(TRAIN[0].size_min, train_size.cap(TRAIN[0], a))) if n else n)(int(d.get("size", 0))), [str(r) for r in d.get("recent", [])][-5:]
-        for a in ("docs", "other"):
+        for a in train_areas.MEM:
             m = (d.get("areas") or {}).get(a) or {"size": TRAIN_SIZE[0], "recent": RECENT}
             AREA_MEM[a] = ([int(m.get("size", 0)) if a == "docs" else lift(int(m.get("size", 0)), a)], [str(r) for r in m.get("recent", [])][-5:])
         GATE.update({str(a): [str(r) for r in g][-5:] for a, g in (d.get("gate") or {}).items()})
@@ -3865,8 +3865,7 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
     starved = [a for a in ready if AREA_SKIPS.get(a, 0) >= 3]
-    pick = (min(starved, key=oldest) if starved else "docs" if "docs" in ready else "other" if "other" in ready and LAST_AREA[0] == "app"
-            else min(ready, key=oldest))
+    pick = (min(starved, key=oldest) if starved else "docs" if "docs" in ready else next((a for a in train_areas.PY if a in ready and LAST_AREA[0].startswith("app")), "")) or min(ready, key=oldest)
     for a in groups:
         AREA_SKIPS[a] = 0 if a == pick else AREA_SKIPS.get(a, 0) + 1
     LAST_AREA[0] = pick
