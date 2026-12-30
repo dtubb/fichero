@@ -552,11 +552,10 @@ Spec-change: owner 2026-11-20.
   in: the commit holds tests only and its message carries `Already built: #N path::test`. Built: the red-on-base rung
   owes such a file no red and refuses it when it fails on base (`fichero-builder/fichero_builder/check_tool.py`), the
   landing comments the issue with the test (`fichero-builder/fichero_builder/landed.py`), and the step brief's head says
-  it (`fichero-builder/fichero_builder/brief_tool.py`). Left: the common prompt (`fichero-builder/agents/common/common.md`)
-  does not say it; the fix brief sent after a NOT RED ON BASE refusal does not say it; and the rung does not check that
-  the declaring commit touches tests only (the declaring commit's own file set is checked by `already_built_files`). Serves: reliable.
+  it (`fichero-builder/fichero_builder/brief_tool.py`); `already_built_files` credits a file only from a commit that holds tests only. Left: the common prompt (`fichero-builder/agents/common/common.md`)
+  does not say it; and the fix brief sent after a NOT RED ON BASE refusal does not say it. Serves: reliable.
   Test: `fichero-builder/tests/test_already_built_declared.py`.
-  Done-check 2026-12-27 for `local.already-built-is-declared`: open defect or owed test: #8738 (test written; tag unchanged: the Left items above stay). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
+  Done-check 2026-12-27 for `local.already-built-is-declared`: open defect or owed test: #8738 (test written; tag unchanged: the two Left items above stay). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.diff-bound-skips-generated` [OK] (2026-12-09: observable-data-layer s2 was ~2,565 changed lines of which ~860 were regenerated contract snapshots; the code-organization 0.1 part 2 step was 405,910 lines, 403,000 of them the generated Swift API types and client) — `check_tool.diff_bound` counts neither files nor lines of a path in `[check].generated`, under a folder named Generated, named `*.generated.*`, or matching a `[check].bound_exclude` glob (harness.toml lists the contract snapshots); the row still reports the excluded count (`+N generated files, M lines, not counted`). Test: `fichero-builder/tests/test_diff_bound_generated.py`.
 - `local.diff-bound-splits-the-step` [GAP] (#6589) — a batch over the diff bound is split by the loop, not sent back to a
   person: a core that fits the bound stays the step, and the rest becomes a new step `<lane>-part2` queued behind it on
@@ -2256,7 +2255,7 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   Claude, the extension on Pi); no keystroke into a pane (audit 2026-11-01: `unstick.sh` pressed Enter 11,081 times, 356
   into a draft); a message to a stale generation is refused naming the current one; under 800 characters. Built: the
   inbox file and the hook read; the register (the journal's newest `worker` row of the task); the refusal (`builder tell --task T --generation N`, no
-  worker row or a stale generation is refused naming the current one). Test (Step 2.2): `fichero-builder/tests/test_tell.py::test_a_tell_to_a_stale_generation_is_refused_naming_the_current_one`; also `fichero-server/tests/unit/workflows/test_worker_address.py`. Done-check 2026-12-27: open defect or owed test: #8734 (tag unchanged).
+  worker row or a stale generation is refused naming the current one). Not yet: the process group, session directory and started-at in the `worker` row (`run.py` writes pane, model, kind, worktree and generation), and clearing the row when the worker is gone. Test (Step 2.2): `fichero-builder/tests/test_tell.py::test_a_tell_to_a_stale_generation_is_refused_naming_the_current_one`; also `fichero-server/tests/unit/workflows/test_worker_address.py`. Done-check 2026-12-27: open defect or owed test: #8734 (tag unchanged).
 - `dev-workflows.node.worker` [PARTIAL] (#6116) — kinds `claude` and `pi`; each kind has one adapter (usage from the
   session file, tool errors, the reported sha, the tool names the policy sees) and a policy that meets an unknown tool name
   **refuses**, never passes; `fake` replays recorded events through the real policy and is never started by a person.
@@ -5808,8 +5807,8 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   → #6853
   Done-check 2026-12-27 for `local.perf.pinned-checks-own-commits`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.approve-survives-rebase` [OK] — an approve is bound to the test file and its change, and holds at the
-  next head and after a rebase while that change is the same. Today it is bound to one head. Built: `queue.carry_approvals` and `queue.content_approvals`. Tests: `fichero-builder/tests/test_auto_carry.py::test_an_approve_carries_to_added_commits_and_to_a_rebase_with_the_same_file_diff_and_never_otherwise`, `fichero-builder/tests/test_loop.py::test_a_red_on_base_approve_is_bound_to_the_test_files_blob_and_holds_at_every_later_head_while_it_is_unchanged`. (#6589) → #6877
-  Done-check 2026-12-27 for `local.perf.approve-survives-rebase`: open defect or owed test: #8729 (tag unchanged; the review finding is reported, not yet reproduced here). Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
+  next head and after a rebase while that change is the same. Today it is bound to one head. Built: `queue.carry_approvals` and `queue.content_approvals`. Tests: `fichero-builder/tests/test_auto_carry.py::test_an_approve_carries_to_added_commits_and_to_a_rebase_with_the_same_file_diff_and_never_otherwise`, `fichero-builder/tests/test_loop.py::test_a_red_on_base_approve_is_bound_to_the_test_files_blob_and_holds_at_every_later_head_while_it_is_unchanged`. Was: "Today it is bound to one head" is the state before this Built note (the guard keeps that sentence). (#6589) → #6877
+  Done-check 2026-12-27 for `local.perf.approve-survives-rebase`: owed tests found (#8729): both named above; the tag is [OK]. Superseded: owned by the builder specs in docs/contributor_manual/specs/harness/ (Spec-change: manager 2026-11-23).
 - `local.perf.ladder-slots-follow-runners` [GAP] — ladders run as many at once as there are reachable runners, and two
   batches that share a file take turns only on the build rung. Today the count is a fixed setting and sharing a file
   serialises the whole ladder. Test: an owed test in fichero-builder/tests/test_heavy_lock.py. (#6589) → #6878
