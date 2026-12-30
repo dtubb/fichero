@@ -5814,6 +5814,7 @@ class Adopted:
 
 
 def real_procs(root) -> Procs:
+    from fichero_builder import worker_reap
     root = Path(root)
     rules = tomllib.loads((root / "harness.toml").read_text())
     repo, branch = rules["check"]["engine_repo"], rules["land"]["branch"]
@@ -6238,7 +6239,7 @@ def real_procs(root) -> Procs:
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),
-                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load())),
+                 silent_run=lambda lane, silent_s: silent_run(jail.load(root), lane, silent_s), kill_run=lambda lane: kill_run(jail.load(root), lane), reap_orphans=lambda lanes, starting: (reap_orphan_panes(jail.load(root), lanes, starting), reap_orphan_runs(jail.load(root), lanes, starting, load()), worker_reap.reap_strays(jail.load(root), load())),
                  landed=landed, land_cleared=land_cleared, last_output=lambda lane: session_output(jail.load(root), lane) if jail.load(root) else "", train_run=train_run, merge_check=lambda tid, heads, spec: area_trains.real_merge_check(root, repo, branch, tid, heads, spec, TRAIN[0].max_run_min), hosted_report=hosted_report, area_of=area_of, push_part2=push_part2, end_of=end_of, stop=stop, end_start=end_start, still_open=lambda lane, step: open_of(step["issues"], cwd=str(root)),
                  next_milestone=lambda taken: next_in_order(root, taken), verify_all=verify_all, daily_builds=daily_builds if rules.get("check", {}).get("daily_builds") else None, nightly=ncfg, nightly_runners=nightly.real_runners(root, ncfg, branch, journal.STATE) if ncfg else None, nightly_spawn=(lambda sha, night: nightly.start_detached(root, journal.STATE, sha, night)) if ncfg else None, watchdog=real_watchdog(root, stop, tell), reconcile=reconcile, reconcile_nightly=reconcile_nightly, touches_product=touches_product, trees=trees, fast_forward=lambda p, old, new: refreshed(p, old, new, branch), tell=tell, after_land=after_land, intake=intake, cleanup_ref=f"origin/{branch}",
                  jail_root=str(Path(rules["jail"]["workroot"]) / "root") if rules.get("jail", {}).get("workroot") else "",

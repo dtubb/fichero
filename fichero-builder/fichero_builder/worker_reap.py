@@ -71,3 +71,43 @@ def when_due(root, now: float | None = None) -> str:
                    commands=[r["command"][:160] for r in tops[:10]],
                    detail=f"{len(tops)} worker test run(s) over {MAX_S / 60:.0f} min killed ({len(kill)} processes): a test run's wall-clock cap")
     return f"{len(tops)} reaped"
+
+
+STRAY_GRACE_S, STRAY_CLI_S = 300, 3600
+STRAY_CLI = re.compile(r"-m fichero_builder (status|waves plan)\b")
+
+
+def strays(text: str, user: str, lanes: list[dict]) -> list[dict]:
+    """#9250: the jail user's outermost processes the loop started and nothing holds now: a `sudo`/`sh` wrapper (or run) naming a `--feed` no lane
+    holds, older than STRAY_GRACE_S (a start in progress is young), and a `status` / `waves plan` older than STRAY_CLI_S. {pid, age_s, why, command, tree}."""
+    from fichero_builder import queue
+    held = {x["feed"] for x in lanes if x.get("feed")}
+    rows = {}
+    for ln in text.splitlines():
+        a = ln.split(None, 4)
+        if len(a) == 5 and a[0].isdigit() and a[1].isdigit():
+            rows[int(a[0])] = {"pid": int(a[0]), "ppid": int(a[1]), "user": a[2], "age_s": seconds(a[3]), "command": a[4]}
+    hit = {}
+    for p, r in rows.items():
+        if r["user"] != user:
+            continue
+        if (m := queue.RUN_FEED.search(r["command"])) and m.group(1) not in held and r["age_s"] > STRAY_GRACE_S:
+            hit[p] = f"feed {m.group(1)} is held by no lane"
+        elif (m := STRAY_CLI.search(r["command"])) and r["age_s"] > STRAY_CLI_S:
+            hit[p] = f"{m.group(1)} older than {STRAY_CLI_S // 60} min"
+    pairs = "\n".join(f"{r['pid']} {r['ppid']}" for r in rows.values())
+    return [{"pid": p, "age_s": rows[p]["age_s"], "why": why, "command": rows[p]["command"], "tree": queue.descendants(pairs, [p])}
+            for p, why in sorted(hit.items()) if rows[p]["ppid"] not in hit]
+
+
+def reap_strays(j, lanes: list[dict]) -> int:
+    """The loop's hook, each tick: stop each stray (TERM, KILL after build_reap.TERM_WAIT_S) with its tree, one `stray-reaped` row each. 0 without a jail user."""
+    from fichero_builder import build_reap
+    if j is None or not getattr(j, "user", ""):
+        return 0
+    found = strays(table(), j.user, lanes)
+    for f in found:
+        build_reap.stop(j, f["tree"])
+        journal.append("queue", lane="-", step="-", state="stray-reaped", rule="no-orphan-workers", pid=f["pid"], age_s=f["age_s"], command=f["command"][:160],
+                       detail=f"process {f['pid']} ({f['age_s'] // 3600} h old) is a stray, {f['why']}: stopped with {len(f['tree'])} process(es)")
+    return len(found)
