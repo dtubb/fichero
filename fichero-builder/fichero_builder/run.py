@@ -285,7 +285,7 @@ GREP_RULE = "- The code index did not answer: find code with git grep -n and rea
 
 
 def without_index_rule(brief, worktree, name: str) -> Path:
-    """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule line replaced by GREP_RULE."""
+    """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule (a line, or the part of a joined rules line from where it starts) replaced by GREP_RULE."""
     lines = Path(brief).read_text().split("\n")
     copy = Path(worktree) / f".builder-brief-{name}-grep.txt"
     # the rule is a line of its own in a hand brief and one sentence of the joined [brief].rules line in a cluster brief: it ends at the next " - " or the line's end

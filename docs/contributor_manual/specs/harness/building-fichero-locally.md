@@ -7856,14 +7856,15 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   landed steps, the first-time-green rate, mean rounds, seconds, USD and tokens before the first commit, from the queue's
   steps (the step row carries the USD, seconds and tokens a step took). Test:
   `fichero-builder/tests/test_model_ladder.py::test_the_report_gives_each_kind_and_model_its_rate_rounds_time_cost_and_reading`. Serves: fast.
-- `local.pace.index-rule-is-replaced-in-every-brief` [BROKEN] (#8216) — when the code index does not answer, the grep
+- `local.pace.index-rule-is-replaced-in-every-brief` [OK] (#8216) — when the code index does not answer, the grep
   line replaces the index rule in whatever brief the session gets (`local.speed.worker-starts-with-the-code-index-loaded`).
   Today `run.without_index_rule` replaces only a line that starts with the rule's first words, and
   `brief_tool.py` joins `[brief].rules` into one line, so in a cluster brief the rule sits mid-line and stays. Until
   this is fixed, the count of sessions with no index call does not separate a worker that ignored the rule from one
   that was told to use tools it did not have. Measure: sessions started with no index server whose brief still
   names the index tools, which is 0. Test: `fichero-builder/tests/test_codemap.py::test_the_index_rule_line_in_every_brief_is_replaced_by_the_grep_line` (a brief written by
-  `brief_tool` and passed through `without_index_rule` holds the grep line and no index tool name). Serves: reliable. Done-check 2026-12-27: open defect or owed test: #8730 (tag unchanged; the review finding is reported, not yet reproduced here).
+  `brief_tool` and passed through `without_index_rule` holds the grep line and no index tool name). Serves: reliable.
+  Built: (#8730) `run.without_index_rule` now replaces the rule from where it starts to the next ` - ` or the end of the line, so the rule a joined `[brief].rules` line holds mid-line goes too; the "Today" sentences above describe the code before this fix.
 - `local.pace.prompt-names-only-the-tools-the-worker-has` [OK] (#8219) — when a worker's MCP servers leave out jcodemunch, the
   common prompt replaces its code-index lines with a `git grep` rule that points to the brief's outlines (the jdocmunch line
   stays when that server is present), so a worker is never told to use tools it lacks. Test:
