@@ -3817,11 +3817,11 @@ def _area(procs: Procs, s: dict) -> str:
     return s["train_area"]
 
 
-def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str = "") -> bool:
+def _is_due(waiting: list, recent: list, base_tid: str, need: int = 0, area: str = "", rival: bool = False) -> bool:
     cfg = train_areas.overlay(TRAIN[0], area)  # local.train.settings-per-area: the area's own min_steps, max_wait_min, gather_min and lone_wait_min
     return bool(any(s.get("train_due") for _l, s in waiting) or train.due([s.get("train_since", 0) for _l, s in waiting], _now(), cfg, recent)
                 or lone.left(cfg, waiting, _now(), base_tid, need,
-                lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area))) \
+                lambda: lone.near(waiting, load(), _ours, TRAIN[0].by_area), rival)) \
         and not (base_tid and len(waiting) < (need or cfg.min_steps)) and not _gathering(waiting, base_tid, area)
 
 
@@ -3860,7 +3860,7 @@ def _choose_area(waiting: list, base_tid: str, procs: Procs, busy: frozenset = f
     if base_tid and FIRST_AREA[0]:  # a second train rides the first one's candidate: the same area
         groups = {a: g for a, g in groups.items() if a == FIRST_AREA[0]}
     ready = {a: g for a, g in groups.items() if (a == "docs" and "docs" not in TRAIN[0].areas) or AREA_SKIPS.get(a, 0) >= 3
-             or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a)}
+             or _is_due(g, _mem(a)[1][-5:], base_tid, 0, a, any(b != a and len(h) >= train_areas.overlay(TRAIN[0], b).min_steps for b, h in groups.items()))}  # #8354: rival = a full batch of another area waits
     if not ready:
         return None
     oldest = lambda a: min(s.get("train_since", 0) for _l, s in ready[a])  # noqa: E731
