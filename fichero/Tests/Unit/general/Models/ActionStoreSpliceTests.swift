@@ -38,7 +38,7 @@ final class ActionStoreSpliceTests: XCTestCase {
         SpliceTransport.StubProtocol.reset(stubs([action("a1", name: "old")]))
 
         store.apply(try SpliceTransport.event("action.created", ["action_ids": ["a1"]]))
-        try await SpliceTransport.settle(requests: 3)
+        try await SpliceTransport.settle(requests: 2)
 
         XCTAssertEqual(store.actions.map(\.id), ["a1"])
         XCTAssertEqual(actionListRequests().count, 1, "one ids request, no whole-list re-read")
@@ -46,7 +46,7 @@ final class ActionStoreSpliceTests: XCTestCase {
 
         SpliceTransport.StubProtocol.reset(stubs([action("a1", name: "new")]))
         store.apply(try SpliceTransport.event("action.updated", ["action_ids": ["a1"]]))
-        try await SpliceTransport.settle(requests: 3)
+        try await SpliceTransport.settle(requests: 2)
 
         XCTAssertEqual(store.actions.map(\.name), ["new"], "the held row is replaced where it is, not added again")
         XCTAssertEqual(actionListRequests().count, 1)
@@ -57,7 +57,7 @@ final class ActionStoreSpliceTests: XCTestCase {
         let store = store()
         SpliceTransport.StubProtocol.reset(stubs([action("a1", name: "a"), action("a2", name: "b")]))
         store.apply(try SpliceTransport.event("action.created", ["action_ids": ["a1", "a2"]]))
-        try await SpliceTransport.settle(requests: 3)
+        try await SpliceTransport.settle(requests: 2)
         XCTAssertEqual(store.actions.map(\.id), ["a1", "a2"])
         SpliceTransport.StubProtocol.reset(stubs([]))
 
@@ -66,6 +66,27 @@ final class ActionStoreSpliceTests: XCTestCase {
         try await SpliceTransport.settle(requests: 2)
 
         XCTAssertEqual(store.actions.map(\.id), ["a2"])
-        XCTAssertEqual(actionListRequests().count, 0, "only the categories and recent lists are read")
+        XCTAssertEqual(actionListRequests().count, 0, "the list is not read; both rows shared a category that stays")
+    }
+
+    /// #8807: a row in a category already held, never used and not in the recent list changes neither derived list.
+    func testASplicedActionEventMakesNoCategoriesOrRecentActionsRequestWhenTheyCannotChange() async throws {
+        let store = store()
+        SpliceTransport.StubProtocol.reset([
+            SpliceTransport.Stub(pathContains: "/categories", body: Data(#"{"categories":["custom"]}"#.utf8)),
+            SpliceTransport.Stub(pathContains: "/recent", body: SpliceTransport.list([])),
+            SpliceTransport.Stub(pathContains: "/api/actions", body: SpliceTransport.list([]))
+        ])
+        await store.loadCategories()
+        XCTAssertEqual(store.categories, ["custom"], "test setup must hold the category")
+        SpliceTransport.StubProtocol.reset(stubs([action("a1", name: "one")]))
+
+        store.apply(try SpliceTransport.event("action.created", ["action_ids": ["a1"]]))
+        try await SpliceTransport.settle(requests: 1)
+
+        XCTAssertEqual(store.actions.map(\.id), ["a1"])
+        let paths = SpliceTransport.StubProtocol.recorded().compactMap { $0.url?.path }
+        XCTAssertEqual(paths.count, 1, "only the ids request: \(paths)")
+        XCTAssertFalse(paths.contains { $0.contains("/categories") || $0.contains("/recent") }, "\(paths)")
     }
 }
