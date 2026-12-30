@@ -1,5 +1,5 @@
-import FicheroCore
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// Pure rules for "Apply to the rest of this folder" (`prep.check.apply-correction-to-the-folder`): which correction a

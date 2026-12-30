@@ -1,5 +1,5 @@
-import FicheroCore
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 // `sidebar.project.click-selects-and-inspects` (#5422): a project row in the sidebar is a
