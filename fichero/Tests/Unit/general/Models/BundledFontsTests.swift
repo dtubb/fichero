@@ -80,7 +80,8 @@ final class BundledFontsTests: XCTestCase {
     func testBundledFontsNamesNoHandBuiltRequestPath() throws {
         let source = try String(
             contentsOf: AppSource.root().appendingPathComponent("Models/BundledFonts.swift"), encoding: .utf8)
-        XCTAssertFalse(source.contains("requestData(path:"), "BundledFonts fetches through the generated client")
+        let handBuilt = "request" + "Data(path:")
+        XCTAssertNil(source.range(of: handBuilt), "BundledFonts fetches through the generated client")
     }
 
     /// #8802: a face that does not answer is logged in `failedFaces`, left out, and fetched again by the next launch.
