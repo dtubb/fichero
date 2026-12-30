@@ -288,7 +288,8 @@ def without_index_rule(brief, worktree, name: str) -> Path:
     """The brief copied into the worktree as `.builder-brief-<name>-grep.txt` with its code-index rule line replaced by GREP_RULE."""
     lines = Path(brief).read_text().split("\n")
     copy = Path(worktree) / f".builder-brief-{name}-grep.txt"
-    copy.write_text("\n".join(GREP_RULE if ln.startswith(INDEX_RULE) else ln for ln in lines))
+    # the rule is a line of its own in a hand brief and one sentence of the joined [brief].rules line in a cluster brief: it ends at the next " - " or the line's end
+    copy.write_text("\n".join(re.sub(re.escape(INDEX_RULE) + r".*?(?= - |$)", lambda _: GREP_RULE, ln) for ln in lines))
     return copy
 
 
