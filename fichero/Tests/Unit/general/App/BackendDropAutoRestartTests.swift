@@ -203,7 +203,17 @@ struct BackendDropAutoRestartTests {
     func testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash() {
         let service = EmbeddedBackendService()
         for step in 0..<3 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
-        _ = service.stop(askedBy: "the menu")
+        service.stopForRestart(askedBy: "the menu")
         for step in 3..<6 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
+    }
+
+    @Test("the supervised auto-restart's own stop does not reset the count")
+    func testTheSupervisedRestartStopKeepsTheCrashCount() async {
+        let service = EmbeddedBackendService()
+        for step in 0..<3 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
+        // A pid no process holds: the stop signals nothing but still passes `beginStop`'s pid guard, as after a crash.
+        service.backendPID = 2_000_000_000
+        await service.stopAndAwaitExit(policy: .restart, askedBy: "the supervised retry")
+        #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
     }
 }
