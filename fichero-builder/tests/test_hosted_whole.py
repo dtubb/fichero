@@ -404,3 +404,12 @@ def test_testers_is_a_list_of_known_names_and_the_committed_toml_names_them():
     cfg = train.load(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text()))
     assert cfg.areas["builder"]["testers"] == cfg.areas["engine"]["testers"] == ("hosted-linux", "mac")
     assert cfg.areas["app+engine"]["testers"] == ("mac-swift", "hosted-macos")
+
+
+def test_agreement_and_deciding_share_one_cache_without_mixing_areas(world):
+    """#9183 review: `agreement` and `deciding` read the same marker, so the rows each sees must not depend on which ran first."""
+    _agree_rows("builder", 20)
+    assert journal.agreement("train-python-report", "agree", "builder") is True
+    assert journal.agreement("train-python-report", "agree", "engine") is False, "the builder's cached rows are not the engine's"
+    _agree_rows("engine", 0, of=3)
+    assert journal.deciding("train-python-report", "agree") is False, "deciding keeps every area's rows, the last ten (three red) are not all agreeing"
