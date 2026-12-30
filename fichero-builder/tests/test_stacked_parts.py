@@ -59,3 +59,33 @@ def test_a_stack_of_depth_three_boards_one_train_together(tmp_path, monkeypatch)
     assert st["2"]["stacked_on"] == "1" and st["3"]["stacked_on"] == "2" and st["3"]["stack_base"] == "h2"
     assert [s["step"] for s in queue.live_steps(lane)] == ["1", "2", "3"] and lane["cursor"] == 2
     assert [s["step"] for _x, s in queue._waiting_for_train()] == ["1", "2", "3"]
+
+
+def test_a_bottom_step_sent_back_unwinds_a_depth_three_stack_one_level_per_tick(tmp_path, monkeypatch):
+    """#9181: 1 is sent back while 2 (on 1) and 3 (on 2) still wait: 3 is set aside, then 2, and the cursor ends on 1."""
+    from test_work_tree import _stacked_world, _st
+    fake, tick, _h = _stacked_world(tmp_path, monkeypatch)
+    monkeypatch.setattr(queue, "STACK_DEPTH", [2])
+    tick(8)
+    assert _st()[0]["cursor"] == 2
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_back"] = {"ok": False, "kind": "red", "why": "the train is red", "findings": "f"}
+    queue.save(lanes)
+    tick()
+    lane, st = _st()
+    assert lane["cursor"] == 1 and st["3"]["stack_held"]["under_head"] == "h2" and "stacked_on" not in st["3"]
+    tick()
+    lane, st = _st()
+    assert lane["cursor"] == 0 and st["2"]["stack_held"]["under_head"] == "h1" and "stacked_on" not in st["2"]
+
+
+def test_a_part_with_commits_only_from_origin_moving_past_its_base_is_not_ahead(state, monkeypatch):  # noqa: F811
+    """#9181: past part_base but not past origin (a rebase onto other lanes' commits): told back, not checked."""
+    lane(state)
+    _mark_part("p1head")
+    fake = Fake(moved=True)
+    fake.procs.ahead_of_origin = lambda lane_: False
+    monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: True)
+    queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
+    queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
+    assert queue.load()[0]["steps"][0]["state"] == "blocked"

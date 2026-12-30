@@ -744,7 +744,7 @@ def _in_flight_full(lane: dict, s: dict, workers_n: int) -> bool:
     return True
 
 
-STACK_DEPTH: list = [0]  # [loop].stack_depth: 1 = a lane's next step starts on its step waiting for the train; 0 = after it lands
+STACK_DEPTH: list = [0]  # [loop].stack_depth: N = a lane's next steps start on the step waiting for the train, up to N deep (#9181); 0 = after it lands
 STACK_RESUMED = ("Continue from the tree: this step was set aside while the step under it was fixed, and its work is back: its commits on "
                  "that step's new head and its uncommitted changes as you left them. Go on from there under the same rules.")
 
@@ -813,7 +813,7 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
             s.pop("stack_base", None)
             store(lane)
             return None
-        if u["state"] == "train" and "train_back" not in u and s["state"] != "parked":
+        if pieces.stack_waits(lane, i - 1) and s["state"] != "parked":  # #9181: every step of the stack under it waits for the train
             return pieces.stack_next(lane, i, s, store, row) if pieces.can_stack_next(lane, i, s, STACK_DEPTH[0]) else None  # N waits for its train, N+1 goes on; #9181: or stacks the next on itself (depth 3+)
         if fut is not None and not fut.done():
             return True  # N+1's check ends first; its result is dropped
