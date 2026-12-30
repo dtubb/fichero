@@ -4137,7 +4137,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
         return
     if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
         if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
-            if RULES_ALERT[0] != why:
+            if RULES_ALERT[0] != why and not (FOLLOW_BEFORE_REFUSE[0] and rules_newer_follow(None, root_)):  # #9191: follow first (re-exec), no alert
                 RULES_ALERT[0] = why
                 alert("-", "train", f"no merge train starts: harness.toml does not load: {why}", str(journal.path()), [])
             return
@@ -4295,7 +4295,7 @@ def rules_problem(root) -> str:
     from fichero_builder import check_tool
     try:
         check_tool.load(root)
-        train.load(tomllib.loads((Path(root) / "harness.toml").read_text()))
+        [load(tomllib.loads((Path(root) / "harness.toml").read_text())) for load in (train.load, ci.load)]  # #9191: [check], [train], [ci] judged together
     except (ValueError, tomllib.TOMLDecodeError, OSError) as e:
         return f"{type(e).__name__}: {e}"[:300]
     return ""
@@ -4379,7 +4379,7 @@ def apply_train(res: train.Result, spec: list, procs: Procs | None = None) -> No
                     continue
                 else:
                     st.pop("train_id", None)
-                    if res.result == "unresolved" and not res.tooling:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result judged nothing)
+                    if res.result == "unresolved" and not res.tooling and not res.base_not_run:  # local.train.unresolved-rides-alone: it boards alone next (a tooling result or a base that did not run judged nothing, #9191)
                         st["train_unresolved_head"] = st["head"]
                     # cancelled: its base did not land, it boards the next train at once (speed idea 4); swift-held: no runner fits, it waits for one
                     # (local.reliable.swift-held-is-its-own-result); infra: it re-boards after a back-off (local.train.dead-runners-are-probed-again, #8552)
@@ -4956,11 +4956,11 @@ FOLLOW_LOCK = threading.Lock()  # chains in threads may all meet the newer rules
 NEWER_KNOWS = "a NEWER builder knows them"  # check_tool.newer_code_knows's words
 
 
-def rules_newer_follow(e: BaseException, root) -> bool:
-    """local.safe.follow-before-refuse: with [loop].follow_before_refuse, rules that do not load on this code but that the landed
-    builder code knows (check_tool.newer_code_knows said so) are followed first: True when this process followed (or already did) and
-    re-execs at once, so the caller refuses nothing (no lane-error row, no blocked step, no alert, no slots row). False: refuse as today."""
-    if not (FOLLOW_BEFORE_REFUSE[0] and root and rules_error(e) and NEWER_KNOWS in str(e)):
+def rules_newer_follow(e: BaseException | None, root) -> bool:
+    """local.safe.follow-before-refuse: with [loop].follow_before_refuse, rules the landed code knows (newer_code_knows) are followed first;
+    `e` None (train boarding, #9191) follows once on any refusal. True: followed (or already did), re-exec at once, nothing refused
+    (no lane-error row, no alert, no slots row). False (nothing new landed): refuse as today."""
+    if not (FOLLOW_BEFORE_REFUSE[0] and root and (e is None or rules_error(e) and NEWER_KNOWS in str(e))):  # e None: rules_problem's refusal
         return False
     with FOLLOW_LOCK:
         if FOLLOWED[0]:

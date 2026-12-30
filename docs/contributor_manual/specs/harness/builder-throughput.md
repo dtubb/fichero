@@ -177,6 +177,7 @@ and a new file for the rollback. Serves: reliable.
   refuse as today. Behind `[loop].follow_before_refuse` (unset = today). Test: owed, in the builder's follow tests (a
   pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
   step, the slot count unchanged; a key no code knows still refuses). *Tests:* `fichero-builder/tests/test_follow_landed.py`, `fichero-builder/tests/test_loop_survives.py`.
+  Built (#9191): the train-boarding path (`rules_problem`: `[check]`, `[train]` and `[ci]` loaded together) follows once on ANY refusal, not only a `newer_code_knows` one, since a `[ci]` value newer than the code names no keys; when the follow finds nothing new it alerts as today. Test: `fichero-builder/tests/test_train_queue.py::test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_alert`.
   Built note (2026-12-29, #8700): the loop case runs on a tmp root with no milestones.txt, so it stubs `roadmap.order_tick`.
 - `local.train.stopped-train-clears-build-tree-lock` [OK] (#8672; built 2026-12-27) — a train stopped at its time limit ends the git processes it started on the stable build trees and removes a build-tree `index.lock` no live git holds; a train that finds such a lock (older than its own start) clears it, journals a `git-lock` row, and goes on; a lock a live git holds is waited for (600 s, 30 s on a stop), then the train ends as infra. *Tests:* `fichero-builder/tests/test_git_locks.py`.
 - `local.loop.workers-reread-each-tick` [OK] (#8702; built 2026-12-27) — `[queue].workers` is read again on every tick (`run` takes `worker_slots` from harness.toml after `reload_rules`), so raising it starts the new slots at the next tick with no graceful stop; a file that does not parse keeps the last count. *Test:* `fichero-builder/tests/test_loop_survives.py::test_a_workers_change_in_harness_toml_is_used_by_the_next_tick_without_a_restart`.
@@ -610,7 +611,7 @@ In `building-fichero-locally.md` (notes appended 2026-12-14; each line's status 
 |---|---|
 | `local.train.base-reds-named` | its list becomes the one list (`local.reds.one-list`); its 2-hour alert and brief are replaced by the fix step of `local.reds.each-entry-has-a-fix-step-a-cap-and-an-end` |
 | `local.train.flaky-cases` | `flaky.json` becomes entries of state `flaky`; the 3-pass rule is kept |
-| `local.train.swift-tests-against-base`, `local.train.whole-tests-against-base` | the base run happens only for cases the list and `_bases` do not answer (`local.reds.only-new-reds-fail-a-train`) |
+| `local.train.swift-tests-against-base`, `local.train.whole-tests-against-base` | the base run happens only for cases the list and `_bases` do not answer (`local.reds.only-new-reds-fail-a-train`); a red package never discards the parallel packages already run (`keep_ran`, #9191) |
 | `local.loop.follows-landed-code` | gains the rules-newer follow and the pin (`local.safe.follow-before-refuse`, `local.safe.known-good-sha`) |
 | `local.tip.watch-runs-everything` | the real-runner proof it still owes is `local.tip.watch-is-on-hourly`; revert-first is new |
 | `local.speed.blocked-is-set-aside` | corrected by `local.flow.blocked-is-seen-and-holds-what-depends` |

@@ -1637,10 +1637,10 @@ def _base_runs(base, files: list[str], cfg: Config, timeout_s: float) -> dict[st
 
 
 @_heavy("the full engine suite", local_only=True)
-def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False, only: dict | None = None) -> dict:
+def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: float, all_reds: bool = False, only: dict | None = None, keep_ran: bool = False) -> dict:
     """The green run: the engine-shaped pytest over the changed test files, then each whole-tests dir as its own pytest.
     One row: the first red (or the last green) as the row's own fields, `runs` = every command and its tail. A red package or dir stops the
-    ones after it (a ladder's speed) unless `all_reds` (verify-all, #7410): every package and dir runs to the end, without `-x`, and `runs` lists every red."""
+    ones after it (a ladder's speed) unless `all_reds` (verify-all, #7410): every package and dir runs to the end, without `-x`, and `runs` lists every red. `keep_ran` (the base run, #9191): only in a parallel fan-out, keep every result it produced; one at a time the first red still stops."""
     runs = []
     # a whole_tests FILE (a tree-scanning guardrail test, 2026-11-08) runs engine-shaped beside the changed tests; a dir runs whole
     files = list(dict.fromkeys([*files, *(d for d in whole if d.endswith(".py"))]))
@@ -1656,9 +1656,9 @@ def green_runs(tree, files: list[str], whole: tuple, cfg: Config, timeout_s: flo
         with ThreadPoolExecutor(max_workers=min(n, len(jobs))) as pool:
             firsts = [f.result() for f in [pool.submit(_in_thread, _MINE_ROOTS(), _KEY[0], j, slot=SLOT[0] + i) for i, j in enumerate(jobs)]]
         for j, r in zip(jobs, firsts):  # the serial ladder's shape: a red stops the ones after it from the row (the work already ran)
-            # a load flake is retried alone, once the pool has finished, and none past the first red
+            # a load flake is retried alone, once the pool has finished, and, unless `keep_ran`, none past the first red
             runs.append(r := _retry_flake(j, r, "green-run"))
-            if not r["ok"] and not all_reds:
+            if not r["ok"] and not all_reds and not keep_ran:
                 break
     else:
         for j in jobs:
