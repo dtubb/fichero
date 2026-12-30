@@ -25,23 +25,23 @@ def test_a_part_range_is_counted_from_the_head_of_the_part_before_it(tmp_path):
     assert not done_range.ahead_of_base(str(tmp_path / "nowhere"), part1), "git cannot say"
 
 
-def test_part_two_with_no_commit_past_part_one_and_nothing_on_origin_is_told_back(state):  # noqa: F811
+def test_part_two_with_no_commit_past_part_one_and_nothing_on_origin_is_told_back(state, monkeypatch):  # noqa: F811
     lane(state)
     _mark_part("p1head")
     fake = Fake(moved=True)  # the loop-wide origin range is not empty: only the part's own range counts
     fake.procs.ahead_of_origin = lambda lane_: True
-    fake.procs.ahead_of_base = lambda lane_, base: False
+    monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: False)
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
     assert queue.load()[0]["steps"][0]["state"] != "landed"
     assert queue.load()[0]["steps"][0]["state"] == "blocked"
 
 
-def test_part_two_whose_issue_commits_are_on_origin_is_landed_not_blocked(state):  # noqa: F811
+def test_part_two_whose_issue_commits_are_on_origin_is_landed_not_blocked(state, monkeypatch):  # noqa: F811
     lane(state)
     _mark_part("p1head")
     fake = Fake(moved=True)
-    fake.procs.ahead_of_base = lambda lane_, base: False
+    monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: False)
     fake.procs.origin_landing = lambda lane_, step: "abc123456789"
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
