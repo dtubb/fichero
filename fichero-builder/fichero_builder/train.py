@@ -110,7 +110,7 @@ BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's fi
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
     """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when a path is under `build_paths` and all are, "app+engine" when a Swift path comes with any other (#9183); else "builder" when every path is under fichero-builder/ or scripts/, else "engine" (Python outside the builder, alone or with builder files). An `.md`
+    [check.guard_inputs] entry naming a file, or a path under one); "app" when a path is under `build_paths` and all are, "app+engine" when a Swift path comes with any other (#9183); else "builder" when every path is under fichero-builder/ or scripts/, else "engine" (Python outside the builder, alone or with builder files; also a non-Python, non-doc file such as AGENTS.md). An `.md`
     anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
     is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
     guards its diff touches."""

@@ -1493,7 +1493,7 @@ def test_a_diff_is_docs_only_when_every_path_is_docs_and_none_is_a_file_a_guard_
     bp = ("fichero/",)
     assert train.area_of(["docs/a.md", "README.md"], bp, gi) == "docs"
     assert train.area_of(["docs/contributor_manual/specs/x.md"], bp, gi) == "docs", "the docs train runs the guards its diff touches"
-    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "engine", "a file a guard reads is not docs (#9183: Python outside the builder is engine)"
+    assert train.area_of(["docs/a.md", "AGENTS.md"], bp, gi) == "engine", "a file a guard reads is not docs (#9183: a non-Python, non-doc file a guard reads goes to engine)"
     assert train.area_of(["docs/a.md", "fichero/x.swift"], bp, gi) == "app"
     assert train.area_of(["scripts/x.py"], bp, gi) == "builder"
     assert train.area_of(["fichero-server/src/fichero_server/resources/prompts/catalogue/x.md"], bp, gi) == "engine", "a prompt the server loads is code"
