@@ -193,17 +193,17 @@ struct BackendDropAutoRestartTests {
     func testACleanRestartResetsTheCount() {
         var guardState = EngineCrashLoopGuard()
         let start = Date(timeIntervalSince1970: 1_000_000)
-        for n in 0..<3 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(n)))) }
+        for step in 0..<3 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(step)))) }
         guardState.cleanRestart()
-        for n in 3..<6 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(n)))) }
+        for step in 3..<6 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(step)))) }
         #expect(!guardState.recordCrash(now: start.addingTimeInterval(7)))
     }
 
     @Test("a restart asked by the person, an update or the menu is not a crash")
     func testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash() {
         let service = EmbeddedBackendService()
-        for n in 0..<3 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(n)))) }
+        for step in 0..<3 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
         _ = service.stop(askedBy: "the menu")
-        for n in 3..<6 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(n)))) }
+        for step in 3..<6 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
     }
 }

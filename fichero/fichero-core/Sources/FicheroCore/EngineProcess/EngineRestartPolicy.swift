@@ -76,7 +76,6 @@ public enum EngineRestartPolicy {
     }
 }
 
-
 /// The crash-loop guard (`data.recovery.crash-loop-is-seen`, #8043): an engine that dies more than `maxRestarts` times
 /// within `window` seconds is stopped and its reason shown. Only unexpected exits are recorded; a restart the person, an
 /// update or the menu asked for is `cleanRestart()`, which forgets the count. Pure, so the window is tested without an engine.
