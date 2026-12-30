@@ -25,7 +25,8 @@ class Sh:
             out = f"{GITDIR}\n{COMMON}\n"
         elif script.startswith("find "):
             d = script.split()[1]
-            out = "".join(f"{m} {p}\n" for p, m in self.locks.items() if p.startswith(d))
+            pruned = "-name worktrees" in script  # find does not descend into a `worktrees` dir below its start
+            out = "".join(f"{m} {p}\n" for p, m in self.locks.items() if p.startswith(d) and not (pruned and "/worktrees/" in p[len(d):]))
         elif script.startswith("test -f"):
             rc = 0 if self.picking and "CHERRY_PICK_HEAD" in script else 1
         elif "status --porcelain" in script:
@@ -181,3 +182,13 @@ def test_a_train_stopped_at_its_time_limit_ends_its_git_children_with_its_own_st
                           rung=lambda n, c, only=(): (True, "ok"), deadline=_t.time() - 1)
     assert res.result == "timeout"
     assert len(seen) == 1 and seen[0] == git_locks.TRAIN_SINCE[0] and seen[0] <= _t.time()
+
+
+def test_a_sibling_worktrees_aged_lock_is_never_removed_8745():
+    """#8745: two linked worktrees; B has an aged lock and its own git process; cleanup for A walks the common dir and must not touch B's."""
+    sibling = f"{COMMON}/worktrees/wt-y/index.lock"
+    sh = Sh({f"{GITDIR}/index.lock": NOW - 700, sibling: NOW - 7000})
+    done = git_locks.clear(sh, WT, "x", now=NOW, procs=lambda: "git -C /w/wt-y rebase -q origin/main\n")
+    assert done == [] or sibling not in done
+    done = git_locks.clear(sh, WT, "x", now=NOW, procs=lambda: "")
+    assert done == [f"{GITDIR}/index.lock"] and sibling in sh.locks and not [r for r in _rows() if r["file"] == sibling]
