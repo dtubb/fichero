@@ -309,8 +309,8 @@ starting a new one.
   section and popover, leaving `StatusIslandToolbarItem` for the message/selection line only
   (`StatusIslandToolbarItem.swift:1-13`, its own doc comment records the 2026-08-23 split).
   Placement (#7090): the engine item stays in the centre; the Activity item is its own toolbar
-  item at the far right, after Workspaces and beside the Inspector toggle (the place macOS apps use
-  for status and activity). One click opens its popover; a second click or Esc closes it, and never two copies are up. It has no saved layout entry, so a saved toolbar layout takes its
+  item beside the engine status button, in the same group with no spacer between, and Search stands alone
+  (#8343, owner 2026-12-21; it was at the far right beside the Inspector toggle). One click opens its popover; a second click or Esc closes it, and never two copies are up. It has no saved layout entry, so a saved toolbar layout takes its
   declared place. Pinned: `ToolbarGroupingTests`, `StatusIslandToolbarTests.engineAndActivityAreSeparateItems`.
   Still missing: a distinct "remote connections" indicator and a "who else is connected"
   indicator — multi-user/agent-session presence has no toolbar surface yet.
@@ -459,6 +459,9 @@ starting a new one.
   `LibraryPaneSurfaceGuardTests`, `ToolbarGroupingTests`, `IconGridNarrowPaneTests`; Sort arranging:
   `Views/Library/CanvasSortArrangeTests.swift`.
   *Correction* (read on disk 2026-11-28; owner 2026-11-28): built for Items and the sidebar, as the note above says, so the tag is in part. *Superseded (#6741, 2026-11-29):* the Segments bar (`fichero/fichero/Views/Segments/SegmentsFilterBar.swift`) and the Source bar (`fichero/fichero/Views/Reader/ReaderToolbar.swift`) now use the shared `PaneMetadataButton` and `PaneFilterField`; the Source bar's Metadata holds what the page shows (`SourceShowMenuContent`), the Segments bar's holds its row choices or says "Nothing to choose yet". The move is specified in `../source/segment-metadata.md`.
+  *Built (#8334):* the Reader's quiet bar has ONE Metadata (the page's what-to-show button) and the Filter last: with segments,
+  the segments bar carries both and `quietBody` adds no second Metadata; without, the trailing slot holds Metadata then Filter.
+  Pinned: `ReaderQuietBarMetadataTests`.
 - `panes.chrome.items-head-has-no-kind-menu` — **[PARTIAL]** (#4880) (owner 2026-11-13, a screenshot) the Items pane head has no
   Documents / Claims / Entities menu: what the Items list shows is not a top-level choice of its head. Claims and
   Entities are reached through their own rows in the sidebar (the project's Entities and Claims,

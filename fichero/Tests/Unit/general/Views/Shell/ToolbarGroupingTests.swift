@@ -200,8 +200,23 @@ struct ToolbarGroupingTests {
         for id in ["ContentToolbarID.modelChip", "ContentToolbarID.workflowSuggest", "ContentToolbarID.engineStatus"] {
             #expect(source.contains("ToolbarItem(id: \(id), placement: Self.islandNeighbourPlacement)"))
         }
-        // Activity is its own item at the far right, not a principal neighbour (#7090).
-        #expect(source.contains("ToolbarItem(id: ContentToolbarID.activityStatus, placement: .automatic)"))
+        // Activity is the engine status button's neighbour, with no spacer between them (owner, 2026-12-21).
+        #expect(source.contains("ToolbarItem(id: ContentToolbarID.activityStatus, placement: Self.islandNeighbourPlacement)"))
+        #expect(!source.contains("ToolbarItem(id: ContentToolbarID.activityStatus, placement: .automatic)"))
+    }
+
+    /// Activity and the backend (engine status) button are both about what the engine is doing: they are adjacent
+    /// items in one group, and Search is declared elsewhere, on its own.
+    @Test("Activity sits directly after the engine status button; Search stands alone")
+    func activityFollowsEngineStatus() throws {
+        let source = try Self.toolbarSource
+        let engine = try #require(source.range(of: "ToolbarItem(id: ContentToolbarID.engineStatus"))
+        let activity = try #require(source.range(of: "ToolbarItem(id: ContentToolbarID.activityStatus"))
+        #expect(engine.lowerBound < activity.lowerBound)
+        let between = source[engine.upperBound..<activity.lowerBound]
+        #expect(!between.contains("ToolbarSpacer"), "a spacer would split Activity from the engine button")
+        #expect(!between.contains("ToolbarItem(id:"), "another item sits between the engine button and Activity")
+        #expect(!source.contains("ContentToolbarID.search"), "Search is declared outside the window toolbar's item zones")
     }
 
     /// The breadcrumb is the one that keeps it: `.principal` is the window's
