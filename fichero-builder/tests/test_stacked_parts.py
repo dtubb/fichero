@@ -47,3 +47,15 @@ def test_part_two_whose_issue_commits_are_on_origin_is_landed_not_blocked(state,
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
     ln = queue.load()[0]
     assert ln["steps"][0]["state"] == "landed" and ln["cursor"] == 1
+
+
+def test_a_stack_of_depth_three_boards_one_train_together(tmp_path, monkeypatch):
+    """#9181: [loop].stack_depth = 2: step 2 stacks on 1, step 3 on 2, and the three board one train, each right behind the one under it."""
+    from test_work_tree import _stacked_world, _st
+    fake, tick, _h = _stacked_world(tmp_path, monkeypatch)
+    monkeypatch.setattr(queue, "STACK_DEPTH", [2])
+    tick(8)
+    lane, st = _st()
+    assert st["2"]["stacked_on"] == "1" and st["3"]["stacked_on"] == "2" and st["3"]["stack_base"] == "h2"
+    assert [s["step"] for s in queue.live_steps(lane)] == ["1", "2", "3"] and lane["cursor"] == 2
+    assert [s["step"] for _x, s in queue._waiting_for_train()] == ["1", "2", "3"]
