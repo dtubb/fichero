@@ -107,6 +107,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero/Tests/Unit/general/Models/ReadingOrderStoreTests.swift`,
   `fichero-server/tests/unit/api/test_source_setting_event_names_the_pages_below.py`.
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the two names and `SegmentChangeObserver` are gone (`OneRefreshRouteScanTests` scans for those three names). Two forced reloads remain beside the stream: `CorrectThisLine.save` calls `SegmentStore.load(documentId:force: true)` after `correctLine`, and `ReadingOrderList+Unordered` reloads after an audited edit. Step 7.12 (#8823); Test (a case to add to the existing `fichero/Tests/Unit/general/Models/OneRefreshRouteScanTests.swift`): a scan that no view calls `load(force: true)` after an audited edit.
+  Built 2026-12-26: fixtures re-recorded from the engine's answer (#7410); this suite reads them unchanged apart from the statements row, which carries no confidence.
 - `observable.inspector-kg-section-reads-claim-store` — **[OK]** (#3186) the Inspector's knowledge-graph
   section reads and writes claims through `ClaimStore` alone. Today `KnowledgeGraphInspectorSection` observes
   `ClaimStore.changeToken` and also takes `entityService`, `artifactService` and `kgCurationService` and runs its

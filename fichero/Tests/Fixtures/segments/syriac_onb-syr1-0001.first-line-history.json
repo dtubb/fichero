@@ -236,6 +236,7 @@
     "script_meta": null,
     "direction_meta": null,
     "line_progression": null,
+    "orientation": null,
     "deleted": false,
     "actor": "owner",
     "provenance_kind": "external_import",
@@ -478,6 +479,7 @@
     "script_meta": null,
     "direction_meta": null,
     "line_progression": null,
+    "orientation": null,
     "deleted": false,
     "actor": "owner",
     "provenance_kind": "external_import",
@@ -718,11 +720,14 @@
    "text": "\u0710\u0712\u072a\u0717\u0721 \u0710\u0718\u0720\u0715 \u0720\u0710\u071d\u0723\u071a\u0729. \u0710\u071d\u0723\u071a\u0729 \u0710\u0718\u0720\u0715 \u0720\u071d\u0725\u0729\u0718\u0712. \u071d\u0725\u0729\u0718\u0712",
    "counting_basis": "newest-machine-unchosen",
    "counting_level": null,
-   "read_by": "historian",
+   "read_by": "unknown",
    "confidence": null,
    "language": "syc",
    "script": null,
    "direction": null,
+   "line_progression": null,
+   "orientation": null,
+   "updated_at": "2026-09-27T12:00:00Z",
    "source_artifact_id": null,
    "box_index": null,
    "page_index": null,
@@ -737,6 +742,8 @@
    "version": 3
   },
   "resolved_from_forwarding": false,
-  "trail": []
+  "trail": [],
+  "merged_from": [],
+  "representations": []
  }
 }
