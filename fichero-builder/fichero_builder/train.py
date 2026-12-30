@@ -1456,7 +1456,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                             hosted_swift.journal_row(res_h, tid, "report", mac.get("ok"))
                     (side := threading.Thread(target=hosted_beside, daemon=True, name="hosted-swift")).start()
             r = (check_tool.build(tree, files, cfg) if name == "build" else check_tool.swift_core(tree, files, cfg) if name == "swift-core" else check_tool._build_one(tree, files, cfg, check_tool._build_for_testing_cmd(cfg), "compile", tuple(cfg.build)) if name == "swift-compile" else check_tool.swift_tests(tree, scfg, sel or (), left()) if name == "swift-tests"
-                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, everything=not cfg.tests_by_reach, tests_run_elsewhere=False, end_known=cfg.tests_by_reach))
+                 else check_tool.ui(tree, files, cfg) if name == "ui" else check_tool.ui_smoke(tree, cfg, left(), only) if name == "ui-smoke" else check_tool.unit(tree, files, cfg, **({"tests_run_elsewhere": False, "end_known": True} if cfg.tests_by_reach else {"everything": True})))
             ran_on = scfg.build_remote
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}

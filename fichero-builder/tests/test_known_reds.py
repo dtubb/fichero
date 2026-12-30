@@ -92,8 +92,7 @@ def test_the_trains_selected_run_ends_only_the_entries_whose_file_it_ran_green(u
     check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, base=lambda files: dict.fromkeys(files, True))
     assert OLD in _listed()
     reds.clear()  # fixed on the land branch
-    check_tool.unit(repo, ["pkg/src/pkg/nothing_imports_this.py"], cfg, tests_run_elsewhere=False, end_known=True)
-    assert OLD in _listed(), "a selection that did not run the entry's file leaves it listed"
+    assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False)["ok"] and OLD in _listed(), "a selection run without end_known leaves it listed"
     assert check_tool.unit(repo, ["pkg/src/pkg/a.py"], cfg, tests_run_elsewhere=False, end_known=True)["ok"] and _listed() == {}
 
 

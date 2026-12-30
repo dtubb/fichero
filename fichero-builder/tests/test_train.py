@@ -2352,10 +2352,10 @@ def test_with_tests_by_reach_the_trains_unit_tier_runs_the_selection_and_without
     for key, expect in ((True, False), (False, True)):
         seen = []
 
-        def unit(tree, files, cfg, everything=False, seen=seen, tests_run_elsewhere=True, end_known=False):
-            seen.append((everything, tests_run_elsewhere, end_known))
+        def unit(tree, files, cfg, seen=seen, **kw):
+            seen.append(kw)
             return {"ok": True, "results": [{}], "stdout_tail": "ok"}
         rung, head, _ = _real_rung(monkeypatch, tmp_path, [], tests_by_reach=key)
         monkeypatch.setattr(check_tool, "unit", unit)
         ok, _out = rung("unit", head)
-        assert ok is True and seen == [(expect, False, key)], (key, seen)  # a changed test runs in the train; only the selected run ends known reds
+        assert ok is True and seen == [{"tests_run_elsewhere": False, "end_known": True} if key else {"everything": True}], (key, seen)  # the selected run keeps a changed test and ends known reds
