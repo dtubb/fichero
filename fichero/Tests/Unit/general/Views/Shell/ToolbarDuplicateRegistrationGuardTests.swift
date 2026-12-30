@@ -103,7 +103,10 @@ final class ToolbarDuplicateRegistrationGuardTests: XCTestCase {
             "Views/Components/MiniToolbar.swift": 1,  // conditionalSearchable's definition
             // The Models & Providers window is its own window with its own NSToolbar; ModelsPaneView
             // searches only when `ownWindow` (ModelsWindow), never inside ContentView's window (#6588).
-            "Views/ModelsWindow/ModelsPaneView.swift": 1
+            "Views/ModelsWindow/ModelsPaneView.swift": 1,
+            // The Recipes window is its own `Window` scene; its sidebar search (placement .sidebar) is the spec's
+            // `recipes-window.sidebar.five-sections-and-search`, never inside ContentView's window (#7703).
+            "Views/RecipesWindow/RecipesSidebarView.swift": 1
         ]
 
         for (path, source) in try Self.appSwiftFiles() {
