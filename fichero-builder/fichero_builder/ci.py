@@ -349,7 +349,7 @@ def judge(h: Hosted, sha: str, base: str, cfg: Cfg, alert: Callable[[str], None]
             v.timeout, v.checks = True, [_row(c) for c in got.values()]
             return v
         # an Actions check bills by its run's jobs; a check with no run (Xcode Cloud) bills as itself, in a mixed result too
-        record([j for c in got.values() for j in (h.jobs(c["run_id"]) if c.get("run_id") else [c])], sha, cfg)
+        record([j for c in got.values() for j in ((h.jobs(c["run_id"]) if c.get("run_id") else []) or [c])], sha, cfg)
         reds: dict = {}
         for name, c in got.items():
             if c["conclusion"] == "success":
@@ -558,13 +558,14 @@ def local_rungs(cfg: Cfg, names: list[str]) -> list[str]:
 
 # --- TestFlight from Xcode Cloud (local.ci.testflight-from-xcode-cloud) ----------------------------------------------------------
 
-def processing_state(asc: Callable[[str], dict], workflow_id: str) -> str:
-    """App Store Connect's `processingState` (PROCESSING, VALID, FAILED, INVALID) of the build the workflow's newest build run uploaded;
-    "" while no build is attached to it yet."""
-    runs = (asc(f"/v1/ciWorkflows/{workflow_id}/buildRuns?limit=1&sort=-number") or {}).get("data") or []
-    if not runs:
+def processing_state(asc: Callable[[str], dict], workflow_id: str, sha: str) -> str:
+    """App Store Connect's `processingState` (PROCESSING, VALID, FAILED, INVALID) of the build uploaded by the workflow's build run at
+    `sha`; "" while that run or its build is not there yet."""
+    runs = (asc(f"/v1/ciWorkflows/{workflow_id}/buildRuns?limit=20&sort=-number&fields[ciBuildRuns]=sourceCommit") or {}).get("data") or []
+    run = next((r for r in runs if ((r.get("attributes") or {}).get("sourceCommit") or {}).get("commitSha") == sha), None)
+    if not run:
         return ""
-    builds = (asc(f"/v1/ciBuildRuns/{runs[0]['id']}/builds?fields[builds]=processingState") or {}).get("data") or []
+    builds = (asc(f"/v1/ciBuildRuns/{run['id']}/builds?fields[builds]=processingState") or {}).get("data") or []
     return builds[0]["attributes"].get("processingState", "") if builds else ""
 
 
@@ -591,7 +592,7 @@ def testflight(cfg: Cfg, h: Hosted, sha: str, version: str, clock=time.time, sle
             if c["conclusion"] == "success" and processing is not None:
                 try:
                     state = processing()
-                except Exception as e:  # the poll failing is not a processed build
+                except (OSError, RuntimeError, ValueError, KeyError) as e:  # the poll failing is not a processed build
                     state = f"unreadable ({e})"
                 if state in ("FAILED", "INVALID"):
                     return 1, f"App Store Connect processing of {sha[:9]} is {state} after a green Xcode Cloud check ({c['name']}, ref {ref})"

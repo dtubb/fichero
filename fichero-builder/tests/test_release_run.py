@@ -188,16 +188,16 @@ def test_a_stage_that_raises_any_error_is_red_and_alerts_never_counts_as_green()
     assert ("text", "red") in states and ("text", "alert") in states and len(alerts) == 1 and "text" in alerts[0]
 
 
-def _xcode_stages(tmp_path, monkeypatch, plan):
+def _xcode_stages(tmp_path, monkeypatch, plan, extra=""):
     from fichero_builder import ci
     from test_ci_train import Clock, FakeHosted
     (tmp_path / "root").mkdir(exist_ok=True)
-    (tmp_path / "root" / "harness.toml").write_text('[ci]\ntestflight = "xcode-cloud"\nxcode_workflow = "Fichero TestFlight"\ntestflight_wait_min = 60\n')
+    (tmp_path / "root" / "harness.toml").write_text('[ci]\ntestflight = "xcode-cloud"\nxcode_workflow = "Fichero TestFlight"\ntestflight_wait_min = 60\n' + extra)
     calls, h, clock = [], FakeHosted(plan), Clock()
     monkeypatch.setattr(rr, "_sh", lambda script, machine, t: calls.append(script) or (0, "ok"))
     monkeypatch.setattr(ci, "Hosted", lambda cfg, cwd: h)
     real = ci.testflight
-    monkeypatch.setattr(ci, "testflight", lambda *a, **k: real(*a, clock=clock, sleep=clock.sleep))
+    monkeypatch.setattr(ci, "testflight", lambda *a, **k: real(*a, clock=clock, sleep=clock.sleep, **k))
     st = rr.real_stages(tmp_path / "root", tmp_path / "s", "r9", branch="main", mac="local", ios="local", check_runner="local", floor_gb=5, text=print)
     journal.append("release", run="r9", stage="freeze", state="green", detail="frozen123")
     return st["ios"](), calls, h, clock
@@ -541,7 +541,28 @@ def test_testflight_polls_app_store_processing_after_a_green_check(state, states
 def test_processing_state_reads_the_newest_build_runs_build():
     from fichero_builder import ci
     seen = []
-    data = {"/v1/ciWorkflows/W/buildRuns?limit=1&sort=-number": {"data": [{"id": "R"}]},
+    runs = [{"id": "NEW", "attributes": {"sourceCommit": {"commitSha": "later"}}}, {"id": "R", "attributes": {"sourceCommit": {"commitSha": "sha1"}}}]
+    data = {"/v1/ciWorkflows/W/buildRuns?limit=20&sort=-number&fields[ciBuildRuns]=sourceCommit": {"data": runs},
             "/v1/ciBuildRuns/R/builds?fields[builds]=processingState": {"data": [{"attributes": {"processingState": "VALID"}}]}}
-    assert ci.processing_state(lambda p: seen.append(p) or data[p], "W") == "VALID"
-    assert ci.processing_state(lambda p: {}, "W") == ""
+    assert ci.processing_state(lambda p: seen.append(p) or data[p], "W", "sha1") == "VALID"
+    assert "/v1/ciBuildRuns/NEW/builds?fields[builds]=processingState" not in seen, "a later run's build is not this sha's"
+    assert ci.processing_state(lambda p: {}, "W", "sha1") == ""
+
+
+@pytest.mark.parametrize("state_of_build, rc", [("INVALID", 1), ("VALID", 0)])
+def test_the_ios_stage_passes_an_asc_processing_poll_built_from_github_watch(tmp_path, monkeypatch, state_of_build, rc):
+    from fichero_builder import gh_watch
+    from test_ci_train import check
+    asked = []
+
+    def asc(cfg, path):
+        asked.append((cfg.asc_key_path, path))
+        if "buildRuns?" in path:
+            return {"data": [{"id": "R", "attributes": {"sourceCommit": {"commitSha": "frozen123"}}}]}
+        return {"data": [{"attributes": {"processingState": state_of_build}}]}
+    monkeypatch.setattr(gh_watch, "asc_get", asc)
+    gw = '[github_watch]\nxcode_workflow = "WF"\nasc_key_id = "K"\nasc_issuer_id = "I"\nasc_key_path = "~/k.p8"\n'
+    plan = {"frozen123": [[check("Fichero TestFlight | Archive - iOS")]]}
+    (got, out), _calls, _h, _ = _xcode_stages(tmp_path, monkeypatch, plan, gw)
+    assert got == rc and (state_of_build in out or "uploaded" in out), out
+    assert asked and asked[0][0] == "~/k.p8" and "/v1/ciWorkflows/WF/buildRuns" in asked[0][1]
