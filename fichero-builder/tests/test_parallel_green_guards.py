@@ -134,3 +134,12 @@ def test_a_load_flake_in_a_fan_out_is_retried_alone_after_the_pool_has_finished(
     retry = starts[2]
     assert retry[1] == FILES[0] and retry[2] == {FILES[0]}, "the retry runs with no other package running"
     assert [e[0] for e in log[:4]].count("end") == 2, "every pool job ended before the retry started"
+
+
+def test_a_fan_out_keeps_every_package_it_already_ran_when_keep_ran(monkeypatch):
+    """#9191 (#9170): on the base, a red package must not discard the parallel packages that already ran: every result is kept, with its
+    stderr, so the comparison reruns nothing that has an answer."""
+    _fake_runs(monkeypatch, red=(FILES[0],))
+    out = check_tool.green_runs(".", FILES, (), _cfg("a:~/g", "b:~/g"), 5, keep_ran=True)
+    assert not out["ok"] and len(out["runs"]) == 2 and out["complete"]
+    assert all("stderr_tail" in r for r in out["runs"])

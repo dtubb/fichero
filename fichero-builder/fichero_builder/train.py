@@ -1559,7 +1559,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 bonly = {d: tuple(x for x in fs if (Path(btree) / Path(d).parent / x).exists()) for d, fs in (only or {}).items()}  # a test the diff adds is not on the base
                 held = {c.split("::")[0] for c in failing} | {h for c in failing for h, _f in check_tool.case_homes(btree, [d for d in dirs if not d.endswith(".py")], c.split("::")[0])}
                 bdirs = tuple(d for d in dirs if (not only or d.endswith(".py") or bonly.get(d)) and (d in held or not held & set(dirs)))  # #8091: only the reds' packages
-                b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None)
+                b = check_tool.green_runs(btree, [], bdirs, cfg, 1800, only=bonly or None, keep_ran=True)
                 bfail = ci.failing("\n".join((x.get("stdout_tail") or "") for x in b.get("runs") or [b]))
                 if not b.get("ok") and b.get("complete") is False:  # a red package stopped the later ones: the base did not run them all
                     # ids of a whole dir are package-relative (`tests/test_x.py::t`); a whole FILE runs engine-shaped, root-relative
