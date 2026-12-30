@@ -425,7 +425,7 @@ imported and its tests were not run.
   `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
   (`EngineLifecycleController.swift:115-185`). This contradicts `engine.auto-respawn-bounded-backoff` [OK], named
   in the table of lines elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
-  Built: `EngineCrashLoopGuard` (`EngineRestartPolicy.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a stop the person, an update or the menu asked for clears the count. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`).
+  Built: `EngineCrashLoopGuard` (`EngineCrashLoopGuard.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a stop the person, an update or the menu asked for clears the count. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`).
 
 ### Backup
 
