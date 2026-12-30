@@ -47,7 +47,7 @@ def alone(pinned, area: str) -> bool:
     return bool(area) and {"hosted-linux", "mac"} <= set(cfg.testers) and journal.agreement("train-python-report", "agree", area)
 
 
-def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str], area: str = "") -> tuple:
+def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str], area: str = "", facts=None) -> tuple:
     """Deciding: the hosted run goes first and a green is the rung's answer, journaled as `train-python-decide` (no Mac verdict, so it
     neither counts nor breaks the streak). Anything else is checked on the Macs, and a hosted red against a Mac green is a disagreement:
     a report row with agree False ends deciding and alerts."""
@@ -58,6 +58,8 @@ def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str,
         row.update(hosted="not-run", why=f"{type(e).__name__}: {e}"[:300])
     if row["hosted"] == "green":
         journal.append("ci", state="train-python-decide", **row)
+        if facts is not None:  # the hosted run covered every dir the steps owe, as in _first_green: no owed-not-run hold
+            facts.last = {**getattr(facts, "last", {}), "dirs": list(paths)}
         return True, "hosted whole-tests green"
     res = local(tree, cand, files)
     row["local"] = "not-run" if res[0] is None else "green" if res[0] else "red"
@@ -142,14 +144,14 @@ def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, 
     hosted run and the Macs race and the first green answers (`_first_green`)."""
     paths = sorted(dirs)
     if cand and mode(pinned) in ("rung", "report") and paths and all(p.startswith(PREFIXES) for p in paths) and alone(pinned, area):
-        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area)
+        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area, facts=facts)
     if mode(pinned) == "rung" and cand:
         return _first_green(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=dirs, facts=facts)
     if mode(pinned) != "report" or tid in REPORTED or not cand:
         return local(tree, cand, files)
     REPORTED.add(tid)
     if paths and all(p.startswith(PREFIXES) for p in paths) and deciding():
-        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area)
+        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area, facts=facts)
     done, box = threading.Event(), {}
     if not paths or not all(p.startswith(PREFIXES) for p in paths):
         journal.append("ci", state="train-python-report", train=tid, sha=cand, hosted="not-run",

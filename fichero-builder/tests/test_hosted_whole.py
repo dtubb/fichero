@@ -381,6 +381,16 @@ def test_a_builder_train_lands_on_a_github_green_alone_once_agreement_holds(worl
     assert [r for r in journal.read() if r.get("state") == "train-python-decide"][0]["area"] == "builder"
 
 
+def test_an_alone_green_covers_the_owed_dirs_so_no_step_is_held_as_not_run(world, monkeypatch):
+    """#9183 review: the hosted green that answers alone sets facts.last["dirs"] as the race path does (queue holds a step whose dirs were not run)."""
+    _alone_world(world, monkeypatch)
+    _agree_rows("builder", 18)
+    facts = type("F", (), {})()
+    res = hosted_whole.beside(lambda *a: (False, "mac"), "/tree", CAND, ["f.py"], repo="/repo", pinned=world["pinned"], tid="t1", base=BASE,
+                              cfg=check_tool.Config(), dirs=RUNG_DIRS, facts=facts, area="builder")
+    assert res[0] is True and facts.last == {"dirs": list(RUNG_DIRS)}
+
+
 def test_without_agreement_or_the_testers_or_the_area_the_macs_still_run(world, monkeypatch):
     _alone_world(world, monkeypatch)
     _agree_rows("builder", 17)  # one short
