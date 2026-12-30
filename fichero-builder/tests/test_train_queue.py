@@ -2311,6 +2311,31 @@ def test_a_candidate_conflict_with_unreadable_diffs_keeps_every_earlier_step(wor
     assert queue.load()[2]["steps"][0]["train_after"] == ["l1/1", "l2/2"]
 
 
+def test_a_candidate_conflict_with_one_unreadable_diff_keeps_every_earlier_step_though_another_is_disjoint(world):
+    """local.train.conflict-holders-only (#8760): l1 is readable and disjoint from l3, l2 cannot be read: both stay, not only l2."""
+    t = _files_world(world, ["1", "2", "3"], {"1": ["b.py"], "3": ["a.py"]})  # l2 is unread
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(train_id="train-x")
+    queue.save(lanes)
+    spec = [{"key": f"l{n}/{n}", "head": f"h{n}"} for n in "123"]
+    res = train.Result(id="train-x", steps=[x["key"] for x in spec], landed=["l1/1", "l2/2"], back={"l3/3": {"kind": "conflict", "why": "x"}}, result="conflict")
+    queue.apply_train(res, spec, t.fake.procs)
+    assert queue.load()[2]["steps"][0]["train_after"] == ["l1/1", "l2/2"]
+
+
+@pytest.mark.parametrize("pred_train,released", [("train-x", False), ("train-y", True)])
+def test_only_a_predecessor_in_the_original_train_holds_a_disjoint_step(world, pred_train, released):
+    """local.train.live-order-only (#8759): l2 waits on train-x; l1 running in train-y (a different train) is no live order for it."""
+    t = _files_world(world, ["1", "2"], {"1": ["a.py"], "2": ["b.py"]}, train.Cfg(min_steps=9))
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_id"] = pred_train
+    lanes[1]["steps"][0].update(train_wait_land="train-x", train_after=["l1/1"], train_wait_since=world[1]())
+    queue.save(lanes)
+    lanes = queue.load()
+    assert (queue_after.live(t.fake.procs, lanes[1], lanes[1]["steps"][0], ["l1/1"], lanes) == []) is released
+
+
 @pytest.mark.parametrize("l1,files,released", [({}, {"1": ["a.py"], "2": ["b.py"]}, True),  # waits for a train, shares nothing: not a holder
                                                ({}, {"1": ["a.py"], "2": ["a.py"]}, False),  # a movable predecessor sharing a file holds
                                                ({"train_cleared": "train-y"}, {"1": ["a.py"], "2": ["b.py"]}, False),  # cleared: live order
