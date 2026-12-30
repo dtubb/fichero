@@ -246,11 +246,11 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   (`fichero-server/src/fichero_server/api/routes/document/documents.py`), the generated `docs set-language-script`
   and `docs create` options, the generated MCP tools `fichero_documents_set_language_script` and
   `fichero_documents_create`, and the recipe step's resolver (`workflows/tools/transcribe.py::_resolve_transcribe_language`).
-  Not built: the Swift app's undo for the per-document language setter (owed; a Swift test is the next step).
+  The Swift app's per-document language setter registers undo (`DocumentInspectorInfoTab+Language.swift`).
   Tests: `fichero-server/tests/unit/api/test_document_language_script_8460.py`,
   `fichero-server/tests/unit/api/test_create_document_language_script_8460.py`,
   `fichero-server/tests/unit/workflows/test_recipe_step_language_from_document_tag_8460.py`,
-  `fichero-cli/tests/test_cli_language_script_8460.py`, `fichero-mcp/tests/test_language_script_tool_8460.py`.
+  `fichero-cli/tests/test_cli_language_script_8460.py`, `fichero-mcp/tests/test_language_script_tool_8460.py`, `FicheroTests/Inspector/DocumentSetScriptUndoTests.swift`.
 
 ### C. Driving the app: AppleScript and App Intents
 
