@@ -194,11 +194,11 @@ Surfaces: `EntitiesLibraryContent` / `EntitiesTableView`, `ClaimsLibraryContent`
   goes down. While the queue is read the list says it is asking the server; an empty queue says
   "Nothing in <queue>."; a filter that keeps nothing says so; a failed read shows the reason; a
   refused decision or a failed Edit… open is an alert and the row stays.
-  *Acceptance:* `fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`. Updated #8862: the model reads the generated `QueueListResponse` (its fixtures carry the schema's required fields). Known limit: only the first 100 rows of a
+  *Acceptance:* `fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`. Known limit: only the first 100 rows of a
   queue are read (the route's `limit` default); paging is not built.
   The older entity-scoped `ClaimReviewQueueSheet` (opened from the entity detail's Queue
   button) stays until `one-path.app.claim-review-sheets` (#7174) removes it; its source is read
-  by `ClaimStoreRoutingTests`.
+  by `ClaimStoreRoutingTests`. Built: the queue model reads the generated `QueueListResponse` (#8862).
 - `kg.entity.kind-chart` — **[GAP]** (#4828) `EntityKindChartView`, entity counts by kind. Not
   named before this pass.
 - `kg.claim.speaker-comparison` — **[GAP]** (#4828) `SpeakerComparisonView`, claims compared
