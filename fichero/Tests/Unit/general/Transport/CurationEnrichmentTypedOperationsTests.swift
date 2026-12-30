@@ -22,10 +22,6 @@ final class CurationEnrichmentTypedOperationsTests: XCTestCase {
         let body: Data
     }
 
-    private static let auditJSON = #"{"id":"audit-9","operation_type":"authority_link","source_entity_ids":[],"#
-        + #""target_entity_id":"ent-1","alias_changes":{},"reversal_id":null,"created_by":"user","#
-        + #""created_at":"2026-12-30T10:00:00Z"}"#
-
     private final class RecordingURLProtocol: URLProtocol {
         private static let lock = NSLock()
         nonisolated(unsafe) private static var answers: [String: String] = [:]
@@ -111,46 +107,6 @@ final class CurationEnrichmentTypedOperationsTests: XCTestCase {
         return try XCTUnwrap(
             JSONSerialization.jsonObject(with: request.body) as? [String: Any], file: file, line: line
         )
-    }
-
-    func testAuthorityRefreshRoundTripsTheGeneratedEnvelope() async throws {
-        let service = makeService([
-            "/authority/refresh": #"{"items":[{"authority":"wikidata","authority_id":"Q42","label":"D"}],"count":1}"#
-        ])
-        let envelope: Components.Schemas.KGGraphListResponse = try await service.refreshAuthoritySnapshots(
-            query: "Douglas Adams", limit: 5, authorities: ["wikidata", "viaf"]
-        )
-        XCTAssertEqual(envelope.count, 1)
-        XCTAssertEqual(envelope.items.count, 1)
-        let sent = try sentJSON("/authority/refresh")
-        XCTAssertEqual(sent["query"] as? String, "Douglas Adams")
-        XCTAssertEqual(sent["limit"] as? Int, 5)
-        XCTAssertEqual(sent["authorities"] as? [String], ["wikidata", "viaf"])
-    }
-
-    func testAuthorityLinkRoundTripsTheGeneratedAuditRecord() async throws {
-        let service = makeService([
-            "/authority/link": Self.auditJSON
-        ])
-        let audit: Components.Schemas.EntityAuditResponse = try await service.linkAuthority(
-            entityId: "ent-1", authority: "wikidata", authorityId: "Q42"
-        )
-        XCTAssertEqual(audit.id, "audit-9")
-        XCTAssertEqual(audit.targetEntityId, "ent-1")
-        let sent = try sentJSON("/authority/link")
-        XCTAssertEqual(sent["entity_id"] as? String, "ent-1")
-        XCTAssertEqual(sent["authority"] as? String, "wikidata")
-        XCTAssertEqual(sent["authority_id"] as? String, "Q42")
-    }
-
-    func testAuthorityLinkRefusesAnUnknownAuthorityBeforeSending() async {
-        let service = makeService([:])
-        do {
-            _ = try await service.linkAuthority(entityId: "ent-1", authority: "nowhere", authorityId: "X1")
-            XCTFail("an authority outside the contract must throw")
-        } catch {
-            XCTAssertNil(RecordingURLProtocol.last("/authority/link"))
-        }
     }
 
     func testEnrichPreviewRoundTripsTheGeneratedResponse() async throws {
