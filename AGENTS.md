@@ -45,10 +45,10 @@ PYTHONPATH=fichero-server/src pytest fichero-server/tests/unit/
 FICHERO_BASE_PATH="$HOME/Fichero Dev Test/state" ./fichero-server/scripts/start_fichero_server.sh --uds
 # CLI / MCP need the HTTPS engine instead (app quit, or a scratch library):
 FICHERO_BASE_PATH="$HOME/Fichero Dev Test/state" bash fichero-server/scripts/start_fichero_server.sh   # HTTPS :8765; app pins it fail-closed — never bare uvicorn/HTTP, #2538
-# Both launchers REFUSE to start without FICHERO_BASE_PATH set to a scratch folder (never ~/Fichero, ~/Fichero Projects,
-# the app's state dir or an app container, #5924). Only the owner, on purpose, by hand: FICHERO_ALLOW_REAL_STATE=1
+# Both launchers REFUSE to start without FICHERO_BASE_PATH set to a scratch folder (never the app's default library
+# folders ~/Fichero*, the app's state dir or an app container, #5924). Only the owner, on purpose, by hand: FICHERO_ALLOW_REAL_STATE=1
 # ./fichero-server/scripts/start_fichero_server.sh --uds  (no script or agent ever sets it). It lifts only the
-# unset-base and default-state-dir refusals: ~/Fichero*, ~/Fichero Projects and the app containers stay refused.
+# unset-base and default-state-dir refusals: ~/Fichero* and the app containers stay refused.
 
 # Swift — lint your diff; the manager runs the build + test (prefer the Xcode MCP)
 swiftlint lint fichero/fichero/
@@ -81,7 +81,7 @@ pulls in the perf suite and takes ~70 minutes (two perf tests alone were 73% of
 a measured 4219s full run, #4039) — they're SLOW, not hung, and print nothing
 under `-q` for ~25 min each; `verify_perf.sh` streams progress instead.
 
-A perf run and an Xcode build together can push this machine past the load
+A perf run and an Xcode build together can push the machine past the load
 where the OS starts killing processes — check `pgrep -f xcodebuild` before
 starting either the perf suite or a whole-tree pytest run.
 
@@ -89,7 +89,7 @@ starting either the perf suite or a whole-tree pytest run.
 your main checkout, but keep `PYTHONPATH=fichero-server/src` **relative to the worktree**
 — the venv is an editable install pointing at the main checkout, so without it you lint
 and test the *other* tree and get a green run that means nothing. Never write an absolute
-path like `~/code/fichero/.venv` into a doc or a script; it is only true on one machine.
+path to a checkout or its `.venv` into a doc or a script; it is only true on one machine.
 
 - **Backend API changed?** `start_fichero_server.sh` **auto-syncs the OpenAPI client on startup** (default;
   `--no-sync`/`--fast` skip it), so a normal server restart regenerates the committed client for you
@@ -136,22 +136,25 @@ coverage table (milestone→spec→manual, and spec→milestone/manual). Rules o
 
 ## Handoff — state, machines and the rules that apply in any harness
 
+Machine values (host aliases, absolute paths, the worktrees folder, which Mac is which) are local config: they live
+in the builder's live `harness.toml` and the gitignored handoff notes, never in this public file.
+
 Read this first when you pick the work up from another session or another tool (Claude Code, OpenCode, Codex). Nothing below depends on one harness's memory.
 
-**Where state lives.** GitHub issues and milestones are the source of truth: the milestone is the spec, labels say order and kind within it (`step:N.M`, `type:*`, `priority:*`, `needs-spec`, `needs-your-decision`, `needs-your-test`, `status:blocked`), and the milestones' build order (the GitHub Project; its offline snapshot `docs/contributor_manual/specs/milestones.txt`) says which milestone is worked first; the harness keeps all of it current after landing, never a person by hand (spec `docs/contributor_manual/specs/harness/issues-and-labels.md`). `STATE.md` (current state, "Next Session — Start Here"), `HISTORY.md` and `MEMORY.md` are gitignored and live in the repo-root checkout `~/code/fichero`. Branches: `integration` is what is tested and pushed; `main` is only ever fast-forwarded by the manager locally, and pushed to GitHub only by the maintainer. Unfinished work is kept as commits on its own branch (never merged half-done): `c-batch-store` (#5711 run-log lines; its fold at open is too slow), `b-residues` (#5713 WebKit test flake).
+**Where state lives.** GitHub issues and milestones are the source of truth: the milestone is the spec, labels say order and kind within it (`step:N.M`, `type:*`, `priority:*`, `needs-spec`, `needs-your-decision`, `needs-your-test`, `status:blocked`), and the milestones' build order (the GitHub Project; its offline snapshot `docs/contributor_manual/specs/milestones.txt`) says which milestone is worked first; the harness keeps all of it current after landing, never a person by hand (spec `docs/contributor_manual/specs/harness/issues-and-labels.md`). `STATE.md` (current state, "Next Session — Start Here"), `HISTORY.md` and `MEMORY.md` are gitignored and live in the main (repo-root) checkout, not in a worktree. Branches: `integration` is what is tested and pushed; `main` is only ever fast-forwarded by the manager locally, and pushed to GitHub only by the maintainer. Unfinished work is kept as commits on its own branch (never merged half-done): `c-batch-store` (#5711 run-log lines; its fold at open is too slow), `b-residues` (#5713 WebKit test flake).
 
 **Commands that matter.**
-- Dev engine for the Xcode "Fichero (Dev Local)" scheme: `scripts/start_dev_local_engine.sh` (restarts it from this checkout; scratch base `~/Fichero Dev Test/state`). The maintainer runs the app from Xcode himself; you restart the engine, he presses ⌘R.
-- Engine suite on the second Mac: `ssh m4`, then `scripts/m4_suite_by_dir.sh <out-dir>` (one pytest per test directory; wait for `DONE` in `SUMMARY.txt`). Push the commit there with `git push -f m4:code/fichero-test.git <sha>:refs/heads/check`, then in `~/code/fichero-worktrees/check` `git fetch ~/code/fichero-test.git check && git reset --hard FETCH_HEAD`. Use it only when idle and on AC; never fill its disk.
+- Dev engine for the Xcode "Fichero (Dev Local)" scheme: `scripts/start_dev_local_engine.sh` (restarts it from this checkout; scratch base `~/Fichero Dev Test/state`). The maintainer runs the app from Xcode; you restart the engine, the maintainer presses ⌘R.
+- Engine suite on a second Mac (the runner): ssh to it (its host alias, bare test repo and check worktree are in the local handoff notes), then `scripts/m4_suite_by_dir.sh <out-dir>` (one pytest per test directory; wait for `DONE` in `SUMMARY.txt`). Push the commit there with `git push -f <runner>:<bare-test-repo> <sha>:refs/heads/check`, then in the runner's check worktree `git fetch <bare-test-repo> check && git reset --hard FETCH_HEAD`. Use it only when idle and on AC; never fill its disk.
 - Contract regen without a Swift toolchain run: `FICHERO_FEATURE_TIER=dev FICHERO_PYTHON_BIN=<venv>/bin/python bash fichero-server/scripts/sync_openapi_schema.sh` (put a stub `swift` that prints "Build complete" first on PATH to skip the 7 GB client build); then `check_contract_identity_current`, `check_openapi_route_set_current`, `check_mcp_generated_current`.
 - Real-run check of onboarding on a scratch project: `scripts/realrun_check.py "~/Fichero Dev Test/<project>.fichero" --redo read-a-line,find-names-tag-words` (it refuses any other path).
 
 **Rules from the maintainer that outlive a session.**
-- Real data is never touched by tests, workers or experiments: `~/Fichero`, `~/Fichero Projects` (the research collections), and the saved app containers `~/Library/Containers/app.fichero.fichero*.saved-2026-10-10` (restore only when told). Use a scratch copy under `~/Fichero Dev Test`.
+- Real data is never touched by tests, workers or experiments: the app's default library folders (`~/Fichero*`), the owner's research collections, the engine's state folder, and the saved app containers (restore only when told; the local handoff notes name them). Use a scratch copy under `~/Fichero Dev Test`, the one folder the dev scripts accept.
 - Push only `integration`, and only after the gates are green (combined tree: app suite + engine suite + every guard). Never push `main`, tag, or release without the maintainer. Never print the Hugging Face token or enter a password.
 - **Mac unit tests run from a GUI-session shell, not a sandboxed agent shell** (#6111): WebKit's web-content process cannot start under a sandboxed shell, so `ReaderAllHitsTests` and `ReaderTranscriptWrapTests` (a real `WKWebView`) fail there with "error 159 - Sandbox restriction". They now fail with that cause named (`WebKitProbe`); they are never skipped. A red from them in an agent shell is the shell's, so rerun them from a GUI-session shell before calling the code wrong.
-- No `xcodebuild test` while the maintainer is using the app (the test host shares its bundle id and quits his app). One `xcodebuild` at a time. Do not take over the screen.
-- Sergio-derived models are trained but never released. No change to a shipped dependency (`pyproject.toml`) without the maintainer. Do not author `docs/user_manual/`. Do not quote the maintainer verbatim in specs.
+- No `xcodebuild test` while the maintainer is using the app (the test host shares its bundle id and quits the running app). One `xcodebuild` at a time. Do not take over the screen.
+- Models trained from a contributor's transcriptions are trained but never released. No change to a shipped dependency (`pyproject.toml`) without the maintainer. Do not author `docs/user_manual/`. Do not quote the maintainer verbatim in specs.
 - Cost: use the cheapest model that will do; spawn no subagents unless asked (and then the smallest model). Fix 5–10 issues in one milestone, then test once; test to the spec; do not spend the session testing.
 - **Test to spec, as practised.** (1) Write or amend the spec entry first: a behaviour ID, tagged `[OK]`, `[PARTIAL]`, `[GAP]` or `[BROKEN]` (the last two cite an issue). (2) Write the test from the spec's words and see it fail (red) before the fix. (3) The test cites the spec ID, and the spec cites the test: `check_specs_have_tests`, `check_spec_behaviors_are_tagged`, `check_spec_broken_has_issue`, `check_spec_milestones` and `check_spec_manual_refs` hold the binding in both directions. (4) Test behaviour (build the item, press it against a stub engine, read the answer), never that a word appears in the source: `check_capability_scrapes` rejects new presence-scrapes, and only absence scans may be baselined. (5) Then the gate on the combined tree. The full method is in `docs/contributor_manual/TESTING-CONSTITUTION.md` and `TEST-TEMPLATE.md`; the spec loop is under "Worker Orchestration".
 - Close an issue only when its fix is on `integration` AND, for anything that reads, names, dates or organises pages, a real run (not just the suites) has confirmed it; otherwise label it `needs-your-test`.
@@ -195,7 +198,7 @@ Fichero is built by AI coding agents, **one layer deep** (spec:
   escalates. Frontier models review; they do not write. A worker does not spawn its own managers.
 - **Subagents** (the `Agent` tool) are for a bounded task that reports back within the turn, on the cheapest model
   that will do. One at a time in a worktree unless their files are disjoint.
-- A hand-made worktree goes under `~/code/fichero-worktrees/<name>`, **from the branch's HEAD sha**
+- A hand-made worktree goes under the worktrees folder (`<worktrees>/<name>`, rule 11), **from the branch's HEAD sha**
   (`git worktree add <path> <sha>`), then at once
   `git -C <path> config --worktree user.name Claude && git -C <path> config --worktree user.email noreply@anthropic.com`
   (a repo that refuses `--worktree` needs `git config extensions.worktreeConfig true` once).
@@ -437,7 +440,7 @@ either**. If a client needs logic, the logic belongs in the engine.
   expose it. Route registration is a poor usability signal — the UI is flag-gated separately.
 - **What ships to a user** is decided by `FeatureManager.resetToV001()` in
   `fichero/fichero/Models/FeatureManager.swift`, re-applied on every `releaseProfileVersion` bump.
-- **Databases:** `~/Library/Application Support/Fichero/fichero.duckdb` and `.../lance/`.
+- **Databases:** `fichero.duckdb` and `lance/` in the engine's state folder.
   Never query them directly — everything goes through `db.py`.
 - **Engine is macOS-only when embedded.** Briefcase declares one platform; iOS and
   iPadOS always talk to a remote engine. See `fichero-server/README.md`.
@@ -477,7 +480,7 @@ and what to do when it is missing:
 prefer the macOS / device-less variants, but do not assume macOS is unsupported).
 Prefer the `xcode` MCP over raw `xcodebuild`: it shares Xcode.app's cache, avoids
 `build.db` lock contention, and — see the LaunchServices pitfall below — is the only
-path that reliably launches an app-hosted test bundle on this machine.
+path that reliably launches an app-hosted test bundle on the builder machine.
 
 **The `xcode` MCP needs Xcode.app running.** It reports `CONNECTION_CLOSED` when
 Xcode is closed, which reads like a broken server rather than a closed editor. Open
@@ -548,7 +551,7 @@ session.
 - **Tests that pass can still miss a real run.** After a batch touching reading, names, dates or Find the
   Documents, run `scripts/realrun_check.py` on a scratch project.
 - **macOS has no `timeout`, git's ERE has no `\b`, and zsh reads `$SHA:ref` as a modifier.**
-- **Never run CPU-hog loops on the dev Mac to prove a flake.**
+- **Never run CPU-hog loops on the builder machine to prove a flake.**
 
 ---
 
@@ -577,7 +580,7 @@ Start a session with `plan_turn { repo: ".", query: "<task>" }` for confidence +
 
 Conventional commits — `feat:`, `fix:`, `chore:`, `refactor:`, `test:`, `docs:`, `style:`
 — always referencing a GitHub issue: `feat: add tasks router (#420)`. GitHub Issues +
-Milestones is the source of truth for the backlog. **File issues with the templates** in `.github/ISSUE_TEMPLATE/` (Bug: the spec behaviour it breaks; Spec task: the behaviours it delivers, UX and server), and name milestones after their spec, as in `docs/contributor_manual/specs/_TEMPLATE.md`. GitHub matches milestone names case-insensitively, so move issues by milestone NUMBER. Keeping GitHub tidy (legacy milestones folded, stale labels retired, fixed issues closed) is ongoing work in the `github-hygiene` milestone. **A commit that finishes an issue says `Fixes #N` in its body** (GitHub only auto-closes on main; `scripts/close_fixed_issues.py --apply`, run after each push to integration, closes them with a comment; then `scripts/issue_triage.py --check` must pass: every open issue older than 14 days is cited by a spec behaviour, or waits on the maintainer). Part still owed → label the issue `residue` and file the rest. Done but needing the maintainer's eyes on screen → label `needs-your-test`, saying what to try and which build has it. When the maintainer asks "what's the update?" or "what should I test?", answer by running `scripts/maintainer_queue.py` (deterministic, from GitHub): DECIDE (`needs-your-decision`: blocked on him: a ruling, token, credit or account), TEST (`needs-your-test`), OWED (`residue`) and CLOSED. Anything blocked on him gets `needs-your-decision` the moment it is found. Keep the tree clean as you go: every worktree's work merged into integration (or set aside with a reason on its issue), merged branches deleted locally and on GitHub, and no stray worktrees. **Before filing a bug or feature, search
+Milestones is the source of truth for the backlog. **File issues with the templates** in `.github/ISSUE_TEMPLATE/` (Bug: the spec behaviour it breaks; Spec task: the behaviours it delivers, UX and server), and name milestones after their spec, as in `docs/contributor_manual/specs/_TEMPLATE.md`. GitHub matches milestone names case-insensitively, so move issues by milestone NUMBER. Keeping GitHub tidy (legacy milestones folded, stale labels retired, fixed issues closed) is ongoing work in the `github-hygiene` milestone. **A commit that finishes an issue says `Fixes #N` in its body** (GitHub only auto-closes on main; `scripts/close_fixed_issues.py --apply`, run after each push to integration, closes them with a comment; then `scripts/issue_triage.py --check` must pass: every open issue older than 14 days is cited by a spec behaviour, or waits on the maintainer). Part still owed → label the issue `residue` and file the rest. Done but needing the maintainer's eyes on screen → label `needs-your-test`, saying what to try and which build has it. When the maintainer asks "what's the update?" or "what should I test?", answer by running `scripts/maintainer_queue.py` (deterministic, from GitHub): DECIDE (`needs-your-decision`: blocked on the maintainer: a ruling, token, credit or account), TEST (`needs-your-test`), OWED (`residue`) and CLOSED. Anything blocked on the maintainer gets `needs-your-decision` the moment it is found. Keep the tree clean as you go: every worktree's work merged into integration (or set aside with a reason on its issue), merged branches deleted locally and on GitHub, and no stray worktrees. **Before filing a bug or feature, search
 existing issues** (`gh issue list --search "<terms>"` / `--state all`) and comment on the match
 instead of opening a duplicate — the same reuse-don't-duplicate discipline we apply to code.
 
@@ -588,7 +591,7 @@ not credited in the commit at all. The commit carries ONE trailer, `Written-By: 
 `git log --author=Claude` and GitHub's contributor view cleanly separate agent work from the
 maintainer's own edits — a `Co-Authored-By` line does not (it leaves the human as author). Every agent worktree
 carries `user.name Claude` / `user.email noreply@anthropic.com` in its `--worktree` config, set at creation (the
-repo default is the maintainer, kept for his checkout, `owner` and `integration`); the `-c` form below covers a
+repo default is the maintainer, kept for the maintainer's checkout, `owner` and `integration`); the `-c` form below covers a
 commit made anywhere else:
 
 ```bash
@@ -728,7 +731,7 @@ Key Paths below. Pure crud or superseded material is `git rm`-ed, not parked at 
 2. Never skip build, test, lint before marking work complete.
 3. **Never modify genuinely auto-generated files** — `openapi.json`, or anything under `fichero/fichero-api-client/.build/` or `.../Sources/FicheroAPIClient/` produced by the OpenAPI generator. Regen via `fichero-server/scripts/sync_openapi_schema.sh` and commit the output.
    **ONE FIELD IS STILL HAND-EDITING.** The tempting version is not rewriting the document, it is `sed`-ing `info.version` so a guard stops complaining. That happened during slice 7 (2026-09-26) and it is how the contract came to lag four releases behind the code (#5046): the abort was real, the workaround hid it, and nothing downstream could tell.
-   **When the sync refuses, the ENVIRONMENT is wrong, not the guard.** `check_openapi_version_regression.py` (#4199) aborts when the interpreter reports an older version than the committed contract. The canonical venv is editable-installed against the MAIN checkout (`~/code/fichero/.venv`) and drifts; point the script at one that holds a current install rather than editing its output:
+   **When the sync refuses, the ENVIRONMENT is wrong, not the guard.** `check_openapi_version_regression.py` (#4199) aborts when the interpreter reports an older version than the committed contract. The canonical venv (the main checkout's `.venv`) is editable-installed against the MAIN checkout and drifts; point the script at one that holds a current install rather than editing its output:
    ```sh
    FICHERO_PYTHON_BIN=/path/to/.venv/bin/python ./fichero-server/scripts/sync_openapi_schema.sh
    ```
@@ -740,7 +743,7 @@ Key Paths below. Pure crud or superseded material is `git rm`-ed, not parked at 
 8. Never start a milestone more than one ahead of what the design lead is currently testing.
 9. **Schema changes are no-migration in 0.0.x for fresh DBs, but real data needs migrations.** A new column on a Pydantic model is picked up by `_ensure_table` on fresh databases — don't add an `ALTER TABLE ADD COLUMN` for a column already in the model. But once a persisted DB (`app.duckdb` or a real library) exists, a new column needs an idempotent `ALTER`+backfill, not `CREATE-IF-NOT-EXISTS`; structural changes (table renames, data backfills) belong in `db_migrations.py`.
 10. **New .swift files just work — do NOT register them.** The `Fichero` main target is a SYNCHRONIZED folder; running `scripts/add-swift-file.rb` on a file it already picked up creates a duplicate build-file warning. Never edit `project.pbxproj` by hand; use `git mv` for moves.
-11. **Worktrees live ONLY under `~/code/fichero-worktrees/<name>`; never `rm` a `~/code/` sibling.** Create with `git worktree add ~/code/fichero-worktrees/<name> -b <branch> main`, then at once `git -C <path> config --worktree user.name Claude && git -C <path> config --worktree user.email noreply@anthropic.com` — never as bare siblings `~/code/fichero-<name>` (those are SEPARATE projects with their own remotes and uncommitted work). Remove ONLY with `git worktree remove --force <path>`. **NEVER `rm -rf` a `~/code/` path or glob-delete `~/code/fichero-*`.** Before any destructive fs op, confirm the path is under `~/code/fichero-worktrees/` AND in `git worktree list`; otherwise stop and surface it. To build on un-pushed integration-branch state, create the worktree from that branch's HEAD sha explicitly (`git worktree add <path> <sha>`) — not the Agent tool's default `isolation: "worktree"`, which branches from `origin/main` and won't see integration-only commits.
+11. **Worktrees live ONLY under the worktrees folder, `<worktrees>/<name>` (the `fichero-worktrees/` folder beside the main checkout; its absolute path is local config); never `rm` a sibling of the main checkout.** Create with `git worktree add <worktrees>/<name> -b <branch> main`, then at once `git -C <path> config --worktree user.name Claude && git -C <path> config --worktree user.email noreply@anthropic.com` — never as bare siblings `fichero-<name>` beside the main checkout (those are SEPARATE projects with their own remotes and uncommitted work). Remove ONLY with `git worktree remove --force <path>`. **NEVER `rm -rf` a path beside the main checkout or glob-delete `fichero-*` there.** Before any destructive fs op, confirm the path is under the worktrees folder AND in `git worktree list`; otherwise stop and surface it. To build on un-pushed integration-branch state, create the worktree from that branch's HEAD sha explicitly (`git worktree add <path> <sha>`) — not the Agent tool's default `isolation: "worktree"`, which branches from `origin/main` and won't see integration-only commits.
 12. **No personal names in new or revised code, comments, commits, issues, milestones, or docs.** Speak in ROLES ("the design lead", "the maintainer", "the reviewer") or drop the "who" and keep the date + intent: `(<name>, 2026-08-27)` → `(2026-08-27)`. A name is acceptable ONLY where it materially improves clarity. Genericize an existing mention when you're already editing that file — never a big-bang sweep of the codebase.
 
 ---
