@@ -363,7 +363,7 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   today, and its lane goes on. `builder status` prints the count of steps parked by the cap in the last 24 h, and the
   report of `local.throughput.before-after-report` prints, for each guard and each review lens, the reds that reached
   a check twice in the window with no autofix class and no hint, most frequent first: that list is the queue for new
-  classes. Test: owed, in `fichero-builder/tests/test_loop.py` (#9189 adds `::test_a_drain_holds_no_check_start_while_a_train_runs_9189` there; round 3 is not sent with the key at 2; the lane's
+  classes. Test: owed, in `fichero-builder/tests/test_loop.py` (#9189 adds `::test_a_drain_holds_no_check_start_while_a_train_runs_9189` there; round 3 is not sent with the key at 2; the lane's Also in `test_loop.py` (#8733): the fix-rounds and rolls-on tests of `run.loop-fix-rounds` and `run.loop-rolls-on` (see building-fichero-locally.md).
   next step starts in the same tick). Still owed: #8564 added only an intake test to that file, and it also holds
   `dev-workflows.run.piece-by-piece-landing`'s tests (#8553), which change no round count. #8562 added a SIGTERM test to the
   same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
@@ -482,7 +482,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   suite the train did not select is `outside` and not judged, since the base reds cover only the suites the base ran; a run still queued or running at `[ci].wait_min`,
   one that never showed up, a cancelled job, a failed build job or a shard without a result is held (`NOT RUN`), never red.
   Measured (trial runs 49440687182 cold, 49450210117 and 49453197393 warm): a warm run is about 20 minutes, every test ran (9,498) with the
-  single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh:
+  single job's failure set; expect about 3 hosted macOS slots free, not 5. Test: `fichero-builder/tests/test_hosted_swift.py` (a faked gh: Also (#8737): a whole train's rung through the report-yml thread, `test_hosted_swift.py::test_a_whole_train_swift_rung_on_report_yml_decides_on_the_mac_never_waits_for_github_and_journals_one_report_row`.
   the dispatch arguments, the known-red subtraction, a red outside the selected suites is not new, a queued or timed-out run is a wait; an id no built target declares is refused at once, naming it, #8638). Open: no test drives the train wiring (`hosted_swift_setup`, the report and rung branches). Built (#9184) tests: `fichero-server/tests/unit/scripts/test_github_ci_files.py::test_hosted_swift_cache_is_saved_right_after_the_build_and_an_integration_push_only_seeds_it` and `::test_the_security_workflow_keeps_no_uv_cache`.
 
 - `local.throughput.python-rungs-on-hosted-linux` [OK] (#7762) — `[ci].hosted_python` = `off` (default) | `report` | `rung`.
