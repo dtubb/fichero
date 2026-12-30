@@ -28,10 +28,12 @@ def pids() -> set[int]:
 
 
 def children(base: frozenset[int] | set[int] = frozenset()) -> int:
-    """Descendant processes started since `base` was taken (a rung running a build, git, ssh or a test has one): a lane's worker session or the
-    codemap server, already alive when the rung began, never counts. The listing's own `ps` is one new process, taken off.
-    ponytail: a sibling chain's new process still counts; a process group per rung is the upgrade."""
-    return max(0, len(pids() - set(base)) - 1)
+    """Descendant processes outside `base` and outside every process tree under it (a rung running a build, git, ssh or a test has one): what a
+    lane's worker session or the codemap server, alive when `base` was taken, starts later is not the rung's. The listing's own `ps` is one, taken off.
+    ponytail: a lane spawned while the rung runs, and a sibling chain's new process, still count; a process group per rung is the upgrade."""
+    from fichero_builder import queue
+    table, me = queue.process_table(), os.getpid()
+    return max(0, len(set(queue.descendants(table, [me])) - {me} - set(queue.descendants(table, list(base)))) - 1)
 
 
 class Stalled(BaseException):

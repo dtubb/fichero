@@ -202,3 +202,13 @@ def test_a_rung_is_ended_while_a_long_lived_lane_child_stays_alive(tmp_path, mon
     got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=0.2, poll_s=0.02)
     stuck.set()
     assert got == (True, "ok") and calls == [1, 1] and [r for r in _rows() if r.get("state") == "stalled"]
+
+
+def test_a_new_child_of_a_lane_alive_before_the_rung_is_not_the_rungs_life(monkeypatch):
+    import os
+
+    from fichero_builder import queue
+    me = os.getpid()
+    base = {me + 1}  # the lane's session, taken at the snapshot
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 1} {me}\n{me + 5} {me + 1}\n{me + 6} {me + 5}\n{me + 9} {me}\n")  # tmux, git under the lane; the listing's ps
+    assert rung_stall.children(base) == 0
