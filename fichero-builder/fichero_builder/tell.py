@@ -62,7 +62,19 @@ def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[f
     return False
 
 
-def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tuple[int, str]:
+def current_address(task: str) -> dict | None:
+    """dev-workflows.run.worker-address: the newest `worker` row of the task in the journal is its current generation's address."""
+    rows = [r for r in journal.read() if r.get("event") == "worker" and r.get("task") == task]
+    return {"pane": rows[-1]["pane"], "generation": rows[-1]["generation"]} if rows else None
+
+
+def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None, task: str | None = None, generation: int | None = None) -> tuple[int, str]:
+    if task is not None:  # a message to a stale generation is refused naming the current one
+        cur = current_address(task)
+        if cur is None:
+            return 1, f"ERROR: no worker registered for {task}"
+        if (pane, generation) != (cur["pane"], cur["generation"]):
+            return 1, f"ERROR: {pane} (generation {generation}) is stale: {task} is at {cur['pane']}, generation {cur['generation']}"
     if pane not in _tmux("list-panes", "-a", "-F", "#{pane_id}").stdout.split():
         return 1, f"ERROR: no pane {pane}"
     if len(msg) > LONG:
@@ -87,6 +99,6 @@ def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tupl
 
 
 def main(a) -> int:
-    rc, out = send(a.pane, " ".join(a.message))
+    rc, out = send(a.pane, " ".join(a.message), task=a.task, generation=a.generation)
     print(out)
     return rc

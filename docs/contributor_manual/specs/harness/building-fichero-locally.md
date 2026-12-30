@@ -2253,8 +2253,8 @@ rungs, waits, and lands with others after one train. Tests: `fichero-builder/tes
   gone; `builder ask` and a steer write a file in that generation's inbox, read by the worker at its next turn (the hook on
   Claude, the extension on Pi); no keystroke into a pane (audit 2026-11-01: `unstick.sh` pressed Enter 11,081 times, 356
   into a draft); a message to a stale generation is refused naming the current one; under 800 characters. Built: the
-  inbox file and the hook read. Not yet: the register in the journal; the refusal. Test (unwritten, Step 2.2): a message reaches only the current
-  generation; today `fichero-server/tests/unit/workflows/test_worker_address.py`. Done-check 2026-12-27: open defect or owed test: #8734 (tag unchanged).
+  inbox file and the hook read; the register (the journal's newest `worker` row of the task); the refusal (`builder tell --task T --generation N`, no
+  worker row or a stale generation is refused naming the current one). Test (Step 2.2): `fichero-builder/tests/test_tell.py::test_a_tell_to_a_stale_generation_is_refused_naming_the_current_one`; also `fichero-server/tests/unit/workflows/test_worker_address.py`. Done-check 2026-12-27: open defect or owed test: #8734 (tag unchanged).
 - `dev-workflows.node.worker` [PARTIAL] (#6116) — kinds `claude` and `pi`; each kind has one adapter (usage from the
   session file, tool errors, the reported sha, the tool names the policy sees) and a policy that meets an unknown tool name
   **refuses**, never passes; `fake` replays recorded events through the real policy and is never started by a person.
