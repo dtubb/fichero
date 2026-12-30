@@ -527,7 +527,12 @@ def test_hosted_swift_cache_is_saved_right_after_the_build_and_an_integration_pu
     order = [names.index(n) for n in ("Build for testing (Dev Local, macOS)", "Save DerivedData", "Enumerate and split the tests", "Pack the products")]
     assert order == sorted(order)
     assert "integration" in wf["on"]["push"]["branches"]
-    assert wf["jobs"]["shard"]["if"] == "${{ github.ref_name != 'integration' }}"
+    skip = "${{ github.event_name != 'push' || github.ref_name != 'integration' }}"
+    assert wf["jobs"]["shard"]["if"] == skip, "only a push to integration skips the shards; a train's dispatch with --ref integration runs them"
+    steps = {s.get("name") or s["with"].get("name", ""): s for s in wf["jobs"]["build"]["steps"]}
+    for n in ("Enumerate and split the tests", "Pack the products", "products", "shards"):
+        assert steps[n]["if"] == skip, f"{n}: nothing reads it on an integration push"
+    assert wf["concurrency"]["cancel-in-progress"] is False and "github.event_name == 'push'" in wf["concurrency"]["group"]
     restore = next(s for s in wf["jobs"]["build"]["steps"] if s.get("id") == "dd")["with"]["restore-keys"].splitlines()
     assert restore[1].endswith("-integration-") and restore[0].endswith("${{ env.CACHE_REF }}-")
     summary = next(s for s in wf["jobs"]["build"]["steps"] if s.get("name") == "Times")["run"]
