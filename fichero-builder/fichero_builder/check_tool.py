@@ -5015,12 +5015,10 @@ def pinned_violations(root, since: str, head: str, cfg: Config, pinned) -> list[
     pinned_set = {f for f in (_lines(pinned, "ls-files") or []) if f.startswith(cfg.check_paths)}
     bad = []
     for status, mode, f in _changes(root, since, head):
-        parts = Path(f).parts
-        name = parts[-1]
-        if f in pinned_set and status != "D" and (b := _blob(root, head, f)) and b == _blob(pinned, "HEAD", f):
-            continue  # #9249: the lane's copy is the pinned copy's (a landed step made the same edit): nothing changed for the rungs
+        name = (parts := Path(f).parts)[-1]
         if f in pinned_set:
-            bad.append(f"{f}: a pinned check file was {'deleted' if status == 'D' else 'changed'}")
+            if status == "D" or mode == "120000" or not (b := _blob(root, head, f)) or b != _blob(pinned, "HEAD", f):  # #9249: head's copy is the pinned copy's (a landed step made the same edit): nothing changed
+                bad.append(f"{f}: a pinned check file was {'deleted' if status == 'D' else 'changed'}")
         elif f.startswith(".claude/"):
             bad.append(f"{f}: .claude/ changed")
         elif status == "D":
