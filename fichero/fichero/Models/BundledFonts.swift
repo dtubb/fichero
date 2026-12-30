@@ -2,6 +2,7 @@ import CoreText
 import FicheroAPIClient
 import Observation
 import OpenAPIRuntime
+import OSLog
 import SwiftUI
 
 /// The fonts the engine bundles for scripts the system lacks (#5210, #5206): Junicode for MUFI's
@@ -34,6 +35,13 @@ final class BundledFonts {
     /// is immutable and thread-safe, so a reader sees either the empty list or the loaded one.
     nonisolated(unsafe) static private(set) var loadedCascade: [CTFontDescriptor] = []
 
+    /// The font files the last `load` could not fetch; empty when every face came.
+    private(set) var failedFaces: [String] = []
+
+    private enum FaceFetchError: Error { case notOK }
+
+    private let log = Logger(subsystem: "app.fichero.fichero", category: "BundledFonts")
+
     /// The bundled family names, for a pane's font choice.
     var familyNames: [String] {
         cascade.compactMap { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String }
@@ -48,15 +56,24 @@ final class BundledFonts {
         guard case .ok(let okResponse)? = try? await client.api.listFontsApiFontsGet(.init()),
               let list = try? okResponse.body.json else { return }
         var found: [CTFontDescriptor] = []
+        var failed: [String] = []
         // Each file is fetched through the generated operation, named by the last component of the url the
-        // engine's list gives (#5263); a face that does not answer 200 is left out.
+        // engine's list gives (#5263). A face that does not answer 200 is left out, logged and kept in
+        // `failedFaces`; nothing is remembered between launches, so the next launch fetches it again (#8802).
         for url in Self.fontURLs(in: list) {
-            guard let name = url.split(separator: "/").last.map(String.init),
-                  case .ok(let file)? = try? await client.api.fontFileApiFontsNameGet(path: .init(name: name)),
-                  let body = try? file.body.fontOtf,
-                  let data = try? await Data(collecting: body, upTo: 1 << 25) else { continue }
-            found += Self.descriptors(in: data)
+            guard let name = url.split(separator: "/").last.map(String.init) else { continue }
+            do {
+                guard case .ok(let file) = try await client.api.fontFileApiFontsNameGet(path: .init(name: name)) else {
+                    throw FaceFetchError.notOK
+                }
+                let data = try await Data(collecting: try file.body.fontOtf, upTo: 1 << 25)
+                found += Self.descriptors(in: data)
+            } catch {
+                failed.append(name)
+                log.error("Bundled font \(name, privacy: .public) was not fetched: \(error.localizedDescription, privacy: .public)")
+            }
         }
+        failedFaces = failed
         cascade = found
     }
 
