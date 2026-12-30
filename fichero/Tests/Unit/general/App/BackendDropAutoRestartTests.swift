@@ -169,4 +169,41 @@ struct BackendDropAutoRestartTests {
         // (The release build wires the controller's hook; tests don't.)
         #expect(hookInvoked == false)
     }
+
+    // MARK: - (d) The crash-loop guard: more than 3 crashes in 600 s (#8043)
+
+    @Test("an engine dying every 74 seconds trips the guard on its fourth crash")
+    func testAnEngineDyingEvery74SecondsTripsTheGuard() {
+        var guardState = EngineCrashLoopGuard()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let admitted = (0..<6).map { guardState.recordCrash(now: start.addingTimeInterval(Double($0) * 74)) }
+        #expect(admitted == [true, true, true, false, false, false])
+    }
+
+    @Test("one crash an hour never trips the guard")
+    func testOneCrashAnHourNeverTripsTheGuard() {
+        var guardState = EngineCrashLoopGuard()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        for hour in 0..<12 {
+            #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(hour) * 3600)))
+        }
+    }
+
+    @Test("a clean restart resets the count")
+    func testACleanRestartResetsTheCount() {
+        var guardState = EngineCrashLoopGuard()
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        for n in 0..<3 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(n)))) }
+        guardState.cleanRestart()
+        for n in 3..<6 { #expect(guardState.recordCrash(now: start.addingTimeInterval(Double(n)))) }
+        #expect(!guardState.recordCrash(now: start.addingTimeInterval(7)))
+    }
+
+    @Test("a restart asked by the person, an update or the menu is not a crash")
+    func testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash() {
+        let service = EmbeddedBackendService()
+        for n in 0..<3 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(n)))) }
+        _ = service.stop(askedBy: "the menu")
+        for n in 3..<6 { #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(n)))) }
+    }
 }

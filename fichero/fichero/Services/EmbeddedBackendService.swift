@@ -141,20 +141,12 @@ final class EmbeddedBackendService {
     /// crashed embedded engine while bailing out of a hot crash loop (#18). A
     /// transient crash self-heals without a manual Retry; one that keeps dying
     /// stops and surfaces `.failed` instead of restarting forever.
-    @ObservationIgnored private var recentEngineCrashes: [Date] = []
-    /// Auto-restart at most this many crashes within `crashLoopWindow` seconds.
-    static let crashLoopMaxRestarts = 5
-    static let crashLoopWindow: TimeInterval = 60
+    @ObservationIgnored var crashLoopGuard = EngineCrashLoopGuard()
 
-    /// Record a crash and report whether an auto-restart is still within budget.
-    /// Prunes crashes older than the window, then admits the new one.
+    /// Record a crash and report whether an auto-restart is still within budget (more than 3 in 600 s stops it, #8043).
     @MainActor
     func shouldAutoRestartAfterCrash(now: Date = Date()) -> Bool {
-        recentEngineCrashes = recentEngineCrashes.filter {
-            now.timeIntervalSince($0) < Self.crashLoopWindow
-        }
-        recentEngineCrashes.append(now)
-        return recentEngineCrashes.count <= Self.crashLoopMaxRestarts
+        crashLoopGuard.recordCrash(now: now)
     }
 
     /// The user's in-window decision for a foreign :8765 holder (#3111): Stop it
