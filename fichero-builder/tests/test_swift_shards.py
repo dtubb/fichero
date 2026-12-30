@@ -79,3 +79,41 @@ def test_swift_tests_shards_a_selection_over_its_runners_and_leaves_the_other_ru
     for given, cfg in (((), CFG), (SUITES[:1], CFG), (SUITES, replace(CFG, swift_shards=0)), (SUITES, replace(CFG, build_remotes=(G1,)))):
         check_tool.swift_tests(state, cfg, given)
     assert len(seen) == 1, "a whole run, one suite, no shards set and one runner each run as one"
+
+
+def _through_swift_tests(monkeypatch, state, unreachable=()):
+    """The shards through the real `swift_tests`, with the runner's remote build faked: every command is recorded by runner."""
+    seen: list = []
+    ran = "Test Suite 'All tests' passed at 2026-12-30 10:00:00.\n\t Executed 2 tests, with 0 failures (0 unexpected) in 0.1 (0.1) seconds\n"
+    monkeypatch.setattr(check_tool, "swift_canary_unfit", lambda: {})
+    monkeypatch.setattr(check_tool, "swift_benched", lambda: {})
+    monkeypatch.setattr(check_tool, "_build_hosts", lambda cfg, hour=None: cfg.build_remotes)
+    monkeypatch.setattr(check_tool, "built_for_testing", lambda host, sha: "")
+    monkeypatch.setattr(check_tool, "swift_down_ran", lambda *a, **k: None)
+
+    def rb(root, cfg, cmd=(), name="build", reuse=True, timeout_s=None, **k):
+        if cfg.build_remote in unreachable:
+            return None
+        seen.append((cfg.build_remote, cmd[-1], tuple(a for a in cmd if a.startswith("-only-testing:"))))
+        return {"ok": True, "skipped": False, "results": [{"ok": True, "stdout_tail": ran, "stderr_tail": ""}]}
+    monkeypatch.setattr(check_tool, "_remote_build", rb)
+    return seen
+
+
+def test_each_runner_builds_once_and_every_shard_runs_test_without_building_from_that_build(state, monkeypatch):
+    seen = _through_swift_tests(monkeypatch, state)
+    out = check_tool.swift_tests(state, CFG, SUITES)
+    assert out["ok"], out["stdout_tail"]
+    assert sorted(h for h, c, _ in seen if c == "build-for-testing") == [G1, G2], "one build per runner, not one per shard"
+    tests = [(h, o) for h, c, o in seen if c == "test-without-building"]
+    assert sorted(h for h, _ in tests) == [G1, G2]
+    assert sorted(o for _, ons in tests for o in ons) == sorted(f"-only-testing:{s}" for s in SUITES)
+
+
+def test_a_shard_sent_to_a_runner_that_cannot_be_reached_runs_on_the_other_runner_and_is_no_red(state, monkeypatch):
+    seen = _through_swift_tests(monkeypatch, state, unreachable={G2})
+    out = check_tool.swift_tests(state, CFG, SUITES)
+    assert out["ok"] and not out.get("not_run"), out["stdout_tail"]
+    assert {h for h, _, _ in seen} == {G1}
+    ran = sorted(o for h, c, ons in seen if c == "test-without-building" for o in ons)
+    assert sorted(set(ran)) == sorted(f"-only-testing:{s}" for s in SUITES)
