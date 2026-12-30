@@ -48,7 +48,7 @@ def owning(root=None, flipped=()) -> dict[int, list[tuple[str, str]]]:
 
 
 def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = False, behaviours=(), sha: str = "", test: str = "",
-           train: str = "", said: str = "", builder: bool = False, unchecked: int = 0) -> Decision:
+           train: str = "", said: str = "", builder: bool = False, unchecked: int = 0, bug: bool = False) -> Decision:
     """`why` "done" (an explicit Fixes line, a done verdict, a `fixed` class) closes when no bullet owns the issue; when one does,
     the owning bullets' tags decide (`behaviours`, [(id, tag)]): every one [OK]/[BUILT], else it stays open (manager ruling
     2026-12-23). "owner" is the owner's tick (the one close of a needs-your-test issue); any other `why`
@@ -56,7 +56,7 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     reports progress. Visible work is never commented and never closed: complete, it gets the manager-check label. That the fix is on
     integration, the checks green and no step still owes it is the caller's gate: every closer acts on work already landed behind the green
     gate, and an owed `Part of` is left out of the landing's `closes` (#8414 review). `builder` (#9180): the landed diffs touch only builder
-    paths, so the issue is not visible work: it closes with its commits as evidence, or one comment says how many items of its body are unchecked."""
+    paths, so the issue is not visible work: it closes with its commits as evidence, or one comment says how many items of its body are unchecked. `bug` (#8750): a type:bug whose landing names no `test` is never closed, as reconcile never closes one."""
     labels = set(labels)
     if labels & set(HOLD_LABELS) and why != "owner":
         return Decision("hold")
@@ -69,6 +69,7 @@ def decide(*, labels, why: str = "done", closing: bool = True, visible: bool = F
     visible = visible and not builder
     left = ["it is labelled residue: part is still owed"] if "residue" in labels else []
     left += [f"{unchecked} item(s) in the issue body are unchecked"] if builder and unchecked else []
+    left += ["it is a type:bug and the landing names no test (#8750)"] if bug and not test else []
     left += [f"{b} is {t}, not complete" for b, t in behaviours if t not in DONE_TAGS]
     if left:
         text = "Not closed: " + "; ".join(left) + "."

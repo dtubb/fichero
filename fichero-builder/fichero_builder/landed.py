@@ -506,7 +506,7 @@ def update_issues(gh: str, cited: list[dict], branch: str, sha: str, closes: set
                    and (not (before := _earlier_files(root, said)) or closure.builder_only(before)))  # #9180: never over visible work, nor over earlier parts that touched the app
         unchecked = closure.unchecked_items(_gh(gh, "issue", "view", str(n), "--json", "body", "--jq", ".body")) if builder and n in closes else 0
         d = closure.decide(labels=have, closing=n in closes, visible=n in visible, sha=sha, train=train, said=said, behaviours=own.get(n, []),
-                           builder=builder, unchecked=unchecked,
+                           builder=builder, unchecked=unchecked, bug="type:bug" in have,
                            test=", ".join(sorted({t for c in cs for t in c["commit"]["tests"]})))
         if open_after is not None and (d.action != "close" and n in closes):
             open_after.add(n)
