@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_builder import check_tool, journal, net_outage, queue
+from fichero_builder import check_tool, journal, net_outage, queue, work
 from test_queue_verb import state as qstate  # noqa: F401  the queue verb tests' fixture
 
 
@@ -104,3 +104,16 @@ def test_a_rebase_that_met_the_network_down_is_queued_again_not_blocked(qstate):
     assert tq.run(fake) == 0
     assert tq.steps()["1.2"]["state"] == "landed" and not [r for r in journal.read() if r.get("rule") == "rebase-boilerplate"]
     assert len([r for r in journal.read() if r["event"] == "alert"]) == 1, "three failed ticks, one alert"
+
+
+def test_a_done_step_whose_check_chain_rebase_met_the_network_down_is_checked_again_never_blocked(qstate):  # noqa: F811
+    """#8634: the check-and-land rebase fails in an outage; it is no environment red that blocks after one retry, no conflict: the done
+    step waits and its next tick checks it again; four failed chains are one alert, and the step lands when the network is back."""
+    import test_queue_verb as tq
+    tq.lane(qstate)
+    net_outage._LAST[0] = 0.0
+    down = {"ok": False, "kind": "error", "why": f"{work.NETWORK_DOWN}: the rebase onto origin/integration did not run: Could not resolve host"}
+    assert tq.run(tq.Fake(chains={"1.1": [dict(down) for _ in range(4)]})) == 0
+    assert tq.steps()["1.1"]["state"] == "landed" and tq.steps()["1.2"]["state"] == "landed"
+    assert not [r for r in journal.read() if r.get("rule") == "environment-red-retries"]
+    assert len([r for r in journal.read() if r["event"] == "alert"]) == 1, "four failed chains, one alert"

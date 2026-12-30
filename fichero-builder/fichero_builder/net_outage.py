@@ -14,9 +14,10 @@ def first() -> bool:
     return new
 
 
-def requeue(alert, move, lane_id: str, step: dict, why: str) -> bool:
-    """A step whose rebase met a network outage is queued again (never a conflict, never blocked); the first of an outage is one alert."""
+def requeue(alert, move, lane_id: str, step: dict, why: str, to: str = "queued") -> bool:
+    """A step whose rebase met a network outage goes back to `to` (never a conflict, never blocked): "queued" for one that has not started,
+    "done" for a finished one whose check chain met it, so the next tick checks it again; the first failure of an outage is one alert."""
     if first():
         alert(lane_id, step["step"], f"{why[:200]}; the steps wait queued and start again by themselves (one alert for this outage)", "", [])
-    move(step, "queued", why)
+    move(step, to, why)
     return True
