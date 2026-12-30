@@ -63,3 +63,22 @@ def test_land_by_hand_refuses_a_boundary_hit_and_a_head_that_does_not_fast_forwa
     monkeypatch.setattr("sys.argv", ["builder", "land-by-hand", nxt, "--repo", str(w), "--root", str(tmp_path), "--push", "--state", str(tmp_path / "s")])
     assert cli.main() == 0 and git(origin, "rev-parse", "integration") == nxt
     assert [(r["ok"], r.get("refused")) for r in journal.read() if r.get("event") == "hand-land"] == [(False, "boundary"), (False, "not-fast-forward"), (True, None)]
+
+
+def test_an_empty_boundary_refuses_and_a_merge_resolution_is_scanned(tmp_path):
+    """#8752: an empty pattern list is a refusal hit, never "clear"; a path that only a merge resolution introduces is judged."""
+    import pytest
+    w = tmp_path / "w"
+    w.mkdir()
+    git(w, "init", "-q", "-b", "main")
+    base = commit(w, "a", "base", text="one\n")
+    git(w, "checkout", "-q", "-b", "side")
+    commit(w, "a", "side", text="two\n")
+    git(w, "checkout", "-q", "main")
+    commit(w, "a", "main", text="three\n")
+    subprocess.run(["git", "-C", str(w), "-c", "user.name=t", "-c", "user.email=t@t", "merge", "-q", "side", "-m", "merge"], capture_output=True)
+    (w / "a").write_text(f"{OWNER}/z\n")  # the resolution, the only place the path appears
+    git(w, "add", "a")
+    git(w, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "resolve")
+    assert land_tool.boundary(w, base, "HEAD", []) and "empty" in land_tool.boundary(w, base, "HEAD", [])[0]
+    assert any("pattern 0" in h for h in land_tool.boundary(w, base, "HEAD", PAT)), "the resolution's added line is scanned"
