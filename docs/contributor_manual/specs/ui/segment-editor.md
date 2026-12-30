@@ -317,7 +317,7 @@ targets are at least 44 pt.
   the lasso (⌃-drag from empty page in Select, drawn dashed), the over-half rule and the level rule
   for the band and the lasso (`SegmentSelectionGestures.inside`, `level`: lines when the page shows
   any, regions with ⌘, else what is shown). *Not built:* touch. *Tests:*
-  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift`.
+  `fichero/fichero-core/Tests/FicheroCoreTests/SegmentSelectionGesturesTests.swift` (the click cases that name app-only types run hosted in `fichero/Tests/Unit/general/Views/Segments/SegmentSelectionClickTests.swift`).
   *Built note (#7033, found by reading, needs an on-screen check):* Select's press always starts the band, so a drag that
   starts ON a box (every press on a page) draws it; a click that does not move still selects. The band selects every box it
   touches or encloses (`SegmentSelectionGestures.touching`); the lasso keeps the over-half rule. The band runs in the Source
