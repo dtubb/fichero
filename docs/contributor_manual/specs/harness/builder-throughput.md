@@ -551,6 +551,56 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   write): fichero-builder/tests/test_hosted_track.py (a test in no shard, a test in two shards, a Mac-only marker
   with no Mac run, one specimen per script family through classification and the local fallback).
 
+### Phase 6. Machine speed: hand-offs and waits are seconds (#9110)
+
+Owner 2026-12-28: "we want to move at machine speed. instant messages. instant carry on. delays are seconds not hours.
+use github actions, pro, imac for building." Measured 2026-12-28: 0 landings; green wave steps waited hours for a train; one
+train at a time ran its rungs in series on the iMac (swift-tests alone 25+ min); questions and alerts waited for the
+manager's 15-minute watch; hung trains waited for a person. Depends on #9109 (OS locks, a train per process, SQLite state).
+Each behaviour below names its measured target; the metric of `local.speed.waiting-seconds-per-landing` reads them all.
+
+- `local.speed.event-driven-handoffs` [GAP] (#9110) — a worker's DONE, a check result, an alert and a ruling each wake the
+  next action through a file-watch or queue event, not on the next loop tick or watch: the event writes one row to the
+  queue and the consumer is woken by it. Target: from the event to the next action's start, p95 under 5 seconds, measured
+  from the journal row's time to the consumer's first row. The tick stays as the fallback that finds a missed event.
+  Test (to write): test_event_handoffs.py (a DONE, a check result, an alert and a ruling each start
+  their consumer inside the target with the tick stopped; a lost event is found by the next tick).
+
+- `local.speed.rulings-answer-alert-classes` [GAP] (#9110) — a standing ruling answers a known alert class at once, with no
+  manager wait: the alert is matched to a ruling by class, the answer is journalled with the ruling it cites, and only an
+  alert no ruling matches reaches the manager, pushed at that moment (not on the 15-minute watch). Target: a known class
+  answered in under 5 seconds; a new question pushed in under 5 seconds. Test (to write):
+  test_ruling_answers.py (a known class is answered and cites its ruling, an unknown one is pushed
+  and not answered, no answer is given without a ruling).
+
+- `local.speed.rungs-run-in-parallel-across-machines` [GAP] (#9110) — a train's rungs run at the same time on different
+  machines: unit tests, guards and whole-tests on the iMac; the Swift build and tests on GitHub Actions standard macOS
+  runners (free on this public repo, never `-xlarge`) and on the Pro. The train lands when every rung is green; a rung
+  that finds no machine waits with a timeout (`local.speed.every-wait-has-a-timeout`), never runs a second time on the
+  iMac in series. Target: a train's wall time is its longest rung plus 60 seconds, not the sum. Test (to write):
+  test_parallel_rungs.py (the rungs start together, the train waits for all of them, one red rung
+  fails it, a `-xlarge` runner label is refused).
+
+- `local.speed.stacked-trains-per-area` [GAP] (#9110) — several trains run at once, one per area, and within an area the
+  next train starts on the previous train's candidate instead of waiting for it to land (this extends
+  `local.train.second-train-on-the-first`, which stays the rule for its depth and its 4-of-5 gate). A train whose base
+  did not land restarts on the new base and is not a red. Target: no train waits for a landing before it starts while its
+  area's gate is open. Test (to write): test_stacked_trains.py (two areas run together, a second
+  train in one area starts on the first's candidate, a failed base restarts the next one and counts no red).
+
+- `local.speed.every-wait-has-a-timeout` [GAP] (#9110) — every wait the builder makes (for a slot, a lock, a runner, a hosted
+  run, a pane, an answer) has a timeout and writes a `wait` journal row with its `kind`, `started`, `ended` and `result`
+  (`ok` or `timeout`); a timeout is an alert or a retry by a ruling, never a silent hang, and a hung train is ended by the
+  builder, not by a person. Target: no wait without a row; no train alive past its limit. Test (to write):
+  test_wait_rows.py (each wait kind writes a row, a wait past its timeout ends and alerts, a hung
+  train is ended).
+
+- `local.speed.waiting-seconds-per-landing` [GAP] (#9110) — the dashboard shows `seconds waiting per landing`: the sum of
+  the `wait` rows' seconds in a window divided by the landings in it, with a target set in harness.toml (`[speed].
+  target_wait_s`), and one hourly report row of it. Zero landings reports the waiting seconds and no division. Test (to
+  write): test_wait_metric.py (the ratio from fixed rows, zero landings, the hourly row once an
+  hour).
+
 ## Later, if the metrics say so
 
 Not built now. Each has the number that would start it, read from `builder throughput` after 48 hours of Phases 0 to 3
@@ -720,6 +770,20 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 #### Step 5.1 — issues filed for the current phase, at the pace they close (#7762)
 - Behaviours: `local.issues.filed-for-the-current-phase-only`, `local.issues.filing-follows-closing`, `local.issues.findings-stay-out-of-plan-milestones`
 - Tests: fichero-builder/tests/test_triage_verb.py
+- Size: M
+
+### Stage 6 — machine speed
+
+#### Step 6.1 — hand-offs by event, rulings answer alert classes, every wait has a row (#9110)
+- Behaviours: `local.speed.event-driven-handoffs`, `local.speed.rulings-answer-alert-classes`, `local.speed.every-wait-has-a-timeout`, `local.speed.waiting-seconds-per-landing`
+- Tests: test_event_handoffs.py, test_ruling_answers.py, test_wait_rows.py, test_wait_metric.py
+- Depends on: #9109
+- Size: M
+
+#### Step 6.2 — rungs in parallel across machines, trains stacked per area (#9110)
+- Behaviours: `local.speed.rungs-run-in-parallel-across-machines`, `local.speed.stacked-trains-per-area`
+- Tests: test_parallel_rungs.py, test_stacked_trains.py
+- Depends on: 6.1
 - Size: M
 
 ## Decisions
