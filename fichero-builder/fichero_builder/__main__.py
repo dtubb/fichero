@@ -281,6 +281,8 @@ def main(argv=None) -> int:
     tp.add_argument("--against", nargs=2, metavar=("SINCE", "UNTIL"), help="a second window printed beside the first, with the change")
     tp.add_argument("--json", action="store_true"), tp.add_argument("--issues", action="store_true", help="also count issues opened and closed (gh)")
     tp.add_argument("--state")
+    mt = sub.add_parser("metrics", help="the one hourly line the owner reads: landings and closes per hour, tokens and USD per landing by tier, median queued-to-landed, busiest wait (plan.efficiency.hourly-line)")
+    mt.add_argument("--hours", type=float, default=1.0), mt.add_argument("--json", action="store_true"), mt.add_argument("--state")
     hl = sub.add_parser("health", help="the hourly builder numbers beside their targets: landings, trains, outcomes, waits, backlog, builds, waste (local.health.hourly-numbers)")
     hl.add_argument("--hours", type=float, default=1.0), hl.add_argument("--json", action="store_true"), hl.add_argument("--state")
     hl.add_argument("--strict", action="store_true", help="exit 1 when any number is off target")
@@ -713,6 +715,10 @@ def main(argv=None) -> int:
 
         journal.STATE = Path(a.state) if a.state else journal.STATE
         return throughput.main(a)
+    if a.cmd == "metrics":
+        from fichero_builder import efficiency
+
+        return efficiency.main(a)
     if a.cmd == "health":
         from fichero_builder import health
 
