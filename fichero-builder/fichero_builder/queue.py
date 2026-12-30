@@ -4564,16 +4564,9 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
 
 
 DRAIN: list = [False]
-
-
-def check_drain() -> bool:
-    """#9189: a drain holds new check starts only while no train runs. The re-exec waits for the train (restart_due), so a check start held
-    behind it idled the slots 30-55 min (2026-12-29 02:50, 10:25, 15:36); the drain still holds new trains (the train start reads DRAIN)."""
-    return DRAIN[0] and not train_running()
-
-
+def check_drain() -> bool: return DRAIN[0] and not train_running()  # #9189: a drain holds new check starts only while no train runs (the re-exec waits for it; checks idled 30-55 min); the train start still reads DRAIN
 DRAIN_MAX_S = 15 * 60  # 2026-11-11: a live worker session held the re-exec off 5 h; every other lane's check waited, silently, for a hand restart
-DRAIN_ALERTED: list = [0.0]  # the DRAIN_SINCE a `drain-stalled` alert was raised for: one alert a drain spell
+DRAIN_SINCE, DRAIN_ALERTED = [0.0], [0.0]  # DRAIN_ALERTED: the DRAIN_SINCE a `drain-stalled` alert was raised for: one alert a drain spell
 
 
 def drain_alert(chains: dict | None) -> None:
@@ -4587,7 +4580,6 @@ def drain_alert(chains: dict | None) -> None:
     alive = f"chains {', '.join(live) or 'none'}; train {train or ('second' if train_running() else 'none')}; builds {sum(t.is_alive() for t in BUILDS)}"
     alert("-", "drain-stalled", f"the loop waited {DRAIN_MAX_S // 60} min for a re-exec after the code or [check]/[jail] rules on disk changed; still alive: {alive}",
           str(journal.STATE / "journal.jsonl"), [])
-DRAIN_SINCE: list = [0.0]
 WAIT_TOLD: set = set()  # (lane, head) whose `waiting-for-worker` row this process wrote
 BUILDS: list = []  # the post-landing dev builds' threads: a re-exec waits for them
 
