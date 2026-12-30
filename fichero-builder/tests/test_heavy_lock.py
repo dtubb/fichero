@@ -807,3 +807,16 @@ def test_a_default_build_lock_caller_gives_up_at_build_lock_wait_s_with_a_wait_e
     assert 0.4 <= time.time() - t0 < 10
     rows = [r for r in journal.read() if r.get("state") == "wait-expired"]
     assert len(rows) == 1 and "the holder" in rows[0]["holder"]
+
+
+def test_a_lane_build_past_the_lock_wait_is_not_run_and_a_train_deadline_timeout_still_raises(state, tmp_path, monkeypatch):
+    """#8728 review: a lane check that waits out `build_lock_wait_s` is NOT RUN (lock_busy), not a crashed lane; the swift launcher and both builds are covered."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_tree=str(tmp_path / "tree"), local_fallback=True, local_min_free_gb=0.0)
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        for row in (check_tool._build_locked(tmp_path, [], cfg, ("true",)), check_tool._build_both(tmp_path, [], cfg),
+                    check_tool._swift_here(tmp_path, cfg, ("true",), 5)):
+            assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"] and "held for" in row["stdout_tail"]

@@ -979,8 +979,6 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
     return place
 
 
-
-
 def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = False) -> Config:
     """local.flow.one-router for a rung on `[check].build_remote` (manager msg-7: every Mac runner has Xcode): the router's pick
     (heavy, the other held slots' runners last) as build_remote; build_remote itself when none fits; unchanged without one.
@@ -2091,6 +2089,7 @@ def _side_by_side(cfg: Config) -> bool:
     return True
 
 
+@daily_lock.not_run_on_wait_expired
 def _build_both(root, changed: list[str], cfg: Config) -> dict:
     """The Mac build and `build_ios` at once. `[check].build_lock` is held across both, so no other ladder rewrites a tree meanwhile;
     each build has its own tree (the iOS one beside the Mac one, `<build_tree>-ios`, here and on the runner as `build-tree-ios`), made
@@ -2706,7 +2705,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                         said = said or (_train_waiting(lp) and (journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True))  # the row is said once per wait, by whoever sees a train waiting
                         if time.time() - t0 >= wait_s:
                             journal.append("check", state="wait-expired", rung=str(_KEY[0]), holder=(h := lp.read_text().strip()[:80]), detail=f"{_KEY[0]}: the build lock held by {h} stayed held for {wait_s:g} s")
-                            raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
+                            raise daily_lock.LockWaitExpired(f"the build lock stayed held for {wait_s:g} s") from None
                         time.sleep(min(1.0, BUILD_YIELD_S, wait_s / 4))
             elif train:
                 want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
@@ -2758,6 +2757,7 @@ def build_lock_free(cfg: Config) -> bool:
     return not _train_waiting(lp)
 
 
+@daily_lock.not_run_on_wait_expired
 @_heavy("xcodebuild (the build rung)")
 def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: str = "build") -> dict:
     cmd = cmd or tuple(cfg.build)
@@ -2783,8 +2783,6 @@ def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: 
         if r["ok"] and key:
             _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
-
-
 
 
 ROUTE_KEY = re.compile(r"^(GET|POST|PUT|PATCH|DELETE) (/\S*)$")
@@ -4161,6 +4159,7 @@ def _in_hours(cfg: Config, hosts: tuple) -> tuple:
     return tuple(h for h in hosts if not out_of_hours(cfg, h)) or hosts
 
 
+@daily_lock.not_run_on_wait_expired
 def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
     """A Swift test command on this Mac, the last build runner (`"local"` in `[check].build_remotes`). None unless `[check].local_fallback`
     is on, or when this Mac has less than `local_min_free_gb` free. One heavy job at a time under the build lock, in the stable build tree
