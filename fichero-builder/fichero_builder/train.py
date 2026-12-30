@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import git_locks, journal, package_only, runner_wait, swift_reach, work
+from fichero_builder import git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, work
 from fichero_builder.train_files import failure_line as _failure_line
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
@@ -288,7 +288,7 @@ def _stopped(e: OutOfTime, steps: list[dict], clock: Callable) -> Result:
         res.why = str(e.args[2]).strip().splitlines()[0][:300] if str(e.args[2]).strip() else "swift-tests or ui-smoke not run"
         res.bisect.append(f"swift-held {'%.0f' % (clock() - e.args[1])} s in: {res.why}: its steps wait for a runner that fits")
         return res
-    res.again, res.result = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled"
+    res.again, res.result, res.why = [s["key"] for s in steps if s["key"] not in res.back], "timeout" if len(e.args) < 3 else "cancelled", "" if len(e.args) < 3 else str(e.args[2])[:300]
     res.bisect.append(f"stopped: past the train's time limit ({'%.0f' % (clock() - e.args[1])} s in)" if len(e.args) < 3
                       else f"cancelled {'%.0f' % (clock() - e.args[1])} s in: {e.args[2]}")
     return res
@@ -323,7 +323,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 res.rungs.append({**passed[name], "resumed": True})
                 continue
             t0 = clock()
-            ok, out = rung(name, on)
+            ok, out = rung_stall.supervise(rung, name, on, tid=tid)  # #9096: no progress and no child process for its limit: ended, run once more
             row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
             if infra and ok is False and row.get("infra_final"):  # its retry on another runner was spent inside the rung
                 res.rungs.append(row)
@@ -332,7 +332,7 @@ def _run_train(steps, merge, rung, rungs_for, tid, clock, deadline, touches_swif
                 res.rungs.append({**row, "retried": True})
                 _stop(res, t_start, deadline, clock)
                 t0 = clock()
-                ok, out = rung(name, on, retry=True)
+                ok, out = rung_stall.supervise(rung, name, on, tid=tid, retry=True)
                 row = _row(rung, name, ok, out, round(clock() - t0, 1), phase, on)
                 if ok is False and row.get("infra") or ok is None and row.get("base_not_run"):
                     res.rungs.append(row)
