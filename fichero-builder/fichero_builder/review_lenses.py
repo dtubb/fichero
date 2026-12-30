@@ -114,7 +114,7 @@ def diff_adds(diff: str) -> dict:
             line = int(m[1])
         elif ln.startswith("+") and path:
             body = ln[1:]
-            if (d := _DEF.match(body)) and not (d[1] or d[2]).startswith("_"):
+            if (d := _DEF.match(body)) and not (d[1] or d[2]).startswith("_") and not re.search(r"(^|/)tests?/", path):
                 out["defs"].append((path, line, d[1] or d[2]))
             elif r := _ROUTE.match(body):
                 out["routes"].append((path, line, r[1]))

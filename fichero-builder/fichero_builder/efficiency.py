@@ -102,7 +102,10 @@ def phase_minutes(rows: list[dict]) -> dict[str, float]:
 
 
 def hourly(rs: list[dict], hours: float = 1.0, since: str = "") -> dict:
-    """The numbers of the hourly line: the steps that landed at or after `since` (the rows may reach back before it, for their queued time)."""
+    """Why this sits beside `throughput.compute` (which `builder health` reads): throughput scales the window's `cost` rows, with no
+    tier and no step; this line counts the steps that landed and the USD of their own `step` rows, by tier, so a landing's cost is the
+    cost of that step. The owner reads this line for cost per landing and `builder health` for the queue's state.
+    The numbers of the hourly line: the steps that landed at or after `since` (the rows may reach back before it, for their queued time)."""
     landed = [s for s in steps(rs) if s["landed"] and s["landed"] >= since]
     closed = {i for s in landed for i in s["issues"]}
     usd = {t: sum(s["usd"][t] for s in landed) for t in TIERS}
