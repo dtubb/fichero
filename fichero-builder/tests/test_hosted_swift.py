@@ -330,4 +330,3 @@ def test_an_id_no_built_target_declares_is_refused_at_once_and_named_before_any_
         res = _yml([named])
         assert res["state"] == "wait" and named in res["detail"] and "not pushed" not in res["detail"], res
         assert not yml["fetch"], "nothing dispatched"
-
