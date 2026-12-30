@@ -4,7 +4,7 @@ import Foundation
 extension ActionLibraryService {
     /// Set the script (and optionally the language) of documents through `PATCH /api/documents/language-script`
     /// (#8460): the same audited `document.set_language_script` action the CLI and MCP reach, answering the
-    /// audit row that undoes it. The caller registers it as a step (`UndoableChange.run`).
+    /// audit row that undoes it. The caller registers it as a step (`UndoableChange.run`) on the window's UndoManager.
     func setDocumentsLanguageScript(
         documentIds: [String], language: String? = nil, script: String? = nil
     ) async throws -> String? {
