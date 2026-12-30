@@ -52,6 +52,27 @@ def test_a_restart_mid_chain_resumes_the_step_and_never_lands_it_twice(state):
     assert (journal.STATE / "loop.pid").read_text().strip() == str(os.getpid()), "the loop names itself for the watchdog"
 
 
+def test_a_restart_mid_review_starts_the_review_again_and_lands_once(state):
+    """local.restart-resumes-the-night (#8738): a review stage running at the crash starts again, never lands twice (the check stage: the test above)."""
+    stage_at_crash = "reviewing"
+    lane(state)
+    fake = Fake()
+    crashed = []
+
+    def chain(lane_, step, stage):
+        if not crashed:
+            stage("checking"), stage(stage_at_crash)
+            crashed.append(1)
+            raise KeyboardInterrupt
+        return Fake.chain(fake, lane_, step, stage)
+    fake.procs.chain = chain
+    with pytest.raises(KeyboardInterrupt):
+        queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None)
+    assert steps()["1.1"]["state"] == stage_at_crash
+    assert queue.run(fake.procs, workers_n=1, push=True, heartbeat=True, out=lambda s: None) == 0
+    assert fake.landed_calls == [("h1.1", True), ("h1.2", True)], "each step landed once"
+
+
 def test_a_red_with_no_live_session_starts_a_new_one_on_a_fix_brief_with_the_findings(state):
     """run.loop-fix-rounds / run.loop-tell: the findings went into the feed of a session that was gone; now a new session
     starts on the step's brief plus the findings."""

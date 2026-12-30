@@ -166,3 +166,19 @@ def test_a_parked_step_keeps_its_place_ahead_of_the_steps_that_wait_for_it(state
     queue.save(lanes)
     assert queue.reorder("m1", "1.2", "park") == ""
     assert [(s["step"], s["state"]) for s in queue.load()[0]["steps"]] == [("1.1", "landed"), ("2.1", "queued"), ("1.2", "parked"), ("1.3", "queued"), ("1.4", "queued")]
+
+
+@pytest.mark.parametrize("step_state", ["sent", "fixing", "blocked"])
+def test_dismissing_an_alert_leaves_a_step_whose_session_is_at_work_where_it_is(state, step_state):
+    """local.dismiss-never-parks-in-flight (#8738): a step sent back, retried or blocked with a live session is not parked by Dismiss or Dismiss All."""
+    queue.add("ext", "/w/ext", "batch-1", str(state / "b"), [7], kind="external")
+    lanes = queue.load()
+    lanes[0]["steps"][0].update(state=step_state, proc="proc-1", session="live")
+    queue.save(lanes)
+    a1 = queue.alert("ext", "batch-1", "red", "/e", ["retry", "park"])
+    a2 = queue.alert("ext", "batch-1", "again", "/e", ["retry"])
+    assert cli.main(["alert", a1, "dismiss", "--state", str(journal.STATE)]) == 0
+    assert cli.main(["alert", "all", "dismiss", "--state", str(journal.STATE)]) == 0
+    assert sorted(i for i, act in _answers() if act == "dismiss") == sorted([a1, a2])
+    (s,) = queue.load()[0]["steps"]
+    assert s["state"] == step_state and s["proc"] == "proc-1", "dismissed, the step still where it was"

@@ -62,7 +62,28 @@ def deliver(tmux: Callable[..., str], target: str, text: str, sleep: Callable[[f
     return False
 
 
-def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tuple[int, str]:
+def current_address(task: str) -> dict | None:
+    """dev-workflows.run.worker-address: the newest `worker` row of the task in the journal is its current generation's address.
+    A row with no pane or generation (an older row) is an error naming the row, never a KeyError."""
+    rows = journal.read_cached(markers=(b'"event": "worker"',), keep=lambda r: r.get("event") == "worker", cap=journal.KEY_CAP)
+    mine = [r for r in rows if r.get("task") == task]
+    if not mine:
+        return None
+    if "pane" not in mine[-1] or "generation" not in mine[-1]:
+        raise ValueError(f"the newest worker row of {task} has no pane or generation: {sorted(mine[-1])}")
+    return {"pane": mine[-1]["pane"], "generation": mine[-1]["generation"]}
+
+
+def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None, task: str | None = None, generation: int | None = None) -> tuple[int, str]:
+    if task is not None:  # a message to a stale generation is refused naming the current one
+        try:
+            cur = current_address(task)
+        except ValueError as e:
+            return 1, f"ERROR: {e}"
+        if cur is None:
+            return 1, f"ERROR: no worker registered for {task}"
+        if (pane, generation) != (cur["pane"], cur["generation"]):
+            return 1, f"ERROR: {pane} (generation {generation}) is stale: {task} is at {cur['pane']}, generation {cur['generation']}"
     if pane not in _tmux("list-panes", "-a", "-F", "#{pane_id}").stdout.split():
         return 1, f"ERROR: no pane {pane}"
     if len(msg) > LONG:
@@ -87,6 +108,9 @@ def send(pane: str, msg: str, sleep=time.sleep, feed: str | None = None) -> tupl
 
 
 def main(a) -> int:
-    rc, out = send(a.pane, " ".join(a.message))
+    if (a.task is None) != (a.generation is None):
+        print("ERROR: --task and --generation go together")
+        return 2
+    rc, out = send(a.pane, " ".join(a.message), task=a.task, generation=a.generation)
     print(out)
     return rc

@@ -296,7 +296,7 @@ def main(argv=None) -> int:
     pw.add_argument("--swiftlint", help="check_swiftlint_warning_ratchet.py --json output"), pw.add_argument("--ruff", help="a JSON object {rule: count}")
     pw.add_argument("--pbxproj", help="a project.pbxproj: phases with no outputs are listed"), pw.add_argument("--file", action="store_true", help="file and close the issues")
     tl = sub.add_parser("tell", help="a message into a Claude Code pane, submitted; over 400 characters it goes to a file and the pane reads it")
-    tl.add_argument("pane"), tl.add_argument("message", nargs="+"), tl.add_argument("--state")
+    tl.add_argument("pane"), tl.add_argument("message", nargs="+"), tl.add_argument("--state"), tl.add_argument("--task"), tl.add_argument("--generation", type=int)
     ts = sub.add_parser("test", help="the pinned pytest over test paths on the land branch's tip (or --head) in a scratch tree, as the jail user, local or [check].remote; one test row")
     ts.add_argument("paths", nargs="+"), ts.add_argument("--head", default=""), ts.add_argument("--root", default=str(Path.cwd())), ts.add_argument("--state")
     ln = sub.add_parser("lane", help="ticked issues as one lane: a cluster brief from them, queued as a worker lane in the jail (the console's Start as one lane)")

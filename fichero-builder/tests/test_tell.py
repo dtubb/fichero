@@ -76,3 +76,53 @@ def test_a_message_not_confirmed_submitted_exits_non_zero_and_journals_one_row_n
     assert "did not submit" in capsys.readouterr().out
     rows = [r for r in journal.read() if r.get("event") == "tell"]
     assert len(rows) == 1 and rows[0]["pane"] == "%9" and rows[0]["state"] == "undelivered" and rows[0]["detail"]
+
+
+def _fake_tmux(tmp_path, monkeypatch):
+    b = tmp_path / "bin"
+    b.mkdir()
+    log = tmp_path / "keys"
+    (b / "tmux").write_text(f'#!/bin/sh\ncase "$1" in list-panes) echo "%1"; echo "%2";; capture-pane) echo "❯ ";; send-keys) shift; echo "$@" >> {__import__("shlex").quote(str(log))};; esac\n')
+    (b / "tmux").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
+    monkeypatch.setattr(tell.time, "sleep", lambda s: None)
+    return log
+
+
+def test_a_tell_to_a_stale_generation_is_refused_naming_the_current_one(tmp_path, monkeypatch):
+    """dev-workflows.run.worker-address (Step 2.2): the journal's newest `worker` row of the task is its address; a message reaches only that generation."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    journal.append("worker", task="w5", pane="%1", generation=1)
+    journal.append("worker", task="w5", pane="%2", generation=2)
+    assert tell.current_address("w5") == {"pane": "%2", "generation": 2}
+    rc, out = tell.send("%1", "hello", task="w5", generation=1)
+    assert rc == 1 and "stale" in out and "%2" in out and "generation 2" in out
+    assert not log.exists(), "nothing was typed into the dead pane"
+    assert cli.main(["tell", "%1", "--task", "w5", "--generation", "1", "hello"]) == 1
+    assert not log.exists()
+    assert tell.send("%2", "hello", task="w5", generation=2)[0] == 0
+    assert "-l hello" in log.read_text()
+
+
+def test_a_tell_to_a_task_with_no_registered_worker_is_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    rc, out = tell.send("%1", "hello", task="nobody", generation=1)
+    assert rc == 1 and "no worker" in out and not log.exists()
+
+
+def test_a_task_whose_newest_worker_row_has_no_pane_or_generation_is_refused_with_a_message(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    journal.append("worker", task="w6", window="w")
+    rc, out = tell.send("%1", "hello", task="w6", generation=1)
+    assert rc == 1 and "no pane or generation" in out and "w6" in out and not log.exists()
+
+
+def test_a_task_or_a_generation_given_alone_is_refused_with_exit_2_and_types_nothing(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    log = _fake_tmux(tmp_path, monkeypatch)
+    assert cli.main(["tell", "%1", "--task", "w5", "hi"]) == 2
+    assert cli.main(["tell", "%1", "--generation", "1", "hi"]) == 2
+    assert "go together" in capsys.readouterr().out and not log.exists()
