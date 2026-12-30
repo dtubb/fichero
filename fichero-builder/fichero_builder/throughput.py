@@ -32,7 +32,7 @@ def _open(p: Path):
     return gzip.open(p, "rb") if p.suffix == ".gz" else p.open("rb")
 
 
-def rows(since: str, until: str, state: Path | None = None) -> list[dict]:
+def rows(since: str, until: str, state: Path | None = None, skip: tuple = SKIP) -> list[dict]:
     """Every row with since <= ts < until (dates or timestamps), from every journal file whose date can hold one."""
     out = []
     for p in files(state):
@@ -43,7 +43,7 @@ def rows(since: str, until: str, state: Path | None = None) -> list[dict]:
             continue
         with _open(p) as f:
             for line in f:
-                if any(s in line for s in SKIP) or (b'"event": "slots"' in line and b"refused" not in line):
+                if any(s in line for s in skip) or (b'"event": "slots"' in line and b"refused" not in line):
                     continue
                 try:
                     r = json.loads(line)

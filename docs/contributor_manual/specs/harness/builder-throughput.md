@@ -466,6 +466,15 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   The loop writes one `throughput` journal row at local midnight with the day's numbers. A fixture journal cut from
   2026-12-10 to 12-14 pins the baseline column. This carries `local.throughput.velocity-is-reported`. Test: owed, in a
   new builder test file (the fixture prints 26.8 landings a day, 44% green, 1.37 steps a train, 3.4 sends). *Tests:* `fichero-builder/tests/test_throughput.py`.
+- `local.throughput.daily-speed-row` [OK] (#9179) — `builder speed --day [DATE]` writes one `speed` journal row (`kind` day) for the local day
+  (once: a second call writes nothing), and the velocity check writes an hourly rolling one (`kind` rolling, the 24 h before) with:
+  landings, loop gap hours (the sum of gaps over 10 minutes between `loop tick` rows, a gap counted in the window its end tick is in),
+  trains and green by area (a train row with no `area` counts in the apps area), median green train minutes by area, the apps track's busy hours
+  (the union of its trains' spans), steps per green train, the first-pass rate (landed steps with at most one check), checks per landed
+  step, writer-hours (`cost` seconds) and the writer-hours of lanes with no landing. Four velocity rules (`speed.rules`, merged into
+  `watchdog.velocity`) alert: a loop gap over 10 minutes in the last hour; apps-area green under 50% over the last 10 of its trains; first pass
+  under 40% over the last 20 landings; zero-landing writer-hours over 30% of the last 24 h. *Tests:* `fichero-builder/tests/test_speed_row.py`
+  (the fixture `tests/fixtures/journal-day.jsonl` gives 75 landed and 53 green of 68 trains for 2026-12-26; each rule fires once on rows that cross its line).
 - `local.throughput.a-train-row-says-why` [OK] (#7762) — every `train` row with `result` carries `cause`, one of
   `green`, `new-red`, `base-red` (the base could not answer), `flaky`, `infra`, `conflict`, `timeout`, `restart`, set
   where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train

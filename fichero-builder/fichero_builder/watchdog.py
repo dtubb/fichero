@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import check_tool, journal, nightly
+from fichero_builder import check_tool, journal, nightly, speed
 
 SILENT_S = 20 * 60           # a working session with no output this long
 SLOW_FACTOR = 2.0            # a step past this many times its lane's median land time
@@ -289,7 +289,7 @@ def velocity(rows: list[dict], lanes: list[dict], train_size: int, now: float) -
     idle = sum(1 for x in lanes if x.get("feed") and x.get("cursor", 0) < len(x.get("steps", [])) and x["steps"][x["cursor"]].get("state") != "sent")
     if idle > 3:
         hit("idle-sessions", idle, "idle-sessions")
-    return hits
+    return hits + speed.rules(rows, now)  # #9179: loop gap, app green, first pass, zero-landing writer-hours
 
 
 def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: float, alert: Callable[[str], str]) -> list[dict]:
@@ -298,6 +298,8 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
     last = next((r for r in reversed(rows) if r.get("event") == "velocity"), {})
     if hits and {h["metric"] for h in hits} != {h["metric"] for h in last.get("hits", [])}:
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
+    if now - max([speed._ts(r["ts"]) for r in rows if r.get("event") == "speed" and r.get("kind") == "rolling"] or [0.0]) >= 3600:
+        journal.append("speed", kind="rolling", **speed.rolling(rows, now))  # #9179: the hourly row
     journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits
 

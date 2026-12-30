@@ -283,6 +283,8 @@ def main(argv=None) -> int:
     tp.add_argument("--state")
     mt = sub.add_parser("metrics", help="the one hourly line the owner reads: landings and closes per hour, tokens and USD per landing by tier, median queued-to-landed, busiest wait (plan.efficiency.hourly-line)")
     mt.add_argument("--hours", type=float, default=1.0), mt.add_argument("--json", action="store_true"), mt.add_argument("--state")
+    sp = sub.add_parser("speed", help="the five measures that explain a slow day, as one `speed` row (#9179)")
+    sp.add_argument("--day", nargs="?", const="", metavar="DATE", help="write the day's row (default: yesterday)"), sp.add_argument("--state")
     hl = sub.add_parser("health", help="the hourly builder numbers beside their targets: landings, trains, outcomes, waits, backlog, builds, waste (local.health.hourly-numbers)")
     hl.add_argument("--hours", type=float, default=1.0), hl.add_argument("--json", action="store_true"), hl.add_argument("--state")
     hl.add_argument("--strict", action="store_true", help="exit 1 when any number is off target")
@@ -719,6 +721,11 @@ def main(argv=None) -> int:
         from fichero_builder import efficiency
 
         return efficiency.main(a)
+    if a.cmd == "speed":
+        from fichero_builder import speed
+
+        journal.STATE = Path(a.state) if a.state else journal.STATE
+        return speed.main(a)
     if a.cmd == "health":
         from fichero_builder import health
 
