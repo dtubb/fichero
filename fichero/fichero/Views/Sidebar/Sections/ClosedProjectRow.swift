@@ -12,8 +12,8 @@ struct ClosedProjectRow: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-            .accessibilityIdentifier("sidebar.closedProject.\(entry.path)")
-            .accessibilityHint("Closed. Opens the project.")
+        .accessibilityIdentifier("sidebar.closedProject.\(entry.path)")
+        .accessibilityHint("Closed. Opens the project.")
     }
 }
 
@@ -35,7 +35,8 @@ extension SidebarView {
         EngineConfig.requiresExternalBackendConnection ? [] : ClosedProjectRows.rows(
             known: KnownLibraryRegistryStore.shared.libraries,
             openPaths: libraryManager.openLibraries.map(\.url.path),
-            exists: { KnownLibraryRegistryStore.shared.pathsOnDisk.contains($0) })
+            exists: { KnownLibraryRegistryStore.shared.pathsOnDisk.contains($0) },
+            keys: KnownLibraryRegistryStore.shared.canonicalKeys)
     }
 }
 

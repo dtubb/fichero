@@ -21,6 +21,8 @@ final class KnownLibraryRegistryStore {
     private(set) var libraries: [KnownLibraryMenuEntry] = []
     /// Which known paths exist on disk, stat-ed off the main actor on each refresh so the sidebar never stats in `body` (#9097).
     private(set) var pathsOnDisk: Set<String> = []
+    /// `LibraryManager.canonicalLibraryKey` of each known path (it resolves symlinks, so it stats), computed with `pathsOnDisk`.
+    private(set) var canonicalKeys: [String: String] = [:]
     private(set) var fetchError: String?
 
     private let apiClient: APIClient
@@ -76,10 +78,17 @@ final class KnownLibraryRegistryStore {
                 // The always-there project is always open and has no name (ruled 2026-10-10): it is
                 // never a recent project to open.
                 let fresh = body.libraries.filter { !AlwaysThereProject.isPackage(path: $0.path) }.map(Self.menuEntry)
-                let onDisk = await Task.detached { Set(fresh.map(\.path).filter { FileManager.default.fileExists(atPath: $0) }) }.value
+                let (onDisk, keys) = await Task.detached {
+                    let paths = fresh.map(\.path)
+                    return (Set(paths.filter { FileManager.default.fileExists(atPath: $0) }),
+                            Dictionary(
+                                paths.map { ($0, LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0))) },
+                                uniquingKeysWith: { first, _ in first }))
+                }.value
                 // Assign only on change: every assignment re-renders the sidebar, and this runs every 5 s.
                 if fresh != libraries { libraries = fresh }
                 if onDisk != pathsOnDisk { pathsOnDisk = onDisk }
+                if keys != canonicalKeys { canonicalKeys = keys }
                 fetchError = nil
             default:
                 fetchError = "Unexpected response from registry"
@@ -274,8 +283,12 @@ struct KnownLibraryMenuEntry: Identifiable, Equatable {
 enum ClosedProjectRows {
     /// The known projects to show closed: not open here, not the always-there project, and still on disk (a missing
     /// package has its own row).
-    static func rows(known: [KnownLibraryMenuEntry], openPaths: [String], exists: (String) -> Bool) -> [KnownLibraryMenuEntry] {
-        let key: (String) -> String = { LibraryManager.canonicalLibraryKey(URL(fileURLWithPath: $0)) }
+    /// `keys` are the store's precomputed canonical keys; a path it does not hold (an open project that is not in the known list)
+    /// is keyed by its standardised spelling, which touches no disk.
+    static func rows(
+        known: [KnownLibraryMenuEntry], openPaths: [String], exists: (String) -> Bool, keys: [String: String] = [:]
+    ) -> [KnownLibraryMenuEntry] {
+        let key: (String) -> String = { keys[$0] ?? ($0 as NSString).standardizingPath.precomposedStringWithCanonicalMapping.lowercased() }
         let open = Set(openPaths.map(key))
         var seen = Set<String>()
         return known.filter { entry in
