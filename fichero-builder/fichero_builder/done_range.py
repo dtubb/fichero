@@ -45,7 +45,7 @@ def empty_range(procs, lane: dict, s: dict, row: dict, block, move, end):
     """#9181: the DONE's empty-range outcome, or None when the range holds commits. A stacked part (`part_base`, the head of the part before
     it) counts its range from that base; empty, it lands when origin holds its issue commits (#8565). Any other step counts from origin."""
     if base := s.get("part_base"):
-        if ahead_of_base(lane["worktree"], base) and procs.ahead_of_origin(lane):  # past the part before it AND past origin: a rebase onto newer commits of other lanes is not the part's work
+        if row.get("moved") or (ahead_of_base(lane["worktree"], base) and procs.ahead_of_origin(lane)):  # #6507: a retried batch's commits predate the session; else it must be past the part before it AND past origin: a rebase onto newer commits of other lanes is not the part's work
             return None
         sha = procs.origin_landing(lane, s)
         return land_on_origin(lane, s, sha, CITES, move, end) if sha else tell_back(block, lane["id"], s, *procs.range_state(lane))

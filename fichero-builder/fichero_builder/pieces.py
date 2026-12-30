@@ -243,16 +243,6 @@ def cut_to_piece(lane: dict | None, sha: str, base_ref: str, head_of: Callable[[
     return piece, "" if why else sha, why
 
 
-def can_stack_next(lane: dict, i: int, s: dict, depth: int) -> bool:
-    """#9181: step i, waiting for the train, may carry the next queued step of its lane: the stack under it is under `depth` steps deep."""
-    n, u = 0, s
-    while u.get("stacked_on") and (u := next((y for y in lane["steps"] if y["step"] == u["stacked_on"]), None)) is not None and u["state"] != "landed":
-        n += 1
-    nxt = lane["steps"][i + 1] if i + 1 < len(lane["steps"]) else None
-    return bool(nxt and nxt["state"] == "queued" and s["state"] == "train" and s.get("head") and depth > n
-                and not (s.get("part2") or s.get("left") or "train_back" in s or nxt.get("stack_held")))
-
-
 def stack_next(lane: dict, i: int, s: dict, store, row) -> bool:
     """#9181: the lane's next step starts on step i's head (stacked), the cursor moves to it."""
     nxt = lane["steps"][i + 1]

@@ -806,6 +806,11 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
         store(lane)
         return True
 
+    def carry() -> bool | None:  # s waits for the train (on the stack under it, if any): the lane's next step stacks on it, or its set-aside work goes back on it
+        if ((nxt := lane["steps"][i + 1] if i + 1 < len(lane["steps"]) else None) is None or s["state"] != "train" or "train_back" in s or not s.get("head") or s.get("part2")
+                or s.get("left") or nxt["state"] == "parked" or (fut is not None and not fut.done())):
+            return None
+        return resume(nxt, s) if nxt.get("stack_held") else pieces.stack_next(lane, i, s, store, row) if STACK_DEPTH[0] > len(live_steps(lane)) - 1 and nxt["state"] == "queued" else None
     if s.get("stacked_on"):
         u = lane["steps"][i - 1] if i and lane["steps"][i - 1]["step"] == s["stacked_on"] else None
         if u is None or u["state"] == "landed":  # N landed: N+1 is a step like any other; its chain rebases it onto the land branch
@@ -814,7 +819,7 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
             store(lane)
             return None
         if pieces.stack_waits(lane, i - 1) and s["state"] != "parked":  # #9181: every step of the stack under it waits for the train
-            return pieces.stack_next(lane, i, s, store, row) if pieces.can_stack_next(lane, i, s, STACK_DEPTH[0]) else None  # N waits for its train, N+1 goes on; #9181: or stacks the next on itself (depth 3+)
+            return carry()  # #9181: the stack under it waits: the next step goes on it, or its set-aside work goes back
         if fut is not None and not fut.done():
             return True  # N+1's check ends first; its result is dropped
         if fut is not None:
@@ -845,13 +850,7 @@ def _stack(lane: dict, s: dict, procs: Procs, handles: dict, chains: dict | None
         return True
     if s.get("stack_held") and s["state"] != "parked":  # the step under it landed: the kept work goes on the tree's head
         return resume(s, None)
-    nxt = lane["steps"][i + 1] if i + 1 < len(lane["steps"]) else None
-    if (nxt is None or s["state"] != "train" or "train_back" in s or not s.get("head") or s.get("part2") or s.get("left")
-            or nxt["state"] == "parked" or (fut is not None and not fut.done())):
-        return None
-    if nxt.get("stack_held"):  # N is green again: N+1's kept work goes on its new head
-        return resume(nxt, s)
-    return pieces.stack_next(lane, i, s, store, row) if STACK_DEPTH[0] >= 1 and nxt["state"] == "queued" else None
+    return carry()
 
 
 def stack_ref(lane_id: str, step: str) -> str:

@@ -28,7 +28,7 @@ def test_a_part_range_is_counted_from_the_head_of_the_part_before_it(tmp_path):
 def test_part_two_with_no_commit_past_part_one_and_nothing_on_origin_is_told_back(state, monkeypatch):  # noqa: F811
     lane(state)
     _mark_part("p1head")
-    fake = Fake(moved=True)  # the loop-wide origin range is not empty: only the part's own range counts
+    fake = Fake(moved=False)  # the loop-wide origin range is not empty: only the part's own range counts
     fake.procs.ahead_of_origin = lambda lane_: True
     monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: False)
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
@@ -40,7 +40,7 @@ def test_part_two_with_no_commit_past_part_one_and_nothing_on_origin_is_told_bac
 def test_part_two_whose_issue_commits_are_on_origin_is_landed_not_blocked(state, monkeypatch):  # noqa: F811
     lane(state)
     _mark_part("p1head")
-    fake = Fake(moved=True)
+    fake = Fake(moved=False)
     monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: False)
     fake.procs.origin_landing = lambda lane_, step: "abc123456789"
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
@@ -83,9 +83,26 @@ def test_a_part_with_commits_only_from_origin_moving_past_its_base_is_not_ahead(
     """#9181: past part_base but not past origin (a rebase onto other lanes' commits): told back, not checked."""
     lane(state)
     _mark_part("p1head")
-    fake = Fake(moved=True)
+    fake = Fake(moved=False)
     fake.procs.ahead_of_origin = lambda lane_: False
     monkeypatch.setattr(done_range, "ahead_of_base", lambda wt, base: True)
     queue.tick(fake.procs, {}, workers_n=1, push=False, out=lambda s: None)
     queue.tick(fake.procs, {"m1": "p1"}, workers_n=1, push=False, out=lambda s: None)
     assert queue.load()[0]["steps"][0]["state"] == "blocked"
+
+
+def test_after_the_unwind_the_top_of_a_depth_three_stack_goes_back_on_the_green_step_under_it(tmp_path, monkeypatch):
+    """#9181: 1 sent back, 3 and 2 set aside; 1 green again resumes 2 on its head, and 2 green again resumes 3 on 2's head."""
+    from test_work_tree import _stacked_world, _st
+    fake, tick, _h = _stacked_world(tmp_path, monkeypatch)
+    monkeypatch.setattr(queue, "STACK_DEPTH", [2])
+    tick(8)
+    lanes = queue.load()
+    lanes[0]["steps"][0]["train_back"] = {"ok": False, "kind": "red", "why": "red", "findings": "f"}
+    queue.save(lanes)
+    tick(2)
+    fake.heads["1"], fake.heads["2"] = "h1b", "h2b"
+    tick(8)
+    lane, st = _st()
+    assert ("2", "h1") in fake.resumes and ("3", "h2") in fake.resumes
+    assert st["2"]["stacked_on"] == "1" and st["3"]["stacked_on"] == "2" and "stack_held" not in st["3"]
