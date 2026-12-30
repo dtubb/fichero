@@ -3080,3 +3080,12 @@ def test_a_builder_step_boards_a_builder_train_while_an_engine_train_runs_and_a_
     queue.AREA_SKIPS.clear()
     assert queue._choose_area([_wait(1, "e", 100), _wait(3, "m", 100)], "", procs, frozenset({"engine"}))[0] == "app+engine"
     assert queue._choose_area([_wait(2, "e", 100)], "", procs, frozenset({"engine"})) is None, "never two trains of one area"
+
+
+def test_the_older_other_and_app_tables_reach_the_builder_engine_and_app_engine_trains():
+    """#9183 review: [train.other] and [train.app] settings (#8600 app max_steps = 4) still apply to the areas that grew out of them; an area's own key wins, testers never falls back."""
+    cfg = train.load({"train": {"max_steps": 8, "other": {"min_steps": 2, "max_wait_min": 5}, "app": {"max_steps": 4}, "engine": {"min_steps": 1, "testers": ["mac"]}}})
+    ov = lambda a: train_areas.overlay(cfg, a)  # noqa: E731
+    assert (ov("builder").min_steps, ov("builder").max_wait_min, ov("builder").testers) == (2, 5, ())
+    assert (ov("engine").min_steps, ov("engine").max_wait_min, ov("engine").testers) == (1, 5, ("mac",))
+    assert (ov("app+engine").max_steps, ov("app").max_steps, ov("docs").max_steps) == (4, 4, 8)

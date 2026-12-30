@@ -10,16 +10,8 @@ MEM = ("docs", *PY, "app+engine")  # the areas with a size memory of their own (
 TESTERS = ("hosted-linux", "mac", "hosted-macos", "mac-swift")  # #9183: who may give an area's train its verdict: GitHub's Linux and a Mac gate (builder, engine), GitHub's macOS and the Mac Swift runners (app, app+engine); docs names none (the guards only)
 AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps", "testers")  # what an area table may set; the rest of [train] is shared
 
+FALLBACK = {"builder": "other", "engine": "other", "app+engine": "app"}  # the older table an area without its own setting reads
 BUILDER_PATHS = ("fichero-builder/", "scripts/")  # #9183: the builder area's files
-
-
-def python_area(files: list[str], build_paths: tuple, contract: frozenset | set | tuple) -> str:
-    """#9183: the area of a diff that is not docs: app (Swift only), app+engine (Swift with any other path), builder (BUILDER_PATHS only), else engine.
-    A generated contract output is not Swift evidence, and beside Swift a doc or a contract output is no Python."""
-    builder = [f for f in files if f.startswith(BUILDER_PATHS)]
-    app = [f for f in files if f.startswith(tuple(build_paths or ("\0",))) and f not in contract]
-    engine = [f for f in files if f not in builder and f not in app and not (app and (f in contract or f.startswith("docs/") or ("/" not in f and f.endswith(".md"))))]
-    return ("app+engine" if engine or builder else "app") if app else "builder" if builder and not engine else "engine"
 
 
 def family(area: str) -> str:
@@ -40,8 +32,10 @@ def parse(t: dict) -> dict:
 
 
 def overlay(cfg, area: str):
-    """`cfg` with the area table's keys laid over it ("" or an area with no table: unchanged)."""
-    return replace(cfg, areas={}, **cfg.areas[area]) if cfg.areas.get(area) else cfg
+    """`cfg` with the area table's keys laid over it ("" or an area with no table: unchanged). builder and engine fall back to the
+    `other` table's settings and app+engine to `app`'s (the tables that predate the five areas, e.g. #8600's app max_steps); their own keys win."""
+    own = {**{k: v for k, v in cfg.areas.get(FALLBACK.get(area), {}).items() if k != "testers"}, **cfg.areas.get(area, {})}
+    return replace(cfg, areas={}, **own) if own else cfg
 
 
 def apply(cfg, t: dict):

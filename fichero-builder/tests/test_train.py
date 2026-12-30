@@ -2406,3 +2406,11 @@ def test_with_tests_by_reach_the_trains_unit_tier_runs_the_selection_and_without
         monkeypatch.setattr(check_tool, "unit", unit)
         ok, _out = rung("unit", head)
         assert ok is True and seen == [{"tests_run_elsewhere": False, "end_known": True} if key else {"everything": True}], (key, seen)  # the selected run keeps a changed test and ends known reds
+
+
+def test_a_doc_beside_code_takes_the_area_of_that_code():
+    """#9183 review: a doc file never turns a builder step into engine, and a guard-read file is still code."""
+    bp, gi = ("fichero/",), {"x": ["AGENTS.md"]}
+    assert train.area_of(["fichero-builder/x.py", "docs/a.md", "README.md"], bp, gi) == "builder"
+    assert train.area_of(["fichero-server/src/a.py", "docs/a.md"], bp, gi) == "engine"
+    assert train.area_of(["fichero-builder/x.py", "AGENTS.md"], bp, gi) == "engine"

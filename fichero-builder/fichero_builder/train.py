@@ -114,9 +114,12 @@ def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> 
     if not files:
         return "app"
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
-    if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
+    code = [f for f in files if not ((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed))]
+    if not code:
         return "docs"
-    return train_areas.python_area(files, build_paths, work.CONTRACT_OUTPUTS)
+    if work.app_changed(code, build_paths):  # a doc beside code takes the area of that code (never turns a builder step into engine)
+        return "app+engine" if [f for f in code if not f.startswith(tuple(build_paths)) and f not in work.CONTRACT_OUTPUTS] else "app"
+    return "builder" if all(f.startswith(train_areas.BUILDER_PATHS) for f in code) else "engine"
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
