@@ -217,6 +217,15 @@ def test_in_required_mode_a_green_local_train_with_a_red_or_missing_check_does_n
     assert ci.land_on_checks(green_res(), cfg, h3, "base", said.append, clock=clock, sleep=clock.sleep).landed == ["a/1", "b/2"]
 
 
+def test_a_required_ci_timeout_holds_all_landings_of_a_partly_red_train(state):
+    cfg = ci.Cfg(train="required", xcode_cloud_hours_month=25)
+    res0 = train.Result(id="train-1", candidate="cand", steps=["a/1", "b/2"], landed=["a/1"], back={"b/2": "red"}, result="red")
+    h = FakeHosted({"cand": [[check("engine (1/8)", status="in_progress", conclusion="")]], "base": [[check("train-gate", "success", cid=7)]]})
+    clock = Clock()
+    res = ci.land_on_checks(res0, cfg, h, "base", lambda m: None, clock=clock, sleep=clock.sleep)
+    assert res.landed == [] and res.result == "timeout" and "a/1" in res.again, "the timed-out required CI holds the step the local train cleared"
+
+
 def test_required_is_refused_until_seven_days_of_report_rows_meet_the_time_and_agreement_bars():
     now = time.time()
 

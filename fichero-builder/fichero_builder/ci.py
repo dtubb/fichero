@@ -461,6 +461,9 @@ def land_on_checks(res, cfg: Cfg, h: Hosted | None, base: str, alert: Callable[[
         v = judge(h, res.candidate, base, cfg, alert, push_base=lambda: h.push(base, branch(res.id) + "-base"), clock=clock, sleep=sleep)
         res.ci = {"mode": cfg.train, "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback,
                   "agreed": None if v.fallback or v.timeout else v.ok == local_green, "flaky": v.flaky, "swift": swift_compared(h, res)}
+        if cfg.train == "required" and v.timeout and res.landed:  # a partly red train: the timed-out required CI holds the steps it cleared too
+            res.again, res.landed, res.result = list(res.again) + list(res.landed), [], "timeout"
+            res.bisect.append(f"stopped: no required check completed within [ci].wait_min = {cfg.wait_min:g} min")
         return res
     v = judge(h, res.candidate, base, cfg, alert, push_base=lambda: h.push(base, branch(res.id) + "-base"), clock=clock, sleep=sleep)
     res.ci = {"mode": "required", "checks": v.checks, "minutes": v.minutes, "fallback": v.fallback, "flaky": v.flaky, "cases": v.cases,
