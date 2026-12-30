@@ -1477,7 +1477,7 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
 
 #### Behaviours
 
-- `local.review.beside-the-ladder` [OK] (#6589; built 2026-11-26; on with [review].beside_ladder (default false); the tests live beside the chain fixture in test_work_verb.py) — with `[review].beside_ladder = true` (default false: the review
+- `local.review.beside-the-ladder` [OK] (#6589; built 2026-11-26; on with [review].beside_ladder (default false); the tests live beside the chain fixture in test_work_verb.py) — with `[review].beside_ladder = true` (default false: the review Built (#9190): the committed harness.toml has `beside_ladder = false`, so the review starts after the last rung before the build (guards and red-on-base green) and a guard red starts none; the rule stays for a rules file that turns it on.
   follows a green ladder, as before) a step's review starts when its pinned-checks, ready and diff-bound rungs are
   green and runs while the other rungs run; an instant rung red starts no review. The step leaves `checking` when both
   have ended. A red ladder and a NOT READY at one head make one fix round whose text holds both, each under its own

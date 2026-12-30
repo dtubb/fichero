@@ -683,7 +683,7 @@ gather_min = 3
 max_steps = 4  # manager 2026-12-26 (#8600 app-train-size): a red app train bisects 4 steps, not 8; other areas keep [train].max_steps
 
 [review]
-beside_ladder = true  # manager 2026-12-01: the review starts beside the cheap rungs, not after them (sink 3)
+beside_ladder = false  # #9190: the model review starts after every rung before the build (guards and red-on-base included), so no review runs on a guard-red check (was true, manager 2026-12-01, sink 3; guards fail ~37% of first checks)
 
 [brief]
 # Project rules put at the top of every cluster brief (scripts/harness_brief.py); project names belong here, not in code.
