@@ -191,7 +191,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `setCuration` with an ambiguous server count fetches each requested row in the list by id. *Tests:*
   `fichero/Tests/Unit/general/Models/ClaimStoreTests.swift`,
   `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests.swift`,
-  `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`.
+  `fichero/Tests/Unit/general/Models/InterpretationStoreTests.swift`. Updated #8898: `ReferenceStore.patchReference` takes the generated `ReferencePatchRequest`.
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): the claim, citation and interpretation mutators are built and tested (`ClaimStoreTests`, `KGStoreMutatorSpliceTests`, `InterpretationStoreTests`). `ReferenceStore.runExtractor` and `.resolveReference` drop the engine's returned metadata and the PATCH test seeds no row. Step 7.8 (#8819); Test (to write) in `fichero/Tests/Unit/general/Models/KGStoreMutatorSpliceTests`: `testRunExtractorSplicesTheReturnedReferencesFromSeededRows`.
 - `observable.action-and-backup-store-mutators-splice` — **[PARTIAL]** (#7238) `ActionStore.createAction`,
   `.deleteAction` and `.importAction`, `BackupStore.create` and `.delete`, `AuditStore.undo`,
