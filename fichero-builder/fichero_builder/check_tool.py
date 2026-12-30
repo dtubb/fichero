@@ -3478,13 +3478,13 @@ def _rung_alert(name: str, detail: str) -> None:
     id-less rows could never be dismissed). One open alert per rung and text: a check that says the same again adds nothing."""
     rows = journal.alert_rows()  # #8550: by marker, no cap: an old open alert of the same text is not alerted again
     answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
-    step, what = f"rung-{name}", detail[:300]
-    if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and r.get("id") not in answered for r in rows):
+    step, what, report_only_security = f"rung-{name}", detail[:300], name == "security" and "(report-only)" in detail[:300]  # #8718: auto-dismissed, so "answered" must not reopen it
+    if any(r.get("event") == "alert" and r.get("step") == step and r.get("what") == what and (report_only_security or r.get("id") not in answered) for r in rows):
         return
     n = journal.next_alert_number()
     journal.append("alert", id=f"harness-{step}-{n}", lane="harness", step=step, what=what, evidence="", actions=["dismiss"],
                    rung=name, detail=what)
-    if name == "security" and "(report-only)" in what:  # a report-only scan never blocks: the row says what it saw, the rule answers it
+    if report_only_security:  # a report-only scan never blocks: the row says what it saw, the rule answers it
         journal.auto_answer(f"harness-{step}-{n}", "report-only-security", "dismiss", "a report-only security rung would be red: nothing waits on it")
 
 
