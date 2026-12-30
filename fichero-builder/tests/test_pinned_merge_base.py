@@ -55,3 +55,29 @@ def test_the_lane_diff_leaves_out_a_pinned_file_only_the_base_moved(tmp_path):
     _g(w, "commit", "-qam", "landing")
     assert work.lane_diff(w, "main", lane, "--name-only").split() == ["a.py"]
     assert work.lane_diff(w, "main", lane, paths=("harness.toml",)) == ""
+
+
+def test_a_pinned_file_the_lane_edited_and_the_base_landed_with_the_same_content_is_no_violation(tmp_path):
+    """#9249 rule 2: another step landed the same edit of a pinned file; the lane's copy equals the pinned copy's, so nothing is flagged."""
+    w = tmp_path / "w"
+    w.mkdir()
+    _g(w, "init", "-q", "-b", "main")
+    (w / "harness.toml").write_text('[check]\ncheck_paths = ["harness.toml", "t.py"]\n')
+    (w / "t.py").write_text("1\n")
+    _g(w, "add", "."), _g(w, "commit", "-q", "-m", "base")
+    old = _g(w, "rev-parse", "HEAD")
+    _g(w, "checkout", "-q", "-b", "lane")
+    (w / "t.py").write_text("2\n")
+    _g(w, "commit", "-qam", "lane edits a pinned file")
+    lane = _g(w, "rev-parse", "HEAD")
+    _g(w, "checkout", "-q", "main")
+    (w / "t.py").write_text("2\n")
+    _g(w, "commit", "-qam", "a landing makes the same edit")
+    pinned = tmp_path / "pinned"
+    subprocess.run(["git", "clone", "-q", str(w), str(pinned)], check=True, capture_output=True)
+    cfg = ct.load(pinned)
+    assert ct.pinned_violations(w, old, lane, cfg, pinned) == []
+    _g(w, "checkout", "-q", "lane")
+    (w / "t.py").write_text("3\n")
+    _g(w, "commit", "-qam", "lane differs")
+    assert ct.pinned_violations(w, old, _g(w, "rev-parse", "HEAD"), cfg, pinned) != []

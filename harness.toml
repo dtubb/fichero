@@ -624,6 +624,8 @@ disk_floor_gb = 10  # owner floor restored 2026-11-22 15:50 (Pro 36 GB free)
 follow_min_s = 1800
 # local.rework.two-rounds-then-set-aside (#7762): two fix rounds, then the step is parked with one alert and its lane goes on (code default 3)
 max_rounds = 3  # manager 2026-12-18 reconcile: 3, as it has run live (the code default); 2 would park more steps
+# #9249 rule 3: a review NOT READY (or red) goes back to the worker by itself this many rounds; past it the step waits for a person (code default 2)
+rounds = 2
 
 [loop.approved_pinned]
 # #6466: a maintainer lane's pinned-checks refusal naming ONLY these files at exactly these blobs is approved by itself
