@@ -142,3 +142,11 @@ def test_the_hosted_swift_runs_beside_the_parts_and_never_makes_the_night_red(st
                         hosted_swift=lambda s, n: ("red", "5", SWIFT_RED), tree="/wt")
     assert nightly.run_night(cfg, r, "abc1234567", "2026-12-10", lambda m: pytest.fail(m)) is True
     assert [x["plan"] for x in journal.read() if x["event"] == "tip-full"] == [tip_full.GITHUB]
+
+
+def test_the_nightly_runs_every_swift_plan_whole_with_no_selection_by_reach():
+    """#8600 swift-by-reach: a train runs the suites its diff reaches; the nightly's plans run whole, every suite of every plan."""
+    for plan, test_plan, _dest in tip_full.SWIFT_PLANS:
+        line = tip_full.shell(plan, "/t", "/r.xcresult")
+        assert f"-testPlan {test_plan}" in line and line.rstrip().endswith("test 2>&1")
+        assert "-only-testing" not in line and "-skip-testing" not in line
