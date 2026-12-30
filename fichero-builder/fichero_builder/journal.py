@@ -84,14 +84,9 @@ def _write_whole(p: Path, data: bytes) -> None:
     fd = os.open(p, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
     try:
         before = os.fstat(fd).st_size
-        try:
-            n = os.write(fd, data)
-        except OSError as e:
-            if e.errno == errno.ENOSPC and os.fstat(fd).st_size > before:
-                os.ftruncate(fd, before)
-            raise
+        n = os.write(fd, data)  # a write that raises wrote nothing: any growth since `before` is another process's rows, never cut
         if n < len(data):
-            if os.fstat(fd).st_size == before + n:  # nobody else appended meanwhile
+            if os.fstat(fd).st_size == before + n:  # nobody else appended meanwhile (ponytail: another append can still land between this fstat and the ftruncate; a lock would close it)
                 os.ftruncate(fd, before)
             raise OSError(errno.ENOSPC, "No space left on device")
     finally:

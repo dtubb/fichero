@@ -45,6 +45,15 @@ def test_second_holder_waits_on_the_lock_and_it_is_a_real_flock():
         pass  # free again
 
 
+@pytest.fixture(autouse=True)
+def _no_held_rows():
+    journal._HELD.clear()
+    journal._DROPPED[0] = 0
+    yield
+    journal._HELD.clear()
+    journal._DROPPED[0] = 0
+
+
 def _fill(monkeypatch, full, partial=False):
     real = os.write
 
@@ -100,3 +109,18 @@ def test_the_held_rows_are_capped_and_the_drop_is_one_row_when_the_disk_frees(mo
     rows = journal.read()
     assert [e["count"] for e in rows if e["event"] == "journal-dropped"] == [8]
     assert [e.get("task") for e in rows if e["event"] == "worker"][-1] == "after"
+
+
+def test_a_row_another_process_appended_before_a_failed_write_survives(monkeypatch):
+    """#8717 review: a write that raises wrote nothing, so growth since the size read is another process's row and is never cut back."""
+    journal.append("worker", task="before", window="w")
+    real = os.write
+
+    def fake(fd, data):
+        with open(journal.path(), "a") as other:  # another process appends between our fstat and our write
+            other.write('{"event": "worker", "task": "theirs", "window": "w"}\n')
+        monkeypatch.setattr(journal.os, "write", real)
+        raise OSError(errno.ENOSPC, "No space left on device")
+    monkeypatch.setattr(journal.os, "write", fake)
+    journal.append("worker", task="held", window="w")
+    assert [e.get("task") for e in journal.read()] == ["before", "theirs"]
