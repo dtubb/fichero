@@ -75,4 +75,3 @@ public enum EngineRestartPolicy {
         return "Fichero Server is busy: no answer for \(failures * pingSeconds) s. It is not restarted while it works."
     }
 }
-
