@@ -53,7 +53,8 @@ def _rebake_for(r, tmp_path):
     def rebake(merged, only=None):
         tree = tmp_path / f"tree-{merged[:8]}"
         tree.mkdir()
-        subprocess.run(f"git archive {merged} | tar -x -C {tree}", shell=True, cwd=r, check=True)
+        subprocess.run(["git", "archive", "-o", str(tree) + ".tar", merged], cwd=r, check=True)
+        subprocess.run(["tar", "-xf", str(tree) + ".tar", "-C", str(tree)], check=True)
         for line in autofix.guard_data_lines(sys.executable, only):
             subprocess.run(line, shell=True, cwd=tree, check=True)
         return {f: (tree / f).read_text() for f in only}
@@ -90,6 +91,16 @@ def test_a_rebake_that_raises_leaves_the_train_conflict_standing_not_a_crash(tmp
     _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-3", rebake=boom, tid="t")
     assert list(bad) == [heads[1]]
     assert any(x.get("event") == "rebake" and x.get("ok") is False and "TimeoutError" in x.get("detail", "") for x in journal.read())
+
+
+def test_a_rebake_that_fails_with_a_reason_has_that_reason_in_the_rebake_row(tmp_path):
+    r, base, heads = _two_heads(tmp_path, {"o": {"a.py": 1700}}, {"o": {"a.py": 1500}}, [{"o": {"a.py": 1600}}, {"o": {"a.py": 1650}}])
+
+    def failed(merged, only=None):
+        failed.why = "the guard exited 2"
+    _cand, bad = train.git_merge(str(r), base, heads, "refs/train/t-4", rebake=failed, tid="t")
+    assert list(bad) == [heads[1]]
+    assert any("the guard exited 2" in x.get("detail", "") for x in journal.read() if x.get("event") == "rebake")
 
 
 def test_guard_data_lines_run_each_files_guard_into_that_file():

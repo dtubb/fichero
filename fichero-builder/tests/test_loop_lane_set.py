@@ -21,6 +21,12 @@ def state(tmp_path, monkeypatch):
     return tmp_path
 
 
+@pytest.fixture(autouse=True)
+def _memory_plenty(monkeypatch):
+    monkeypatch.setattr(queue.budget, "machine", lambda: {"free_mb": 100000, "pressure": "normal", "load1": 0.0})
+    monkeypatch.setattr(queue.budget, "session_rss_mb", lambda: 200.0)
+
+
 def test_the_loop_ticks_only_the_lanes_it_names(state):
     queue.add("mine", "/w/mine", "1.1", str(state / "b"), [7])
     queue.add("old-milestone", "/w/old", "0.3", str(state / "b"), [8])
@@ -350,6 +356,18 @@ def test_writers_follow_the_free_memory_two_writers_to_go_up_under_one_to_go_dow
     assert queue.follow_capacity(state, 3, free_mb=499, **kw) == 2, "under one writer's: down one"
     row = [r for r in journal.read() if r.get("event") == "capacity"][-1]
     assert (row["reason"], row["free_mb"], row["rss_mb"]) == ("memory", 499, 500)
+
+
+def test_the_tick_calls_follow_capacity_through_safe_and_it_reads_the_memory_itself(state, monkeypatch):
+    """The tick's `_safe(follow_capacity, root, workers_n, slots)` takes positional arguments only: the free memory is read inside."""
+    monkeypatch.setattr(queue, "LANES_MAX", [4])
+    monkeypatch.setattr(queue, "LANES_MIN", [1])
+    monkeypatch.setattr(queue, "WRITERS", [0])
+    monkeypatch.setattr(queue.budget, "swap_mb", lambda: 0.0)
+    monkeypatch.setattr(queue.budget, "machine", lambda: {"free_mb": 100, "pressure": "normal", "load1": 0.0})
+    (state / "harness.toml").write_text("[spend]\nday_usd = 100\n")
+    assert queue._safe(queue.follow_capacity, state, 3, 4) == 2, "100 MB free under one 200 MB writer: down one, and no helper-error"
+    assert not [r for r in journal.read() if r.get("state") == "helper-error"]
 
 
 def test_session_rss_is_the_mean_of_the_claude_processes_else_the_default(monkeypatch):
