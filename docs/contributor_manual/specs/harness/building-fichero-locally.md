@@ -7134,13 +7134,13 @@ Runner health is one answer:
   `fichero-builder/tests/test_route.py`, case
   `test_a_launch_line_holding_only_the_path_is_no_answer_and_one_miss_after_a_proof_keeps_the_runner`: an empty answer
   followed by the path; today the runner is dropped and the reason is the path. Done-check 2026-12-27: open defect or owed test: #8723 (tag unchanged; the review finding is reported, not yet reproduced here).
-- `local.reliable.probe-is-routed` [BROKEN] (#6589; review rank 13; base probes of 2,257 s and 1,144 s ended on a runner
+- `local.reliable.probe-is-routed` [PARTIAL] (#6589; review rank 13; base probes of 2,257 s and 1,144 s ended on a runner
   that could not read its build tree) — the base probe (`swift_probe`, `check_tool.py:3455`) is routed as the train's
   Swift rung is: it goes only to a runner the one answer says fits, and with none it writes its row at once and takes no
   build lock. Serves rules 2 and 4. Test (to write):
   `fichero-builder/tests/test_swift_not_run.py`, case
   `test_the_base_probe_goes_only_to_a_runner_the_router_keeps_and_takes_no_lock_with_none`: the only runner is one the
-  router refuses; today the probe runs there under the build lock. Done-check 2026-12-27: open defect or owed test: #8724 (tag unchanged; the review finding is reported, not yet reproduced here).
+  router refuses; today the probe runs there under the build lock. Done-check 2026-12-27: open defect or owed test: #8724 (tag unchanged; the review finding is reported, not yet reproduced here). Built: `swift_probe` places its run with `routed(..., rows_only=True)`, the train rung's answer; with no kept runner `swift_tests` writes its NOT RUN row before any build lock. Test `fichero-builder/tests/test_swift_not_run.py::test_the_base_probe_goes_only_to_a_runner_the_router_keeps_and_takes_no_lock_with_none` (#8724).
 - `local.reliable.swift-no-verdict-is-one-table` [GAP] (#6589; test review K1 and K2; thirteen behaviour ids each state
   a part of what a Swift run that proved nothing means, and four test files test the parts on one runner and one slot) —
   the table in "A Swift run that proved nothing: the one table" below is the whole rule, and the code has one function

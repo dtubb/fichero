@@ -591,6 +591,25 @@ def test_a_down_fact_starts_a_probe_that_runs_the_swift_tests_on_base_and_a_gree
     assert row["ran"] is True and row["ok"] is True
 
 
+def test_the_base_probe_goes_only_to_a_runner_the_router_keeps_and_takes_no_lock_with_none(state, monkeypatch):
+    """local.reliable.probe-is-routed (#8724): the only runner is one the router refuses (its row says unreachable): the probe writes its
+    NOT RUN row at once, runs nothing there and never takes the build lock; with a fit runner it runs there."""
+    journal.append("runner", **_row("imac:~/g", reachable=False))
+    cfg = replace(CFG, build_remote="imac:~/g", build_remotes=("imac:~/g",), local_fallback=False, build_lock="/nonexistent/lock", swift_smoke=("S/t",))
+    runs = []
+    _fake(monkeypatch, "Executed 3 tests", True, runs)
+    monkeypatch.setattr(check_tool, "build_lock", lambda *a, **k: pytest.fail("no build lock with no runner the router keeps"))
+    rec = check_tool.swift_probe(state, cfg)
+    assert runs == [] and rec["ran"] is False and "no build runner fits" in rec["why"]
+    assert [r for r in journal.read() if r.get("event") == "swift-probe"][0]["ran"] is False
+    assert any(x.get("event") == "check" and x.get("state") == "not-run" for x in journal.read()), "the not-run row is written at once"
+    journal.append("runner", **_row("imac:~/g"))
+    kept = []
+    monkeypatch.setattr(check_tool, "swift_tests", lambda root, c, only=(), **kw: kept.append(c.build_remote) or {"ok": True, "not_run": True, "stdout_tail": ""})
+    check_tool.swift_probe(state, cfg)
+    assert kept == ["imac:~/g"], "a runner the router keeps is where the probe goes"
+
+
 def test_a_not_run_probe_keeps_the_down_fact_and_writes_one_row(state, monkeypatch):
     _probe_world(monkeypatch, {"ok": False, "not_run": True, "stdout_tail": "NOT RUN: the runner cannot build"})
     check_tool.swift_down_set("m4:~/g", "could not build", "t-1")
@@ -1034,6 +1053,7 @@ def test_the_probe_runs_where_a_runner_fault_benched_the_machine_and_a_run_there
     runs.clear()
     assert check_tool.swift_tests(state, replace(CFG, build_remotes=("imac:~/g",))).get("held") and runs == []
     _fake(monkeypatch, "Executed 3 tests, with 0 failures (0 unexpected)\n** TEST SUCCEEDED **", True, runs)
+    journal.append("runner", **_row("imac:~/g"))  # #8724: the probe goes only where the router keeps a runner
     rec = check_tool.swift_probe(state, replace(CFG, build_remotes=("imac:~/g",)))
     assert rec["ran"] and runs and runs[0][0] == "imac:~/g"
     assert check_tool.swift_benched() == {}, "the run there is newer than the fault row"
@@ -1145,6 +1165,8 @@ def test_swift_probe_passes_swift_smoke_not_empty_whole_plan(state, monkeypatch)
     runs = []
     _fake_seq(monkeypatch, ["Executed 3 tests, with 0 failures (0 unexpected)\n"] * 2, runs)
     cfg = replace(CFG, swift_test_target="FicheroTests", swift_smoke=("FicheroTests/SmokeTests",), swift_canary=("CanaryTests",))
+    for h in ("imac:~/g", "m4:~/g"):  # #8724: the probe goes only where the router keeps a runner
+        journal.append("runner", **_row(h))
     rec = check_tool.swift_probe(state, cfg)
     assert rec["ran"] and runs == [["-only-testing:FicheroTests/SmokeTests"]]
     assert check_tool.swift_down() == {"down": False, "since": "2026-12-22T02:00:00", "runner": "m4:~/g", "reason": "x", "train": "t", "greens": 0}, \
