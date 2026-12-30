@@ -80,6 +80,7 @@ struct DocumentLanguagePicker: View {
     @State private var currentLanguage: String?
     @State private var currentStatus: String?
     @State private var currentSource: String?
+    @State private var scriptDraft = ""
     @State private var isSaving = false
 
     private let logger = Logger(subsystem: "app.fichero.fichero", category: "LanguagePicker")
@@ -92,6 +93,14 @@ struct DocumentLanguagePicker: View {
                 LanguageScriptChooserView(search: CodeSearch(client: client), scripts: false) { choice in
                     Task { await setLanguage(choice.name) }
                 }
+            }
+
+            HStack(spacing: 6) {
+                TextField("Script code, e.g. Latn", text: $scriptDraft)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { Task { await setScript(scriptDraft) } }
+                Button("Set script") { Task { await setScript(scriptDraft) } }
+                    .disabled(scriptDraft.trimmingCharacters(in: .whitespaces).isEmpty)
             }
 
             HStack(spacing: 12) {
@@ -149,6 +158,25 @@ struct DocumentLanguagePicker: View {
         }
     }
 
+    /// The script goes through `document.set_language_script` (#8460): audited, undoable, and its change is
+    /// a step named "Set Script" on this window's stack, so ⌘Z takes it back.
+    private func setScript(_ code: String) async {
+        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let service = actionsService else { return }
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await UndoableChange.invoke(
+                "document.set_language_script",
+                params: SetScriptParams(documentId: documentId, script: trimmed),
+                named: "Set Script", service: service, steps: windowSteps
+            )
+            scriptDraft = ""
+        } catch {
+            logger.error("set_language_script failed: \(error.localizedDescription)")
+        }
+    }
+
     private func markUndeterminable() async {
         await invoke(SetLanguageParams(docId: documentId, undeterminable: true)) {
             currentLanguage = nil
@@ -181,6 +209,24 @@ struct DocumentLanguagePicker: View {
             // accepted the write (mirrors the prototype picker).
             logger.error("set_language failed: \(error.localizedDescription)")
         }
+    }
+}
+
+/// Typed params for `document.set_language_script` (#8460): the wire shape of the bulk
+/// `PATCH /api/documents/language-script` with this one id. Not `additionalProperties`.
+struct SetScriptParams: Encodable {
+    let documentId: String
+    let script: String
+
+    enum CodingKeys: String, CodingKey {
+        case documentIds = "document_ids"
+        case script
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode([documentId], forKey: .documentIds)
+        try container.encode(script, forKey: .script)
     }
 }
 
