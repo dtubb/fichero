@@ -1,48 +1,140 @@
 # Fichero
 
-*Fichero*, which is Spanish for a filing cabinet or a card index, is a Mac, iPhone, and iPad app that helps you organize, read, transcribe, annotate, and extract data from research materials with AI tools.  Fichero’s audience is researchers with collections of images from primary sources, historical documents, handwritten field notes, and other hard to read materials, as well as PDFs of books and articles, audio interviews, video recordings, photographs, maps, academic articles, books, and websites. Fichero is both a home for research materials, and a collection of tools to work with them.
+*Fichero* is Spanish for a filing cabinet or a card index. It is a Mac app, with iPhone and iPad companions, for
+researchers who work from primary sources: photographs of archival documents, handwritten field notes, scanned
+books and articles, PDFs, audio and video.
 
-Fichero lets you use AI tools to transcribe, extract metadata, make catalogue entries, and chat with and ask questions of your materials, while always being able to easily find the relevant source document or page. You can use and build the processing steps yourself, visually, and then run them across a whole collection of material. Fichero lets you use these workflows in a methodical, step-by-step way over tens or hundreds of thousands of documents. AI and machine language tools are incredibly powerful. Fichero aims to make them more transparent, and useful.
+Fichero is a home for those materials and a set of tools to read them. It can transcribe a page in any language,
+script or hand, find the people, places and dates in it, and let you search and question a whole collection. Every
+answer leads back to the page it came from. The researcher stays in charge: Fichero helps you read and organise
+your sources; it does not interpret them for you.
 
-Under the hood, Fichero is an app which has two parts: the front-end, user facing app,  written in SwiftUI; and the back-end server written in Python. Fichero is thus both a fully native Mac, iOS, and iPad app, and an app which uses many of the same Python tools powering AI applications, websites, and services. That is, Fichero is build on FastAPI, DuckDB, LanceDB, LangChain, LangGraph, and many other powerful, open-source tools.  
+Fichero is in public alpha. It is useful, unfinished, and has bugs. Keep your own copies of anything you import.
 
-Fichero is fast, capable, and model-agnostic. It can chain tools and workflows together, powered by local or cloud, closed or open-source models. You can use Apple Foundation models for free, or you can get yourself an API key and use powerful Frontier models from Anthropic, OpenAI, and other providers. (If you have a powerful enough computer you can run even run such models locally, for free using MLX, Ollama, LM Studio, and other comparable endpoints.).
+## What it does
 
-There is an iPad and iPhone version, which lets you connect to your Mac library.
+Every feature has a tier in the [feature matrix](docs/reference_manual/features.md): `release`, `beta`, `alpha` or
+`dev`. A build shows the features at its own tier and above, so a development build shows everything and a release
+build shows only what is finished.
 
-## Features
+**Release tier** (finished enough to ship):
 
-- **Library**: Hierarchical storage for your documents, organized into collections.
-- **Workflows**: A visual editor for building document-processing pipelines: transcribe, extract, catalogue, and more, run across a whole corpus.
-- **Search**: Semantic search across everything you've imported.
-- **Researcher**: ask questions of your documents and get answers grounded in your own sources.
+- **Library**: import files (images, PDFs, word-processing files, ebooks, audio, video) and organise them in a
+  hierarchy.
+- **Reader**: page images, PDFs, extracted text and an inspector, side by side.
+- **Search**: keyword and semantic search across everything you have imported.
+- **Run a workflow** on the documents you select.
 
-Fichero’s documentation, while not finished, is in three places. First, a **[User Guide](docs/user_manual/README.md)** for people who want to use Fichero, written by Daniel Tubb. Second, the **[Contributor Guide](docs/contributor_manual/README.md)**, written by AI agents, for people (and AI agents) who want to help build it. Third, the generated **[Reference Manual](docs/reference_manual/features.md)**, produced programmatically from the app's source code. AI Coding agents should read [`AGENTS.md`](AGENTS.md). 
+**Beta tier** (working, being tested):
 
-Fichero is not finished. It is still in Alpha. The [feature matrix](docs/reference_manual/features.md) lists capabilities, with a status.
+- **Workflows**: build a processing workflow (transcribe, extract, catalogue) and run it across a collection, with
+  an Activity view of what ran.
+- **Knowledge graph**: people, places, things and claims extracted from your sources, each with its provenance,
+  and curation tools to review and correct them.
+- **Model providers**: local models on your Mac, or cloud models with your own API key.
+
+**Alpha and dev tiers** (being built; present in development builds and changing week to week):
+
+- **Set Up and recipes**: you answer a few questions about a project, and Fichero assembles a multi-step recipe
+  that runs by itself: prepare the images, find regions and lines, read, normalise, organise the pages into
+  documents, find names and dates, and index for search. A step can compare two or three candidate models, says
+  what it did in words, and leaves a page out with a reason when it cannot read it.
+- **Chat and research**: ask questions of your documents and get answers grounded in your own sources.
+- **The command line, MCP server and automation**, for scripts and AI tools.
+
+The matrix is generated from [`features.yaml`](features.yaml).
 
 ## Installing and using Fichero
 
-Fichero is in a Public Alpha. This means its really early days, so keep original copies of anything
-you import. Treat the app as an experiment: useful to be sure, but also unfinished, and full of bugs. If something doesn't work. Explain why on the project discussion board.
+- **Download** the latest macOS build from the [releases page](https://github.com/dtubb/fichero/releases), or
+- ask for access to the TestFlight builds for Mac, iPhone and iPad.
 
-**Download** the latest release for macOS from the
-   [releases page](https://github.com/dtubb/fichero/releases).
-   
-   or
-   
-   **Install** TestFlight from Apple and request access to the latest release of the Mac, iPhone, and iPad app.
-   
-- **Requirements:** macOS 26 or later, or iOS or iPadOS 27 or later, and an Apple Silicon device.
+You need an Apple Silicon Mac on macOS 26 or later. The iPhone and iPad apps connect to a library on your Mac.
+[Getting started](docs/getting-started.md) walks through a first project.
 
-## How it is Built?
+## How the pieces fit
 
-Fichero has been coded since 2024 almost entirely by AI coding agents, under the "Creative Direction" of Daniel Tubb. [How Fichero Works](docs/contributor_manual/how-fichero-works.md) explains the process. It is a work in progress, and it is open source. If you would like to contribute, start with [CONTRIBUTING.md](CONTRIBUTING.md); 
+Fichero is one engine with several clients.
+
+```text
+SwiftUI app    fichero CLI    MCP server    AppleScript
+       \           |              /          (through the app)
+        \          |             /
+      Unix domain socket (local)
+    or HTTPS on 127.0.0.1:8765 (TLS, pinned)
+                   |
+             FastAPI engine
+      DuckDB + LanceDB · workflows · knowledge graph · model providers
+```
+
+- **The engine** (`fichero-server/`, Python, FastAPI) owns the data and the logic: import, storage, search,
+  workflows and recipes, the knowledge graph, and calls to models.
+- **The app** (`fichero/`, Swift and SwiftUI) is a native client. It shows what the engine returns and collects
+  input. On the Mac the engine is bundled inside the app and started by it.
+- **The CLI** (`fichero-cli/`) and **the MCP server** (`fichero-mcp/`) are thin clients of the same engine, for
+  scripts and for AI tools.
+- **AppleScript**: the Mac app has a scripting dictionary generated from the same list of actions.
+- **OpenAPI** is the contract between the engine and its clients. The Swift client is generated from it.
+
+Because the logic lives in one place, every client sees the same library and the same behaviour.
+[How Fichero Works](docs/contributor_manual/how-fichero-works.md) has the longer picture.
+
+## Building from source
+
+[CONTRIBUTING.md](CONTRIBUTING.md) has the full setup. In short:
+
+```bash
+brew install python@3.12 swiftlint
+git clone https://github.com/dtubb/fichero.git
+cd fichero
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e 'fichero-server[dev]'
+pip install 'pytest==9.1.1' 'pytest-asyncio==1.4.0' ruff
+```
+
+Then open `fichero/fichero.xcodeproj` in Xcode 27 (on macOS 27) and run the **Fichero (Dev Embedded)** scheme. The
+app starts its own engine; there is nothing else to launch.
+
+To work on the engine alone, run the tests with:
+
+```bash
+PYTHONPATH=fichero-server/src pytest fichero-server/tests/unit/
+```
+
+To run an engine by hand (for the CLI, the MCP server, or the **Fichero (Dev Local)** scheme), use
+`fichero-server/scripts/start_fichero_server.sh` with `FICHERO_BASE_PATH` set to a scratch folder. It refuses to
+start on real app data.
+
+## How Fichero is built
+
+Fichero has been written since 2024 almost entirely by AI coding agents, under the direction of its maintainer.
+
+The plan is a public [GitHub Project](https://github.com/users/dtubb/projects/16): milestones in a numbered build
+order, one written spec per milestone, one issue per spec step. A program in this repository, the
+[Fichero Builder](fichero-builder/README.md), runs many small worker agents in parallel. Each writes a test and
+then the change. The builder checks the work, has a second model review it, merges the green steps together and
+lands them on the `integration` branch. A manager agent keeps the plan and asks the maintainer about anything a
+user would see, risk to data, releases and spending.
+
+[How Fichero Is Built](docs/contributor_manual/how-fichero-is-built.md) explains the whole process.
+
+## Documentation
+
+| For | Where |
+|---|---|
+| Using Fichero | [Getting started](docs/getting-started.md) and the [guide by task](docs/user-guide.md). The full user manual is still being written. |
+| What each tool and workflow does | The [reference manual](docs/reference_manual/features.md), generated from the app's source. |
+| Contributing | [CONTRIBUTING.md](CONTRIBUTING.md) and the [contributor guide](docs/contributor_manual/README.md), written by AI agents and largely unreviewed. |
+| The product's aims and limits | [CONSTITUTION.md](CONSTITUTION.md) |
+| Agents working in this repository | [AGENTS.md](AGENTS.md), the manager's manual. Builder workers get their own prompt from `fichero-builder/agents/`. |
+
+Bug reports and feature requests are welcome as [GitHub issues](https://github.com/dtubb/fichero/issues).
 
 ## License
 
-Fichero is open source under the [GNU AGPL-3.0](LICENSE). It is free to
-use, study, modify, and share; anyone who distributes it (or serves a
-modified version over a network) must share their source the same way.
-Official builds for channels whose rules the AGPL does not fit (such as
-the Mac App Store) are released by Daniel Tubb under separate terms. See [LICENSING.md](LICENSING.md).
+Fichero is open source under the [GNU AGPL-3.0](LICENSE). You may use, study, modify and share it. Anyone who
+distributes it, or serves a modified version over a network, must share their source the same way. Official builds
+for channels whose rules the AGPL does not fit (such as the Mac App Store) are released by the copyright holder
+under separate terms. Contributors agree to a [Contributor License Agreement](CLA.md). See
+[LICENSING.md](LICENSING.md).
