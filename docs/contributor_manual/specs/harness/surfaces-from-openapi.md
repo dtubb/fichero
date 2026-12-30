@@ -237,20 +237,21 @@ a person would see. This is the only way to drive iPhone and iPad from outside.
   PUT, which does not take a language. `--script <code>` sets the script through `PATCH /api/documents/language-script`
   with that one id (#8460). Built: `--language` and `--script` in `docs_update` (`fichero-cli/src/fichero_cli/__main__.py`).
   Test: `fichero-cli/tests/test_cli_library_option_8442.py::test_docs_update_takes_a_language_and_sends_it_as_the_action_the_app_uses`,
-  `fichero-cli/tests/test_cli_language_script_8460.py::test_docs_update_script_sets_one_documents_script_through_the_same_route`.
+  `fichero-cli/tests/test_cli_language_script_8460.py::test_docs_update_script_sets_one_documents_script_through_the_same_route`,
+  `fichero/Tests/Unit/general/Views/Inspector/DocumentSetScriptUndoTests.swift` (the app's own setter registers the undo step).
 - `docs.set-language-script` **[PARTIAL]** (#8460) a document's language (BCP 47 name) and script (ISO 15924) are
   settable per document and in bulk, by document ids, by a folder (`--folder-id`), or by a file-name prefix
   (`--name-prefix`, case-sensitive, scoped to the folder when given), from the API, CLI and MCP. Recipe steps read
   them: a document's own tag overrides the project's languages. `docs create --language --script` sets them on
   creation. Built: `document.set_language_script` and `PATCH /api/documents/language-script`
-  (`fichero-server/src/fichero_server/api/routes/document/documents.py`), the generated `docs set-language-script`
+  (`fichero-server/src/fichero_server/api/routes/document/view.py`), the generated `docs set-language-script`
   and `docs create` options, the generated MCP tools `fichero_documents_set_language_script` and
   `fichero_documents_create`, and the recipe step's resolver (`workflows/tools/transcribe.py::_resolve_transcribe_language`).
   The Swift app's per-document language setter registers undo (`DocumentInspectorInfoTab+Language.swift`).
   Tests: `fichero-server/tests/unit/api/test_document_language_script_8460.py`,
   `fichero-server/tests/unit/api/test_create_document_language_script_8460.py`,
   `fichero-server/tests/unit/workflows/test_recipe_step_language_from_document_tag_8460.py`,
-  `fichero-cli/tests/test_cli_language_script_8460.py`, `fichero-mcp/tests/test_language_script_tool_8460.py`, `FicheroTests/Inspector/DocumentSetScriptUndoTests.swift`.
+  `fichero-cli/tests/test_cli_language_script_8460.py`, `fichero-mcp/tests/test_language_script_tool_8460.py`, `fichero/Tests/Unit/general/Views/Inspector/DocumentSetScriptUndoTests.swift`.
 
 ### C. Driving the app: AppleScript and App Intents
 

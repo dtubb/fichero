@@ -3567,7 +3567,7 @@
         "path_params": [],
         "query_params": [],
         "request_model": "DocumentSetLanguageScriptParams",
-        "response_model": null
+        "response_model": "LanguageScriptResponse"
       },
       {
         "method": "GET",
