@@ -15,10 +15,14 @@ def cost(ts, model, usd, tokens, task="L"):
     return {"ts": f"2026-12-28T{ts}", "event": "cost", "task": task, "model": model, "usd": usd, "tokens": tokens}
 
 
+def stepr(ts, model, usd, lane="L"):
+    return {"ts": f"2026-12-28T{ts}", "event": "step", "task": lane, "model": model, "usd": usd}
+
+
 ROWS = [
-    q("10:00:00", "1.1", "queued", issues=[7, 8]), q("10:10:00", "1.1", "sent"), cost("10:30:00", "claude-sonnet-5-5", 0.5, 1000),
+    q("10:00:00", "1.1", "queued", issues=[7, 8]), q("10:10:00", "1.1", "sent"), cost("10:30:00", "claude-sonnet-5-5", 9.9, 1000), stepr("10:34:00", "claude-sonnet-5-5", 0.5),
     q("10:35:00", "1.1", "done"), q("10:45:00", "1.1", "checking"), q("10:50:00", "1.1", "red"),
-    q("10:55:00", "1.1", "sent"), cost("11:10:00", "claude-opus-5-5", 2.0, 4000), q("11:15:00", "1.1", "done"),
+    q("10:55:00", "1.1", "sent"), cost("11:10:00", "claude-opus-5-5", 9.9, 4000), stepr("11:14:00", "claude-opus-5-5", 2.0), q("11:15:00", "1.1", "done"),
     q("11:20:00", "1.1", "checking"), q("11:25:00", "1.1", "train"), q("11:40:00", "1.1", "landed"),
     q("10:00:00", "2.1", "queued", lane="M"), q("10:05:00", "2.1", "sent", lane="M"),
 ]
@@ -38,7 +42,7 @@ def test_a_step_row_has_times_tokens_cost_and_bounces():
 
 
 def test_a_red_train_that_sent_the_step_back_is_a_bounce():
-    s = one(ROWS + [{"ts": "2026-12-28T11:50:00", "event": "train", "result": "red", "back": {"1.1": "red"}}])
+    s = one(ROWS + [{"ts": "2026-12-28T11:50:00", "event": "train", "result": "red", "back": {"L/1.1": "red", "M/1.1": "red"}}])
     assert s["red_trains"] == 1 and s["bounces"] == 3
 
 
@@ -78,3 +82,11 @@ def test_worker_count_steps_up_and_down_and_names_the_limit():
     assert m["pace"] == 1.0 and m["bounces"] == 1.0
     held = ROWS[:-2] + [q("10:00:00", "2.1", "queued"), q("10:05:00", "2.1", "sent"), q("10:20:00", "2.1", "done")]
     assert ef.measures(held)["pace"] == 0.5  # two steps written, one landed
+
+
+def test_usd_comes_from_the_step_rows_not_the_session_cost_rows():
+    assert one()["usd"] == {"small": 0.5, "frontier": 2.0}  # the cost rows say 9.9 each and are not read for USD
+
+
+def test_a_red_train_counts_only_the_lane_that_was_sent_back():
+    assert one(ROWS + [{"ts": "2026-12-28T11:50:00", "event": "train", "result": "red", "back": {"M/1.1": "red"}}])["red_trains"] == 0

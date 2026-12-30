@@ -2,7 +2,7 @@
 journal rows alone, one row per step (times, tokens and USD by tier, bounces, outcome), rolls the rows up per wave, spec track and
 milestone, prints the hourly line (`builder metrics [--hours N]`) and says how many workers the rows support.
 
-Rows come from `throughput.rows`; nothing is read from GitHub. A step is (lane, step). A `cost` row belongs to the step of its lane
+Rows come from `throughput.rows`; nothing is read from GitHub. A step is (lane, step). A `step` row (its USD) and a `cost` row (its tokens) belong to the step of its lane
 that was sent last before the row's time. A tier is `small` for a Haiku or Sonnet model and `frontier` for any other."""
 from __future__ import annotations
 
@@ -50,21 +50,26 @@ def steps(rs: list[dict]) -> list[dict]:
             if st == "queued" and r.get("issues"):
                 s["issues"] = sorted(set(s["issues"]) | {int(i) for i in r["issues"]})
         elif e == "train" and r.get("result") not in (None, "green"):
-            for lane_step in (r.get("back") or {}):
-                for s in out.values():
-                    if s["step"] == lane_step:
-                        s["red_trains"] += 1
-        elif e == "cost":
-            mine = [s for (lane, _), s in out.items() if lane == r.get("task") and s["sent"] and s["sent"] <= r["ts"]]
-            if mine:
-                s = max(mine, key=lambda x: x["sent"])
-                t = tier_of(r.get("model", ""))
-                s["tokens"][t] += int(r.get("tokens") or 0)
+            for key in (r.get("back") or {}):  # "<lane>/<step>", as queue._board and health write it
+                lane, _, step = key.partition("/")
+                if (lane, step) in out:
+                    out[(lane, step)]["red_trains"] += 1
+        elif e in ("step", "cost") and (s := _last_sent(out, r)):
+            t = tier_of(r.get("model", ""))
+            if e == "step":  # the step's own USD, every generation's (local.report.cost-per-landing-by-step)
                 s["usd"][t] = round(s["usd"][t] + float(r.get("usd") or 0), 4)
+            else:  # only a session's `cost` row carries tokens; a step row has none
+                s["tokens"][t] += int(r.get("tokens") or 0)
     for s in out.values():
         s["bounces"] = s["send_backs"] + s["red_checks"] + s["red_trains"]
         s["outcome"] = "landed" if s["landed"] else "open"
     return list(out.values())
+
+
+def _last_sent(out: dict, r: dict) -> dict | None:
+    """The step of the row's lane that was sent last before the row's time."""
+    mine = [s for (lane, _), s in out.items() if lane == r.get("task") and s["sent"] and s["sent"] <= r["ts"]]
+    return max(mine, key=lambda x: x["sent"]) if mine else None
 
 
 def _blank(lane: str, step: str) -> dict:
