@@ -910,7 +910,13 @@ def get_activity_tracker(db_path: Optional[str] = None) -> ActivityTracker:
                 )
         else:
             logger.debug(f"Reusing existing ActivityTracker for: {db_path}")
-        return _activity_trackers[db_path]
+        tracker = _activity_trackers[db_path]
+    # A WAL this process set aside when it opened the file: one Activity note, once per file (#8775).
+    from fichero_server.core.duckdb_session import take_wal_set_aside_activity
+
+    if (aside_note := take_wal_set_aside_activity(db_path)) is not None:
+        tracker.log(ActivityType.SYSTEM_WARNING, aside_note, level=ActivityLevel.WARNING)
+    return tracker
 
 
 def close_activity_tracker(db_path: str) -> None:
