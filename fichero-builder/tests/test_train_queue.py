@@ -3022,6 +3022,7 @@ def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_al
     loop re-execs before any retry in this interpreter."""
     t = Trained(*world, ["1", "2"], cfg=train.Cfg(max_steps=12, min_steps=1, infra_is_not_red=True))
     t.fake.procs.root = "/nonexistent-root"
+    monkeypatch.setattr(queue, "RULES_ALERT", [""])
     followed, alerts = [], []
     monkeypatch.setattr(queue, "rules_problem", lambda root: "ValueError: harness.toml [ci]: hosted_whole is newer")
     monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [True])
