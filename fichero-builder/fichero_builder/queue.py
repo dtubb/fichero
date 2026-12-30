@@ -483,6 +483,7 @@ class Procs:
     on_branch: Callable[[dict, str], bool] = lambda lane, head: False  # lane, head -> every commit of head is on origin/<branch> by patch (git cherry)
     ahead_of_origin: Callable[[dict], bool] = lambda lane: False  # lane -> its tree has commits past origin/<branch> (#6507: a retried batch's DONE)
     range_state: Callable[[dict], tuple] = lambda lane: ("", "")  # lane -> (class of an empty DONE range, the land branch), done_range.range_state
+    ahead_of_base: Callable[[dict, str], bool] = lambda lane, base: False  # (lane, base) -> its tree has commits past base (#9181: a stacked part's own range)
     nothing_to_land: Callable[[dict], bool] = lambda lane: False  # lane -> 0 commits over origin/<branch> by patch (#8649), done_range.nothing_to_land
     origin_landing: Callable[[dict, dict], str] = lambda lane, step: ""  # (lane, step) -> the origin/<branch> commit that already lands the step's work, '' (#8565), done_range.origin_landing
     nightly: object = None  # nightly.Cfg from [nightly] (run.nightly-build); None = the project has none
@@ -1493,7 +1494,12 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         if s.get("read_only"):  # a burn triage: it writes no code, so its DONE lands it with no commit, check or train
             return burn.land_read_only(procs, lane, s, row, handles, chains, block, move)
         if s["step"].startswith("land-written") and procs.nothing_to_land(lane): return done_range.land_nothing(lane, s, lambda: (end_session(lane, s, handles, procs), moved_on(lane, s["step"])), move)  # noqa: E701  #8649: nothing over origin: done-empty, not a block
-        if not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
+        if s.get("part_base"):  # #9181: a stacked part's range is its own, from the head of the part before it; empty, it lands if origin holds its issue commits (#8565), else it is told back
+            if not procs.ahead_of_base(lane, s["part_base"]):
+                if sha := procs.origin_landing(lane, s):
+                    return done_range.land_on_origin(lane, s, sha, done_range.CITES, move, lambda: (end_session(lane, s, handles, procs), moved_on(lane, s["step"])))
+                return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))
+        elif not row.get("moved") and not procs.ahead_of_origin(lane): return done_range.tell_back(block, lane["id"], s, *procs.range_state(lane))  # noqa: E701  #6507: a retried batch's commits predate this session; #8259: told back once
         s.update(context=row.get("context") or 0, window=row.get("window") or 0, model=row.get("model") or "", left=row.get("left") or [], **{k: round(s.get(k, 0) + row[k], 4) for k in ("usd", "seconds", "turns") if row.get(k) is not None}, **({"tokens_first": row["tokens_first"]} if row.get("tokens_first") is not None and "tokens_first" not in s else {}))  # #8216: usd, seconds and turns summed over every attempt, tokens_first the first one: they feed `builder model-report`
         if bad := [x["part"] for x in s["left"] if x["part"] not in parts_of(Path(s["brief"]).read_text())]:  # before any check or push
             s["left"] = []
@@ -1699,7 +1705,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             brief = Path(s["brief"]).with_name(f"{slug(lane['id'])}-{slug(name)}.txt")
             have = parts_of(Path(s["brief"]).read_text())
             brief.write_text("\n\n".join(have[p][1] for p in sorted(left_parts)) + "\n")  # the owner's own part text only: the worker's reasons are never in a brief the inliner reads
-            lane["steps"].insert(lane["cursor"], pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()))
+            lane["steps"].insert(lane["cursor"], {**pieces.queued(name, str(brief), sorted({n for p in left_parts for n in have[p][0]}), _now()), "part_base": r["head"]})  # #9181: its range starts at this head
             journal.append("queue", lane=lane["id"], step=name, state="queued",
                            detail=f"part(s) {sorted(left_parts)} left by {s['step']}: " + "; ".join(f"{p}: {w}" for p, w in left_parts.items())[:250])
         if not off_cursor:
@@ -6365,7 +6371,7 @@ def real_procs(root) -> Procs:
                  swift_canary=lambda: check_tool.swift_canary_tick(repo, check_tool.load(check_tool.pinned_root(root))),
                  stack_resume=lambda lane, step, under: work.stack_resume(ns(lane), step["step"], under),
                  on_branch=lambda lane, head: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch, head) == 0,
-                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), nothing_to_land=lambda lane: Path(lane["worktree"]).is_dir() and done_range.nothing_to_land(lane["worktree"], branch), origin_landing=lambda lane, step: done_range.origin_landing(lane["worktree"], branch, step, [x.get("head") for x in lane["steps"] if x is not step]) if Path(lane["worktree"]).is_dir() else "", adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
+                 ahead_of_origin=lambda lane: Path(lane["worktree"]).is_dir() and missing(lane["worktree"], branch) > 0, range_state=lambda lane: (done_range.range_state(lane["worktree"], branch) if Path(lane["worktree"]).is_dir() else "", branch), ahead_of_base=lambda lane, base: Path(lane["worktree"]).is_dir() and done_range.ahead_of_base(lane["worktree"], base), nothing_to_land=lambda lane: Path(lane["worktree"]).is_dir() and done_range.nothing_to_land(lane["worktree"], branch), origin_landing=lambda lane, step: done_range.origin_landing(lane["worktree"], branch, step, [x.get("head") for x in lane["steps"] if x is not step]) if Path(lane["worktree"]).is_dir() else "", adopt=lambda lane: adopt_session(jail.load(root), lane), attach=attach,
                  head_of=lambda lane: lane_head(lane["worktree"]),
                  descends=lambda lane, sha: tree_descends(lane["worktree"], sha),
                  live_windows=lambda lane: live_windows(jail.load(root), lane), session_live=lambda lane: session_live(jail.load(root), lane),

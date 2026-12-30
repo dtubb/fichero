@@ -35,6 +35,12 @@ def tell_back(block, lane_id: str, s: dict, state: str, branch: str):
     return block(s, "the worker said DONE with no commit on this step")
 
 
+def ahead_of_base(worktree: str, base: str) -> bool:
+    """#9181: a stacked part's own range: the tree has a commit past `base` (the head of the part before it); git unable to say is False."""
+    r = _git(worktree, "rev-list", "--count", f"{base}..HEAD")
+    return r.returncode == 0 and int(r.stdout.strip() or 0) > 0
+
+
 def nothing_to_land(worktree: str, branch: str) -> bool:
     """#8649: the lane has 0 commits over origin/<branch> by patch (`git rev-list --count --cherry-pick --right-only --no-merges origin/<b>...HEAD`); git unable to say is False."""
     r = subprocess.run(["git", "-c", "safe.directory=*", "-C", worktree, "rev-list", "--count", "--cherry-pick", "--right-only", "--no-merges", f"origin/{branch}...HEAD"], capture_output=True, text=True)
