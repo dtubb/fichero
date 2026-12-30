@@ -548,7 +548,7 @@ def test_the_base_leg_is_red_only_on_a_failing_assertion_and_every_other_failure
     import subprocess
     run = _steps(_workflow("python-check.yml")["jobs"]["python"])["Run pytest"]["run"]
     loop = run[run.index("  for f in $FILES; do\n    pkg="):run.index("\nelse\n  for pkg")]
-    loop = "\n".join(l[2:] for l in loop.splitlines())
+    loop = "\n".join(ln[2:] for ln in loop.splitlines())
     verdicts = {}
     for rc in (0, 1, 2, 3, 4, 5):
         script = f'pyt() {{ return {rc}; }}\nstatus=0\nFILES=fichero-builder/tests/test_x.py\n{loop}\necho "status=$status"'
