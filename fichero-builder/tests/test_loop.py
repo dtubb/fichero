@@ -96,6 +96,55 @@ def test_a_red_with_no_live_session_starts_a_new_one_on_a_fix_brief_with_the_fin
     assert fake.sent == ["brief 1.2"], "nothing was written into the dead session's feed"
 
 
+def test_a_not_ready_review_goes_back_as_a_fix_and_the_next_round_ready_lands(state):
+    """run.loop-fix-rounds: NOT READY -> the findings go back to the same worker -> the chain runs again -> READY lands."""
+    lane(state)
+    fake = Fake(chains={"1.1": [{"ok": False, "kind": "not-ready", "why": "NOT READY", "findings": "the review: x is wrong"}]})
+    assert queue.run(fake.procs, workers_n=1, push=True, out=lambda s: None) == 0
+    assert "the review: x is wrong" in fake.sent[0], "the findings went into the live session"
+    assert len(fake.starts) == 1 and fake.sent[1] == "brief 1.2"
+    assert steps()["1.1"]["state"] == "landed" and steps()["1.1"]["rounds"] == 1 and not _alerts()
+
+
+def test_three_reds_are_one_alert_the_lane_is_parked_and_the_other_lane_goes_on(state):
+    """run.loop-fix-rounds: after the last round the lane parks with ONE alert; a parked lane never blocks the other lane."""
+    for n in ("a.1", "b.1"):
+        (state / f"b{n}").write_text(f"brief {n}")
+    queue.add("ma", "/w/ma", "a.1", str(state / "ba.1"), [7])
+    queue.add("mb", "/w/mb", "b.1", str(state / "bb.1"), [8])
+    bad = {"ok": False, "kind": "red", "why": "ladder red", "findings": "test_x failed"}
+    fake = Fake(chains={"a.1": [dict(bad), dict(bad), dict(bad)]})
+    assert queue.run(fake.procs, workers_n=2, push=True, lanes_n=2, out=lambda s: None) == 0
+    by = {x["id"]: {s["step"]: s for s in x["steps"]} for x in queue.load()}
+    assert by["ma"]["a.1"]["state"] == "blocked" and by["ma"]["a.1"]["rounds"] == 2, "parked after the last round"
+    assert by["mb"]["b.1"]["state"] == "landed", "the other lane went on"
+    assert [h for h, _ in fake.landed_calls] == ["hb.1"], "the parked lane landed nothing"
+    (a,) = _alerts()
+    assert a["lane"] == "ma" and a["step"] == "a.1" and "ladder red" in a["what"]
+
+
+def test_a_lane_with_no_open_step_left_rolls_on_to_the_next_milestone_and_builds_nothing(state):
+    """run.loop-rolls-on: when a lane's milestone has no open step, the lane takes the first milestone no lane holds; the loop
+    builds nothing at a milestone's end (run.nightly-build)."""
+    fake = Fake()
+    names = ["ma", "mb"]
+    for n in names:
+        (state / f"b{n}").write_text(f"brief {n}")
+    taken_log = []
+
+    def next_milestone(taken):
+        n = next((x for x in names if x not in taken), None)
+        if n is None:
+            return None
+        taken_log.append(n)
+        return n, f"/w/{n}", [{"step": f"{n}.1", "brief": str(state / f"b{n}"), "issues": [1], "waits": []}]
+    fake.procs.next_milestone = next_milestone
+    assert queue.run(fake.procs, workers_n=1, push=True, lanes_n=1, out=lambda s: None) == 0
+    assert taken_log == ["ma", "mb"] and [h for h, _ in fake.landed_calls] == ["hma.1", "hmb.1"]
+    rows = [r["state"] for r in journal.read() if r["event"] == "queue"]
+    assert rows.count("landed") == 2 and not {"built", "build-failed"} & set(rows), "a milestone's end builds nothing"
+
+
 def test_rounds_come_from_the_loop_table(state, monkeypatch):
     calls = {}
     monkeypatch.setattr(queue, "ROUNDS", queue.ROUNDS)  # restored after: the verb sets the module's round count
