@@ -7846,6 +7846,9 @@ not ruled. The landings-an-hour target of this section stands: a line of this pl
   `.builder-brief-comments/issue-N-comments.md`, written beside the brief file and copied into the worktree by
   `run.stage_comments`, named relative to the worktree, whatever the issue's size. Not built: the size limits and their
   refusals, the refusal of a rule in both places, the size trigger for moving comments.
+  Built (2026-12-30, #9252): `agents/projects/fichero/project.md` ends with a "Checks your branch must pass" section naming the
+  reds workers hit most (diff-bound, spec-touched, guards and the size ratchet, pinned files, red-on-base, ready); its diff-bound
+  numbers are tested against `harness.toml` in `fichero-builder/tests/test_project_checks_section.py`.
 - `local.pace.brief-names-the-first-read-and-the-one-test` [GAP] (#8216) — a code brief names where the worker starts:
   one entry symbol with its file and span, and the one command that runs the step's focused test. With
   `local.small.brief-carries-the-symbols` this is what replaces the reading before a first commit; the prompt
