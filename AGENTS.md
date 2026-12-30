@@ -1,15 +1,16 @@
-# AGENTS.md: Operational Manual
+# AGENTS.md: the Manager's Manual
 
-The single canonical agent/operational doc for Fichero. Every coding agent —
-Codex, Claude Code, Claude-in-Xcode — reads this file (`CLAUDE.md` is a thin
-pointer here). Product north-star: `CONSTITUTION.md`. Worker prompts are under
-`fichero-builder/agents/` (see Reusable prompts).
+This is the operational manual for the **manager**: the interactive agent session that keeps the plan, feeds and
+rules the builder, integrates, tests and pushes. A person working in the repository reads it too (`CLAUDE.md` is a
+thin pointer here). Product north-star: `CONSTITUTION.md`.
 
-Two roles, one layer (spec: `docs/contributor_manual/specs/harness/dev-orchestration-harness.md`):
-the **manager** (the interactive session — coordinates, reviews, owns the verify
-gate, AND integrates/merges) and the **worker** (implements + tests its own diff).
-Start with `/session-start-manager` or `/session-start-worker`. Work happens on
-the milestone branch this worktree is on — commit directly, no per-task branches.
+**Workers do not read this file.** A builder worker's rules are its own prompt, assembled by
+`fichero-builder/fichero_builder/profiles.py` from `fichero-builder/agents/` (common, roles, stacks, projects,
+adapters), plus its brief. To change what workers do, change those files, not this one. How the whole process
+works: `docs/contributor_manual/how-fichero-is-built.md`. The builder: `fichero-builder/README.md`.
+
+Work lands on `integration` through the builder's merge trains. The hard rules are at the end
+("Rules I Don't Break") and under "Handoff".
 
 **The one plan (owner, 2026-12-23, #8513/#8514).** The plan is the public GitHub Project "Fichero 1.0"
 (https://github.com/users/dtubb/projects/16): one milestone per spec, in build order (each milestone's description
@@ -107,8 +108,8 @@ the coverage ratchet (`scripts/check_coverage_ratchet.py` + `coverage-baseline.j
 fails any run whose coverage drops — baselines move only by deliberate
 `--update-baseline` commits.
 
-**Design-led surfaces carry ONE name across FOUR places** (guardrails enforce, all in the gate
-on the Macs; there is no GitHub CI): a spec `docs/contributor_manual/specs/<name>.md`, a GitHub milestone named `<name>`
+**Design-led surfaces carry ONE name across FOUR places** (guardrails enforce, in the builder's
+checks on the Macs and on GitHub's hosted runners): a spec `docs/contributor_manual/specs/<name>.md`, a GitHub milestone named `<name>`
 (its description points back at the spec), a **user-manual section** that tells a USER about the
 surface, and a test tag of the same area name **front and back** — Swift `@Tag` in
 `fichero/Tests/Unit/general/TestTags.swift`, pytest marker in `fichero-server/pyproject.toml`.
@@ -159,43 +160,52 @@ Read this first when you pick the work up from another session or another tool (
 
 ---
 
+## Manager: waves, feeder, grooming, rulings
+
+The process is described once, in `docs/contributor_manual/how-fichero-is-built.md`. What the manager does with it:
+
+- **Order.** Work the milestones in Build order (the GitHub Project). A milestone builds only after its spec has
+  passed the spec gate (a review by other frontier models); when it is finished it gets a done-check (audit,
+  tests, one bug review), and the audit closes done issues with evidence.
+- **Groom** a milestone before lanes take it: every open issue is KEEP, FOLD, DONE (cite the code) or OBSOLETE
+  (close as not planned and delete its spec step in the same move). Set the waves and the land order. Flag
+  owner-visible and data-risk changes for the owner. `python -m fichero_builder waves plan --milestone <name>`
+  shows what would be handed out.
+- **Feed.** Wave lanes have one writer each. The feeder gives a hungry lane the next issue in land order; an issue
+  naming a file another lane holds waits for that lane; small issues of one area may share a step (up to three; a
+  data-risk issue never rides a bundle); a lane with nothing safe to take falls through to the next groomed
+  milestone. Never start a second loop beside the running one: use `queue resume`, `queue move` or `[loop].only`.
+- **Rule.** Answer alerts with `python -m fichero_builder alert <id> retry|park|approve|send-back|ask-owner`. A
+  change to a pinned guard file needs your ruling. Never approve a weakened or deleted test or a raised baseline.
+- **Tune.** Match `[queue].workers` and `[loop].lanes` to the machine's load; the loop re-reads them every tick.
+  A hot change to the live `harness.toml` is also landed, so the live and pinned copies do not drift.
+- **Ask the owner** only about changes a user would see, risk to stored data, releases and spending; batch the
+  questions. A bug the owner reports becomes an issue and a queued step, never a hand fix.
+- **Measure.** `python -m fichero_builder metrics`: landings and closes per hour, cost per landing by tier,
+  first-time-ready rate, waits needing a ruling, queued-to-landed time.
+
 ## Worker Orchestration
 
 Fichero is built by AI coding agents, **one layer deep** (spec:
-`docs/contributor_manual/specs/harness/dev-orchestration-harness.md`). The shape:
+`docs/contributor_manual/specs/harness/dev-orchestration-harness.md`):
 
-- **Manager = the interactive session (Fabel).** Fast, cheap, always-on. It coordinates,
-  does the design/root-cause/review, owns the verify gate, and dispatches workers. It does
-  not grind implementation itself when a worker can.
-- **Workers = sonnet by default, opus on escalation.** sonnet writes the specced feature +
-  its tests, bulk/mechanical edits, doc sweeps; opus is only for hard root-cause debugging,
-  tricky design, or deep review. One layer — a worker does NOT spawn its own managers.
-  Route DOWN for writing, escalate UP only for reasoning.
+- **Manager = the interactive session.** It coordinates, does the design, root-cause and review work, rules the
+  builder's alerts, and owns the verify gate. It does not grind implementation when a worker can.
+- **Workers = builder sessions**, jailed, one step each, on a Sonnet-class model by default; a step that fails
+  escalates. Frontier models review; they do not write. A worker does not spawn its own managers.
+- **Subagents** (the `Agent` tool) are for a bounded task that reports back within the turn, on the cheapest model
+  that will do. One at a time in a worktree unless their files are disjoint.
+- A hand-made worktree goes under `~/code/fichero-worktrees/<name>`, **from the branch's HEAD sha**
+  (`git worktree add <path> <sha>`), then at once
+  `git -C <path> config --worktree user.name Claude && git -C <path> config --worktree user.email noreply@anthropic.com`
+  (a repo that refuses `--worktree` needs `git config extensions.worktreeConfig true` once).
+- **Clean up.** When work has landed: close the issue, `git worktree remove` the worktree (never `rm -rf`), delete
+  the branch, `git worktree prune`. Keep only worktrees with an active worker or unintegrated commits.
+- **Every agent uses jcodemunch and writes ponytail code**: shortest working diff, stdlib/native/existing
+  dependency before new code, no speculative abstraction, delete over add, a test per non-trivial change, a
+  `ponytail:` comment on a deliberate simplification.
 
-One dispatch mode (2026-10-16: the tmux worker launcher and its manager inbox were
-removed; nothing had used them since early September):
-
-- **Subagents (the `subagent` / `Agent` tool)** for any bounded task that reports back within the turn
-  (context-isolated, no plumbing), on the model the maintainer names (sonnet by default). One worker at a time
-  in a worktree, unless their files are disjoint. A long piece of work is a chain of subagent calls from the
-  interactive session, logged to a file under `agent-work/status/` and stoppable by a `agent-work/STOP` file.
-- A worktree for work that must not touch the integration checkout is made by hand under
-  `~/code/fichero-worktrees/<name>`, **from the branch's HEAD sha** (`git worktree add <path> <sha>`), never
-  from stale local `main` or `origin/main`, which would miss unpushed commits. Right after `worktree add`, set its
-  author: `git -C <path> config --worktree user.name Claude && git -C <path> config --worktree user.email noreply@anthropic.com` (the repo default is the maintainer; without this, a commit that forgets `--author` is his). A repo that
-  refuses `--worktree` ("cannot be used with multiple working trees") needs `git config extensions.worktreeConfig true` once.
-- The manager **reviews** each worker's output (ponytail lens plus `/code-review`),
-  **build-gates** it, runs `verify_all`, then **merges via PR**, closes the issues,
-  and **re-dispatches** the next batch. It checks in on workers about every 15 minutes.
-- **Then it CLEANS UP.** Lifecycle: issue → worktree → integrate + build-verify →
-  **close the issue** → **remove the worktree AND delete its branch** (`git worktree
-  remove`, never `rm -rf` a sibling worktree; then `git worktree prune`). Merged
-  worktrees left lying around rot into stale-code and phantom-diff hazards. Keep only
-  worktrees with an ACTIVE worker or genuinely unintegrated commits.
-
-Workers never push to shared branches for the manager; the manager owns the merge.
-This keeps one Xcode and one full-suite run as the gate while many workers grind in
-parallel, isolated worktrees.
+**Reusable prompts:** retired. The root `agents/` folder (prompts, skills, README) is deleted; the worker prompts are now `fichero-builder/agents/` (common, roles, stacks, projects, adapters), and the old files stay in git history before the commit that deleted them.
 
 **Spec-lead development — the systematic loop, every surface, every time** (authority:
 `docs/contributor_manual/TESTING-CONSTITUTION.md` + `TEST-TEMPLATE.md`; run the design half in **plan
@@ -216,16 +226,12 @@ tests (tagged), docs. The eight steps:
 
 ## Git Practices — Lanes, Integration, Commits
 
-**Full layout + process: `docs/contributor_manual/specs/harness/git-worktree-workflow.md`** — one repo
-(`~/code/fichero/.git`), worktrees as ephemeral branch-views, everything pushed via `main`;
-branch-off-`origin/main`, the integration gate, keep-updated-via-GitHub, and cleanup. The essentials:
+**Worktree layout and cleanup: `docs/contributor_manual/specs/harness/git-worktree-workflow.md`** — one repo,
+worktrees as ephemeral branch-views. The essentials:
 
-Short-lived **lane branches** (one worker, one worktree under
-`~/code/fichero-worktrees/<name>`, branched off `origin/main`) merge into an
-**integration branch** when 2+ lanes must land together; the manager gates the
-combined diff there (full suite, 0 failed) before fast-forwarding to `main`.
-Delete a lane branch once its commits reach `main` — nothing is lost, commits
-stay reachable by SHA / `git log --grep` / the closed issue.
+Each builder lane has one worker and one worktree. A lane's green steps are merged by a **merge train**, tested
+together, and pushed to `integration`; `main` is fast-forwarded from `integration` at release time. A lane
+branch is deleted once its commits have landed: they stay reachable by SHA, `git log --grep` and the closed issue.
 
 **Commit, never stash.** Park interrupted work as a WIP commit on the lane
 branch — a stash doesn't survive a worktree teardown. Baseline-diffing happens
@@ -250,49 +256,23 @@ part of the gate, not optional.
 
 ### Manager loop — use the scripts, don't improvise
 
-The manager drives work through these scripts. **Do not hand-pick issues, hand-edit the milestone order, or `gh issue create` by hand** — that is how duplicate/mis-placed milestones crept in.
+The builder picks, briefs, checks and lands (see "Manager: waves, feeder, grooming, rulings"). For work outside
+it, use these scripts. **Do not hand-edit the milestone order or `gh issue create` by hand**: that is how
+duplicate and mis-placed milestones crept in.
 
-1. **Pick next work** — `python3 scripts/choose_next.py [--json]`: walks the
-   milestones in build order (`milestones.txt`, the snapshot of GitHub's order) and,
-   in the first with ready work, the Project's issue order; returns the *ready,
-   unclaimed* batch. With no network or token it names the first milestone.
-2. **Size each issue** — `python3 scripts/dispatch_advisor.py <issue#>` → `mini |
-   regular | frontier` worker class.
-3. **Dispatch by lane label** — `backend` → codex · `client:swiftui` → claude ·
-   `docs` → codex-docs. External worktree only, **commit-only, one build at a time**
-   (serialize-builds rule). `needs-design` issues are NOT for free-model workers.
-4. **File any new issue** — `scripts/file_issue.sh --title ... --type ... --lane ...
-   [--milestone ...]` (`--dry-run` to preview). It validates the milestone is OPEN,
-   enforces the 15 canonical labels, and auto-routes by keywords.
-5. **On a red test** — `python3 scripts/tests_to_issues.py <junit.xml>` files one
-   tracked issue per failing test so nothing is lost on a crash.
-6. **Gate** from the **repo root** (contract tests read root-relative paths):
-   `bash scripts/verify_all.sh --standard|--full`. Then merge via PR, close issues,
-   re-run `choose_next.py`. Do NOT hand-edit ROADMAP order / milestone `due_on` —
-   ask the board organizer to re-sort.
+1. **Next work** — `python3 scripts/choose_next.py [--json]`: walks the milestones in build order and returns the
+   ready, unclaimed batch of the first with ready work.
+2. **Size an issue** — `python3 scripts/dispatch_advisor.py <issue#>`.
+3. **File an issue** — `scripts/file_issue.sh --title ... --type ... --lane ... [--milestone ...]` (`--dry-run`
+   previews). It validates that the milestone is open and the labels are canonical.
+4. **A red test** — `python3 scripts/tests_to_issues.py <junit.xml>` files one issue per failing test.
+5. **Gate by hand** from the repo root: `bash scripts/verify_all.sh --standard|--full`.
 
 **Lane discipline:** two workers must never own the same file — overlap = an
 unmergeable collision (see the disjoint-ownership rule). Before dispatching, check
 the target paths don't overlap another live lane. When a collision slips through, the
 worker that *wrote* the code reconciles it; the manager does not blind-`--theirs` a
 test whose semantics it can't verify.
-
-### Workers drain their issues one at a time
-
-A worker is given one issue, or an ordered list of them. For each: smallest correct slice + a test
-(red, then green) → commit-only (`Fixes #n`, authored as itself) → the next. It never stops-and-waits
-between issues; the manager reviews each diff and gates. A design wall is recorded on the issue and the
-worker moves on to the next. Completion is the commit and a comment on the issue, and a line in the run's
-log under `agent-work/status/`; there is no inbox.
-
-**Every worker uses jcodemunch + ponytail.** Navigate code via the jcodemunch MCP
-(`search_symbols`/`get_file_outline`/`get_symbol_source`/`find_references`/
-`get_blast_radius`), reading only the file about to be edited — never grep-dumps.
-Write ponytail code: shortest working diff, stdlib/native/existing-dep before new
-code, no speculative abstractions, delete over add, one runnable test per
-non-trivial change, `ponytail:` comments for deliberate simplifications.
-
-**Reusable prompts:** retired. The root `agents/` folder (prompts, skills, README) is deleted; the worker prompts are now `fichero-builder/agents/` (common, roles, stacks, projects, adapters), and the old files stay in git history before the commit that deleted them.
 
 ---
 
@@ -363,60 +343,31 @@ The app ships as a notarized DMG (Sparkle/GitHub) and, separately, to TestFlight
 3. **Notarize + staple:** `scripts/notarize.sh build/releases/Fichero.dmg` (needs the `notarytool` keychain profile or an App Store Connect API key). Verify with `spctl -a -t exec` / `stapler validate`.
 4. **iOS/iPhone/iPad → TestFlight:** archive + upload separately (build in a worktree per the iOS-build-gate rule).
 
+Public releases are made by hand, on the owner's go. The nightly internal build is off until its
+`[nightly]` table in `harness.toml` is switched back on.
+
 The version date is stamped **at build time** — it does not auto-update when you open the DMG later.
 
 ---
 
 ## Pydantic + OpenAPI Discipline
 
-Three failure modes that bite *silently*, with no exception and no test failure, just data that vanishes or rows that hide. Load-bearing, not style:
+Failure modes that bite *silently*: no exception, no failing test, just data that vanishes. Load-bearing, not
+style. The reasons and the worked cases are in `docs/contributor_manual/pydantic-openapi-discipline.md`.
 
-1. **Declare every field on the Pydantic model.** `extra="allow"` lets unknown fields write at runtime, but `model_dump()` only serializes declared fields, so the next read drops them. Add the DB column + the model field + the OpenAPI-typed schema field in the same commit. (`feedback_pydantic_field_must_be_declared.md`)
-2. **Swift wrappers set OpenAPI-typed fields, not `additionalProperties`.** Declared fields dumped into `additionalProperties` round-trip on the wire, but the backend Pydantic model ignores them, so the write is lost. (`docs/contributor_manual/architecture/fichero/api_client.md`)
-3. **Endpoint defaults matched by strict equality against seed data are foot-guns.** A `folder_path: str = "/"` default silently stops returning rows the moment seed JSON shape changes. Default `Optional[T] = None`, filter only when the caller passes a value, add a regression test. (#722 → #723)
-
-When seed-data shape changes, the shape change and every filter that reads it ship together.
-
-4. **A closed set of values is an enum in the schema, never a bare `str`.** A `str`
-   field generates a Swift `String`, so both sides write literals into it and nothing
-   in the toolchain can object. `artifact_type` was declared `artifact_type: str`; the
-   server wrote `"text_geometry"`, the client queried `"transcription"`, and two green
-   commits produced one dead feature (#4418). Declared as an enum, the generated client
-   turns that mismatch into a **compile error**. The same applies to any status, kind,
-   mode, or event-type vocabulary — including `ChangeEvent.type` (#4427).
-
-   **The one carve-out: a genuinely OPEN vocabulary.** When a library can define a value
-   the engine never shipped — reading kinds, segment kinds — a closed JSON Schema enum
-   cannot express it, and forcing one would forbid the extensibility the design asks for.
-   Such a field is a `str` on the wire ONLY when the server validates it against the
-   vocabulary and refuses an unknown value with a typed error that **names the valid
-   list**. That refusal is what replaces the compile error; without it you have the #4418
-   defect with extra steps. `UnknownReadingKind` (`models/readings.py`, 2026-09-26) is the
-   reference implementation. A table existing is NOT by itself a reason to widen a type —
-   a fixed set that merely lives in a table for seeding and display stays an enum.
-6. **A type that mirrors the contract carries every field the contract declares.**
-   A hand-written value type that maps a generated one must be TOTAL. Mapping a subset
-   makes the app's model say a thing is narrower than it is, and every surface built on
-   that type inherits the narrower reality and has to widen the model before it can do
-   anything — a cost paid by whoever comes next, which is why it is not the mapper's to
-   impose. Prove totality with a round-trip test per field, not with a renderer.
-   Whether anything DRAWS a field is a separate question, answered by that surface's spec.
-   So an undrawn field needs a comment saying why nothing draws it yet — otherwise the
-   next reader sees dead weight, deletes it, and the subset comes back.
-   Two caveats, without which this gets misapplied: **faithful is not hand-duplicated** —
-   where a generated type exists the value type is a thin total mapping of it, never a
-   second declaration of the same shape kept in step by hand (rule 0 wearing another hat);
-   and **totality covers fields the contract DECLARES**, not `extra="allow"` extras, which
-   would be an unbounded obligation rather than a finite one.
-   (2026-09-26: `SourceAnchorValue` dropped `shapes`/`media_ref` because nothing drew them.
-   Sound reasoning about RENDERERS, applied to a TYPE — #5050.)
+1. **Declare every field on the Pydantic model.** DB column, model field and OpenAPI-typed schema field in the
+   same commit; `extra="allow"` writes an undeclared field and the next read drops it.
+2. **Swift wrappers set OpenAPI-typed fields, not `additionalProperties`.**
+3. **No endpoint default matched by strict equality against seed data.** Default `Optional[T] = None`, filter only
+   when the caller passes a value, add a regression test. A seed-shape change ships with every filter that reads it.
+4. **A closed set of values is an enum in the schema, never a bare `str`.** The one carve-out is a genuinely open
+   vocabulary, and then the server validates the value and refuses an unknown one with a typed error naming the
+   valid list.
 5. **A structured payload is a typed field, never `dict[str, Any]`.**
-   `ExecuteWorkflowRequest` has no selection field: `selected_doc_ids` rides untyped
-   inside `inputs`, which is why nothing could reject a client that sent a whole folder
-   when the user picked one file (#4396). If it has a shape, declare the shape.
+6. **A type that mirrors the contract carries every field the contract declares**, proved by a round-trip test
+   per field; a thin total mapping of the generated type, never a second hand-kept declaration.
 
-Prefer *impossible* over *checked* over *documented*. A generated type cannot drift; a
-guardrail can fail open (#4382); a convention can be forgotten.
+Prefer *impossible* over *checked* over *documented*.
 
 **Timestamps are aware UTC.** Write `fichero_server.core.timeutil.utc_now()`, never
 `datetime.now()` / `datetime.utcnow()` — a naive local value serializes without an
@@ -575,29 +526,29 @@ in a chat transcript is lost at the next compaction.
 
 ## Common Pitfalls
 
-The ones that cost hours, and that no test catches for you:
+The ones that cost hours and that no test catches. Each has its story and its diagnosis in
+`docs/contributor_manual/common-pitfalls.md`; read that page before a long test run, a rename or an Xcode test
+session.
 
-- **A suite that stalls with NO output is usually `| tail`, not a hang.** Piping a long run through `tail`/`head` buffers everything until exit, so a slow suite is indistinguishable from a dead one — 45 minutes of silence from a run that was merely slow (2026-09-26). Redirect to a log and read the log. This is the most common cause by far; rule it out first.
-  A genuine stall is different and rarer: check `pgrep -fl pytest` for a concurrent run, and `lsof` its PID to see WHICH worktree it is in. Two runs in the SAME worktree contend on the DuckDB files the suite opens there; two runs in different worktrees only compete for CPU, which is slow but finishes. One observed same-tree stall (a gate stuck at 16% for 15 minutes with the log file — not a pipe — going silent) was resolved by killing the gate, but the lock mechanism was never proven, so treat this as a thing to CHECK rather than a diagnosis to assume. The gate is the one that should yield either way: it re-runs cheaply, a lane's run has someone waiting on it.
-- **Never use `Mirror` to enumerate a generated type's fields.** `swift-openapi-generator` switches a schema to copy-on-write `storage` indirection once it grows past a size threshold: the fields become COMPUTED properties over one stored `storage`, and `Mirror` — which sees only STORED properties — returns `["storage"]` and nothing else. Adding two fields to `SourceAnchor` (11 → 13 properties) crossed that line and blinded a field-coverage guard that had been passing (2026-09-26, slice 7 / #4925). Nothing in the contract or the Swift source changed shape; only the property COUNT did. A coverage guard must key on the CONTRACT — decode a JSON object carrying every field, or drive it from `CodingKeys` — never on the struct's storage layout. Per rule 0 it must FAIL when a new contract field goes unmapped; a `Mirror` version can just as easily return an empty set and match an empty expectation, passing while blind.
-- **The Xcode build-tool-plugin output and SwiftPM's `.build` output are DIFFERENT generations.** On 2026-09-26 the Xcode plugin emitted 1 MB with no component schemas at all while SwiftPM's `.build` copy was 10 MB and held every type — and the tests compiled against the SwiftPM one. Before concluding anything from generated sources, check WHICH copy you are reading and when it was written (`find . -name Types.swift -path '*GeneratedSources*'`).
-- **A worktree's venv drifts from `pyproject.toml`, and the OpenAPI sync guard is right to refuse.** When the interpreter reports an older version than the committed contract, `sync_openapi_schema.sh` aborts (the #4199 guard) and `verify_python.sh`'s freshness step cannot pass. That is the ENVIRONMENT being wrong, not the guard. Reinstall the editable package rather than hand-pinning `info.version`; hand-pinning has been needed twice and is not a process to rely on (#5043).
-- **`HOST NEVER STARTED` / `Assertion failed: childPID > 0` means LaunchServices, not your code.** Every build product, DMG staging dir, gate snapshot, deleted agent worktree and mounted `.dmg` registers ANOTHER `Fichero.app` under the SAME bundle id. Once dozens accumulate — most pointing at paths that no longer exist — `IDELaunchServicesLauncher` can resolve the id to a dead path and the test host never launches. The CLI gate reports only `HOST NEVER STARTED`, which reads like a broken test. Diagnose, don't retry: `lsregister -dump | grep -i 'path:.*Fichero\.app'`, then check which of those directories still exist. `lsregister -kill` NO LONGER EXISTS on current macOS; purge dead entries individually with `lsregister -u <path>`, and delete stale build products so they stop re-registering. Running tests through the `xcode` MCP sidesteps the whole thing.
-- **New `.swift` files just work — never run `add-swift-file.rb` on the app target.** It's a synchronized folder; explicit registration DUPLICATES the build file. Never hand-edit `project.pbxproj`.
-- **`PYTHONPATH=fichero-server/src` on every Python command.** The shared `.venv` is editable-installed against your MAIN checkout, not this worktree — without it, a worktree gates the *stale* tree.
-- **Never bare `uvicorn`.** The app pins `https://127.0.0.1:8765` fail-closed. Use `fichero-server/scripts/start_fichero_server.sh` with `FICHERO_BASE_PATH` set to a scratch dir (e.g. `~/Fichero Dev Test/state`); it refuses to start without one (#5924). Only the owner, by hand, sets `FICHERO_ALLOW_REAL_STATE=1` to run on the real app state.
-- **Multi-library requests need the `X-Fichero-Library-Path` header** (app-wide endpoints — health, providers/catalog, settings — skip it).
-- **A `pytest -k` subset skips the architecture guardrails.** Anything touching a persisted DB, a route, or a Swift service needs the full run.
-- **Paths assembled from parts hide from a string sweep.** `ROOT / "docs" / "<page>.md"` has no `docs/<page>.md` substring to grep — moving a file breaks it silently.
-- **Backtick text inside `git commit -m "..."` is command substitution** — the shell executes it and pastes the output into your message. Use `git commit -F <file>`.
-- **Automated edits and function-local imports do not mix — AST-audit after any scripted import change.** A batch import-inserter once spliced a *function-local* `import sys` into a module-level import, then `ruff --fix` deleted it as "unused" while references remained (#4487). Run `python -c "import ast; ast.parse(open(f).read())"` over every touched file after any scripted import change.
-- **Renames/moves break path-keyed guardrails.** `PERSISTENCE_PATH`, `WILDCARD_BIND`, `db_access`, `single_connection`, and every `check_*.py` `TARGET_FILES` list hardcode paths — a move that doesn't update them gives a false green (7 regressions from #3751/#3754). Grep for the old path across `scripts/check_*.py` before committing a rename.
-- **Gate the COMBINED lead, from the repo root, and read each suite's own summary.** Engine suite on the M4: `mkdir -p ~/fichero-overnight/bydir-<sha>` first, then `caffeinate -i zsh ~/fichero-overnight/bydir2.sh ~/fichero-overnight/bydir-<sha>` (bydir2 puts `/opt/homebrew/bin` on PATH so the node reader tests run instead of skipping); wait for `^DONE` in `SUMMARY.txt`. App suite: one `xcodebuild test -only-testing:FicheroTests` at a time. Also run `fichero-server/tests/unit/scripts/test_every_guard_passes_on_the_real_tree.py`. A worker's typecheck is not a build: workers use the SIL-level typecheck (`-emit-sil`), and the manager's real build is the check (region-isolation errors show only there).
-- **The reader WebKit tests (`ReaderAllHitsTests`, `ReaderTranscriptWrapTests`) fail with "WebKit could not start" in the full suite but pass alone (#5713).** Rerun them alone before calling them a regression; do not blame the last commit.
-- **Unit tests never touch the network or depend on what a Mac has installed.** A test that queues a real `download-model` job passed on the dev Mac and failed on the M4 (Zenodo 504). Stub the model's presence, and assert no download job was queued.
-- **Tests that pass on the lead can still miss a real run.** Tonight's operator walk of a real 92-page project found six bugs no suite caught (readings saved without confidence, a written page treated as blank, page text joined into one line, status counts of 0). After a batch that touches reading, names, dates or Find the Documents, run `scripts/realrun_check.py "<scratch project under ~/Fichero Dev Test>" --redo read-a-line,find-names-tag-words`. It refuses any project outside `~/Fichero Dev Test`.
-- **macOS has no `timeout`, git's ERE has no `\b`, and zsh reads `$SHA:ref` as a modifier.** Use `${SHA}:ref`, `grep -E "#123([^0-9]|$)"`, and a Python or `Monitor` wait instead of `timeout`.
-- **Never run CPU-hog loops on the dev Mac to prove a flake.** They starve the app suite and read as timeouts (one did, for 50 minutes). Use plain sequential runs, or the M4.
+- **A suite with no output is usually `| tail`, not a hang.** Redirect to a log and read the log.
+- **`PYTHONPATH=fichero-server/src` on every Python command**, or a worktree gates the stale tree.
+- **Never bare `uvicorn`.** Use `fichero-server/scripts/start_fichero_server.sh` with `FICHERO_BASE_PATH` set to a
+  scratch folder. Only the owner, by hand, sets `FICHERO_ALLOW_REAL_STATE=1`.
+- **New `.swift` files just work.** Never run `add-swift-file.rb` on the app target or hand-edit `project.pbxproj`.
+- **Multi-library requests need the `X-Fichero-Library-Path` header.**
+- **A `pytest -k` subset skips the architecture guardrails.**
+- **Renames and moves break path-keyed guardrails.** Grep `scripts/check_*.py` for the old path first; paths
+  assembled from parts hide from a string sweep.
+- **Use `git commit -F <file>`**: backticks inside `-m "..."` are run by the shell.
+- **AST-audit after any scripted import change.**
+- **Never use `Mirror` to enumerate a generated type's fields**; key a coverage guard on the contract.
+- **`HOST NEVER STARTED` means LaunchServices, not your code.** Diagnose with `lsregister -dump`; do not retry.
+- **The reader WebKit tests fail in a sandboxed shell and in the full suite, and pass alone** (#5713, #6111).
+- **Unit tests never touch the network or depend on what a Mac has installed.**
+- **Tests that pass can still miss a real run.** After a batch touching reading, names, dates or Find the
+  Documents, run `scripts/realrun_check.py` on a scratch project.
+- **macOS has no `timeout`, git's ERE has no `\b`, and zsh reads `$SHA:ref` as a modifier.**
+- **Never run CPU-hog loops on the dev Mac to prove a flake.**
 
 ---
 
@@ -644,7 +595,7 @@ commit made anywhere else:
 git -c user.name="Claude" -c user.email="noreply@anthropic.com" \
   commit -m "docs: fix faq models (#1234)
 
-Written-By: Claude Opus 5.5"
+Written-By: Claude Opus 5.5 using Claude Code using Fichero Builder"
 ```
 
 ---
@@ -688,21 +639,10 @@ decision to publish an unlinked page). When unsure between `docs/` and `agent-wo
 point-in-time "what I found" material is agent-work, durable "how it works" reference
 is `docs/`; anything that must never be public goes outside `docs/` entirely.
 
-### Authorship model — who writes which manual
-
-- **`user_manual` — the maintainer's, authored in Tinderbox** and exported to
-  `docs/user_manual/`. Agents do not edit its prose. The agent's job for this
-  audience is to keep its *facts* true to what shipped (behaviors, a11y ids, and
-  **screenshots** — see below), never to author the chapters.
-- **`contributor_manual` — AI-authored markdown in the repo.** Agents edit these files
-  directly; one topic per file, `# Title` H1, plain markdown; `> 🤖 *AI Drafted (Not
-  reviewed)*` marks an unreviewed page. Gate every edit with
-  `scripts/check_docs_publication.py` + `mkdocs build --strict`. The contributor manual
-  is not built into the site (owner 2026-12-01): `mkdocs.yml` excludes it, a new page
-  needs no nav line, and the guard refuses one.
-- **`reference_manual` — generated, never hand-written.** Regenerate with
-  `scripts/generate_capability_reference.py`; the freshness guardrail fails if the
-  committed pages drift from the engine.
+**Editing the contributor manual.** One topic per file, `# Title` H1, plain markdown; `> 🤖 *AI Drafted (Not
+reviewed)*` marks an unreviewed page. Gate every edit with `scripts/check_docs_publication.py` and
+`scripts/check_docs_paths.py`. The contributor manual is not built into the site (owner 2026-12-01): `mkdocs.yml`
+excludes it, a new page needs no nav line, and the guard refuses one.
 
 **Screenshots (any manual).** Capture a surface deterministically via Xcode
 `RenderPreview` (or the Swift snapshot `ImageRenderer` pass — one render, two uses: the
