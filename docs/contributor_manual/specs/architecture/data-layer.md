@@ -386,7 +386,7 @@ imported and its tests were not run.
   that cannot replay is set aside and the engine starts; an app database that still cannot open has the one
   behaviour of `data.recovery.failure-is-not-swallowed`. Tests: `test_wal_poison_recovery.py`,
   `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`. #8041, #8045 (closed).
-- `data.recovery.unreplayable-wal-is-set-aside` [PARTIAL] — on the bundled DuckDB's replay error, once per file per
+- `data.recovery.unreplayable-wal-is-set-aside` [OK] — on the bundled DuckDB's replay error, once per file per
   process, the `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the
   engine says what was set aside and where (P1); it is never deleted. The matcher is one constant, `_WAL_REPLAY_FAILURE` = "Failure while replaying WAL file" (`core/duckdb_session.py`):
   any replay failure is set aside, a torn WAL or one a newer DuckDB wrote included. That is the wanted behaviour, since
@@ -396,8 +396,7 @@ imported and its tests were not run.
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py`
   (`test_connect_utc_sets_an_unreplayable_wal_aside_and_opens`, `test_a_second_failure_on_the_same_file_is_not_set_aside_again`,
   `test_another_internal_error_is_not_swallowed`), `test_app_db_backup.py`. Owner 2026-12-27: the person sees one alert on the window at launch, naming the file and the backup, and one Activity
-  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`). Not built: no Swift file
-  reads it and no Activity note is written (Step 1.14). Test (to write): `SetAsideWalAlertTests.testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`. #8041 (closed).
+  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`, one sentence per file, newline-joined), writes one Activity note per file (`test_set_aside_wal_activity_note.py`), and the app shows one alert per set-aside file at launch (`SetAsideWalAlert.swift`, called from `AppState+HealthCheck.swift`). Tests: `SetAsideWalAlertTests.testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`, `testTheAlertIsShownOncePerSetAsideFile`. #8041 (closed).
 - `data.recovery.failure-is-not-swallowed` [PARTIAL] App half not built: the app does not yet show the open failure and the recovery offer; Test (to write): <fichero/Tests/Unit/DatabaseRecoveryTests.swift>. — when `app.duckdb` cannot open, one thing happens: the engine
   says it on health and ends non-zero. `/api/health`, which answers without the database
   (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers not ready
