@@ -408,11 +408,13 @@ The first plan's Steps 1.1 to 1.4, 2.1 to 2.4, 3.1 to 3.4, 5.1 and 5.2 are built
 - Behaviours: `observable.action-and-backup-store-mutators-splice`
 - Files: fichero/Tests/Unit/general/Models/StoreMutatorSpliceTests.swift
 - Done when: testImportActionSplicesOneRowWithNoListRequest, testWorkspaceSaveReplacesOrInsertsOneRowWithNoReload (both to write)
+- Built (#8808): `StoreMutatorSpliceTests.testImportActionSplicesOneRowWithNoListRequest` and `testWorkspaceSaveReplacesOrInsertsOneRowWithNoReload`.
 
 #### Step 6.9 — KnownLibraryRegistryStore.remove and .noteOpenedLibrary and KeptExportStore.preview are pinned as one-row splices (#8809)
 - Behaviours: `observable.people-and-library-store-mutators-splice`
 - Files: new KnownLibraryRegistryStoreSpliceTests and KeptExportStoreSpliceTests files under fichero/Tests/Unit/general/Models/
 - Done when: testRemoveDropsOneEntryWithNoRefresh, testNoteOpenedLibraryChangesOneEntryWithNoRefresh, testPreviewSplicesOneRowWithNoListRequest (all to write)
+- Built (#8809): `KnownLibraryRegistryStoreSpliceTests.testRemoveDropsOneEntryWithNoRefresh` and `testNoteOpenedLibraryChangesOneEntryWithNoRefresh`; `KeptExportStoreSpliceTests.testPreviewSplicesOneRowWithNoListRequest`.
 
 #### Step 6.10 — the two lxml-needing engine tests collect in the plain test environment (#8810)
 - Behaviours: `observable.fonts-fetched-through-the-generated-client` (serves)
