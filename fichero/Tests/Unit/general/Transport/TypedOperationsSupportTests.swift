@@ -24,8 +24,13 @@ struct TypedStub {
     var method: String?
     let status: Int
     let body: String
+    let contentType: String
 
-    init(_ pathContains: String, method: String? = nil, status: Int = 200, body: String = "{}") {
+    init(
+        _ pathContains: String, method: String? = nil, status: Int = 200, body: String = "{}",
+        contentType: String = "application/json"
+    ) {
+        self.contentType = contentType
         self.pathContains = pathContains
         self.method = method
         self.status = status
@@ -86,7 +91,7 @@ final class TypedOperationsURLProtocol: URLProtocol {
         let resolved = stub ?? TypedStub("", status: 200, body: "{}")
         let response = HTTPURLResponse(
             url: url, statusCode: resolved.status, httpVersion: "HTTP/1.1",
-            headerFields: ["Content-Type": "application/json"]
+            headerFields: ["Content-Type": resolved.contentType]
         )!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(resolved.body.utf8))
