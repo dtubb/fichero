@@ -312,11 +312,12 @@ def queue_view(lane_id: str, step_key: str = "") -> tuple[set[int], set[int], bo
 def closes_on_landing(cited: list[dict], view: tuple[set[int], set[int], bool] | None, commits: list[dict]) -> tuple[set[int], list[dict]]:
     """(the issue numbers this landing closes, `owed` entries for owed issues no commit cites). A `Fixes`/`Closes` line closes; an owed
     issue (cited by `Part of`, or owed by the step and never cited) closes unless a later step is queued for it or the step is a part
-    K of M that is not the last; #9192: when the step has several issues and a commit cites one of them, an issue no commit cites stays open (it is listed in `owed`, commented, not closed). Without a queue view only the `Fixes`/`Closes` lines close."""
+    K of M that is not the last; #9192: when the step has several issues and a commit cites one of them, an issue no commit cites stays open (it is listed in `owed`, commented, not closed). #8749: a held issue stays open even under a `Fixes` line. Without a queue view only the `Fixes`/`Closes` lines close."""
     closing = {c["number"] for c in cited if c["kind"] in ("fixes", "closes")}
     if view is None:
         return closing, []
     owed, held, partial = view
+    closing -= held  # #8749: an issue held for a later part or step is never closed, whatever line cites it
     named = {c["number"] for c in cited}
     hit = owed & named  # #9192: of several step issues, when a commit cites one of them an uncited one (a joined part 2) stays open
     step_owned = hit if len(owed) > 1 and hit else owed

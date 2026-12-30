@@ -226,6 +226,7 @@ def _drain() -> None:
             spec_rel, (text, gh, cwd, lane_id, stem) = _PENDING.popitem()
         try:
             steps.run(spec_rel, gh=gh, cwd=cwd, say=lambda s: None, text=text)
+            steps.link(spec_rel, gh=gh, cwd=cwd, say=lambda s: None, text=text)  # #8651: the spec-parent, sub-issues, Blocked-by links, a removed step
             journal.append("issue-action", lane=lane_id, spec=stem, line="builder steps", kind="steps", applied=True, detail="issues filed under the milestone")
         except Exception as e:  # noqa: BLE001 - a PROPOSED spec, a gh failure, a missing milestone: ONE row, retried at the next landing only
             journal.append("issue-action", lane=lane_id, spec=stem, line="builder steps", kind="steps", applied=False, detail=str(e)[:300])

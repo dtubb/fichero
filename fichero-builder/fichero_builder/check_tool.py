@@ -4371,11 +4371,11 @@ SWIFT_DOWN_ALERT_S = 7200  # a down fact this old with no probe since it began: 
 
 
 def swift_probe(root, cfg: Config) -> dict:
-    """While Swift is down, the Swift tests on base through `swift_tests` (a free build runner, the build lock): a run that executed any
+    """While Swift is down, the Swift tests on base through `swift_tests` on a runner `routed` keeps (#8724: the train's one answer; with none, a NOT RUN row at once and no build lock): a run that executed any
     case has already called `swift_down_ran` (the fact turns to recovering, no green credited); a NOT RUN keeps the fact. One `swift-probe` row, the result
     kept in `swift-probe.json` for the rate and the alert."""
     t0 = time.time()
-    r = swift_tests(root, cfg, cfg.swift_smoke or cfg.swift_canary, bypass_bench=True, credit_green=False)  # local.check.swift-probe-uses-smoke (#8422): never the whole plan. #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
+    r = swift_tests(root, routed(cfg, cfg.swift_tests, "swift-probe", rows_only=True), cfg.swift_smoke or cfg.swift_canary, bypass_bench=True, credit_green=False)  # local.check.swift-probe-uses-smoke (#8422): never the whole plan. #8354: a benched runner with no kept products has no canary to lift the bench; the probe is the one run that may
     ran = not r.get("not_run") and not r.get("skipped") and not r.get("held")
     rec = {"at": t0, "ran": ran, "ok": bool(r.get("ok")), "why": "" if ran else (r.get("stdout_tail") or "")[:300]}
     _state_json_write(SWIFT_PROBE, rec)
