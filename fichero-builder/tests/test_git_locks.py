@@ -25,7 +25,7 @@ class Sh:
             out = f"{GITDIR}\n{COMMON}\n"
         elif script.startswith("find "):
             d = script.split()[1]
-            pruned = "-name worktrees" in script  # find does not descend into a `worktrees` dir below its start
+            pruned = f"-path {d}/worktrees" in script  # find does not descend into a `worktrees` dir below its start
             out = "".join(f"{m} {p}\n" for p, m in self.locks.items() if p.startswith(d) and not (pruned and "/worktrees/" in p[len(d):]))
         elif script.startswith("test -f"):
             rc = 0 if self.picking and "CHERRY_PICK_HEAD" in script else 1

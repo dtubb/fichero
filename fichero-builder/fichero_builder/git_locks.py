@@ -52,7 +52,7 @@ def clear(run, worktree: str, lane: str, now: float | None = None, procs=process
         return []
     stale = {}  # path -> age: the clone's git dir holds the worktree's, so the walks overlap
     for d in dirs:  # objects/ holds no lock a ref or index update waits on, and is the big directory; worktrees/ holds the SIBLING worktrees' git dirs (#8745: another worktree's live lock is not this one's to remove; this worktree's own dir is dirs[0], walked itself)
-        out = run(f"find {q(d)} \\( -name objects -o -name worktrees \\) -prune -o -name '*.lock' -type f -exec stat -f '%m %N' {{}} +").stdout
+        out = run(f"find {q(d)} \\( -name objects -o -path {q(d.rstrip('/') + '/worktrees')} \\) -prune -o -name '*.lock' -type f -exec stat -f '%m %N' {{}} +").stdout
         for line in out.splitlines():
             mtime, _, path = line.partition(" ")
             if path and now - float(mtime) > min_age_s:
