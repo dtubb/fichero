@@ -4488,7 +4488,8 @@ def tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, 
 def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print, chains: dict | None = None) -> bool:
     workers_n = min(WRITERS[0] or workers_n, LANES_CAP[0] or float("inf"))  # local.flow.writers-follow-the-checks: the count follow_capacity set this tick; local.loop.from-roadmap: the phase's lane count
     busy = False
-    DISK_HELD.clear(), PARKED.clear(); _mark("sweeps")
+    DISK_HELD.clear(), PARKED.clear()
+    _mark("sweeps")
     _safe(tip_tick, procs), _safe(roadmap.order_tick, procs, ORDER)  # #8700: the build order the in-flight cap counts by
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
