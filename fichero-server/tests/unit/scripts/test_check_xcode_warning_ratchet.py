@@ -180,6 +180,13 @@ def test_the_guards_rung_run_names_no_bundle_and_is_skipped_not_blind(tmp_path):
     assert r.returncode == 2 and "BLIND" in r.stderr
 
 
+def test_hold_only_with_a_missing_baseline_is_blind_even_with_no_bundle(tmp_path):
+    """#7410 item 7: the build rung's --hold-only never reads a skipped 0 over a baseline that is gone."""
+    m = _mod()
+    assert m.main(["--platform", "mac", "--hold-only", "--baseline", str(tmp_path / "gone.json")]) == 2
+    assert m.main(["--platform", "mac", "--baseline", str(tmp_path / "gone.json")]) == 1, "the bare guards run still fails a named missing baseline"
+
+
 def test_swiftlint_violations_are_left_to_their_own_ratchet(tmp_path):
     """A SwiftLint result in the build ("... Violation: ... (rule)") is not an Xcode warning kind; a compiler warning still is."""
     import importlib.util, json
