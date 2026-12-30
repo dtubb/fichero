@@ -6949,7 +6949,7 @@ No unbounded wait:
   no limit, and `subprocess` calls with no timeout; today it names `train.py:306` and `train.py:987` (joins),
   `queue.py:3764` (a join), `check_tool.py:2117` and `check_tool.py:2123` and the remote lock code at
   `check_tool.py:1032` (blocking `flock`), `journal.py:128-140` (the loop), and the subprocess calls above.
-- `local.reliable.predict-lock-wait-is-bounded` [BROKEN] (#6589; review rank 7; the worker journal has 193 waits for the
+- `local.reliable.predict-lock-wait-is-bounded` [OK] (#6589; review rank 7; the worker journal has 193 waits for the
   guards lock over 30 s this week, the longest 9,312 s, and a run log that ends in the wait and then `Terminated`) —
   after DONE the worker's `run` predicts the cheap rungs in its own process (`run.py:453`, through `precheck` to
   `journal.Lock("guards")` at `check_tool.py:1518`). That wait ends at `[run].predict_lock_s` (default 120): one
@@ -6962,6 +6962,8 @@ No unbounded wait:
   `fichero-builder/tests/test_done_gate.py`, case
   `test_a_prediction_that_cannot_get_the_guards_lock_returns_nothing_and_the_ladder_judges`: another process holds the
   guards lock; today neither call returns. Done-check 2026-12-27: open defect or owed test: #8716 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built (#8716): constant `PREDICT_LOCK_S` in `run.py` (not a `[run]` key), the row is `gave-up` not `wait-expired`; test
+  `tests/test_dry_run.py::test_the_prediction_gives_up_on_a_held_guards_lock_with_a_row_and_the_ladder_judges`.
 - `local.reliable.build-lock-wait-is-bounded` [PARTIAL] (#6589; review rank 4) — `build_lock` (`check_tool.py:2103`, the
   blocking `flock` at lines 2117 and 2123) waits at most the caller's limit: the train's remaining time for a train
   rung, the canary's lock limit for a canary, `[check].build_lock_wait_s` otherwise. Past it the run is NOT RUN, with
