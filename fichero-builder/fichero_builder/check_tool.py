@@ -4504,6 +4504,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
             break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
+            if b.get("lock_busy"):  # the local build lock stayed held past its wait: nothing was built
+                return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}
             break
     if b is None:
         why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red" + "".join(f"; {h} is canary-unfit: {w}" for h, w in bad.items())
@@ -4537,6 +4539,8 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     t = on(host, cmd, left)
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
+    if t.get("lock_busy"):
+        return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}
     if budget and t["results"][0].get("timed_out"): return hung_test.over_budget(t, host, t0, only, budget)  # noqa: E701
     if t.get("stuck"):
         return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)

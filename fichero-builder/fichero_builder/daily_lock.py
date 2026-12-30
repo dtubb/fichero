@@ -17,7 +17,7 @@ from pathlib import Path
 
 
 class LockWaitExpired(TimeoutError):
-    """A lane's wait for the build lock outlived `[check].build_lock_wait_s` (a train's own deadline wait raises a plain TimeoutError)."""
+    """A lane's wait for the build lock outlived `[check].build_lock_wait_s`."""
 
 
 def not_run_on_wait_expired(fn):

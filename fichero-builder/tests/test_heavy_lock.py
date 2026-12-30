@@ -809,7 +809,7 @@ def test_a_default_build_lock_caller_gives_up_at_build_lock_wait_s_with_a_wait_e
     assert len(rows) == 1 and "the holder" in rows[0]["holder"]
 
 
-def test_a_lane_build_past_the_lock_wait_is_not_run_and_a_train_deadline_timeout_still_raises(state, tmp_path, monkeypatch):
+def test_a_lane_build_past_the_lock_wait_is_not_run(state, tmp_path, monkeypatch):
     """#8728 review: a lane check that waits out `build_lock_wait_s` is NOT RUN (lock_busy), not a crashed lane; the swift launcher and both builds are covered."""
     import fcntl
     lock = tmp_path / "build.lock"
@@ -820,6 +820,19 @@ def test_a_lane_build_past_the_lock_wait_is_not_run_and_a_train_deadline_timeout
         for row in (check_tool._build_locked(tmp_path, [], cfg, ("true",)), check_tool._build_both(tmp_path, [], cfg),
                     check_tool._swift_here(tmp_path, cfg, ("true",), 5)):
             assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"] and "held for" in row["stdout_tail"]
+
+
+def test_swift_tests_on_the_local_runner_past_the_lock_wait_is_not_run(state, tmp_path, monkeypatch):
+    """#8728 review: `swift_tests` with the local runner and the build lock held returns NOT RUN (lock_busy), never an IndexError."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_tree=str(tmp_path / "tree"), build_remotes=("local",), swift_tests=("true", "test"), local_fallback=True, local_min_free_gb=0.0)
+    monkeypatch.setattr(check_tool, "swift_canary_unfit", lambda: {})
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        row = check_tool.swift_tests(tmp_path, cfg, (), 5)
+        assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"]
 
 
 def test_a_runner_build_past_the_default_lock_wait_is_not_run_and_one_with_its_own_limit_still_raises(state, tmp_path, monkeypatch):
