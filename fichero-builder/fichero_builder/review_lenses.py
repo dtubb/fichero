@@ -35,6 +35,9 @@ LENS: Simplicity (owner 2026-11-27). The best code is the code not written. Name
 DUPLICATION = """\
 LENS: Duplication (owner 2026-11-27). Before accepting new code, search the codebase by what it DOES, not by its name: a second store, cache, client, parser, path resolver, model loader, route or view for something that already exists is NOT READY (name the existing one, file:line, and say to reuse or extend it). Copy-pasted blocks over ~10 lines inside the diff, or between the diff and existing code, are NOT READY with the one function to share. Two code paths that reach the same result different ways (a second way to open a library, start a run or read a reading) are NOT READY."""
 
+ONE_PATH = """\
+LENS: One path (owner 2026-12-23: "we want to focus on having one code path"; #8512, spec `dev-workflows.review.one-path`: a step never leaves two code paths for one job). Ask of every step: does this diff add a second way to do something the code already does (a second function, route, script, workflow or store for the same job)? The ONE-PATH block above lists the diff's new public functions, routes, scripts and workflow files, each beside existing code of the same name-job (file:line). Check each pair, and search the TREE by what the code DOES (Grep, Read) for any the block missed. A second path is NOT READY unless the diff removes the old one or routes it through the new one, or one line (a comment or the commit body) names why both must exist. Each finding names BOTH paths as `file:line` and the single path to keep."""
+
 PRACTICE = """\
 LENS: Platform practice (owner 2026-11-27). Lint is the guards' job (ruff, SwiftLint): do not repeat it. Read for what lint cannot see.
 Swift: main-actor isolation is the default here, so off-main work needs an explicit nonisolated or a Task.detached with a reason; no force unwrap or try! on data from the engine or disk; @State for view-owned values only, @Observable stores injected, not created in a body; structured concurrency (async let, task groups, .task with cancellation) over DispatchQueue and completion handlers; no new singletons; previews and test seams kept.
@@ -53,7 +56,7 @@ Localization: every new user-facing string is a localized key in the String Cata
 Organization: the code sits in the module and folder its kind belongs to (views with views, stores with stores, routes under api/routes, tests mirroring the source); a file growing past its folder's size rule is split by responsibility, not by line count.
 NOT READY where a route is untyped, unauthenticated or unpaged, a model accepts unbounded input, or a sentence is concatenated; otherwise a note."""
 
-LENSES = f"{PERFORMANCE}\n\n{SECURITY}\n\n{APP_SCREEN}\n\n{SIMPLICITY}\n\n{DUPLICATION}\n\n{PRACTICE}\n\n{ACCESSIBILITY}\n\n{API_AND_STRUCTURE}"
+LENSES = f"{PERFORMANCE}\n\n{SECURITY}\n\n{APP_SCREEN}\n\n{SIMPLICITY}\n\n{DUPLICATION}\n\n{ONE_PATH}\n\n{PRACTICE}\n\n{ACCESSIBILITY}\n\n{API_AND_STRUCTURE}"
 
 # the files whose change touches the security surface: an entitlement, an ATS exception (Info.plist), a route's module
 _SURFACE = re.compile(r"(\.entitlements$|(^|/)Info[^/]*\.plist$|(^|/)api/routes/.+\.py$)")
@@ -72,6 +75,81 @@ def surface_files(name_status: str) -> list[str]:
 def surface_block(name_status: str) -> str:
     """The prompt's top line: the surface files this batch changed, or "none" (never empty)."""
     return "SECURITY SURFACE CHANGED: " + (", ".join(surface_files(name_status)) or "none")
+
+
+_DEF = re.compile(r"^\s*(?:async\s+def|def)\s+([A-Za-z]\w*)\s*\(|^\s*(?:[a-z]+\s+)*func\s+([A-Za-z]\w*)")
+_ROUTE = re.compile(r"""^\s*@\w+\.(?:get|post|put|patch|delete)\(\s*["']([^"']+)""")
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
+_JOBFILE = re.compile(r"(^|/)(scripts/[^/]+\.(?:py|sh)|[^/]*workflows/[^/]+\.ya?ml)$")
+_TESTDIR = re.compile(r"(^|/)tests?/")
+_STOP = {"get", "set", "is", "has", "new", "make", "build", "do", "run", "the", "a", "an", "of", "to", "for", "and", "from", "with", "by", "on", "in", "check", "test"}
+
+
+def job_words(name: str) -> frozenset[str]:
+    """The words of a function or file name that say its job (snake or camel case, filler words dropped)."""
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name.rsplit("/", 1)[-1].split(".")[0])
+    return frozenset(w for w in re.split(r"[_\-\s]+", spaced.lower()) if w and w not in _STOP)
+
+
+def same_job(a: str, b: str) -> bool:
+    """Two names for one job: the same words, or one's words inside the other's with at least two of them (`close_issue_direct` ~ `close_issue`)."""
+    x, y = job_words(a), job_words(b)
+    return bool(x and y) and (x == y or (min(len(x), len(y)) >= 2 and (x <= y or y <= x)))
+
+
+def diff_adds(diff: str) -> dict:
+    """What a `git diff -U0` adds and removes: {'defs': [(path, line, name)] public only, 'routes': [(path, line, route)],
+    'files': [path] new scripts and workflow files, 'removed': {(path, name)}}."""
+    out: dict = {"defs": [], "routes": [], "files": [], "removed": set()}
+    path, line, new_file = "", 0, False
+    for ln in diff.splitlines():
+        if ln.startswith("diff --git"):
+            path, new_file = "", False
+        elif ln.startswith("new file mode"):
+            new_file = True
+        elif ln.startswith("+++ "):
+            path = ln[4:].removeprefix("b/") if ln != "+++ /dev/null" else ""
+            if path and new_file and _JOBFILE.search(path):
+                out["files"].append(path)
+        elif m := _HUNK.match(ln):
+            line = int(m[1])
+        elif ln.startswith("+") and path:
+            body = ln[1:]
+            if (d := _DEF.match(body)) and not (d[1] or d[2]).startswith("_") and not _TESTDIR.search(path):
+                out["defs"].append((path, line, d[1] or d[2]))
+            elif r := _ROUTE.match(body):
+                out["routes"].append((path, line, r[1]))
+            line += 1
+        elif ln.startswith("-") and not ln.startswith("---") and path and (d := _DEF.match(ln[1:])):
+            out["removed"].add((path, d[1] or d[2]))
+    return out
+
+
+def same_job_words(diff: str) -> list[str]:
+    """The job words of the diff's new public functions: what the existing tree is searched for."""
+    return sorted({w for _, _, n in diff_adds(diff)["defs"] for w in job_words(n)})
+
+
+def one_path_block(diff: str, existing_defs: list[tuple[str, int, str]], existing_files: list[str]) -> str:
+    """The prompt's ONE-PATH block (#8512): the diff's new public functions, routes, scripts and workflow files, each beside the
+    existing code with the same job (`file:line`); a def or file the diff itself removes is not an existing path. Never empty."""
+    adds = diff_adds(diff)
+    added = {(p, n) for p, _, n in adds["defs"]}
+    lines = []
+    by_word: dict[str, list] = {}  # one pass over the tree's names: a new name is compared only with those sharing a job word
+    for d in existing_defs:
+        for w in job_words(d[2]):
+            by_word.setdefault(w, []).append(d)
+    for path, ln, name in adds["defs"]:
+        cands = {d for w in job_words(name) for d in by_word.get(w, ())}
+        old = [f"{op}:{ol} {on}" for op, ol, on in sorted(cands)
+               if (op, on) not in added and (op, on) not in adds["removed"] and on != name and not _TESTDIR.search(op) and same_job(name, on)]
+        lines.append(f"NEW function {path}:{ln} {name}" + (f" ~ SAME JOB AS {'; '.join(old[:5])}" if old else " (no existing function of the same job by name)"))
+    lines += [f"NEW route {p}:{n} {r}" for p, n, r in adds["routes"]]
+    for path in adds["files"]:
+        old = [f for f in existing_files if f != path and f.rsplit("/", 1)[0] == path.rsplit("/", 1)[0] and same_job(path, f)]
+        lines.append(f"NEW file {path}" + (f" ~ SAME JOB AS {'; '.join(old[:5])}" if old else ""))
+    return "ONE-PATH (new public functions, routes, scripts and workflow files; name-matched existing code beside each):\n" + ("\n".join(lines) or "none")
 
 
 # The path-to-area map (#6600): a hotspot and a reviewer finding land in the same bucket. First match wins; a directory under
@@ -117,6 +195,6 @@ def lenses_for(name_status: str) -> str:
     paths = [p.lower() for p in paths_of(name_status)]
     swift = any(p.endswith(_SWIFT) or ".xcassets/" in p for p in paths)  # an asset catalog is a folder
     code = any(p.endswith(_SWIFT + (".py",)) for p in paths)
-    keep = [PERFORMANCE, SECURITY] + ([APP_SCREEN] if swift else []) + [SIMPLICITY, DUPLICATION] + ([PRACTICE] if code else []) \
+    keep = [PERFORMANCE, SECURITY] + ([APP_SCREEN] if swift else []) + [SIMPLICITY, DUPLICATION, ONE_PATH] + ([PRACTICE] if code else []) \
         + ([ACCESSIBILITY] if swift else []) + [API_AND_STRUCTURE]
     return "\n\n".join(keep)
