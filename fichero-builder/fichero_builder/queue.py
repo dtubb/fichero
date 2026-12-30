@@ -4721,20 +4721,20 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None) -> int:
+                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float | None = None, rss_mb: float = 0.0) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
     under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
     `[spend].day_usd`; down one when the waiting steps reach twice the slots, the load per core reaches twice LOAD_PER_CORE_MAX or
     the swap is tight (budget.swap_tight: over SWAP_MB_MAX with memory pressure warn or critical or unread, or over SWAP_MB_HARD;
-    the total in use alone lowers nothing); within [`[loop].lanes_min`, lanes_max]. Only the
+    the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the
     start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
     The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
-    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than
-    PACE_TRAINS trains in the journal this rule does not move them."""
+    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.machine, session_rss_mb: subprocesses) is read here, once `[loop].lanes_max` is set, unless the caller passes it."""
     if not LANES_MAX[0]:
         WRITERS[0] = 0
         return 0
+    free_mb, rss_mb = (budget.machine()["free_mb"], budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
     floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
     cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
     if not slots:
@@ -4765,9 +4765,9 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
-    elif tight:
-        new, reason = cur - 1, f"swap: {tight}"
-    elif (waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
+    elif tight or free_mb < rss_mb:
+        new, reason = cur - 1, f"swap: {tight}" if tight else f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB"
+    elif (free_mb >= 2 * rss_mb and waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
           and (swap_mb < budget.SWAP_MB_MAX / 2 or pressure == "normal")
           and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
@@ -4779,7 +4779,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
                        pile=pile, landing_per_h=round(pace, 2) if pace else None,
                        per_core=round(per_core, 2), swap_mb=None if swap_mb is None else round(swap_mb), spent=round(spent, 2), cap=cap,
-                       detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
+                       free_mb=round(free_mb), rss_mb=round(rss_mb), detail=f"writers {WRITERS[0] or workers_n} -> {new}: {reason}")
     WRITERS[0] = new
     return new
 
