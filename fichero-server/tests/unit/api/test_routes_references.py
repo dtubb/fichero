@@ -107,6 +107,32 @@ class TestReferenceRoutes:
         assert len(data["links"]) == 1
         assert data["links"][0]["citation_location"] == "bibliography"
 
+    def test_a_by_ids_read_of_a_linked_reference_answers_200_without_self(
+        self, client, db
+    ):
+        document = Document(name="Source Document")
+        db.save(document)
+        reference = _make_reference()
+        db.save(reference)
+        db.save(
+            ReferenceProvenance(
+                reference_id=reference.id,
+                document_id=document.id,
+                page="12",
+                citation_location=ReferenceCitationLocation.bibliography,
+            )
+        )
+
+        response = client.get(
+            f"/api/documents/{document.id}/citations", params={"ids": [reference.id]}
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["self"] is None
+        assert [r["id"] for r in data["references"]] == [reference.id]
+        assert len(data["links"]) == 1
+
     def test_delete_reference_with_provenance_returns_documents(self, client, db):
         document = Document(name="Source Document")
         db.save(document)
