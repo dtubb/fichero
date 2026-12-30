@@ -1356,7 +1356,8 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
                         journal.append("queue", lane=lane["id"], step=s["step"], state="brief-issues", detail="the milestone's issues appended to the brief")
                 except (RuntimeError, OSError, ValueError, subprocess.TimeoutExpired) as e:
                     return block(s, f"the milestone's issues could not be fetched for the brief: {e}"[:300], actions=("retry", "park"))
-            if h is not None and not (s.get("sized") and not s.get("model_up") and not s.get("model_role") and lane.get("session_sized_on") == models.step_model(s, "sonnet")) and (s.get("model_up") or s.get("sized") or s.get("model_role") or lane.get("session_model_up")):  # #9190: a sized step on the model the live session runs keeps it; a model-up round is a session of its own: never the lane's live one, and never left running for the next step
+            sized_on = models.step_model(s, "sonnet") if s.get("sized") and not s.get("model_up") and not s.get("model_role") else ""
+            if h is not None and not (sized_on and lane.get("session_sized_on") == sized_on) and (s.get("model_up") or s.get("sized") or s.get("model_role") or lane.get("session_model_up")):  # #9190: a sized step on the model the live session runs keeps it; a model-up round is a session of its own: never the lane's live one, and never left running for the next step
                 procs.stop(lane)
                 del handles[lane["id"]]
                 lane["feed"], h = "", None
@@ -1366,7 +1367,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             if h is None:
                 lane["seq"] += 1
                 handles[lane["id"]] = procs.start(lane, s)
-                lane["session_model_up"], lane["session_sized_on"] = s.get("model_up") or s.get("sized", "") or s.get("model_role", ""), models.step_model(s, "sonnet") if s.get("sized") and not s.get("model_up") and not s.get("model_role") else ""
+                lane["session_model_up"], lane["session_sized_on"] = s.get("model_up") or s.get("sized", "") or s.get("model_role", ""), sized_on
                 lane["session_pid"] = getattr(handles[lane["id"]], "pid", 0)  # #6589: a restarted loop adopts a session whose window was renamed by this pid
                 s["session"], lane["session_steps"] = "fresh", 0
             else:
