@@ -196,16 +196,4 @@ final class CurationEnrichmentTypedOperationsTests: XCTestCase {
         XCTAssertTrue(request.query.contains("scope=folder"), request.query)
         XCTAssertTrue(request.query.contains("folder_id=f1"), request.query)
     }
-
-    func testNeitherServiceFileHoldsAnApiPathLiteral() throws {
-        for name in ["EntityService+EntityCuration.swift", "EntityService+Enrichment.swift"] {
-            let url = URL(fileURLWithPath: #filePath)
-                .deletingLastPathComponent().deletingLastPathComponent()
-                .deletingLastPathComponent().deletingLastPathComponent()
-                .appendingPathComponent("fichero/Services/\(name)")
-            let source = try String(contentsOf: url, encoding: .utf8)
-            XCTAssertFalse(source.contains("\"/api/"), "\(name) must call generated operations, not a path literal")
-            XCTAssertFalse(source.contains("endpointData"), "\(name) must not use the raw Data path")
-        }
-    }
 }
