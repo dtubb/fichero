@@ -4722,15 +4722,13 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
-                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None,
-                    free_mb: float | None = None, rss_mb: float | None = None) -> int:
+                    swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float = float("inf"), rss_mb: float = 0.0) -> int:
     """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
     are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
     under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
     `[spend].day_usd`; down one when the waiting steps reach twice the slots, the load per core reaches twice LOAD_PER_CORE_MAX or
     the swap is tight (budget.swap_tight: over SWAP_MB_MAX with memory pressure warn or critical or unread, or over SWAP_MB_HARD;
-    the total in use alone lowers nothing) or the free memory is under one writer's RSS (budget.session_rss_mb, reason "memory"); a
-    writer is added only with free memory for two of them; within [`[loop].lanes_min`, lanes_max]. Only the
+    the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the
     start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
     The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
     of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than
@@ -4755,8 +4753,6 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
             journal.append("capacity", state="swap-unread", detail="`sysctl -n vm.swapusage` gave no `used`: the writers do not go up")
         SWAP_UNREAD[0] = swap_mb is None
     pressure = budget.pressure() if pressure is None else pressure
-    free_mb = budget.machine()["free_mb"] if free_mb is None else free_mb
-    rss_mb = budget.session_rss_mb() if rss_mb is None else rss_mb
     tight = "" if swap_mb is None else budget.swap_tight(swap_mb, pressure)
     cap = float(watcher.table(root).get("day_usd", 0) or 0)
     now = time.time() if now is None else now
@@ -4770,10 +4766,8 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
-    elif tight:
-        new, reason = cur - 1, f"swap: {tight}"
-    elif free_mb < rss_mb:
-        new, reason = cur - 1, f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB"
+    elif tight or free_mb < rss_mb:
+        new, reason = cur - 1, f"swap: {tight}" if tight else f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB"
     elif (free_mb >= 2 * rss_mb and waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
           and (swap_mb < budget.SWAP_MB_MAX / 2 or pressure == "normal")
           and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held):
@@ -5102,7 +5096,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
-            _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
+            _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured), free_mb=budget.machine()["free_mb"], rss_mb=budget.session_rss_mb())
             _safe(check_stall)  # after the probe: it reads the runners' rows
             _safe(machines_tick, root)
             _safe(publish_all, root, out)  # #6851
