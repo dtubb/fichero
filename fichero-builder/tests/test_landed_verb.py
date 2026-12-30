@@ -764,7 +764,11 @@ def test_a_part_of_issue_with_no_later_step_closes_on_landing_with_the_train_in_
     cited = [{"kind": "part of", "number": 5, "rest": "", "commit": {"sha": "abcdef1", "subject": "x", "tests": [], "files": []}}]
     owed = ({5, 6}, set(), False)
     closes, extra = landed.closes_on_landing(cited, owed, [cited[0]["commit"]])
-    assert closes == {5, 6} and [e["number"] for e in extra] == [6], "an owed issue no commit cites closes too, listing the landed commits"
+    assert closes == {5} and [e["number"] for e in extra] == [6], "#9192: an owed issue no commit cites stays open (a joined part 2), listed and commented"
+    closes, extra = landed.closes_on_landing([], owed, [])
+    assert closes == {5, 6}, "no commit cites any issue: the step's issues close as before"
+    closes, _ = landed.closes_on_landing(cited, ({6}, set(), False), [])
+    assert closes == {5, 6}, "a sole step issue closes though a commit cites another"
     closes, _ = landed.closes_on_landing(cited, ({5}, {5}, False), [])
     assert closes == set(), "a later step is queued for #5"
     closes, _ = landed.closes_on_landing(cited, ({5}, set(), True), [])
