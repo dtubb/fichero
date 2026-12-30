@@ -21,11 +21,17 @@ def limit_s(rows: list[dict], rung: str) -> float:
     return max(FLOOR_S, FACTOR * p90)
 
 
-def children() -> int:
-    """Live descendant processes of this process (a rung running a build, git, ssh or a test has one), from queue's process table.
-    The table's own `ps` is a descendant too, so the root and that one are taken off. ponytail: per-rung attribution (a process group a rung) is the upgrade."""
+def pids() -> set[int]:
+    """Every live descendant process of this process, from queue's process table (the listing's own `ps` is one)."""
     from fichero_builder import queue
-    return max(0, len(queue.descendants(queue.process_table(), [os.getpid()])) - 2)
+    return set(queue.descendants(queue.process_table(), [os.getpid()])) - {os.getpid()}
+
+
+def children(base: frozenset[int] | set[int] = frozenset()) -> int:
+    """Descendant processes started since `base` was taken (a rung running a build, git, ssh or a test has one): a lane's worker session or the
+    codemap server, already alive when the rung began, never counts. The listing's own `ps` is one new process, taken off.
+    ponytail: a sibling chain's new process still counts; a process group per rung is the upgrade."""
+    return max(0, len(pids() - set(base)) - 1)
 
 
 class Stalled(BaseException):
@@ -73,11 +79,12 @@ def _once(fn: Callable, args: tuple, kw: dict, *, tid: str, rung: str, limit: fl
 
 def supervise(fn: Callable, rung: str, *args, tid: str, limit: float | None = None, poll_s: float | None = None, kids: Callable[[], int] | None = None, **kw) -> tuple[bool | None, str]:
     """fn(rung, *args, **kw)'s result, run under the stall watchdog above (`limit` seconds without a child process ends it, once retried)."""
-    poll_s, kids = POLL_S if poll_s is None else poll_s, kids or children
+    poll_s = POLL_S if poll_s is None else poll_s
     limit = limit_s(journal.rows(), rung) if limit is None else limit
     journal.append("rung-watch", id=tid, state="heartbeat", rung=rung)
     for retry in (True, False):
-        done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit, poll_s=poll_s, kids=kids)
+        base = pids() if kids is None else None  # what lives as the rung begins is not the rung's
+        done, res, stalled = _once(fn, (rung, *args), kw, tid=tid, rung=rung, limit=limit, poll_s=poll_s, kids=kids or (lambda: children(base)))
         if done:
             return res
         journal.append("rung-watch", id=tid, state="stalled", rung=rung, stall_s=round(stalled, 1), retry=retry,

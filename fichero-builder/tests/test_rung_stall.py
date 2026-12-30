@@ -11,7 +11,7 @@ from fichero_builder import health, journal, rung_stall, train
 
 def _idle(ev):
     while not ev.is_set():  # Python code, not one C call: the monitor's exception lands between sleeps
-        time.sleep(0.01)
+        time.sleep(0.01)  # poll: ok
 
 
 def _rows(event="rung-watch"):
@@ -37,7 +37,14 @@ def test_a_rung_that_sleeps_without_a_child_is_ended_and_run_again_once_and_the_
 
 def test_a_rung_with_a_live_child_is_never_stalled(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
-    got = rung_stall.supervise(lambda n, c, **kw: (time.sleep(0.5), (True, "ok"))[1], "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: 2)
+    polls = []
+
+    def rung(n, c, **kw):
+        end = time.monotonic() + 30
+        while len(polls) < 8 and time.monotonic() < end:  # the monitor looked 8 times, 4x the limit
+            time.sleep(0.01)  # poll: ok
+        return True, "ok"
+    got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=0.1, poll_s=0.02, kids=lambda: (polls.append(1), 2)[1])
     assert got == (True, "ok") and not [r for r in _rows() if r.get("state") == "stalled"]
 
 
@@ -86,7 +93,8 @@ def test_run_train_supervises_each_rung(tmp_path, monkeypatch):
     monkeypatch.setattr(journal, "STATE", tmp_path)
     monkeypatch.setattr(rung_stall, "FLOOR_S", 0.2)
     monkeypatch.setattr(rung_stall, "POLL_S", 0.02)
-    monkeypatch.setattr(rung_stall, "children", lambda: 0)
+    monkeypatch.setattr(rung_stall, "children", lambda base=(): 0)
+    monkeypatch.setattr(rung_stall, "pids", set)
     stuck, calls = threading.Event(), []
 
     def rung(name, cand, only=(), retry=False):
@@ -163,12 +171,34 @@ def test_a_stalled_landing_as_the_rung_ends_neither_replaces_its_exception_nor_r
     raise AssertionError("the rung's own exception must propagate")
 
 
-def test_children_counts_descendants_from_the_queue_process_table_without_the_listing_itself(monkeypatch):
+def test_children_counts_only_processes_started_since_the_snapshot_so_a_working_lane_never_hides_a_stall(monkeypatch):
     import os
 
     from fichero_builder import queue
     me = os.getpid()
-    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 1} {me}\n{me + 2} {me + 1}\n{me + 3} {me}\n999 1\n")  # a child and its child, one `ps`
-    assert rung_stall.children() == 2
-    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 3} {me}\n")  # only the `ps`
-    assert rung_stall.children() == 0
+    lane = f"{me + 1} {me}\n{me + 2} {me + 1}\n"  # a lane's worker session and its child, alive before the rung
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{lane}{me + 3} {me}\n999 1\n")  # + the listing's own ps
+    assert rung_stall.children() == 2, "no snapshot: the lane counts"
+    base = {me + 1, me + 2}
+    assert rung_stall.children(base) == 0, "the lane is not the rung's"
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{lane}{me + 4} {me}\n{me + 3} {me}\n")  # the rung started a child
+    assert rung_stall.children(base) == 1
+
+
+def test_a_rung_is_ended_while_a_long_lived_lane_child_stays_alive(tmp_path, monkeypatch):
+    import os
+
+    from fichero_builder import queue
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    me = os.getpid()
+    monkeypatch.setattr(queue, "process_table", lambda: f"{me} 1\n{me + 1} {me}\n{me + 3} {me}\n")  # the lane + the listing's ps
+    stuck, calls = threading.Event(), []
+
+    def rung(name, cand, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            _idle(stuck)
+        return True, "ok"
+    got = rung_stall.supervise(rung, "build", "c", tid="t1", limit=0.2, poll_s=0.02)
+    stuck.set()
+    assert got == (True, "ok") and calls == [1, 1] and [r for r in _rows() if r.get("state") == "stalled"]
