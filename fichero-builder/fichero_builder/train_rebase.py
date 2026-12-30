@@ -8,7 +8,7 @@ from __future__ import annotations
 import fnmatch
 from typing import Callable
 
-from fichero_builder import check_tool, train
+from fichero_builder import affected, check_tool, train
 
 MOVED = "the tip moved"  # the start of the reason area_trains gives a train it cancels for a landing
 PENDING: dict = {}  # train id -> (the landed steps' files, the train's own files; None when unreadable): a train a landing cancelled restarts on the tip
@@ -25,16 +25,16 @@ def reach_of(name: str, train_files: frozenset) -> frozenset:
 
 
 def reads_of(name: str, landed: frozenset, cfg) -> frozenset:
-    """The landed files a rung reads that are not the train's own: a Python rung's test files (`check_tool.is_test`: the project's
+    """The landed files a rung reads that are not the train's own: a Python rung's test files (`affected.is_test`: the project's
     `test_globs` and `conftest.py`), the guards' scripts (`cfg.guard_glob`), a Swift rung's `*Tests/` sources. A docs file is read by
     no rung, so a docs-only move keeps every green; the guards still run on the merge first (`area_trains.merged`), which covers the
     guards that read specs: keep that run."""
     if name in train.SWIFT_CHAIN:
         return frozenset(f for f in landed if f.endswith(".swift") and "Tests/" in f)
     if name == "guards":
-        return frozenset(f for f in landed if check_tool.is_test(cfg, f) or (cfg.guard_glob and fnmatch.fnmatch(f, cfg.guard_glob)))
+        return frozenset(f for f in landed if affected.is_test(cfg.test_globs, f) or (cfg.guard_glob and fnmatch.fnmatch(f, cfg.guard_glob)))
     if name in train.REUSED_RUNGS:
-        return frozenset(f for f in landed if check_tool.is_test(cfg, f))
+        return frozenset(f for f in landed if affected.is_test(cfg.test_globs, f))
     return frozenset()
 
 

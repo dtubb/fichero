@@ -23,6 +23,12 @@ DYNAMIC_CALLS = {"__import__", "import_module", "entry_points", "iter_entry_poin
 SKIP_DIRS = {".git", "node_modules", ".build", "derived", "venv", ".venv", "__pycache__"}
 
 
+def is_test(test_globs: tuple, f: str) -> bool:
+    """A test file by the project's own rule: a name matching `test_globs` (`cfg.test_globs`), or a `conftest.py`."""
+    name = Path(f).name
+    return name == "conftest.py" or any(fnmatch.fnmatch(name, g) for g in test_globs)
+
+
 def _is_test_dir(p: Path) -> bool:
     return bool({"tests", "Tests"} & set(p.parts[:-1]))
 

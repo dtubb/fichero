@@ -19,7 +19,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models, pytest_slots
+from fichero_builder import affected, check_tool, client, codemap, git_locks, jail, journal, land_tool, landed, models, pytest_slots
 
 SCRIPTS = client.scripts_dir()  # the checkout's scripts; do_review takes [harness].scripts_dir from the pinned rules
 
@@ -561,7 +561,7 @@ def fix_reuse(repo: str, ladder: str, since: str, head: str, pinned) -> dict:
     guards = sorted(tree.glob(cfg.guard_glob)) if cfg.guard_glob else []
 
     keep = {
-        "red-on-base": not any(check_tool.is_test(cfg, f) or (cfg.red_paths and f.startswith(tuple(cfg.red_paths))) for f in fix)
+        "red-on-base": not any(affected.is_test(cfg.test_globs, f) or (cfg.red_paths and f.startswith(tuple(cfg.red_paths))) for f in fix)
         and bool(cfg.red_paths),
         "guards": bool(guards) and len(check_tool.untouched_guards(guards, tree, cfg, fix)) == len(guards),
         "build": bool(cfg.build_paths) and not any(f.startswith(tuple(cfg.build_paths)) for f in fix),

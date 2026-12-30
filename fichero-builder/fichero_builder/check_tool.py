@@ -1755,12 +1755,6 @@ def _forced_on_base(root, head: str, pinned, cfg: Config, force: tuple, changed:
     return {**r, "reason": f"{', '.join(x['name'] for x in r['results'] if not x.get('ok'))}: red on head merged with the current base {tip[:9]}" + (", the guard a merge train sent this step back for" if force else "")}
 
 
-def is_test(cfg: Config, f: str) -> bool:
-    """A test file by the project's own rule: a name matching `cfg.test_globs`, or a `conftest.py`."""
-    name = Path(f).name
-    return name == "conftest.py" or any(fnmatch.fnmatch(name, g) for g in cfg.test_globs)
-
-
 def untouched_guards(found: list[Path], root: Path, cfg: Config, changed: list[str], force: tuple = ()) -> set[Path]:
     """The guards with declared inputs (`[check.guard_inputs]`) that no changed path is under, and whose own script did not change:
     their verdict is base's, which the nightly's full gate judges. A guard with no declared inputs reads the whole tree: it runs."""
