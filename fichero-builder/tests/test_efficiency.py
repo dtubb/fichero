@@ -1,5 +1,6 @@
 """#8671 (Step 25.7): one row per step with times, tokens, USD by tier and bounces; rollups; the hourly line; the worker count."""
 import json
+import pathlib
 import subprocess
 import sys
 
@@ -61,7 +62,7 @@ def test_the_hourly_line_matches_the_journal():
 def test_the_metrics_verb_prints_the_line_from_a_state_dir(tmp_path):
     (tmp_path / "journal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ROWS))
     out = subprocess.run([sys.executable, "-m", "fichero_builder", "metrics", "--hours", "100000", "--state", str(tmp_path)],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, cwd=pathlib.Path(__file__).resolve().parents[1])
     assert out.returncode == 0 and out.stdout.startswith("last 100000h: landings"), out.stderr[-300:]
 
 
