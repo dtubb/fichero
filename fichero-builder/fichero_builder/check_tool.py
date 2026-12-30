@@ -251,6 +251,9 @@ AUTO_RULES = {
     "baseline-ints-only-lowered": "a pinned guard's *_baseline.json, or a top-level literal named BASELINE in a pinned guard, whose only change "
                                   "is integer counts cut to a smaller non-negative int (no key added, removed or renamed, nothing else edited) "
                                   "makes the guard stricter: the ladder judges with head's copy of that file (#8030)",
+    "known-entries-only-appended": "scripts/check_spec_milestones_known.json with entries only added (a plan, a spec with no or an off-list "
+                                   "milestone, a new build-order spec): no entry removed, no value changed, so no count raised; the loop's own "
+                                   "`milestones-known-regen` commit is approved by this rule, not by a person (#9176)",
     "guard-data-added-routes": "a guard-data stop on a *_known_gaps.json keyed by routes resolves itself when the batch only ADDS entries "
                                "(no key removed, no existing text changed), each added key is a route in [check].routes_file at head, and "
                                "each added reason names an issue (#N) or a step",
@@ -5212,8 +5215,8 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
     whose head copy is the PINNED copy with allowlist entries removed (review: compared with the lane's merge base, an older guard minus
     an entry would have replaced a newer pinned one). The ladder lays head's copy of exactly these over the pinned ones; `rows`: one
     `auto` row each (the ladder's call only, never the presubmit's or the precheck's)."""
-    removed, lowered = "allowlist-entries-only-removed" in cfg.auto, "baseline-ints-only-lowered" in cfg.auto
-    if not (removed or lowered):
+    removed, lowered, appended = "allowlist-entries-only-removed" in cfg.auto, "baseline-ints-only-lowered" in cfg.auto, "known-entries-only-appended" in cfg.auto
+    if not (removed or lowered or appended):
         return ()
     from fichero_builder import autofix
     out = []
@@ -5225,6 +5228,8 @@ def stricter_files(root, since: str, head: str, cfg: Config, pinned, rows: bool 
                 rule, detail = "allowlist-entries-only-removed", "the pinned copy with only allowlist entries removed: the guard is stricter; head's copy judges"
             elif lowered and autofix.baseline_only_lowered(f, was, now):
                 rule, detail = "baseline-ints-only-lowered", "the pinned copy with only a baseline's integer counts cut: the guard is stricter; head's copy judges"
+            elif appended and autofix.known_only_appended(f, was, now):
+                rule, detail = "known-entries-only-appended", "the milestones guard's known file with only entries added: the loop's regenerated copy, approved by rule"
             else:
                 continue
             if rows:

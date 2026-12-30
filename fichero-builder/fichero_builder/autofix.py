@@ -146,6 +146,39 @@ def baseline_only_lowered(path: str, before: str, after: str) -> bool:
     return path.endswith(".py") and _py_baseline_lowered(before, after)
 
 
+def _appended(old, new) -> bool:
+    """`new` is `old` plus entries: a list keeps every old element, a dict keeps every old key with an equal (or itself appended) value, a leaf is equal."""
+    if isinstance(old, list) and isinstance(new, list):
+        return all(e in new for e in old)
+    if isinstance(old, dict) and isinstance(new, dict):
+        return all(k in new and _appended(v, new[k]) for k, v in old.items())
+    return old == new
+
+
+def known_only_appended(path: str, before: str, after: str) -> bool:
+    """#9176 `known-entries-only-appended`: the milestones guard's known file with entries only ADDED (a plan, a spec with no or an off-list
+    milestone, a new build-order spec): nothing removed, no value changed, so no raised count. `before` is the PINNED copy."""
+    if path != MILESTONES_KNOWN:
+        return False
+    try:
+        old, new = json.loads(before), json.loads(after)
+    except ValueError:
+        return False
+    return old != new and _appended(old, new)
+
+
+def within(new, refs) -> bool:
+    """Every entry of `new` is in one of `refs` (parsed JSON, same shape), and an int is at most the largest there: a regenerated
+    guard-data file that grew past both sides of a merge is not accepted."""
+    if isinstance(new, bool) or not isinstance(new, (dict, list, int)):
+        return any(new == r for r in refs)
+    if isinstance(new, int):
+        return any(isinstance(r, int) and not isinstance(r, bool) for r in refs) and new <= max(r for r in refs if isinstance(r, int) and not isinstance(r, bool))
+    if isinstance(new, list):
+        return all(any(isinstance(r, list) and e in r for r in refs) for e in new)
+    return all(within(v, [r[k] for r in refs if isinstance(r, dict) and k in r]) and any(isinstance(r, dict) and k in r for r in refs) for k, v in new.items())
+
+
 STALE_HEAD = re.compile(r"(drop from the set|now clean; remove them|remove from)\b[^\n]*:\s*$", re.I)
 
 
@@ -229,7 +262,13 @@ def fix_hints(text: str, read, regen: tuple = (), contract_guards: tuple = (), i
     return list(dict.fromkeys(hints))
 
 
-CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen")  # [check].autofix names these and nothing else
+CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen",
+           "milestones-known-regen", "app-evidence-baseline-lower")  # [check].autofix names these and nothing else
+MILESTONES_GUARD = "check_spec_milestones.py"
+MILESTONES_KNOWN = "scripts/check_spec_milestones_known.json"
+MILESTONES_RED = re.compile(r"a new plan document|a new build-order|must declare `Milestone|is not on the target list")
+EVIDENCE_GUARD = "check_spec_app_evidence.py"
+EVIDENCE_BASELINE = "scripts/check_spec_app_evidence_baseline.json"
 KNOWN_GAPS_GUARD = "check_endpoint_coverage_matrix.py"
 REQUIREMENTS_GUARD = "check_requirements_matches_pyproject.py"
 REQUIREMENTS_RED = re.compile(r"MISSING from requirements\.txt|but NOT in pyproject|specifier mismatch")  # the plain guard's own lines
@@ -253,6 +292,10 @@ def plan(classes, text: str, brief: str, read, regen: tuple = (), contract_guard
                         "allowed": (data,)})
         if "ratchet-baseline-lower" in classes and (m := RATCHET_RED.search(said)) and int(m[1]) < int(m[2]):
             out.append({"class": "ratchet-baseline-lower", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --update-baseline"], "allowed": RATCHET_FILE})
+        if "milestones-known-regen" in classes and script.endswith(MILESTONES_GUARD) and MILESTONES_RED.search(said):  # #9176
+            out.append({"class": "milestones-known-regen", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --write"], "allowed": (MILESTONES_KNOWN,), "appended": True})
+        if "app-evidence-baseline-lower" in classes and script.endswith(EVIDENCE_GUARD) and "now pass; remove them" in said:  # its own --update-baseline refuses to grow
+            out.append({"class": "app-evidence-baseline-lower", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --update-baseline"], "allowed": (EVIDENCE_BASELINE,)})
         if "requirements-regen" in classes and script.endswith(REQUIREMENTS_GUARD) and REQUIREMENTS_RED.search(said):
             out.append({"class": "requirements-regen", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --fix"], "allowed": (REQUIREMENTS_FILE,)})
         if "openapi-regen" in classes and regen and (script in contract_guards or (REGEN_RED.search(said) and re.search(r"contract|openapi|embed|generated", script))):
