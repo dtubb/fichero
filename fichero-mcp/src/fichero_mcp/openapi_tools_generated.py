@@ -2450,6 +2450,16 @@ def fichero_documents_pages_in_icloud(
     return _rt.call("GET", "/api/documents/in-icloud", params={"folder_id": folder_id})
 
 
+def fichero_documents_set_language_script(
+    *,
+    document_ids: Annotated[list[Any], Field(description='The documents to set.')],
+    language: Annotated[Optional[str], Field(description='The language they are written in, by name.')] = None,
+    script: Annotated[Optional[str], Field(description='The ISO 15924 script code they are written in, e.g. Latn.')] = None,
+) -> Any:
+    'Set Documents Language Script\n\nSet the language and/or script of one or many documents, audited and undoable (#8460).\n\nRoute: PATCH /api/documents/language-script (toolset `documents`; changes data, as the agent account when one exists).'
+    return _rt.call("PATCH", "/api/documents/language-script", json=_rt.body({"document_ids": document_ids, "language": language, "script": script}))
+
+
 def fichero_documents_missing_originals(
     *,
     folder_id: Annotated[Optional[str], Field(description="only this folder's pages")] = None,
@@ -10501,6 +10511,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_ungroup", "documents", "POST", "/api/documents/groups/{group_id}/ungroup", fichero_documents_ungroup),
     GeneratedTool("fichero_documents_import_files_together", "documents", "POST", "/api/documents/import-batch", fichero_documents_import_files_together),
     GeneratedTool("fichero_documents_pages_in_icloud", "documents", "GET", "/api/documents/in-icloud", fichero_documents_pages_in_icloud),
+    GeneratedTool("fichero_documents_set_language_script", "documents", "PATCH", "/api/documents/language-script", fichero_documents_set_language_script),
     GeneratedTool("fichero_documents_missing_originals", "documents", "GET", "/api/documents/missing-originals", fichero_documents_missing_originals),
     GeneratedTool("fichero_documents_backfill_pdf_pages", "documents", "POST", "/api/documents/pdfs/backfill-pages", fichero_documents_backfill_pdf_pages),
     GeneratedTool("fichero_documents_relink_originals", "documents", "POST", "/api/documents/relink-originals", fichero_documents_relink_originals),
