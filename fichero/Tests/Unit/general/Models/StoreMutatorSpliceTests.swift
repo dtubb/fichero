@@ -99,4 +99,57 @@ struct StoreMutatorSpliceTests {
         #expect(store.actions.isEmpty)
         #expect(!SpliceMockURLProtocol.paths.contains { $0.hasPrefix("GET") }, "no list re-fetch")
     }
+
+    private static func workspace(_ id: String, title: String) -> [String: Any] {
+        [
+            "id": id, "title": title, "message_history_ref": "h-\(id)", "messages": [Any](),
+            "members": [Any](), "scoped_document_ids": [String](),
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z"
+        ]
+    }
+
+    // #8808 — `importAction` and `WorkspaceStore.save` change one row and start no list request.
+
+    @Test("ActionStore.importAction adds the imported row, or replaces it when its id is held, with no list request")
+    func testImportActionSplicesOneRowWithNoListRequest() async throws {
+        defer { SpliceMockURLProtocol.handler = nil }
+        let store = ActionStore(service: ActionsService(client: Self.client()))
+        SpliceMockURLProtocol.handler = { request in
+            if request.httpMethod == "POST", request.url?.path == "/api/actions/import" {
+                return (200, Self.json(Self.action("a1")))
+            }
+            return (404, Data())
+        }
+
+        try await store.importAction(json: "{}")
+        #expect(store.actions.map(\.id) == ["a1"])
+
+        try await store.importAction(json: "{}")
+        #expect(store.actions.map(\.id) == ["a1"], "the same id replaces its row, not a second row")
+        #expect(SpliceMockURLProtocol.paths == ["POST /api/actions/import", "POST /api/actions/import"],
+                "only the import request: no list or derived-list read")
+    }
+
+    @Test("WorkspaceStore.save inserts the saved row at the top and replaces it when held, with no reload")
+    func testWorkspaceSaveReplacesOrInsertsOneRowWithNoReload() async {
+        defer { SpliceMockURLProtocol.handler = nil }
+        let store = WorkspaceStore(chatService: ChatService(ficheroClient: Self.client()))
+        nonisolated(unsafe) var next = ("w1", "first")
+        SpliceMockURLProtocol.handler = { request in
+            if request.httpMethod == "POST" { return (200, Self.json(Self.workspace(next.0, title: next.1))) }
+            return (404, Data())
+        }
+
+        _ = await store.save(conversationId: "c1", title: "first")
+        next = ("w2", "second")
+        _ = await store.save(conversationId: "c2", title: "second")
+        #expect(store.workspaces.map(\.id) == ["w2", "w1"], "a new row goes to the top")
+
+        next = ("w1", "renamed")
+        _ = await store.save(conversationId: "c1", title: "renamed")
+        #expect(store.workspaces.map(\.id) == ["w1", "w2"], "a held id is replaced and moved to the top")
+        #expect(store.workspaces.first?.title == "renamed")
+        #expect(!SpliceMockURLProtocol.paths.contains { $0.hasPrefix("GET") }, "no reload")
+        #expect(SpliceMockURLProtocol.paths.count == 3)
+    }
 }

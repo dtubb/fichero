@@ -159,7 +159,8 @@ final class ReferenceStore: ObservableDomainStore {
                         self.references.append(row)
                     }
                 }
-                if let selfId = resp._self.id, ids.contains(selfId) { self.selfRef = resp._self }
+                // `self` is null on a by-ids read that does not name the document's own citation.
+                if let own = resp._self, let selfId = own.id, ids.contains(selfId) { self.selfRef = own }
             } catch {
                 self.log.error("Failed to fetch the references a change event named: \(error.localizedDescription, privacy: .public)")
             }
