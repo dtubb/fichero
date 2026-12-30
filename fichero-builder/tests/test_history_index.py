@@ -228,3 +228,22 @@ def test_github_decides_only_when_the_last_ten_compared_rows_all_agree(state):
     put(journal.path(), {"ts": d + "10:00:00", "event": "ci", "state": "hosted-swift", "train": "t10", "mode": "report", "agreed": False})
     history.update()
     assert history.github_panel("2026-12-29")["swift"]["decides"] is False
+
+
+def test_a_jobs_queue_wait_is_created_to_started_and_none_when_it_never_started():
+    """#9193: `queued_s` feeds the console's median queue wait; a job no runner took has none, not 0."""
+    js = [{"id": 1, "name": "a", "status": "completed", "conclusion": "success", "labels": ["macos-15"], "created_at": "2026-12-29T09:00:00Z",
+           "started_at": "2026-12-29T09:01:30Z", "completed_at": "2026-12-29T09:05:00Z"},
+          {"id": 2, "name": "b", "status": "completed", "conclusion": "cancelled", "labels": ["macos-15"], "created_at": "2026-12-29T09:00:00Z", "started_at": None}]
+    from fichero_builder import ci
+    h = ci.Hosted(ci.Cfg(repo="o/r"), ".", run=lambda argv: (0, ""))
+    h.run = lambda argv: (0, json.dumps({"jobs": js}))
+    assert [j["queued_s"] for j in h.jobs("77")] == [90.0, None]
+
+
+def test_github_today_reads_the_allowance_from_the_roots_harness_toml(state):
+    """#9193: the route's data is today's panel with `[ci].actions_minutes_month` as the allowance."""
+    (state / "root").mkdir()
+    (state / "root" / "harness.toml").write_text("[ci]\nactions_minutes_month = 2000\n")
+    got = history.github_today(state / "root")
+    assert got["minutes"] == {"used": 0, "allowance": 2000.0} and got["acquire"] == []

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import statistics
 import tempfile
 import threading
 import time
@@ -192,8 +193,8 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
     (the last DECIDE_AFTER compared rows all agree), which runner answered each train first, and the day's billed minutes against `allowance`."""
     day = "CAST(ts AS DATE) = CAST(? AS DATE)"
 
-    def ci(state: str, extra: str = "") -> list[dict]:  # each row's journal object, parsed once
-        return [json.loads(r["raw"]) | {"_ts": r["ts"]} for r in query(f"SELECT ts, raw FROM rows WHERE event = 'ci' AND state = ? AND {day} {extra} ORDER BY ts", [state, today])]
+    def ci(state: str) -> list[dict]:  # each row's journal object, parsed once
+        return [json.loads(r["raw"]) | {"_ts": r["ts"]} for r in query(f"SELECT ts, raw FROM rows WHERE event = 'ci' AND state = ? AND {day} ORDER BY ts", [state, today])]
     jobs, swift = ci("job"), ci("hosted-swift")
     hours: dict = {}
     for r in jobs:
@@ -207,21 +208,21 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
         return {"agreed": v.count(True), "disagreed": v.count(False), "not_compared": v.count(None), "decides": journal.deciding(state, key)}
     first: dict = {}
     for r in ci("train-python-rung"):
-        first.setdefault(r.get("train"), r.get("winner"))
+        if r.get("winner"):  # a skipped hosted run journals no winner
+            first.setdefault(r.get("train"), r["winner"])
     for r in swift:
         if r.get("mode") in ("decide", "down"):
             first.setdefault(r.get("train"), "github")
     return {"acquire": [{"hour": h, **c} for h, c in sorted(hours.items())],
-            "queue_wait_median_s": waits[(len(waits) - 1) // 2] if waits else None,
-            "builds": [{"train": r.get("train"), "seconds": r.get("seconds"), "cache": {True: "warm", False: "cold"}[r["cache_hit"]], "shards": r.get("shards")}
+            "queue_wait_median_s": statistics.median_low(waits) if waits else None,
+            "builds": [{"train": r.get("train"), "seconds": r.get("seconds"), "cache": {True: "warm", False: "cold"}.get(r["cache_hit"], "unknown"), "shards": r.get("shards")}
                        for r in swift if r.get("cache_hit") is not None],
             "swift": verdicts(swift, "hosted-swift", "agreed"), "python": verdicts(ci("train-python-report"), "train-python-report", "agree"), "first": first,
             "minutes": {"used": sum(r.get("minutes") or 0 for r in jobs), "allowance": allowance}}
 
 
 def github_today(root: str | Path) -> dict:
-    """The GitHub tab's data: the index brought up to date, then today's panel against `[ci].actions_minutes_month` of the root's harness.toml."""
+    """The GitHub tab's data: today's panel from the index the console's loop keeps current, against `[ci].actions_minutes_month` of the root's harness.toml."""
     from fichero_builder import ci
-    update()
     toml = Path(root) / "harness.toml"
     return github_panel(time.strftime("%Y-%m-%d"), ci.load(tomllib.loads(toml.read_text()) if toml.is_file() else {}).actions_minutes_month)
