@@ -6209,6 +6209,9 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   51,057 tool calls since 2026-11-15. The session starts with `ENABLE_TOOL_SEARCH=false`, so the tools are not deferred. The
   `reading` row's `index_calls_before_first_commit` counts `jcodemunch` calls. Test: fichero-builder/tests/test_codemap.py (a server
   that answers, and ones that do not). (#6589)
+  Built (#9246): the session starts with only `--tools=Bash,Read,Edit,Write` and `--disable-slash-commands`, and its settings `env` sets
+  `BASH_DEFAULT_TIMEOUT_MS` (10 min), `BASH_MAX_TIMEOUT_MS`, `MCP_TIMEOUT` and `FICHERO_PYTHON_BIN` (the builder's own interpreter, which has tomllib).
+  Test: fichero-builder/tests/test_adapters.py::test_a_worker_session_starts_with_four_tools_no_slash_commands_a_python_with_tomllib_and_long_timeouts.
 - `local.speed.worker-session-runs-no-background-tasks` [OK] (#6589; built 2026-12-13) — the session command the builder gives every worker
   carries `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`, so a worker cannot start a test in the background and end its turn
   waiting for it. The same flag covers a long foreground command's move to the background, so
