@@ -1,1 +1,2 @@
 close #3677 duplicate #8141 : #8141 is the Step 4.1 issue for the same behaviour, data.store-wraps-app-endpoints; the ledger counts (110 app-todo, 56 merge, 73 remove) are in the spec line and the ledger
+close #8801 done : the widened views scan and its test landed in d1be0cc60d; check_view_endpoint_access.py reports 0 violations, 0 known
