@@ -65,3 +65,20 @@ def test_an_empty_diff_says_none_and_the_lens_is_in_every_prompt():
 
 def test_same_job_needs_the_same_words_or_two_shared_inside_the_longer_name():
     assert rl.same_job("closeIssue", "close_issue_direct") and not rl.same_job("close", "close_issue") and not rl.same_job("open_issue", "close_issue")
+
+
+def test_a_new_function_under_tests_is_not_listed():
+    diff = """diff --git a/fichero-builder/tests/test_x.py b/fichero-builder/tests/test_x.py
+--- a/fichero-builder/tests/test_x.py
++++ b/fichero-builder/tests/test_x.py
+@@ -1,0 +4,2 @@
++def test_x():
++    pass
+"""
+    block = rl.one_path_block(diff, EXISTING, [])
+    assert "test_x" not in block and block.endswith("none")
+
+
+def test_an_existing_path_that_only_contains_test_in_its_name_still_counts():
+    block = rl.one_path_block(SECOND_CLOSER, [("fichero_builder/latest.py", 3, "close_issue")], [])
+    assert "SAME JOB AS fichero_builder/latest.py:3 close_issue" in block
