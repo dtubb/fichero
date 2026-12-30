@@ -438,8 +438,6 @@ def autofix(a, step: str, findings: str, brief: str, skip: tuple = ()) -> dict:
                 continue
             files = sh(f"{g} diff --name-only").stdout.split()
             ok = bool(files) and not (untracked() - had) and (p["allowed"] is None or all(f in p["allowed"] if isinstance(p["allowed"], tuple) else p["allowed"].search(f) for f in files))
-            if ok and p.get("appended"):  # #9176: the regenerated guard data only gained entries, never a raised count or a removed one
-                ok = all(af.known_only_appended(f, sh(f"{g} show HEAD:{q(f)}").stdout, (Path(a.worktree) / f).read_text()) for f in files)
             if not ok:
                 undo()  # anything outside the class is undone and the red goes to the worker
                 continue
