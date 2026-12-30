@@ -1,4 +1,4 @@
-import FicheroCore
+@testable import Fichero
 import Foundation
 import Testing
 

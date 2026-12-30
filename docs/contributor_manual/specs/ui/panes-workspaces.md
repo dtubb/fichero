@@ -754,7 +754,7 @@ the browse→read flow down the centre.
   close routes through `\.paneCloseAction` → `removingLeaf(id:)` rather than the legacy `setPaneVisible`
   Bool. Split-then-close-both is fixed by reordering the PaneHead close ladder so an active in-slot
   split collapses by one before the leaf is removed. Pinned:
-  `fichero-core/Tests/FicheroCoreTests/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
+  `fichero/Tests/Unit/general/Models/PaneListTests.swift` ("closing a pane removes ONLY that pane…",
   "…collapses to the survivor — the row does not disappear") + `PaneInstanceIndependenceTests`.
 - `panes.head.one-menu-button` — **[PARTIAL]** (#6741, #7103; app; owner 2026-11-19, refined the same day, and 2026-11-27; spec-change: owner) every pane's
   head has, at its far left, one button showing the pane's kind icon (a photograph for Source, a list for Items, a book for
@@ -1693,7 +1693,7 @@ tests miss.
 
 #### Step 5.2 — any pane shows any view; three or more panes; a hidden pane comes back where it was (#4722, #4724, #4887, #5233, #4689, #5027)
 - Behaviours: `panes.open-view-arbitrarily`, `panes.compose-three-plus`, `panes.model.per-pane-scope-and-kind-unread`, `panes.options-per-pane-still-shared`, `panes.visibility.hidden-pane-returns-into-its-split`
-- Tests: fichero/fichero-core/Tests/FicheroCoreTests/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
+- Tests: fichero/fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
 - Depends on: 5.1
 - Size: M
 
