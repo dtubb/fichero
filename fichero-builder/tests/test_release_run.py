@@ -521,3 +521,27 @@ def test_the_ux_gate_runs_after_verify_before_any_build_and_the_publish_does_not
     st["publish"]()
     publishes = [c for c in calls if "release-all.sh" in c and "--github" in c]
     assert publishes and "FICHERO_UX_GATE_CMD=true " in publishes[0]
+
+
+# --- #8764: a green Xcode Cloud check is not an upload until App Store Connect has processed the build -------------------------
+
+@pytest.mark.parametrize("states, rc, word", [(["PROCESSING", "PROCESSING", "VALID"], 0, "uploaded"), (["PROCESSING", "INVALID"], 1, "INVALID"),
+                                              (["PROCESSING"], 1, "processing is PROCESSING")])
+def test_testflight_polls_app_store_processing_after_a_green_check(state, states, rc, word):
+    from fichero_builder import ci
+    from test_ci_train import Clock, FakeHosted, check
+    cfg = ci.Cfg(testflight="xcode-cloud", xcode_workflow="Fichero TestFlight", testflight_wait_min=10)
+    h, clock, seq = FakeHosted({"sha1": [[check("Fichero TestFlight | Archive - iOS")]]}), Clock(), list(states)
+    polled = []
+    got = ci.testflight(cfg, h, "sha1", "r9", clock=clock, sleep=clock.sleep, processing=lambda: polled.append(1) or (seq.pop(0) if len(seq) > 1 else seq[0]))
+    assert got[0] == rc and word in got[1], got
+    assert len(polled) >= 1
+
+
+def test_processing_state_reads_the_newest_build_runs_build():
+    from fichero_builder import ci
+    seen = []
+    data = {"/v1/ciWorkflows/W/buildRuns?limit=1&sort=-number": {"data": [{"id": "R"}]},
+            "/v1/ciBuildRuns/R/builds?fields[builds]=processingState": {"data": [{"attributes": {"processingState": "VALID"}}]}}
+    assert ci.processing_state(lambda p: seen.append(p) or data[p], "W") == "VALID"
+    assert ci.processing_state(lambda p: {}, "W") == ""

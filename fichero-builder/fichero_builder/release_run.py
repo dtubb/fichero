@@ -448,7 +448,15 @@ def real_stages(root, state, run_id: str, *, branch: str, mac: str, ios: str, ch
     except (OSError, ValueError):
         cic = ci.Cfg()
     if cic.testflight == "xcode-cloud":  # local.ci.testflight-from-xcode-cloud: no local archive (it ran the machine out of memory)
-        out["ios"] = lambda: ci.testflight(cic, ci.Hosted(cic, str(root)), green_detail("freeze"), run_id)
+        def ios():  # a green check is not an upload: with the App Store Connect key set, its processing state decides
+            from fichero_builder import gh_watch
+            try:
+                gw = gh_watch.load(root)
+            except (OSError, ValueError):
+                gw = gh_watch.Cfg()
+            poll = (lambda: ci.processing_state(lambda path: gh_watch.asc_get(gw, path), gw.xcode_workflow)) if gw.asc_key_path and gw.xcode_workflow else None
+            return ci.testflight(cic, ci.Hosted(cic, str(root)), green_detail("freeze"), run_id, processing=poll)
+        out["ios"] = ios
     if merge_branch:
         def merge():  # a PR from the branch to main at the released sha (opened when there is none), merged by PR: main is never pushed
             b, sha = shlex.quote(merge_branch), shlex.quote(green_detail("freeze"))
