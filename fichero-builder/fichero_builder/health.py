@@ -57,8 +57,10 @@ def compute(rs: list[dict], lanes: list[dict], now: float, hours: float = 1.0, m
                 age = (now - float(s.get("entered_at") or now)) / 60
                 waits[s["state"]].append(age)
                 over += s["state"] == "train" and age > max_run_min
+    run = sum(1 for lane in lanes if any(s.get("state") in ("sent", "fixing") for s in lane.get("steps") or []))
+    queued = sum(1 for lane in lanes if any(s.get("state") == "queued" for s in lane.get("steps") or []))
     out = {
-        "hours": hours, "landed_h": round(landed / h, 2), "landed_by_area": {a: round(by_area[a] / h, 2) for a in AREAS},
+        "writers": {"running": run, "queued_lanes": queued}, "hours": hours, "landed_h": round(landed / h, 2), "landed_by_area": {a: round(by_area[a] / h, 2) for a in AREAS},
         "trains_h": round(nt / h, 2), "steps_per_train": n["steps_per_train"] if nt else None,
         "mix": {k: round(100 * v / nt) for k, v in sorted(res.items())} if nt else {},
         "green_pct": round(100 * res["green"] / nt) if nt else None, "infra_pct": round(100 * res["infra"] / nt) if nt else None,
@@ -112,6 +114,7 @@ def text(c: dict) -> str:
         f"train min    p50 {v(c['train50'])}  p90 {v(c['train90'])}   target p90 <= {T['train90']};  build.lock wait p90 {v(c['lock90'], ' s')}  target <= {T['lock90']} s",
         f"backlog      train {c['backlog']['train']} (oldest {c['oldest_wait']['train']} min), done {c['backlog']['done']} (oldest {c['oldest_wait']['done']} min);"
         f" {c['over_max_run']} past max_run_min   target oldest train <= {T['train_wait_max']} min, 0 past",
+        f"writers      {c['writers']['running']} running, {c['writers']['queued_lanes']} lane(s) with a queued step",
         f"builds/h     {c['builds_h']}  remote tests/h {c['remote_h']}  runners " + (", ".join(f"{k} {'up' if ok else 'DOWN'}" for k, ok in c["runners"].items()) or "-"),
         f"waste        {v(c['waste'])}  (extra runs + cut checks per landing)   target < {T['waste']}",
         "OFF TARGET: " + "; ".join(c["flags"]) if c["flags"] else "all numbers on target",
