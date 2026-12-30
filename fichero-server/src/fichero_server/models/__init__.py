@@ -2854,7 +2854,7 @@ class DocumentCitationsResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    self_: Reference | None = Field(alias="self")
+    self_: Reference | None = Field(default=None, alias="self")
     references: list[Reference]
     links: list[ReferenceProvenance]
 

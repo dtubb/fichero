@@ -80395,7 +80395,6 @@
         },
         "type": "object",
         "required": [
-          "self",
           "references",
           "links"
         ],
