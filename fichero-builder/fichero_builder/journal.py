@@ -148,6 +148,16 @@ def ticks(n: int = 20) -> list[dict]:
     return read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=n)
 
 
+def worker_journal(root) -> Path | None:
+    """The jail user's shared journal (the `journal.jsonl` in `state` under `[jail].workroot` of the root's harness.toml) when it is a file
+    and not the owner's own journal; else None. The one resolver: the console, the history index and the velocity reader use it."""
+    import tomllib
+    f = Path(root) / "harness.toml" if root else None
+    workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f and f.is_file() else None
+    shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
+    return shared if shared and shared.is_file() and shared.resolve() != path().resolve() else None
+
+
 def velocity_rows(shared: Path | None = None) -> list[dict]:
     """The rows `watchdog.velocity` reads, in time order, from small caches: every event but `runner` (30 h of landings, with `cost` and `speed`),
     the newest `runner` rows (an hour of them), the loop's `tick` rows (the loop-gap rule), and, from the worker's `shared` journal when it is
@@ -158,7 +168,7 @@ def velocity_rows(shared: Path | None = None) -> list[dict]:
                                           b'"event": "cost"', b'"event": "speed"'), cap=ROWS_CAP)  # #9179: writer-hours and the last rolling speed row
     runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
     parts = [other, runner, ticks(KEY_CAP)]
-    if shared is not None and Path(shared).is_file() and Path(shared).resolve() != path().resolve():
+    if shared is not None:
         parts.append(read_cached(shared, keep=lambda r: r.get("event") == "cost", markers=(b'"event": "cost"',), cap=ROWS_CAP))
     return list(heapq.merge(*parts, key=lambda r: r.get("ts", "")))
 

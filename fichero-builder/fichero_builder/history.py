@@ -60,10 +60,7 @@ def sources(root=None) -> list[tuple[Path, str]]:
     """(file, source) to index: the archive months (a rotation's), the owner's journal, and the worker's shared one."""
     out = [(f, "owner") for f in sorted((journal.STATE / "archive").glob("journal-[0-9][0-9][0-9][0-9]-[0-9][0-9].jsonl"))]
     out.append((journal.path(), "owner"))
-    f = Path(root) / "harness.toml" if root else None
-    workroot = tomllib.loads(f.read_text()).get("jail", {}).get("workroot") if f and f.is_file() else None
-    shared = Path(workroot) / "state" / "journal.jsonl" if workroot else None
-    if shared and shared.is_file() and shared.resolve() != journal.path().resolve():
+    if shared := journal.worker_journal(root):
         out.append((shared, "worker"))
     return out
 

@@ -67,12 +67,6 @@ def as_worker(a, script: str) -> subprocess.CompletedProcess:
                           capture_output=True, text=True, cwd=j.workroot or "/")  # never the caller's cwd: the jail user cannot read it (2026-11-04: getcwd)
 
 
-def worker_journal(root) -> Path | None:
-    """The jail user's journal under `[jail].workroot` of `root`, or None (no root, no jail)."""
-    j = jail.load(root) if root else None
-    return Path(j.workroot) / "state" / "journal.jsonl" if j is not None and j.workroot else None
-
-
 def _shared_rows(a) -> list[dict]:
     return journal.read_cached(shared_state(a) / "journal.jsonl")  # the worker writes this file: only the bytes added since the last read are parsed
 
