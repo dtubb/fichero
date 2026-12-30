@@ -2854,7 +2854,6 @@ class DocumentCitationsResponse(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    # None on a by-ids read (?ids=) that does not name the document's own citation.
     self_: Reference | None = Field(alias="self")
     references: list[Reference]
     links: list[ReferenceProvenance]
