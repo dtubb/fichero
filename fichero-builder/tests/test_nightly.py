@@ -644,3 +644,23 @@ def test_the_nightly_hosted_swift_is_off_when_the_ci_nightly_is_off(monkeypatch,
     (tmp_path / "harness.toml").write_text('[land]\nbranch = "integration"\n[ci]\nnightly = false\n')
     _hosted_fakes(monkeypatch, {"state": "green", "run": 1})
     assert nightly.real_runners(tmp_path, CFG, "integration", tmp_path / "s").hosted_swift is None
+
+
+def test_the_preflight_names_the_briefcase_requires_the_venv_lacks_in_one_row(monkeypatch, tmp_path):
+    """#6444 item 3: a worker venv missing a briefcase-only require (htrmopo, spaCy) is one preflight row, not a red test an hour later."""
+    _venv_root(tmp_path)
+    (tmp_path / "fichero-server").mkdir()
+    (tmp_path / "fichero-server" / "pyproject.toml").write_text(
+        '[tool.briefcase.app.x]\nrequires = ["fastapi", "htrmopo>=1", "spacy[extra]==3.8"]\n[tool.briefcase.app.x.macOS]\nrequires = ["en-core-web-sm @ https://h/x.whl"]\n')
+    monkeypatch.setenv("FICHERO_NIGHTLY_TEXT_TO", "someone")
+    tonight = nightly.Cfg((23, 30), (1, 0), "local", "local", "imac", "dev", 14336)
+    seen = []
+    def which(s):
+        if "importlib.metadata" in s:
+            seen.append(s)
+            return 1, "missing: htrmopo spacy"
+        return 0, "3.12.8"
+    bad = nightly.preflight(tmp_path, tonight, {}, which=which)
+    assert len(bad) == 1 and "htrmopo spacy" in bad[0] and "briefcase" in bad[0], bad
+    assert all(n in seen[0] for n in ("fastapi", "htrmopo", "spacy", "en-core-web-sm")), seen[0]
+    assert nightly.preflight(tmp_path, tonight, {}, which=lambda s: (0, "3.12.8")) == []

@@ -576,6 +576,29 @@ def project_venv(root) -> str:
     return str(Path(p.stdout.strip()).parent.parent) if p.returncode == 0 and p.stdout.strip() else ""
 
 
+_MISSING_REQUIRES = ("import importlib.metadata as m, sys; "
+                     "bad = []\nfor n in NAMES:\n    try: m.version(n)\n    except m.PackageNotFoundError: bad.append(n)\n"
+                     "print('missing: ' + ' '.join(bad)); sys.exit(1 if bad else 0)")
+
+
+def briefcase_requires(root) -> list[str]:
+    """#6444 item 3: the distribution names every `[tool.briefcase...] requires` list of fichero-server/pyproject.toml names ([] when there is no such file)."""
+    import re
+    import tomllib
+    f = Path(root) / "fichero-server" / "pyproject.toml"
+    if not f.is_file():
+        return []
+    names: list[str] = []
+    def walk(d):
+        for k, v in d.items():
+            if k == "requires" and isinstance(v, list):
+                names.extend(m.group(0) for x in v if isinstance(x, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", x.strip())))
+            elif isinstance(v, dict):
+                walk(v)
+    walk(tomllib.loads(f.read_text()).get("tool", {}).get("briefcase", {}))
+    return sorted(set(names))
+
+
 def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None = None) -> list[str]:
     """What would make tonight's nightly red before any build: each one cheap to read (local.nightly.preflight, 2026-11-25: three
     reds, each found hours into the night). [] = go. `which(script)` runs a shell line on 'local' (the tests fake it)."""
@@ -591,6 +614,10 @@ def preflight(root, cfg: Cfg, rules: dict, which: Callable[[str], tuple] | None 
             rc, said = run(f"{_q(venv)}/bin/python -c 'import sys, tomllib; print(sys.version.split()[0])'")
             if rc:
                 out.append(f"the project venv's python ({venv}) cannot import tomllib: {said.strip()[-120:]}")
+            elif names := briefcase_requires(root):
+                rc, said = run(f"{_q(venv)}/bin/python -c {shlex.quote(_MISSING_REQUIRES.replace('NAMES', repr(names)))}")
+                if rc:
+                    out.append(f"the project venv ({venv}) lacks briefcase requires, so a test fails an hour into the check: {said.strip()[-200:]}")
     for m in {cfg.check_runner, cfg.smoke_machine, cfg.build_machine} - {"local"}:
         rc, said = _on(m, "true", 30) if which is None else run(f"ssh {m.split(':')[0]} true")
         if rc:

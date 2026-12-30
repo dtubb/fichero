@@ -127,6 +127,16 @@ def merge_refusal(worktree, pinned, head: str = "HEAD") -> str:
             "(`git reflog` still has them).")
 
 
+def _missing_tool_alert(tool: str) -> None:
+    """#8727 (local.reliable.missing-tool-is-an-alert): a tool absent from the PATH is one alert a day per tool, naming it."""
+    from fichero_builder import queue
+    step, today = f"missing-tool-{tool}", time.strftime("%Y-%m-%d")
+    if any(r.get("event") == "alert" and r.get("step") == step and str(r.get("ts", "")).startswith(today) for r in journal.alert_rows()):
+        return
+    queue.alert("-", step, f"{tool} is not on the PATH, so the DONE prediction could not run; the ladder judges the step without it",
+                f"which {tool}", ["dismiss"])
+
+
 def predict_red(root, worktree, head: str, pinned) -> str:
     token = journal.WAIT_LIMIT.set(PREDICT_LOCK_S)  # #7272: a lock held longer is a `gave-up` row and a TimeoutError: "predict failed"
     try:
@@ -599,6 +609,8 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 head = procs.head() or head  # #7313: the prediction may have rewritten trailers, so the step is recorded at the new head
             except (OSError, KeyError, ValueError, RuntimeError, subprocess.SubprocessError) as e:  # ruff off the PATH, no harness.toml key, git: the ladder judges
                 journal.append("watch", task=name, what=f"predict failed: {type(e).__name__}: {e}"[:300])
+                if isinstance(e, FileNotFoundError):
+                    _missing_tool_alert(str(e.filename or e.args[0] if e.args else "?"))
         if red.startswith(PINNED_RED) and pinned_told:  # #7762: a pinned diff is the manager's call at the check, never a round of asking
             journal.append("watch", task=name, what=f"predicted red is a pinned diff the worker stands by: the DONE goes to the check: {red[:200]}")
             red = ""
