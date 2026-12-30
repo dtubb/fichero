@@ -648,7 +648,16 @@ def test_a_train_cleared_sha_lands_merged_onto_a_moved_origin_with_no_verdict_or
     _g(seed, "add", "h"), _g(seed, "commit", "-qm", "another step landed first")
     _g(seed, "push", "-q", str(origin), "integration")
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 1 and "no train row train-1" in capsys.readouterr().err
-    journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
+    # the clearance is for one sha: another cleanly merging sha of the same step is not in the candidate and lands nothing (#8740)
+    _g(seed, "checkout", "-q", "-b", "other", "integration~1")
+    (seed / "z").write_text("z")
+    _g(seed, "add", "z"), _g(seed, "commit", "-qm", "feat: unrelated")
+    other = _g(seed, "rev-parse", "HEAD")
+    _g(world.engine, "fetch", "-q", str(seed), "+refs/heads/other:refs/heads/work-other")
+    journal.append("train", id="train-1", candidate=world.sha, result="green", landed=["n1/1"], steps=["n1/1"])
+    before = _g(origin, "rev-parse", "integration")
+    rc = cli.main(["landed", other, "--root", str(world.tmp), "--gh", "true", "--state", str(world.tmp / "s"), "--push", "--train", "train-1", "--train-step", "n1/1"])
+    assert rc == 1 and "was not cleared by train-1" in capsys.readouterr().err and _g(origin, "rev-parse", "integration") == before
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
     tip = _g(origin, "rev-parse", "integration")
     assert _g(origin, "rev-list", "--parents", "-n1", tip).count(" ") == 2, "a merge commit"
@@ -660,7 +669,7 @@ def test_a_train_cleared_sha_lands_merged_onto_a_moved_origin_with_no_verdict_or
     _g(seed, "add", "h"), _g(seed, "commit", "-qm", "feat: h")
     sha2 = _g(seed, "rev-parse", "HEAD")
     _g(world.engine, "fetch", "-q", str(seed), "+refs/heads/lane2:refs/heads/work-n2")
-    journal.append("train", id="train-2", candidate="d" * 40, result="green", landed=["n2/1"], steps=["n2/1"])
+    journal.append("train", id="train-2", candidate=sha2, result="green", landed=["n2/1"], steps=["n2/1"])
     rc = cli.main(["landed", sha2, "--root", str(world.tmp), "--gh", "true", "--state", str(world.tmp / "s"), "--push", "--train", "train-2", "--train-step", "n2/1"])
     assert rc == 1 and "TRAIN MERGE CONFLICT\n" in capsys.readouterr().err and _g(origin, "rev-parse", "integration") == tip
 
@@ -673,7 +682,7 @@ def test_a_train_landing_cites_only_its_own_commits_never_a_step_that_landed_bef
     (seed / "h").write_text("moved")
     _g(seed, "add", "h"), _g(seed, "commit", "-qm", "feat: landed first\n\nPart of #4242")
     _g(seed, "push", "-q", str(world.origin), "integration")
-    journal.append("train", id="train-1", candidate="c" * 40, result="green", landed=["n1/1"], steps=["n1/1"])
+    journal.append("train", id="train-1", candidate=world.sha, result="green", landed=["n1/1"], steps=["n1/1"])
     assert world.go("--push", "--train", "train-1", "--train-step", "n1/1") == 0, capsys.readouterr().err
     calls = world.gh_log.read_text()
     assert "issue close 7 --comment landed on integration" in calls and "(train train-1)" in calls and "issue comment 6116 " in calls, calls

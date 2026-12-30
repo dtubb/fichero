@@ -653,6 +653,9 @@ def main(a) -> int:
         train_rows[:] = rows
         if not rows or a.train_step not in (rows[-1].get("landed") or []):
             raise Red(f"no train row {a.train} that lands {a.train_step}")
+        cand = rows[-1]["candidate"]  # the clearance is for the heads the train merged: another sha of the step was never checked (#8740)
+        if _git(repo, "merge-base", "--is-ancestor", sha, cand).returncode:
+            raise Red(f"{sha[:9]} was not cleared by {a.train}: its candidate {cand[:9]} does not contain it")
         return f"cleared by {a.train} (its candidate {rows[-1]['candidate'][:9]})"
 
     def train_merge():  # the head merged onto the land branch as it is now: the train's order, or a branch that moved since
