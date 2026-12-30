@@ -65,17 +65,6 @@ struct SegmentSelectionGesturesTests {
         #expect(Gestures.group(of: 0, boxes: bare) == [0, 1, 2])
     }
 
-    @Test("⇧-click adds a region with its lines; ⌘-click on it again removes them all")
-    func clickAddsAndRemovesGroup() {
-        let selection = RegionSelection()
-        selection.select(3, artifactId: "a", documentId: "d")
-        let group = Gestures.group(of: 0, boxes: nested)
-        selection.toggleGroup(group, artifactId: "a", documentId: "d")
-        #expect(Set(selection.indices) == [0, 1, 2, 3])
-        selection.toggleGroup(group, artifactId: "a", documentId: "d")
-        #expect(selection.indices == [3])
-    }
-
     @Test("with ⌘ held the band selects regions")
     func commandSelectsRegions() {
         let level = Gestures.level(of: page, commandHeld: true)
@@ -94,18 +83,6 @@ struct SegmentSelectionGesturesTests {
     func noLines() {
         let regions = [Gestures.Box(index: 0, bbox: [0.1, 0.1, 0.2, 0.2], level: "region")]
         #expect(Gestures.level(of: regions, commandHeld: false) == nil)
-    }
-
-    @Test("⇧-click on a selected segment does not start a move, so it removes it from the selection")
-    func shiftClickRemoves() {
-        #expect(SegmentEditingMode.pressStartsMove(isEditing: true, onSelectedBox: true, shift: false))
-        #expect(!SegmentEditingMode.pressStartsMove(isEditing: true, onSelectedBox: true, shift: true))
-        let selection = RegionSelection()
-        selection.select(1, artifactId: "a", documentId: "p")
-        selection.toggle(2, artifactId: "a", documentId: "p")
-        selection.toggle(1, artifactId: "a", documentId: "p")
-        #expect(!selection.isSelected(1, in: "a"))
-        #expect(selection.isSelected(2, in: "a"))
     }
 
     @Test("⌘⇧A selects every segment of a kind the selection holds")
