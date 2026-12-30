@@ -21,12 +21,14 @@ class LockWaitExpired(TimeoutError):
 
 
 def not_run_on_wait_expired(fn):
-    """local.reliable.build-lock-wait-is-bounded (#8728): a lane build/test that waited out the lock is NOT RUN (lock_busy), never a crash; the caller's NOT RUN rule applies."""
+    """local.reliable.build-lock-wait-is-bounded (#8728): a lane build/test that waited out the lock's default limit is NOT RUN (lock_busy), never a crash; the caller's NOT RUN rule applies."""
     @functools.wraps(fn)
     def run(*a, **k):
         try:
             return fn(*a, **k)
         except LockWaitExpired as e:
+            if k.get("lock_wait_s") is not None:  # the caller set its own limit and handles the TimeoutError itself
+                raise
             return {"ok": True, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": f"NOT RUN: {e}", "stderr_tail": "", "results": []}
     return run
 

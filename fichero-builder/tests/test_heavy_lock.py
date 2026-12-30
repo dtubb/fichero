@@ -820,3 +820,19 @@ def test_a_lane_build_past_the_lock_wait_is_not_run_and_a_train_deadline_timeout
         for row in (check_tool._build_locked(tmp_path, [], cfg, ("true",)), check_tool._build_both(tmp_path, [], cfg),
                     check_tool._swift_here(tmp_path, cfg, ("true",), 5)):
             assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"] and "held for" in row["stdout_tail"]
+
+
+def test_a_runner_build_past_the_default_lock_wait_is_not_run_and_one_with_its_own_limit_still_raises(state, tmp_path, monkeypatch):
+    """#8728 review: `_remote_build` with no limit of its own is NOT RUN (lock_busy) at `build_lock_wait_s`; a caller that passes `lock_wait_s` still gets the TimeoutError."""
+    import fcntl
+    import subprocess
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_remote="m:~/g", build_tree="")
+    monkeypatch.setattr(check_tool.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=b"/home/g\n", stderr=b""))
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        row = check_tool._remote_build(tmp_path, cfg, ("true",), "test", reuse=False)
+        assert row["not_run"] is True and row["lock_busy"] is True and "held for" in row["stdout_tail"]
+        with pytest.raises(TimeoutError):
+            check_tool._remote_build(tmp_path, cfg, ("true",), "test", reuse=False, lock_wait_s=0.3)

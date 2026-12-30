@@ -2311,6 +2311,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
         RUNNER_IDLE.pop(tid, None)
 
 
+@daily_lock.not_run_on_wait_expired
 def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
                   lock_wait_s: float | None = None, clean: bool = False) -> dict | None:
     """The build rung on `[check].build_remote` (manager 2026-11-06 t88: the M1 Air, so the Pro stays the owner's; the first step of
@@ -2484,7 +2485,6 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if r["ok"] and key:
         _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
-
 
 
 WORKER_TEST = "worker-test"
