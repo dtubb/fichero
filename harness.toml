@@ -682,6 +682,15 @@ max_wait_min = 15
 gather_min = 3
 max_steps = 4  # manager 2026-12-26 (#8600 app-train-size): a red app train bisects 4 steps, not 8; other areas keep [train].max_steps
 
+[train.builder]  # wb-9183 ruling 2026-12-30 (#9183): GitHub's Linux and a Mac gate give the builder train its verdict, first green wins; GitHub is alone once 18 of the last 20 trains agree
+testers = ["hosted-linux", "mac"]
+
+[train.engine]  # same as builder
+testers = ["hosted-linux", "mac"]
+
+[train."app+engine"]  # the area is named app+engine in the code, so the key is quoted; the Mac Swift runners and GitHub macOS
+testers = ["mac-swift", "hosted-macos"]
+
 [review]
 beside_ladder = false  # #9190: the model review starts after every rung before the build (guards and red-on-base included), so no review runs on a guard-red check (was true, manager 2026-12-01, sink 3; guards fail ~37% of first checks)
 

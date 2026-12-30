@@ -7,7 +7,8 @@ from dataclasses import replace
 AREAS = ("docs", "app", "other", "builder", "engine", "app+engine")  # #9183: the five areas; "other" stays a valid name for old tables and journal rows
 PY = ("other", "builder", "engine")  # the areas with no Swift: an app train never delays them past three skips
 MEM = ("docs", *PY, "app+engine")  # the areas with a size memory of their own (app uses TRAIN_SIZE)
-AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps")  # what an area table may set; the rest of [train] is shared
+TESTERS = ("hosted-linux", "mac", "hosted-macos", "mac-swift")  # #9183: who may give an area's train its verdict: GitHub's Linux and a Mac gate (builder, engine), GitHub's macOS and the Mac Swift runners (app, app+engine); docs names none (the guards only)
+AREA_KEYS = ("min_steps", "max_wait_min", "gather_min", "lone_wait_min", "max_steps", "testers")  # what an area table may set; the rest of [train] is shared
 
 
 def family(area: str) -> str:
@@ -20,7 +21,11 @@ def parse(t: dict) -> dict:
     for a in AREAS:
         if not isinstance(t.get(a, {}), dict) or (bad := sorted(set(t.get(a, {})) - set(AREA_KEYS))):
             raise ValueError(f"harness.toml [train.{a}]: a table of {', '.join(AREA_KEYS)} only" + (f" (unknown keys {bad})" if isinstance(t.get(a, {}), dict) else ""))
-    return {a: {k: (int if k in ("min_steps", "max_steps") else float)(v) for k, v in t[a].items()} for a in AREAS if a in t}
+    for a in AREAS:
+        if (bad := [x for x in t.get(a, {}).get("testers", ()) if x not in TESTERS]) or not isinstance(t.get(a, {}).get("testers", []), list):
+            raise ValueError(f"harness.toml [train.{a}]: testers is a list of {', '.join(TESTERS)} (got {t[a]['testers']!r})")
+    conv = lambda k, v: tuple(v) if k == "testers" else (int if k in ("min_steps", "max_steps") else float)(v)  # noqa: E731
+    return {a: {k: conv(k, v) for k, v in t[a].items()} for a in AREAS if a in t}
 
 
 def overlay(cfg, area: str):

@@ -68,6 +68,7 @@ class Cfg:
     reds_fix_after_min: float = 120.0  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: an entry this old with no fix step gets one
     reds_max: int = 25  # more entries: one alert, and no new flaky entry while over
     reds_expire_h: float = 72.0  # an entry this old: one alert naming it and its fix step
+    testers: tuple = ()  # #9183: [train.<area>].testers, set by train_areas.overlay: who may give that area's train its verdict
     areas: dict = field(default_factory=dict)  # local.train.settings-per-area: {area: {AREA_KEYS key: value}} from `[train.<area>]`; train_areas.overlay applies it
 
 
@@ -1413,7 +1414,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
-                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()), facts=facts)
+                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()), facts=facts, area=area)
             if name == "security":
                 return scans_on(name, tree, cand, files)
             if name == "guards":

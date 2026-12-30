@@ -267,6 +267,16 @@ def deciding(state: str, key: str) -> bool:
     return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
 
 
+AGREE_OF, AGREE_NEED = 20, 18  # #9183: a tester counts as full for an area when its verdict agreed with the Macs' on this many of the last this many trains
+
+
+def agreement(state: str, key: str, area: str) -> bool:
+    """#9183: of the last AGREE_OF `ci` rows of `state` that carry `area` and both verdicts (`key` is not None), at least AGREE_NEED agree
+    (`key` True); fewer rows is not agreement."""
+    seen = [r[key] for r in read_cached(markers=(f'"state": "{state}"'.encode(),), keep=lambda r: r.get("event") == "ci" and r.get("state") == state and r.get("area") == area and r.get(key) is not None)]
+    return len(seen) >= AGREE_OF and sum(seen[-AGREE_OF:]) >= AGREE_NEED
+
+
 def open_intents() -> list[dict]:
     """Intent lines with no matching done line: side effects to reconcile against the world on resume."""
     key = lambda e: (e["task"], e["what"], e.get("ref", ""))  # noqa: E731
