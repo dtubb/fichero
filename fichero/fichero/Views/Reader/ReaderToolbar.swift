@@ -219,20 +219,26 @@ struct ReaderToolbar: View {
     private var quietBody: some View {
         MiniToolbar(content: {
             chromeSection
-            if let segmentsFilter {
-                SegmentsFilterBar(filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount)
-                    .frame(maxWidth: 360)
-            }
             Spacer(minLength: 0)
             pageLayoutSection
             Spacer()
-        }, trailing: {
-            pinButton
             // Metadata · Filter at the far right, the shared controls of every bar (`panes.chrome.one-filter-pattern`,
-            // owner 2026-11-27). The Filter is the segments bar in the middle when the page has segments (#7102); the
-            // find-on-page field stands in where it has none.
-            whatToShowMenu
-            if segmentsFilter == nil { filterField }
+            // owner 2026-11-27). When the page has segments, the segments bar holds them, and its Metadata is the page's
+            // what-to-show button: one Metadata, the Filter last (#8334). Without segments, the trailing slot holds them.
+            if let segmentsFilter {
+                pinButton
+                SegmentsFilterBar(
+                    filter: segmentsFilter, options: segmentsFilterOptions, count: segmentsFilterCount,
+                    metadataButton: AnyView(whatToShowMenu)
+                )
+                .frame(maxWidth: 360)
+            }
+        }, trailing: {
+            if segmentsFilter == nil {
+                pinButton
+                whatToShowMenu
+                filterField
+            }
         })
     }
 

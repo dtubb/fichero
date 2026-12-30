@@ -835,6 +835,7 @@ state", the lines here say how the state is drawn and what a section with no row
 - `recipes-window.sidebar.group-names-have-no-leading-slash` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a step
   group's name is drawn without a leading slash: "Books", not "/Books". The stored folder path is not changed; only
   the name the person reads. *Test (to write):* RecipesSidebarTests, aGroupNameIsDrawnWithoutALeadingSlash.
+  *Built note (#8341):* the group row's title drops the leading slashes (`fichero/fichero/Views/RecipesWindow/RecipesSidebarModel.swift`); the test is `groupNamesHaveNoLeadingSlash` in `fichero/Tests/Unit/general/Views/RecipesWindow/RecipesSidebarTests.swift`. Not yet run remotely: the swift-tests try was refused for GitHub's concurrency cap.
 - `recipes-window.sidebar.empty-section-is-hidden-or-one-line` — **[GAP]** (#8341; app; owner 2026-12-21; DRAFT) a
   section with no rows is either not drawn or drawn as its heading with one clear line saying what goes there; never
   a heading with nothing under it. *Test (to write):* RecipesSidebarTests,
