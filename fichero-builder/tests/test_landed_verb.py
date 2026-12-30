@@ -789,6 +789,18 @@ def test_a_part_of_issue_with_no_later_step_closes_on_landing_with_the_train_in_
     assert closes == set(), "no queue view: a Part-of line is never closed on a guess"
 
 
+def test_fixes_of_a_held_issue_does_not_close_it():
+    """#8749: a part citing `Fixes #N` where #N is held for a later part (or step) stays open; an unheld Fixes still closes."""
+    c = {"sha": "abcdef1234", "subject": "fix: x", "tests": [], "files": [], "message": ""}
+    cited = [{"kind": "fixes", "number": n, "rest": "", "commit": c} for n in (5, 6)]
+    closes, _ = landed.closes_on_landing(cited, ({5, 6}, {5}, False), [c])
+    assert closes == {6}, "#5 is held for a later part: its Fixes line does not close it"
+    closes, _ = landed.closes_on_landing(cited, ({5, 6}, {5, 6}, True), [c])
+    assert closes == set()
+    closes, _ = landed.closes_on_landing(cited, None, [c])
+    assert closes == {5, 6}, "no queue view: the Fixes lines close as before"
+
+
 def test_the_person_sees_it_gets_the_label_and_stays_open_and_a_train_id_names_the_close(tmp_path, monkeypatch):
     monkeypatch.setattr(release_issues, "ROOT", tmp_path)
     gh = tmp_path / "ghv"
