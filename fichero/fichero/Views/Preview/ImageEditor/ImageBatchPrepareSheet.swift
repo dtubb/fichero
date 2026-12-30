@@ -133,8 +133,7 @@ struct ImageBatchPrepareSheet: View {
     private func loadPreviews() async {
         let body = request
         do {
-            if case .ok(let answer) = try await apiClient.api.batchPreparePreviewApiImagesBatchPreparePreviewPost(body: .json(body)) {
-                let result = try answer.body.json
+            if let result = try await apiClient.client.batchPreparePreview(body) {
                 previews = result.previews
                 pages = result.pages
             }
