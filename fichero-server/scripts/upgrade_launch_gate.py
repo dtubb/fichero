@@ -227,14 +227,21 @@ def _request_derivatives(sock: str, headers: dict, doc_ids: list[str]) -> None:
             list(pool.map(one, urls))
 
 
-def _queue_empty(sock: str, headers: dict) -> bool:
-    """No job of any kind is unfinished (running, waiting, paused or stalled): a row left stalled by the kill counts."""
+def _unfinished(sock: str, headers: dict) -> list[str] | None:
+    """`kind:state` of every job running, waiting, paused or stalled (a row left stalled by the kill counts); None when the list cannot be read."""
     try:
         with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=10) as c:
             r = c.get("/api/activity/jobs", headers=headers)
-        return r.status_code == 200 and not any(j.get("state") in ("running", "waiting", "paused", "stalled") for j in r.json().get("jobs", []))
+        if r.status_code != 200:
+            return None
+        return [f"{j.get('task_type')}:{j.get('state')}" for j in r.json().get("jobs", [])
+                if j.get("state") in ("running", "waiting", "paused", "stalled")]
     except (httpx.HTTPError, ValueError):
-        return False
+        return None
+
+
+def _queue_empty(sock: str, headers: dict) -> bool:
+    return _unfinished(sock, headers) == []
 
 
 def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = None) -> list[str]:
@@ -275,7 +282,7 @@ def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = N
                 return [f"backlog: after SIGKILL under {len(pdfs)} PDFs the engine did not answer again: {_last_error(log)}"]
             _request_derivatives(sock, headers, ids)
             if not _wait(again, engine, sock, budget, until=lambda: _queue_empty(sock, headers)):
-                return [f"backlog: the derivative queue did not empty within {budget:g}s or the engine exited: {_last_error(log)}"]
+                return [f"backlog: the derivative queue did not empty within {budget:g}s or the engine exited; still unfinished: {_unfinished(sock, headers)}; {_last_error(log)}"]
             time.sleep(2)  # a native crash after the last answer shows here
             problems = []
             if again.proc.poll() is not None or not _queue_empty(sock, headers):
