@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 import types
 
 import pytest
 
 from _fake_index import write_rules
-from fichero_builder import adapters, start_tool
+from fichero_builder import adapters, check_tool, start_tool
 
 QUESTIONS = ("system_prompt", "mcp", "model", "permission", "policy", "session_read")
 
@@ -191,7 +190,7 @@ def test_a_worker_session_starts_with_four_tools_no_slash_commands_a_python_with
     argv, settings = _prepare(tmp_path, "scratch9246")
     assert "--tools=Bash,Read,Edit,Write" in argv and "--disable-slash-commands" in argv
     env = settings["env"]
-    assert env["FICHERO_PYTHON_BIN"] == sys.executable
+    assert env["FICHERO_PYTHON_BIN"] == check_tool._py(check_tool.load(tmp_path))
     assert int(env["BASH_DEFAULT_TIMEOUT_MS"]) >= 600000 and int(env["BASH_MAX_TIMEOUT_MS"]) >= int(env["BASH_DEFAULT_TIMEOUT_MS"])
     assert int(env["MCP_TIMEOUT"]) >= 60000
     py = subprocess.run([env["FICHERO_PYTHON_BIN"], "-c", "import tomllib"], capture_output=True)

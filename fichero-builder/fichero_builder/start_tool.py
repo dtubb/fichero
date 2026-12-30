@@ -142,8 +142,9 @@ def prepare(root, worktree, brief: str, scratch, model: str = "sonnet", claude_b
         settings["hooks"]["PreToolUse"].append({"matcher": "Read|Grep|Glob|Bash", "hooks": [{"type": "command", "command": f"{wrapper} hook-pretooluse"}]})
         settings["hooks"]["PostToolUse"].append({"matcher": "Edit|Write", "hooks": [{"type": "command", "command": f"{wrapper} hook-posttooluse"}]})
     # #9246: the session's environment. Commands died at the 2-minute default (a test run takes longer), jcodemunch's connection timed out on a loaded
-    # machine, and the ready check found no Python with tomllib: this interpreter is the builder's own, which needs tomllib.
-    settings["env"] = {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "1800000", "MCP_TIMEOUT": "120000", "FICHERO_PYTHON_BIN": sys.executable}
+    # machine, and the ready check found no Python with tomllib. FICHERO_PYTHON_BIN is the project's [check].python, as work.py passes it to its rungs
+    # (the builder's own interpreter when none is set). They live in settings.env, not the command's env prefix, so the pinned command words stay as they are.
+    settings["env"] = {"BASH_DEFAULT_TIMEOUT_MS": "600000", "BASH_MAX_TIMEOUT_MS": "1800000", "MCP_TIMEOUT": "120000", "FICHERO_PYTHON_BIN": check_tool._py(check_tool.load(root))}
     if effort:  # the adapter's "effort" answer: the row decides, the builder sets neither --effort nor CLAUDE_CODE_EFFORT_LEVEL
         settings[adapters.ClaudeCode.effort_key] = effort
     (scratch / "settings.json").write_text(json.dumps(settings, indent=1))
