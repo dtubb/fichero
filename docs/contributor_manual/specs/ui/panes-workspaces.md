@@ -1693,7 +1693,7 @@ tests miss.
 
 #### Step 5.2 — any pane shows any view; three or more panes; a hidden pane comes back where it was (#4722, #4724, #4887, #5233, #4689, #5027)
 - Behaviours: `panes.open-view-arbitrarily`, `panes.compose-three-plus`, `panes.model.per-pane-scope-and-kind-unread`, `panes.options-per-pane-still-shared`, `panes.visibility.hidden-pane-returns-into-its-split`
-- Tests: fichero/fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
+- Tests: fichero/Tests/Unit/general/Models/PaneListTests.swift, fichero/Tests/Unit/general/Models/PaneHideShowRoundTripTests.swift, PaneScopeAndKindReadTests.swift (not yet written)
 - Depends on: 5.1
 - Size: M
 
