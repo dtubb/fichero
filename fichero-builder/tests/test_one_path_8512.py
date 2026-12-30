@@ -22,7 +22,7 @@ REPLACED = SECOND_CLOSER + """diff --git a/fichero_builder/closure.py b/fichero_
 """
 
 
-def test_a_second_closer_beside_an_existing_one_is_listed_with_both_file_and_line():
+def test_a_second_code_path_is_not_ready_naming_both_file_lines():
     block = rl.one_path_block(SECOND_CLOSER, EXISTING, [])
     assert "NEW function fichero_builder/landed.py:11 close_issue_direct" in block
     assert "SAME JOB AS fichero_builder/closure.py:12 close_issue" in block
@@ -34,7 +34,7 @@ def test_a_diff_that_removes_the_old_path_lists_no_second_one():
     assert "close_issue_direct" in block and "SAME JOB AS" not in block
 
 
-def test_new_routes_scripts_and_workflows_are_listed_and_a_private_helper_is_not():
+def test_the_review_prompt_lists_the_diffs_new_public_symbols():
     diff = """diff --git a/api/routes/x.py b/api/routes/x.py
 --- a/api/routes/x.py
 +++ b/api/routes/x.py
@@ -82,3 +82,12 @@ def test_a_new_function_under_tests_is_not_listed():
 def test_an_existing_path_that_only_contains_test_in_its_name_still_counts():
     block = rl.one_path_block(SECOND_CLOSER, [("fichero_builder/latest.py", 3, "close_issue")], [])
     assert "SAME JOB AS fichero_builder/latest.py:3 close_issue" in block
+
+
+def test_the_review_can_search_the_code_index():
+    """local.review.sees-new-symbols-and-searches-the-index: the listing carries the new names and names both index searches."""
+    block = rl.one_path_block(SECOND_CLOSER, EXISTING, [])
+    assert "NEW function fichero_builder/landed.py:11 close_issue_direct" in block
+    assert "search_symbols" in block and "search_text" in block
+    assert "git grep" in block  # the fallback when the index is not there
+    assert "search_symbols" in rl.one_path_block("", EXISTING, [])  # every prompt carries it, also when nothing is new
