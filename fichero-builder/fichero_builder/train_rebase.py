@@ -23,6 +23,25 @@ def reach_of(name: str, train_files: frozenset) -> frozenset:
     return frozenset(train_files)
 
 
+def reads_of(name: str, landed: frozenset) -> frozenset:
+    """The landed files a rung reads that are not the train's own: a Python rung's test files and the guard scripts (`scripts/check_*`),
+    a Swift rung's test sources. A docs file is read by none, so a docs-only tip move reaches no rung."""
+    def test(f: str) -> bool:
+        return "/tests/" in "/" + f or f.rsplit("/", 1)[-1].startswith("test_") or "Tests/" in f
+    if name in train.SWIFT_CHAIN:
+        return frozenset(f for f in landed if f.endswith(".swift") and test(f))
+    if name == "guards":
+        return frozenset(f for f in landed if f.startswith("scripts/check_") or (f.endswith(".py") and test(f)))
+    if name in train.REUSED_RUNGS:
+        return frozenset(f for f in landed if f.endswith(".py") and test(f))
+    return frozenset()
+
+
+def reached(name: str, train_files: frozenset, landed: frozenset) -> bool:
+    """A landing reaches a rung when it touches a train file the rung reads or a file the rung selects or checks on its own."""
+    return bool(reach_of(name, train_files) & landed or reads_of(name, landed))
+
+
 def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, run_again: Callable):
     """A train a landing cancelled (`PENDING`) merges its steps onto the tip as it is now. A conflict or a red guard on that merge returns
     `res` as cancelled, so its steps board again. Otherwise it runs again with the green rungs the landed files do not reach passed
@@ -40,7 +59,7 @@ def restart_on_tip(res, tid: str, heads: list, passed: dict, runners: Callable, 
     if why:
         res.why = "the tip moved and " + why
         return res
-    keep = {n for n in passed if not reach_of(n, train_files) & landed}
+    keep = {n for n in passed if not reached(n, train_files, landed)}
     train.CANCEL.pop(tid, None)
     journal.append("train", id=tid, state="train-restart", detail=f"{res.bisect[-1] if res.bisect else 'cancelled'}: restarts on the new tip, "
                    f"passed: {', '.join(sorted(keep)) or 'none'}")

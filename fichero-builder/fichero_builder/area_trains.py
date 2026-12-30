@@ -35,7 +35,7 @@ def rebase(cfg, procs, tid: str, area: str, res, live: set, started: dict, base_
         if oarea in ("", "docs", area) or not keys or other in train.CANCEL:
             continue
         got = _files(procs, res.landed, keys)
-        shared = got is None or bool(got[0] & got[1])
+        shared = got is None or bool(got[0] & got[1]) or any(train_rebase.reads_of(n, frozenset(got[0])) for n in (*train.SWIFT_CHAIN, *train.REUSED_RUNGS))  # a landed test or guard file a rung reads counts as shared
         if not shared or any(RESTARTED.get(k, 0) for k in keys):
             MOVED.setdefault(other, []).extend(x["head"] for x in landed)
             if not shared:
