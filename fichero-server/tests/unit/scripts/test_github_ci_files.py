@@ -542,3 +542,18 @@ def test_hosted_swift_cache_is_saved_right_after_the_build_and_an_integration_pu
 def test_the_security_workflow_keeps_no_uv_cache():
     uv = next(s for j in _workflow("security.yml")["jobs"].values() for s in j["steps"] if s.get("uses", "").startswith("astral-sh/setup-uv"))
     assert uv["with"]["enable-cache"] is False
+
+def test_the_base_leg_is_red_only_on_a_failing_assertion_and_every_other_failure_is_not_run():
+    """#8474: run the workflow's own base loop with a stub `pyt`; exit 1 is the owed red, 0 is OWED-GREEN, 2-5 are NOT RUN."""
+    import subprocess
+    run = _steps(_workflow("python-check.yml")["jobs"]["python"])["Run pytest"]["run"]
+    loop = run[run.index("  for f in $FILES; do\n    pkg="):run.index("\nelse\n  for pkg")]
+    loop = "\n".join(l[2:] for l in loop.splitlines())
+    verdicts = {}
+    for rc in (0, 1, 2, 3, 4, 5):
+        script = f'pyt() {{ return {rc}; }}\nstatus=0\nFILES=fichero-builder/tests/test_x.py\n{loop}\necho "status=$status"'
+        out = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True).stdout
+        verdicts[rc] = ("OWED-GREEN" in out, "NOT RUN" in out, out.strip().endswith("status=1"))
+    assert verdicts[1] == (False, False, False), "a failing assertion on base is the owed red: the leg passes"
+    assert verdicts[0] == (True, False, True)
+    assert all(verdicts[rc] == (False, True, True) for rc in (2, 3, 4, 5)), "collection, internal, usage and zero-test are NOT RUN, never a red"
