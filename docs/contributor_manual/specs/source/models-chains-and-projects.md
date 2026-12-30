@@ -3834,7 +3834,7 @@ Setup
   (`sidebar.project.opens-on-sources`, `sidebar.top-section-is-the-always-there-project`). The decision is made once
   when the window arms its sheets, so the project setup makes does not close setup. Later launches do
   not show it. Pinned by `fichero/Tests/Unit/general/App/ProjectNamingTests.swift`
-  (`firstLaunchOffersSetUp`, `FirstLaunchChoices`). *Not pinned: the sheet presenting in the real
+  (`firstLaunchOffersSetUp`, `FirstLaunchChoices`; the same file also pins the Projects heading's list, `sidebar.projects-heading`). *Not pinned: the sheet presenting in the real
   window.*
 - `source.onboard.reachable` — **[PARTIAL]** (#5421) **Built 2026-10-04:** File › Set Up Project…
   (the key window's project) and Set Up… on an empty project's main view (`projectOffersSetUp`)
