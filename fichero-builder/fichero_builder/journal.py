@@ -159,6 +159,18 @@ def worker_journal(root) -> Path | None:
     return shared if shared and shared.is_file() and shared.resolve() != path().resolve() else None
 
 
+def _worker_cost(r: dict) -> bool:
+    """A cost row of the jail user's file the speed numbers can read: a 19-character naive stamp that parses, `seconds` a number in (0, 86400],
+    `usd` missing or a number. The worker writes that file, so a bad row is left out here and never stops a velocity pass."""
+    ts, sec, usd = r.get("ts"), r.get("seconds"), r.get("usd")
+    try:
+        ok = isinstance(ts, str) and len(ts) == 19 and time.strptime(ts, "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return False
+    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+    return r.get("event") == "cost" and bool(ok) and num(sec) and 0 < sec <= 86400 and (usd is None or num(usd))
+
+
 def velocity_rows(shared: Path | None = None) -> list[dict]:
     """The rows `watchdog.velocity` reads, in time order, from small caches: every event but `runner` (30 h of landings, with `cost` and `speed`),
     the newest `runner` rows (an hour of them), the loop's `tick` rows (the loop-gap rule), and, from the worker's `shared` journal when it is
@@ -170,7 +182,7 @@ def velocity_rows(shared: Path | None = None) -> list[dict]:
     runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
     parts = [other, runner, ticks(TICKS_24H)]
     if shared is not None:
-        parts.append(read_cached(shared, keep=lambda r: r.get("event") == "cost", markers=(b'"event": "cost"',), cap=ROWS_CAP))
+        parts.append(read_cached(shared, keep=_worker_cost, markers=(b'"event": "cost"',), cap=ROWS_CAP))
     return list(heapq.merge(*parts, key=lambda r: r.get("ts", "")))
 
 

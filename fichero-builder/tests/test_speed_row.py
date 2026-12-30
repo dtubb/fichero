@@ -167,3 +167,19 @@ def test_one_velocity_pass_computes_the_24_hour_speed_once_and_skips_a_bad_stamp
 def test_a_day_with_only_loop_gaps_or_session_time_still_has_its_day_row():
     rows = [{"ts": "2026-12-26T01:00:00", "event": "loop", "state": "tick"}, {"ts": "2026-12-26T03:00:00", "event": "loop", "state": "tick"}]
     assert throughput.window("2026-12-26", "2026-12-27", rs=rows)["window"]["loop_gap_h"] == 2.0
+
+
+def test_a_bad_cost_row_in_the_workers_file_is_left_out_and_the_velocity_row_is_still_written(tmp_path, monkeypatch):
+    own, shared = tmp_path / "own", tmp_path / "shared"
+    own.mkdir(), shared.mkdir()
+    monkeypatch.setattr(journal, "STATE", own)
+    monkeypatch.setattr(watchdog.check_tool, "swift_down", lambda: False)
+    (own / "journal.jsonl").write_text("".join(json.dumps({"ts": _t(m), "event": "loop", "state": "tick"}) + "\n" for m in (0, 5)))
+    bad = [{"ts": _t(6), "event": "cost", "task": "B", "seconds": "lots"}, {"ts": _t(6), "event": "cost", "task": "B", "seconds": 60, "usd": "x"},
+           {"ts": _t(6) + "+00:00", "event": "cost", "task": "B", "seconds": 60}, {"ts": _t(6), "event": "cost", "task": "B", "seconds": 999999}]
+    good = {"ts": _t(7), "event": "cost", "task": "B", "seconds": 60, "usd": 0.5}
+    (shared / "journal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in bad + [good]))
+    rows = journal.velocity_rows(shared / "journal.jsonl")
+    assert [r["event"] for r in rows if r["event"] == "cost"] == ["cost"], "only the good cost row is kept"
+    watchdog.velocity_check([], rows, 3, _at(_t(8)), alert=lambda why: "id")
+    assert [r["event"] for r in journal.read() if r.get("event") == "velocity"] == ["velocity"]
