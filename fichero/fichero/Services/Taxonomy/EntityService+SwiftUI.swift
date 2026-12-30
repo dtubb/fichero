@@ -57,23 +57,16 @@ extension EntityService {
 
     /// Copy a starter tree into the project, on a person's asking. One undo step for all its categories.
     @MainActor
-    @discardableResult
     func importStarterTree(
         _ id: String, language: String = "en", undo: (any UndoSetEngine)?, steps: WindowSteps?
-    ) async throws -> Components.Schemas.ImportedTree {
-        let response = try await client.api.importStarterTreeApiTaxonomyStarterTreesTreeIdImportPost(
-            path: .init(treeId: id), query: .init(lang: language))
-        switch response {
-        case .ok(let okResponse):
-            let imported = try okResponse.body.json
-            UndoableChange.register(imported.auditIds, named: "Import Categories", service: undo, steps: steps)
-            return imported
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let code, _):
-            throw ServiceError.unexpectedResponse(code)
-        }
+    ) async throws -> [String] {
+        let data = try await endpointData(
+            path: "/api/taxonomy/starter-trees/\(id)/import", method: "POST",
+            queryItems: [URLQueryItem(name: "lang", value: language)])
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        UndoableChange.register(object?["audit_ids"] as? [String] ?? [], named: "Import Categories",
+                                service: undo, steps: steps)
+        return object?["created"] as? [String] ?? []
     }
 
     /// Propose an entity into a category; a person decides it later.
@@ -118,24 +111,14 @@ extension EntityService {
 
     /// One decision over every proposal in a category and beneath it; one undo step.
     @MainActor
-    @discardableResult
-    func decideCategory(
-        _ key: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?
-    ) async throws -> Components.Schemas.CategoryDecision {
-        let response = try await client.api.decideCategoryApiTaxonomyCategoryDecisionPost(
-            body: .json(.init(categoryKey: key, accept: accept)))
-        switch response {
-        case .ok(let okResponse):
-            let decision = try okResponse.body.json
-            UndoableChange.register(decision.auditIds, named: accept ? "Accept Categories" : "Reject Categories",
-                                    service: undo, steps: steps)
-            return decision
-        case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw ServiceError.validationError(detail?.detail?.description ?? "Validation error")
-        case .undocumented(let code, _):
-            throw ServiceError.unexpectedResponse(code)
-        }
+    func decideCategory(_ key: String, accept: Bool, undo: (any UndoSetEngine)?, steps: WindowSteps?) async throws {
+        let data = try await endpointData(
+            path: "/api/taxonomy/category-decision", method: "POST",
+            jsonBody: ["category_key": key, "accept": accept])
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        UndoableChange.register(object?["audit_ids"] as? [String] ?? [],
+                                named: accept ? "Accept Categories" : "Reject Categories",
+                                service: undo, steps: steps)
     }
 
     /// Set an entity's kinds (a subset of the closed list).
