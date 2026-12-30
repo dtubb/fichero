@@ -181,3 +181,11 @@ def test_an_old_alert_is_left_alone_and_one_sweep_acts_on_a_capped_number(state,
     ids = [queue.alert("gone", "9.9", f"odd thing {i}", "", []) for i in range(5)]
     _sweep(state)
     assert len([r for r in _answers() if r["id"] in ids + [old]]) == 2, "the cap counts the retry of the earlier alert too"
+
+
+def test_the_review_retry_round_limit_is_a_key_of_the_loop_table():
+    """#9249 rule 3: harness.toml names N (`[loop].rounds`) and queue reads it; a NOT READY past N rounds is an alert for a person."""
+    import tomllib
+    from fichero_builder import queue
+    cfg = tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text())["loop"]
+    assert cfg["rounds"] == queue.ROUNDS == 2
