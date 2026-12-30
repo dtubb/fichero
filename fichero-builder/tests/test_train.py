@@ -859,7 +859,7 @@ def test_new_cases_red_alone_green_but_red_again_on_the_candidate_stay_unresolve
     assert r.result == "unresolved" and not r.landed and not [x for x in journal.read() if x.get("event") == "flaky"]
 
 
-def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_two_hours_and_cleared_when_they_pass(tmp_path, monkeypatch):
+def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_at_once_and_cleared_when_they_pass(tmp_path, monkeypatch):
     """2026-11-27: "7 failing case(s), every one failing on the base too" named none, so integration's own reds since 09:27 were unseen."""
     import json as _json
     import subprocess as sp
@@ -882,7 +882,7 @@ def test_base_reds_are_named_kept_with_their_first_seen_time_alerted_once_after_
     assert row["cases"] == cases and "NavTests.testBack()" in row["detail"]
     d = _json.loads((journal.STATE / "base-reds.json").read_text())
     assert d["NavTests.testBack()"]["first_seen"] == 1000.0 and "XCTAssertEqual failed" in d["NavTests.testBack()"]["line"]
-    assert not [r for r in journal.read() if r.get("event") == "alert"], "not two hours yet"
+    assert len([r for r in journal.read() if r.get("event") == "alert"]) == 1, "#8726 (local.reliable.base-red-is-filed-at-once): a new base red is alerted at once, not after two hours"
     clock[0] += 2 * 3600 + 1
     for _ in range(2):
         train.against_base(cases, out, "b2", lambda: {"ok": False, "failing": cases}, ["FicheroTests/NavTests", "FicheroTests/PaneTests"])
