@@ -298,7 +298,7 @@ def velocity_check(lanes: list[dict], rows: list[dict], train_size: int, now: fl
     last = next((r for r in reversed(rows) if r.get("event") == "velocity"), {})
     if hits and {h["metric"] for h in hits} != {h["metric"] for h in last.get("hits", [])}:
         alert("velocity: " + "; ".join(f"{h['metric']} {h['number']} (rule: {h['rule']})" for h in hits))
-    if now - max([speed._ts(r["ts"]) for r in rows if r.get("event") == "speed" and r.get("kind") == "rolling"] or [0.0]) >= 3600:
+    if now - max([speed.ts(r["ts"]) for r in rows if r.get("event") == "speed" and r.get("kind") == "rolling"] or [0.0]) >= 3600:
         journal.append("speed", kind="rolling", **speed.rolling(rows, now))  # #9179: the hourly row
     journal.append("velocity", hits=hits, swift_down=check_tool.swift_down())  # local.train.swift-down-holds-app-steps
     return hits

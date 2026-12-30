@@ -17,7 +17,7 @@ def _rows():
 
 
 def _at(ts: str) -> float:
-    return speed._ts(ts)
+    return speed.ts(ts)
 
 
 def test_the_day_row_has_the_known_numbers_of_the_fixture_day():
@@ -109,3 +109,23 @@ def test_the_velocity_check_carries_the_speed_rules_and_writes_the_hourly_row(tm
     rows += [r for r in journal.read() if r.get("event") == "speed"]
     watchdog.velocity_check([], rows, 3, now + 60, alert=lambda why: told.append(why) or "id")
     assert len([r for r in journal.read() if r.get("event") == "speed"]) == 1, "one rolling row an hour"
+
+
+def test_the_live_velocity_reader_feeds_the_loop_gap_cost_and_speed_rows(tmp_path, monkeypatch):
+    """The production path: rows come from `journal.velocity_rows()` of a written journal, not from a list built by the test."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    monkeypatch.setattr(watchdog.check_tool, "swift_down", lambda: False)
+    lines = [{"ts": _t(m), "event": "loop", "state": "tick"} for m in (0, 5, 30)]
+    lines += [{"ts": _t(31), "event": "queue", "lane": "A", "step": "s", "state": "landed"},
+              {"ts": _t(32), "event": "cost", "task": "B", "seconds": 3600}]
+    (tmp_path / "journal.jsonl").write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in lines))
+    now = _at(_t(33))
+    told = []
+    rows = journal.velocity_rows()
+    assert {r["event"] for r in rows} >= {"loop", "cost", "queue"}
+    hits = watchdog.velocity_check([], rows, 3, now, alert=lambda why: told.append(why) or "id")
+    assert {h["metric"] for h in hits} == {"loop-gap", "zero-landing-writers"}
+    roll = [r for r in journal.read() if r.get("event") == "speed"]
+    assert len(roll) == 1 and roll[0]["loop_gap_h"] == 0.42 and roll[0]["writer_h"] == 1.0
+    watchdog.velocity_check([], journal.velocity_rows(), 3, now + 600, alert=lambda why: told.append(why) or "id")
+    assert len([r for r in journal.read() if r.get("event") == "speed"]) == 1, "the next pass, ten minutes on, finds the row and writes none"

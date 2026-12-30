@@ -3,6 +3,7 @@ busy hours, the first-pass rate and the writer-hours on lanes that landed nothin
 writes one `speed` row a day, and the velocity check an hourly rolling one (`rolling`). `rules` are the velocity rules over them."""
 from __future__ import annotations
 
+import functools
 import statistics
 import time
 
@@ -19,8 +20,13 @@ RULES = {
 }
 
 
-def _ts(s: str) -> float:
+@functools.lru_cache(maxsize=1 << 18)  # a row is read by several of the passes below and by the next velocity check: parse its stamp once
+def ts(s: str) -> float:
     return time.mktime(time.strptime(str(s)[:19], "%Y-%m-%dT%H:%M:%S"))
+
+
+def _iso(x: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(x))
 
 
 def _area(r: dict) -> str:
@@ -28,7 +34,7 @@ def _area(r: dict) -> str:
 
 
 def _gaps(rows: list[dict], lo: float, hi: float) -> list[float]:
-    t = [x for x in (_ts(r["ts"]) for r in rows if r.get("event") == "loop" and r.get("state") == "tick") if x < hi]
+    t = [x for x in (ts(r["ts"]) for r in rows if r.get("event") == "loop" and r.get("state") == "tick") if x < hi]
     return [b - a for a, b in zip(t, t[1:]) if b - a > GAP_S and b >= lo]  # a gap belongs to the window its end tick is in
 
 
@@ -37,7 +43,7 @@ def _landings(rows: list[dict], hi: float) -> list[tuple[float, int]]:
     checks: dict = {}
     out = []
     for r in rows:
-        if r.get("event") != "queue" or (t := _ts(r["ts"])) >= hi:
+        if r.get("event") != "queue" or (t := ts(r["ts"])) >= hi:
             continue
         k = (r.get("lane"), r.get("step"))
         if r.get("state") == "checking":
@@ -57,7 +63,8 @@ def _busy_s(spans: list[tuple[float, float]]) -> float:
 
 def row(rows: list[dict], lo: float, hi: float) -> dict:
     """The speed numbers of the window [lo, hi) (epoch seconds) from rows in time order (rows before `lo` only feed a step's check count)."""
-    inside = [r for r in rows if lo <= _ts(r["ts"]) < hi]
+    a, b = _iso(lo), _iso(hi)  # the window is cut by comparing stamps as text, so no row outside it is parsed
+    inside = [r for r in rows if a <= str(r["ts"])[:19] < b]
     land = [(t, c) for t, c in _landings(rows, hi) if t >= lo]
     trains = [r for r in inside if r.get("event") == "train" and "result" in r]
     by = {a: [r for r in trains if _area(r) == a] for a in AREAS}
@@ -67,7 +74,7 @@ def row(rows: list[dict], lo: float, hi: float) -> dict:
     writer = [(r.get("task"), float(r.get("seconds") or 0)) for r in inside if r.get("event") == "cost" and r.get("seconds")]
     writer_s = sum(s for _, s in writer)
     zero_s = sum(s for lane, s in writer if lane not in landed_lanes)
-    spans = [(_ts(r["ts"]) - float(r.get("seconds") or 0), _ts(r["ts"])) for r in by["app"] if r.get("seconds")]
+    spans = [(ts(r["ts"]) - float(r.get("seconds") or 0), ts(r["ts"])) for r in by["app"] if r.get("seconds")]
     return {
         "landed": len(land), "loop_gap_h": round(sum(_gaps(rows, lo, hi)) / 3600, 2),
         "trains": {a: len(by[a]) for a in AREAS}, "green": {a: len(green[a]) for a in AREAS},
@@ -82,8 +89,9 @@ def row(rows: list[dict], lo: float, hi: float) -> dict:
 
 def day(rows: list[dict], date: str) -> dict:
     """The row of one local day, `date` = YYYY-MM-DD."""
-    lo = _ts(date + "T00:00:00")
-    return row(rows, lo, lo + 86400)
+    import datetime as dt
+    nxt = str(dt.date.fromisoformat(date) + dt.timedelta(days=1))  # the next midnight, not lo + 86400 (a daylight-saving day is 23 or 25 h)
+    return row(rows, ts(date + "T00:00:00"), ts(nxt + "T00:00:00"))
 
 
 def rolling(rows: list[dict], now: float) -> dict:
@@ -120,7 +128,7 @@ def main(a) -> int:
     date = a.day or str(dt.date.today() - dt.timedelta(days=1))
     d = dt.date.fromisoformat(date)
     noise, nxt = (b'"event": "runner"',), str(d + dt.timedelta(days=1))
-    if any(r.get("event") == "speed" and r.get("kind") == "day" and r.get("day") == date for r in throughput.rows(date, str(dt.date.today() + dt.timedelta(days=2)), skip=noise)):
+    if any(r.get("kind") == "day" and r.get("day") == date for r in journal.read_cached(markers=(b'"event": "speed"',))):
         print(f"speed: {date} already has its row")
         return 0
     r = day(throughput.rows(str(d - dt.timedelta(days=1)), nxt, skip=noise), date)

@@ -152,8 +152,11 @@ def velocity_rows() -> list[dict]:
     """The rows `watchdog.velocity` reads, in time order, from two small caches: every event but `runner` (30 h of landings), and the newest
     `runner` rows (an hour of them). The whole-file `read()` costs seconds at 500 MB (#8550)."""
     import heapq
-    other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"'), cap=ROWS_CAP)
-    return list(heapq.merge(other, read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP), key=lambda r: r.get("ts", "")))
+    other = read_cached(markers=(b'"event": "check"', b'"event": "route"', b'"event": "train"', b'"event": "queue"', b'"event": "velocity"',
+                                          b'"event": "cost"', b'"event": "speed"'), cap=ROWS_CAP)  # #9179: writer-hours and the last rolling speed row
+    runner = read_cached(markers=(b'"event": "runner"',), cap=KEY_CAP)
+    tick = read_cached(markers=(b'"state": "tick"',), keep=lambda r: r.get("event") == "loop" and r.get("state") == "tick", cap=KEY_CAP)  # the loop-gap rule
+    return list(heapq.merge(other, runner, tick, key=lambda r: r.get("ts", "")))
 
 
 def alert_rows() -> list[dict]:
