@@ -8,6 +8,8 @@ This section explains how the current Fichero codebase works for contributors. I
 
 - [How Fichero Works](./how-fichero-works.md) — start here: the runtime shape of the
   app, the engine, storage, workflows, KG extraction, and curation.
+- [How Fichero Is Built](./how-fichero-is-built.md) — the process: the plan on GitHub, specs, waves and lanes,
+  workers, checks, merge trains, the manager, metrics.
 - [Architecture Overview](./architecture-overview.md)
 - [Node Model](./node-model.md)
 - [OpenAPI and Generated Clients](./openapi-and-clients.md)
@@ -45,8 +47,8 @@ For audited cross-surface mutations, the starting point is the action registry. 
 
 ## Core Reference Material In This Repo
 
-- Operational manual for coding agents: [../../AGENTS.md](../../AGENTS.md)
-- Operational rules: [../../AGENTS.md](../../AGENTS.md)
+- The manager's manual and the hard rules: [../../AGENTS.md](../../AGENTS.md)
+- The builder: [../../fichero-builder/README.md](../../fichero-builder/README.md)
 - Backend overview: [../architecture/fichero-server/overview.md](architecture/fichero-server/overview.md)
 - SwiftUI overview: [../architecture/fichero/overview.md](architecture/fichero/overview.md)
 - API client contract notes: [../architecture/fichero/api_client.md](architecture/fichero/api_client.md)
