@@ -141,17 +141,17 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   2026-12-27: passes, 6 xfail. Not built: the cases for `sessions`, `mcp_servers` and `invites` are `xfail(strict)`
   because the setup's DROP COLUMN fails with DuckDB's DependencyException. Step 1.12, #8675.
   Built: each shape test asserts what reopens means: the database opens, the committed rows are present, `extra` is there only after an ALTER, and every id is distinct (#8048).
-- `data.durability.release-gate-runs-the-built-engine` [OK] — before Publish and nightly, the built engine is
-  started on an application database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
+- `data.durability.release-gate-runs-the-built-engine` [PARTIAL] — before Publish and nightly, the built engine is
+  started on an app database at the previous release's schema and a project with a backlog of PDFs; thumbnails and
   displays are asked for concurrently; it is killed with `-9` mid-work and restarted; the same pid is alive after
   the derivative queue empties and no new crash report exists. P6 and the kill matrix cover the bundled DuckDB
   only; this is the one gate that would have caught both crashes of 2026-12-17, and the crash review ranks it
   first because `/api/health` answered 74 s before the segfault. Built (#8041, #8049, closed; #8044, the UX gate, is closed and kills nothing):
   `fichero-server/scripts/upgrade_launch_gate.py`, run by `scripts/release-all.sh` before Publish and by the
-  daily checks (`daily_tests` in `harness.toml` names `test_upgrade_launch_gate_8041.py` and `_8049.py`), starts the staged engine on a fixture application-support folder with an older the application database file, answers
+  daily checks (`daily_tests` in `harness.toml` names `test_upgrade_launch_gate_8041.py` and `_8049.py`), starts the staged engine on a fixture app-support folder with an older `app.duckdb`, answers
   `/api/health` within the budget, is killed with `-9` at three points of the migration and must reopen with the
   seeded row; the output names the database, the migration and the log's last error. A WAL that will not replay
-  is set aside and the engine starts (the log and `/api/health` name it); a corrupt the application database file fails the gate.
+  is set aside and the engine starts (the log and `/api/health` name it); a corrupt `app.duckdb` fails the gate.
   The packaged mode refuses with a message when the engine exits 133 within 2 s, because the sandbox-signed engine
   cannot run standalone. Tests: `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8041.py`,
   `fichero-server/tests/unit/scripts/test_upgrade_launch_gate_8049.py`,
