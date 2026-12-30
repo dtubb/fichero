@@ -1824,7 +1824,7 @@ are named as in the behaviours above. Spec-change: manager (owner asked 2026-11-
   `fichero-builder/tests/test_hosted_swift.py::test_a_trains_swift_rung_on_swift_yml_runs_the_trains_own_selection_from_the_land_branch_like_with_like`,
   `::test_a_trains_candidate_goes_to_github_only_after_a_clean_gitleaks_scan_and_an_id_swift_yml_refuses_is_not_run`,
   `::test_a_red_swift_yml_run_judges_only_new_cases_and_a_disagreement_with_the_mac_is_an_alert`, `::test_one_trains_swift_yml_run_at_a_time`.
-  Not built: a test that drives a whole train through the report-yml thread (the report thread itself is the one `report` uses). Done-check 2026-12-27: open defect or owed test: #8737 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built (#8737): a whole train's rung through the report-yml thread: `fichero-builder/tests/test_hosted_swift.py::test_a_whole_train_swift_rung_on_report_yml_decides_on_the_mac_never_waits_for_github_and_journals_one_report_row`.
 - `local.train.swift-down-goes-to-github` [OK] (#8552; Decisions 19) — when the train's swift-tests rung ends NOT RUN on
   every local runner (the router found none, or its one retry on another runner was NOT RUN too, or every other runner faulted
   today), and `[ci].hosted_swift` is not `off`, the hosted run decides the rung instead of NOT RUN: `swift.yml` on the free
