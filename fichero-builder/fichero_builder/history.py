@@ -190,7 +190,7 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
     """#9193 the console's GitHub panel for the day `today` (YYYY-MM-DD), from the indexed journal's `ci` and `alert` rows: jobs acquired and
     "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
     (`cache_hit`) with its shards, the Swift and Python verdicts agreed, disagreed and not compared with whether GitHub decides
-    (the last DECIDE_AFTER compared rows all agree), which runner answered each train first, and the day's billed minutes against `allowance`."""
+    (`journal.deciding`: read from the journal file, as the train decides, not from the index), which runner answered each train first, and the day's billed minutes against `allowance`."""
     day = "CAST(ts AS DATE) = CAST(? AS DATE)"
 
     def ci(state: str) -> list[dict]:  # each row's journal object, parsed once
