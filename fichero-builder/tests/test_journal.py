@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import errno
 import fcntl
+import os
 
 import pytest
 
@@ -44,17 +45,24 @@ def test_second_holder_waits_on_the_lock_and_it_is_a_real_flock():
         pass  # free again
 
 
+def _fill(monkeypatch, full, partial=False):
+    real = os.write
+
+    def fake(fd, data):
+        if full[0]:
+            if partial:
+                real(fd, data[: len(data) // 2])
+                return len(data) // 2
+            raise OSError(errno.ENOSPC, "No space left on device")
+        return real(fd, data)
+    monkeypatch.setattr(journal.os, "write", fake)
+
+
 def test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_work_with_one_alert(monkeypatch, capsys):
     """local.reliable.full-disk-does-not-kill-the-loop (#8717): ENOSPC on append is caught, one alert, the row is kept and written later."""
     journal.append("worker", task="before", window="w")
-    real = journal.Path.open
     full = [True]
-
-    def fake_open(self, mode="r", *a, **k):
-        if "a" in mode and full[0]:
-            raise OSError(errno.ENOSPC, "No space left on device")
-        return real(self, mode, *a, **k)
-    monkeypatch.setattr(journal.Path, "open", fake_open)
+    _fill(monkeypatch, full)
     journal.append("worker", task="held-1", window="w")  # does not raise
     journal.append("worker", task="held-2", window="w")
     assert [e.get("task") for e in journal.read()] == ["before"]
@@ -63,4 +71,32 @@ def test_a_full_disk_in_the_journal_does_not_raise_into_the_tick_and_holds_new_w
     journal.append("worker", task="after", window="w")
     rows = journal.read()
     assert [e.get("task") for e in rows if e["event"] == "worker"] == ["before", "held-1", "held-2", "after"]
-    assert sum(e["event"] == "alert" for e in rows) == 1 and "full" in next(e for e in rows if e["event"] == "alert")["what"]
+    alerts = [e for e in rows if e["event"] == "alert"]
+    assert len(alerts) == 1 and "full" in alerts[0]["what"]
+    journal.append("alert", id="x-1", lane="l", step="s")
+    assert alerts[0]["id"] == "harness-journal-1" and journal.next_alert_number() == 2, "the id ends in the alert's number"
+
+
+def test_a_write_cut_short_by_a_full_disk_leaves_no_half_row_and_no_row_twice(monkeypatch):
+    journal.append("worker", task="before", window="w")
+    full = [True]
+    _fill(monkeypatch, full, partial=True)
+    journal.append("worker", task="held", window="w")
+    assert [e.get("task") for e in journal.read()] == ["before"], "the half that got out was cut back"
+    full[0] = False
+    journal.append("worker", task="after", window="w")
+    assert [e.get("task") for e in journal.read() if e["event"] == "worker"] == ["before", "held", "after"]
+
+
+def test_the_held_rows_are_capped_and_the_drop_is_one_row_when_the_disk_frees(monkeypatch):
+    monkeypatch.setattr(journal, "HELD_CAP", 5)
+    full = [True]
+    _fill(monkeypatch, full)
+    for i in range(12):
+        journal.append("worker", task=f"t{i}", window="w")
+    assert len(journal._HELD) == 5 and journal._HELD[0]["event"] == "alert"
+    full[0] = False
+    journal.append("worker", task="after", window="w")
+    rows = journal.read()
+    assert [e["count"] for e in rows if e["event"] == "journal-dropped"] == [8]
+    assert [e.get("task") for e in rows if e["event"] == "worker"][-1] == "after"
