@@ -5,9 +5,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from fichero_builder import journal, lane_priority, lane_yield
+from fichero_builder import journal, lane_priority, lane_yield, queue, queue_stop
 
 H = 3600.0
+REAL_STOP = queue_stop.stop_lane
 
 
 def _lane(i, state="sent"):
@@ -28,7 +29,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(lane_yield, "MAX_DT", 1e9)
     monkeypatch.setattr(lane_yield, "LIMIT_H", [4.0])
     alerts, stored = [], []
-    q = SimpleNamespace(store=lambda x: stored.append(x["id"]), alert=lambda *a: alerts.append(a))
+    monkeypatch.setattr(queue_stop, "stop_lane", lambda lane_id, grace, why="": stored.append(lane_id))
+    q = SimpleNamespace(alert=lambda *a: alerts.append(a))
     return SimpleNamespace(now=now, q=q, alerts=alerts, stored=stored, started=[])
 
 
@@ -70,10 +72,10 @@ def test_a_set_aside_lane_comes_back_after_resume_with_a_fresh_count(env):
 def test_three_silent_kills_of_a_step_with_no_landing_set_the_lane_aside(env):
     a = _lane("a", "queued")
     for kills in (0, 2):
-        a["steps"][0]["restarts"] = kills
+        a["steps"][0]["silent_kills"] = kills
         lane_yield.tick([a], {}, env.q)
     assert not a["paused"]
-    a["steps"][0]["restarts"] = 3
+    a["steps"][0]["silent_kills"] = 3
     lane_yield.tick([a], {}, env.q)
     assert a["paused"] and "3 silent kills" in env.alerts[0][2]
 
@@ -87,3 +89,16 @@ def test_lanes_rank_by_landings_per_writer_hour_after_the_build_order(env, monke
     monkeypatch.setattr(lane_priority, "ORDERS", [{}])
     got = lane_priority.order([a, b], {}, lambda x: x["id"], lambda x: True, lambda x: False)
     assert [x["id"] for x in got] == ["b", "a"], "the lane that lands comes first although its key sorts later"
+
+
+def test_a_lane_set_aside_stays_paused_through_the_real_queue_store_and_the_next_tick(env, monkeypatch):
+    monkeypatch.setattr(queue_stop, "stop_lane", REAL_STOP)  # the real stop path is under test, not the fixture's recorder
+    queue.save([_lane("a")])
+    for _ in range(10):
+        lane_yield.tick(queue.load(), {"a": 1}, env.q)
+        env.now[0] += 0.5 * H
+    got = queue.load()[0]
+    assert got["paused"] and got["stop_at"]
+    queue.store(got)  # the tick's own store keeps the file's pause
+    lane_yield.tick(queue.load(), {}, env.q)
+    assert queue.load()[0]["paused"] and len(env.alerts) == 1

@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import queue_tell, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
+from fichero_builder import queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
 from fichero_builder.queue_land_tree import NOT_WRITABLE, land_tree  # noqa: F401 (#8496: done takes the land tree from there)
@@ -1422,6 +1422,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             procs.end_start(handles.pop(lane["id"], None))
             lane["feed"] = ""
             s["restarts"] += 1
+            s["silent_kills"] = s.get("silent_kills", 0) + 1  # #9174: lane_yield sets a lane aside after three with no landing
             if s["restarts"] > RESTARTS:
                 return start_error_block(block, lane, s, f"the worker went silent {s['restarts']} times on this step", tail, evidence=tail)
             start_backoff(lane, s, "the worker ended 'gone' (silent)")
@@ -4498,7 +4499,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
     ordered = lane_priority.order(lanes := load(), handles, _green_first, _ours, needs_clean_up)
-    lane_priority.yield_idle(ordered, handles, procs, workers_n, importlib.import_module(__name__))
+    lane_priority.yield_idle(ordered, handles, procs, workers_n, importlib.import_module(__name__)), _safe(lane_yield.tick, lanes, handles, sys.modules[__name__])  # #9174
     for lane in ordered:
         try:
             if manage(lane, procs):
@@ -6551,22 +6552,9 @@ def main(a) -> int:
             return 1
         return 0
     if a.action == "stop":  # pause = no new step is fed; stop = the session ends (the loop closes it after the grace)
-        with journal.Lock("queue"):
-            lanes = load()
-            lane = next((x for x in lanes if x["id"] == a.lane), None)
-            if lane is None:
-                print(f"REFUSED: no lane {a.lane!r}")
-                journal.append("queue", lane=a.lane, step="-", state="stop-refused", detail="no such lane")
-                return 1
-            lane["paused"], lane["stop_at"] = True, time.time() + a.grace
-            told = bool(lane.get("feed"))
-            if told:
-                lane["seq"] += 1
-                m = Path(lane["feed"]) / f"msg-{lane['seq']}.txt"
-                m.write_text(STOP_NOTE + "\n")
-                m.chmod(0o644)
-            save(lanes)
-        journal.append("queue", lane=a.lane, step="-", state="stop", detail=f"grace {a.grace:g} s" + ("; the worker was told" if told else "; no live session"))
+        if queue_stop.stop_lane(a.lane, a.grace) is None:
+            print(f"REFUSED: no lane {a.lane!r}")
+            return 1
         print(f"stopping {a.lane}: the session closes within {a.grace:g} s; `builder queue resume --lane {a.lane}` starts a fresh one")
         return 0
     if a.action == "moved":  # local.run.recorded-move-is-not-a-stray-write: a hand move of a tree, recorded

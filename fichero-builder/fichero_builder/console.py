@@ -134,9 +134,9 @@ def status(rows: list[dict], lanes: list[dict], today: str | None = None) -> dic
     checks = [r for r in rows if r.get("event") == "check"]
     lands = [r for r in rows if r.get("event") == "landed" and r.get("step") == "done"]
     return {
-        "lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": x["cursor"] >= len(x["steps"]), **lane_yield.stats(x["id"]),
+        "lanes": [{"lane": x["id"], "kind": x.get("kind", "worker"), "paused": bool(x.get("paused")), "done": x["cursor"] >= len(x["steps"]), **lane_yield.stats(x["id"], ys),
                    **({"step": x["steps"][x["cursor"]]["step"], "state": x["steps"][x["cursor"]]["state"]} if x["cursor"] < len(x["steps"]) else {"step": "-", "state": "done"})}
-                  for x in lanes],
+                  for ys in [lane_yield.read()] for x in lanes],
         "last_check": {k: checks[-1].get(k) for k in ("ts", "since", "head", "ok", "failed")} if checks else None,
         "last_land": {k: lands[-1].get(k) for k in ("ts", "sha", "branch", "pushed")} if lands else None,
         "issues_closed_today": closed_issues(on, today),
