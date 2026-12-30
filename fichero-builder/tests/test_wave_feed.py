@@ -221,3 +221,10 @@ def test_while_a_live_step_edits_swift_a_python_only_issue_is_handed_out_before_
     assert r["assigned"] == [("wave-builder-2", 6)]
     idle = waves.feed([5, 6], [lane("wave-builder-2")], files, {})
     assert idle["assigned"] == [("wave-builder-2", 5)]
+
+
+def test_a_parked_swift_step_does_not_make_swift_busy():
+    parked = lane("wave-builder-1", [step([1], "parked")])
+    files = {1: {"App/A.swift"}, 5: {"App/B.swift"}, 6: {"engine/x.py"}}
+    r = waves.feed([5, 6], [parked, lane("wave-builder-2")], files, {})
+    assert r["assigned"][0] == ("wave-builder-1", 5)

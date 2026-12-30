@@ -311,7 +311,7 @@ def feed(handout: list[int], lanes: list[dict], files_of: dict[int, set[str]], s
                 for n in s["issues"]:
                     for f in files_of.get(n, ()):
                         claims.setdefault(f, x["id"])
-    swift_busy = any(f.endswith(".swift") for f in claims)  # a live wave step edits Swift: a Swift build or test is likely running
+    swift_busy = any(f.endswith(".swift") for x in wave for s in x["steps"] if s["state"] in LIVE_STEP for n in s["issues"] for f in files_of.get(n, ()))  # a live wave step edits Swift: a Swift build or test is likely running
     assigned, given = [], set()
     for x in wave:
         if not hungry(x):
