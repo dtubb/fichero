@@ -1,86 +1,94 @@
 # Contributing
 
-## License and the CLA
+Thank you for your interest in Fichero. This page says how the project works today and where a person can help.
 
-Fichero is released under the
-[GNU Affero General Public License, version 3.0 (AGPL-3.0)](LICENSE).
-Contributors agree to a [Contributor License Agreement](CLA.md) (CLA), which
-lets Daniel Tubb, Fichero’s maintainer, also release Fichero under other terms
-(commercially, or where a channel like the Mac App Store requires it, because
-its rules and the AGPL do not fit). Your contribution will remain available
-under the AGPL. The Fichero name is trademark-reserved (an unregistered ™
-claim). The full explanation is in [LICENSING.md](LICENSING.md). Fichero is written by AI coding agents, which receive creative direction from Daniel Tubb.
-
-The backlog lives in GitHub Issues and the project's working ledgers. Work
-lands on lane branches (one worktree per lane); there are no per-task
-branches.
-
-## The worktree and worker workflow
-
-The repository uses a manager-with-workers workflow.
-
-- The **manager** agent coordinates. It picks the next batch of work,
-  dispatches workers, reviews their output, runs the build and test
-  gates, fixes what the merge surfaces, merges lanes into `integration`,
-  and merges `integration` to `main` at release time.
-- Each **worker** agent runs in its own git worktree under
-  `~/code/fichero-worktrees/<name>`, works one focused lane (a feature, a
-  fix batch, a research task), and commits as itself to its lane branch.
-  Workers do not push and do not run the full merge gate (merged lane
-  code is build-gated and fixed by the manager before it lands).
-- **People** direct the work and review the result by using the app,
-  then filing bug reports and feature requests.
-
-A worker is a subagent run from the interactive session (see AGENTS.md, "Worker Orchestration"). A lane that must not
-touch the integration checkout gets a worktree made by hand under `$FICHERO_WORKTREES` (by default a sibling
-`fichero-worktrees/`), from the branch's HEAD sha. Workers commit directly to their lane branch and never push it;
-progress is the commit, a comment on the issue and a line in the run's log. The manager runs the merge gate (build, test suites,
-and every `scripts/check_*.py` guardrail) and merges the lane into `integration`; `integration` merges to `main` at
-release time.
-
-## More detail
-
-See [AGENTS.md](AGENTS.md) for the operational manual (hard rules, commit
-attribution, docs placement, worker orchestration). For SwiftUI-specific
-guidance see [fichero/AGENTS.md](fichero/AGENTS.md) and for the Python engine see
-[fichero-server/AGENTS.md](fichero-server/AGENTS.md). 
-
-For the fuller repo
-conventions, see
-[docs/contributor_manual/setup-and-contributing.md](docs/contributor_manual/setup-and-contributing.md).
-The [Contributor Guide](docs/contributor_manual/README.md) is the entry point for the whole
-contributor manual: architecture, the OpenAPI contract, the action registry, the
-security model, and the release lane.
-
-If you would like to contribute, open a pull request against
-`integration` or `origin/main` (the [CLA](CLA.md) applies, and the same merge gates run
-on your change that run on every lane). By contributing you agree to the CLA. Bug reports and feature requests are welcome as
-[GitHub issues](https://github.com/dtubb/fichero/issues). The short
+Fichero is in public alpha, and it is built in an unusual way: almost all of its code is written by AI coding
+agents, run by a program in this repository called the builder, under the direction of the maintainer.
+[How Fichero Is Built](docs/contributor_manual/how-fichero-is-built.md) explains the whole process. The short
 [Code of Conduct](CODE_OF_CONDUCT.md) applies everywhere in the project.
 
-## Building from source (for developers)
+## Report a bug
 
-Most people should just download the app (see [Installing and using
-Fichero](README.md#installing-and-using-fichero)). This section is for working on
-Fichero itself.
+Open a [GitHub issue](https://github.com/dtubb/fichero/issues) with the Bug template. Search first, open and
+closed, and comment on a match rather than filing a duplicate.
 
-This is the canonical from-source setup. The subtree READMEs point here rather than
-repeating it.
+A good bug report has:
 
-**0. Requirements.** Building the app needs a Mac on **macOS 27** with
-**Xcode 27** (the deployment target is macOS 26.0 / iOS 26.5; there is no
-back-deployment to older systems). For linting, `brew install swiftlint`.
+- what you did, step by step, and the kind of material (a scanned PDF, a photo of a manuscript page, audio);
+- what you expected and what happened instead;
+- the Fichero version (the About window shows it), your macOS version and your Mac;
+- a screenshot or the exact error text when there is one.
 
-**1. Install Python 3.12.** Briefcase pins 3.12 for the shipped app (many of the
-engine's ML dependencies have no wheels for newer versions), so develop against 3.12.
+Please do not attach private or unpublished research material. The repository is public. Describe the file, or
+make a small example you are free to share.
+
+## Ask for a feature
+
+Open an issue and describe the problem you are trying to solve in your research, not only the button you would
+like. A real example helps more than anything.
+
+Features are built from written specs. A spec lists what a part of the app does, one behaviour per line, and each
+spec has a GitHub milestone of the same name. If your request fits an existing spec, it becomes a step in it. If
+it is new, a spec is written first. Specs live in `docs/contributor_manual/specs/`.
+
+## How code gets in
+
+- **The plan** is the public [GitHub Project](https://github.com/users/dtubb/projects/16): milestones in a
+  numbered Build order, one spec per milestone, one issue per spec step. There is no other plan.
+- **Specs are reviewed before building.** A milestone is not built until other models have reviewed its spec.
+  Anything a user would see goes to the maintainer.
+- **The builder lands the work.** It gives each issue to a worker agent, which writes a test and then the change.
+  The builder checks the commits, has a second model review them, merges the green steps together, tests the
+  merge and pushes it to the `integration` branch. Then it closes the issue.
+- **`main`** moves forward from `integration` at release time.
+
+The builder's own guide is [fichero-builder/README.md](fichero-builder/README.md).
+
+## How you can help now
+
+- **File issues.** Bugs from real use on real sources are the most valuable thing you can give.
+- **Review a spec.** Read the spec for a part of the app you know, and say in an issue what is wrong, missing or
+  unclear. A correction to a spec changes what gets built.
+- **Test.** Try a build on your own kind of material (a language, a script, a hand, a file format) and report
+  what you find.
+- **Send a small pull request**, against `integration`: a fix with its test, a doc correction, a typo.
+
+To be honest about pull requests: an outside pull request is not merged by hand. It is reviewed, and then the
+builder lands it as a step, through the same checks and merge train as every other change. That can take a
+while, and a large pull request is likely to be split up or turned into issues. Small and focused works best. If
+you are not sure, open an issue first.
+
+Running your own builder against a fork, so that you can build the way the project does, is planned in
+[issue #9247](https://github.com/dtubb/fichero/issues/9247). It does not work yet.
+
+## Rules every change follows
+
+These hold for agents and for people.
+
+- **Tests first.** Write the test from the words of the issue or the spec, see it fail, then make the smallest
+  change that turns it green.
+- **Never weaken or delete a test** to make a change pass. If a test looks wrong, say so in the issue.
+- **Never raise a baseline** or add to an allowlist to get past a check.
+- **Commit subjects cite the issue**: `fix(reader): keep the page on reload (#1234)`. Use conventional prefixes
+  (`feat`, `fix`, `docs`, `test`, `refactor`, `chore`).
+- **The repository is public.** No private data, no research material you do not own, no tokens or keys, no
+  paths or names from your own machine, no personal names.
+- **Generated files are regenerated, never edited by hand**: the OpenAPI schema and the Swift client in
+  `fichero/fichero-api-client/` come from `fichero-server/scripts/sync_openapi_schema.sh`.
+- **Logic lives in the engine.** The app, the CLI and the MCP server show what the engine returns.
+
+The full set is in [AGENTS.md](AGENTS.md), with [fichero/AGENTS.md](fichero/AGENTS.md) for the app and
+[fichero-server/AGENTS.md](fichero-server/AGENTS.md) for the engine.
+
+## Building from source
+
+Most people should download the app (see [Installing and using Fichero](README.md#installing-and-using-fichero)).
+This is the one from-source setup; other pages point here.
+
+You need a Mac on macOS 27 with Xcode 27, and Python 3.12 (the version the shipped engine is pinned to).
 
 ```bash
-brew install python@3.12
-```
-
-**2. Clone, then build the virtual environment.**
-
-```bash
+brew install python@3.12 swiftlint
 git clone https://github.com/dtubb/fichero.git
 cd fichero
 python3.12 -m venv .venv
@@ -89,132 +97,45 @@ pip install -e 'fichero-server[dev]'
 pip install 'pytest==9.1.1' 'pytest-asyncio==1.4.0' ruff  # not 9.2.0: test_perf_disk_reclaim fails there
 ```
 
-The last line is not optional. `pytest` and `ruff` are neither runtime dependencies nor
-part of the `[dev]` extra, but the lint and test commands in `AGENTS.md` assume both are
-on your `PATH`.
+The last line is needed: `pytest` and `ruff` are not in the `[dev]` extra. Do not install from a requirements
+file. `fichero-server/pyproject.toml` is the manifest, and `fichero-server/requirements.txt` is generated from it.
 
-**3. Do not install from a requirements file.** `fichero-server/pyproject.toml` is
-the dependency manifest: the runtime dependencies plus the optional extras `[dev]`,
-`[kg]` and `[image]`. Two `requirements-*.txt`-shaped files exist and neither is a
-manifest: `requirements-docs.txt` builds this documentation site and nothing else,
-and `fichero-server/requirements.txt` is a GENERATED mirror of pyproject's shipped
-union (`scripts/check_requirements_matches_pyproject.py` fails when the two drift),
-kept so the dev venv can be matched to what the app bundle actually ships. Change a
-dependency in pyproject and regenerate; never the other way round.
-**Briefcase is a build tool**
-(`fichero-server/scripts/build_backend_bundle.sh` uses it to package the engine into
-the shipped app).
+**Run the app.** Open `fichero/fichero.xcodeproj` and run the **Fichero (Dev Embedded)** scheme. The app starts
+its own engine.
 
-**4. Run the app.** Open `fichero/fichero.xcodeproj` in Xcode, pick a scheme,
-and run. Schemes come in tiers (Dev, Alpha, Beta, Release) and two flavors:
+**Work on the engine.** Every Python command needs `PYTHONPATH=fichero-server/src`. To run an engine by hand (for
+the CLI, the MCP server or the **Fichero (Dev Local)** scheme), use
+`fichero-server/scripts/start_fichero_server.sh` with `FICHERO_BASE_PATH` set to a scratch folder. It refuses to
+start on real app data. Never run a bare `uvicorn`. iPhone and iPad cannot embed the engine; they connect to one
+on a Mac.
 
-- **Embedded** (e.g. "Fichero (Dev Embedded)"): the app spawns the engine
-  itself; there is nothing to start by hand. This is the default development
-  path.
-- **Local** (e.g. "Fichero (Dev Local)", plus "Local iOS" variants): for
-  engine development; the app connects to an engine you run yourself with
-  `bash fichero-server/scripts/start_fichero_server.sh`. When served over the
-  network the engine speaks HTTPS on `127.0.0.1:8765` and the app pins the
-  certificate fail-closed, so a plain-HTTP engine cannot connect. Never run
-  a bare `uvicorn`.
-
-**5. Engine-only work.** Every Python command needs
-`PYTHONPATH=fichero-server/src` (with the venv from step 2 activated, so
-`python` is the right one):
-
-```bash
-PYTHONPATH=fichero-server/src python -c "import fichero_server"
-```
-
-iPhone and iPad cannot embed the engine; they connect to one running on a Mac.
-
-## Architecture
-
-Fichero has two components. A front end and a back end. The front end is written in SwiftUI (the Fichero app), and the back end (the Engine) is a FastAPI server that holds the data and logic. The Fichero Mac, iPhone, and iPad apps share one SwiftUI codebase (and the CLI and MCP server are separate front ends) that connect to the Fichero Server and display what it returns. The Fichero Server is packaged using Briefcase and embedded in the Fichero app for release, but it can also run locally as a separate process or be shared on the network (a remote host), so the same clients work whether the engine is embedded, local, or remote. Clients connect over a Unix domain socket or pinned HTTPS (an in-process transport may come later); the same API rides both.
-
-One engine, many clients:
-
-```
-SwiftUI app    fichero CLI    MCP server
-       \           |            /
-        \          |           /
-      Unix domain socket (local)
-    or HTTPS on 127.0.0.1:8765
-            (TLS, pinned)
-                   |
-                   v
-            FastAPI engine
-        (fichero-server/src/fichero_server)
-           | DuckDB + LanceDB
-           | workflows
-           | knowledge graph
-           | provider integrations
-```
-
-All surfaces sit on top of fichero-server. They render and accept input; they do not contain logic.
-
-| Surface | Path | Status |
-|---|---|---|
-| SwiftUI app (macOS, iOS, iPad) | `fichero/` (Xcode project: `fichero/fichero.xcodeproj`) | Live |
-| `fichero` CLI | `fichero-cli/src/fichero_cli/` | Live (typed, end-to-end verified) |
-| MCP server | `fichero-mcp/src/fichero_mcp/server.py` (`fichero-mcp`) | Live |
-
-
-**Use the CLI (against a running fichero-server):**
-```bash
-fichero --help
-fichero workflow list
-```
-
-## Lint and test
-
-Back end (with the venv activated):
+**Lint and test what you touched.**
 
 ```bash
 PYTHONPATH=fichero-server/src ruff check fichero-server/src/
-PYTHONPATH=fichero-server/src pytest fichero-server/tests/unit/ --ignore=fichero-server/tests/unit/_archived
-```
-
-Front end:
-
-```bash
+PYTHONPATH=fichero-server/src pytest fichero-server/tests/unit/
 swiftlint lint fichero/fichero/
 ```
 
-Swift tests run from Xcode (the FicheroTests scheme) or via
-`scripts/verify_all.sh`, which wraps lint, the backend suite, and the
-platform build/test legs.
+`scripts/verify_all.sh` wraps lint, the engine tests and the app build and tests.
 
-## Conventions
+## Finding your way
 
-The canonical conventions live in [AGENTS.md](AGENTS.md) (repo-wide),
-[fichero/AGENTS.md](fichero/AGENTS.md) (SwiftUI), and
-[fichero-server/AGENTS.md](fichero-server/AGENTS.md) (engine). The rules the
-codebase most relies on:
+- **Code.** `fichero-server/` is the engine (Python, FastAPI), `fichero/` the app (Swift, SwiftUI),
+  `fichero-cli/` and `fichero-mcp/` the thin clients, `fichero-builder/` the builder, `scripts/` the checks and
+  tools, `test-fixtures/` the shared test files. [How Fichero Works](docs/contributor_manual/how-fichero-works.md)
+  has the picture. Agents navigate with a code index (jcodemunch) and the language servers; any good search works
+  for a person.
+- **Docs.** Everything is under `docs/`. `docs/user_manual/` is the maintainer's own. `docs/contributor_manual/`
+  is written by agents, and its entry point is the [Contributor Guide](docs/contributor_manual/README.md).
+  `docs/reference_manual/` is generated from the code, so change the source and regenerate. Nothing new goes at
+  the repository root.
+- **Releases.** See [the release lane](docs/contributor_manual/release/release-lane.md). Public releases are made
+  by hand, on the maintainer's go.
 
-- **OpenAPI is the contract.** The generated Swift client (`fichero/fichero-api-client/`) is never hand-edited. After backend route/schema changes, regenerate with `./fichero-server/scripts/sync_openapi_schema.sh`.
-- **Observable data layer.** SwiftUI views observe `@Observable` domain stores; the store is the only thing that touches endpoints. Views render and collect input (they never call the API directly).
-- **`verify_all` is the merge gate.** Lint + backend pytest + platform build/test legs. The manager runs `--full`; merge only on 0 failed.
-- **Native, not web.** SwiftUI first, AppKit/UIKit bridges only where needed. Semantic system fonts and standard controls (no hardcoded `.system(size:)`).
-- **Iterate, never replace.** Build on the existing code; no wholesale rewrites.
-- **Per-agent commit attribution.** The author is the agent that wrote the code; the human directs and reviews.
+## License
 
-## Releases
-
-The release lane is documented in [docs/contributor_manual/release/release-lane.md](docs/contributor_manual/release/release-lane.md).
-It covers the notarized DMG/Sparkle/GitHub path and the separate Mac TestFlight
-archive/upload path. The wrapper script is:
-
-```bash
-scripts/release-all.sh --help
-```
-
-## Project Structure
-
-- `fichero-server/`: the server (FastAPI), workflow runner, KG, ingest ([README](fichero-server/README.md))
-- `fichero/`: SwiftUI app and Xcode project
-- `fichero-cli/`: the `fichero` command-line client ([README](fichero-cli/README.md))
-- `fichero-mcp/`: the MCP server product ([README](fichero-mcp/README.md))
-- `docs/`: published documentation site and contributor reference
-- `scripts/`: build, release, worker, and guardrail (`check_*.py`) scripts
-- `test-fixtures/`: shared test data
+Fichero is open source under the [GNU AGPL-3.0](LICENSE). By contributing you agree to the
+[Contributor License Agreement](CLA.md), which lets the copyright holder also release Fichero under other terms
+(for example where a channel such as the Mac App Store has rules the AGPL does not fit). Your contribution stays
+available under the AGPL. The Fichero name is a trademark. [LICENSING.md](LICENSING.md) explains all of this.
