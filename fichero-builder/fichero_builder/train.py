@@ -106,17 +106,13 @@ def load(rules: dict) -> Cfg:
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
-    """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when a path is under `build_paths` and all are, "app+engine" when a Swift path comes with any other (#9183); else "builder" when every path is under fichero-builder/ or scripts/, else "engine" (Python outside the builder, alone or with builder files; also a non-Python, non-doc file such as AGENTS.md). An `.md`
-    anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
-    is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
-    guards its diff touches."""
-    if not files:
-        return "app"
+    """local.train.one-area-per-train: "docs" when every path is under docs/ or a top-level `*.md` and no guard reads it ([check.guard_inputs] file entries; a
+    directory entry does not count); else by the code: "app" (Swift), "app+engine" (Swift with other code, #9183), "builder" (fichero-builder/ and scripts/ only), else "engine".
+    A doc beside code is judged with it; an `.md` elsewhere is code; an unreadable (None) or empty diff is "app", the widest ladder."""
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
-    code = [f for f in files if not ((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed))]
+    code = [f for f in files or () if not ((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed))]
     if not code:
-        return "docs"
+        return "docs" if files else "app"
     if work.app_changed(code, build_paths):  # a doc beside code takes the area of that code (never turns a builder step into engine)
         return "app+engine" if [f for f in code if not f.startswith(tuple(build_paths)) and f not in work.CONTRACT_OUTPUTS] else "app"
     return "builder" if all(f.startswith(train_areas.BUILDER_PATHS) for f in code) else "engine"
