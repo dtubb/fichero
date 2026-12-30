@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from fichero_server.api.auth import action_context
 from fichero_server.api.change_stream import emit_change
@@ -44,8 +44,8 @@ from fichero_server.models.knowledge import (
     KnowledgeEntity,
     Note,
 )
-from fichero_server.models import Artifact, DocType, Document, FileType, Status
 from fichero_server.models import (
+    Artifact, DocType, Document, FileType, Status,
     DocumentListResponse,
     DocumentNote,
     RelatedDocumentListResponse,
@@ -54,10 +54,10 @@ from fichero_server.models import (
 from fichero_server.security.path_security import validate_stored_document_path
 from fichero_server.security import authz
 from fichero_server.core.perf import perf_span
-from fichero_server.db.storage import auto_snapshot_before_risky_operation, drop_edited_pictures
+from fichero_server.db.storage import auto_snapshot_before_risky_operation, drop_edited_pictures, settings as storage_settings
 from fichero_server.db.storage_snapshots import SnapshotRefused
-from fichero_server.db.storage import settings as storage_settings
 from fichero_server.actions.registry import audit_with_digests, registry
+from fichero_server.actions.document_language_script import LanguageScriptFields
 from fichero_server.core.off_loop import off_loop
 
 logger = logging.getLogger(__name__)
@@ -187,7 +187,7 @@ class PdfBackfillResponse(BaseModel):
     skipped: int
 
 
-class DocumentCreate(BaseModel):
+class DocumentCreate(LanguageScriptFields):
     """Request model for creating a document."""
 
     model_config = ConfigDict(extra="forbid")
@@ -207,8 +207,6 @@ class DocumentCreate(BaseModel):
     rotation_z: Optional[float] = Field(default=None, description='Its rotation on the canvas, in degrees.')
     scale: Optional[float] = Field(default=None, description='Its scale on the canvas.')
     z_index: Optional[int] = Field(default=None, description='Its stacking order on the canvas.')
-    language: Optional[str] = Field(default=None, min_length=1, description='The language they are written in, by name.')
-    script: Optional[str] = Field(default=None, description='The ISO 15924 script code they are written in, e.g. Latn.')
 
     def audit_params(self) -> dict:
         """Every argument except the page's text, which the document row holds once (#5057, the
@@ -255,29 +253,6 @@ class DocumentExclusionScope(str, Enum):
 
     processing = "processing"
     search = "search"
-
-
-class DocumentSetLanguageScriptParams(BaseModel):
-    """Params for document.set_language_script (#8460): one or many documents, and at least one fact.
-
-    Omitted facts are left as they are. ``language`` is recorded as a user assertion through the same
-    resolver as ``document.set_language``; ``script`` is an ISO 15924 code, checked by the same refusal.
-    """
-
-    document_ids: list[str] = Field(default_factory=list, description="The documents to set, by id.")
-    folder_id: str | None = Field(default=None, description="Set the documents directly inside this folder.")
-    name_prefix: str | None = Field(
-        default=None,
-        description="Set the documents whose file name starts with this, case-sensitive. Scoped to folder_id when given.",
-    )
-    language: str | None = Field(default=None, description="The language they are written in, by name.")
-    script: str | None = Field(default=None, description="The ISO 15924 script code they are written in, e.g. Latn.")
-
-    @model_validator(mode="after")
-    def _needs_a_selector(self) -> "DocumentSetLanguageScriptParams":
-        if not self.document_ids and self.folder_id is None and self.name_prefix is None:
-            raise ValueError("give document_ids, a folder_id, or a name_prefix to say which documents to set.")
-        return self
 
 
 class DocumentBatchExcludeRequest(BaseModel):
@@ -1943,23 +1918,6 @@ async def batch_exclude_documents(
     return DocumentBatchExcludeResponse.model_validate(result.result)
 
 
-@router.patch("/language-script")
-async def set_documents_language_script(
-    request: DocumentSetLanguageScriptParams,
-    db: Database = Depends(get_library_database_for_write),
-    ctx: "ActionContext" = Depends(action_context),
-) -> dict:
-    """Set the language and/or script of one or many documents, audited and undoable (#8460)."""
-    result = await _run_document_write(
-        registry.invoke,
-        db,
-        "document.set_language_script",
-        request.model_dump(mode="json", exclude_unset=True),
-        ctx,
-    )
-    return result.result
-
-
 def assign_document_prototype_impl(
     db: Database, doc_id: str, request: "PrototypeAssignRequest", *, source: dict | None = None
 ) -> tuple[PrototypeAssignResponse, list[str]]:
@@ -2896,19 +2854,6 @@ async def cleanup_orphan_documents(
 # =============================================================================
 
 
-def apply_language_script(doc: Document, *, language: str | None, script: str | None) -> None:
-    """Record a user's language and/or script on one document (#8460): the one writer the PATCH action and
-    document creation both use. The language goes through the resolver; the script is an ISO 15924 code the
-    caller has already checked. A fact left None stays as it is."""
-    from fichero_server.llm.language_policy import SOURCE_USER, STATUS_KNOWN, build_language_meta, set_user_language
-
-    if language is not None:
-        set_user_language(doc, language)
-    if script is not None:
-        doc.script = script
-        doc.script_meta = build_language_meta(status=STATUS_KNOWN, source=SOURCE_USER, basis="asserted by a user")
-
-
 def create_document_impl(db: Database, doc: "DocumentCreate") -> Document:
     """Create + persist a new document (validating the parent if specified)."""
     try:
@@ -2926,7 +2871,7 @@ def create_document_impl(db: Database, doc: "DocumentCreate") -> Document:
             from fichero_server.api.routes.ingest.core import folder_is_not_a_file
 
             raise HTTPException(status_code=400, detail=folder_is_not_a_file(stored.name))
-    new_doc = Document(
+    new_doc = doc.apply_to(Document(
         name=doc.name,
         parent_id=doc.parent_id,
         node_kind=doc.node_kind,
@@ -2942,12 +2887,7 @@ def create_document_impl(db: Database, doc: "DocumentCreate") -> Document:
         rotation_z=doc.rotation_z,
         scale=doc.scale,
         z_index=doc.z_index or 0,
-    )
-    if doc.script is not None:
-        from fichero_server.models.source_declarations import assert_known_script
-
-        assert_known_script(db, doc.script)
-    apply_language_script(new_doc, language=doc.language, script=doc.script)
+    ), db)
     if doc.parent_id:
         parent = _get_document_row(db, doc.parent_id)
         if not parent:
@@ -4064,64 +4004,6 @@ def _action_set_document_language(
         document_ids=[doc.id],
     )
     return doc.model_dump(mode="json"), spec
-
-
-def _invert_restore_documents(
-    before: dict | None, after: dict | None, ctx: ActionContext
-) -> tuple[str, dict] | None:
-    """Inverse for a bulk document edit: ``before`` holds each document's full snapshot, restored verbatim."""
-    if not before or not before.get("documents"):
-        return None
-    return ("document.restore", {"documents": before["documents"]})
-
-
-@action(
-    "document.set_language_script",
-    DocumentSetLanguageScriptParams,
-    domains=["document"],
-    undoable=True,
-    invert=_invert_restore_documents,
-)
-def _action_set_document_language_script(
-    db: Database, params: DocumentSetLanguageScriptParams, ctx: ActionContext
-) -> tuple[dict, ChangeSpec]:
-    """Set a document's language and/or script, one audited action for the whole selection (#8460)."""
-    from fichero_server.core.timeutil import utc_now as _utc_now
-    from fichero_server.models.source_declarations import assert_known_script
-
-    if params.language is None and params.script is None:
-        raise HTTPException(status_code=422, detail="give a language, a script, or both.")
-    language = params.language.strip() if params.language is not None else None
-    if params.language is not None and not language:
-        raise HTTPException(status_code=422, detail="language must be a language name, not blank.")
-    if params.script is not None:
-        assert_known_script(db, params.script)
-
-    if params.document_ids:
-        docs = [_document_or_404(db, doc_id) for doc_id in params.document_ids]
-    else:
-        docs = [d for d in db.query(Document, parent_id=params.folder_id) if not d.deleted_at] \
-            if params.folder_id is not None else [d for d in db.query(Document) if not d.deleted_at]
-    if params.document_ids and params.folder_id is not None:
-        docs = [d for d in docs if d.parent_id == params.folder_id]
-    if params.name_prefix is not None:
-        docs = [d for d in docs if (d.name or "").startswith(params.name_prefix)]
-    befores = [doc.model_dump(mode="json") for doc in docs]
-    for doc in docs:
-        apply_language_script(doc, language=language, script=params.script)
-        doc.updated_at = _utc_now()
-        db.save(doc)
-
-    ids = [doc.id for doc in docs]
-    spec = ChangeSpec(
-        domains=["document"],
-        target_ids=ids,
-        before={"documents": befores},
-        after={"documents": [doc.model_dump(mode="json") for doc in docs]},
-        emit_type="document.updated",
-        document_ids=ids,
-    )
-    return {"updated": len(ids), "document_ids": ids}, spec
 
 
 @action(
