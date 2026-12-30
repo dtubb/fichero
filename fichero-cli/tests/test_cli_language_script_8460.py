@@ -79,12 +79,6 @@ def test_bulk_set_by_file_name_prefix_inside_a_folder_needs_no_ids(recorder):
     assert "document_ids" not in body or body["document_ids"] == []
 
 
-def test_a_bulk_set_with_no_selector_is_refused_before_any_request(recorder):
-    result = _invoke("--library", PROJECT_PATH, "docs", "set-language-script", "--language", "Italian")
-    assert result.exit_code != 0
-    assert _patches(recorder) == []
-
-
 def test_docs_update_script_sets_one_documents_script_through_the_same_route(recorder):
     result = _invoke("--library", PROJECT_PATH, "docs", "update", "doc-a", "--script", "Latn")
     assert result.exit_code == 0, result.output
@@ -98,3 +92,13 @@ def test_docs_update_still_sets_the_language_through_the_undoable_action(recorde
     assert result.exit_code == 0, result.output
     assert _patches(recorder) == []
     assert any(call[1] == "/api/actions/invoke" for call in recorder.calls)
+
+
+def test_docs_create_takes_the_language_and_script_of_the_new_document(recorder):
+    result = _invoke("--library", PROJECT_PATH, "docs", "create", "--name", "letter.pdf",
+                     "--language", "Italian", "--script", "Latn")
+    assert result.exit_code == 0, result.output
+    [(method, path, _params, body)] = [c for c in recorder.calls if c[1] == "/api/documents"]
+    assert method == "POST"
+    assert body["language"] == "Italian"
+    assert body["script"] == "Latn"

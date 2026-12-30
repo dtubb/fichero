@@ -3417,6 +3417,9 @@ def docs_update(
         help="Read new page content from a file (use '-' for stdin). Wins over --page-content.",
     ),
     language: Optional[str] = typer.Option(None, "--language", help="The document's language (an undoable action)."),
+    script: Optional[str] = typer.Option(
+        None, "--script", help="The ISO 15924 script code the document is written in, e.g. Latn (#8460)."
+    ),
 ) -> None:
     """Update editable fields on a document."""
     fields: dict[str, Any] = {}
@@ -3433,10 +3436,10 @@ def docs_update(
             page_content = Path(page_content_file).read_text(encoding="utf-8")
     if page_content is not None:
         fields["page_content"] = page_content
-    if not fields and language is None:
+    if not fields and language is None and script is None:
         typer.secho(
             "No fields to update — pass --name, --parent-id, --folder-path, "
-            "--page-content, --page-content-file, or --language.",
+            "--page-content, --page-content-file, --language, or --script.",
             err=True,
         )
         raise typer.Exit(code=1)
@@ -3444,10 +3447,15 @@ def docs_update(
     def op(c: FicheroClient) -> Any:
         # The PUT takes no language; the action the app uses sets it and can be undone (#8442).
         result = c.update_document(doc_id, **fields) if fields else None
-        if language is None:
-            return result
-        body = {"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}}
-        return c.request("POST", "/api/actions/invoke", json=body)
+        if language is not None:
+            body = {"name": "document.set_language", "params": {"doc_id": doc_id, "language": language}}
+            result = c.request("POST", "/api/actions/invoke", json=body)
+        if script is not None:
+            # The script goes through the bulk route with this one id, so it is audited and undoable (#8460).
+            result = c.request(
+                "PATCH", "/api/documents/language-script", json={"document_ids": [doc_id], "script": script}
+            )
+        return result
 
     _invoke(ctx, op)
 

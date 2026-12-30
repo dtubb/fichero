@@ -46,3 +46,8 @@ def test_the_tool_sets_the_script_of_listed_documents(monkeypatch):
     [(_method, _path, kwargs)] = sent
     assert kwargs["json"]["document_ids"] == ["doc-a", "doc-b"]
     assert kwargs["json"]["script"] == "Latn"
+
+
+def test_the_create_tool_takes_the_language_and_script(monkeypatch):
+    params = inspect.signature(generated.fichero_documents_create).parameters
+    assert {"language", "script"} <= set(params)
