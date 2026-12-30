@@ -1011,7 +1011,22 @@ def ladder_slot(name: str, files: list[str], n: int, sleep=time.sleep, by_file: 
 SLOT_WAITING: dict = {}  # name -> {since, busy}: the chains waiting for a ladder slot now, busy = no slot was free at their last look (2026-11-27: 9 chain workers on 4 slots, up to 5 pinned waiting)
 
 
-_EARLY = __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=2)  # early reviews (speed 2)
+_EARLY = __import__("concurrent.futures").futures.ThreadPoolExecutor(max_workers=6)  # early reviews (speed 2); sized by early_pool
+REVIEW_AT_ONCE = 6  # #9189: `[review].at_once` default; was a fixed 2 across all lanes
+
+
+def early_pool(pinned):
+    """The early-review pool, `[review].at_once` wide (#9189, default 6) as the pinned rules say; a changed width makes a new pool, the old one finishes its reviews."""
+    global _EARLY
+    try:
+        n = int(tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("review", {}).get("at_once", REVIEW_AT_ONCE))
+    except (OSError, ValueError):
+        n = REVIEW_AT_ONCE
+    if n < 1:
+        raise ValueError(f"harness.toml [review].at_once must be at least 1 (got {n})")
+    if _EARLY._max_workers != n:
+        _EARLY = type(_EARLY)(max_workers=n)
+    return _EARLY
 OPUS_PATHS = ("fichero-builder/", "scripts/harness_", "scripts/lane_ready_check.sh", "harness.toml")
 
 
@@ -1136,7 +1151,7 @@ def after_run(a, repo: str, branch: str, reviewer: str, stage=lambda name: None)
                     Path(partial).write_text(json.dumps({"ok": None, "failed": "", "rungs": rungs, "pending": pending}))
                     model = pick_reviewer(a, repo, branch, head, reviewer)
                     early["model"] = model
-                    early["fut"] = _EARLY.submit(do_review, a, repo, head, partial, verdicts, model, early)
+                    early["fut"] = early_pool(a.pinned).submit(do_review, a, repo, head, partial, verdicts, model, early)
             check_tool.ON_RUNG[0] = on_rung
             try:
                 if kept and held:  # the green check of the same batch on the old base stands; only what the delta can change runs again
