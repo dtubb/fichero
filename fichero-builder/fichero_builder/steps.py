@@ -188,7 +188,9 @@ def link(spec_path, *, gh: str = "gh", cwd=None, text: str | None = None, client
     ids: dict[int, int] = {}
 
     def issue_id(n: int) -> int:
-        return ids.setdefault(n, client.get(f"issues/{n}")["id"])  # the REST link calls take the issue's id, not its number
+        if n not in ids:  # the REST link calls take the issue's id, not its number
+            ids[n] = client.get(f"issues/{n}")["id"]
+        return ids[n]
     attached = {x["number"] for x in client.get(f"issues/{parent}/sub_issues", paginate=True)}
     for s in parsed:
         n = numbers.get(s["id"])

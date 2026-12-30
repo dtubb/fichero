@@ -208,6 +208,7 @@ def test_the_steps_sync_runs_off_the_caller_one_thread_and_a_failure_is_one_row(
         if spec == "bad.md":
             raise steps.Refused("the milestone bad is missing and could not be created")
     monkeypatch.setattr(steps, "run", fake_run)
+    monkeypatch.setattr(steps, "link", lambda spec, **kw: {})  # #8651: the link step has its own tests (test_plan_sync.py)
     kw = {"gh": "gh", "cwd": str(state), "lane_id": "L"}
     issue_actions.sync_steps("a.md", "x", stem="a", **kw)
     assert issue_actions.WORKER.is_alive() and ran == []  # returned before the sync finished
