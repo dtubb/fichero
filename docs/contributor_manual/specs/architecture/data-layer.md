@@ -173,17 +173,18 @@ reconciles two reviews keeps one id and names the other as an alias; an alias is
   prompt; `deploy-appcast.sh` deploys to the tubb.ca site id declared in one place; the appcast is written only
   from a site checkout that was fast-forwarded, and the release refuses when it cannot be. Test:
   `fichero-server/tests/unit/scripts/test_release_signing_and_appcast_deploy_8040.py`. #8040.
-- `data.durability.alter-through-one-door` [PARTIAL] — every `ALTER TABLE` goes through one helper, which checkpoints
+- `data.durability.alter-through-one-door` [OK] — every `ALTER TABLE` goes through one helper, which checkpoints
   when the target table has any column whose default is not a constant, read from `duckdb_columns()`. Sites
-  today: `db/app.py:448-499`,
+  today: the shared settings store in `db/` (lines 448-499),
   `db/migrations/schema.py` (23), `db/__init__.py:8998`, `:9117`, `:9194`, `sync_folder.py:109-118`,
   `execution/jobs.py:193-219`. Guard: a test that fails on `ALTER TABLE` in a string in `src` outside the helper.
   Second guard: a test that lists the project tables with a non-constant default (`provider_refs`, `actions`,
   `node_cache` today) and fails when an ALTER targets one outside the helper. Step 1.6, #8673 (#8050, closed).
   Built: `alter_table` in `core/duckdb_session.py`, every site moved to it, the first guard
   (`fichero-server/tests/unit/db/test_alter_through_one_door.py`). Open-time migrations in `db/migrations/schema.py`
-  run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Not built: the
-  second guard (Step 1.6, #8673).
+  run inside a transaction, so their checkpoint is the open-time `_checkpoint_after_migrations`. Second guard built:
+  `test_every_project_table_with_a_non_constant_default_is_altered_only_through_the_helper` in the same file
+  (Step 1.6, #8673).
 - `data.durability.checkpoint-after-migrations` [PARTIAL] App half not built: the app shows nothing about the checkpoint after an upgrade; Test (to write): <fichero/Tests/Unit/DatabaseDurabilityTests.swift>. — an open that changed the schema ends with one checkpoint
   before the connection is handed out, for the app database and for a project. Tests:
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py` (every app-database ADD COLUMN is followed by a
@@ -385,7 +386,7 @@ imported and its tests were not run.
   that cannot replay is set aside and the engine starts; an app database that still cannot open has the one
   behaviour of `data.recovery.failure-is-not-swallowed`. Tests: `test_wal_poison_recovery.py`,
   `fichero-server/tests/unit/api/test_failed_app_database_is_said_8045.py`. #8041, #8045 (closed).
-- `data.recovery.unreplayable-wal-is-set-aside` [PARTIAL] — on the bundled DuckDB's replay error, once per file per
+- `data.recovery.unreplayable-wal-is-set-aside` [OK] — on the bundled DuckDB's replay error, once per file per
   process, the `.wal` is renamed `<file>.wal.unreplayable-<time>`, the database is opened and checkpointed, and the
   engine says what was set aside and where (P1); it is never deleted. The matcher is one constant, `_WAL_REPLAY_FAILURE` = "Failure while replaying WAL file" (`core/duckdb_session.py`):
   any replay failure is set aside, a torn WAL or one a newer DuckDB wrote included. That is the wanted behaviour, since
@@ -395,8 +396,7 @@ imported and its tests were not run.
   `fichero-server/tests/unit/db/test_wal_poison_recovery.py`
   (`test_connect_utc_sets_an_unreplayable_wal_aside_and_opens`, `test_a_second_failure_on_the_same_file_is_not_set_aside_again`,
   `test_another_internal_error_is_not_swallowed`), `test_app_db_backup.py`. Owner 2026-12-27: the person sees one alert on the window at launch, naming the file and the backup, and one Activity
-  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`). Not built: no Swift file
-  reads it and no Activity note is written (Step 1.14). Test (to write): `SetAsideWalAlertTests.testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`. #8041 (closed).
+  note. Built: the engine puts the note in health (`startup_warnings.py`, key `wal_set_aside`, one sentence per file, newline-joined), writes one Activity note per file (`test_set_aside_wal_activity_note.py`), and the app shows one alert per set-aside file at launch (`fichero/fichero/App/Alerts/SetAsideWalAlert.swift`, called from `AppState+HealthCheck.swift`). Tests: `fichero/Tests/Unit/general/App/SetAsideWalAlertTests.swift` (`testASetAsideWalShowsOneAlertNamingTheFileAndTheBackup`, `testTheAlertIsShownOncePerSetAsideFile`). #8041 (closed).
 - `data.recovery.failure-is-not-swallowed` [PARTIAL] App half not built: the app does not yet show the open failure and the recovery offer; Test (to write): <fichero/Tests/Unit/DatabaseRecoveryTests.swift>. — when `app.duckdb` cannot open, one thing happens: the engine
   says it on health and ends non-zero. `/api/health`, which answers without the database
   (`engine.launch.health-answers-before-the-rest`, `engine.health.answers-fast-under-load`), answers not ready
@@ -418,13 +418,13 @@ imported and its tests were not run.
   before anything checkpoints (#5644), the unique ones too; one that cannot come back is left off and the open
   goes on. Test: `fichero-server/tests/unit/db/test_unique_index_after_a_crash_8046.py`. Retire this line when
   `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. #8046 (closed).
-- `data.recovery.crash-loop-is-seen` [PARTIAL] — an engine that dies again and again is stopped and its reason
+- `data.recovery.crash-loop-is-seen` [OK] — an engine that dies again and again is stopped and its reason
   shown: a crash every 74 s trips the guard, one crash an hour does not, and a clean restart resets the count. The
-  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Today
-  `EmbeddedBackendService.swift:146-158` stops only above 5 crashes in 60 s (`crashLoopMaxRestarts`,
-  `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
-  (`EngineLifecycleController.swift:115-185`). This contradicts `engine.auto-respawn-bounded-backoff` [OK], named
-  in the table of lines elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
+  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Before
+  this step the guard stopped only above 5 crashes in 60 s, and on 2026-12-17 an engine that died every 74 s was
+  restarted without end. This contradicted `engine.auto-respawn-bounded-backoff` [OK], named in the table of lines
+  elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
+  Built: `EngineCrashLoopGuard` (`EngineCrashLoopGuard.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a restart the person, an update or the menu asked for clears the count in `EmbeddedBackendService.stopForRestart` (`Services/Engine/EngineProcessControl.swift`); the supervised auto-restart's own stop does not. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`, `testTheSupervisedRestartStopKeepsTheCrashCount`).
 
 ### Backup
 
@@ -814,7 +814,7 @@ landed, and no step names a step of a later wave. Where two steps in a wave name
 - Behaviours: `data.recovery.crash-loop-is-seen`
 - Files: `fichero/fichero-core/Sources/FicheroCore/EngineProcess/EngineRestartPolicy.swift` (the window, the limit and the decision), `fichero/fichero/Services/EmbeddedBackendService.swift`, `fichero/fichero/Services/EngineLifecycleController.swift`, `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift`, `docs/contributor_manual/harness/engine-startup-lifecycle.md` (the restart paragraph)
 - After: code-organization Step 0.6, #8548
-- Done when: BackendDropAutoRestartTests: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash
+- Done when: testAnEngineDyingEvery74SecondsTripsTheGuard, testOneCrashAnHourNeverTripsTheGuard, testACleanRestartResetsTheCount (limit 3 in 600 s), testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash, testTheSupervisedRestartStopKeepsTheCrashCount (all in `BackendDropAutoRestartTests.swift`)
 
 #### Step 1.6 — the second ALTER guard (#8673)
 - Behaviours: `data.durability.alter-through-one-door`

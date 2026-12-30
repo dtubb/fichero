@@ -471,8 +471,8 @@ extension EmbeddedBackendService {
                     // tailEngineLog always says something — the lines, or why
                     // there are none — so there is no empty case to skip.
                     self.errorMessage = "Fichero Server keeps crashing (\(description)) — "
-                        + "stopped auto-restarting after \(Self.crashLoopMaxRestarts) attempts "
-                        + "in \(Int(Self.crashLoopWindow))s.\n\n\(tail)"
+                        + "stopped auto-restarting after \(EngineCrashLoopGuard.maxRestarts) restarts "
+                        + "in \(Int(EngineCrashLoopGuard.window))s.\n\n\(tail)"
                     return
                 }
 

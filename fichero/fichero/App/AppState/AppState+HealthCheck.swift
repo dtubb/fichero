@@ -127,6 +127,7 @@ extension AppState {
                 logger.warning("Engine: the previous engine got stuck: \(stall, privacy: .public)")
             }
         }
+        SetAsideWalAlert.showIfNeeded(dependencies: dependencyVersions)  // #8775
         let version = health.backendVersion ?? "unknown"
         let count = health.activeLibraries ?? 0
         logger.info("Backend connected: v\(version), \(count) active libraries")
