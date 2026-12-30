@@ -78,3 +78,11 @@ def test_a_timeout_train_is_counted_and_flagged_though_the_mix_files_it_under_in
     c = health.compute(rs, [], NOW)
     assert c["timeouts"] == 1 and c["infra_pct"] == 100
     assert "1 train timeout(s)" in c["flags"]
+
+
+def test_the_writers_line_counts_running_writers_against_lanes_with_a_queued_step():
+    ls = [{"id": "a", "steps": [{"state": "sent"}, {"state": "queued"}]}, {"id": "b", "steps": [{"state": "fixing"}]},
+          {"id": "c", "steps": [{"state": "queued"}]}, {"id": "d", "steps": [{"state": "landed"}]}]
+    c = health.compute(rows(), ls, NOW)
+    assert c["writers"] == {"running": 2, "queued_lanes": 2}
+    assert "writers      2 running, 2 lane(s) with a queued step" in health.text(c)

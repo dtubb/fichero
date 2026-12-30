@@ -146,6 +146,41 @@ def baseline_only_lowered(path: str, before: str, after: str) -> bool:
     return path.endswith(".py") and _py_baseline_lowered(before, after)
 
 
+def within(new, refs) -> bool:
+    """Every entry of `new` is in one of `refs` (parsed JSON, same shape), and an int is at most the largest there: a regenerated
+    guard-data file that grew past both sides of a merge is not accepted."""
+    if isinstance(new, bool) or not isinstance(new, (dict, list, int)):
+        return any(new == r for r in refs)
+    if isinstance(new, int):
+        return any(isinstance(r, int) and not isinstance(r, bool) for r in refs) and new <= max(r for r in refs if isinstance(r, int) and not isinstance(r, bool))
+    if isinstance(new, list):
+        return all(any(isinstance(r, list) and e in r for r in refs) for e in new)
+    return all(within(v, [r[k] for r in refs if isinstance(r, dict) and k in r]) and any(isinstance(r, dict) and k in r for r in refs) for k, v in new.items())
+
+
+GUARD_DATA_REGEN = {  # #9176 (#6891, first slice): guard data rewritten by its own guard on the merged candidate, never merged by hand. ponytail: a table; upgrade: [check] names it
+    "scripts/check_python_file_size_ratchet_baseline.json": ("scripts/check_python_file_size_ratchet.py", "--generate"),
+}
+
+
+def guard_data_lines(py: str, files: list[str]) -> list[str]:
+    """The shell lines that rewrite each guard-data file from its own guard (run jailed in the train's rebake tree, with the project's python)."""
+    return [f"{shlex.quote(py)} {GUARD_DATA_REGEN[f][0]} {GUARD_DATA_REGEN[f][1]} > {shlex.quote(f)}" for f in files]
+
+
+def guard_data_grew(baked: dict, sides) -> str:
+    """Why regenerated guard data is not kept, or "": a file in GUARD_DATA_REGEN whose text is not JSON, or holds an entry or a count neither
+    side (`sides(path)` -> the two sides' texts) had (`within`)."""
+    for f, text in baked.items():
+        if f in GUARD_DATA_REGEN:
+            try:
+                if not within(json.loads(text), [json.loads(t) for t in sides(f) if t]):
+                    return f"{f} regenerated with more than either side held"
+            except ValueError:
+                return f"{f} regenerated as something that is not JSON"
+    return ""
+
+
 STALE_HEAD = re.compile(r"(drop from the set|now clean; remove them|remove from)\b[^\n]*:\s*$", re.I)
 
 
@@ -229,7 +264,10 @@ def fix_hints(text: str, read, regen: tuple = (), contract_guards: tuple = (), i
     return list(dict.fromkeys(hints))
 
 
-CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen")  # [check].autofix names these and nothing else
+CLASSES = ("known-gaps-now-clean", "ratchet-baseline-lower", "openapi-regen", "spec-change-trailer", "requirements-regen",
+           "app-evidence-baseline-lower")  # [check].autofix names these and nothing else
+EVIDENCE_GUARD = "check_spec_app_evidence.py"
+EVIDENCE_BASELINE = "scripts/check_spec_app_evidence_baseline.json"
 KNOWN_GAPS_GUARD = "check_endpoint_coverage_matrix.py"
 REQUIREMENTS_GUARD = "check_requirements_matches_pyproject.py"
 REQUIREMENTS_RED = re.compile(r"MISSING from requirements\.txt|but NOT in pyproject|specifier mismatch")  # the plain guard's own lines
@@ -253,6 +291,8 @@ def plan(classes, text: str, brief: str, read, regen: tuple = (), contract_guard
                         "allowed": (data,)})
         if "ratchet-baseline-lower" in classes and (m := RATCHET_RED.search(said)) and int(m[1]) < int(m[2]):
             out.append({"class": "ratchet-baseline-lower", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --update-baseline"], "allowed": RATCHET_FILE})
+        if "app-evidence-baseline-lower" in classes and script.endswith(EVIDENCE_GUARD) and "now pass; remove them" in said:  # its own --update-baseline refuses to grow
+            out.append({"class": "app-evidence-baseline-lower", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --update-baseline"], "allowed": (EVIDENCE_BASELINE,)})
         if "requirements-regen" in classes and script.endswith(REQUIREMENTS_GUARD) and REQUIREMENTS_RED.search(said):
             out.append({"class": "requirements-regen", "rung": script, "cmds": ["{python} " + shlex.quote(script) + " --fix"], "allowed": (REQUIREMENTS_FILE,)})
         if "openapi-regen" in classes and regen and (script in contract_guards or (REGEN_RED.search(said) and re.search(r"contract|openapi|embed|generated", script))):
