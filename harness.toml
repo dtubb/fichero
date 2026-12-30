@@ -883,4 +883,4 @@ action = "dismiss"
 detail = "the watchdog's alert names what it did; its second strike stops and retries by itself (an alert that says there was no session to nudge is a person's call)"
 
 [auto_rule.never]
-what = "baseline|guard|pinned|harness\\.toml|owner"
+what = "baseline|guard|pinned|harness\\.toml|owner|NOT RED ON BASE|no test file"
