@@ -1,4 +1,5 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 /// Pure rules for "Apply to the rest of this folder" (`prep.check.apply-correction-to-the-folder`): which correction a
@@ -133,8 +134,7 @@ struct ImageBatchPrepareSheet: View {
     private func loadPreviews() async {
         let body = request
         do {
-            if case .ok(let answer) = try await apiClient.api.batchPreparePreviewApiImagesBatchPreparePreviewPost(body: .json(body)) {
-                let result = try answer.body.json
+            if let result = try await apiClient.client.batchPreparePreview(body) {
                 previews = result.previews
                 pages = result.pages
             }

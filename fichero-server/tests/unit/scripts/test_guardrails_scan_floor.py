@@ -386,3 +386,23 @@ def test_no_file_names_the_removed_architecture_document():
         ["git", "grep", "-l", "-F", _REMOVED], cwd=REPO_ROOT, capture_output=True, text=True
     ).stdout.split()
     assert hits == []
+
+
+def test_the_view_scan_flags_ficheroClient_api_and_apiClient_api_calls(tmp_path):
+    """#8801 (`observable.views-never-call-endpoints-directly`): a view calling the generated client through
+    `ficheroClient.api` or `apiClient.api` is a violation, not only a bare `client.api`; a store file and a comment are not."""
+    import importlib.util
+
+    views = tmp_path / "Views"
+    views.mkdir()
+    (views / "ViaFichero.swift").write_text("func f() async { _ = try? await library.ficheroClient.api.getStats() }\n")
+    (views / "ViaApi.swift").write_text("func g() async { _ = try? await apiClient.api.preview(body: b) }\n")
+    (views / "Bare.swift").write_text("func h() async { _ = try? await client.api.health() }\n")
+    (views / "Clean.swift").write_text("// ficheroClient.api.getStats() in a comment\nfunc k() async { await store.load() }\n")
+    (views / "SomeStore.swift").write_text("func l() async { _ = try? await ficheroClient.api.getStats() }\n")
+
+    spec = importlib.util.spec_from_file_location("view_scan_probe", SCRIPTS_DIR / "check_view_endpoint_access.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    module.VIEWS_DIR = views
+    assert sorted(module.scan()) == ["Bare.swift", "ViaApi.swift", "ViaFichero.swift"]
