@@ -7289,7 +7289,7 @@ The loop does not die, and does not repeat an error in silence:
   write):
   `fichero-builder/tests/test_gh_watch.py`, case `test_a_stuck_hosted_run_alerts_once_per_run_id`: three watch turns
   over the same stuck run id; today there are three alerts. Done-check 2026-12-27: #8718, the stuck-run part is built (see Built).
-  Built (#8718): `gh_watch.Pass.workflow` raises one `gh-<workflow>-stuck` alert for the oldest stuck run, however many runs are stuck; test `fichero-builder/tests/test_gh_watch.py::test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothing` (in place of the owed `..._once_per_run_id`). Not built: the report-only `rung-security` alerts once per changed finding set, and the open alert's count and last-seen update.
+  Built (#8718): `gh_watch.Pass.workflow` raises one `gh-<workflow>-stuck` alert for the oldest stuck run, however many runs are stuck; test `fichero-builder/tests/test_gh_watch.py::test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothing` (in place of the owed `..._once_per_run_id`). Built (#8718, report-only): `check_tool._rung_alert` alerts a report-only `rung-security` finding set once, though its alert is auto-dismissed; a changed set alerts again; test `fichero-builder/tests/test_auto_rules.py::test_five_runs_of_one_report_only_security_finding_set_raise_one_alert_and_a_changed_set_raises_another`. Not built: the open alert's count and last-seen update.
 
 A rules edit, a restart:
 

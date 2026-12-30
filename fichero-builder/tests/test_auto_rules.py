@@ -54,6 +54,15 @@ def test_a_report_only_security_alert_is_answered_and_another_rung_is_not(state)
     assert [a["rule"] for a in ans] == ["report-only-security"] and ans[0]["id"].startswith("harness-rung-security")
 
 
+def test_five_runs_of_one_report_only_security_finding_set_raise_one_alert_and_a_changed_set_raises_another(state):
+    """#8718 (local.reliable.one-alert-per-cause): the auto-dismissed alert used to count as answered, so each run re-alerted."""
+    for _ in range(5):
+        check_tool._rung_alert("security", "security (report-only) would be red: a finding")
+    assert len([r for r in journal.alert_rows() if r.get("event") == "alert"]) == 1
+    check_tool._rung_alert("security", "security (report-only) would be red: another finding")
+    assert len([r for r in journal.alert_rows() if r.get("event") == "alert"]) == 2
+
+
 def test_a_watchdog_alert_with_no_session_to_nudge_stays_for_a_person(state):
     why = "watchdog sent-silent: no output for 40 min; action: none: no live session to nudge (x); the step is sent with no session, a person's call"
     aid = queue.alert("-", "s", why, "ev", [])
