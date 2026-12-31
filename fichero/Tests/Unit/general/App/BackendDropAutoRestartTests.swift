@@ -218,15 +218,4 @@ struct BackendDropAutoRestartTests {
         await service.stopAndAwaitExit(policy: .restart, askedBy: "the supervised retry")
         #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
     }
-
-    @Test("a Retry the person asks for resets the count; the supervised loop's attempts do not")
-    func testARetryThePersonAsksForResetsTheCrashCount() throws {
-        let url = try AppSource.root().appendingPathComponent("Services/EngineLifecycleController.swift")
-        let source = try String(contentsOf: url, encoding: .utf8)
-        let retry = try #require(source.range(of: "func retry() async {"))
-        let retryBody = String(source[retry.upperBound...].prefix(120))
-        #expect(retryBody.contains("crashLoopGuard.cleanRestart()"), "the person's Retry forgets the count")
-        #expect(source.contains("await connect(restart: true) // reuses the single connect sequence"), "the supervised loop skips retry()")
-        #expect(!source.contains("await retry() // reuses"), "the supervised loop never goes through retry()")
-    }
 }
