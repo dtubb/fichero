@@ -86,6 +86,8 @@ def test_the_ios_testflight_job_runs_in_the_protected_environment_for_the_owner_
     assert "needs: pick" in job and "runs-on: xcode-27" in job
     assert "environment: nightly-release" in job
     assert "github.actor == github.repository_owner" in job and "inputs.dry_run != 'true'" in job
+    # #9256: the schedule is on, and a scheduled run's actor can be the owner; only a dispatch may upload
+    assert "github.event_name == 'workflow_dispatch'" in job.split("runs-on:", 1)[0]
     assert "scripts/release-all.sh --dev --ios-only --skip-dmg" in job and "--public" not in job
     for secret in ("APP_STORE_CONNECT_KEY_P8", "APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID"):
         assert f"secrets.{secret}" in job
