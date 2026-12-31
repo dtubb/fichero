@@ -115,6 +115,19 @@ def test_a_red_on_base_step_is_approved(state):
     assert (_answers()[-1]["action"], _answers()[-1]["rule"]) == ("approve", "red-on-base")
 
 
+@pytest.mark.parametrize("refusal", [
+    "NOT RED ON BASE: tests/test_x.py passes at origin/integration (a new test that passes on the old code proves nothing)",
+    "no test file changed: a source change needs a test (red on base, green on the branch)",
+])
+def test_a_red_on_base_refusal_that_proves_nothing_is_escalated_not_approved(state, refusal):
+    # #9262: approve_kind red-on-base also covers these two refusals; the never class sends them to the manager
+    _set(state, approve_kind="red-on-base", state="blocked")
+    aid = _alert(f"ln 1.1 is red: {refusal}", ["approve", "send-back"])
+    assert _sweep(state) == []
+    row = _answers()[-1]
+    assert (row["id"], row["action"], row["rule"]) == (aid, "to-manager", "never")
+
+
 def test_a_red_that_is_not_red_on_base_is_not_approved(state):
     _set(state, approve_kind="weakened-tests")
     aid = _alert("ln 1.1 is red: tests/test_x.py::test_y", ["approve", "send-back"])
