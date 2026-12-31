@@ -1575,7 +1575,7 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
 - `local.nightly.ui-runs` [OK] (#9257; built 2026-12-30) — the nightly runs the UX gate (`scripts/ux_gate.sh`: the XCUITest plans fichero-ui-general and fichero-embedded, and `ux_smoke.py`)
   after its other work, in the fichero-ux session that `FICHERO_UX_GATE_CMD` reaches (unset = off), with its own timeout (`nightly.UI_S`). Its row is `ui-green` or `ui-red`, never a red night. A red gate prints each failed test and
   its results dir; `ui_nightly.file_reds` files one issue per red test in the milestone `ui-testing-strategy` (key line `ui-red:<test>`, the failure and the screenshots folder), and a test red again the next night gets a comment on its open issue.
-  Not built: a milestone per screen, and attaching the screenshot file itself (the issue names its folder). *Test:* `fichero-builder/tests/test_ui_nightly.py`.
+  Not built: a milestone per screen, and attaching the screenshot file itself (the issue names its folder). Failed tests are named by `check_tool.failing_cases`, one issue per `Class.test` even when xcodebuild prints it twice; Swift Testing `✘ Test … failed` lines are not read (a red of only those is one `ux-gate` row). *Test:* `fichero-builder/tests/test_ui_nightly.py`.
 - `local.train.red-goes-to-its-step` [OK] (#6589; built 2026-11-26; hosted CI's red cases go through the same search, as whole-tests) — a train red at whole-tests or guards on cases or guards that are
   green on its base is searched like `local.train.swift-search-not-bisect`, not bisected by prefix while a step touches it: each step whose
   diff touches the failing test's directory, its `[check.whole_tests]` prefix or the guard's inputs, newest first, runs
