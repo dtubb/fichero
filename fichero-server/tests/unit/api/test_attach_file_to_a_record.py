@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
-from fichero_server.models import ActionAudit, Document
+from fichero_server.models import Document
 
 FILES = Path(__file__).resolve().parents[4] / "test-fixtures" / "files"
 
@@ -74,7 +74,8 @@ def test_a_missing_record_and_an_empty_upload_are_refused(client, db):
 
 def test_undo_gives_the_record_its_old_file_back(client, db):
     record = _record(client)
-    assert _attach(client, record["id"], "sample.pdf").status_code == 200
-    audit = next(a for a in db.all(ActionAudit) if a.action_name == "document.attach_file")
-    assert client.post(f"/api/actions/audit/{audit.id}/undo").status_code == 200
+    answer = _attach(client, record["id"], "sample.pdf")
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["document"]["id"] == record["id"]
+    assert client.post(f"/api/actions/audit/{answer.json()['audit_id']}/undo").status_code == 200
     assert db.get(Document, record["id"]).path is None

@@ -12,7 +12,7 @@
     "fichero-server/src/fichero_server/api/routes/claim/curation.py": 1564,
     "fichero-server/src/fichero_server/api/routes/document/artifacts.py": 1744,
     "fichero-server/src/fichero_server/api/routes/document/content_representations.py": 1508,
-    "fichero-server/src/fichero_server/api/routes/document/documents.py": 4810,
+    "fichero-server/src/fichero_server/api/routes/document/documents.py": 4805,
     "fichero-server/src/fichero_server/api/routes/document/reading_orders.py": 1998,
     "fichero-server/src/fichero_server/api/routes/document/segment_conversion.py": 1827,
     "fichero-server/src/fichero_server/api/routes/document/segment_readings.py": 2373,

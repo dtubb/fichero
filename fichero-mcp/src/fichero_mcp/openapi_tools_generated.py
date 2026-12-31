@@ -2710,6 +2710,16 @@ def fichero_formats_export_document_page(
     return _rt.call("GET", f"/api/documents/{doc_id}/export/{format_name}", params={"order_id": order_id, "pass_id": pass_id, "reading_kind": reading_kind})
 
 
+def fichero_documents_attach_file(
+    *,
+    doc_id: Annotated[str, Field(description='Doc Id')],
+    fields: Annotated[Optional[dict[str, str]], Field(description='Multipart text fields, name to value.')] = None,
+    uploads: Annotated[Optional[dict[str, str]], Field(description='Multipart files: form field name to a file path on the machine this MCP server runs on.')] = None,
+) -> Any:
+    "Attach a file to a record, or replace its file\n\n`POST /api/documents/{doc_id}/file` — the record keeps its id, name, metadata, note and links; a\nPDF's pages are made again from the new file (the old pages go to the Trash).\n\nRoute: POST /api/documents/{doc_id}/file (toolset `documents`; changes data, as the agent account when one exists)."
+    return _rt.call("POST", f"/api/documents/{doc_id}/file", files=_rt.multipart(fields, uploads))
+
+
 def fichero_documents_list_geo(
     *,
     doc_id: Annotated[str, Field(description='Doc Id')],
@@ -10508,6 +10518,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_duplicate", "documents", "POST", "/api/documents/{doc_id}/duplicate", fichero_documents_duplicate),
     GeneratedTool("fichero_documents_get_effective_attributes", "documents", "GET", "/api/documents/{doc_id}/effective-attributes", fichero_documents_get_effective_attributes),
     GeneratedTool("fichero_formats_export_document_page", "formats", "GET", "/api/documents/{doc_id}/export/{format_name}", fichero_formats_export_document_page),
+    GeneratedTool("fichero_documents_attach_file", "documents", "POST", "/api/documents/{doc_id}/file", fichero_documents_attach_file),
     GeneratedTool("fichero_documents_list_geo", "documents", "GET", "/api/documents/{doc_id}/geo", fichero_documents_list_geo),
     GeneratedTool("fichero_formats_import_document_page", "formats", "POST", "/api/documents/{doc_id}/import", fichero_formats_import_document_page),
     GeneratedTool("fichero_documents_move", "documents", "PUT", "/api/documents/{doc_id}/move", fichero_documents_move),

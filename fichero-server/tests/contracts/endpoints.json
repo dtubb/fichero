@@ -3948,6 +3948,18 @@
         "response_model": "PageExportResponse"
       },
       {
+        "method": "POST",
+        "path": "/documents/{doc_id}/file",
+        "operation_id": "attach_document_file_api_documents__doc_id__file_post",
+        "summary": "Attach a file to a record, or replace its file",
+        "path_params": [
+          "doc_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "FileAttached"
+      },
+      {
         "method": "GET",
         "path": "/documents/{doc_id}/geo",
         "operation_id": "list_document_geo_api_documents__doc_id__geo_get",
