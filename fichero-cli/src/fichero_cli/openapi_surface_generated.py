@@ -5876,6 +5876,24 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("attach-a-file-to-a-record-or-replace-its-file", hidden=True)
+    @target_app.command("attach-file")
+    def documents_attach_file_post(
+        ctx: typer.Context,
+        doc_id: str = typer.Argument(..., help='Doc Id'),
+        field: Optional[list[str]] = typer.Option(None, "--field", help="Repeatable multipart field as key=value."),
+        upload: Optional[list[str]] = typer.Option(None, "--upload", help="Repeatable multipart upload as field=/path/to/file."),
+    ) -> None:
+        """Attach a file to a record, or replace its file (POST /api/documents/{doc_id}/file)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/documents/{doc_id}/file"
+            params = None
+            files = _build_multipart_payload(field, upload)
+            if files is None:
+                raise typer.BadParameter("Provide at least one --field or --upload value.")
+            return client.request("POST", endpoint_path, params=params, files=files)
+        invoke(ctx, op_call)
+
     @target_app.command("list-geocoded-points-for-a", hidden=True)
     @target_app.command("list-geo")
     def documents_list_geo_get(

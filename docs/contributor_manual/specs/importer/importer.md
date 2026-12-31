@@ -279,6 +279,21 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   *Not built:* the route answers when the import ends, so neither client shows progress; the command line sends
   the folder in one request, bounded by the engine's upload limit. Test (to write): the route answers a task id at
   once and the status route follows it (Step 8.10).
+- `importer.attach-file` — **[PARTIAL]** (#9374) a record that has no file gets one, and a record's file can be replaced,
+  without making a second record. A literature record made from a citation takes its PDF later, and a better scan
+  replaces a poor one; importing a copy beside it and linking `copy_of` left two records for one source.
+  *Built:* `POST /api/documents/{doc_id}/file` (the undoable action `import.upload_file` with `attach_to`) copies the upload into the
+  library and points the record at it, so its id, name, metadata, note and links stay; a PDF's pages are made from
+  the new file and the old file's pages go to the Trash; a folder record, an empty upload and a missing record are refused,
+  and a plain upload from a path outside the library is still a 400 (`test_an_upload_path_outside_the_library_is_refused`)
+  (`fichero-server/tests/unit/api/test_attach_file_to_a_record.py`). The command line (`fichero documents attach-file`)
+  and the MCP tool (`fichero_documents_attach_file`) are generated from the route. *Built, app half:* `DocumentService.attachFile` (`POST /api/documents/{doc_id}/file`) sends the
+  bytes and `FileAttached.registerUndo` files the audit row for ⌘Z (`fichero/fichero/Services/DocumentService+PageIO.swift`).
+  The opener is **Attach File…** beside Import Page From… in the reader's File ▸ Export menu and the reader head's
+  context menu, for one document (`PageImportRunner.attachFile`, `fichero/fichero/App/Menus/ReaderExportCommands.swift`).
+  *Not built:* a drop target for it, and a Swift test of the menu item (written without a Swift test run);
+  undo gives the record its old file back and leaves the pages made from the new one
+  (`test_undo_of_a_replace_gives_back_the_first_file`).
 - `importer.remote-folder-from-the-mac-app` — **[GAP]** (#4579) the Mac app connected to an engine on another
   machine sends a dropped folder through that route and shows its progress. Test (to write): a drop of a folder on a
   remote connection makes one folder request, not a request per file
@@ -512,6 +527,11 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   with Retry. A failed import leaves its folder row with the reason.
 - **After a quit.** At the next open one alert lists what stopped, one line for each import, with Continue and
   Dismiss.
+- **Attach File (#9374).** Opener: Attach File… in the reader's File ▸ Export menu and its head's context menu,
+  enabled for one document, opens a file panel whose button reads Attach. Empty: a cancelled panel changes
+  nothing. Loading: none is shown; the record updates when the engine answers. Error: a refusal (a folder, an
+  empty file, a record gone) is an alert titled "Attach File Failed" in the engine's words. ⌘Z gives the record
+  its old file back.
 
 ### Acceptance (end to end, on a scratch project)
 
@@ -524,6 +544,8 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
    whole folder; a page whose original is gone says so in words.
 4. No PDF is read through PyMuPDF.
 5. The engine holds one body for one file and one for a set; the Mac client holds one import service.
+6. A record with no file, given a PDF through Attach File…, keeps its name, note and links and shows the PDF's
+   pages; Attach File… again with another PDF replaces them, and ⌘Z brings the first file back.
 
 ## Build order
 
@@ -748,6 +770,13 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 - Done when: Retry on a missing original calls the engine's retry, relinks the one found and offers to relink the rest of its folder (new test)
 - Tests: `OriginalsRetryOffersFolderTests.swift` (new, in `fichero/Tests/Unit/general/Models/`)
 - After: 10.1
+- Size: M
+
+#### Step 11.2 — attach or replace a record's file (#9374)
+- Behaviours: `importer.attach-file`
+- Files: `fichero-server/src/fichero_server/api/routes/document/attach_file.py`, `fichero-server/tests/unit/api/test_attach_file_to_a_record.py`
+- Done when: a record gets a file or its file is replaced from the API, the command line, the MCP tools and the app's Attach File… item, keeping its id, metadata, note and links; the app's drop target remains
+- Tests: `fichero-server/tests/unit/api/test_attach_file_to_a_record.py`
 - Size: M
 
 ### Wave 12 — Born-digital PDFs as words with boxes (#9386)
