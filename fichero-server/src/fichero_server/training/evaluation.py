@@ -301,6 +301,31 @@ def person_read_lines(db: Any, page_id: str, kind: str = "transcription") -> dic
     return by_pass
 
 
+#: How many of a page's read lines the audit draws (`trust.app.spot-check-three-lines`).
+AUDIT_LINES = 3
+
+
+def with_audit(lines: list[dict[str, Any]], corrected: set[str], seed: str) -> list[dict[str, Any]]:
+    """The lines a person corrected plus a random sample of `AUDIT_LINES` of ALL the read lines (#9406), each tagged
+    `source` `corrected` or `audit`. The draw repeats from `seed`; a corrected line is never drawn twice."""
+    import random
+
+    drawn = {ln["id"] for ln in random.Random(seed).sample(sorted(lines, key=lambda ln: ln["id"]),
+                                                            min(AUDIT_LINES, len(lines)))}
+    return [{**ln, "source": "corrected" if ln["id"] in corrected else "audit"}
+            for ln in lines if ln["id"] in corrected or ln["id"] in drawn]
+
+
+def scores_by_source(lines: list[dict[str, Any]], reads: list[str]) -> dict[str, dict[str, Any]]:
+    """The CER of the audit lines and of the corrected lines, apart (lines tagged by `with_audit`)."""
+    out = {}
+    for source in ("audit", "corrected"):
+        picked = [(ln["text"], r) for ln, r in zip(lines, reads) if ln.get("source") == source]
+        if picked:
+            out[source] = score_page([t for t, _ in picked], [r for _, r in picked])
+    return out
+
+
 def checked_pass(db: Any, page_id: str, checked: str | None) -> Any | None:
     """The newest live pass on the page whose model or name is `checked`. With None, the newest a person
     made or marked ground truth (`made_by_a_person`, #5513); with none such, the newest holding lines a
@@ -361,7 +386,8 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
         from fichero_server.formats.harness import xml_id
 
         corrected = {xml_id(sid) for sid in person_read_lines(db, page_id).get(chosen.id, set())}
-        lines, trust = [ln for ln in lines if ln["id"] in corrected], "person"
+        lines = with_audit(lines, corrected, seed=page_id)
+        trust = "audit" if any(ln["source"] == "audit" for ln in lines) else "person"
     if not lines:
         return None, f"the pass {by_whom(checked)} has no read lines"
     from fichero_server.media.upright import pass_frame
@@ -1007,6 +1033,8 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                                       "seconds": round(page_seconds, 3), "cost_usd": page_cost(c, usage),
                                       "scores": score_page(reference, reads),
                                       "words": word_errors(reference, reads),
+                                      **({"by_source": scores_by_source(page["lines"], reads)}
+                                         if any("source" in ln for ln in page["lines"]) else {}),
                                       **({"answers": {"asked": reads.asked, "unreadable": reads.unreadable}}
                                          if isinstance(reads, VisionReads) else {})}, why)
             if judged_page.get("read"):
