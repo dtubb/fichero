@@ -93,3 +93,20 @@ def test_sync_and_feed_run_per_repo(tmp_path, monkeypatch):
     assert [(a[0], a[2], a[3].get("repo")) for a in q.added] == [("wave-builder-1", [5], "alpha"), ("wave-builder-2", [6], "beta")]
     assert sorted(seen) == [("o/alpha", 5), ("o/beta", 6)]
     assert Path(tmp_path / "harness.toml").is_file()
+
+
+def test_the_loop_feeds_each_repo_of_the_table_through_when_due(tmp_path, monkeypatch):
+    import threading
+
+    (tmp_path / "harness.toml").write_text('[github]\nrepo = "o/main"\n[land]\nbranch = "trunk"\n[repos.main]\ndefault = true\n[repos.beta]\nslug = "o/beta"\n')
+    table = repos.load(tmp_path)
+    assert (table["main"].slug, table["main"].base, table["beta"].base) == ("o/main", "trunk", "integration")
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    (tmp_path / "state").mkdir()
+    seen = []
+    monkeypatch.setattr(waves, "run_feed", lambda root, client, q, **kw: seen.append(client.repo) or {})
+    assert waves.when_due(tmp_path, every_s=0) is True
+    for t in threading.enumerate():
+        if t.name == "waves-feed":
+            t.join(5)
+    assert sorted(seen) == ["o/beta", "o/main"]

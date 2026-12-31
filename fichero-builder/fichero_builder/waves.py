@@ -413,7 +413,7 @@ def when_due(root, every_s: int = FEED_EVERY_S) -> bool:
         pass
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(f"{time.time()}\n")
-    _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: repos.feed_all(r, queue) if repos.load(r) else run_feed(r, GhClient(), queue), root), name="waves-feed", daemon=True)
+    _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: repos.feed_all(r, queue), root), name="waves-feed", daemon=True)
     _FEED_THREAD[0].start()
     return True
 

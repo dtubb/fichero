@@ -8,6 +8,7 @@ own lanes, milestones and issues, so one repo's step is never fed to another rep
 from __future__ import annotations
 
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,17 +26,20 @@ class Repo:
     default: bool = False
 
 
-def load(root) -> dict[str, Repo]:
+def load(root: str | Path) -> dict[str, Repo]:
     """The `[repos.<name>]` tables of root's harness.toml. A table without a slug, or no single default, is a ValueError; no file or no table: {}."""
     f = Path(root) / "harness.toml"
-    doc = tomllib.loads(f.read_text(encoding="utf-8")).get("repos", {}) if f.is_file() else {}
+    rules = tomllib.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}
+    doc = rules.get("repos", {})
     table = {}
     for name, t in doc.items():
         if unknown := sorted(set(t) - {"slug", "remote", "base", "default"}):
             raise ValueError(f"[repos.{name}] has no key {', '.join(unknown)}")
-        if not t.get("slug"):
+        slug = t.get("slug") or (rules.get("github", {}).get("repo") if t.get("default") else "")  # the default repo is [github].repo on [land].branch
+        if not slug:
             raise ValueError(f"[repos.{name}] needs a slug (owner/name)")
-        table[name] = Repo(name, t["slug"], t.get("remote", "origin"), t.get("base", "integration"), bool(t.get("default", False)))
+        base = t.get("base") or (rules.get("land", {}).get("branch", "integration") if t.get("default") else "integration")
+        table[name] = Repo(name, slug, t.get("remote", "origin"), base, bool(t.get("default", False)))
     if table and sum(r.default for r in table.values()) != 1:
         raise ValueError("[repos] needs exactly one table with default = true")
     return table
@@ -59,21 +63,21 @@ def base_ref(repo: Repo) -> str:
 class _View:
     """The queue as one repo sees it: its lanes only, and a lane added through it is tagged with the repo."""
 
-    def __init__(self, queue, table: dict[str, Repo], repo: Repo):
+    def __init__(self, queue: object, table: dict[str, Repo], repo: Repo):
         self._q, self._table, self._repo = queue, table, repo
 
-    def load(self):
+    def load(self) -> list[dict]:
         return [x for x in self._q.load() if lane_repo(self._table, x) == self._repo]
 
-    def add(self, lane_id, worktree, step, brief, issues, **kw):
+    def add(self, lane_id: str, worktree: str, step: str, brief: str, issues: list[int], **kw) -> str:
         return self._q.add(lane_id, worktree, step, brief, issues, repo=self._repo.name, **kw)
 
 
-def view(queue, table: dict[str, Repo], name: str) -> _View:
+def view(queue: object, table: dict[str, Repo], name: str) -> _View:
     return _View(queue, table, table[name])
 
 
-def feed_all(root, queue, make_client=None, fetch_for=None, cluster=None) -> dict:
+def feed_all(root: str | Path, queue: object, make_client: Callable | None = None, fetch_for: Callable | None = None, cluster: Callable | None = None) -> dict:
     """One feed round per repo of the table: its client (`make_client(slug)`), its lanes, its milestones. {repo name: run_feed's result}."""
     import functools
 
@@ -82,5 +86,6 @@ def feed_all(root, queue, make_client=None, fetch_for=None, cluster=None) -> dic
     make_client = make_client or (lambda slug: waves.GhClient(repo=slug))
     fetch_for = fetch_for or (lambda slug: functools.partial(brief_tool.fetch_issue, repo=slug))
     table = load(root)
-    return {name: waves.run_feed(root, make_client(r.slug), _View(queue, table, r), fetch=fetch_for(r.slug), cluster=cluster)
-            for name, r in table.items()}
+    if not table:  # a harness.toml with no [repos]: the one repo the checkout is in
+        return {"": waves.run_feed(root, waves.GhClient(), queue)}
+    return {name: waves.run_feed(root, make_client(r.slug), view(queue, table, name), fetch=fetch_for(r.slug), cluster=cluster) for name, r in table.items()}
