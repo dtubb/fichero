@@ -1,7 +1,7 @@
 import Foundation
 
 /// Represents different types of errors that can occur in the application
-enum ErrorType: String, Codable {
+public enum ErrorType: String, Codable {
     case network
     case validation
     case permission
@@ -21,7 +21,7 @@ enum ErrorType: String, Codable {
 }
 
 /// Represents the severity level of an error
-enum ErrorSeverity: String, Codable {
+public enum ErrorSeverity: String, Codable {
     case critical
     case high
     case medium
@@ -30,19 +30,19 @@ enum ErrorSeverity: String, Codable {
 }
 
 /// Model representing an error in the application
-struct ErrorModel: Identifiable, Codable, Error {
-    let id: UUID
-    let type: ErrorType
-    let severity: ErrorSeverity
-    let title: String
-    let message: String
-    let timestamp: Date
-    let context: [String: String]?
-    let isRecoverable: Bool
-    let recoverySuggestion: String?
-    let helpLink: URL?
+public struct ErrorModel: Identifiable, Codable, Error {
+    public let id: UUID
+    public let type: ErrorType
+    public let severity: ErrorSeverity
+    public let title: String
+    public let message: String
+    public let timestamp: Date
+    public let context: [String: String]?
+    public let isRecoverable: Bool
+    public let recoverySuggestion: String?
+    public let helpLink: URL?
 
-    init(
+    public init(
         id: UUID = UUID(),
         type: ErrorType,
         severity: ErrorSeverity,
@@ -71,7 +71,7 @@ struct ErrorModel: Identifiable, Codable, Error {
 
 extension ErrorModel {
     /// Create a network error
-    static func networkError(
+    public static func networkError(
         message: String,
         context: [String: String]? = nil,
         isRecoverable: Bool = true
@@ -88,7 +88,7 @@ extension ErrorModel {
     }
 
     /// Create a validation error
-    static func validationError(
+    public static func validationError(
         message: String,
         context: [String: String]? = nil
     ) -> ErrorModel {
@@ -104,7 +104,7 @@ extension ErrorModel {
     }
 
     /// Create a permission error
-    static func permissionError(
+    public static func permissionError(
         message: String,
         context: [String: String]? = nil
     ) -> ErrorModel {
@@ -120,7 +120,7 @@ extension ErrorModel {
     }
 
     /// Create a file system error
-    static func fileSystemError(
+    public static func fileSystemError(
         message: String,
         context: [String: String]? = nil,
         isRecoverable: Bool = true
@@ -137,7 +137,7 @@ extension ErrorModel {
     }
 
     /// Create a database error
-    static func databaseError(
+    public static func databaseError(
         message: String,
         context: [String: String]? = nil,
         isRecoverable: Bool = false
