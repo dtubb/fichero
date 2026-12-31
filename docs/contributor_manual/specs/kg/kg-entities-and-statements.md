@@ -274,6 +274,12 @@ entity taxonomy, in one place"; mention, statement and proposal are defined here
   entity's name or description. *Tests:*
   `fichero-server/tests/unit/workflows/test_date_never_subject_or_entity.py`,
   `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_date_svo_stores_the_date_as_a_value_never_the_subject`.
+- `kg.statement.machine-never-confirms` — **[PARTIAL]** (#9432) the extractor never stamps a statement `confirmed`; machine
+  output stays `tentative` (proposed) until a person's verdict or a named review accepts it. Acceptance: whatever
+  epistemic status the model emits, the claim the extractor writes is never `confirmed`. *Built (#9432):* the
+  extractor stores a model's `confirmed` as `tentative`. *Not built:* the same rule on the other writers
+  (`extract_all.py`), and the prompt still offers the model the tag. *Test:*
+  `fichero-server/tests/unit/workflows/test_extractor_svo_composition.py::test_extractor_never_stamps_confirmed`.
 - `kg.dates.excerpt-is-the-date-words` — **[GAP]** (#8359) `source_excerpt` on a date value holds the
   date words as written and nothing else; a value whose excerpt is not a span containing the date's own
   words (the verb phrase, a sentence) is a proposal in error and is not accepted. Acceptance: for each
