@@ -195,7 +195,7 @@ def build_mutation(project_id: str, ops: list[Op]) -> str:
             parts.append(f"m{i}: clearProjectV2ItemFieldValue(input:{{projectId:{p},itemId:{json.dumps(op.item_id)},fieldId:{json.dumps(op.field_id)}}}){{projectV2Item{{id}}}}")
         else:
             parts.append(f"m{i}: updateProjectV2ItemFieldValue(input:{{projectId:{p},itemId:{json.dumps(op.item_id)},fieldId:{json.dumps(op.field_id)},value:{_lit(op)}}}){{projectV2Item{{id}}}}")
-    return "mutation{" + " ".join(parts) + " rateLimit{remaining resetAt cost}}"
+    return "mutation{" + " ".join(parts) + "}"  # rateLimit exists only on Query: a mutation's budget comes from the response headers
 
 
 # ---------------------------------------------------------------- the cache
