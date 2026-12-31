@@ -3587,6 +3587,8 @@ class DocumentTrashListParams(BaseModel):
 def _invert_create_document(
     before: dict | None, after: dict | None, ctx: ActionContext
 ) -> tuple[str, dict] | None:
+    if before:  # an attach: the record's row as it was, not a deletion
+        return ("document.restore", {"documents": [before]})
     if not after:
         return None
     document_id = after.get("document_id")
@@ -4532,6 +4534,9 @@ class UploadFileImportParams(BaseModel):
         default=None,
         description="Display name to preserve (overrides the on-disk filename).",
     )
+    attach_to: str | None = Field(
+        default=None, description="A record that exists: the file becomes its file (replacing one it has), and no document is made."
+    )
 
 
 def _invert_import_upload_to_delete(
@@ -4555,30 +4560,15 @@ def _invert_import_upload_to_delete(
 def _action_import_upload_file(
     db: Database, params: UploadFileImportParams, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    library_root = (Path(ctx.library_path) if ctx.library_path else Path(db.path).parent).resolve()
-    file_path = Path(params.path).expanduser()
-    if not file_path.is_absolute():
-        file_path = library_root / file_path
-    try:
-        file_path = file_path.resolve()
-    except OSError as exc:
-        raise HTTPException(status_code=400, detail=f"File not found: {params.path}") from exc
-    if not file_path.exists():
-        raise HTTPException(status_code=400, detail=f"File not found: {params.path}")
-    if not file_path.is_file():
-        raise HTTPException(status_code=400, detail=f"Not a file: {params.path}")
-    temp_root = Path(tempfile.gettempdir()).resolve()
-    is_route_upload_temp = (
-        file_path.parent == temp_root and file_path.name.startswith("fichero_upload_")
-    )
-    try:
-        file_path.relative_to(library_root)
-    except ValueError as exc:
-        if not is_route_upload_temp:
-            raise HTTPException(
-                status_code=400,
-                detail="Upload path must stay inside the library package",
-            ) from exc
+    from fichero_server.api.routes.document.attach_file import upload_path_in_library
+
+    file_path = upload_path_in_library(db, ctx, params.path)
+    if params.attach_to:
+        from fichero_server.api.routes.document.attach_file import attach_to_record
+
+        record = _document_or_404(db, params.attach_to)
+        _reject_if_document_read_only(record, "given a file")
+        return attach_to_record(db, record, file_path, params.original_filename, Path(db.path).parent)
     from fichero_server.api.routes.ingest.core import IngestFileRequest, import_file_impl, import_parent_id
     from fichero_server.importers.derivatives import queue_derivatives
     from fichero_server.importers.ingest import _file_checksum
@@ -4808,3 +4798,8 @@ async def ungroup_document(
         registry.invoke, db, "document.ungroup", {"group_id": group_id}, ctx
     )
     return [Document.model_validate(child) for child in result.result["restored"]]
+
+
+from fichero_server.api.routes.document.attach_file import router as _attach_file_router  # noqa: E402
+
+router.include_router(_attach_file_router)
