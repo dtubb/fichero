@@ -1750,6 +1750,11 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
    for a large cloud model) is what makes the table right. *Recommend:* rule row by row on approval; the
    table is data, so a changed row is a one-line change and a test.
 
+- `designer.share.export-carries-bibliography` — **[GAP]** (#9409; owner 2026-12-31) a recipe exported or published
+  carries the bibliography of its sources, those of the recipe and of each step, defined in
+  `ui/recipes-window.md` section I. Acceptance: an export of a recipe whose steps cite sources lists each once, and a
+  step with none is named in the export's report. *Test (to write):* test_recipe_sources.py.
+
 ### Folder recipes (#8351)
 
 The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
@@ -1757,6 +1762,7 @@ The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; thi
 
 ## Decisions
 
+- 2026-12-31 owner: A recipe exported or published carries its bibliography; every recipe and step cites its sources (`ui/recipes-window.md`, section I) (#9409).
 - 2026-11-28 owner: q.7 Without corrected lines, may Compare show "agreement between readers"? Answer: as recommended: shown, labelled "agreement, not accuracy", with a prompt to correct 20 lines; a stated small-sample range replaces the 100-line floor. (moved from the questions list, #8514)
 - 2026-12-20 owner (#8276): Recipes build on the source model and speak to it; nothing is hardcoded. A recipe's steps read the source's languages, scripts and signs from the source model: any language, any Glottolog languoid, any script, any sign list. Each writing tradition has a reading guide; 'Look at the material' detects them, and a source may hold several languages. (moved from the master plan of 2026-11-28, §0.4 (1), #8514)
 - 2026-11-28 manager: Three 'compare' features with one name (4.2): one spec section should name them: Compare tools on a step (with ground truth: a measure; without: agreement, labelled so), Compare prompts, Compare two runs. (moved from the master plan of 2026-11-28, §6, #8514)
@@ -2108,6 +2114,14 @@ Written for the builder 2026-11-07 (spec-writer). **Built:** nothing: `recipes/s
 
 - test (to write): `test_builtin_recipes.py` in fichero-server/tests/unit/recipes/ (the five load and check clean; the licence guard; the list's sentence; the release-change offer; `start-from` for the three sources with the unticked list)
 - test (to write): `StartFromRecipeTests.swift` in fichero/Tests/Unit/general/Models/ (the three choices; the marks; editable; the unticked words)
+
+#### Step 14.3 — An exported recipe carries its bibliography (#9409)
+- Behaviours: `designer.share.export-carries-bibliography`
+- Tests: test_recipe_sources.py (not yet written, in Fichero Server's `tests/unit/recipes/`)
+- Files: Fichero Server's recipe export code.
+- Done when: test_recipe_sources.py passes.
+- Depends on: 14.1
+- Size: S
 
 ### Stage 15 — Later milestone: recipe search and publishing
 
