@@ -207,6 +207,8 @@ extension SidebarItemRow {
         // capability NSTableView has, just one level up. Same-section
         // reorder via the row's native drag handle still goes through
         // `.onMove` and shows the system's row-drop indicator.
+        // The stamp of THESE siblings: each child's click closure captures `children`, not the parent's list.
+        let childStamp = children.map(\.destination).hashValue
         ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
             // Contiguous-selection merging (2026-08-09): a block selection
             // reads as ONE squircle — merged edges square off.
@@ -216,8 +218,7 @@ extension SidebarItemRow {
                 lookupItem: lookupItem,
                 expandedItems: $expandedItems,
                 selectedItemId: $selectedItemId,
-                rowSelection: childSelection,
-                currentSelection: currentSelection,
+                rowSelection: childSelection, currentSelection: currentSelection,
                 renameState: renameState, deleteState: deleteState, sidebarState: sidebarState,
                 libraryManager: libraryManager,
                 onOpenChatWithCurrentScope: onOpenChatWithCurrentScope,
@@ -226,7 +227,7 @@ extension SidebarItemRow {
                     && rowSelection.selectedBelow.contains(children[index - 1].destination),
                 mergeSelectionBelow: childSelection.isSelected && index + 1 < children.count
                     && rowSelection.selectedBelow.contains(children[index + 1].destination),
-                siblingsStamp: siblingsStamp,
+                siblingsStamp: childStamp,
                 onExpandedLabelTap: { childFallbackTap(child, among: children) }
             )
             .equatable()
