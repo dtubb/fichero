@@ -153,6 +153,15 @@ extension ShareLibrarySheet {
         return try? RemoteClientPairing.inviteLinkString(from: payload)
     }
 
+    /// An engine started on a local socket with no TCP+TLS listener (`sharing.share.says-why-no-link`, #9434): said at once,
+    /// with the setting, instead of a link that never comes. The same words serve a remote connection over Tailscale.
+    static func noNetworkListenerReason(_ state: SharingStateRecord?) -> (headline: String, detail: String)? {
+        guard state?.networkListener == false else { return nil }
+        return ("This engine was started without network sharing",
+                "It listens on a local socket only. Restart it with FICHERO_TCP_TLS_ALSO=1 (and FICHERO_TLS_CERTFILE and "
+                + "FICHERO_TLS_KEYFILE set) so it can make a link.")
+    }
+
     /// Why there is no working share link yet — honest, named, and pointing at the
     /// fix. Mirrors the pairing surface's `PairingBlocker` vocabulary without
     /// coupling this cross-platform sheet to that AppKit-only type.
@@ -161,6 +170,7 @@ extension ShareLibrarySheet {
             return ("This project is hosted on another machine",
                     "Sharing happens on the Mac that hosts the project, not on this one.")
         }
+        if let noListener = Self.noNetworkListenerReason(sharingState) { return noListener }
         guard hostingEnabled else {
             return ("Sharing is off",
                     "Turn sharing on so Fichero can prepare a reachable address and a security code for the link.")

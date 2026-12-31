@@ -226,7 +226,8 @@ final class PairingService {
                                       tailnetForward: body.tailnetForward?.rawValue,  // optional in the schema: a default is not `required`
                                       multiuserBlocker: body.multiuserBlocker,
                                       tailnetServeConflict: TailnetServeConflict(body.tailnetServeConflict?.additionalProperties),
-                                      sharedLibraryCount: body.sharedLibraryCount)
+                                      sharedLibraryCount: body.sharedLibraryCount,
+                                      networkListener: body.networkListener)
         case .undocumented(let statusCode, let payload):
             throw await APIError.refused(statusCode, payload, else: "Unexpected response")
         }
