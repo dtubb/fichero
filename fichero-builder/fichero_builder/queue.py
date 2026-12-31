@@ -421,10 +421,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             lane["pane"] = pane  # where findings and LANDED are told (an external lane's session)
         if maintainer is not None:
             lane["maintainer"] = maintainer  # the harness builder's lane: its batches change pinned files on purpose (--maintainer)
-        if role:
-            lane["role"] = role  # the [models] role its worker and every handoff successor run on
-        if repo:
-            lane["repo"] = repo  # the [repos.<name>] table the lane works in (#9352); none: the default repo
+        lane.update({k: v for k, v in (("role", role), ("repo", repo)) if v})  # role: the [models] role its worker and every handoff successor run on; repo: the [repos.<name>] table it works in (#9352), none: the default
         if any(s["step"] == step for s in lane["steps"]):
             save(lanes)
             return ""
