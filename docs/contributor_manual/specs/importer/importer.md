@@ -284,7 +284,8 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   replaces a poor one; importing a copy beside it and linking `copy_of` left two records for one source.
   *Built:* `POST /api/documents/{doc_id}/file` (the undoable action `import.upload_file` with `attach_to`) copies the upload into the
   library and points the record at it, so its id, name, metadata, note and links stay; a PDF's pages are made from
-  the new file and the old file's pages go to the Trash; a folder record, an empty upload and a missing record are refused
+  the new file and the old file's pages go to the Trash; a folder record, an empty upload and a missing record are refused,
+  and a plain upload from a path outside the library is still a 400 (`test_an_upload_path_outside_the_library_is_refused`)
   (`fichero-server/tests/unit/api/test_attach_file_to_a_record.py`). The command line (`fichero documents attach-file`)
   and the MCP tool (`fichero_documents_attach_file`) are generated from the route. *Built, app half:* `DocumentService.attachFile` (`POST /api/documents/{doc_id}/file`) sends the
   bytes and `FileAttached.registerUndo` files the audit row for ⌘Z (`fichero/fichero/Services/DocumentService+PageIO.swift`).
@@ -774,7 +775,7 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 #### Step 11.2 — attach or replace a record's file (#9374)
 - Behaviours: `importer.attach-file`
 - Files: `fichero-server/src/fichero_server/api/routes/document/attach_file.py`, `fichero-server/tests/unit/api/test_attach_file_to_a_record.py`
-- Done when: a record gets a file or its file is replaced from the API, the command line, the MCP tools and the app's Attach File… item, keeping its id, metadata, note and links
+- Done when: a record gets a file or its file is replaced from the API, the command line, the MCP tools and the app's Attach File… item, keeping its id, metadata, note and links; the app's drop target remains
 - Tests: `fichero-server/tests/unit/api/test_attach_file_to_a_record.py`
 - Size: M
 
