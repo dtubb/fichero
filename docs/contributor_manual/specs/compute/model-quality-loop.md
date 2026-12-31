@@ -470,6 +470,45 @@ publishing half is designed and stays off until the owner says so.
   recipes is named for recipes (the owner suggests `fichero-recipes`) and models and datasets live on Hugging Face.
   Acceptance: a released model's card links its recipe and its language project.
 
+- `mql.factory.misnomer-scorer` — **[GAP]** (#9349, #9405) Fichero computes the measures of the Haverals and Janco
+  2027 benchmark (Misnomer): character and word error rate plus invisible substitutions, the share of a wrong reading
+  that moves toward the expected word, clean-but-wrong lines, and coverage failures. Acceptance: a fixed pair of
+  readings and truths gives each measure its stated value, and a reading with a clean-but-wrong line is counted in that
+  measure and in no other.
+- `mql.factory.benchmark-three-arms` — **[GAP]** (#9349) the first benchmark goal is to beat Haverals and Janco 2027 on
+  their own measures. Three arms read the same data: their published VLM setups, Kraken, and Fichero recipes
+  (cross-family readers, disagreement-driven review by a different model that sees the image, no language-model
+  clean-up, at line, paragraph and page level). The data is the IAM test split (non-commercial research use; the owner
+  registers it) and then a person-checked Jesuit audit sample. Acceptance: one run scores the three arms on one set
+  with the same scorer, and an arm run on a set whose terms are not registered is refused.
+- `mql.factory.checks-per-step` — **[GAP]** (#9349) every recipe step has measured checks on held-out, person-checked
+  samples, kept in Fichero as the Builder keeps its tests: character and word error rate for reading, line and region
+  match for layout, references found against real ones for citation extraction, quote-on-page verification for
+  knowledge-graph claims, entity precision, and cost and time per page. A recipe change lands only when its checks hold
+  or improve. Acceptance: a change that lowers one step's check is refused naming the check, and one that holds every
+  check is accepted.
+- `mql.factory.technique-record` — **[GAP]** (#9349) each approach found in the literature or in paleography becomes a
+  tool, step or technique in Fichero, written as: name, what it does, the recipe step it belongs to, sources, and the
+  test that adopts or drops it; it is tested in the flywheel (benchmark arms, audit sample, Misnomer measures), and
+  winners improve read-any-hand. Acceptance: a record missing one of the five fields is refused naming it, and a
+  record's adopt-or-drop test names a check of `mql.factory.checks-per-step`.
+- `mql.factory.plan-per-language` — **[GAP]** (#9349) the research worker's output is a plan per language (Spanish
+  first, then Italian): what the literature says works, which recipe, steps and models to use or train (small,
+  distilled from frontier readers), how to measure, and the Builder steps; per-step literature and paleography are
+  read for each step of the recipe. The recipes, steps and models are then updated in Fichero, so each language has its
+  own factory. Acceptance: a plan lists the five parts, each citing the claims and pages it rests on, and a plan with
+  an uncited part is refused.
+- `mql.factory.flywheel-inside-fichero` — **[GAP]** (#9349) the whole flywheel runs in Fichero: agents read the
+  literature, design and test recipes and steps, train and evaluate through Hugging Face Jobs, and what Fichero cannot
+  yet do is filed as a bug and fixed by the Builder, with no side scripts, so that any language can be read by the same
+  harness. Acceptance: a round's experiment log lists every run as a Fichero job, and a run with no job record is
+  refused.
+- `mql.factory.shared-recipe-is-three-parts` — **[GAP]** (#9349) a shared recipe ships three things together: the
+  recipe (steps, settings, models with cards), the code it runs (pinned versions of Fichero's tools and step code, so
+  others can reproduce it), and the article with its bibliography and measured results. Publishing stays off until the
+  owner says so. Acceptance: a shared recipe missing one of the three parts, or with an unpinned tool version, is
+  refused naming it.
+
 ## Build order
 
 Each step is about one day and has a test. Nothing here starts before the knowledge bench exists
@@ -610,6 +649,22 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 - Depends on: 5.1, 7.2
 - Size: S
 
+#### Step 7.5 — The Misnomer scorer and the three benchmark arms
+- Behaviours: `mql.factory.misnomer-scorer`, `mql.factory.benchmark-three-arms`
+- Tests: test_factory_misnomer_scorer.py, test_factory_benchmark_arms.py (to write, in the engine's training unit tests)
+- Files: the engine's measure code and the knowledge bench's matrix.
+- Done when: test_factory_misnomer_scorer.py and test_factory_benchmark_arms.py pass.
+- Depends on: 2.2, 7.2
+- Size: M
+
+#### Step 7.6 — Measured checks per step gate the recipe
+- Behaviours: `mql.factory.checks-per-step`, `mql.factory.technique-record`
+- Tests: test_factory_step_checks.py, test_factory_technique_record.py (to write, in the engine's training unit tests)
+- Files: the engine's leaderboard code and its recipe-change gate.
+- Done when: test_factory_step_checks.py and test_factory_technique_record.py pass.
+- Depends on: 7.4, 7.5
+- Size: M
+
 ### Stage 8 — The factory's lane: workers, research, publishing (#9349)
 
 #### Step 8.1 — Workers drive Fichero, not the Builder
@@ -636,6 +691,14 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 - Depends on: 5.2, 7.3, 8.2
 - Size: M
 
+#### Step 8.4 — A plan per language, the flywheel inside Fichero, the shared recipe
+- Behaviours: `mql.factory.plan-per-language`, `mql.factory.flywheel-inside-fichero`, `mql.factory.shared-recipe-is-three-parts`
+- Tests: test_factory_language_plan.py, test_factory_flywheel_log.py, test_factory_shared_recipe.py (to write, in the engine's training unit tests)
+- Files: the engine's proposal validator, experiment log and recipe-sharing code.
+- Done when: test_factory_language_plan.py, test_factory_flywheel_log.py and test_factory_shared_recipe.py pass.
+- Depends on: 7.6, 8.2
+- Size: M
+
 After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
 measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else from this spec.
 
@@ -653,6 +716,12 @@ measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else
 - 2026-12-30 owner: Open model work is a project per language, a public GitHub Project board, public code, and each released model ships its training config and recipe (#9349).
 - 2026-12-30 owner: The last step converts the winning small model to MLX, and a test covers that it scores the same on the audit set as the Hugging Face model (#9349).
 - 2026-12-31 owner: Each round ends in a publishable bundle (cleared project, improved recipe and steps, models and datasets with cards, a cited synthesis article), improving every step of the recipe, first with the Jesuit material; the private work repository is better named for recipes (#9349).
+- 2026-12-31 owner: The flywheel is a model factory inside Fichero; agents read the literature, design, test, train and evaluate there, and what Fichero cannot do is filed as a bug and fixed by the Builder, with no side scripts (#9349).
+- 2026-12-31 owner: The research worker's output is a plan per language (Spanish first, then Italian), and recipes, steps and models are updated in Fichero from it (#9349).
+- 2026-12-31 owner: The flywheel's tests live in Fichero, per step, measured on held-out person-checked samples; a recipe change lands only when its checks hold or improve (#9349).
+- 2026-12-31 owner: The first benchmark goal is to beat Haverals and Janco 2027 on their own measures (Misnomer) with three arms (their VLM setups, Kraken, Fichero recipes) on the IAM test split (non-commercial research, the owner registers it) and then a person-checked Jesuit audit sample (#9349, #9405).
+- 2026-12-31 owner: Each approach from the literature and from paleography becomes a tool, step or technique in Fichero, written as name, what it does, recipe step, sources and the test that adopts or drops it (#9349).
+- 2026-12-31 owner: A shared recipe ships the recipe, the pinned code it runs and the article with bibliography and measured results; publishing stays off until the owner says so (#9349).
 
 ## Open questions for the owner
 
