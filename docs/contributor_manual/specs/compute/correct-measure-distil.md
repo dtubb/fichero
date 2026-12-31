@@ -274,6 +274,20 @@ Tests to write sit in `fichero-server/tests/unit/training/` unless a path says o
   Built also for modernizing: `training/modernization_score.py` `score_candidates` gives each candidate's pooled CER on
   the same held-out pairs of the modernization set under a named policy (fichero-server/tests/unit/training/test_modernization_score.py);
   no range, hand split or minimum yet.
+- `measure.inventory.every-step-shows-its-measure` — **[GAP]** (#9425) every recipe stage and job shows its measure,
+  or names the piece it lacks (the checked set, the scorer or the fixture); the list is readable by MCP and CLI and is
+  shown in the Recipes window. A step with no computed measure cannot take experiments (`mql.factory.*`). *Test (to
+  write):* test_step_measure_inventory.py (each stage id answers a measure or a named lack).
+- `measure.steps.each-has-a-scorer` — **[PARTIAL]** (#9425) each step that lacked a measure has one, with a fixture and
+  a test, and "not measured" is never zero. Language, script and hand are data, not code. Built: find regions, region
+  IoU/F1 against checked regions (`recipes/step_measures.py` `region_scores`;
+  fichero-server/tests/unit/recipes/test_step_measures_9425.py). Owed, each with its own fixture and test: find lines
+  (baseline detection F1 with the ICDAR/cBAD tolerance); reading order (Kendall tau); find documents and split into
+  entries (boundary precision, recall, F1); organising pages (page-join precision against a checked assembly);
+  names and entities (span P/R/F1 by kind, linking accuracy, "not sure" counted apart); objects and the taxonomy
+  (mention P/R/F1, placement accuracy); statements (triple P/R/F1 with the quote on the page); dates (exact and
+  within-range accuracy); citations (extraction P/R, resolution accuracy, citing-purpose accuracy); normalise and
+  translate (chrF); speech (WER/CER on held-out speakers).
 - `measure.error.range-is-stated` — **[GAP]** (#5441, #6763) every error figure carries a range at the app's one
   level: Wilson's interval for a share, a bootstrap over held-out pages for CER and WER. A figure is never shown
   without it. *Test (to write):* test_error_range.py (known counts give the known interval; a single page gives "too
