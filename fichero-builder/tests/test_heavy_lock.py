@@ -862,3 +862,24 @@ def test_a_rung_whose_runner_build_waits_out_the_lock_is_not_run_not_an_index_er
     row = check_tool.ui(tmp_path, [check_tool.UI_VIEW_PATH + "/SegmentX.swift"], cfg)
     assert row.get("not_run") is True and "NOT RUN" in row["stdout_tail"]
     assert "_runner_refused" in check_tool._security_on(tmp_path, "a", "b", cfg, [], {}, False)
+    monkeypatch.setattr(check_tool, "swift_packages", lambda tree: ["fichero/fichero-core"])
+    monkeypatch.setattr(check_tool, "routed", lambda c, *a, **k: c)
+    row = check_tool.swift_core(tmp_path, ["fichero/fichero-core/Sources/A.swift"], cfg)
+    assert row.get("not_run") is True and "NOT RUN" in row["stdout_tail"]
+
+
+def test_a_daily_build_whose_runner_build_waits_out_the_lock_could_not_run_there(state, tmp_path, monkeypatch, capsys):
+    """#8728 review: `daily-builds` reads the decorator's real lock_busy row as "could not run there" (None), never an IndexError or a red."""
+    from fichero_builder import daily_lock, daily_window
+    from fichero_builder.__main__ import main
+
+    def held(*a, **k):
+        raise daily_lock.LockWaitExpired("the build lock stayed held for 1 s")
+    monkeypatch.setattr(check_tool, "_remote_build", daily_lock.not_run_on_wait_expired(held))
+    monkeypatch.setattr(daily_lock, "hosted", lambda *a: None)
+    monkeypatch.setattr(daily_window, "deferred", lambda *a: False)
+    monkeypatch.setattr(check_tool, "runner_rows", lambda: {})
+    cfg = check_tool.Config(build_remote="m:~/g", daily_builds={"sim": ("true",)})
+    assert check_tool.daily_builds(tmp_path, cfg) == [("sim", None)]
+    monkeypatch.setattr(check_tool, "load", lambda root: cfg)
+    assert main(["daily-builds", "--root", str(tmp_path)]) == 2 and "sim: COULD NOT RUN" in capsys.readouterr().out

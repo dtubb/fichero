@@ -2622,7 +2622,7 @@ def daily_builds(root, cfg: Config) -> list[tuple[str, dict | None]]:
     finally:
         _KEY[0] = was
         journal.append("daily-builds", state="end", took_s=round(time.time() - t0), builds=[n for n, _ in out], freed_mb=daily_lock.drop_derived(cfg, [n for n, _ in out]))
-    return out
+    return [(n, None if r and r.get("lock_busy") else r) for n, r in out]  # #8728: a build whose lock wait ran out could not run there (None)
 
 BUILD_YIELD_S, TRAIN_LINGER_S = 2.0, 15.0  # a lane's build rung that took the build lock while a train waits (or ran a rung under it TRAIN_LINGER_S ago, #8107) lets go and tries again BUILD_YIELD_S later
 
