@@ -509,6 +509,58 @@ publishing half is designed and stays off until the owner says so.
   owner says so. Acceptance: a shared recipe missing one of the three parts, or with an unpinned tool version, is
   refused naming it.
 
+### I. The research loop as steps the Builder can run (Track R; #9349, #9405, #9409)
+
+Owner direction 2026-12-31, after three independent reviews. A research pass is run as Builder steps like code is, with
+the same rules: a test first, a mechanical check, a different reviewer. Generic: no collection, person or library is named.
+It uses the experiment (section A), the ratchet (section C), the factory (section H) and the bug intake (#9351).
+
+- `mql.track-r.experiment-step-contract` — **[GAP]** (#9349) an experiment step is one arm on one cell (job, language,
+  script, hand) with one data handle and a seed set, run through the existing evaluation job, with no code change. Its
+  inputs are hashed as the pre-registration: the spec line, the data handle with the hash of its item ids, the recipe diff
+  (model revisions and prompts), the scorer pin, and the caps and seeds. Its output is one result record: coverage, length
+  ratio, CER and WER, median and worst line, the invisible-error measures, lines fixed and broken by review, intervals,
+  cost, time, the scorer mode and a hash of each line's output. Acceptance: a step missing an input of the hash, or a result
+  missing a field, is refused naming it.
+- `mql.track-r.mechanical-acceptance` — **[GAP]** (#9349) a result is accepted only when it is complete, the scorer ran in
+  full mode at the pinned version, the scored ids equal the handle's, no scored line was in training, the cost is within
+  the cap, it is not a duplicate of an accepted run, and a replay reproduces it. Acceptance: each of the six faults, made
+  alone, refuses the result naming that fault.
+- `mql.track-r.roles` — **[GAP]** (#9349) a strong model designs an experiment, a different strong model reviews it and
+  decides, cheap workers execute it, and the owner approves spend, defaults and anything public. A missing capability ends
+  the step as Blocked with the gap, filed through the bug intake (#9351). Acceptance: a design and a review by one model are
+  refused, and a step that needs a missing tool is Blocked with a filed gap, not worked around.
+- `mql.track-r.workers-never-produce-numbers` — **[GAP]** (#9349) measurement, split allocation, spending and the adopt
+  decision are engine services; a worker supplies none of them. Acceptance: a result whose numbers were not written by the
+  evaluation job is refused.
+- `mql.track-r.anti-goodhart-reporting` — **[GAP]** (#9349) every invisible-error measure is reported with coverage, CER
+  and review harm beside it; a second auditor from a different model family reads the same lines; differences between arms
+  are a paired bootstrap on identical lines. Acceptance: a report of an invisible-error measure without the other three is
+  refused, and an interval comes from lines both arms read.
+- `mql.track-r.truth-is-adjudicated` — **[GAP]** (#9349) truth is decided by a person, never by a vote of systems: the
+  lines where systems agree against the reference go to a person, and results are reported with and without them.
+  Acceptance: a line where every system differs from the reference is queued for a person, and the report has both rows.
+- `mql.track-r.contamination-control` — **[GAP]** (#9349) a public benchmark is calibration only; every comparison has an
+  arm with no image or a perturbed image; the evidence round uses unpublished checked lines on unseen pages. Acceptance: an
+  evidence round with a published page or without the no-image arm is refused.
+- `mql.track-r.transfer-gate` — **[GAP]** (#9349) a default changes only if it improves or holds across at least two
+  language and hand families with no cell worse; otherwise it stays an opt-in recipe. Acceptance: a change that wins on one
+  family is opt-in, and one that wins on two with one cell worse is refused as a default.
+- `mql.track-r.generic-profiles` — **[GAP]** (#9349) language (ISO 639-3 or Glottolog), script (ISO 15924), hand,
+  direction, abbreviation tables and transcription convention are versioned data; a value a model found is a guess with its
+  confidence; "not measured" is never zero; the error rate is also given over grapheme clusters. Acceptance: a measure with
+  no value reads "not measured", not 0, and a cluster-level rate differs from the character rate on a combining-mark line.
+- `mql.track-r.idea-card-needs-claims` — **[GAP]** (#9349) an idea from the literature is a card that names the
+  knowledge-graph claim ids it rests on; a card with none is refused. Acceptance: a card with no claim id is refused.
+- `mql.track-r.measure-inventory-per-step` — **[GAP]** (#9349) each recipe step lists its measures; an idea for a step with
+  no measure first becomes a feature step that adds one. Acceptance: the inventory lists every recipe step, and an idea for
+  a step with none is routed to a measure step.
+- `mql.track-r.idea-to-feature-path` — **[GAP]** (#9349, #9409) a settings-only idea goes to an experiment; an idea that
+  needs code passes a build gate (the literature, a proxy test, an independent review), then a public spec step, and ships
+  optional and off by default; the adopt gate then runs on the built feature, the findings train offers it with Undo, and
+  the evidence is recorded in the recipe's sources. Acceptance: a code idea with no independent review is refused, and an
+  adopted feature is off until the gate passes and carries its evidence record.
+
 ## Build order
 
 Each step is about one day and has a test. Nothing here starts before the knowledge bench exists
@@ -699,6 +751,48 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 - Depends on: 7.6, 8.2
 - Size: M
 
+### Stage 9 — The research loop's first steps, no model spend (Track R; #9349)
+
+#### Step 9.1 — The Misnomer scorer is pinned in strict mode as the reading scorer (#9405)
+- Behaviours: `mql.track-r.mechanical-acceptance`
+- Tests: test_track_r_scorer_pin.py (to write, in the engine's training unit tests)
+- Files: the engine's reading scorer and its measure code.
+- Done when: test_track_r_scorer_pin.py passes: a result scored in another mode or version is refused.
+- Depends on: 7.5
+- Size: S
+
+#### Step 9.2 — The result record and its validator carry the contract's fields; a data handle refuses overlap
+- Behaviours: `mql.track-r.experiment-step-contract`, `mql.track-r.workers-never-produce-numbers`, `mql.track-r.generic-profiles`
+- Tests: test_track_r_result_record.py, test_track_r_data_handle.py (to write, in the engine's training unit tests)
+- Files: the engine's experiment record, its validator and the data handle.
+- Done when: test_track_r_result_record.py and test_track_r_data_handle.py pass: a missing field is refused, and a handle with a training line is refused.
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.3 — A paired bootstrap and a noise band for the measures that are not CER
+- Behaviours: `mql.track-r.anti-goodhart-reporting`, `mql.track-r.transfer-gate`
+- Tests: test_track_r_paired_bootstrap.py (to write, in the engine's training unit tests)
+- Files: the engine's leaderboard and measure code.
+- Done when: test_track_r_paired_bootstrap.py passes on identical lines of two arms.
+- Depends on: 9.1
+- Size: S
+
+#### Step 9.4 — Disputed words from word-level agreement, and constrained-choice review with fixed and broken counts
+- Behaviours: `mql.track-r.truth-is-adjudicated`, `mql.track-r.contamination-control`, `mql.track-r.idea-to-feature-path`
+- Tests: test_track_r_word_agreement.py, test_track_r_choice_review.py (to write, in the engine's training unit tests)
+- Files: the engine's reader-agreement step and its review step.
+- Done when: test_track_r_word_agreement.py and test_track_r_choice_review.py pass: the disputed words are exposed, and the review reports lines fixed and broken. This is the first feature to walk the whole path.
+- Depends on: 9.2, 9.3
+- Size: M
+
+#### Step 9.5 — A measure inventory per recipe step, and idea cards that cite claims
+- Behaviours: `mql.track-r.measure-inventory-per-step`, `mql.track-r.idea-card-needs-claims`, `mql.track-r.roles`
+- Tests: test_track_r_measure_inventory.py, test_track_r_idea_card.py (to write, in the engine's training unit tests)
+- Files: the engine's recipe step list and its proposal validator.
+- Done when: test_track_r_measure_inventory.py and test_track_r_idea_card.py pass.
+- Depends on: 8.2, 9.2
+- Size: S
+
 After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
 measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else from this spec.
 
@@ -716,6 +810,7 @@ measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else
 - 2026-12-30 owner: Open model work is a project per language, a public GitHub Project board, public code, and each released model ships its training config and recipe (#9349).
 - 2026-12-30 owner: The last step converts the winning small model to MLX, and a test covers that it scores the same on the audit set as the Hugging Face model (#9349).
 - 2026-12-31 owner: Each round ends in a publishable bundle (cleared project, improved recipe and steps, models and datasets with cards, a cited synthesis article), improving every step of the recipe, first with the Jesuit material; the private work repository is better named for recipes (#9349).
+- 2026-12-31 owner (after reviews by three independent readers): the research loop runs as Builder steps with a stated experiment contract, mechanical acceptance, roles, no worker-made numbers, anti-Goodhart reporting, adjudicated truth, contamination control, a transfer gate and generic profiles; an idea reaches a feature only through claim ids, a measure, a build gate and the adopt gate (section I, Stage 9; #9349).
 - 2026-12-31 owner: The flywheel is a model factory inside Fichero; agents read the literature, design, test, train and evaluate there, and what Fichero cannot do is filed as a bug and fixed by the Builder, with no side scripts (#9349).
 - 2026-12-31 owner: The research worker's output is a plan per language (Spanish first, then Italian), and recipes, steps and models are updated in Fichero from it (#9349).
 - 2026-12-31 owner: The flywheel's tests live in Fichero, per step, measured on held-out person-checked samples; a recipe change lands only when its checks hold or improve (#9349).
