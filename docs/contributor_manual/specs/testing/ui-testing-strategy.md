@@ -139,6 +139,12 @@ Each XCUITest cites a spec behavior id; the identifier in the SwiftUI view is th
   A model then reviews the index and screenshots with `scripts/ux_walkthrough_review.md` and gives one verdict per journey
   (works / looks wrong / broken). Not [OK] until it has run on the iMac. *Test:*
   `fichero-server/tests/unit/scripts/test_ux_walkthrough_8044.py`.
+- `ui-testing.app-tester` [PARTIAL] (#9258) — a daily app-tester step runs the Dev build in the fichero-ux session on a scratch project (never a
+  real library): every visible change landed in the last day (commits citing a visible issue or touching Swift) against "What the person
+  sees", and a rotating two of the six core journeys (import, read, review, search, KG, recipes) through the app, its CLI/MCP and AppleScript.
+  Each defect becomes an owner-bugs issue (steps, expected, seen, screenshot, spec bullet), skipped when an open issue has the same title; the
+  report says what was tried, passed and failed. Built: the plan, the defect issue, the duplicate check and the report
+  (`fichero_builder/app_tester.py`). Not built: the run in the fichero-ux session and its schedule. *Test:* `fichero-builder/tests/test_app_tester.py`.
 - `ui-testing.crash-path-fixture` [PARTIAL] (#8044) — `test-fixtures/build_unembedded_pdf_library.py` builds a synthetic library of
   many PDFs that name a font and embed none (the PDFs are stdlib-only; never user data). `CrashPathsUITests` opens it with the real embedded
   engine: scroll the grid, open several PDFs quickly, three minutes of derivative backlog, quit and relaunch, kill -9 the engine
