@@ -149,7 +149,9 @@ def one_path_block(diff: str, existing_defs: list[tuple[str, int, str]], existin
     for path in adds["files"]:
         old = [f for f in existing_files if f != path and f.rsplit("/", 1)[0] == path.rsplit("/", 1)[0] and same_job(path, f)]
         lines.append(f"NEW file {path}" + (f" ~ SAME JOB AS {'; '.join(old[:5])}" if old else ""))
-    return "ONE-PATH (new public functions, routes, scripts and workflow files; name-matched existing code beside each):\n" + ("\n".join(lines) or "none")
+    return ("ONE-PATH (new public functions, routes, scripts and workflow files; name-matched existing code beside each). For each new name "
+            "run the code index's `search_symbols` and `search_text` to find existing code with the same job; without the index, this "
+            "listing (a `git grep` of the tree) is what you have:\n" + ("\n".join(lines) or "none"))
 
 
 # The path-to-area map (#6600): a hotspot and a reviewer finding land in the same bucket. First match wins; a directory under
