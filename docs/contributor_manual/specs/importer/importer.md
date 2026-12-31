@@ -282,9 +282,9 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
 - `importer.attach-file` — **[PARTIAL]** (#9374) a record that has no file gets one, and a record's file can be replaced,
   without making a second record. A literature record made from a citation takes its PDF later, and a better scan
   replaces a poor one; importing a copy beside it and linking `copy_of` left two records for one source.
-  *Built:* `POST /api/documents/{doc_id}/file` (action `document.attach_file`, undoable) copies the upload into the
+  *Built:* `POST /api/documents/{doc_id}/file` (the undoable action `import.upload_file` with `attach_to`) copies the upload into the
   library and points the record at it, so its id, name, metadata, note and links stay; a PDF's pages are made from
-  the new file and the old file's pages go to the Trash; a folder, an empty upload and a missing record are refused
+  the new file and the old file's pages go to the Trash; a folder record, an empty upload and a missing record are refused
   (`fichero-server/tests/unit/api/test_attach_file_to_a_record.py`). The command line (`fichero documents attach-file`)
   and the MCP tool (`fichero_documents_attach_file`) are generated from the route. *Built, app half:* `DocumentService.attachFile` (`POST /api/documents/{doc_id}/file`) sends the
   bytes and `FileAttached.registerUndo` files the audit row for ⌘Z (`fichero/fichero/Services/DocumentService+PageIO.swift`).

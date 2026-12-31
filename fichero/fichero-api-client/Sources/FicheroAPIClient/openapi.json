@@ -31486,15 +31486,14 @@
               }
             }
           },
+          "404": {
+            "description": "No such record."
+          },
+          "413": {
+            "description": "The upload is over the size limit."
+          },
           "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
+            "description": "The upload is empty or unnamed, or the record is a folder."
           }
         }
       }
