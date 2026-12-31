@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from fichero_server.actions.registry import ActionContext, ChangeSpec, registry
 from fichero_server.api.auth import action_context
+from fichero_server.api.errors import ErrorDetail
 from fichero_server.api.main import get_library_database_for_write
 from fichero_server.db import Database
 from fichero_server.models import Document, DocType, FileType
@@ -114,9 +115,8 @@ def attach_to_record(
     summary="Attach a file to a record, or replace its file",
     response_model=FileAttached,
     responses={
-        404: {"description": "No such record."},
-        413: {"description": "The upload is over the size limit."},
-        422: {"description": "The upload is empty or unnamed, or the record is a folder."},
+        404: {"model": ErrorDetail, "description": "No such record."},
+        422: {"model": ErrorDetail, "description": "The upload is empty or unnamed, or the record is a folder."},
     },
 )
 async def attach_document_file(

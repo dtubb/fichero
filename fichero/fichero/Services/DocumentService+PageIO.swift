@@ -192,9 +192,10 @@ extension DocumentService {
         switch response {
         case .ok(let okResponse):
             return try okResponse.body.json
+        case .notFound(let error):
+            throw DocumentServiceError.serverError(try error.body.json.detail.sentence)
         case .unprocessableContent(let error):
-            let detail = try? error.body.json
-            throw DocumentServiceError.serverError(detail?.detail?.description ?? "Validation error")
+            throw DocumentServiceError.serverError(try error.body.json.detail.sentence)
         case .undocumented(let statusCode, let payload):
             let words = await EngineErrorDetail.message(from: payload)
             throw DocumentServiceError.serverError(words ?? "Fichero Server answered \(statusCode).")
