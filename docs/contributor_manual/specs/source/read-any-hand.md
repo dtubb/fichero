@@ -567,6 +567,9 @@ Reading order is scored by `readers.page.order-is-scored`; time and memory besid
   **Not built:** the adapter card (base, line count, curve point, calibration fit), choosing the measured-best base
   for a hand's script, and a per-hand adapter; the trained reader is per project. *Test to write:*
   test_hand_adapter_card.py.
+  Built (#9407): the read step's training is offered from 250 corrected lines when `counts["pretrained_base"]` names a
+  pretrained base, from 2,000 otherwise, and the sentence says so (test_train_offered_at_250_lines_with_a_base in
+  test_train_offers_5660.py); nothing yet sets `pretrained_base` from the project's reader.
 - `hands.index.nearest-hand-starts-the-new-one` — **[GAP]** (#5341 → #6975) line pictures are embedded and a new
   hand starts from the adapter of the nearest known hand in the project (and, where shared, beyond it), not from its
   script label; the choice and its distance are on the reading's maker. The same vectors are

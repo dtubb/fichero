@@ -247,7 +247,7 @@ def train_offers(recipe: dict | None, counts: dict[str, Any], *, stays_local: bo
                  clusters: list[str] | tuple[str, ...] = (), noise_band: dict[str, Any] | None = None,
                  stays_why: str | None = None) -> list[dict[str, Any]]:
     """One offer per recipe step a model can be trained for, in the recipe's order."""
-    from fichero_server.recipes.assemble import TRAIN_OFFERED_FROM_LINES
+    from fichero_server.recipes.assemble import TRAIN_OFFERED_FROM_LINES, TRAIN_OFFERED_FROM_LINES_WITH_BASE
     from fichero_server.recipes.bakeoff import readiness
 
     setting = setting or {"mode": "offered", "why": "no setting given"}
@@ -272,8 +272,13 @@ def train_offers(recipe: dict | None, counts: dict[str, Any], *, stays_local: bo
             why = counts.get("names_refusal", NO_NAMES_COUNT)
             ready = {"ready": why is None, "sentence": why}
         else:
-            ready = readiness(counts["pages"], counts["unmarked"],
-                              min_lines=at_least.get(job) or at_least.get(step.get("id")) or TRAIN_OFFERED_FROM_LINES)
+            named = at_least.get(job) or at_least.get(step.get("id"))
+            based = job == "read-a-line" and bool(counts.get("pretrained_base"))
+            ready = readiness(counts["pages"], counts["unmarked"], min_lines=named or (
+                TRAIN_OFFERED_FROM_LINES_WITH_BASE if based else TRAIN_OFFERED_FROM_LINES))
+            if job == "read-a-line" and not named and not based and ready["sentence"]:
+                ready["sentence"] += (f" With a pretrained base reader named, training is offered from "
+                                      f"{TRAIN_OFFERED_FROM_LINES_WITH_BASE} corrected lines.")
         offers.append({"step": step.get("id", job), "job": job, "title": TITLE, "ways": ways, "readiness": ready,
                        "setting": setting, "does": _does(setting["mode"]), "noise_band": noise_band})
     return offers

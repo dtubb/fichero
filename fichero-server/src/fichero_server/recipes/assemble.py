@@ -121,6 +121,8 @@ REWRITING_JOBS = frozenset({"correct", "translate-transliterate-normalise"})
 TRAIN_OFFERED_FROM_PAGES = 5_000
 #: Corrected lines a train step waits for before it is offered (its `offered_when`).
 TRAIN_OFFERED_FROM_LINES = 2_000
+#: The same, for a read step that starts from a pretrained base reader (`hands.adapter.per-hand-on-the-measured-base`).
+TRAIN_OFFERED_FROM_LINES_WITH_BASE = 250
 #: Memory left for macOS, the app and the engine when a model is resident (the 8 GB Air taught us).
 MEMORY_HEADROOM_GB = 2.0
 
