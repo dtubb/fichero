@@ -5,13 +5,13 @@ import os.log
 /// Service for centralized error handling and management
 @MainActor
 @Observable
-class ErrorService {
+public class ErrorService {
 
     // Singleton instance
-    static let shared = ErrorService()
+    public static let shared = ErrorService()
 
     // Current alert to show (for SwiftUI .alert() modifier)
-    var currentAlert: ErrorModel?
+    public var currentAlert: ErrorModel?
 
     // Error history for debugging and analytics
     private(set) var errorHistory: [ErrorModel] = []
@@ -30,7 +30,7 @@ class ErrorService {
     ///   - error: The error to report
     ///   - showUserFeedback: Whether to show feedback to the user
     ///   - completion: Completion handler with error handling result
-    func reportError(
+    public func reportError(
         _ error: Error,
         showUserFeedback: Bool = true,
         completion: ((ErrorModel) -> Void)? = nil
@@ -56,7 +56,7 @@ class ErrorService {
     /// - Parameters:
     ///   - errorModel: The error model to report
     ///   - showUserFeedback: Whether to show feedback to the user
-    func reportError(
+    public func reportError(
         _ errorModel: ErrorModel,
         showUserFeedback: Bool = true
     ) {
@@ -191,12 +191,12 @@ class ErrorService {
     /// Get recent errors for debugging purposes
     /// - Parameter limit: Maximum number of errors to return
     /// - Returns: Array of recent errors
-    func getRecentErrors(limit: Int = 10) -> [ErrorModel] {
+    public func getRecentErrors(limit: Int = 10) -> [ErrorModel] {
         return Array(errorHistory.prefix(limit))
     }
 
     /// Clear error history
-    func clearErrorHistory() {
+    public func clearErrorHistory() {
         errorHistory.removeAll()
     }
 
@@ -205,7 +205,7 @@ class ErrorService {
     ///   - errorModel: The error to recover from
     ///   - recoveryAction: The recovery action to attempt
     ///   - completion: Completion handler with recovery result
-    func attemptRecovery(
+    public func attemptRecovery(
         for errorModel: ErrorModel,
         recoveryAction: @escaping () async throws -> Void,
         completion: @escaping (Result<Void, Error>) -> Void

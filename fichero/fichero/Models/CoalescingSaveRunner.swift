@@ -26,14 +26,14 @@ import Observation
 /// silently substitutes or drops a request.
 @MainActor
 @Observable
-final class CoalescingSaveRunner {
+public final class CoalescingSaveRunner {
     /// True while a run (including coalesced re-runs) is in flight. Drives UI.
     private(set) var isSaving = false
 
     @ObservationIgnored private var active: Task<Void, Never>?
     @ObservationIgnored private var pending = false
 
-    func run(_ work: @escaping () async -> Void) async {
+    public func run(_ work: @escaping () async -> Void) async {
         // A run is already in flight — coalesce: mark dirty and await it. The
         // running loop re-invokes `work` because `pending` is set, so the latest
         // state reaches disk before this call returns.

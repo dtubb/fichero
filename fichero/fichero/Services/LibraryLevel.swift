@@ -15,33 +15,33 @@ import Foundation
 /// it. That disagreement is exactly what produced Marshall v3's state, where
 /// the library showed spreads, the user selected what the library showed, and
 /// every diary entry was extracted from a spread transcript.
-enum LibraryLevel: String, CaseIterable, Identifiable, Sendable {
+public enum LibraryLevel: String, CaseIterable, Identifiable, Sendable {
     /// The tree as held: openings AND whole pages side by side.
     case stored
     /// The content tier: openings resolve to their pages; a page that was
     /// never split passes through unchanged.
     case content
 
-    var id: String { rawValue }
+    public var id: String { rawValue }
 
     /// What the toggle says. Deliberately the reader's words, not the
     /// model's — someone browsing a diary thinks in spreads and pages, not in
     /// container nodes.
-    var title: String {
+    public var title: String {
         switch self {
         case .stored: return "Spreads"
         case .content: return "Pages"
         }
     }
 
-    var systemImage: String {
+    public var systemImage: String {
         switch self {
         case .stored: return "book.pages"
         case .content: return "doc"
         }
     }
 
-    var help: String {
+    public var help: String {
         switch self {
         case .stored:
             return "Show each photographed spread as one item"
@@ -53,7 +53,7 @@ enum LibraryLevel: String, CaseIterable, Identifiable, Sendable {
     /// The value sent to the engine. Kept explicit rather than reusing
     /// `rawValue` implicitly, so renaming a case for the UI cannot silently
     /// change the wire contract.
-    var wireValue: String {
+    public var wireValue: String {
         switch self {
         case .stored: return "stored"
         case .content: return "content"
@@ -70,7 +70,7 @@ enum LibraryLevel: String, CaseIterable, Identifiable, Sendable {
     /// back to spreads when they want the physical object.
     ///
     /// Wrong-but-one-click-away beats right-but-unreachable.
-    static let gridDefault: LibraryLevel = .content
+    public static let gridDefault: LibraryLevel = .content
 
     /// What the SIDEBAR uses — always `stored`, and not configurable.
     ///
@@ -79,5 +79,5 @@ enum LibraryLevel: String, CaseIterable, Identifiable, Sendable {
     /// one surface built to show it: you could never navigate TO a spread,
     /// only to its pages, and the parent/child relationship would vanish from
     /// the tree that exists to display relationships.
-    static let sidebar: LibraryLevel = .stored
+    public static let sidebar: LibraryLevel = .stored
 }
