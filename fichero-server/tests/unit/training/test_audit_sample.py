@@ -17,11 +17,9 @@ def test_audit_sample_draws_from_all_read_lines_seeded():
     assert ids != [ln["id"] for ln in evaluation.audit_sample(LINES, CORRECTED, seed="page-2")]
 
 
-def test_audit_and_corrected_error_are_reported_apart():
-    page = {"lines": [ln for ln in LINES if ln["id"] in CORRECTED],
-            "audit_lines": evaluation.audit_sample(LINES, CORRECTED, seed="page-1")}
-    reads = [ln["text"] for ln in page["lines"]]
-    got = evaluation.audit_scores(page, reads, lambda lines: [ln["text"] + "xx" for ln in lines])
-    assert got["corrected"]["diplomatic"]["cer"] == 0
-    assert got["audit"]["diplomatic"]["cer"] > 0
-    assert "audit" not in evaluation.audit_scores({**page, "audit_lines": []}, reads, lambda lines: [])
+def test_the_audit_cer_is_reported_apart_and_an_unread_audit_has_no_cer():
+    audit = evaluation.audit_sample(LINES, CORRECTED, seed="page-1")
+    assert evaluation.audit_score(audit, [ln["text"] for ln in audit], None)["diplomatic"]["cer"] == 0
+    assert evaluation.audit_score(audit, [ln["text"] + "xx" for ln in audit], None)["diplomatic"]["cer"] > 0
+    refused = evaluation.audit_score(audit, [], "failed: timeout")
+    assert refused["cer"] is None and "timeout" in refused["why"]

@@ -313,14 +313,12 @@ def audit_sample(lines: list[dict[str, Any]], corrected: set[str], seed: str) ->
     return random.Random(seed).sample(uncorrected, min(AUDIT_LINES, len(uncorrected)))
 
 
-def audit_scores(page: dict[str, Any], reads: list[str], read_audit: Callable[[list[dict[str, Any]]], list[str]]
-                 ) -> dict[str, dict[str, Any]]:
-    """The CER of the corrected lines (`reads` against the page's lines) and of the audit lines (read by
-    `read_audit`), apart; the audit is left out of a page with no audit lines."""
-    out = {"corrected": score_page([ln["text"] for ln in page["lines"]], reads)}
-    if page.get("audit_lines"):
-        out["audit"] = score_page([ln["text"] for ln in page["audit_lines"]], read_audit(page["audit_lines"]))
-    return out
+def audit_score(audit_lines: list[dict[str, Any]], reads: list[str], why: str | None) -> dict[str, Any]:
+    """The CER of the audit lines under every policy, or, when they were not read (`why`), no CER and why
+    (never a 100% for a refused read). The headline `scores` stay the corrected lines' alone."""
+    if why is not None:
+        return {"cer": None, "why": f"not read: {why}"}
+    return score_page([ln["text"] for ln in audit_lines], reads)
 
 
 def checked_pass(db: Any, page_id: str, checked: str | None) -> Any | None:
@@ -1038,9 +1036,15 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                 with collect_usage() as whole_usage:
                     whole, whole_peak = read_peak(lambda: _whole_page(
                         page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
+                    if page.get("audit_lines"):
+                        try:
+                            audit_reads, audit_why = read_lines(page["audit_lines"], page.get("frame"))
+                        except MemoryShortError:
+                            raise
+                        except Exception as exc:  # recorded on the page, never a 100% CER nor a failed job
+                            audit_reads, audit_why = [], f"failed: {exc}"
+                        judged_page["audit"] = audit_score(page["audit_lines"], audit_reads, audit_why)
                 judged_page.update(whole)
-                if page.get("audit_lines"):
-                    judged_page["by_source"] = audit_scores(page, reads, lambda ls: read_lines(ls, page.get("frame"))[0])
                 whole_seconds = time.monotonic() - whole_began
                 seconds += whole_seconds
                 judged_page["seconds"] = round(page_seconds + whole_seconds, 3)
