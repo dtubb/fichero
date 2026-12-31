@@ -22,6 +22,7 @@ from fichero_server.security.bind_host import listen_port
 _TRUE_VALUES = {"1", "true", "yes", "on"}
 _LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}
 SUPPORTED_CONNECTION_MODEL = "ssh-loopback"
+_PROBE_TIMEOUT_SECONDS = 5
 logger = logging.getLogger(__name__)
 
 
@@ -66,6 +67,7 @@ def _tailnet_status(env: Mapping[str, str]) -> tuple[str, str | None]:
             capture_output=True,
             check=True,
             text=True,
+            timeout=_PROBE_TIMEOUT_SECONDS,  # a hung CLI must not hold /api/health (#9434)
         )
     except FileNotFoundError:
         reason = "tailscale CLI not installed"
@@ -73,6 +75,10 @@ def _tailnet_status(env: Mapping[str, str]) -> tuple[str, str | None]:
         return "not_installed", reason
     except subprocess.CalledProcessError as exc:
         reason = (exc.stderr or exc.stdout or str(exc)).strip() or "tailscale serve status failed"
+        logger.warning("Tailnet serve detection failed for %s: %s", tailnet_url, reason)
+        return "unknown", reason
+    except (OSError, subprocess.SubprocessError) as exc:  # timeout, permission (sandbox), anything else the CLI call raises
+        reason = f"tailscale serve status could not be read: {exc!r}"
         logger.warning("Tailnet serve detection failed for %s: %s", tailnet_url, reason)
         return "unknown", reason
 
