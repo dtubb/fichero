@@ -39,5 +39,28 @@ def test_research_bugs_md_sections_become_findings():
     assert [f.title for f in found] == ["Search ignores accents"]
     f = found[0]
     assert (f.what_happened, f.expected, f.repo, f.files) == ('Searching "cafe" misses "café".', "Both match.", intake.FICHERO_REPO, ())
+    assert intake.FICHERO_REPO == "dtubb/fichero"
     assert "What" not in refused[0].reason and "Expected" in refused[0].reason
     assert refused[0].name == "Incomplete section"
+
+
+def test_a_wrongly_typed_field_is_refused_and_the_rest_are_read(tmp_path):
+    ok = '"title":"t","what_happened":"w","steps_to_reproduce":["s"],"expected":"e","actual":"a","severity":"P1","source":{"lane":"l","commit":"c"}'
+    (tmp_path / "ok.json").write_text("{%s}" % ok)
+    bad = {
+        "evidence_int.json": ok + ',"evidence":[5]',
+        "steps_str.json": ok.replace('["s"]', '"abc"'),
+        "evidence_str.json": ok + ',"evidence":"abc"',
+        "title_int.json": ok.replace('"title":"t"', '"title":5'),
+        "source_str.json": ok.replace('{"lane":"l","commit":"c"}', '"l"'),
+        "source_nocommit.json": ok.replace(',"commit":"c"', ""),
+    }
+    for name, body in bad.items():
+        (tmp_path / name).write_text("{%s}" % body)
+    (tmp_path / "dir.json").mkdir()
+    found, refused = intake.read_findings(tmp_path)
+    assert [f.title for f in found] == ["t"]
+    assert {r.name for r in refused} == set(bad) | {"dir.json"}
+    for name, field in (("evidence_int.json", "evidence"), ("steps_str.json", "steps_to_reproduce"), ("evidence_str.json", "evidence"),
+                        ("title_int.json", "title"), ("source_str.json", "source"), ("source_nocommit.json", "source")):
+        assert field in _refusal(refused, name).reason

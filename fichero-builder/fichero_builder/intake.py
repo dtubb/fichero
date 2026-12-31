@@ -7,7 +7,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-FICHERO_REPO = "fichero"
+from .waves import REPO as FICHERO_REPO
+
 SEVERITIES = ("P0", "P1", "P2", "P3")
 REQUIRED = ("title", "what_happened", "steps_to_reproduce", "expected", "actual", "severity", "source")
 OPTIONAL = ("evidence", "files", "behaviour", "test", "stack", "repo")
@@ -17,16 +18,16 @@ OPTIONAL = ("evidence", "files", "behaviour", "test", "stack", "repo")
 class Finding:
     title: str
     what_happened: str
-    steps_to_reproduce: tuple
+    steps_to_reproduce: tuple[str, ...]
     expected: str
     actual: str
     severity: str
-    source: dict
-    evidence: tuple = ()
-    files: tuple = ()
+    source: dict[str, str]
+    evidence: tuple[str, ...] = ()
+    files: tuple[str, ...] = ()
     behaviour: str = ""
     test: str = ""
-    stack: tuple = ()
+    stack: tuple[str, ...] = ()
     repo: str = FICHERO_REPO
 
 
@@ -36,7 +37,7 @@ class Refusal:
     reason: str
 
 
-def parse_finding(data, directory: Path) -> Finding:
+def parse_finding(data: object, directory: Path) -> Finding:
     """One finding from decoded JSON; ValueError names the field at fault."""
     if not isinstance(data, dict):
         raise ValueError("a finding is a JSON object")
@@ -48,6 +49,15 @@ def parse_finding(data, directory: Path) -> Finding:
         raise ValueError("unknown field: " + ", ".join(unknown))
     if data["severity"] not in SEVERITIES:
         raise ValueError(f"severity {data['severity']!r} is not one of {', '.join(SEVERITIES)}")
+    for k in ("steps_to_reproduce", "evidence", "files", "stack"):
+        if k in data and not (isinstance(data[k], list) and all(isinstance(i, str) for i in data[k])):
+            raise ValueError(f"{k} must be a list of strings")
+    for k in ("title", "what_happened", "expected", "actual", "behaviour", "test", "repo"):
+        if k in data and not isinstance(data[k], str):
+            raise ValueError(f"{k} must be a string")
+    src = data["source"]
+    if not (isinstance(src, dict) and isinstance(src.get("lane"), str) and isinstance(src.get("commit"), str)):
+        raise ValueError("source must be an object with string lane and commit")
     root = directory.resolve()
     for p in data.get("evidence", []):
         if not (root / p).resolve().is_relative_to(root):
@@ -57,13 +67,13 @@ def parse_finding(data, directory: Path) -> Finding:
     return Finding(**lists, **scalars)
 
 
-def read_findings(directory: Path):
+def read_findings(directory: Path) -> tuple[list[Finding], list[Refusal]]:
     """(findings, refusals) for every `*.json` in `directory`, in name order."""
     found, refused = [], []
     for path in sorted(Path(directory).glob("*.json")):
         try:
             found.append(parse_finding(json.loads(path.read_text()), path.parent))
-        except ValueError as e:  # json.JSONDecodeError is a ValueError
+        except (ValueError, OSError) as e:  # json.JSONDecodeError is a ValueError
             refused.append(Refusal(path.name, str(e)))
     return found, refused
 
@@ -71,7 +81,7 @@ def read_findings(directory: Path):
 _LINES = (("Tool", "tool"), ("What happened", "what_happened"), ("Expected", "expected"))
 
 
-def read_research_bugs(path: Path):
+def read_research_bugs(path: Path) -> tuple[list[Finding], list[Refusal]]:
     """(findings, refusals) for a research worker's `fichero-bugs.md`: one finding per `##` heading. A section missing a
     `Tool:`, `What happened:` or `Expected:` line is refused under its heading."""
     found, refused = [], []
