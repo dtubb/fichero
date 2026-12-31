@@ -7,9 +7,9 @@
 //  needs it. A source check, like the rest of the shell guards: the body text names no store read.
 //
 
+@testable import Fichero
 import Foundation
 import Testing
-@testable import Fichero
 
 struct ContentViewBodyReadsNoStoresTests {
 
