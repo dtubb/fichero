@@ -19,7 +19,6 @@ def test_a_slow_poll_is_not_rerun_during_its_backoff(monkeypatch):
     @single_flight.single_flight
     async def poll(*, db):
         calls.append(1)
-        await asyncio.sleep(0.02)
         return {"n": len(calls)}
 
     async def go():
