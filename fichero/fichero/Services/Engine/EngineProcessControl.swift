@@ -13,11 +13,4 @@ extension EmbeddedBackendService: EngineProcessControl {
         crashLoopGuard.cleanRestart()
         stop(askedBy: caller)
     }
-
-    /// The awaited form for the Retry and Restart Server the person asks for (`EngineLifecycleController.retry()`): also not a
-    /// crash, so it forgets the count too (#8043).
-    func stopAndAwaitExitForRestart(askedBy caller: String) async {
-        crashLoopGuard.cleanRestart()
-        await stopAndAwaitExit(policy: .restart, askedBy: caller)
-    }
 }
