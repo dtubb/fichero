@@ -877,6 +877,33 @@ Fichero Server holds the proposals and the tags (`processing-model.md`, `recipes
   write):* IdentifyReviewTableTests, bulkAcceptTakesOnlyRowsAtOrAboveTheThreshold and
   editingACellThenAcceptingTagsTheCorrectedValue.
 
+### I. Recipes and steps cite their sources (#9409; with #9349 and #9394)
+
+Every recipe and every step says where its design comes from. The shipped recipes' cards and the share file carry the
+same list (`source/recipe-designer.md`, section 13).
+
+- `recipes-window.sources.step-and-recipe-carry-sources` — **[GAP]** (#9409; Fichero Server) a step and a recipe carry a
+  list of sources. A source is a project item (a paper), a knowledge-graph claim (quote and page), a measured run or
+  bake-off in this project, or a person's note, each with a short why (for example "reviewer differs from the reader:
+  correction helped only with a different model", with the claim). *Test (to write):* test_recipe_sources.py, a step
+  with a source of each of the four kinds reads back with its why, and a source with no why is refused.
+- `recipes-window.sources.shown-on-the-step-card` — **[GAP]** (#9409; app) the step's card shows its Sources; a source
+  opens its claim or page in one click; Copy Citation puts it on the clipboard in the project's citation style (#9394).
+  *Test (to write):* RecipeSourcesTests, a claim source opens the page, and Copy Citation gives the style's text.
+- `recipes-window.sources.a-change-cites-its-reason` — **[GAP]** (#9409; Fichero Server) when a step's model or settings
+  change, the change records its reason and sources: a bake-off winner, a paper's finding or the owner's ruling. A change
+  with none is flagged as unexplained, as an agent's change to a project's readers is today. *Test (to write):*
+  test_recipe_sources.py, a model change with a bake-off source is recorded and one with none is flagged.
+- `recipes-window.sources.shipped-steps-cite-in-the-card` — **[GAP]** (#9409, #9349; Fichero Server) a shipped recipe's
+  card YAML has a `sources:` field on the recipe and on each step; a test fails a shipped step with no source or with
+  "none: owner choice". The paleographic review presets (`transcribe_paleography`, the three-lens
+  `transcribe_paleography_review`) cite per lens (abbreviations, letterforms, period spelling, diplomatic against
+  normalised) the papers or practice it rests on (owner 2026-12-31). *Test (to write):* test_shipped_recipe_sources.py,
+  every shipped step has a source, and each paleography lens names its own.
+- `recipes-window.sources.export-carries-the-bibliography` — **[GAP]** (#9409; Fichero Server) a recipe exported or
+  published carries its bibliography (see `designer.share.export-carries-bibliography`). *Test (to write):*
+  test_recipe_sources.py, an export lists every source of every step once.
+
 ## What it replaces: the existing specs, mapped
 
 | Spec | Moves into the window | Stays where it is | Goes |
@@ -1134,6 +1161,22 @@ Section G. App only; after Stage 1, which builds the window these steps change.
 `recipes-window.toolbar.run`. The Teach tab's and view's controls keep the `training-window.*` identifiers listed in
 `training-window.md`.
 
+### Stage 9 — Recipes and steps cite their sources (#9409)
+
+Section I. After Stage 2, which builds the step list and the step card these lines extend.
+
+#### Step 9.1 — Fichero Server: sources on steps and recipes, changes that cite, shipped cards
+- Behaviours: `recipes-window.sources.step-and-recipe-carry-sources`, `recipes-window.sources.a-change-cites-its-reason`, `recipes-window.sources.shipped-steps-cite-in-the-card`, `recipes-window.sources.export-carries-the-bibliography`
+- Tests: test_recipe_sources.py, test_shipped_recipe_sources.py (to write, in Fichero Server's `tests/unit/recipes/`; each fails first)
+- Depends on: 2.1
+- Size: M
+
+#### Step 9.2 — The step card shows Sources, opens them and copies the citation
+- Behaviours: `recipes-window.sources.shown-on-the-step-card`
+- Tests: RecipeSourcesTests (to write)
+- Depends on: 9.1, 2.2
+- Size: S
+
 ### Folder recipes (#8351)
 
 The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.
@@ -1142,6 +1185,7 @@ The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; thi
 ## Decisions
 
 - 2026-12-19 manager (#8125): Part 6 (one Compare) comes after the Models window's search is fixed (models-and-compute-window.md:575, BROKEN) and 'runs on' is honoured (ai.where.runs-on-is-honoured). (moved from the old build order, §Recipes consolidation order (#8125), #8514)
+- 2026-12-31 owner: Every recipe and every step cites where its design comes from (papers, claims, measured runs, notes), shown in the Recipes window; a change cites its reason; shipped recipes cite in their cards; the paleographic review presets cite per lens (#9409, #9349).
 - 2026-12-10 owner: recipes-window is placed in tier 5 at line 18 before workflows, no longer planned (owner's rulings of 2026-12-10 and the Recipes window and training proposal); written 2026-12-11. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
 - 2026-12-10 owner: One Recipes window: the main window's Workflows mode moves there, hidden in the main window first and mounted in the window from the views that exist; the words are recipe, step, tool, instructions and ingredients; training is part of a step, fine-tuned there; Models and Providers keeps the models; tools also run from the run bar and the context menu, which waits on Fichero Server running one tool alone (a run names a saved step; checked 2026-12-11). (moved from the old build order, §In order, #8514)
 
