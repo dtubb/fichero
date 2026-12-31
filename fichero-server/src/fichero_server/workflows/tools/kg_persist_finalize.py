@@ -88,6 +88,17 @@ def _vector_row_count(db, table_name: str) -> int:
         raise
 
 
+def _require_embedder(db) -> None:
+    """Fail clearly, not degrade: a KG without embeddings is not finished, so a missing model ends the run naming the model (#7410)."""
+    try:
+        db._ensure_embedder()
+    except Exception as exc:
+        raise RuntimeError(
+            f"KG Persist / Finalize needs the embedding model {db._get_embedding_model_name()}, which cannot be loaded here ({exc}). "
+            "Download the embedding model in Fichero's model settings, then run this step again."
+        ) from exc
+
+
 @register_tool(
     name="kg_persist_finalize",
     parallelism="reducing",
@@ -201,9 +212,13 @@ async def kg_persist_finalize(
         3,
         message="Refreshing canonical KG embeddings when needed",
     )
-    if _vector_row_count(db, KG_ENTITY_EMBEDDINGS_TABLE) != len(entities):
+    entities_stale = _vector_row_count(db, KG_ENTITY_EMBEDDINGS_TABLE) != len(entities)
+    claims_stale = _vector_row_count(db, KG_CLAIM_EMBEDDINGS_TABLE) != len(claims)
+    if entities_stale or claims_stale:
+        _require_embedder(db)
+    if entities_stale:
         summary["entity_vectors_indexed"] = db.embed_entities(entities)
-    if _vector_row_count(db, KG_CLAIM_EMBEDDINGS_TABLE) != len(claims):
+    if claims_stale:
         summary["claim_vectors_indexed"] = db.embed_claims(claims)
     await emit_progress_event(
         progress_callback,
