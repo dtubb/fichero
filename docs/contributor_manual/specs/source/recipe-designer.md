@@ -1753,8 +1753,7 @@ On the open questions of the 2026-10-30 additions; question 6 (the defaults tabl
 - `designer.share.export-carries-bibliography` — **[GAP]** (#9409; owner 2026-12-31) a recipe exported or published
   carries the bibliography of its sources, those of the recipe and of each step, defined in
   `ui/recipes-window.md` section I. Acceptance: an export of a recipe whose steps cite sources lists each once, and a
-  step with none is named in the export's report. *Test (to write):* test_recipe_sources.py in
-  fichero-server/tests/unit/recipes/.
+  step with none is named in the export's report. *Test (to write):* test_recipe_sources.py.
 
 ### Folder recipes (#8351)
 
@@ -2118,7 +2117,9 @@ Written for the builder 2026-11-07 (spec-writer). **Built:** nothing: `recipes/s
 
 #### Step 14.3 — An exported recipe carries its bibliography (#9409)
 - Behaviours: `designer.share.export-carries-bibliography`
-- Tests: fichero-server/tests/unit/recipes/test_recipe_sources.py (to write)
+- Tests: test_recipe_sources.py (not yet written, in Fichero Server's `tests/unit/recipes/`)
+- Files: Fichero Server's recipe export code.
+- Done when: test_recipe_sources.py passes.
 - Depends on: 14.1
 - Size: S
 

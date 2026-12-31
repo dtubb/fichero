@@ -1168,12 +1168,16 @@ Section I. After Stage 2, which builds the step list and the step card these lin
 #### Step 9.1 — Fichero Server: sources on steps and recipes, changes that cite, shipped cards
 - Behaviours: `recipes-window.sources.step-and-recipe-carry-sources`, `recipes-window.sources.a-change-cites-its-reason`, `recipes-window.sources.shipped-steps-cite-in-the-card`, `recipes-window.sources.export-carries-the-bibliography`
 - Tests: test_recipe_sources.py, test_shipped_recipe_sources.py (to write, in Fichero Server's `tests/unit/recipes/`; each fails first)
+- Files: Fichero Server's recipe store, change record and shipped recipe cards.
+- Done when: test_recipe_sources.py and test_shipped_recipe_sources.py pass.
 - Depends on: 2.1
 - Size: M
 
 #### Step 9.2 — The step card shows Sources, opens them and copies the citation
 - Behaviours: `recipes-window.sources.shown-on-the-step-card`
 - Tests: RecipeSourcesTests (to write)
+- Files: the step card view in the Recipes window.
+- Done when: RecipeSourcesTests passes.
 - Depends on: 9.1, 2.2
 - Size: S
 
