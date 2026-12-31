@@ -307,13 +307,31 @@ class SidebarSelectionState {
     func routeAfterHighlight(_ primary: SidebarDestination?) {
         routingToken &+= 1
         let token = routingToken
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.routingDelay) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.routingToken == token else { return }
-                InteractionProfile.lap(.selectionCommit, "highlight")
-                if self.selectedDestination != primary { self.selectedDestination = primary }
-            }
+        Self.afterHighlight { [weak self] in
+            guard let self, self.routingToken == token else { return }
+            InteractionProfile.lap(.selectionCommit, "highlight")
+            if self.selectedDestination != primary { self.selectedDestination = primary }
         }
+    }
+
+    /// Runs `work` after the highlight's frame is drawn (`routingDelay`): the one scheduling seam for every
+    /// click's follow-up, sidebar or Library pane.
+    static func afterHighlight(_ work: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + routingDelay) {
+            MainActor.assumeIsolated(work)
+        }
+    }
+
+    /// Whether the event being handled is a pointer click, as opposed to a key press or a programmatic write.
+    @MainActor static var currentEventIsPointerClick: Bool {
+        #if os(macOS)
+        switch NSApp.currentEvent?.type {
+        case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp: return true
+        default: return false
+        }
+        #else
+        return false
+        #endif
     }
 
     var selectedItemId: String? {

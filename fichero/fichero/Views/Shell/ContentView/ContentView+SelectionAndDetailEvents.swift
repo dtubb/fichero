@@ -34,9 +34,12 @@ extension ContentView {
         // knowledge-surface reveal.
         sourceRevealDocument = nil
         // Persist browser selection to @SceneStorage
-        if let encoded = try? JSONEncoder().encode(newSelection) {
-            browserSelectionData = encoded
+        // On a click the encode waits for the highlight's frame (`SidebarSelectionState.afterHighlight`).
+        let clickDriven = SidebarSelectionState.currentEventIsPointerClick
+        let persist = {
+            if let encoded = try? JSONEncoder().encode(newSelection) { browserSelectionData = encoded }
         }
+        if clickDriven { SidebarSelectionState.afterHighlight(persist) } else { persist() }
         rememberRunSelection(newSelection)
         let primaryId = shellPrimarySelectionId(
             in: newSelection, orderedBy: selectedDocuments
@@ -119,7 +122,17 @@ extension ContentView {
         }
         if let doc = selectedDocuments.first(where: { $0.id == firstId }) {
             NavTrace.log("selChange.promote", "\(firstId) (rewrite; had \(detailDocument?.id ?? "nil"))")
-            detailDocument = doc
+            // A click's promotion follows its highlight (`afterHighlight`) rather than riding the click's
+            // transaction; the latest click wins because it is the one still the primary.
+            if clickDriven {
+                SidebarSelectionState.afterHighlight {
+                    if shellPrimarySelectionId(in: browserSelection, orderedBy: selectedDocuments) == firstId {
+                        detailDocument = doc
+                    }
+                }
+            } else {
+                detailDocument = doc
+            }
             return
         }
         // Selection promotion must not silently fall through when the selected

@@ -298,7 +298,7 @@ extension LibraryView {
         // caller in THIS event; the panes that follow the preview (Preview, Inspector, Reader) rebuild
         // on the NEXT turn of the main run loop, so the highlight draws first instead of waiting for
         // the heaviest pane. FIFO: a quicker second click still lands last.
-        DispatchQueue.main.async {
+        SidebarSelectionState.afterHighlight {
             if cursorOnly {
                 onPageFocus(doc)
             } else {
