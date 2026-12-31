@@ -9,10 +9,29 @@ thread held every re-exec (the 13:55 batch never went live). Now the daily build
 from __future__ import annotations
 
 import fcntl
+import functools
 import os
 import signal
 import time
 from pathlib import Path
+
+
+class LockWaitExpired(TimeoutError):
+    """A lane's wait for the build lock outlived `[check].build_lock_wait_s`."""
+
+
+def not_run_on_wait_expired(fn):
+    """local.reliable.build-lock-wait-is-bounded (#8728): a lane build/test that waited out the lock's default limit is NOT RUN (lock_busy), never a crash; the caller's NOT RUN rule applies."""
+    @functools.wraps(fn)
+    def run(*a, **k):
+        try:
+            return fn(*a, **k)
+        except LockWaitExpired as e:
+            if k.get("lock_wait_s") is not None:  # the caller set its own limit and handles the TimeoutError itself
+                raise
+            return {"ok": False, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": f"NOT RUN: {e}", "stderr_tail": "", "results": []}
+    return run
+
 
 FIRST_S = 600.0  # a daily build waiting this long gets the build lock before new check builds (after trains)
 POLL_S = 0.5  # under check_tool.BUILD_YIELD_S: a yielding check's gap is long enough for the daily builds to take the lock

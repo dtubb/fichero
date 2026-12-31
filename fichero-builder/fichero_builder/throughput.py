@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import journal, train_areas
 
 HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pinned", "red-on-base", "slow-step",
         "the brief asks", "the worktree has no comm", "NOT READY")
@@ -62,7 +62,7 @@ def _q(v: list, p: float):
 
 
 def area(r: dict) -> str:
-    return r.get("area") if r.get("area") in AREAS else "app"  # a train row with no area is the app one (queue: area_of None = "app")
+    return a if (a := train_areas.family(r.get("area"))) in AREAS else "app"  # a train row with no area is the app one (queue: area_of None = "app")
 
 
 def _t(ts: str) -> dt.datetime:

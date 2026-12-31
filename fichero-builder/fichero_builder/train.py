@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import autofix, git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, work
+from fichero_builder import autofix, git_locks, journal, package_only, rung_stall, runner_wait, swift_reach, train_areas, work
 from fichero_builder.train_files import failure_line as _failure_line, writable as _writable
 from fichero_builder.train_budget import budget, cut, over, settle  # noqa: F401  (`budget` is read as train.budget)
 from fichero_builder.train_size import credit_dirs, next_size, size_after, verdict  # noqa: F401  (read as train.next_size and so on)
@@ -68,13 +68,14 @@ class Cfg:
     reds_fix_after_min: float = 120.0  # local.reds.each-entry-has-a-fix-step-a-cap-and-an-end: an entry this old with no fix step gets one
     reds_max: int = 25  # more entries: one alert, and no new flaky entry while over
     reds_expire_h: float = 72.0  # an entry this old: one alert naming it and its fix step
+    testers: tuple = ()  # #9183: [train.<area>].testers, set by train_areas.overlay: who may give that area's train its verdict
     areas: dict = field(default_factory=dict)  # local.train.settings-per-area: {area: {AREA_KEYS key: value}} from `[train.<area>]`; train_areas.overlay applies it
 
 
 def load(rules: dict) -> Cfg:
     """`[train]` of the rules; a missing table is the defaults, an unknown key or a bad value refuses."""
     t = rules.get("train", {})
-    if unknown := sorted(set(t) - KEYS - {"docs", "app", "other"}):
+    if unknown := sorted(set(t) - KEYS - set(train_areas.AREAS)):
         raise ValueError(f"harness.toml [train]: unknown keys {unknown}")
     cfg = Cfg(enabled=bool(t.get("enabled", True)), min_steps=int(t.get("min_steps", 4)), max_wait_min=float(t.get("max_wait_min", 45)),
               max_run_min=float(t.get("max_run_min", 30)), max_steps=int(t.get("max_steps", 6)), overlap=int(t.get("overlap", 1)),
@@ -101,22 +102,20 @@ def load(rules: dict) -> Cfg:
         raise ValueError("harness.toml [train]: size_floor is 0 (off) or more, size_min is 1 (no floor) or more")
     if cfg.min_steps < 1 or cfg.max_steps < 1 or cfg.max_wait_min <= 0 or cfg.max_run_min <= 0:
         raise ValueError("harness.toml [train]: min_steps and max_steps must be at least 1, max_wait_min and max_run_min above 0")
-    from fichero_builder import train_areas
     return train_areas.apply(cfg, t)
 
 
 def area_of(files: list[str] | None, build_paths: tuple, guard_inputs: dict) -> str:
-    """local.train.one-area-per-train: "docs" when every path is under docs/ or is a top-level `*.md`, and none is a file a guard reads (a
-    [check.guard_inputs] entry naming a file, or a path under one); "app" when any path is under `build_paths`; else "other". An `.md`
-    anywhere else (server prompts, `fichero/AGENTS.md`) is code the program loads, never docs. A diff that could not be read (None) or
-    is empty is "app", the widest ladder. A guard input that is a directory does not make its docs non-docs: the docs train runs the
-    guards its diff touches."""
-    if not files:
-        return "app"
+    """local.train.one-area-per-train: "docs" when every path is under docs/ or a top-level `*.md` and no guard reads it ([check.guard_inputs] file entries; a
+    directory entry does not count); else by the code: "app" (Swift), "app+engine" (Swift with other code, #9183), "builder" (fichero-builder/ and scripts/ only), else "engine".
+    A doc beside code is judged with it; an `.md` elsewhere is code; an unreadable (None) or empty diff is "app", the widest ladder."""
     listed = {e.rstrip("/") for v in guard_inputs.values() for e in v if "." in e.rstrip("/").rsplit("/", 1)[-1]}
-    if all((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed) for f in files):
-        return "docs"
-    return "app" if work.app_changed(files, build_paths) else "other"
+    code = [f for f in files or () if not ((f.startswith("docs/") or ("/" not in f and f.endswith(".md"))) and not any(f == e or f.startswith(e + "/") for e in listed))]
+    if not code:
+        return "docs" if files else "app"
+    if work.app_changed(code, build_paths):  # a doc beside code takes the area of that code (never turns a builder step into engine)
+        return "app+engine" if [f for f in code if not f.startswith(tuple(build_paths)) and f not in work.CONTRACT_OUTPUTS] else "app"
+    return "builder" if all(f.startswith(train_areas.BUILDER_PATHS) for f in code) else "engine"
 
 
 def due(since: list[float], now: float, cfg: Cfg, recent=()) -> bool:
@@ -1260,18 +1259,18 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
     `guard_data`: head -> the guard DATA files the manager approved for that step (queue.guard_data_for), kept as the candidate's copy
     at `guards` (#7728)."""
     from fichero_builder import check_tool, hosted_swift, hosted_whole, jail, land_tool, machines, xctestplan
-    from fichero_builder.train_files import already_present, files_changed
+    from fichero_builder.train_files import _diff, already_present, files_changed
     cfg = check_tool.load(pinned)
     REPO[0] = str(repo)
     hosted = hosted_swift_setup(pinned, repo)
     base = base or land_tool.resolve_branch(repo, branch)  # a second train's base is the first one's candidate
-    n = [0]
+    n, made = [0], {}
 
     def merge(heads):
         n[0] += 1
         cand, bad = git_merge(repo, base, heads, f"refs/train/{tid}-{n[0]}", tuple(cfg.generated), rebake if cfg.rebake else None, tid)
         if cand:
-            CAND.setdefault(tid, cand)
+            CAND.setdefault(tid, cand); made[tuple(heads)] = cand  # noqa: E702
         return cand, bad
 
     def rebake(merged: str, only: list | None = None) -> dict | None:
@@ -1408,7 +1407,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
                 g = guards_on(cand, list(only), data)
                 return bool(g.get("ok")), "\n".join(f"{x['name']}: {'ok' if x.get('ok') else 'red'}" for x in g.get("results") or [])
             if name == "whole-tests":
-                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()), facts=facts)
+                return hosted_whole.beside(whole_on, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=whole_dirs(files, cfg, owed_now()), facts=facts, area=area)
             if name == "security":
                 return scans_on(name, tree, cand, files)
             if name == "guards":
@@ -1673,7 +1672,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
 
     def rungs_for(heads):
         heads_now[:] = list(heads)
-        files = sorted({f for h in heads for f in files_changed(repo, base, h)})
+        files = sorted(_diff(repo, "--name-only", base, made[tuple(heads)]).stdout.split()) if tuple(heads) in made else sorted({f for h in heads for f in files_changed(repo, base, h)})  # ponytail: the union only for heads no merge was made of
         names = names_for(files, tuple(cfg.build_paths), check_tool.ui_required, whole_dirs(files, cfg, owed_now()), scans, bool(cfg.ui_smoke), area, pk := tuple(check_tool.swift_packages(repo)), core := check_tool.swift_core_required(files, list(pk)), route=package_only.route_for(repo, base, heads, files, pk, core))
         if "swift-tests" in names and cfg.swift_tests and cfg.swift_canary and "t" not in canary:  # beside the guards: a fit runner costs no wall time
             canary["t"] = threading.Thread(target=check_tool.swift_canaries, args=(repo, cfg), name=f"canary-{tid}")

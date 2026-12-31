@@ -75,7 +75,7 @@ class Config:
     swift_client_dir: str = ""          # #8600: the generated API client's source dir: a changed file under it runs the suites that name its module (swift_reach)
     swift_tests_budget_s: float = 0     # #8596: the swift-tests rung's own budget for its test run; past it the rung is red `swift-tests over budget` naming the test; 0 = the train's limit
     build_lock: str = ""                # a lock file: one build at a time on the machine ("" = no lock)
-    build_lock_per_runner: bool = False # local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
+    build_lock_wait_s: float = 3600.0; build_lock_per_runner: bool = False # noqa: E702 - [check].build_lock_wait_s (s; 0 = no limit): a build-lock caller with no limit of its own gives up then, with a wait-expired row. local.speed.swift-runs-side-by-side (#7762): one build at a time per build runner entry and stable tree, not per machine; off = one at a time
     build_tree: str = ""                # a STABLE worktree path the build runs in, so xcodebuild is incremental ("" = the scratch tree)
     daily_tests: tuple = ()  # test files run once a day on the loop's checkout (every tree-scanning guardrail test, 2026-11-08)
     daily_builds: dict = field(default_factory=dict)  # {name: xcodebuild argv}: once a day on build_remote, never here (#6390)
@@ -205,7 +205,7 @@ def load(root) -> Config:
         pytest_config=c.get("pytest_config", d.pytest_config), pytest_plugins=tuple(c.get("pytest_plugins", d.pytest_plugins)), max_files=c.get("max_files", d.max_files),
         bound_exclude=tuple(c.get("bound_exclude", d.bound_exclude)), max_lines=c.get("max_lines", d.max_lines), max_commits=c.get("max_commits", d.max_commits), build_paths=tuple(c.get("build_paths", d.build_paths)), product_paths=tuple(c.get("product_paths", d.product_paths)),
         build=tuple(c.get("build", d.build)), build_ios=tuple(c.get("build_ios", d.build_ios)), build_timeout_s=c.get("build_timeout_s", d.build_timeout_s), swift_core_timeout_s=float(c.get("swift_core_timeout_s", d.swift_core_timeout_s)), swift_tests_budget_s=float(c.get("swift_tests_budget_s", d.swift_tests_budget_s)), swift_client_dir=c.get("swift_client_dir", d.swift_client_dir),
-        build_lock=c.get("build_lock", d.build_lock), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), append_only=tuple(c.get("append_only", d.append_only)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
+        build_lock=c.get("build_lock", d.build_lock), build_lock_wait_s=float(c.get("build_lock_wait_s", d.build_lock_wait_s)), build_lock_per_runner=bool(c.get("build_lock_per_runner", d.build_lock_per_runner)), build_tree=c.get("build_tree", d.build_tree), build_remote=c.get("build_remote", d.build_remote), worker_test_remote=c.get("worker_test_remote", d.worker_test_remote), measure_folder=c.get("measure_folder", d.measure_folder), build_remotes=tuple(c.get("build_remotes", d.build_remotes)), night_hours=tuple(c.get("night_hours", d.night_hours)), night_build_remotes=tuple(c.get("night_build_remotes", d.night_build_remotes)), local_fallback=bool(c.get("local_fallback", d.local_fallback)), local_min_free_gb=float(c.get("local_min_free_gb", d.local_min_free_gb)), daily_builds={k: tuple(v) for k, v in c.get("daily_builds", {}).items()}, daily_tests=tuple(c.get("daily_tests", ())), routes_file=c.get("routes_file", d.routes_file), generated=tuple(c.get("generated", d.generated)), append_only=tuple(c.get("append_only", d.append_only)), rebake=tuple(c.get("rebake", d.rebake)), rebake_issue=c.get("rebake_issue", d.rebake_issue), regen=tuple(c.get("regen", d.regen)), autofix=tuple(c.get("autofix", d.autofix)), engine_repo=c.get("engine_repo", d.engine_repo), actions=tuple(c.get("actions", d.actions)), actions_timeout_s=float(c.get("actions_timeout_s", d.actions_timeout_s)), perf=dict(c.get("perf", {})), security=dict(c.get("security", {})),
         always_tests=tuple(c.get("always_tests", ())), tests_by_reach=bool(c.get("tests_by_reach", False)), preboard_affected=bool(c.get("preboard_affected", False)), ui_tests=tuple(c.get("ui_tests", ())), ui_runner=c.get("ui_runner", d.ui_runner), ui=dict(c.get("ui", {})), swift_tests=tuple(c.get("swift_tests", ())), swift_test_target=c.get("swift_test_target", d.swift_test_target), swift_test_dir=c.get("swift_test_dir", d.swift_test_dir), swift_smoke=tuple(c.get("swift_smoke", ())), ui_smoke=tuple(c.get("ui_smoke", ())), ui_smoke_budget_s=int(c.get("ui_smoke_budget_s", d.ui_smoke_budget_s)),
         swift_canary=tuple(c.get("swift_canary", d.swift_canary)), swift_canary_limit_s=int(c.get("swift_canary_limit_s", d.swift_canary_limit_s)),
         swift_canary_max_age_min=int(c.get("swift_canary_max_age_min", d.swift_canary_max_age_min)),
@@ -977,8 +977,6 @@ def route(argv, cfg: Config, kind: str, busy=(), heavy_: bool | None = None, oth
     place, why = where(argv, cfg, runner_rows(), time.time(), busy, is_heavy, gui)
     journal.append("route", kind=kind, cmd=shlex.join(map(str, argv))[:300], heavy=is_heavy, gui=gui, where=place or otherwise, runner=place or otherwise, why=why[:300])
     return place
-
-
 
 
 def routed(cfg: Config, argv, kind: str, gui: bool = False, rows_only: bool = False) -> Config:
@@ -2091,6 +2089,7 @@ def _side_by_side(cfg: Config) -> bool:
     return True
 
 
+@daily_lock.not_run_on_wait_expired
 def _build_both(root, changed: list[str], cfg: Config) -> dict:
     """The Mac build and `build_ios` at once. `[check].build_lock` is held across both, so no other ladder rewrites a tree meanwhile;
     each build has its own tree (the iOS one beside the Mac one, `<build_tree>-ios`, here and on the runner as `build-tree-ios`), made
@@ -2312,6 +2311,7 @@ def _watch_idle(host: str, derived: str, stop: threading.Event, hit: dict) -> No
         RUNNER_IDLE.pop(tid, None)
 
 
+@daily_lock.not_run_on_wait_expired
 def _remote_build(root, cfg: Config, cmd: tuple = (), name: str = "build", reuse: bool = True, timeout_s: float | None = None,
                   lock_wait_s: float | None = None, clean: bool = False) -> dict | None:
     """The build rung on `[check].build_remote` (manager 2026-11-06 t88: the M1 Air, so the Pro stays the owner's; the first step of
@@ -2485,7 +2485,6 @@ def _remote_build_synced(root, cfg: Config, host: str, rbase: str, cmd: tuple, n
     if r["ok"] and key:
         _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
-
 
 
 WORKER_TEST = "worker-test"
@@ -2683,6 +2682,7 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
     lp = _build_lock_path(cfg)
     lp.parent.mkdir(parents=True, exist_ok=True)
     train = str(_KEY[0]).startswith("train ") if train is None else train
+    wait_s = (cfg.build_lock_wait_s or None) if wait_s is None and not train and str(_KEY[0]) != "daily-builds" else wait_s  # #8728: no limit of its own: [check].build_lock_wait_s (0 = none)
     with open(lp, "a") as f:
         with journal.waiting():  # #9096: a wait on the lock is the rung's life, not a stall
             if train and wait_s is None:
@@ -2693,18 +2693,18 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
                     holder = lp.read_text().strip() or "?"
                     journal.append("check", state="build-lock-wait", rung=str(_KEY[0]), holder=holder, detail=f"{_KEY[0]} waits for the build lock held by {holder}" + (" (the daily builds)" if "daily-builds" in holder else ""))
             if wait_s is not None:
-                t0 = time.time()
+                t0, said = time.time(), False
                 while True:
                     try:
                         fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
                         if train or not (_train_waiting(lp) or daily_lock.due(lp)):  # #8107/#8091: nor a train, nor daily builds waiting FIRST_S
                             break
-                        fcntl.flock(f, fcntl.LOCK_UN)
-                        raise BlockingIOError
+                        fcntl.flock(f, fcntl.LOCK_UN); raise BlockingIOError  # noqa: E702
                     except BlockingIOError:
+                        said = said or (_train_waiting(lp) and (journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True))  # the row is said once per wait, by whoever sees a train waiting
                         if time.time() - t0 >= wait_s:
-                            raise TimeoutError(f"the build lock stayed held for {wait_s:g} s") from None
-                        time.sleep(min(1.0, wait_s / 4))
+                            journal.append("check", state="wait-expired", rung=str(_KEY[0]), holder=(h := lp.read_text().strip()[:80]), detail=f"{_KEY[0]}: the build lock held by {h} stayed held for {wait_s:g} s"); raise daily_lock.LockWaitExpired(f"the build lock stayed held for {wait_s:g} s") from None  # noqa: E702
+                        time.sleep(min(1.0, BUILD_YIELD_S, wait_s / 4))
             elif train:
                 want = lp.with_name(f"{lp.name}.train-{os.getpid()}-{threading.get_ident()}")
                 want.write_text(str(_KEY[0]))
@@ -2724,13 +2724,10 @@ def build_lock(cfg: Config, train: bool | None = None, wait_s: float | None = No
             else:
                 said, daily = False, str(_KEY[0]) == "daily-builds"
                 while True:
-                    daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line
+                    daily_lock.take(f, lp, _train_waiting) if daily else fcntl.flock(f, fcntl.LOCK_EX)  # #8091: the daily builds poll, in line; no limit set: wait as long as the holder runs
                     if not _train_waiting(lp) and (daily or not daily_lock.due(lp)):
                         break
-                    fcntl.flock(f, fcntl.LOCK_UN)
-                    if not said:
-                        said = True
-                        journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first")
+                    fcntl.flock(f, fcntl.LOCK_UN); said = said or journal.append("check", state="build-lock-yield", rung="build", detail="a merge train waits for the build lock: it builds first") or True  # noqa: E702
                     time.sleep(BUILD_YIELD_S)
         f.truncate(0)  # who holds it, for the next one who waits (append mode: the write lands at the start of the emptied file)
         f.write(f"{os.getpid()} {_KEY[0] or threading.current_thread().name}")  # #8306
@@ -2758,6 +2755,7 @@ def build_lock_free(cfg: Config) -> bool:
     return not _train_waiting(lp)
 
 
+@daily_lock.not_run_on_wait_expired
 @_heavy("xcodebuild (the build rung)")
 def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: str = "build") -> dict:
     cmd = cmd or tuple(cfg.build)
@@ -2783,8 +2781,6 @@ def _build_locked(root, changed: list[str], cfg: Config, cmd: tuple = (), name: 
         if r["ok"] and key:
             _build_result_put(key, (_lines(src, "rev-parse", "HEAD") or [""])[0])
     return {"ok": r["ok"], "skipped": False, "results": [r]}
-
-
 
 
 ROUTE_KEY = re.compile(r"^(GET|POST|PUT|PATCH|DELETE) (/\S*)$")
@@ -3530,8 +3526,8 @@ def _perf_engine(root, since: str, changed: list[str], cfg: Config) -> dict:
     py = _gate_python(cfg, GATE)  # the gate venv beside the build tree (resolved on the runner)
     argv = (py, "scripts/perf_engine_run.py", "--baseline", perf_rung.BASELINE, *cfg.perf.get("args", ()))
     r = _remote_build(root, push_gate.rung_runner(cfg, cfg.perf, "perf"), argv, "perf", reuse=False)
-    if r is None:
-        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable: the engine perf rung did not run (never run here)")
+    if r is None or r.get("lock_busy"):
+        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable or its build lock stayed held: the engine perf rung did not run (never run here)")
     row = r["results"][0]
     if r.get("crashed") or r.get("remote_env_red"):
         tail = (row.get("stderr_tail") or row.get("stdout_tail") or "")[-300:]
@@ -3568,8 +3564,8 @@ def _perf_swift(root, cfg: Config) -> dict:
         return _not_run("perf", cfg.perf, "no build_remote", "Swift perf never runs on the manager's Mac")
     argv = ("/usr/bin/time", "-l", *cfg.build[:-1], f"-only-testing:{test}", "test")
     r = _remote_build(root, cfg, argv, "perf", reuse=False)
-    if r is None:
-        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable: the Swift perf rung did not run (never run here)")
+    if r is None or r.get("lock_busy"):
+        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable or its build lock stayed held: the Swift perf rung did not run (never run here)")
     row = r["results"][0]
     if (t := _timed_out_row("perf", row)) is not None:
         return t
@@ -3789,8 +3785,8 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
         return _rung_not_run("ui", f"no logged-in GUI session for the ssh user on {host}")
     argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_tests), "test")
     r = _remote_build(root, replace(cfg, build_remote=runner), argv, "ui", reuse=False)
-    if r is None:
-        return _rung_not_run("ui", f"runner {host} unreachable")
+    if r is None or r.get("lock_busy"):
+        return _rung_not_run("ui", f"runner {host} unreachable or its build lock stayed held")
     row = r["results"][0]
     if r.get("remote_env_red"):
         return _rung_not_run("ui", f"the UI tests could not run on {host} (not a test failure)", row.get("stderr_tail") or "")
@@ -3836,8 +3832,8 @@ def swift_core(root, changed: list[str], cfg: Config) -> dict:
         if not scfg.build_remote:
             return _rung_not_run("swift-core", "no build runner answers")
         r = _remote_build(root, scfg, argv, "swift-core", reuse=False, timeout_s=cfg.swift_core_timeout_s or cfg.build_timeout_s)
-        if r is None:
-            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable")
+        if r is None or r.get("lock_busy"):
+            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable or its build lock stayed held")
         row = {**r["results"][0], "name": f"swift-core:{pkg}"}
         if r.get("remote_env_red"):
             return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
@@ -3877,8 +3873,8 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
         if left < 60:
             return not_run(f"the {cfg.ui_smoke_budget_s} s budget ran out before attempt {attempt}", said)
         t = _remote_build(root, replace(r, build_remote=host, build_remotes=(host,)), argv, "ui", reuse=False, timeout_s=left)
-        if t is None:
-            return not_run(f"runner {host} unreachable", said)
+        if t is None or t.get("lock_busy"):
+            return not_run(f"runner {host} unreachable or its build lock stayed held", said)
         row = t["results"][0]
         out = (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
         names = failing_cases(out)
@@ -4161,6 +4157,7 @@ def _in_hours(cfg: Config, hosts: tuple) -> tuple:
     return tuple(h for h in hosts if not out_of_hours(cfg, h)) or hosts
 
 
+@daily_lock.not_run_on_wait_expired
 def _swift_here(root, cfg: Config, cmd: tuple, timeout_s: float | None) -> dict | None:
     """A Swift test command on this Mac, the last build runner (`"local"` in `[check].build_remotes`). None unless `[check].local_fallback`
     is on, or when this Mac has less than `local_min_free_gb` free. One heavy job at a time under the build lock, in the stable build tree
@@ -4505,6 +4502,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
             b = {"ok": True, "results": []}  # the build rung built it here: nothing to build again
             break
         if (b := on(host, (*base, "build-for-testing"), timeout_s)) is not None:
+            if b.get("lock_busy"): return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}  # noqa: E701 - nothing was built
             break
     if b is None:
         why = f"no build runner reachable ({', '.join(hosts)}): the Swift tests wait; the train is held, not red" + "".join(f"; {h} is canary-unfit: {w}" for h, w in bad.items())
@@ -4538,6 +4536,7 @@ def swift_tests(root, cfg: Config, only: list[str] | tuple = (), timeout_s: floa
     t = on(host, cmd, left)
     if t is None:  # the runner stopped answering mid-run (marked down by _remote_build): the next runner takes it in this tick
         return elsewhere(not_run("the build runner became unreachable", fault=True))
+    if t.get("lock_busy"): return {**not_run("the local build lock stayed held; the Swift tests did not run", host), "lock_busy": True}  # noqa: E701
     if budget and t["results"][0].get("timed_out"): return hung_test.over_budget(t, host, t0, only, budget)  # noqa: E701
     if t.get("stuck"):
         return hung_test.red(t, hung, host, t0, only) if (hung := hung_test.named(t["results"][0])) else elsewhere({**not_run(f"the Swift tests stopped: {t['stuck']}", fault=len(hosts) > 1 or stuck_retried), "stuck": t["stuck"]}, True)
@@ -4759,8 +4758,8 @@ def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins:
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
     rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
-    if rr is None or "_runner_refused" in rr:  # unreachable, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
-        return rr or {"_runner_refused": ["(unreachable)"]}
+    if rr is None or "_runner_refused" in rr or rr.get("lock_busy"):  # unreachable, its build lock held, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
+        return {"_runner_refused": ["(its build lock stayed held)"]} if rr and rr.get("lock_busy") else rr or {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
     if (t := _timed_out_row("security", r)) is not None:
         return t
@@ -4791,7 +4790,7 @@ def push_blocker(root, pinned, since: str, head: str, scan: dict | None) -> str:
         patterns = list((tomllib.loads((Path(pinned) / "harness.toml").read_text()).get("land") or {}).get("boundary", land_tool.DEFAULT_BOUNDARY))
     except (OSError, ValueError) as e:
         return f"the pinned harness.toml could not be read: {e}"
-    if hits := land_tool.boundary(root, since, head, patterns):
+    if patterns and (hits := land_tool.boundary(root, since, head, patterns)):  # an empty list is refused where a head lands (land_tool.boundary), not at this push gate
         return "the public boundary: " + "; ".join(hits)
     if not scan:
         return "no security row: the head was not scanned"

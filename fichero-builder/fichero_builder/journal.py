@@ -260,11 +260,28 @@ def read_cached(p: Path | None = None, keep: Callable[[dict], bool] | None = Non
 DECIDE_AFTER = 10  # ci.hosted-decides-after-agreement: agreeing report rows in a row before a hosted verdict is authoritative
 
 
+def _verdict_rows(state: str, key: str) -> list[dict]:
+    """The `ci` rows of `state` that carry both verdicts (`key` is not None), all areas: the one filter `deciding` and `agreement` share, so
+    read_cached (one filter per path and markers) holds the same rows whichever runs first."""
+    return read_cached(markers=(f'"state": "{state}"'.encode(),), keep=lambda r: r.get("event") == "ci" and r.get("state") == state and r.get(key) is not None)
+
+
 def deciding(state: str, key: str) -> bool:
     """ci.hosted-decides-after-agreement: the last DECIDE_AFTER `ci` rows of `state` that carry both verdicts (`key` is not None) all
     agree (`key` True). One disagreement among them is report mode again. Reads only the rows of `state`, cached."""
-    seen = [r[key] for r in read_cached(markers=(f'"state": "{state}"'.encode(),), keep=lambda r: r.get("event") == "ci" and r.get("state") == state and r.get(key) is not None)]
+    seen = [r[key] for r in _verdict_rows(state, key)]
     return len(seen) >= DECIDE_AFTER and all(seen[-DECIDE_AFTER:])
+
+
+AGREE_OF, AGREE_NEED = 20, 18  # #9183: a tester counts as full for an area when its verdict agreed with the Macs' on this many of the last this many trains
+
+
+def agreement(state: str, key: str, area: str) -> bool:
+    """#9183: of the last AGREE_OF rows of `state` that carry `area` and both verdicts, at least AGREE_NEED agree (`key` True); fewer rows
+    is not agreement. Differs from `deciding` on purpose: that one is the all-area streak of report mode (hosted_whole.deciding, ten in a
+    row, no area testers); this is the per-area rule an area's `testers` turn on (hosted_whole.alone)."""
+    seen = [r[key] for r in _verdict_rows(state, key) if r.get("area") == area]
+    return len(seen) >= AGREE_OF and sum(seen[-AGREE_OF:]) >= AGREE_NEED
 
 
 def open_intents() -> list[dict]:

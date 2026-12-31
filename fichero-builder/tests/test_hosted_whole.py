@@ -358,3 +358,75 @@ def test_a_hosted_verdict_after_the_race_closed_cancels_nothing_for_the_trains_l
     finally:
         late.set()
         check_tool._KEY[0] = None
+
+
+def _agree_rows(area, agreed, of=20):
+    for i in range(of):
+        journal.append("ci", state="train-python-report", train=f"r{i}", area=area, hosted="green", local="green" if i < agreed else "red", agree=i < agreed)
+
+
+def _alone_world(world, monkeypatch, testers='["hosted-linux", "mac"]'):
+    (world["pinned"] / "harness.toml").write_text(f'[ci]\nhosted_whole = "rung"\n[train.builder]\ntesters = {testers}\n')
+    _hosted_says(monkeypatch, "green")
+
+
+def test_a_builder_train_lands_on_a_github_green_alone_once_agreement_holds(world, monkeypatch):
+    """#9183: 18 of the last 20 builder trains agreed, and the area names hosted-linux and mac: the Macs do not run."""
+    _alone_world(world, monkeypatch)
+    _agree_rows("builder", 18)
+    ran = []
+    res = hosted_whole.beside(lambda *a: ran.append(1) or (False, "mac"), "/tree", CAND, ["f.py"], repo="/repo", pinned=world["pinned"], tid="t1", base=BASE,
+                              cfg=check_tool.Config(), dirs=RUNG_DIRS, area="builder")
+    assert res[0] is True and not ran
+    assert [r for r in journal.read() if r.get("state") == "train-python-decide"][0]["area"] == "builder"
+
+
+def test_an_alone_green_covers_the_owed_dirs_so_no_step_is_held_as_not_run(world, monkeypatch):
+    """#9183 review: the hosted green that answers alone sets facts.last["dirs"] as the race path does (queue holds a step whose dirs were not run)."""
+    _alone_world(world, monkeypatch)
+    _agree_rows("builder", 18)
+    facts = type("F", (), {})()
+    res = hosted_whole.beside(lambda *a: (False, "mac"), "/tree", CAND, ["f.py"], repo="/repo", pinned=world["pinned"], tid="t1", base=BASE,
+                              cfg=check_tool.Config(), dirs=RUNG_DIRS, facts=facts, area="builder")
+    assert res[0] is True and facts.last == {"dirs": list(RUNG_DIRS)}
+
+
+def test_without_agreement_or_the_testers_or_the_area_the_macs_still_run(world, monkeypatch):
+    _alone_world(world, monkeypatch)
+    _agree_rows("builder", 17)  # one short
+    assert hosted_whole.alone(world["pinned"], "builder") is False
+    _agree_rows("builder", 18)
+    assert hosted_whole.alone(world["pinned"], "builder") is True
+    assert hosted_whole.alone(world["pinned"], "engine") is False, "the engine's own rows count, not the builder's"
+    assert hosted_whole.alone(world["pinned"], "") is False
+    _alone_world(world, monkeypatch, testers='["mac"]')
+    assert hosted_whole.alone(world["pinned"], "builder") is False, "hosted-linux is not named: GitHub only reports"
+
+
+def test_testers_is_a_list_of_known_names_and_the_committed_toml_names_them():
+    import tomllib
+    from pathlib import Path
+    from fichero_builder import train
+    with pytest.raises(ValueError, match="testers"):
+        train.load({"train": {"builder": {"testers": ["github"]}}})
+    with pytest.raises(ValueError, match="testers"):
+        train.load({"train": {"builder": {"testers": "mac"}}})
+    cfg = train.load(tomllib.loads((Path(__file__).resolve().parents[2] / "harness.toml").read_text()))
+    assert cfg.areas["builder"]["testers"] == cfg.areas["engine"]["testers"] == ("hosted-linux", "mac")
+    assert cfg.areas["app+engine"]["testers"] == ("mac-swift", "hosted-macos")
+
+
+def test_a_testers_value_that_is_not_a_list_is_a_value_error_not_a_type_error():
+    """#8752 review: `testers = 5` must refuse as ValueError, the one error the boarding tick and the whole-tests rung catch."""
+    from fichero_builder import train
+    with pytest.raises(ValueError, match="testers"):
+        train.load({"train": {"builder": {"testers": 5}}})
+
+
+def test_agreement_and_deciding_share_one_cache_without_mixing_areas(world):
+    """#9183 review: `agreement` and `deciding` read the same marker, so the rows each sees must not depend on which ran first."""
+    _agree_rows("builder", 20)
+    assert journal.agreement("train-python-report", "agree", "builder") is True
+    assert journal.agreement("train-python-report", "agree", "engine") is False, "the builder's cached rows are not the engine's"
+    _agree_rows("engine", 0, of=3)
+    assert journal.deciding("train-python-report", "agree") is False, "deciding keeps every area's rows, the last ten (three red) are not all agreeing"

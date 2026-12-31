@@ -791,3 +791,74 @@ def test_a_build_with_no_host_lock_runs_beside_one_holding_the_host_lock(tmp_pat
                                                                 wait_s=1, limit_s=30)], timeout=30)
     assert ios.returncode == 0 and mac.wait(timeout=30) == 0
     assert log.read_text().split() == ["mac-start", "ios", "mac-end"]
+
+
+def test_a_default_build_lock_caller_gives_up_at_build_lock_wait_s_with_a_wait_expired_row(state, tmp_path):
+    """local.reliable.build-lock-wait-is-bounded (#8728): a caller that passes no wait_s no longer blocks as long as the holder runs."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.4)
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        t0 = time.time()
+        with pytest.raises(TimeoutError), check_tool.build_lock(cfg, train=False):
+            pass
+    assert 0.4 <= time.time() - t0 < 10
+    rows = [r for r in journal.read() if r.get("state") == "wait-expired"]
+    assert len(rows) == 1 and "the holder" in rows[0]["holder"]
+
+
+def test_a_lane_build_past_the_lock_wait_is_not_run(state, tmp_path, monkeypatch):
+    """#8728 review: a lane check that waits out `build_lock_wait_s` is NOT RUN (lock_busy), not a crashed lane; the swift launcher and both builds are covered."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_tree=str(tmp_path / "tree"), local_fallback=True, local_min_free_gb=0.0)
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        for row in (check_tool._build_locked(tmp_path, [], cfg, ("true",)), check_tool._build_both(tmp_path, [], cfg),
+                    check_tool._swift_here(tmp_path, cfg, ("true",), 5)):
+            assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"] and "held for" in row["stdout_tail"]
+
+
+def test_swift_tests_on_the_local_runner_past_the_lock_wait_is_not_run(state, tmp_path, monkeypatch):
+    """#8728 review: `swift_tests` with the local runner and the build lock held returns NOT RUN (lock_busy), never an IndexError."""
+    import fcntl
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_tree=str(tmp_path / "tree"), build_remotes=("local",), swift_tests=("true", "test"), local_fallback=True, local_min_free_gb=0.0)
+    monkeypatch.setattr(check_tool, "swift_canary_unfit", lambda: {})
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        row = check_tool.swift_tests(tmp_path, cfg, (), 5)
+        assert row["not_run"] is True and row["lock_busy"] is True and "NOT RUN" in row["stdout_tail"]
+
+
+def test_a_runner_build_past_the_default_lock_wait_is_not_run_and_one_with_its_own_limit_still_raises(state, tmp_path, monkeypatch):
+    """#8728 review: `_remote_build` with no limit of its own is NOT RUN (lock_busy) at `build_lock_wait_s`; a caller that passes `lock_wait_s` still gets the TimeoutError."""
+    import fcntl
+    import subprocess
+    lock = tmp_path / "build.lock"
+    lock.write_text("4242 the holder")
+    cfg = check_tool.Config(build_lock=str(lock), build_lock_wait_s=0.3, build_remote="m:~/g", build_tree="")
+    monkeypatch.setattr(check_tool.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=b"/home/g\n", stderr=b""))
+    with open(lock, "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        row = check_tool._remote_build(tmp_path, cfg, ("true",), "test", reuse=False)
+        assert row["not_run"] is True and row["lock_busy"] is True and "held for" in row["stdout_tail"]
+        with pytest.raises(TimeoutError):
+            check_tool._remote_build(tmp_path, cfg, ("true",), "test", reuse=False, lock_wait_s=0.3)
+
+
+def test_a_rung_whose_runner_build_waits_out_the_lock_is_not_run_not_an_index_error(state, tmp_path, monkeypatch):
+    """#8728 review: `_remote_build`'s lock_busy row (no results) is a NOT RUN for perf, ui and security, never an IndexError or a green."""
+    import subprocess
+    busy = {"ok": False, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": "NOT RUN: held", "stderr_tail": "", "results": []}
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: busy)
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=b"", stderr=b""))
+    cfg = check_tool.Config(build_remote="m:~/g", build=("true", "build"), perf={"swift_test": "S/t"}, ui_tests=("S/t",))
+    assert check_tool._perf_swift(tmp_path, cfg)["not_run"] is True
+    row = check_tool.ui(tmp_path, [check_tool.UI_VIEW_PATH + "/SegmentX.swift"], cfg)
+    assert row.get("not_run") is True and "NOT RUN" in row["stdout_tail"]
+    assert "_runner_refused" in check_tool._security_on(tmp_path, "a", "b", cfg, [], {}, False)

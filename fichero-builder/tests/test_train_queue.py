@@ -940,10 +940,10 @@ def _app_world(world, names, app, cfg):
 
 def test_generated_contract_steps_board_during_swift_down(world):
     """local.train.generated-contract-only-is-other (#8420): a diff whose only app paths are the two generated client contract outputs is
-    area other, boards while Swift is down, and keeps a build rung without Swift tests."""
+    area engine (was other before #9183), boards while Swift is down, and keeps a build rung without Swift tests."""
     bp = ("fichero/",)
     files = {"1": list(work.CONTRACT_OUTPUTS), "2": ["fichero/fichero/A.swift", work.CONTRACT_OUTPUTS[0]], "3": ["x.py"]}
-    assert train.area_of(files["1"], bp, {}) == "other" and train.area_of(files["2"], bp, {}) == "app"
+    assert train.area_of(files["1"], bp, {}) == "engine" and train.area_of(files["2"], bp, {}) == "app"
     assert train.names_for(files["1"], bp, lambda f: False) == ["build", "guards", "unit"], "the contract verification build stays, no Swift tests"
     t = _app_world(world, ["1", "2", "3"], set(), train.Cfg(min_steps=2))
     t.fake.procs.touches_app = lambda lane, step: work.app_changed(files[step["step"]], bp)
@@ -1234,7 +1234,7 @@ def test_an_old_train_memory_file_loads_with_its_size_kept_and_is_copied_to_the_
     (journal.STATE / "train-memory.json").write_text(json.dumps({"size": 3, "recent": ["green", "red"]}))
     queue._train_memory()
     assert queue.TRAIN_SIZE[0] == 3 and queue.RECENT == ["green", "red"]
-    assert queue.AREA_MEM == {"docs": ([3], ["green", "red"]), "other": ([3], ["green", "red"])}
+    assert queue.AREA_MEM == {a: ([3], ["green", "red"]) for a in ("docs", "other", "builder", "engine", "app+engine")}  # #9183: each area has its copy
     queue.TRAIN[0] = train.Cfg(by_area=True)
     queue.AREA_MEM["docs"][0][0] = 1
     queue._train_memory(save_it=True)
@@ -3067,3 +3067,25 @@ def test_a_lone_step_leaves_early_unless_another_area_has_a_full_batch_waiting()
     waiting = [({"id": "l9"}, {"step": "9", "train_area": "other", "train_since": 0})]
     assert lone.left(cfg, waiting, 3 * 60, "", 0, lambda: []) is True, "alone, past lone_wait_min: it leaves"
     assert lone.left(cfg, waiting, 3 * 60, "", 0, lambda: [], rival=True) is False, "a full batch of another area waits: it stays"
+
+
+def test_a_builder_step_boards_a_builder_train_while_an_engine_train_runs_and_a_mixed_step_boards_app_engine(world):
+    """#9183: the five areas each board at once; `busy` is an area with a train in flight."""
+    queue.TRAIN[0] = train.Cfg(**{**AREAS_ON, "min_steps": 1}, areas_at_once=True)
+    kinds = {"b": "builder", "e": "engine", "m": "app+engine"}
+    procs = types.SimpleNamespace(area_of=lambda h: kinds[h])
+    waiting = [_wait(1, "b", 100), _wait(2, "e", 100), _wait(3, "m", 100)]
+    area, steps = queue._choose_area(waiting, "", procs, frozenset({"engine"}))
+    assert area in ("builder", "app+engine") and {s["head"] for _l, s in steps} == {"b" if area == "builder" else "m"}
+    queue.AREA_SKIPS.clear()
+    assert queue._choose_area([_wait(1, "e", 100), _wait(3, "m", 100)], "", procs, frozenset({"engine"}))[0] == "app+engine"
+    assert queue._choose_area([_wait(2, "e", 100)], "", procs, frozenset({"engine"})) is None, "never two trains of one area"
+
+
+def test_the_older_other_and_app_tables_reach_the_builder_engine_and_app_engine_trains():
+    """#9183 review: [train.other] and [train.app] settings (#8600 app max_steps = 4) still apply to the areas that grew out of them; an area's own key wins, testers never falls back."""
+    cfg = train.load({"train": {"max_steps": 8, "other": {"min_steps": 2, "max_wait_min": 5}, "app": {"max_steps": 4}, "engine": {"min_steps": 1, "testers": ["mac"]}}})
+    ov = lambda a: train_areas.overlay(cfg, a)  # noqa: E731
+    assert (ov("builder").min_steps, ov("builder").max_wait_min, ov("builder").testers) == (2, 5, ())
+    assert (ov("engine").min_steps, ov("engine").max_wait_min, ov("engine").testers) == (1, 5, ("mac",))
+    assert (ov("app+engine").max_steps, ov("app").max_steps, ov("docs").max_steps) == (4, 4, 8)

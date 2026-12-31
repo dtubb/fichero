@@ -36,17 +36,30 @@ def deciding() -> bool:
     return journal.deciding("train-python-report", "agree")
 
 
-def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str]) -> tuple:
+def alone(pinned, area: str) -> bool:
+    """#9183: GitHub's Linux is a full tester for `area` (its `[train.<area>].testers` names "hosted-linux" and "mac") and its verdicts agreed
+    with the Macs' on 18 of the last 20 trains of that area: the hosted green answers alone."""
+    from fichero_builder import train, train_areas
+    try:
+        cfg = train_areas.overlay(train.load(tomllib.loads((Path(pinned) / "harness.toml").read_text())), area)
+    except (OSError, ValueError):
+        return False
+    return bool(area) and {"hosted-linux", "mac"} <= set(cfg.testers) and journal.agreement("train-python-report", "agree", area)
+
+
+def _decide(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, paths: list[str], area: str = "", facts=None) -> tuple:
     """Deciding: the hosted run goes first and a green is the rung's answer, journaled as `train-python-decide` (no Mac verdict, so it
     neither counts nor breaks the streak). Anything else is checked on the Macs, and a hosted red against a Mac green is a disagreement:
     a report row with agree False ends deciding and alerts."""
-    row: dict = {"train": tid, "sha": cand, "paths": paths}
+    row: dict = {"train": tid, "sha": cand, "paths": paths, "area": area}
     try:
         row.update(_hosted(repo, pinned, tid, base, cand, paths, cfg))
     except Exception as e:  # noqa: BLE001 - an error here is a not-run row and the Macs run
         row.update(hosted="not-run", why=f"{type(e).__name__}: {e}"[:300])
     if row["hosted"] == "green":
         journal.append("ci", state="train-python-decide", **row)
+        if facts is not None:  # the hosted run covered every dir the steps owe, as in _first_green: no owed-not-run hold
+            facts.last = {**getattr(facts, "last", {}), "dirs": list(paths)}
         return True, "hosted whole-tests green"
     res = local(tree, cand, files)
     row["local"] = "not-run" if res[0] is None else "green" if res[0] else "red"
@@ -125,24 +138,26 @@ def _first_green(local, tree, cand: str, files: list[str], *, repo, pinned, tid:
     return res
 
 
-def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, start=threading.Thread, facts=None) -> tuple:
+def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, base: str, cfg, dirs, start=threading.Thread, facts=None, area: str = "") -> tuple:
     """`local(tree, cand, files)`, the Macs' whole-tests rung, unchanged and returned as it ends; in report mode, the first time for
     `tid`, the hosted run starts first in a thread (`start`) and journals the agreement once both have a verdict. In rung mode the
     hosted run and the Macs race and the first green answers (`_first_green`)."""
+    paths = sorted(dirs)
+    if cand and mode(pinned) in ("rung", "report") and paths and all(p.startswith(PREFIXES) for p in paths) and alone(pinned, area):
+        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area, facts=facts)
     if mode(pinned) == "rung" and cand:
         return _first_green(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, dirs=dirs, facts=facts)
     if mode(pinned) != "report" or tid in REPORTED or not cand:
         return local(tree, cand, files)
     REPORTED.add(tid)
-    paths = sorted(dirs)
     if paths and all(p.startswith(PREFIXES) for p in paths) and deciding():
-        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths)
+        return _decide(local, tree, cand, files, repo=repo, pinned=pinned, tid=tid, base=base, cfg=cfg, paths=paths, area=area, facts=facts)
     done, box = threading.Event(), {}
     if not paths or not all(p.startswith(PREFIXES) for p in paths):
         journal.append("ci", state="train-python-report", train=tid, sha=cand, hosted="not-run",
                        why=f"a whole-tests path outside {PREFIXES}: python-check.yml runs only those", paths=paths)
         return local(tree, cand, files)
-    start(target=_report, args=(repo, pinned, tid, base, cand, paths, cfg, done, box), name=f"hosted-whole-{tid}", daemon=True).start()
+    start(target=_report, args=(repo, pinned, tid, base, cand, paths, cfg, done, box, area), name=f"hosted-whole-{tid}", daemon=True).start()
     try:
         res = local(tree, cand, files)
         box["local"] = res
@@ -151,9 +166,9 @@ def beside(local, tree, cand: str, files: list[str], *, repo, pinned, tid: str, 
         done.set()
 
 
-def _report(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg, done: threading.Event, box: dict) -> dict:
+def _report(repo, pinned, tid: str, base: str, cand: str, paths: list[str], cfg, done: threading.Event, box: dict, area: str = "") -> dict:
     """The hosted half: scan, push, dispatch, wait; then the one row. Never raises (a thread's error is the row's `why`)."""
-    row: dict = {"train": tid, "sha": cand, "paths": paths}
+    row: dict = {"train": tid, "sha": cand, "paths": paths, "area": area}
     try:
         row.update(_hosted(repo, pinned, tid, base, cand, paths, cfg))
     except Exception as e:  # noqa: BLE001 - report-only: an error here is a not-run row, never the train's

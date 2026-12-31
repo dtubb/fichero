@@ -1209,3 +1209,29 @@ def test_a_runner_the_train_marks_dead_keeps_the_trains_reason_for_the_next_rung
     cfg = check_tool.Config(remote=dead, remotes=(dead,))
     assert check_tool.refusal(cfg, dead, {}, time.time(), need_row=False).startswith("marked down: NOT RUN: the Swift tests stopped")
     assert "waits on: pid 9" in runner_wait.why([dead], [])
+
+
+def test_rung_selection_reads_the_merged_candidates_diff_not_the_union_of_the_heads(tmp_path, monkeypatch):
+    """local.train.files-are-the-candidates-diff (#8758): the merge changes a file no head does; selection sees `git diff base..candidate`."""
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    r, pinned, base = _repo(tmp_path)
+
+    def g(*a):
+        return subprocess.run(["git", "-C", str(r), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True, text=True).stdout.strip()
+    g("checkout", "-q", "-b", "h")
+    (r / "a.md").write_text("a")
+    g("add", ".")
+    g("commit", "-qm", "head")
+    head = g("rev-parse", "HEAD")
+    g("checkout", "-q", "-b", "c", base)
+    (r / "gen.txt").write_text("rebaked")
+    g("add", ".")
+    g("commit", "-qm", "candidate")
+    cand = g("rev-parse", "HEAD")
+    monkeypatch.setattr(train, "git_merge", lambda *a, **k: (cand, None))
+    seen = []
+    monkeypatch.setattr(train, "names_for", lambda files, *a, **k: seen.append(files) or ["guards"])
+    merge, _rung, rungs_for = train.real_runners(r, "integration", str(pinned), "t-1", base=base)
+    assert merge([head])[0] == cand
+    rungs_for([head])
+    assert seen == [["gen.txt"]]
