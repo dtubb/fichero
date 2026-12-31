@@ -9,6 +9,7 @@
 
 @testable import Fichero
 import Foundation
+import SwiftUI
 import Testing
 
 struct SidebarRowSelectionTests {
