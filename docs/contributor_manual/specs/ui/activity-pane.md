@@ -2440,6 +2440,9 @@ builder (not injected services) under `fichero/Tests/Unit/general/Models/`.
   answer with `stale: true`. A run's checkpoint is read through one reader per library, kept for the process, not one per run per
   poll. Built: the deadline and the kept reader; tests `fichero-server/tests/unit/api/test_list_under_a_second_8457.py`
   (1,200 jobs and 50 runs under 1 s; a 5 s query and the second caller's stale answer; one checkpointer over five polls).
+  Built (#9437): a poll that took over `single_flight.WARN_MS` is not run again for as long as it took (at most
+  `BACKOFF_MAX_S`); callers get the last good answer with `stale: true`. Test: `fichero-server/tests/unit/core/test_single_flight_backoff_9437.py`.
+  NOT built (#9437): the DuckDB budget split, idle shrink/close, retry on out-of-memory, the summary-row poll, list projections.
   Not yet done: the slow-poll log of the owner's library has not been read to name any further slow subquery.
 - `activity.list-and-tree-agree` — **[PARTIAL]** (#5606) a row has one state and one reason, whichever
   surface reads it: the jobs list (`GET /api/activity/jobs`) and the job tree

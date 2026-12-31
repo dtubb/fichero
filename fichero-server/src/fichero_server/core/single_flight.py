@@ -25,6 +25,7 @@ DEADLINE_S = 2.0  # a caller waits this long for a running flight, then takes th
 STALE_KEYS = 32  # last good answers kept, least recently used dropped
 STALE_MAX_AGE_S = 5 * DEADLINE_S  # an older answer is never served as stale
 WARN_MS = 1000  # a poll this slow is a warning naming the library (#6446)
+BACKOFF_MAX_S = 30.0  # a poll over WARN_MS is not run again for as long as it took, at most this (#9437)
 
 
 def _key(route: str, kwargs: dict[str, Any]) -> tuple[Any, ...]:
@@ -61,6 +62,7 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
     flights: dict[tuple[Any, ...], asyncio.Future] = {}
     stats = {"served": 0}
     last_good: OrderedDict[tuple[Any, ...], tuple[float, Any]] = OrderedDict()
+    backoff_until: dict[tuple[Any, ...], float] = {}
 
     async def run(args: tuple[Any, ...], kwargs: dict[str, Any], key: tuple[Any, ...]) -> Any:
         started = time.monotonic()
@@ -78,6 +80,7 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
                 last_good.popitem(last=False)
         ms = (time.monotonic() - started) * 1000
         if ms > WARN_MS:
+            backoff_until[key] = time.monotonic() + min(ms / 1000, BACKOFF_MAX_S)
             db = kwargs.get("db")
             logger.warning("slow poll %s took %d ms on library %s", route, ms, getattr(db, "path", None))
         elif ms > SLOW_MS:
@@ -91,6 +94,11 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
         if key is None:  # called positionally (a test): no sharing
             return await run(args, kwargs, ("positional", id(args)))
         flight = flights.get(key)
+        if flight is None and time.monotonic() < backoff_until.get(key, 0.0):
+            kept = last_good.get(key)  # a slow poll just ran: its last good answer, stale, until the backoff ends
+            stale = _stale(kept[1]) if kept is not None and time.monotonic() - kept[0] <= STALE_MAX_AGE_S else None
+            if stale is not None:
+                return stale
         if flight is None:
             flight = flights[key] = asyncio.ensure_future(run(args, kwargs, key))
         else:

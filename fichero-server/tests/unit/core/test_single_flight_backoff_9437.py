@@ -1,0 +1,66 @@
+"""A poll that ran slow is not run again at once (#9437): its callers get the last good answer, marked stale, for as long
+as the slow run took (capped), so the activity poll stops queueing behind itself on every open library."""
+import asyncio
+
+from fichero_server.core import single_flight
+
+
+class _Db:
+    path = "/lib/a/library.duckdb"
+
+    def execute(self):  # makes the key use the library path
+        ...
+
+
+def test_a_slow_poll_is_not_rerun_during_its_backoff(monkeypatch):
+    monkeypatch.setattr(single_flight, "WARN_MS", -1)  # every run counts as slow
+    calls: list[int] = []
+
+    @single_flight.single_flight
+    async def poll(*, db):
+        calls.append(1)
+        await asyncio.sleep(0.02)
+        return {"n": len(calls)}
+
+    async def go():
+        db = _Db()
+        first = await poll(db=db)
+        second = await poll(db=db)
+        return first, second
+
+    first, second = asyncio.run(go())
+    assert first == {"n": 1}
+    assert second == {"n": 1, "stale": True}
+    assert len(calls) == 1
+
+
+def test_a_fast_poll_runs_every_time(monkeypatch):
+    calls: list[int] = []
+
+    @single_flight.single_flight
+    async def poll(*, db):
+        calls.append(1)
+        return {"n": len(calls)}
+
+    async def go():
+        db = _Db()
+        return await poll(db=db), await poll(db=db)
+
+    assert asyncio.run(go()) == ({"n": 1}, {"n": 2})
+
+
+def test_the_backoff_ends(monkeypatch):
+    monkeypatch.setattr(single_flight, "WARN_MS", -1)
+    monkeypatch.setattr(single_flight, "BACKOFF_MAX_S", 0.0)
+    calls: list[int] = []
+
+    @single_flight.single_flight
+    async def poll(*, db):
+        calls.append(1)
+        return {"n": len(calls)}
+
+    async def go():
+        db = _Db()
+        return await poll(db=db), await poll(db=db)
+
+    assert asyncio.run(go()) == ({"n": 1}, {"n": 2})
