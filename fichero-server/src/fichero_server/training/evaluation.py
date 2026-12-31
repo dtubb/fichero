@@ -45,6 +45,7 @@ import asyncio
 import json
 import os
 import re
+import random
 import threading
 import time
 import unicodedata
@@ -301,6 +302,25 @@ def person_read_lines(db: Any, page_id: str, kind: str = "transcription") -> dic
     return by_pass
 
 
+#: How many of a page's read lines the audit draws (`trust.app.spot-check-three-lines`).
+AUDIT_LINES = 3
+
+
+def audit_sample(lines: list[dict[str, Any]], corrected: set[str], seed: str) -> list[dict[str, Any]]:
+    """`AUDIT_LINES` lines drawn at random from the read lines a person did not correct (#9406); the draw repeats
+    from `seed`. They are kept apart from the page's reference lines, which stay the corrected ones only."""
+    uncorrected = sorted((ln for ln in lines if ln["id"] not in corrected), key=lambda ln: ln["id"])
+    return random.Random(seed).sample(uncorrected, min(AUDIT_LINES, len(uncorrected)))
+
+
+def audit_score(audit_lines: list[dict[str, Any]], reads: list[str], why: str | None) -> dict[str, Any]:
+    """The CER of the audit lines under every policy, or, when they were not read (`why`), no CER and why
+    (never a 100% for a refused read). The headline `scores` stay the corrected lines' alone."""
+    if why is not None:
+        return {"cer": None, "why": f"not read: {why}"}
+    return score_page([ln["text"] for ln in audit_lines], reads)
+
+
 def checked_pass(db: Any, page_id: str, checked: str | None) -> Any | None:
     """The newest live pass on the page whose model or name is `checked`. With None, the newest a person
     made or marked ground truth (`made_by_a_person`, #5513); with none such, the newest holding lines a
@@ -354,20 +374,21 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
     except (ExportRefused, InvalidExport) as exc:  # one page that cannot be exported is left out, never fatal (#8471)
         return None, str(exc)
     lines = [ln for ln in page_lines(xml) if line_flag(ln["text"], False) is None]
-    trust = trust_of(chosen)
+    trust, audit = trust_of(chosen), []
     if checked is None and trust != "person":
         # A model's pass with a person's corrections in it (#5499): only the lines a person corrected are
         # right readings; the rest are the model's, and scoring against them would score the model.
         from fichero_server.formats.harness import xml_id
 
         corrected = {xml_id(sid) for sid in person_read_lines(db, page_id).get(chosen.id, set())}
+        audit = audit_sample(lines, corrected, seed=page_id)
         lines, trust = [ln for ln in lines if ln["id"] in corrected], "person"
     if not lines:
         return None, f"the pass {by_whom(checked)} has no read lines"
     from fichero_server.media.upright import pass_frame
 
     return {"document_id": page_id, "name": doc.name, "photo": photo, "pass_id": chosen.id,
-            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines,
+            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines, "audit_lines": audit,
             "line_shapes": "imported" if chosen.import_file else "drawn here", "frame": pass_frame(db, chosen)}, None
 
 
@@ -1015,6 +1036,14 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                 with collect_usage() as whole_usage:
                     whole, whole_peak = read_peak(lambda: _whole_page(
                         page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
+                    if page.get("audit_lines"):
+                        try:
+                            audit_reads, audit_why = read_lines(page["audit_lines"], page.get("frame"))
+                        except MemoryShortError:
+                            raise
+                        except Exception as exc:  # recorded on the page, never a 100% CER nor a failed job
+                            audit_reads, audit_why = [], f"failed: {exc}"
+                        judged_page["audit"] = audit_score(page["audit_lines"], audit_reads, audit_why)
                 judged_page.update(whole)
                 whole_seconds = time.monotonic() - whole_began
                 seconds += whole_seconds
