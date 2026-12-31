@@ -677,8 +677,11 @@ step. Three rules:
 
 1. **Nothing is dropped.** For every saved graph that goes, this table says the step and the model or setting that
    does what it did, and a test runs both and compares what they would send.
-2. **An old id still opens.** A recipe, a run in history or a person's own saved graph that names a retired id
-   resolves to the step with that setting, as renamed presets do today.
+2. **An old id is deleted; nothing resolves it.** (Owner 2026-12-31, superseding the owner's 2026-12-13 rule "an old
+   id still opens": nobody uses the old names, so there are no aliases.) A retired id or name is removed outright and
+   the tests and fixtures that name it are updated. A retired preset's display name stays in the name ledger and the
+   retired set (a preset's id is `uuid5(name)`, so without it the old row stays in existing libraries); that is deletion,
+   not an alias. *Proposal pending the owner's approval of the new names.*
 3. **A saved graph goes only when its step exists.** Until then it stays, unlisted outside the Recipes window.
 
 "Carrier" below means the one neutral saved graph a step keeps where it needs a graph at all (section B).
@@ -730,6 +733,52 @@ carrier that replaces Modernización); 5 become built-in recipes; 4 become Tools
 exists, each reached as the step with a reader, a profile or a setting. The registry's tools are not collapsed by
 this: every tool those graphs used stays a Tool, and the tools' own duplicates are section K's and
 `recipe-tools.md`'s.
+
+## J2. The reader: two steps, three frames, profiles (#9410; owner 2026-12-31; proposal pending the owner)
+
+Owner 2026-12-31: consolidate the reader first, rename outright, no aliases. Today sixteen shipped graphs read, eight
+prompts sit in preset files and at least twelve places hold a reading prompt, and the `transcribe` tool is a matrix of
+`vision_mode` by `lines_read_by` by `kraken_model`. The target:
+
+| Job id | Name | Replaces |
+|---|---|---|
+| `read-each-line` | Read Each Line | `read-a-line` |
+| `read-the-whole-page` | Read the Whole Page | `read-a-page` |
+| `review-the-reading` | Review the Reading | `correct` |
+| `tie-text-to-lines` | Tie Text to Lines | unchanged |
+| `find-where-the-readers-disagree` | Find Where the Readers Disagree | `find-where-readers-disagree` |
+| `flag-stray-characters` | Flag Stray Characters | `check-the-script` |
+| `transcribe-speech`, `find-the-script` | Transcribe Speech, Find the Script | unchanged |
+
+- **Carrier graphs: sixteen become three** (`read_each_line`, `read_the_whole_page`, `review_the_reading`), beside
+  `transcribe_speech` and `find_the_script`. Cheap First Draft (from `transcribe_paleography_economy`) and Read and
+  Review (from `transcribe_review_pipeline`) are built-in recipes. `transcribe_auto_detect` and `capture_ocr_transcribe`
+  are deleted (Set Up picks the reader; Prepare the Image and a reading step in order).
+- **Tools: eight become six.** `read` (was `transcribe`) has two settings, `unit` (line or page) and `reader` (a card
+  id); `review_reading`, `transcribe_speech`, `tie_text_to_lines` (was `align_transcript` and `merge_geometry`) and
+  `find_script` (was `classify_script`, answering print, typescript, modern handwriting, historical handwriting). The
+  `handwriting` and `economy_htr` tools and the stub `transcribe` registration are deleted; TrOCR and Apple paths become
+  reader cards.
+- **Prompts: twelve places become three frames (page, line, review) times profiles.** `seed/review-profiles/` is renamed
+  `seed/reading-profiles/`; each profile gains a `read` context taken from the four hand presets beside its review
+  lenses. The typescript, manuscript, HTR and paleography prompts become the page frame's material clause, filled from
+  Set Up's answers. The line prompts of `line_reader`, `re_ask_lines` and `reasons` are built from the line frame.
+- **Removed:** `SHIPPED_KEY_ALIASES`, the `/presets/paleography` routes and their MCP tools, and the reader rows of
+  `WORKFLOW_FOR_JOB` (re-pointed to the carriers). Retired display names go to `_DEPRECATED_PRESET_NAMES` and
+  `preset_name_ledger.json`.
+- **Naming rules (all surfaces):** one imperative title-case name per step, the same everywhere; a page (stage) is the
+  noun of its step (Dates & Times becomes Dates, Structured Data becomes Tables; purpose labels follow: Entities becomes
+  Names, Gather quotations becomes Passages); no model, library, language, century, abbreviation or symbol in a name;
+  Find locates, Read turns an image into text, Write and Translate turn text into text, Review is a model revising,
+  Check is a verdict that changes nothing; British spelling; the id is the name in kebab-case.
+- **Other merges, same rule** (targets as in section J): four Detect Segments to Find Lines and Find Regions; the
+  translate presets to per-target runs; the catalogue stage files to Find Names, Find Statements, Place in a Gazetteer;
+  nine image presets to Prepare the Image operations; the sixteen stubs of section K deleted; the MCP groups
+  `workflow_*`, `workflows_*`, `chains_*` to one noun; folders renamed to the stage nouns.
+- **Provenance** (feeds #9409): literature-based are Kraken line segmentation and CTC reading, vision-model page
+  reading, post-correction, NER, entity linking, dense retrieval and distillation; the candidates for original work are
+  the three-lens review from per-hand profiles, disagreement-driven review, stray-script flagging, the answers-to-recipe
+  table and the typed job registry with a pre-run check. The literature programme (private) fills in the citations.
 
 ## K. The 16 tool definitions with no implementation
 
@@ -1110,14 +1159,25 @@ Paths are under `fichero-server/src/fichero_server/` unless they begin `fichero/
   made of steps. Acceptance: each of the five is listed as a built-in recipe whose steps are those section J names,
   and none calls a saved graph from inside a saved graph. *Tests (to write):*
   `test_pipelines_are_built_in_recipes_of_steps` in fichero-server/tests/unit/recipes/.
-- `processing.collapse.nothing-is-dropped-and-old-ids-open` — **[GAP]** (#6052; Fichero Server) section J is data
+- `processing.collapse.nothing-is-dropped-and-old-ids-are-deleted` — **[GAP]** (#6052; Fichero Server) section J is data
   in the engine: every shipped saved graph's id maps to stays, a built-in recipe, a Tool, or a step with a reader,
-  a profile or settings. A retired id in a recipe, a run in history or a person's own saved graph resolves through
-  it; a saved graph is removed only in the change that makes its row pass; and the Run Step menu lists steps, never
+  a profile or settings. A retired id is deleted and nothing resolves it (owner 2026-12-31; no aliases); a saved graph is removed only in the change that makes its row pass; and the Run Step menu lists steps, never
   the retired names. Acceptance: a test fails on a shipped saved graph with no row, on a row whose step does not
-  exist, and on a retired id that does not resolve; a project saved before the change opens with its runs named by
-  their steps. *Tests (to write):* `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` in
+  exist, and on a retired id that still resolves anywhere; the retired names stay in the name ledger so no old row stays in a library. *Tests (to write):* `test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve` in
   fichero-server/tests/unit/recipes/.
+
+### The reader: two steps, three frames, profiles (#9410; proposal pending the owner)
+
+- `processing.reader.reader-presets-are-three` — **[GAP]** (#9410; owner 2026-12-31, no aliases) only the three carrier graphs hold a reading node; no preset name holds a model, language or abbreviation. Acceptance: `test_reader_presets_are_three` fails first, then passes. *Tests (to write):* `test_reader_presets_are_three`.
+- `processing.reader.page-prompt-is-frame-plus-profile` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the four hand prompts move into profiles, and the prompt built for the Spanish colonial profile equals today's text. Acceptance: `test_page_prompt_is_frame_plus_profile` fails first, then passes. *Tests (to write):* `test_page_prompt_is_frame_plus_profile`.
+- `processing.reader.material-clause-replaces-four-prompts` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the typescript, manuscript, HTR and paleography prompts become the page frame's material clause; those five presets and `transcribe_auto_detect` are deleted. Acceptance: `test_material_clause_replaces_four_prompts` fails first, then passes. *Tests (to write):* `test_material_clause_replaces_four_prompts`.
+- `processing.reader.read-tool-has-unit-and-reader` — **[GAP]** (#9410; owner 2026-12-31, no aliases) `transcribe` becomes `read` with `unit` and `reader`; the Kraken, Apple and vision-model line paths are reached by card. Acceptance: `test_read_tool_has_unit_and_reader` fails first, then passes. *Tests (to write):* `test_read_tool_has_unit_and_reader`.
+- `processing.reader.no-handwriting-or-economy-tool` — **[GAP]** (#9410; owner 2026-12-31, no aliases) `handwriting`, `economy_htr` and the stub registration are deleted; TrOCR becomes a card; Cheap First Draft is a built-in recipe. Acceptance: `test_no_handwriting_or_economy_tool` fails first, then passes. *Tests (to write):* `test_no_handwriting_or_economy_tool`.
+- `processing.reader.job-ids-are-the-names` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the reader job ids are renamed everywhere in one commit (`recipes/jobs.py`, seed topics and cards, `DISTIL`, `STUDENT_CONTRACTS`, `stages.py`, defaults, `spanish-hands/recipe.yaml`, `runner._DOING`, the `tool_config` key); no old id remains in source or seed. Acceptance: `test_job_ids_are_the_names` fails first, then passes. *Tests (to write):* `test_job_ids_are_the_names`.
+- `processing.reader.line-prompts-come-from-the-line-frame` — **[GAP]** (#9410; owner 2026-12-31, no aliases) `line_reader`, `re_ask_lines` and `reasons` build their prompts from one line frame. Acceptance: `test_line_prompts_come_from_the_line_frame` fails first, then passes. *Tests (to write):* `test_line_prompts_come_from_the_line_frame`.
+- `processing.reader.no-paleography-chain-preset` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the `/presets/paleography` routes and their MCP tools are deleted and the MCP file regenerated. Acceptance: `test_no_paleography_chain_preset` fails first, then passes. *Tests (to write):* `test_no_paleography_chain_preset`.
+- `processing.reader.retired-reader-names-are-pruned` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the old names are in the ledger and the retired set, and a seeded library ends with three reader rows. Acceptance: `test_retired_reader_names_are_pruned` fails first, then passes. *Tests (to write):* `test_retired_reader_names_are_pruned`.
+- `processing.reader.step-names-on-every-surface` — **[GAP]** (#9410; owner 2026-12-31, no aliases) the six Swift sources and five route fixtures that name the reader hold only the new names. Acceptance: `StepNamesOnEverySurfaceTests` fails first, then passes. *Tests (to write):* `StepNamesOnEverySurfaceTests`.
 
 ### Where a language is assumed (#8125; each line is a place to fix, with the fix; tests to write in a new `languages` folder in the server's unit tests)
 
@@ -1438,17 +1498,103 @@ since Set Up and the Recipes window show the steps the engine serves.
 
 ### Stage 7 — One step for many saved graphs (Fichero Server)
 
-#### Step 7.1 — The map as data, old ids open; one reading step for many readers; segmenters and image operations as settings
-- Behaviours: `processing.collapse.nothing-is-dropped-and-old-ids-open`, `processing.collapse.one-reading-step-many-readers`, `processing.collapse.segmenters-and-image-operations-are-settings`
+#### Step 7.1 — The map as data, old ids deleted; one reading step for many readers; segmenters and image operations as settings
+- Behaviours: `processing.collapse.nothing-is-dropped-and-old-ids-are-deleted`, `processing.collapse.one-reading-step-many-readers`, `processing.collapse.segmenters-and-image-operations-are-settings`
 - Tests: test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve, test_a_reading_step_with_a_reader_equals_its_old_graph, test_segmenters_and_image_operations_are_step_settings (fichero-server/tests/unit/recipes/, to write)
 - Depends on: 1.2, 2.1
 - Size: M
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve, test_a_reading_step_with_a_reader_equals_its_old_graph, test_segmenters_and_image_operations_are_step_settings
 
 #### Step 7.2 — The text and knowledge graphs fold into their steps; the pipelines become built-in recipes
 - Behaviours: `processing.collapse.text-and-knowledge-graphs-fold-into-steps`, `processing.collapse.pipelines-are-built-in-recipes`
 - Tests: test_text_and_knowledge_graphs_fold_into_steps, test_pipelines_are_built_in_recipes_of_steps (fichero-server/tests/unit/recipes/, to write)
 - Depends on: 6.1, 7.1
 - Size: M
+
+### Stage 8 — The reader (Fichero Server; Swift for 8.10) (#9410)
+
+Section J2. Each step starts with its failing test. Proposal until the owner approves the new names.
+
+#### Step 8.1 — Reader presets are three (#9410)
+- Behaviours: `processing.reader.reader-presets-are-three`
+- Tests: test_reader_presets_are_three (to write)
+- Depends on: 7.1
+- Size: M
+- Files: `fichero-server/src/fichero_server/resources/default_workflows/`
+- Done when: test_reader_presets_are_three
+
+#### Step 8.2 — Page prompt is frame plus profile (#9410)
+- Behaviours: `processing.reader.page-prompt-is-frame-plus-profile`
+- Tests: test_page_prompt_is_frame_plus_profile (to write)
+- Depends on: 8.1
+- Size: M
+- Files: `fichero-server/src/fichero_server/recipes/seed/reading-profiles/`
+- Done when: test_page_prompt_is_frame_plus_profile
+
+#### Step 8.3 — Material clause replaces four prompts (#9410)
+- Behaviours: `processing.reader.material-clause-replaces-four-prompts`
+- Tests: test_material_clause_replaces_four_prompts (to write)
+- Depends on: 8.2
+- Size: M
+- Files: `fichero-server/src/fichero_server/resources/default_workflows/`
+- Done when: test_material_clause_replaces_four_prompts
+
+#### Step 8.4 — Read tool has unit and reader (#9410)
+- Behaviours: `processing.reader.read-tool-has-unit-and-reader`
+- Tests: test_read_tool_has_unit_and_reader (to write)
+- Depends on: 8.3
+- Size: M
+- Files: `fichero-server/src/fichero_server/workflows/`
+- Done when: test_read_tool_has_unit_and_reader
+
+#### Step 8.5 — No handwriting or economy tool (#9410)
+- Behaviours: `processing.reader.no-handwriting-or-economy-tool`
+- Tests: test_no_handwriting_or_economy_tool (to write)
+- Depends on: 8.4
+- Size: M
+- Files: `fichero-server/src/fichero_server/workflows/`
+- Done when: test_no_handwriting_or_economy_tool
+
+#### Step 8.6 — Job ids are the names (#9410)
+- Behaviours: `processing.reader.job-ids-are-the-names`
+- Tests: test_job_ids_are_the_names (to write)
+- Depends on: 8.5
+- Size: M
+- Files: `fichero-server/src/fichero_server/recipes/jobs.py`
+- Done when: test_job_ids_are_the_names
+
+#### Step 8.7 — Line prompts come from the line frame (#9410)
+- Behaviours: `processing.reader.line-prompts-come-from-the-line-frame`
+- Tests: test_line_prompts_come_from_the_line_frame (to write)
+- Depends on: 8.6
+- Size: M
+- Files: `fichero-server/src/fichero_server/llm/line_reader.py`
+- Done when: test_line_prompts_come_from_the_line_frame
+
+#### Step 8.8 — No paleography chain preset (#9410)
+- Behaviours: `processing.reader.no-paleography-chain-preset`
+- Tests: test_no_paleography_chain_preset (to write)
+- Depends on: 8.7
+- Size: M
+- Files: `fichero-server/src/fichero_server/api/routes/workflow/chains.py`
+- Done when: test_no_paleography_chain_preset
+
+#### Step 8.9 — Retired reader names are pruned (#9410)
+- Behaviours: `processing.reader.retired-reader-names-are-pruned`
+- Tests: test_retired_reader_names_are_pruned (to write)
+- Depends on: 8.8
+- Size: M
+- Files: `fichero-server/src/fichero_server/resources/workflow_meta/preset_name_ledger.json`
+- Done when: test_retired_reader_names_are_pruned
+
+#### Step 8.10 — Step names on every surface (#9410)
+- Behaviours: `processing.reader.step-names-on-every-surface`
+- Tests: StepNamesOnEverySurfaceTests (to write)
+- Depends on: 8.9
+- Size: M
+- Files: `fichero/Tests/Fixtures/recipes/`
+- Done when: StepNamesOnEverySurfaceTests
 
 ## Decisions
 
@@ -1542,8 +1688,8 @@ Open after the consolidation of 2026-12-19 (#8125); none is answered here.
    language kept as one record?
 9. The "Train a Model" step kind (`train-a-model`) and Set Up's Train page are replaced by a step's Teach tab (conflict 3).
    Should a recipe saved with that step keep running until the Teach tab ships, or is it removed from the table at once?
-10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: its id stays in the alias table of
-    section J so an old recipe still resolves, and the graph itself is retired. Right?
+10. `detect_regions_vlm` appears dead (only the preset manifest names it). Proposed: the graph and its id are deleted
+    (owner 2026-12-31: no aliases). Right?
 
 ## Open questions
 

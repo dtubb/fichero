@@ -2298,6 +2298,18 @@ The names table itself (one name per step, a run per target, the rename table, t
 - Work: after `../ui/recipes-window.md` Step 1.2, which makes the window the link opens.
 - Size: S
 
+#### Step 20.6 — The inventory after the rename; the Read page says review (#9410)
+- Behaviours: `designer.names.inventory-uses-the-j2-names`
+- Tests: test_designer_inventory_names_match_the_job_registry (to write)
+- Depends on: 20.5
+- Size: S
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_designer_inventory_names_match_the_job_registry
+
+### One name at every point of the journey (#9410; owner 2026-12-31; proposal pending the owner)
+
+- `designer.names.inventory-uses-the-j2-names` — **[GAP]** (#9410) the inventory table of this spec is rewritten after the rename of `processing-model.md` section J2 (no aliases; the retired names appear nowhere), "The eleven stages" is corrected to the count the engine serves, and the Read page's question says "review", not "check". Acceptance: `test_designer_inventory_names_match_the_job_registry` fails when a name of the inventory is not a job name, then passes. *Tests (to write):* that name in Fichero Server's `tests/unit/recipes/`.
+
 ### A model named on the command line is part of the plan (owner 2026-12-22, #8464)
 
 - `recipes.override-is-in-the-plan` — **[OK]** (#8464) a `--model provider/model` Start is given is part of the plan's cloud

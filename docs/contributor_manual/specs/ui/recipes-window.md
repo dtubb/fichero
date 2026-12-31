@@ -1181,6 +1181,18 @@ Section I. After Stage 2, which builds the step list and the step card these lin
 - Depends on: 9.1, 2.2
 - Size: S
 
+#### Step 9.3 — Current step names only (#9410)
+- Behaviours: `recipes-window.names.step-names-only-no-old-names`
+- Tests: test_sidebar_lists_only_current_step_names (to write)
+- Depends on: 9.1
+- Size: S
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_sidebar_lists_only_current_step_names
+
+### The sidebar shows step names only (#9410; owner 2026-12-31; proposal pending the owner)
+
+- `recipes-window.names.step-names-only-no-old-names` — **[GAP]** (#9410) the sidebar lists the steps by the names of `source/processing-model.md` section J2, and Built-in lists the two reader recipes (Cheap First Draft, Read and Review); no retired name finds a step or a recipe (no aliases). Acceptance: `test_sidebar_lists_only_current_step_names` fails on a retired name, then passes. *Tests (to write):* `test_sidebar_lists_only_current_step_names` in Fichero Server's `tests/unit/recipes/`.
+
 ### Folder recipes (#8351)
 
 The `recipes.folder.*` lines (#8351) are written in `source/recipes-run.md`; this spec shows the choice in the window ("This Folder", with Inherit) and, in the Designer, the proposal. See there for tests.

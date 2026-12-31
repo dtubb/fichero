@@ -983,6 +983,14 @@ first and its tests run when a host is available. Engine before app throughout.
 - Size: S
 - The manager's, not the builder's: the real runs, the gate and the Air try, the flag's tier value.
 
+#### Step 11.4 — Choose the Steps; Ready lists names (#9410)
+- Behaviours: `wide.names.choose-the-steps-and-ready-lists-names`
+- Tests: SetUpWordsTests (to write)
+- Depends on: 11.2
+- Size: S
+- Files: `fichero/fichero/Models/SetupFlow.swift`
+- Done when: SetUpWordsTests
+
 ## Build order for one builder (owner 2026-10-31: one long-running builder, after `fix/air-engine-oom` and the pairing branch land)
 
 One Sonnet builder, one worktree off `integration` once those two branches are in, working the stages
@@ -1055,6 +1063,10 @@ After each slice: `ruff`, the slice's pytest with `PYTHONPATH` on the worktree's
 | `prepareImages.operation.<id>` | the operation's name | the engine's sentence for it | `prepare.operation.<id>` | [MISSING] |
 | `prepareImages.chain.<role>` | the rendition's name and figure | "Find Lines reads this one" where it does | `prepare.chain.<role>` | [MISSING] |
 | `setup.step.noModel.<job>.showUntied` | Show the lines it could not tie | — | `setup.noModel.showUntied` | [MISSING] |
+
+### Names in Set Up (#9410; owner 2026-12-31; proposal pending the owner)
+
+- `wide.names.choose-the-steps-and-ready-lists-names` — **[GAP]** (#9410) "Choose the Stages" reads "Choose the Steps", and Ready lists steps by their names (`processing-model.md` section J2), never job ids; the same names show in the designer, the Recipes window and Activity. Acceptance: `SetUpWordsTests` fails on the old label or an id on Ready, then passes. *Tests (to write):* `SetUpWordsTests`.
 
 ## Decisions
 
