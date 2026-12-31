@@ -47,4 +47,18 @@ struct SidebarHighlightFirstTests {
     func routingDelayCoversOneFrame() {
         #expect(SidebarSelectionState.routingDelay > 1.0 / 60.0)
     }
+
+    @Test("afterHighlight runs its work after the click, not inside it")
+    func afterHighlightDefers() async {
+        var ran = false
+        SidebarSelectionState.afterHighlight { ran = true }
+        #expect(!ran)
+        await waitPastRouting()
+        #expect(ran)
+    }
+
+    @Test("a programmatic write is not a pointer click")
+    func noEventIsNotAPointerClick() {
+        #expect(!SidebarSelectionState.currentEventIsPointerClick)
+    }
 }

@@ -36,7 +36,7 @@ extension ContentView {
         // Persist browser selection to @SceneStorage
         // On a click the encode waits for the highlight's frame (`SidebarSelectionState.afterHighlight`).
         let clickDriven = SidebarSelectionState.currentEventIsPointerClick
-        let persist = {
+        let persist: @MainActor () -> Void = {
             if let encoded = try? JSONEncoder().encode(newSelection) { browserSelectionData = encoded }
         }
         if clickDriven { SidebarSelectionState.afterHighlight(persist) } else { persist() }
