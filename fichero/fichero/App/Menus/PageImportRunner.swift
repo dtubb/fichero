@@ -207,16 +207,48 @@ enum PageImportRunner {
         #endif
     }
 
+    /// File ▸ Export ▸ Attach File… (#9374, `importer.attach-file`): the chosen file becomes the record's
+    /// file, or replaces the one it has. The record keeps its id, name, metadata, note and links; ⌘Z gives it
+    /// back its old file. A refusal is shown in the engine's words.
+    @MainActor
+    static func attachFile(
+        documentId: String,
+        documentName: String,
+        library: LibraryManager.LibraryReference,
+        steps: WindowSteps?
+    ) async {
+        #if !os(macOS)
+        logger.info("Attach File is macOS-only; a document picker is needed on iOS.")
+        #else
+        guard let url = await chooseFile(
+            message: "Choose the file for “\(documentName)”. It replaces any file the record has.", prompt: "Attach"
+        ) else { return }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let data = try Data(contentsOf: url)
+            let attached = try await library.documentService.attachFile(
+                documentId: documentId, data: data, filename: url.lastPathComponent
+            )
+            attached.registerUndo(service: library.actionsService, steps: steps)
+            logger.info("Attached \(url.lastPathComponent) to \(documentId)")
+        } catch {
+            logger.error("Failed to attach a file: \(error.localizedDescription)")
+            ExportPresentation.showError(error, title: "Attach File Failed")
+        }
+        #endif
+    }
+
     #if os(macOS)
     @MainActor
-    private static func chooseFile(message: String) async -> URL? {
+    private static func chooseFile(message: String, prompt: String = "Import") async -> URL? {
         await withCheckedContinuation { continuation in
             let panel = NSOpenPanel()
             panel.canChooseFiles = true
             panel.canChooseDirectories = false
             panel.allowsMultipleSelection = false
             panel.message = message
-            panel.prompt = "Import"
+            panel.prompt = prompt
             // No type filter: the engine decides by the file's bytes, and a filter would
             // refuse a renamed file the engine could read.
             panel.begin { result in

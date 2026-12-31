@@ -67,6 +67,7 @@ extension FocusedValues {
 struct ReaderExportMenuItems: View {
     @Environment(LibraryManager.self) private var libraryManager
     @FocusedValue(\.readerExportTargets) private var targets
+    @FocusedValue(\.windowSteps) private var windowSteps
     /// What the engine writes (`GET /api/formats`), so a format it gains is offered without an app change (#5162).
     @State private var formats: [PageExportChoice.Format] = []
 
@@ -139,6 +140,20 @@ struct ReaderExportMenuItems: View {
                 }
             } label: {
                 Label("Import Page From...", systemImage: "square.and.arrow.down")
+            }
+            .disabled(currentLibrary == nil || targets?.items.count != 1)
+
+            // A file for the record itself (#9374): a citation record gets its PDF, a poor scan is replaced.
+            // Single document only; the record keeps its id, metadata, note and links.
+            Button {
+                guard let item = targets?.items.first, let library = currentLibrary else { return }
+                Task {
+                    await PageImportRunner.attachFile(
+                        documentId: item.id, documentName: item.name, library: library, steps: windowSteps
+                    )
+                }
+            } label: {
+                Label("Attach File...", systemImage: "paperclip")
             }
             .disabled(currentLibrary == nil || targets?.items.count != 1)
         }
