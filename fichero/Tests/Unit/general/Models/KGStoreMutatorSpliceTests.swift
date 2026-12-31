@@ -110,7 +110,7 @@ final class KGStoreMutatorSpliceTests: XCTestCase {
                  body: try JSONSerialization.data(withJSONObject: ["id": "r1", "title": "New"] as [String: Any]))
         ])
 
-        try await store.patchReference("r1", patch: ["title": "New"])
+        try await store.patchReference("r1", patch: .init(title: "New"))
 
         XCTAssertEqual(MockTransportURLProtocol.recorded().count, 1, "only the PATCH")
     }

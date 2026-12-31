@@ -496,7 +496,7 @@ the pipeline (`etp.recipe.knowledge-pipeline-is-five-stages`); nobody has to ope
   filtered by kind of item and by folder, each row showing what is proposed, why (in the reader's language), by
   what, and the words on the page beside it; Accept, Refuse and Fix on one or many, by keyboard too; Undo undoes
   the batch. Identifiers `kg.queue`, `kg.queue.filter.kind`, `kg.queue.row.<id>`, `kg.queue.accept`,
-  `kg.queue.refuse`, `kg.queue.fix`. *Built:* (audit 2026-12-20, #8183) separate sheets for statements and same-person pairs (`fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`, `fichero/Tests/Unit/general/Models/SamePersonPairsModelTests.swift`). *Not built:* Knowledge › Needs Your Eye. *Test:* KGReviewQueueTests.swift.
+  `kg.queue.refuse`, `kg.queue.fix`. *Built:* (audit 2026-12-20, #8183) separate sheets for statements and same-person pairs (`fichero/Tests/Unit/general/Models/StatementReviewQueueModelTests.swift`, `fichero/Tests/Unit/general/Models/SamePersonPairsModelTests.swift`). Updated #8862: the model reads the generated `QueueListResponse`, not `Data`. *Not built:* Knowledge › Needs Your Eye. *Test:* KGReviewQueueTests.swift.
 
 ### The Statements recipe, in plain words
 
