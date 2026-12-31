@@ -646,7 +646,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
   `Models/ObservableDomainStore.swift`, the `*ServiceTypes.swift` wire bundles with no view type in them,
-  `Services/StorageResource/`, `ErrorService`, `PersonFacingError`, `Models/ErrorModel.swift`, `InFlightCoalescer`,
+  `Services/StorageResource/`, `ErrorService`, `PersonFacingError`, `EngineClient/ErrorModel.swift`, `InFlightCoalescer`,
   `ImageFetchGate`, `CoalescingSaveRunner`, `AnyCodable`, and the engine-lifetime policies (`EmbeddedEngineVersionCheck`,
   `TerminationDeadlinePolicy`, `UDSSocketProbe`, `SandboxEnvironment`); about 35 files, 19 same-name test files.
   The scan says the first try stops on three pairing files it names; they ride with this cluster (#1944; issue to
