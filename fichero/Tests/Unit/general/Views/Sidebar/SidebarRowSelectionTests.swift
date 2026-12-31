@@ -7,9 +7,9 @@
 //  that input, so SwiftUI skips the body of the rest.
 //
 
+@testable import Fichero
 import Foundation
 import Testing
-@testable import Fichero
 
 struct SidebarRowSelectionTests {
 
@@ -35,8 +35,8 @@ struct SidebarRowSelectionTests {
     /// 40 leaves and 5 folders of 3 children, flattened the way the sidebar walks them.
     private func forest() -> [SidebarItem] {
         let leaves = (0..<40).map { item("doc:leaf\($0)") }
-        let folders = (0..<5).map { f in
-            item("doc:folder\(f)", children: (0..<3).map { item("doc:folder\(f)-child\($0)") })
+        let folders = (0..<5).map { index in
+            item("doc:folder\(index)", children: (0..<3).map { item("doc:folder\(index)-child\($0)") })
         }
         return leaves + folders
     }
@@ -53,22 +53,22 @@ struct SidebarRowSelectionTests {
         return out
     }
 
-    private func changedRows(from: String, to: String) -> Set<String> {
+    private func changedRows(from: String, target: String) -> Set<String> {
         let roots = forest()
         let before = inputs(roots, selection: [SidebarDestination(serializedID: from)!], anchor: from)
-        let after = inputs(roots, selection: [SidebarDestination(serializedID: to)!], anchor: to)
+        let after = inputs(roots, selection: [SidebarDestination(serializedID: target)!], anchor: target)
         return Set(before.keys.filter { before[$0] != after[$0] })
     }
 
     @Test("moving the highlight between two top-level rows changes exactly those two rows")
     func topLevelFlipChangesTwoRows() {
-        #expect(changedRows(from: "doc:leaf3", to: "doc:leaf31") == ["doc:leaf3", "doc:leaf31"])
+        #expect(changedRows(from: "doc:leaf3", target: "doc:leaf31") == ["doc:leaf3", "doc:leaf31"])
     }
 
     @Test("moving the highlight to a child changes that child, the old row and the child's folder only")
     func childFlipChangesTheRowsOnThePath() {
         #expect(
-            changedRows(from: "doc:leaf3", to: "doc:folder2-child1")
+            changedRows(from: "doc:leaf3", target: "doc:folder2-child1")
                 == ["doc:leaf3", "doc:folder2-child1", "doc:folder2"]
         )
     }
