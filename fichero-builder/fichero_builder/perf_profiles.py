@@ -59,7 +59,7 @@ def read_pyinstrument(text: str, n: int = TOP_FRAMES) -> list[dict]:
     return out
 
 
-def speedscope_samples(text: str):
+def speedscope_samples(text: str) -> tuple[list[dict], list[tuple[list[int], float]]]:
     """(frames, [(stack, weight_ms)]) of py-spy's speedscope file; only the sampled profiles, weights in milliseconds."""
     doc = json.loads(text)
     samples = []
