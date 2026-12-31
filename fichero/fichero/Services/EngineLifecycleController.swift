@@ -88,7 +88,10 @@ final class EngineLifecycleController {
     /// Re-run the connect sequence — respawns a wedged embedded engine (#3108).
     /// Backs the connection view's Retry button, so Retry never re-implements
     /// `start()`.
+    /// Only a person calls this (Retry, Restart Server): not a crash, so the crash-loop count is forgotten (#8043). The supervised
+    /// auto-restart loop calls `connect(restart: true)` itself, so its attempts keep adding up.
     func retry() async {
+        backendService.crashLoopGuard.cleanRestart()
         await connect(restart: true)
     }
 
@@ -161,7 +164,7 @@ final class EngineLifecycleController {
             // heartbeat's next `.ready` flips it back the moment the engine
             // answers.
             appState.engine.markStarting()
-            await retry() // reuses the single connect sequence (#3108)
+            await connect(restart: true) // reuses the single connect sequence (#3108); not `retry()`, which forgets the crash count
             if appState.isBackendRunning {
                 logger.info("Supervised backend drop: auto-restart recovered on attempt \(attempt) (#4064)")
                 return // recovered — no modal
@@ -300,7 +303,7 @@ final class EngineLifecycleController {
         // starts. Awaited, not blocking: the respawn still needs the port
         // released first, but Retry must not beachball the window (#4291).
         if restart {
-            await backendService.stopAndAwaitExitForRestart(askedBy: "Retry")
+            await backendService.stopAndAwaitExit(policy: .restart)
         }
         LaunchProfile.milestone("engine spawn requested")
         try await backendService.start()

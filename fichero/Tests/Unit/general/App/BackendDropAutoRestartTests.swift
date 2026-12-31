@@ -219,13 +219,14 @@ struct BackendDropAutoRestartTests {
         #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
     }
 
-    @Test("a Retry or Restart Server the person asks for resets the count")
-    func testARetryThePersonAsksForResetsTheCrashCount() async {
-        let service = EmbeddedBackendService()
-        for step in 0..<4 { _ = service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step))) }
-        #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 5)), "the guard has tripped")
-        service.backendPID = 2_000_000_000
-        await service.stopAndAwaitExitForRestart(askedBy: "Retry")
-        #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 6)))
+    @Test("a Retry the person asks for resets the count; the supervised loop's attempts do not")
+    func testARetryThePersonAsksForResetsTheCrashCount() throws {
+        let url = try AppSource.root().appendingPathComponent("Services/EngineLifecycleController.swift")
+        let source = try String(contentsOf: url, encoding: .utf8)
+        let retry = try #require(source.range(of: "func retry() async {"))
+        let retryBody = String(source[retry.upperBound...].prefix(120))
+        #expect(retryBody.contains("crashLoopGuard.cleanRestart()"), "the person's Retry forgets the count")
+        #expect(source.contains("await connect(restart: true) // reuses the single connect sequence"), "the supervised loop skips retry()")
+        #expect(!source.contains("await retry() // reuses"), "the supervised loop never goes through retry()")
     }
 }
