@@ -1186,6 +1186,8 @@ Section I. After Stage 2, which builds the step list and the step card these lin
 - Tests: test_sidebar_lists_only_current_step_names (to write)
 - Depends on: 9.1
 - Size: S
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_sidebar_lists_only_current_step_names
 
 ### The sidebar shows step names only (#9410; owner 2026-12-31; proposal pending the owner)
 

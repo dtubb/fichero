@@ -988,6 +988,8 @@ first and its tests run when a host is available. Engine before app throughout.
 - Tests: SetUpWordsTests (to write)
 - Depends on: 11.2
 - Size: S
+- Files: `fichero/fichero/Models/SetupFlow.swift`
+- Done when: SetUpWordsTests
 
 ## Build order for one builder (owner 2026-10-31: one long-running builder, after `fix/air-engine-oom` and the pairing branch land)
 

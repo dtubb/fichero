@@ -1503,6 +1503,8 @@ since Set Up and the Recipes window show the steps the engine serves.
 - Tests: test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve, test_a_reading_step_with_a_reader_equals_its_old_graph, test_segmenters_and_image_operations_are_step_settings (fichero-server/tests/unit/recipes/, to write)
 - Depends on: 1.2, 2.1
 - Size: M
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_every_shipped_graph_maps_to_a_step_and_old_ids_resolve, test_a_reading_step_with_a_reader_equals_its_old_graph, test_segmenters_and_image_operations_are_step_settings
 
 #### Step 7.2 — The text and knowledge graphs fold into their steps; the pipelines become built-in recipes
 - Behaviours: `processing.collapse.text-and-knowledge-graphs-fold-into-steps`, `processing.collapse.pipelines-are-built-in-recipes`
@@ -1519,60 +1521,80 @@ Section J2. Each step starts with its failing test. Proposal until the owner app
 - Tests: test_reader_presets_are_three (to write)
 - Depends on: 7.1
 - Size: M
+- Files: `fichero-server/src/fichero_server/resources/default_workflows/`
+- Done when: test_reader_presets_are_three
 
 #### Step 8.2 — Page prompt is frame plus profile (#9410)
 - Behaviours: `processing.reader.page-prompt-is-frame-plus-profile`
 - Tests: test_page_prompt_is_frame_plus_profile (to write)
 - Depends on: 8.1
 - Size: M
+- Files: `fichero-server/src/fichero_server/recipes/seed/reading-profiles/`
+- Done when: test_page_prompt_is_frame_plus_profile
 
 #### Step 8.3 — Material clause replaces four prompts (#9410)
 - Behaviours: `processing.reader.material-clause-replaces-four-prompts`
 - Tests: test_material_clause_replaces_four_prompts (to write)
 - Depends on: 8.2
 - Size: M
+- Files: `fichero-server/src/fichero_server/resources/default_workflows/`
+- Done when: test_material_clause_replaces_four_prompts
 
 #### Step 8.4 — Read tool has unit and reader (#9410)
 - Behaviours: `processing.reader.read-tool-has-unit-and-reader`
 - Tests: test_read_tool_has_unit_and_reader (to write)
 - Depends on: 8.3
 - Size: M
+- Files: `fichero-server/src/fichero_server/workflows/`
+- Done when: test_read_tool_has_unit_and_reader
 
 #### Step 8.5 — No handwriting or economy tool (#9410)
 - Behaviours: `processing.reader.no-handwriting-or-economy-tool`
 - Tests: test_no_handwriting_or_economy_tool (to write)
 - Depends on: 8.4
 - Size: M
+- Files: `fichero-server/src/fichero_server/workflows/`
+- Done when: test_no_handwriting_or_economy_tool
 
 #### Step 8.6 — Job ids are the names (#9410)
 - Behaviours: `processing.reader.job-ids-are-the-names`
 - Tests: test_job_ids_are_the_names (to write)
 - Depends on: 8.5
 - Size: M
+- Files: `fichero-server/src/fichero_server/recipes/jobs.py`
+- Done when: test_job_ids_are_the_names
 
 #### Step 8.7 — Line prompts come from the line frame (#9410)
 - Behaviours: `processing.reader.line-prompts-come-from-the-line-frame`
 - Tests: test_line_prompts_come_from_the_line_frame (to write)
 - Depends on: 8.6
 - Size: M
+- Files: `fichero-server/src/fichero_server/llm/line_reader.py`
+- Done when: test_line_prompts_come_from_the_line_frame
 
 #### Step 8.8 — No paleography chain preset (#9410)
 - Behaviours: `processing.reader.no-paleography-chain-preset`
 - Tests: test_no_paleography_chain_preset (to write)
 - Depends on: 8.7
 - Size: M
+- Files: `fichero-server/src/fichero_server/api/routes/workflow/chains.py`
+- Done when: test_no_paleography_chain_preset
 
 #### Step 8.9 — Retired reader names are pruned (#9410)
 - Behaviours: `processing.reader.retired-reader-names-are-pruned`
 - Tests: test_retired_reader_names_are_pruned (to write)
 - Depends on: 8.8
 - Size: M
+- Files: `fichero-server/src/fichero_server/resources/workflow_meta/preset_name_ledger.json`
+- Done when: test_retired_reader_names_are_pruned
 
 #### Step 8.10 — Step names on every surface (#9410)
 - Behaviours: `processing.reader.step-names-on-every-surface`
 - Tests: StepNamesOnEverySurfaceTests (to write)
 - Depends on: 8.9
 - Size: M
+- Files: `fichero/Tests/Fixtures/recipes/`
+- Done when: StepNamesOnEverySurfaceTests
 
 ## Decisions
 

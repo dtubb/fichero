@@ -2303,6 +2303,8 @@ The names table itself (one name per step, a run per target, the rename table, t
 - Tests: test_designer_inventory_names_match_the_job_registry (to write)
 - Depends on: 20.5
 - Size: S
+- Files: `fichero-server/src/fichero_server/recipes/`
+- Done when: test_designer_inventory_names_match_the_job_registry
 
 ### One name at every point of the journey (#9410; owner 2026-12-31; proposal pending the owner)
 
