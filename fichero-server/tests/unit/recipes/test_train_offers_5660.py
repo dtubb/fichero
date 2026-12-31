@@ -128,3 +128,10 @@ def test_train_offered_at_250_lines_with_a_base():
     bare = train_offers(RECIPE, {**NONE, "pages": pages}, stays_local=True)[1]["readiness"]
     assert not bare["ready"] and bare["min_lines"] == TRAIN_OFFERED_FROM_LINES
     assert "pretrained base" in bare["sentence"] and "250" in bare["sentence"]
+
+
+def test_the_base_is_the_reader_reading_most_pages_when_it_is_one_training_starts_from():
+    from fichero_server.recipes.train_offers import pretrained_base
+
+    assert pretrained_base("kraken-mccatmus") == "kraken-mccatmus"
+    assert pretrained_base("anthropic/fable-hosted") is None and pretrained_base(None) is None
