@@ -390,6 +390,86 @@ Each is a behaviour below with a test that plants the thing forbidden and checks
   spaces between words (proposed: Arabic and Chinese), with the no-space cell scored by character span.
   Acceptance: the four rows exist, and the Chinese rows report no word-level score.
 
+### H. The model factory (#9349)
+
+The factory is this loop run for many models at once (a model per language, script and hand), driven end to end from
+inside Fichero, with the Builder only scheduling the workers and recording results. It adds no second loop: a
+training run is an experiment (section A), promotion is the ratchet (section C), places and caps are section D, and
+the cards are section F. Ground truth is `source/ground-truth.md` and `roadmap/read-any-hand-flywheel.md` (#8302);
+the model card is `compute/measured-cards.md`; the trainer and publishing are `compute/jobs-and-fine-tuning.md`;
+the places are `compute/remote-compute.md` and `compute/hpc-runner-acenet.md`. Nothing here is public yet: the
+publishing half is designed and stays off until the owner says so.
+
+- `mql.factory.training-set-from-checked-lines` — **[GAP]** (#9349) a versioned training set is built inside Fichero
+  from checked lines only, each line carrying its origin (who or what drafted it, who checked it), its licence and its
+  split; a line the owner confirmed counts as ours whatever model drafted it (owner ruling 2, 2026-12-30). Building
+  it needs no export step. Acceptance: a set built from a project holds only checked lines, each with origin, licence
+  and split, and the same inputs give the same set hash.
+- `mql.factory.terms-gate-the-data` — **[GAP]** (#9349) a set may train a model only where the terms of its material
+  allow it, and may be released only where they allow release: public-domain and openly licensed sets may do both;
+  a private set may train on ACENET (private compute) and its model stays private. Whether material may go to the
+  internet, the cloud, Hugging Face or a cluster is the project's own setting (the existing project places and cloud
+  permissions), with no global rule (owner ruling 3). Acceptance: a private set sent to Hugging Face is refused with
+  the project setting named; the same set on ACENET is accepted and its model is marked not releasable.
+- `mql.factory.base-and-teacher-licences` — **[GAP]** (#9349) a base model must allow fine-tuning and redistribution
+  of the fine-tune; a distillation teacher must be an open-weight model or our own checked text, never a frontier
+  provider whose terms limit training on its outputs. Acceptance: a base or teacher whose recorded licence does not
+  allow it is refused with the licence named.
+- `mql.factory.third-party-weights-are-fetched` — **[GAP]** (#9349) only our fine-tunes are published; third-party
+  weights are fetched from their source and never re-hosted. Acceptance: a bundle that would contain a third-party
+  base is refused, and a model card names its base by source and revision.
+- `mql.factory.many-models-one-array` — **[GAP]** (#9349) one array job on ACENET or one set of jobs on Hugging Face
+  trains many models (per language, script, hand, document kind, recipe step), launched by Fichero itself through its
+  training and compute features, under a spend cap per lane. Acceptance: a plan of N cells makes N experiment
+  records and one array submission, and a plan over the lane cap is refused before it starts.
+- `mql.factory.promote-only-if-better` — **[GAP]** (#9349) a trained model is evaluated on held-out ground truth and
+  offered to recipes for its step only when it beats the current model for that set; a regression is never promoted
+  (the ratchet of section C). Acceptance: a model that scores below the current one stays a candidate with its report.
+- `mql.factory.registry-offers-with-provenance` — **[GAP]** (#9349) promoted models are offered to recipes per step
+  with their evaluation, data origin, licence and base model, on the existing measured card. Acceptance: the offer
+  for a promoted model shows the four fields, read from its card.
+- `mql.factory.mlx-conversion-scores-the-same` — **[GAP]** (#9349) the last step converts the winning small model to
+  MLX so it runs locally in Fichero (local-model download and install, measured card, offered in recipes), and the
+  converted model scores the same on the audit set as the Hugging Face model, within a stated tolerance. Acceptance:
+  a test scores both on one audit set and fails when the gap exceeds the tolerance.
+- `mql.factory.recipe-is-itself-measured` — **[GAP]** (#9349) each approach to building a model (data size per
+  hand, base model, LoRA or full fine-tune, distillation teacher, augmentation, per-hand adapter or per-script model)
+  is recorded with its accuracy per dollar and per hour; the best known recipe is kept and the next language starts
+  from it. Acceptance: two recorded approaches for one cell rank by accuracy per dollar, and a new language's plan
+  starts from the top one.
+- `mql.factory.experiment-log-is-complete` — **[GAP]** (#9349) the log of an experiment records hypothesis, setup,
+  models, sample, metric, cost, result and decision; a run missing one is refused. It extends the record of
+  `mql.exp.record-is-complete`. Acceptance: a run with no decision is refused naming the field.
+- `mql.factory.research-lane-proposes-from-the-kg` — **[GAP]** (#9349) a research lane's agents read new papers and
+  models from a Fichero project holding the research literature (HTR, VLM fine-tuning, distillation) as a knowledge
+  graph (the works of `../export/citations-and-bibliography.md`), and propose experiments that pass through the
+  review of section B, each with a hypothesis and an evaluation; results are recorded on GitHub, public-safe material
+  only. Acceptance: a proposal cites the claims and pages it rests on, and one citing none is refused.
+- `mql.factory.workers-drive-fichero-not-builder` — **[GAP]** (#9349) a factory lane's workers use Fichero through
+  its MCP and CLI on an engine with its own library copy, never the owner's, and the Builder trains nothing itself.
+  What a worker cannot do through the MCP is a gap, filed through the bug intake (#9351) into the owning milestone.
+  Acceptance: a worker session's engine has its own library path, and the MCP lists the read, review, set, train,
+  evaluate and publish tools.
+- `mql.factory.publish-only-cleared-and-approved` — **[GAP]** (#9349) publishing is the only export, at the very end:
+  the model with its card and the dataset (images where the holder's terms allow, checked lines, origin per line,
+  licence, splits) go to the Hugging Face Hub, only from a research project whose images, text and base model are
+  cleared, with the owner's approval of each release (owner ruling 1). Each released model ships its training config
+  and recipe. Acceptance: a release of an uncleared project, or without the owner's approval, is refused.
+- `mql.factory.bundle-per-round` — **[GAP]** (#9349) each round ends in a publishable bundle: the project (cleared
+  material only), the improved recipe and its steps, the models and datasets with cards, and a synthesis article; the
+  recipe is improved at every step, not only reading. Acceptance: a round's bundle lists the four parts, each with
+  its source records.
+- `mql.factory.article-is-agent-written-and-checked` — **[GAP]** (#9349) the narrative article ("what we tried and
+  why, what the literature said, what the pages showed, what changed") is written by an agent using the app, never by
+  the app, whose rendering stays deterministic (`../kg/kg-readable-representation.md`); every statement is linked to
+  items, pages or claims and cited, each draft is claim-checked against a quote and a page, and the owner reviews it
+  before anything is published (owner ruling 4). Acceptance: a draft statement with no quote and page is flagged, and
+  nothing is published without the owner's approval.
+- `mql.factory.open-model-work` — **[GAP]** (#9349) the open model work has one project per language and a public
+  GitHub Project board; the code is public and each released model ships its recipe; the private work repository for
+  recipes is named for recipes (the owner suggests `fichero-recipes`) and models and datasets live on Hugging Face.
+  Acceptance: a released model's card links its recipe and its language project.
+
 ## Build order
 
 Each step is about one day and has a test. Nothing here starts before the knowledge bench exists
@@ -492,6 +572,68 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 #### Step 6.2 — One right-to-left script and one without spaces
 - Behaviours: `mql.first.rtl-and-no-space`
 - Tests: test_experiment_first_cells.py (to write, in the engine's training unit tests)
+- Files: the engine's training modules and the knowledge bench's matrix.
+- Done when: test_experiment_first_cells.py passes for the right-to-left and no-space cells.
+- Size: M
+
+### Stage 7 — The model factory: sets, rules, many models (#9349; later, the owner keeps the order)
+
+#### Step 7.1 — The training set from checked lines, and the rules that gate it
+- Behaviours: `mql.factory.training-set-from-checked-lines`, `mql.factory.terms-gate-the-data`, `mql.factory.base-and-teacher-licences`, `mql.factory.third-party-weights-are-fetched`
+- Tests: test_factory_training_set.py, test_factory_data_rules.py (to write, in the engine's training unit tests)
+- Files: the engine's training modules (set building) and its project-places check.
+- Done when: test_factory_training_set.py and test_factory_data_rules.py pass.
+- Depends on: 3.1
+- Size: M
+
+#### Step 7.2 — Many models from one plan, promoted only if better, offered with provenance
+- Behaviours: `mql.factory.many-models-one-array`, `mql.factory.promote-only-if-better`, `mql.factory.registry-offers-with-provenance`, `mql.factory.experiment-log-is-complete`
+- Tests: test_factory_plan.py, test_factory_promotion.py (to write, in the engine's training unit tests)
+- Files: the engine's experiment job and the measured-card code.
+- Done when: test_factory_plan.py and test_factory_promotion.py pass.
+- Depends on: 2.2, 3.2, 7.1
+- Size: M
+
+#### Step 7.3 — The MLX conversion scores the same
+- Behaviours: `mql.factory.mlx-conversion-scores-the-same`
+- Tests: test_factory_mlx_parity.py (to write, in the engine's training unit tests)
+- Files: the engine's local-model install code.
+- Done when: test_factory_mlx_parity.py passes on the audit set.
+- Depends on: 7.2
+- Size: M
+
+#### Step 7.4 — The recipe is itself measured
+- Behaviours: `mql.factory.recipe-is-itself-measured`
+- Tests: test_factory_recipe_ranking.py (to write, in the engine's training unit tests)
+- Files: the engine's leaderboard code.
+- Done when: test_factory_recipe_ranking.py passes.
+- Depends on: 5.1, 7.2
+- Size: S
+
+### Stage 8 — The factory's lane: workers, research, publishing (#9349)
+
+#### Step 8.1 — Workers drive Fichero, not the Builder
+- Behaviours: `mql.factory.workers-drive-fichero-not-builder`
+- Tests: test_factory_worker_engine.py (to write, in the engine's unit tests)
+- Files: the engine's MCP tool list and the builder's worker setup.
+- Done when: test_factory_worker_engine.py passes.
+- Depends on: 7.2
+- Size: M
+
+#### Step 8.2 — The research lane reads the literature project
+- Behaviours: `mql.factory.research-lane-proposes-from-the-kg`
+- Tests: test_factory_research_proposals.py (to write, in the engine's training unit tests)
+- Files: the engine's proposal validator.
+- Done when: test_factory_research_proposals.py passes.
+- Depends on: 4.1, 8.1
+- Size: S
+
+#### Step 8.3 — Publishing: cleared, approved, a bundle per round
+- Behaviours: `mql.factory.publish-only-cleared-and-approved`, `mql.factory.bundle-per-round`, `mql.factory.article-is-agent-written-and-checked`, `mql.factory.open-model-work`
+- Tests: test_factory_publish.py, test_factory_article_check.py (to write, in the engine's training unit tests)
+- Files: the engine's publish route and its model-card writer.
+- Done when: test_factory_publish.py and test_factory_article_check.py pass.
+- Depends on: 5.2, 7.3, 8.2
 - Size: M
 
 After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
@@ -503,6 +645,14 @@ measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else
 - 2026-12-18 owner: Teaching order items 3 and 4: the loop as a recipe step (#5539, #6052: teacher, set, train, measure, gate, Use This with Undo, run and resumed like any step, the trained model landing inside its project), then students step by step in 4.7.1's order (entities first, #5536). (moved from the master plan of 2026-11-28, §4.7, #8514)
 - 2026-12-19 owner: Every step's model, in order: 1 entities and statements (measure declared, not computed, #5545; first failing case #8183); 2 the steps whose measure code computes today (Read a Line, Read a Page, Find Regions); 3 every other step by how often it runs (default-recipe steps first: Find Lines, Make a Vector, Correct; then per-line steps before per-page and per-document ones; last the steps only some material needs). To be re-sorted when run counts exist. (moved from the master plan of 2026-11-28, §4.7.1, #8514)
 - 2026-10-03 owner: Spec to write 1: the projects harness and the improvement loop, with Fichero as the harness for real projects that train models (frontier model drafts ground truth, a person checks it, small models train, measured by CER and WER against checked pages, winners become recipe steps, good ones released on Hugging Face). Training is proven on Hugging Face Jobs first, then ACENET; as much as possible runs locally (YOLO and Kraken fine-tuning on a 16 GB Mac). Every defect a project hits becomes an issue against the specs. (moved from the master plan of 2026-11-28, §16, #8514)
+
+- 2026-12-30 owner: The factory publishes from cleared research projects only, with the owner's approval per release; read-any-hand stays a feature, no public scores, private sets train and are not released (#9349).
+- 2026-12-30 owner: Lines the owner confirmed count as ours as training data, whatever model drafted them (#9349).
+- 2026-12-30 owner: Where material may go (internet, cloud, Hugging Face, HPC) is set per project, with no global rule; the existing project places and cloud permissions are reused (#9349).
+- 2026-12-30 owner: A narrative article is allowed when written by an agent using the app; the app stays deterministic; drafts are claim-checked against a quote and a page and the owner reviews them (#9349).
+- 2026-12-30 owner: Open model work is a project per language, a public GitHub Project board, public code, and each released model ships its training config and recipe (#9349).
+- 2026-12-30 owner: The last step converts the winning small model to MLX, and a test covers that it scores the same on the audit set as the Hugging Face model (#9349).
+- 2026-12-31 owner: Each round ends in a publishable bundle (cleared project, improved recipe and steps, models and datasets with cards, a cited synthesis article), improving every step of the recipe, first with the Jesuit material; the private work repository is better named for recipes (#9349).
 
 ## Open questions for the owner
 
