@@ -25,6 +25,8 @@ DEADLINE_S = 2.0  # a caller waits this long for a running flight, then takes th
 STALE_KEYS = 32  # last good answers kept, least recently used dropped
 STALE_MAX_AGE_S = 5 * DEADLINE_S  # an older answer is never served as stale
 WARN_MS = 1000  # a poll this slow is a warning naming the library (#6446)
+# A poll over WARN_MS is not run again for as long as it took, at most STALE_MAX_AGE_S: the stale answer it serves meanwhile
+# is no older than that (#9437).
 
 
 def _key(route: str, kwargs: dict[str, Any]) -> tuple[Any, ...]:
@@ -56,11 +58,16 @@ def _stale(result: Any) -> Any:
     return None
 
 
-def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
+def single_flight(fn: Callable[..., Any] | None = None, *, backoff: bool = False) -> Any:
+    """`@single_flight`, or `@single_flight(backoff=True)` for a poll that is not run again for as long as a slow run took
+    (#9437): only the Activity poll opts in; a route whose answer is kept by generation (the Start plan) must not
+    hand out a stale answer as current."""
+    if fn is None:
+        return functools.partial(single_flight, backoff=backoff)
     route = f"{fn.__module__.rsplit('.', 1)[-1]}.{fn.__name__}"
     flights: dict[tuple[Any, ...], asyncio.Future] = {}
     stats = {"served": 0}
-    last_good: OrderedDict[tuple[Any, ...], tuple[float, Any]] = OrderedDict()
+    last_good: OrderedDict[tuple[Any, ...], tuple[float, Any, float]] = OrderedDict()
 
     async def run(args: tuple[Any, ...], kwargs: dict[str, Any], key: tuple[Any, ...]) -> Any:
         started = time.monotonic()
@@ -71,12 +78,13 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
                 result = await asyncio.to_thread(fn, *args, **kwargs)
         finally:
             flights.pop(key, None)
-        if key[0] != "positional":
-            last_good[key] = (time.monotonic(), result)
+        now = time.monotonic()
+        ms = (now - started) * 1000
+        if key[0] != "positional":  # kept with its backoff end, so both are bounded by STALE_KEYS
+            last_good[key] = (now, result, now + min(ms / 1000, STALE_MAX_AGE_S) if backoff and ms > WARN_MS else 0.0)
             last_good.move_to_end(key)
             while len(last_good) > STALE_KEYS:
                 last_good.popitem(last=False)
-        ms = (time.monotonic() - started) * 1000
         if ms > WARN_MS:
             db = kwargs.get("db")
             logger.warning("slow poll %s took %d ms on library %s", route, ms, getattr(db, "path", None))
@@ -91,11 +99,16 @@ def single_flight(fn: Callable[..., Any]) -> Callable[..., Any]:
         if key is None:  # called positionally (a test): no sharing
             return await run(args, kwargs, ("positional", id(args)))
         flight = flights.get(key)
+        kept = last_good.get(key)
+        if flight is None and kept is not None and time.monotonic() < kept[2]:
+            # a slow poll just ran: its last good answer, stale, until the backoff ends
+            stale = _stale(kept[1])
+            if stale is not None:
+                return stale
         if flight is None:
             flight = flights[key] = asyncio.ensure_future(run(args, kwargs, key))
         else:
             stats["served"] += 1
-        kept = last_good.get(key)
         if kept is not None and time.monotonic() - kept[0] > STALE_MAX_AGE_S:
             del last_good[key]
             kept = None

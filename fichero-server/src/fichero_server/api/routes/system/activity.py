@@ -987,7 +987,7 @@ async def get_item_states(db: Database = Depends(get_library_database)) -> ItemS
 
 
 @router.get("/jobs", response_model=BackgroundJobsResponse)
-@single_flight
+@single_flight(backoff=True)
 @_reads_committed
 async def list_background_jobs(
     db: Database = Depends(get_library_database),
