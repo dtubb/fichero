@@ -4910,6 +4910,10 @@ Prerequisites of the Fichero lane (owner 2026-12-30, groomed in their own milest
 - `plan.repos.cross-repo-finding-lands-in-the-right-repo` **[GAP]** (#9352) — a finding of a research lane that is a Fichero gap goes through the intake (#9351) into the Fichero repo's milestones; a finding about the research goes to the research repo. Test `test_repos.py`, test `test_a_cross_repo_finding_lands_in_the_right_repo`.
 - `plan.repos.private-repo-stays-private` **[GAP]** (#9352) — nothing from a private repo is copied into the public repo's issues, logs or commits except a generic gap description; a filing carrying private text is refused. Test `test_repos.py`, test `test_private_text_is_not_filed_in_the_public_repo`.
 - `plan.repos.core-has-no-repo-assumption` **[GAP]** (#9352) — owner 2026-12-31: the core names no repo, path or label of its own; every repo-specific value comes from its `[repos.<name>]` table, so Builder can later be embedded as a library. Test `test_repos.py`, test `test_no_core_module_names_a_repo`.
+- `plan.repos.per-repo-clone-and-lane-worktrees` **[GAP]** (#9352) — owner 2026-12-31: each repo in `[repos.<name>]` has its own clone and its lanes' worktrees under the worker account, so research workers work in a git checkout of their Project's repo like the code workers: a worktree per lane, a commit per step, and the train and push on that repo's integration branch. The clone and worktrees use Git LFS (originals in `sources/`) and a sparse checkout from the table's `sparse` list, so a lane does not pull every image. Builder lanes get their own worktrees; the owner's and the team workers' existing checkouts stay the owner's working copies and Builder never writes to them. Test `test_repo_checkouts.py` (new, in fichero-builder/tests), tests `test_a_lane_worktree_is_sparse_and_uses_lfs`, `test_a_lane_never_uses_an_owners_checkout`.
+- `plan.repos.light-check-ladder-per-repo` **[GAP]** (#9352) — owner 2026-12-31: the check ladder of a lane comes from its repo's `[repos.<name>]` table. A research repo has no Swift and no engine tests; its table lists its own checks (link check, front-matter schema, citations resolve, no private text in the public repo), and its train never waits on a Swift build or the code lanes' test capacity. A repo whose table lists no checks is refused, not given the Fichero ladder. Test `test_repo_checks.py` (new, in fichero-builder/tests), tests `test_a_research_repo_runs_only_its_own_checks`, `test_a_repo_with_no_checks_is_refused`.
+- `plan.repos.vault-notes-land-by-train` **[GAP]** (#9352) — owner 2026-12-31: a worker writes notes as Markdown in `vault/` in its worktree; they are committed per step and land by the train like code, after the repo's light ladder passes. Test `test_repo_checkouts.py`, test `test_a_vault_note_lands_by_the_train`.
+- `plan.repos.home-machine-per-repo` **[GAP]** (#9352) — owner 2026-12-31: a repo or Project may name a `home` machine for data that stays on one Mac (the large archive); its lane runs there over ssh, like the runners, reads and checks happen there, and only issues, notes and small outputs come back to GitHub. A lane for a repo with a `home` never starts the work on another machine, and a `home` that cannot be reached stops the step with the machine named. Test `test_repo_home.py` (new, in fichero-builder/tests), tests `test_a_home_repo_step_runs_on_its_home_machine`, `test_an_unreachable_home_stops_the_step`.
 
 ## What is brought in, spec by spec
 
@@ -9177,6 +9181,38 @@ A wave is the open step issues of one spec with the same first number. Step 25.1
 - Files: `check_builder_projects.py` (new, in scripts), `fichero-builder/fichero_builder/__main__.py`
 - After: Step 40.1
 - Done when: test_an_item_missing_a_field_is_listed, test_an_unknown_option_is_listed, test_findings_do_not_fail_the_build, test_an_unreadable_project_is_not_clean, test_sync_reads_numeric_and_writes_text_order
+
+#### Step 40.5 — A clone and lane worktrees per repo: LFS and sparse checkout (#9352)
+- Behaviours: `plan.repos.per-repo-clone-and-lane-worktrees`
+- Tests: test_repo_checkouts.py (new, in fichero-builder/tests)
+- Size: M
+- Files: `repos.py` (new in Step 40.1, in fichero-builder/fichero_builder), `harness.toml`
+- After: Step 40.1
+- Done when: test_a_lane_worktree_is_sparse_and_uses_lfs, test_a_lane_never_uses_an_owners_checkout
+
+#### Step 40.6 — The light check ladder per repo (#9352)
+- Behaviours: `plan.repos.light-check-ladder-per-repo`
+- Tests: test_repo_checks.py (new, in fichero-builder/tests)
+- Size: M
+- Files: `repos.py` (new in Step 40.1, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`, `harness.toml`
+- After: Step 40.1
+- Done when: test_a_research_repo_runs_only_its_own_checks, test_a_repo_with_no_checks_is_refused
+
+#### Step 40.7 — Vault notes land by the train (#9352)
+- Behaviours: `plan.repos.vault-notes-land-by-train`
+- Tests: test_repo_checkouts.py (new in Step 40.5, in fichero-builder/tests)
+- Size: S
+- Files: `repos.py` (new in Step 40.1, in fichero-builder/fichero_builder)
+- After: Step 40.5, Step 40.6
+- Done when: test_a_vault_note_lands_by_the_train
+
+#### Step 40.8 — A home machine per repo (#9352)
+- Behaviours: `plan.repos.home-machine-per-repo`
+- Tests: test_repo_home.py (new, in fichero-builder/tests)
+- Size: M
+- Files: `repos.py` (new in Step 40.1, in fichero-builder/fichero_builder), `harness.toml`
+- After: Step 40.5
+- Done when: test_a_home_repo_step_runs_on_its_home_machine, test_an_unreachable_home_stops_the_step
 
 #### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
 - Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
