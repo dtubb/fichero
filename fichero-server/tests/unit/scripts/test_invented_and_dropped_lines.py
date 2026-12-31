@@ -46,3 +46,24 @@ def test_a_looping_an_unreadable_and_a_too_short_answer_are_failures_not_reading
 def test_part_two_holds_on_faults_only_where_the_local_reader_has_no_more():
     assert mt.no_more_than({"invented": 1, "dropped": 1}, {"invented": 1, "dropped": 2})
     assert not mt.no_more_than({"invented": 2, "dropped": 0}, {"invented": 1, "dropped": 5})
+
+
+def test_totals_report_median_and_worst_page():
+    pages = [{"distance": 2, "reference_chars": 100} for _ in range(9)] + [{"distance": 60, "reference_chars": 100}]
+    got = mt.totals(pages)
+    assert got["pooled_cer"] == 78 / 1000
+    assert got["median_cer"] == 0.02
+    assert got["worst_page_cer"] == 0.6
+    assert (got["repetitions"], got["failure_rate"], got["pages_read"]) == (0, 0.0, 10)
+
+
+def test_totals_count_a_repeated_run_once_and_a_not_read_page_as_a_failure():
+    pages = [{"distance": 2, "reference_chars": 100, "repeated_runs": 1},
+             {"distance": 4, "reference_chars": 100},
+             {"failure": "looping: a line repeated 3 times or more in a row"}]
+    got = mt.totals(pages)
+    assert got["repetitions"] == 1
+    assert got["failure_rate"] == 1 / 3
+    assert got["pages_read"] == 2
+    assert got["pooled_cer"] == 6 / 200
+    assert mt.totals([{"failure": "unreadable"}])["pooled_cer"] is None
