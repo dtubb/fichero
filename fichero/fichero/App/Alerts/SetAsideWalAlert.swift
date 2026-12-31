@@ -24,10 +24,13 @@ enum SetAsideWalAlert {
         for note in pending(health: dependencies[healthKey]) {
             markAlerted(note)
             presentPlatformAlert(
-                title: String(localized: "Unsaved Changes Were Set Aside", comment: "Alert title: the engine could not replay a file's write-ahead log and moved it aside"),
-                message: String(localized: "\(note) The set-aside file is kept, never deleted; changes made since the last save are not in the database.",
-                                comment: "Alert message; the argument is the engine's note naming the file, the set-aside copy and the newest backup"),
-                buttons: [(title: String(localized: "OK", comment: "Alert button: dismiss the set-aside write-ahead log notice"), destructive: false)], done: { _ in })
+                title: String(localized: "Unsaved Changes Were Set Aside",
+                              comment: "Alert title: the engine could not replay a write-ahead log and moved it aside"),
+                message: String(
+                    comment: "Alert message; the argument is the engine's note naming the file and its backups"),
+                    comment: "Alert message; the argument is the engine's note naming the file, the set-aside copy and the backup"),
+                buttons: [(title: String(localized: "OK", comment: "Alert button: dismiss the set-aside notice"), destructive: false)],
+                done: { _ in })
         }
     }
 }
