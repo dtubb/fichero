@@ -58,3 +58,24 @@ def test_error_listing_tables_also_raises(caplog):
 
     with pytest.raises(RuntimeError, match="lance connect failed"):
         _vector_row_count(db, "kg_entity_embeddings")
+
+
+def test_a_missing_embedding_model_fails_clearly_naming_the_model_and_the_fix():
+    """#7410 item 4: no embedding model on this machine ends the run with one error naming it, not a bare traceback."""
+    from fichero_server.workflows.tools.kg_persist_finalize import _require_embedder
+
+    db = MagicMock()
+    db._ensure_embedder.side_effect = OSError("model files not found")
+    db._get_embedding_model_name.return_value = "intfloat/multilingual-e5-large"
+
+    with pytest.raises(RuntimeError, match=r"embedding model intfloat/multilingual-e5-large.*Download") as exc:
+        _require_embedder(db)
+    assert isinstance(exc.value.__cause__, OSError)
+
+
+def test_a_present_embedding_model_passes_the_check():
+    from fichero_server.workflows.tools.kg_persist_finalize import _require_embedder
+
+    db = MagicMock()
+    _require_embedder(db)
+    db._ensure_embedder.assert_called_once()
