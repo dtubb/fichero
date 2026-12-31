@@ -35,7 +35,8 @@ final class SidebarSelectionPerfTests: XCTestCase {
                             get: { model.selectedId },
                             set: { model.selectedId = $0 }
                         ),
-                        selectedDestinations: model.selected,
+                        rowSelection: .make(for: item, selection: model.selected, anchorId: model.selectedId),
+                        currentSelection: { model.selected },
                         renameState: renameState,
                         deleteState: deleteState,
                         sidebarState: sidebarState,

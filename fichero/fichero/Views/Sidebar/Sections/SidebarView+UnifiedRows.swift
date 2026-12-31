@@ -68,17 +68,25 @@ extension SidebarView {
         // natively (no custom overlay strip needed). Same-section
         // reorder still goes through `.onMove` and shows the system's
         // row-drop indicator.
+        // Read once for the list, not per row (#9399): the siblings' order and the highlighted set.
+        let orderedSiblings = items.map(\.destination)
+        let siblingsStamp = orderedSiblings.hashValue
+        let selection = selectionState.selectedDestinations
+        let anchorId = selectionState.selectedItemId
         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
             // Contiguous-selection merging (2026-08-09) + row-boundary type
             // erasure (see sidebarRowTypeErased(): the per-item value-witness
             // copy of the composed row overflowed the stack, 2026-08-08
             // night crashes #2/#3 — load-bearing).
-            let sel = { (row: SidebarItem) in selectionState.selectedDestinations.contains(row.destination) }
+            let sel = { (row: SidebarItem) in selection.contains(row.destination) }
             unifiedRow(
                 for: item,
                 mergeAbove: sel(item) && index > 0 && sel(items[index - 1]),
                 mergeBelow: sel(item) && index + 1 < items.count && sel(items[index + 1]),
-                orderedSiblings: items.map(\.destination)
+                orderedSiblings: orderedSiblings,
+                siblingsStamp: siblingsStamp,
+                selection: selection,
+                anchorId: anchorId
             )
             .sidebarRowTypeErased()
         }
@@ -199,7 +207,10 @@ extension SidebarView {
         for item: SidebarItem,
         mergeAbove: Bool = false,
         mergeBelow: Bool = false,
-        orderedSiblings: [SidebarDestination] = []
+        orderedSiblings: [SidebarDestination] = [],
+        siblingsStamp: Int = 0,
+        selection: Set<SidebarDestination> = [],
+        anchorId: String? = nil
     ) -> some View {
         // `.moveDisabled` blocks AppKit-level reorder drag on Inbox
         // (#621). `.draggable` lives here on the row container — not
@@ -219,7 +230,8 @@ extension SidebarView {
                 get: { selectionState.selectedItemId },
                 set: { selectionState.selectedItemId = $0 }
             ),
-            selectedDestinations: selectionState.selectedDestinations,
+            rowSelection: .make(for: item, selection: selection, anchorId: anchorId),
+            currentSelection: { selectionState.selectedDestinations },
             renameState: renameState,
             deleteState: deleteState,
             sidebarState: sidebarState,
@@ -228,6 +240,7 @@ extension SidebarView {
             onSelectionProposal: { applySidebarSelectionProposal($0) },
             mergeSelectionAbove: mergeAbove,
             mergeSelectionBelow: mergeBelow,
+            siblingsStamp: siblingsStamp,
             // A schedule, trigger or batch changed by its own verb: read them again (#5712).
             onAutomationChanged: {
                 Task { @MainActor in
@@ -237,6 +250,7 @@ extension SidebarView {
             },
             onExpandedLabelTap: expandedLabelTap(on: item, orderedSiblings: orderedSiblings)
         )
+        .equatable()
         .contentShape(Rectangle())
         // Full payload (#4123): document rows export a real file copy + RTF
         // transcript to other apps; the in-process id flavor is unchanged.

@@ -62,14 +62,16 @@ private enum SidebarPreviewFixtures {
         selectedId: String? = nil,
         expanded: Set<String> = []
     ) -> some View {
-        SidebarItemRow(
+        let selection: Set<SidebarDestination> = selectedId.flatMap {
+            SidebarDestination(serializedID: $0).map { [$0] }
+        } ?? []
+        return SidebarItemRow(
             item: item,
             lookupItem: { _ in nil },
             expandedItems: .constant(expanded),
             selectedItemId: .constant(selectedId),
-            selectedDestinations: selectedId.flatMap {
-                SidebarDestination(serializedID: $0).map { [$0] }
-            } ?? [],
+            rowSelection: .make(for: item, selection: selection, anchorId: selectedId),
+            currentSelection: { selection },
             renameState: RenameStateManager(),
             deleteState: DeleteStateManager(),
             sidebarState: SidebarState(),
