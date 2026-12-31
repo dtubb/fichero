@@ -186,3 +186,27 @@ def test_the_job_sends_exactly_what_the_preview_counts(client, db, tmp_path, fol
     assert read_lines(written) == preview["lines"]
     manifest = json.loads((Path(xml).parent / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["left_out"]["rejected"] == 1
+
+
+def test_the_preview_builds_its_set_off_the_event_loop(client, db, folder, tmp_path, monkeypatch):
+    """#9372: the set is built with synchronous DuckDB work; on the event loop a big preview stopped
+    /api/health and then the engine. The build must run in a worker thread, where no loop is running."""
+    import asyncio
+
+    from fichero_server.training import kraken_set
+
+    _teacher_page(db, tmp_path, folder)
+    real = kraken_set.build_training_set
+    seen: list[bool] = []
+
+    def watched(*a, **kw):
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)
+        except RuntimeError:
+            seen.append(False)
+        return real(*a, **kw)
+
+    monkeypatch.setattr(kraken_set, "build_training_set", watched)
+    _preview(client, folder)
+    assert seen == [False]

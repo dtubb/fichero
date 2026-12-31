@@ -7,6 +7,7 @@ the training set's counts, the price per hour, the last log lines, and the reade
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -301,7 +302,9 @@ async def preview_training_set(
         scope_ids = readable_documents(request, x_fichero_library_path, scope_ids)
         scope_ids = readable_documents(request, x_fichero_library_path, [p.id for p in pages_in_scope(db, scope_ids)])
         held_out_ids = readable_documents(request, x_fichero_library_path, held_out_ids)
-    made = build_training_set(db, scope_ids=scope_ids, teacher=teacher, held_out_ids=held_out_ids, out_dir=None)
+    # #9372: the build is synchronous DuckDB work; on the event loop a ~90-page preview stopped /api/health.
+    made = await asyncio.to_thread(
+        build_training_set, db, scope_ids=scope_ids, teacher=teacher, held_out_ids=held_out_ids, out_dir=None)
     return TrainingSetPreview(**{k: v for k, v in made.summary().items() if k in TrainingSetPreview.model_fields})
 
 
