@@ -113,3 +113,25 @@ def test_each_way_carries_what_its_action_needs_and_none_without_a_teacher():
     # a distillation needs a model's readings; the person's fine-tune (#5700) needs only their corrected lines
     assert all(t["params"] is None for w in untaught if w["how"] == "distil" for t in w["targets"])
     assert all(t["params"]["teacher"] == "person" for w in untaught if w["how"] == "fine-tune" for t in w["targets"])
+
+
+def test_train_offered_at_250_lines_with_a_base():
+    """`hands.adapter.per-hand-on-the-measured-base`: a pretrained base (PP-OCRv6) makes 250 corrected lines enough
+    for the read step; with none the threshold stays 2,000 and the sentence says why."""
+    from fichero_server.recipes.assemble import TRAIN_OFFERED_FROM_LINES_WITH_BASE
+
+    pages = [{"document_id": f"p{i}", "name": f"p{i}", "lines": 125} for i in range(2)]
+    read = train_offers(RECIPE, {**NONE, "pages": pages, "pretrained_base": "PP-OCRv6"}, stays_local=True)[1]["readiness"]
+    assert TRAIN_OFFERED_FROM_LINES_WITH_BASE == 250
+    assert read["ready"] and read["sentence"] is None and read["min_lines"] == 250
+
+    bare = train_offers(RECIPE, {**NONE, "pages": pages}, stays_local=True)[1]["readiness"]
+    assert not bare["ready"] and bare["min_lines"] == TRAIN_OFFERED_FROM_LINES
+    assert "pretrained base" in bare["sentence"] and "250" in bare["sentence"]
+
+
+def test_the_base_is_the_reader_reading_most_pages_when_it_is_one_training_starts_from():
+    from fichero_server.recipes.train_offers import pretrained_base
+
+    assert pretrained_base("kraken-mccatmus") == "kraken-mccatmus"
+    assert pretrained_base("anthropic/fable-hosted") is None and pretrained_base(None) is None

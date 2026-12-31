@@ -202,9 +202,18 @@ def counted(db: Any) -> dict[str, Any]:
     pages, left_out = ground_truth(db, None)
     regions = {s.document_id for s in db.query_fields(Segment, ("document_id", "kind"), provenance_kind="human", deleted_at=None)
                if s.kind in REGION_KINDS}
+    teacher = _teacher(db)
     return {"pages": pages, "left_out": left_out, "unmarked": unmarked_import_pages(db), "region_pages": len(regions),
-            "teacher": _teacher(db), "scope_ids": _roots(db),
+            "teacher": teacher, "pretrained_base": pretrained_base(teacher), "scope_ids": _roots(db),
             "names_refusal": spacy_names_local.refusal(build_names_set(db)[0])}
+
+
+def pretrained_base(reader: str | None) -> str | None:
+    """The reader that read most pages, when it is a recognition reader training can start from (a Kraken or TrOCR
+    model Fichero knows), else None: a hosted model is a teacher, not a base."""
+    from fichero_server.llm import kraken_runtime
+
+    return reader if reader and kraken_runtime.recognition_spec(reader) is not None else None
 
 
 def uncounted(left_out: list[dict[str, str]]) -> dict[str, Any]:
@@ -247,7 +256,7 @@ def train_offers(recipe: dict | None, counts: dict[str, Any], *, stays_local: bo
                  clusters: list[str] | tuple[str, ...] = (), noise_band: dict[str, Any] | None = None,
                  stays_why: str | None = None) -> list[dict[str, Any]]:
     """One offer per recipe step a model can be trained for, in the recipe's order."""
-    from fichero_server.recipes.assemble import TRAIN_OFFERED_FROM_LINES
+    from fichero_server.recipes.assemble import TRAIN_OFFERED_FROM_LINES, TRAIN_OFFERED_FROM_LINES_WITH_BASE
     from fichero_server.recipes.bakeoff import readiness
 
     setting = setting or {"mode": "offered", "why": "no setting given"}
@@ -272,8 +281,14 @@ def train_offers(recipe: dict | None, counts: dict[str, Any], *, stays_local: bo
             why = counts.get("names_refusal", NO_NAMES_COUNT)
             ready = {"ready": why is None, "sentence": why}
         else:
-            ready = readiness(counts["pages"], counts["unmarked"],
-                              min_lines=at_least.get(job) or at_least.get(step.get("id")) or TRAIN_OFFERED_FROM_LINES)
+            named = at_least.get(job) or at_least.get(step.get("id"))
+            based_job = job == "read-a-line"
+            based = based_job and bool(counts.get("pretrained_base"))
+            ready = readiness(counts["pages"], counts["unmarked"], min_lines=named or (
+                TRAIN_OFFERED_FROM_LINES_WITH_BASE if based else TRAIN_OFFERED_FROM_LINES))
+            if based_job and not named and not based and ready["sentence"]:
+                ready["sentence"] += (f" Once a pretrained base reader (PP-OCRv6, for one) reads these pages, it is offered from "
+                                      f"{TRAIN_OFFERED_FROM_LINES_WITH_BASE} corrected lines.")
         offers.append({"step": step.get("id", job), "job": job, "title": TITLE, "ways": ways, "readiness": ready,
                        "setting": setting, "does": _does(setting["mode"]), "noise_band": noise_band})
     return offers
