@@ -44,6 +44,13 @@ final class EngineLifecycleController {
     /// swaps in a recorder, because the real one reads the keychain and the open libraries.
     @ObservationIgnored var handOff: (() async -> Void)?
 
+    /// What `connect(restart:)` runs. Nil runs the real sequence; a test swaps in a recorder, because the real one
+    /// spawns an engine (#8043).
+    @ObservationIgnored var connectSequence: ((_ restart: Bool) async -> Void)?
+
+    /// Whether a supervised drop may respawn here. Nil asks `EngineConfig`; a test says yes (the XCTest host is inert).
+    @ObservationIgnored var spawnsEngineForSupervisedDrop: (() -> Bool)?
+
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
     let appState = AppState()
@@ -129,7 +136,7 @@ final class EngineLifecycleController {
         // — those surface their existing diagnosis and the user retries by
         // hand. The heartbeat's `supervisedDropOutcome` already gates this, but
         // double-check here so a mis-routed call can't spawn in the wrong build.
-        guard EngineConfig.engineProvisioningStrategy().spawnsBundledEngine else {
+        guard spawnsEngineForSupervisedDrop?() ?? EngineConfig.engineProvisioningStrategy().spawnsBundledEngine else {
             logger.info("Supervised backend drop: strategy doesn't spawn — skipping auto-restart (#4064)")
             return
         }
@@ -241,6 +248,10 @@ final class EngineLifecycleController {
     /// sequence stays readable; each helper preserves the original ordering
     /// and side effects exactly.
     private func connect(restart: Bool) async {
+        if let connectSequence {
+            await connectSequence(restart)
+            return
+        }
         // A single app-scoped controller means the old per-window reuse guard is
         // gone (#3394/#3407 can't occur — no window triggers connect). Keep only a
         // narrow overlap guard so a Retry fired mid-connect is a no-op.

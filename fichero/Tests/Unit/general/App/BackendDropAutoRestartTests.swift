@@ -218,4 +218,37 @@ struct BackendDropAutoRestartTests {
         await service.stopAndAwaitExit(policy: .restart, askedBy: "the supervised retry")
         #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
     }
+
+    @Test("a Retry the person asks for resets the crash count")
+    func testARetryThePersonAsksForResetsTheCrashCount() async {
+        let controller = EngineLifecycleController()
+        var restarts: [Bool] = []
+        controller.connectSequence = { restarts.append($0) }
+        for step in 0..<3 { #expect(controller.backendService.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step)))) }
+        #expect(!controller.backendService.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 3)))
+        await controller.retry()
+        #expect(restarts == [true])
+        #expect(controller.backendService.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
+    }
+
+    @Test("a supervised auto-restart attempt leaves the crash count alone")
+    func testASupervisedAutoRestartAttemptKeepsTheCrashCount() async {
+        let controller = EngineLifecycleController()
+        controller.spawnsEngineForSupervisedDrop = { true }
+        // Real times: the loop reads the clock itself.
+        for step in 1...2 { #expect(controller.backendService.shouldAutoRestartAfterCrash(now: Date().addingTimeInterval(-Double(3 - step)))) }
+        var loop: Task<Void, Never>?
+        var restarts: [Bool] = []
+        var budgetLeftAfterAttempt: Bool?
+        controller.connectSequence = { restart in
+            restarts.append(restart)
+            // The loop recorded the third crash before this attempt; a count it had reset would admit a fourth.
+            budgetLeftAfterAttempt = controller.backendService.shouldAutoRestartAfterCrash()
+            loop?.cancel() // ends the backoff sleep at once
+        }
+        loop = Task { await controller.handleSupervisedBackendDropped() }
+        await loop?.value
+        #expect(restarts == [true])
+        #expect(budgetLeftAfterAttempt == false)
+    }
 }
