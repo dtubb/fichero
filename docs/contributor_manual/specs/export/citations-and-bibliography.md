@@ -5,10 +5,11 @@
 > the form a field expects, how to type, attach or look up the record of a published work, how to bring records in
 > from a reference manager and send them back, and what the Find References step does.
 >
-> Design-led (Testing Constitution). **Status: DRAFT, written 2026-12-11 — not approved; the owner approves.** Written
-> from the owner's rulings of 2026-12-10 (paraphrased, listed under "Rulings") and the design review of that day. Four
-> questions of that review are not ruled; each is written here as the spec's position and marked "pending owner ruling
-> (Citations question N)", so a ruling is a one-line edit. They are listed under "Positions pending the owner".
+> Design-led (Testing Constitution). **Status: DRAFT. The owner approved the four positions of Citations questions 1 to 4
+> on 2026-12-30** (the spec cannot read APPROVED until it has a manual section, a test matrix and a pinning test). Written 2026-12-11 from the owner's rulings of 2026-12-10 and the design review of
+> that day; extended 2026-12-30 with the citation graph, reference-list import, authors as people, the Find References
+> workflow, attaching a file to a record, the citations UX and the knowledge graph for works (sections F to H below).
+> The four questions are closed as written; they are listed under "Rulings".
 >
 > **Owns / Does not own.** This spec OWNS the citation record of a document in a project: how Fichero Server reads,
 > renders, sets, imports, looks up and exports it; the recipe step that finds a record and the works a document
@@ -24,8 +25,8 @@
 > as an API family (`../architecture/server-api.md`); the live link to a reference manager (an integrations spec, not
 > written yet); removing a run's results (#1832); the Recipes window and Set Up.
 > Tags: [OK] built · [PARTIAL] exists in part · [GAP] not built. Each line says its half: **app** or **Fichero
-> Server**. Ids here are `cite.record.*`, `cite.import.*`, `cite.export.*`, `cite.step.*` and, for the app's half,
-> `cite.app.*`.
+> Server**. Ids here are `cite.record.*`, `cite.import.*`, `cite.export.*`, `cite.step.*`, `cite.graph.*`, `cite.kg.*` and, for
+> the app's half, `cite.app.*`.
 
 ## Rulings (owner, 2026-12-10; paraphrased)
 
@@ -34,14 +35,21 @@
 2. **Every write goes through the one action route**, audited.
 3. **The words** are recipe, step, tool, instructions and ingredients, and what a person opens is a Project.
 
-## Positions pending the owner (Citations questions 1 to 4)
+4. **Owner rulings of 2026-12-30 close Citations questions 1 to 4 as written below** (the table is now the ruling):
+   Copy Citation for an archival page is the first slice; Chicago notes-bibliography with an archival form is the
+   default, per project; reference managers are served by file in the first release with no live Bookends link; a
+   look-up by DOI, ISBN or arXiv id uses the network only once a person allows it for the project.
+5. **The owner's 2026-12-30 remark** that the citation graph, citation extraction and the generation of the knowledge
+   graph for works were not specified, and that the citations UX is poor, is answered by sections F to H.
 
-| Question | The position this spec is written to | Where it is written |
+## Positions ruled by the owner (Citations questions 1 to 4, ruled 2026-12-30)
+
+| Question | The ruled position | Where it is written |
 |---|---|---|
 | 1 | The first cut is Copy Citation for an archival page, ahead of everything about published works. It needs no import, no network and no model. | Stage 1 of the build order; `cite.record.archival-form`, `cite.app.copy-citation` |
 | 2 | The default form is Chicago notes-bibliography with an archival form, set per project. APA, MLA and BibTeX stay as they are. | `cite.record.style-is-per-project` |
 | 3 | Reference managers are served by file only in the first release. The live Bookends link is not offered in it. | `cite.export.reference-managers-by-file` |
-| 4 | A look-up by DOI or ISBN may call the network once a person has allowed it for the project. It is off until then, and the question names the three services. | `cite.record.look-up-is-off-until-allowed`, `cite.app.look-up-asks-first` |
+| 4 | A look-up by DOI, ISBN or arXiv id may call the network once a person has allowed it for the project. It is off until then, and the question names the three services. | `cite.record.look-up-is-off-until-allowed`, `cite.app.look-up-asks-first` |
 
 The Fichero Server surface review's question 5 (is bibliography and citation import a feature of the first release)
 is also not ruled. Its position in `../architecture/server-api.md` holds the two import routes back "until this spec
@@ -169,14 +177,13 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
   The styles are Chicago notes-bibliography (a footnote and a bibliography entry), APA, MLA, BibTeX and CSL JSON.
   With no style it uses the project's. *Test (to write):* test_citation_record, one read returns the fields and the
   sentence in the project's form.
-- `cite.record.archival-form` — **[GAP]** (#7174; Fichero Server; pending owner ruling, Citations question 1) a
+- `cite.record.archival-form` — **[GAP]** (#7174; Fichero Server) a
   document with no publication fields renders in an archival form: its title or description, its date, the
   repository, the collection or series, the box or volume, and the folios. Asked for a page, the read adds that
   page's folio; asked for a line, the folio and the line. A field that is missing is left out of the sentence, never
   written as a blank or a placeholder. *Test (to write):* test_citation_archival_form, a volume with a repository,
   a shelfmark and folios renders the sentence, and a page of it adds its folio.
-- `cite.record.style-is-per-project` — **[GAP]** (#7174; Fichero Server; pending owner ruling, Citations question
-  2) a project has one citation form, Chicago notes-bibliography unless a person chooses another. It is a setting of
+- `cite.record.style-is-per-project` — **[GAP]** (#7174; Fichero Server) a project has one citation form, Chicago notes-bibliography unless a person chooses another. It is a setting of
   the project, changed through the one action route. A `style` on a read changes that answer only. *Test (to
   write):* test_citation_record, a project set to APA renders APA where no style is asked for.
 - `cite.record.set-merges` — **[GAP]** (#7174; Fichero Server) `PATCH /api/bibliography/document/{id}` is the
@@ -189,8 +196,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
 - `cite.record.archive-legacy-id-is-an-extra-key` — **[GAP]** (#7174; Fichero Server) the one named field of the
   record that holds a particular archive's legacy id becomes an extra key. A record that carries it reads back the
   same value under that key. *Test (to write):* test_citation_record, the model names no field for one archive.
-- `cite.record.look-up-is-off-until-allowed` — **[GAP]** (#7174; Fichero Server; pending owner ruling, Citations
-  question 4) `POST /api/bibliography/resolve` is the action `citation.record.look_up`: a DOI is looked up at
+- `cite.record.look-up-is-off-until-allowed` — **[GAP]** (#7174; Fichero Server) `POST /api/bibliography/resolve` is the action `citation.record.look_up`: a DOI is looked up at
   Crossref and OpenAlex, an ISBN at Open Library. A project allows look-ups or does not, and does not until a person
   says so; until then the action is refused with a sentence and nothing leaves the Mac. *Test (to write):*
   test_citation_look_up, a look-up in a project that has not allowed it makes no network call.
@@ -275,7 +281,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
   ("from the folder", "from the page"). It is built on `CitationsInspectorPane`'s store. The app composes no
   sentence and fills no field; it draws Fichero Server's read. *Test (to write):* CitationSectionTests,
   theSentenceAndEachOriginAreTheServers.
-- `cite.app.copy-citation` — **[GAP]** (#7174; app; pending owner ruling, Citations question 1) Copy puts the
+- `cite.app.copy-citation` — **[GAP]** (#7174; app) Copy puts the
   sentence on the clipboard. Copy as offers a footnote, a bibliography entry, BibTeX and CSL JSON. Edit › Copy
   Citation does the same for the selection in the Library, the Reader and a line of the segment editor, where the
   citation carries the folio and the line. The review proposes ⌥⌘C; the shortcut is taken only where
@@ -291,7 +297,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
 - `cite.app.attach-record` — **[GAP]** (#7174, #3254; app) Attach Record… takes a `.bib`, `.ris` or CSL JSON file,
   or the clipboard, and calls the one import with this document as its target. A file with several entries asks
   which one. *Test (to write):* CitationSectionTests, attachCallsTheImportWithThisDocument.
-- `cite.app.look-up-asks-first` — **[GAP]** (#7174, #3254; app; pending owner ruling, Citations question 4) Look
+- `cite.app.look-up-asks-first` — **[GAP]** (#7174, #3254; app) Look
   Up… takes a DOI or an ISBN. Before the first look-up in a project an alert asks, naming Crossref, OpenAlex and
   Open Library; Allow records the project's answer through Fichero Server, and Cancel sends nothing. What comes back
   fills the edit sheet for the person to save. *Test (to write):* CitationSectionTests,
@@ -308,7 +314,7 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
 - `cite.app.export-menu` — **[GAP]** (#7174, #3254; app) File › Export › Bibliography… takes the place of BibTeX…,
   for the selection or the project, with the format (BibTeX or CSL JSON) in the save panel. *Test (to write):*
   BibliographyExportTests, theSavePanelOffersBothFormats.
-- `cite.export.reference-managers-by-file` — **[GAP]** (#7174; app; pending owner ruling, Citations question 3) in
+- `cite.export.reference-managers-by-file` — **[GAP]** (#7174; app) in
   the first release a reference manager is served by the import and the export above, and by nothing else: no
   control calls the live Bookends integration. That link is an integrations spec's, marked not for the first
   release. *Test (to write):* BibliographyExportTests, noControlCallsTheBookendsIntegration.
@@ -322,6 +328,109 @@ Every test named is owed. Fichero Server tests go in its `tests/unit/citations/`
   theColumnShowsTheServersShortForm.
 - `cite.app.small-screens-read-and-copy` — **[GAP]** (#7174; app) on iPhone and iPad the section is read-only,
   with Copy. *Test (to write):* CitationSmallScreenTests, theSectionCopiesAndOffersNoEdit.
+
+### F. The record, the graph and Find References for a literature project
+
+The driving case is a project of article PDFs in any language; every line is generic for any collection. Sections F
+and G extend sections A to D; where one line here refines one above, the line here wins and the line above is
+edited in the same step. Tests go in the same directories as above.
+
+- `cite.record.every-field-is-a-field` — **[GAP]** (#9384, #9365; Fichero Server) every bibliographic field is held
+  as a field of the record, not folded into the title or a note: container or venue, item type, abstract, editors,
+  arXiv id, and the dates (issued, accessed, original). A field a source does not give is empty. *Test (to write):*
+  test_citation_record, a record set with a venue, an abstract and an arXiv id reads each back in its own field.
+- `cite.record.authors-are-people` — **[GAP]** (#9384, #9359; Fichero Server) each author and editor is linked to a
+  person entity by an authorship relation (author, editor, in order); two records with the same person share the one
+  entity. *Test (to write):* test_citation_authors, two records by one author link to one person, in the order
+  given.
+- `cite.record.round-trips-keep-type-and-fields` — **[GAP]** (#9384, #9366, #9367, #9369; Fichero Server) a record
+  imported from BibTeX, RIS or CSL JSON and exported to the same format keeps its item type and every field of
+  `cite.record.every-field-is-a-field`. *Test (to write):* test_citation_round_trip, one record of each of the three
+  formats survives import then export with the type and fields equal.
+- `cite.record.rendering-is-correct-per-style` — **[GAP]** (#9384, #9368; Fichero Server) each style renders each
+  item type by that style's rules (article, chapter, book, preprint, report, thesis), with no field of another type
+  shown. *Test (to write):* test_citation_render, a table of item types by style against fixed sentences.
+- `cite.record.attach-a-file-to-a-record` — **[GAP]** (#9384, #9374; Fichero Server and app) a file (a PDF) can be
+  attached to an existing bibliography record that has no document: the record then belongs to that document, and
+  the record's fields are kept. *Test (to write):* test_citation_attach_file, the attached PDF's document reads the
+  record's title and the record names the document.
+- `cite.graph.reference-is-a-work` — **[GAP]** (#9384; Fichero Server) each reference of a document becomes a work,
+  linked to its document when that document is in the project and otherwise an unresolved work (a record with no
+  document). A reference matching a work already held (DOI, arXiv id, ISBN, then title and year) joins it. *Test
+  (to write):* test_citation_graph, two documents citing one DOI give one work with two citers.
+- `cite.graph.in-text-citation-links-the-passage` — **[GAP]** (#9384; Fichero Server) an in-text citation links the
+  citing passage (the page, with its anchor) to the work it names. *Test (to write):* test_citation_graph, a
+  citation on page 3 links page 3 of the citing document to the work.
+- `cite.graph.is-queryable` — **[GAP]** (#9384; Fichero Server) the graph rows answer three queries by the links
+  family (`cite.export.citations-between-documents-are-links`): cites (works a work cites), cited-by (works citing
+  it) and co-citation (works cited together with it, with the count). Each row carries the page anchors. *Test (to
+  write):* test_citation_graph_queries, a fixed graph returns the cites, cited-by and co-citation rows with counts.
+- `cite.graph.reference-lists-import-by-doi` — **[GAP]** (#9384, #9370; Fichero Server) the reference list of a
+  work with a DOI can be imported from open metadata (Crossref, OpenAlex). It follows `cite.record.look-up-is-off-until-allowed`:
+  until a person allows look-ups for the project, nothing leaves the Mac and the refusal is a sentence. *Test (to
+  write):* test_citation_reference_import, a project that has not allowed look-ups makes no network call; one that has
+  makes the works of the list.
+- `cite.graph.unresolved-works-are-what-to-get-next` — **[GAP]** (#9384; Fichero Server) the unresolved works are
+  listed, most cited first, with the count of citing documents; that list is "what to get next". Attaching a file
+  (`cite.record.attach-a-file-to-a-record`) resolves the work. *Test (to write):* test_citation_graph_queries, the
+  list is ordered by citing count and a work leaves it once a file is attached.
+- `cite.step.find-references-is-a-shipped-workflow` — **[GAP]** (#9384, #9361; Fichero Server) Find References ships
+  as a workflow of the step library, runnable from Recipes, on every selected document and not only the open one.
+  *Test (to write):* test_find_references_step, a run over three selected documents makes a result for each.
+- `cite.step.one-entry-per-reference` — **[GAP]** (#9384, #9362, #9375; Fichero Server) the step makes one entry per
+  reference, whether the list is numbered, author-year or hanging-indent, and never merges two references or splits
+  one. *Test (to write):* test_find_references_formats, one fixture per list form gives the known count.
+- `cite.step.real-fields-or-empty` — **[GAP]** (#9384, #9376, #9377; Fichero Server) each entry's fields are read
+  from the reference; a field that is not in the text is empty, never guessed or filled with a placeholder. *Test
+  (to write):* test_find_references_formats, a reference with no year has an empty year.
+- `cite.step.a-failure-is-reported` — **[GAP]** (#9384, #9378; Fichero Server) when the model fails, the run says so
+  and writes nothing; there is no fallback to a pattern parser that answers in its place. *Test (to write):*
+  test_find_references_step, a failing model leaves the run failed with the reason and no reference rows.
+- `cite.step.results-record-their-parser` — **[GAP]** (#9384, #9361; Fichero Server) each result records the parser
+  that made it (the model and its version, or the tool), so a result can be told from another. *Test (to write):*
+  test_find_references_step, a result names its parser.
+
+### G. The app: citations a person can use
+
+- `cite.app.cite-as-and-copy-in-the-inspector` — **[GAP]** (#9384; app) the Inspector's Citation section has Cite As
+  and Copy Citation in the project's style, for a document and for a page (refining `cite.app.citation-section`).
+  *Test (to write):* CitationSectionTests, theSectionCopiesTheSentenceInTheProjectsStyle.
+- `cite.app.cites-and-cited-by-lists` — **[GAP]** (#9384; app) the section lists "Cites" and "Cited by", each with
+  its count and, for each row, the page anchors; a row opens its work or its passage. *Test (to write):*
+  CitationGraphListTests, theListsShowCountsAndPageAnchors.
+- `cite.app.unresolved-works-have-a-get-action` — **[GAP]** (#9384; app) an unresolved work in "Cites" shows a Get
+  action that, depending on what the project allows, looks the work up or attaches a file to it. *Test (to
+  write):* CitationGraphListTests, anUnresolvedWorkOffersGet.
+- `cite.app.bibliography-view` — **[GAP]** (#9384; app) a Bibliography view per folder and per project lists the
+  works in the project's style, sortable, with the unresolved ones marked; it is a view of the Library, not a new
+  window (as `cite.app.library-citation-column`). *Test (to write):* BibliographyViewTests,
+  theViewListsAFoldersWorksInTheProjectsStyle.
+- `cite.app.citation-graph-view` — **[GAP]** (#9384; app) a simple citation-graph view shows works as nodes and cites
+  as edges, filtered by folder, year and author. It reads the rows of `cite.graph.is-queryable` and writes nothing.
+  *Test (to write):* CitationGraphViewTests, theFilterNarrowsNodesAndEdges.
+- `cite.app.link-labels-read-correctly` — **[GAP]** (#9384, #9383; app) a link between documents is labelled in words
+  that name its ends and direction ("cites", "cited by"), never an identifier or the raw relation key. *Test (to
+  write):* CitationGraphListTests, theLabelsNameTheRelationAndBothEnds.
+
+### H. The knowledge graph for works
+
+Entity extraction, statements, provenance and relations are owned by `../kg/kg-entities-and-statements.md`,
+`../kg/kg-confidence-and-provenance.md` and `../kg/kg-enrichment.md`; these lines say only what a literature
+project needs of them and do not restate them.
+
+- `cite.kg.project-defined-entity-types` — **[GAP]** (#9384, #9357, #9364; Fichero Server) a project defines its own
+  entity types (Work, Method, Model, Dataset, Metric and others) and every extraction path (the step, the agent and
+  a person) can make and use them. *Test (to write):* test_kg_project_entity_types, a type defined in a project is
+  accepted by each extraction path and refused by none.
+- `cite.kg.a-work-is-the-subject-of-its-findings` — **[GAP]** (#9384, #9359; Fichero Server) a finding of a work is a
+  statement whose subject is the work, and its authors are linked by authorship (`cite.record.authors-are-people`).
+  *Test (to write):* test_kg_work_findings, a finding extracted from an article has that article's work as subject.
+- `cite.kg.typed-relations-show-both-ends` — **[GAP]** (#9384, #9363; Fichero Server and app) the relations cites,
+  uses, evaluates-on and compares are typed, and every place that shows one shows both ends. *Test (to write):*
+  test_kg_work_relations, a relation read back names both works; KgRelationRowTests, theRowShowsBothEnds.
+- `cite.kg.provenance-tells-agent-from-person` — **[GAP]** (#9384, #9360; Fichero Server and app) each statement of a
+  work says whether an agent or a person made it, as `../kg/kg-confidence-and-provenance.md` defines provenance.
+  *Test (to write):* test_kg_work_findings, an agent's statement and a person's differ in provenance.
 
 ## The 23 operations, mapped
 
@@ -447,32 +556,121 @@ for tier 6's attributes.
 - Depends on: 3.1
 - Size: M
 
+### Stage 8 — The record, authors and round-trips
+
+#### Step 8.1 — Fichero Server: every field is a field, authors are people
+- Behaviours: `cite.record.every-field-is-a-field`, `cite.record.authors-are-people`
+- Tests: test_citation_record, test_citation_authors (to write)
+- Done when: test_citation_record, test_citation_authors pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 2.1
+- Size: M
+- Work: #9365, #9359.
+
+#### Step 8.2 — Fichero Server: round-trips and rendering per style
+- Behaviours: `cite.record.round-trips-keep-type-and-fields`, `cite.record.rendering-is-correct-per-style`
+- Tests: test_citation_round_trip, test_citation_render (to write)
+- Done when: test_citation_round_trip, test_citation_render pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 3.2, 8.1
+- Size: M
+- Work: #9366, #9367, #9369, #9368.
+
+#### Step 8.3 — Attach a file to an existing record
+- Behaviours: `cite.record.attach-a-file-to-a-record`
+- Tests: test_citation_attach_file (to write)
+- Done when: test_citation_attach_file pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 3.1
+- Size: S
+- Work: #9374.
+
+### Stage 9 — Find References as a shipped workflow
+
+#### Step 9.1 — Fichero Server: the workflow, one entry per reference, real fields, failures reported
+- Behaviours: `cite.step.find-references-is-a-shipped-workflow`, `cite.step.one-entry-per-reference`, `cite.step.real-fields-or-empty`, `cite.step.a-failure-is-reported`, `cite.step.results-record-their-parser`
+- Tests: test_find_references_step, test_find_references_formats (to write)
+- Done when: test_find_references_step, test_find_references_formats pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 4.1
+- Size: M
+- Work: #9361, #9362, #9375, #9376, #9377, #9378.
+
+### Stage 10 — The citation graph
+
+#### Step 10.1 — Fichero Server: references become works, passages link to them, queries
+- Behaviours: `cite.graph.reference-is-a-work`, `cite.graph.in-text-citation-links-the-passage`, `cite.graph.is-queryable`, `cite.graph.unresolved-works-are-what-to-get-next`
+- Tests: test_citation_graph, test_citation_graph_queries (to write)
+- Done when: test_citation_graph, test_citation_graph_queries pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 6.1, 8.1, 9.1
+- Size: M
+
+#### Step 10.2 — Fichero Server: reference lists from open metadata, by permission
+- Behaviours: `cite.graph.reference-lists-import-by-doi`
+- Tests: test_citation_reference_import (to write)
+- Done when: test_citation_reference_import pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 2.1, 10.1
+- Size: S
+- Work: #9370.
+
+### Stage 11 — Citations a person can use
+
+#### Step 11.1 — The app: Cites and Cited by, Get, labels
+- Behaviours: `cite.app.cite-as-and-copy-in-the-inspector`, `cite.app.cites-and-cited-by-lists`, `cite.app.unresolved-works-have-a-get-action`, `cite.app.link-labels-read-correctly`
+- Tests: CitationSectionTests, CitationGraphListTests (to write)
+- Done when: CitationSectionTests, CitationGraphListTests pass.
+- Files: the app's Inspector and Library views; its tests under `Tests/Unit/general/Views/Inspector/`.
+- Depends on: 1.2, 10.1
+- Size: M
+- Work: #9383.
+
+#### Step 11.2 — The app: the Bibliography view and the citation-graph view
+- Behaviours: `cite.app.bibliography-view`, `cite.app.citation-graph-view`
+- Tests: BibliographyViewTests, CitationGraphViewTests (to write)
+- Done when: BibliographyViewTests, CitationGraphViewTests pass.
+- Files: the app's Inspector and Library views; its tests under `Tests/Unit/general/Views/Inspector/`.
+- Depends on: 11.1
+- Size: M
+
+### Stage 12 — The knowledge graph for works (with the kg specs)
+
+#### Step 12.1 — Fichero Server: project entity types, works as subjects, typed relations, provenance
+- Behaviours: `cite.kg.project-defined-entity-types`, `cite.kg.a-work-is-the-subject-of-its-findings`, `cite.kg.typed-relations-show-both-ends`, `cite.kg.provenance-tells-agent-from-person`
+- Tests: test_kg_project_entity_types, test_kg_work_findings, test_kg_work_relations, KgRelationRowTests (to write)
+- Done when: test_kg_project_entity_types, test_kg_work_findings, test_kg_work_relations, KgRelationRowTests pass.
+- Files: Fichero Server's `citations` and `kg` modules; its tests under `tests/unit/citations/`.
+- Depends on: 8.1, 10.1
+- Size: M
+- Work: #9357, #9359, #9360, #9363, #9364.
+
 ## Accessibility identifiers
 
 `cite.section` · `cite.section.sentence` · `cite.section.style` · `cite.section.copy` · `cite.section.copy-as` ·
 `cite.section.field.<name>` · `cite.section.edit` · `cite.section.attach` · `cite.section.look-up` ·
 `cite.section.references` · `cite.section.review` · `cite.edit-sheet` · `cite.edit-sheet.save` ·
 `cite.look-up.allow` · `cite.import-sheet` · `cite.import-sheet.matched` · `cite.import-sheet.new` ·
-`cite.import-sheet.unmatched` · `cite.import-sheet.import` · `cite.library.column`.
+`cite.import-sheet.unmatched` · `cite.import-sheet.import` · `cite.library.column` · `cite.section.cites` · `cite.section.cited-by` · `cite.section.get` · `cite.bibliography-view` · `cite.graph-view`.
 
 ## Decisions
 
+- 2026-12-30 owner: Citations questions 1 to 4 are ruled as written (first slice Copy Citation for an archival page; Chicago notes-bibliography with an archival form per project; reference managers by file, no live Bookends link; network look-up only once allowed per project). The spec adds the citation graph, reference-list import, authors as people, the Find References workflow, attaching a file to a record, the citations UX and the knowledge graph for works (#9384).
 - 2026-12-11 manager: citations-and-bibliography is planned in tier 7 after export-roundtrip; spec written 2026-12-11. (moved from the old build order, §Tiers, #8514)
 - 2026-12-10 owner: The owner ruled on 2026-12-10 that bibliography and its extraction need a review and a spec; the milestone citations-and-bibliography is planned in tier 7 after export-roundtrip, takes the line after it once on GitHub. (moved from the old build order, §Milestone audit (2026-12-03), #8514)
 
 ## Open questions for the owner
 
-Each is written above as the spec's position, with the place a ruling would edit.
+Questions 1 to 4 were ruled on 2026-12-30 as written in the table above; none is open.
 
-1. **Is the first cut Copy Citation for an archival page, ahead of everything about published works?** Position:
-   yes; it is Stage 1.
-2. **Which form is the default?** Position: Chicago notes-bibliography with an archival form, set per project; APA,
-   MLA and BibTeX stay as they are.
-3. **Reference managers by file only for the first release, with the live Bookends link not offered?** Position:
-   yes.
-4. **May a look-up by DOI or ISBN call the network, once allowed per project?** Position: yes, off until a person
-   allows it, with the three services named in the question.
+1. **Is the first cut Copy Citation for an archival page, ahead of everything about published works?** Ruled: yes;
+   it is Stage 1.
+2. **Which form is the default?** Ruled: Chicago notes-bibliography with an archival form, set per project; APA,
+   MLA and BibTeX stay.
+3. **Reference managers by file only for the first release, with the live Bookends link not offered?** Ruled: yes.
+4. **May a look-up by DOI, ISBN or arXiv id call the network, once allowed per project?** Ruled: yes, off until a
+   person allows it.
 
 ## Open questions
 
-- The spec's four questions are not ruled yet; the spec is a draft the owner approves. (asked 2026-12-11 in the old build order, §Milestone audit (2026-12-03); moved #8514)
+- None. (The four questions of 2026-12-11 were ruled by the owner on 2026-12-30.)
