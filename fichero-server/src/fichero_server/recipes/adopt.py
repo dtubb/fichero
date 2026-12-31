@@ -89,16 +89,24 @@ def overlap(a: tuple[float, float, float, float], b: tuple[float, float, float, 
     return inter / (aw * ah + bw * bh - inter)
 
 
+def match_boxes(a: list[tuple[Any, tuple[float, float, float, float]]], b: list[tuple[Any, tuple[float, float, float, float]]],
+                min_iou: float) -> list[tuple[Any, Any, float]]:
+    """Keyed boxes `(key, (x, y, w, h))` paired one to one, best overlap first (ties by key), at least `min_iou`: `[(key a, key b, overlap)]`."""
+    pairs = sorted(((overlap(box_a, box_b), ka, kb) for ka, box_a in a for kb, box_b in b), key=lambda t: (-t[0], t[1], t[2]))
+    out: list[tuple[Any, Any, float]] = []
+    used_a: set[Any] = set()
+    used_b: set[Any] = set()
+    for score, ka, kb in pairs:
+        if score >= min_iou and ka not in used_a and kb not in used_b:
+            out.append((ka, kb, score))
+            used_a.add(ka)
+            used_b.add(kb)
+    return out
+
+
 def match_lines(copy_lines: list[Any], page_lines: list[Any], min_iou: float) -> dict[str, str]:
     """Each copy line to the project line it overlaps most (at least `min_iou`), each project line used once: `{copy id: page id}`."""
-    pairs = sorted(((overlap(_box(c), _box(p)), c.id, p.id) for c in copy_lines for p in page_lines), key=lambda t: (-t[0], t[1], t[2]))
-    out: dict[str, str] = {}
-    taken: set[str] = set()
-    for score, copy_id, page_id in pairs:
-        if score >= min_iou and copy_id not in out and page_id not in taken:
-            out[copy_id] = page_id
-            taken.add(page_id)
-    return out
+    return {ka: kb for ka, kb, _ in match_boxes([(c.id, _box(c)) for c in copy_lines], [(p.id, _box(p)) for p in page_lines], min_iou)}
 
 
 def adopt_page(db: Any, scratch_db: Any, rec: dict[str, Any], before: dict[str, list[str]], *, scratch_name: str, run_id: str,
