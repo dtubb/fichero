@@ -4897,6 +4897,10 @@ Behaviours the grooming found in no step; each is placed in the step named in th
 
 Rulings (owner): ONE Builder, never a second tool. The model and recipe research lives in a second, private repository (milestones per language, its own private Project) and reuses this Builder (2026-12-30). It owns the literature knowledge graph and the experiments; what proves good is promoted into the Fichero repository as a proposal issue (feature or spec change, or a recipe or default change) carrying its evidence (KG citations and experiment results), groomed into the owning milestone's build order (2026-12-30). Different compute (HF Jobs, ACENET) is another runner for the same Builder (2026-12-31). The research lane has its own train area with fast checks (spec guards, small Fichero runs, measured scores) and never waits on Swift builds (2026-12-31). Workers on cheap small models (Haiku-class, escalating only on failure) use the Fichero MCP only, with a brief generated from the spec or issue; spend is capped per project (HF $10 a day); the first pilot is the Jesuit recipe round (#9349) (2026-12-31). Direction, not now: Builder is later embedded in Fichero, which replaces the research-agent spec, gets its own in-app plan store (milestones, issues, steps, history per project; audit what Fichero already has first and reuse it), and gets per-worker capabilities, a sandbox for code, an audit trail per worker (#9360) and person-approval for irreversible or outward actions. The core therefore keeps no repo-specific assumption: Builder is a library with an engine-facing API and its own state DB.
 
+
+- `plan.projects.consistency-check-reports` **[GAP]** (#9435) — `check_builder_projects.py` (new, in scripts) reads each Builder Project and lists every item missing a milestone, Build order, Order, Wave or Status, with an option outside the guide's lists, with a milestone that differs from its Build order, or with an Order not in `NN.Wn.SSS` form; the convention is `docs/contributor_manual/builder-projects-guide.md`. It reports and exits 0; a Project it cannot read exits non-zero. Test `test_builder_projects_check.py` (new, in fichero-builder/tests), tests `test_an_item_missing_a_field_is_listed`, `test_an_unknown_option_is_listed`, `test_findings_do_not_fail_the_build`, `test_an_unreadable_project_is_not_clean`.
+- `plan.projects.sync-reads-both-order-formats` **[GAP]** (#9435) — the project sync reads a numeric Order and an `NN.Wn.SSS` Order, and writes only `NN.Wn.SSS`. Test `test_builder_projects_check.py`, test `test_sync_reads_numeric_and_writes_text_order`.
+
 Prerequisites of the Fichero lane (owner 2026-12-30, groomed in their own milestones): per-session project selection in the MCP (#9354); heavy previews off the event loop (#9372, #9327, #9328); agent identity in provenance (#9360); per-lane spend caps; per-worker scratch libraries.
 
 - `plan.repos.lane-names-its-repo` **[GAP]** (#9352) — a lane names its repo (default `dtubb/fichero`); worktrees, trains, checks and pushes act on that repo's integration branch, and `harness.toml` has a `[repos.<name>]` table (remote, base branch, checks, pinned files, guards). A lane naming an unknown repo is refused naming it. Test `test_repos.py` (new, in fichero-builder/tests), test `test_two_fake_repos_each_have_a_lane_and_a_train`.
@@ -9165,6 +9169,14 @@ A wave is the open step issues of one spec with the same first number. Step 25.1
 - Files: `fichero_lane.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`
 - After: Step 40.1, #9354, #9360
 - Done when: test_a_fichero_lane_step_gets_only_the_mcp_tools_and_a_generated_brief, test_an_uncited_claim_is_refused, test_spend_over_the_lane_cap_stops_the_step, test_a_recipe_change_without_the_owners_confirmation_is_refused
+
+#### Step 40.4 — The Builder Projects check and the Order format (#9435)
+- Behaviours: `plan.projects.consistency-check-reports`, `plan.projects.sync-reads-both-order-formats`
+- Tests: test_builder_projects_check.py (new, in fichero-builder/tests)
+- Size: M
+- Files: `check_builder_projects.py` (new, in scripts), `fichero-builder/fichero_builder/__main__.py`
+- After: Step 40.1
+- Done when: test_an_item_missing_a_field_is_listed, test_an_unknown_option_is_listed, test_findings_do_not_fail_the_build, test_an_unreadable_project_is_not_clean, test_sync_reads_numeric_and_writes_text_order
 
 #### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
 - Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
