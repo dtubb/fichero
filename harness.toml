@@ -893,3 +893,6 @@ detail = "the watchdog's alert names what it did; its second strike stops and re
 
 [auto_rule.never]
 what = "baseline|guard|pinned|harness\\.toml|owner|NOT RED ON BASE|no test file"
+
+[repos.fichero]  # #9352: the repos one Builder drives; a lane names its repo, none means the default. The default repo's slug and base are [github].repo and [land].branch (added settings only)
+default = true

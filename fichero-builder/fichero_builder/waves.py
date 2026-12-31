@@ -401,7 +401,7 @@ _FEED_THREAD: list = [None]  # the round running now, if any: a round never star
 def when_due(root, every_s: int = FEED_EVERY_S) -> bool:
     """The loop's call, each tick (#8653): one round every `every_s` seconds, on its own thread (a GitHub read never holds the loop), and
     never while the last one still runs. Returns True when a round was started."""
-    from fichero_builder import journal, queue  # the loop's modules; the planner above stays pure
+    from fichero_builder import journal, queue, repos  # the loop's modules; the planner above stays pure
 
     if _FEED_THREAD[0] is not None and _FEED_THREAD[0].is_alive():
         return False
@@ -413,7 +413,7 @@ def when_due(root, every_s: int = FEED_EVERY_S) -> bool:
         pass
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(f"{time.time()}\n")
-    _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: run_feed(r, GhClient(), queue), root), name="waves-feed", daemon=True)
+    _FEED_THREAD[0] = threading.Thread(target=queue._safe, args=(lambda r: repos.feed_all(r, queue), root), name="waves-feed", daemon=True)
     _FEED_THREAD[0].start()
     return True
 

@@ -401,7 +401,7 @@ def worker_slots(root, lanes_n: int) -> int:
 
 def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], waits: list[str] | None = None, kind: str = "worker",
         hold: bool | None = None, pane: str = "", maintainer: bool | None = None, role: str = "", milestone: str = "",
-        batch: bool = False, alone: bool = False, triage_only: bool = False, read_only: bool = False, model_role: str = "") -> str:
+        batch: bool = False, alone: bool = False, triage_only: bool = False, read_only: bool = False, model_role: str = "", repo: str = "") -> str:
     """A step at the end of its lane (made when new); a step the lane has already keeps its state. `milestone` is the lane's place in the work tree.
     `batch` (queue add): a brief naming one issue joins the lane's next queued step as a new part while that step has fewer than
     [queue].batch_max issues; `alone` keeps it a step of its own; `triage_only` marks a step that writes no code, ticked before the lanes that do (_green_first); `read_only` makes it land on its DONE with no commit and no check (a burn triage); `model_role` is the [models] role this one step runs on instead of the lane's. Returns the step it joined, or ''."""
@@ -421,8 +421,7 @@ def add(lane_id: str, worktree: str, step: str, brief: str, issues: list[int], w
             lane["pane"] = pane  # where findings and LANDED are told (an external lane's session)
         if maintainer is not None:
             lane["maintainer"] = maintainer  # the harness builder's lane: its batches change pinned files on purpose (--maintainer)
-        if role:
-            lane["role"] = role  # the [models] role its worker and every handoff successor run on
+        lane.update({k: v for k, v in (("role", role), ("repo", repo)) if v})  # role: the [models] role its worker and every handoff successor run on; repo: the [repos.<name>] table it works in (#9352), none: the default
         if any(s["step"] == step for s in lane["steps"]):
             save(lanes)
             return ""
