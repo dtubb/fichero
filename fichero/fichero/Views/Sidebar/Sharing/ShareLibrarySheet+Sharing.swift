@@ -155,8 +155,9 @@ extension ShareLibrarySheet {
 
     /// An engine started on a local socket with no TCP+TLS listener (`sharing.share.says-why-no-link`, #9434): said at once,
     /// with the setting, instead of a link that never comes. The same words serve a remote connection over Tailscale.
-    static func noNetworkListenerReason(_ state: SharingStateRecord?) -> (headline: String, detail: String)? {
-        guard state?.networkListener == false else { return nil }
+    static func noNetworkListenerReason(_ state: SharingStateRecord?, hostingEnabled: Bool) -> (headline: String, detail: String)? {
+        // With Sharing off the app's own engine has no listener by design: "Sharing is off" says it, and Share turns it on.
+        guard hostingEnabled, state?.networkListener == false else { return nil }
         return ("This engine was started without network sharing",
                 "It listens on a local socket only. Restart it with FICHERO_TCP_TLS_ALSO=1 (and FICHERO_TLS_CERTFILE and "
                 + "FICHERO_TLS_KEYFILE set) so it can make a link.")
@@ -170,11 +171,11 @@ extension ShareLibrarySheet {
             return ("This project is hosted on another machine",
                     "Sharing happens on the Mac that hosts the project, not on this one.")
         }
-        if let noListener = Self.noNetworkListenerReason(sharingState) { return noListener }
         guard hostingEnabled else {
             return ("Sharing is off",
                     "Turn sharing on so Fichero can prepare a reachable address and a security code for the link.")
         }
+        if let noListener = Self.noNetworkListenerReason(sharingState, hostingEnabled: hostingEnabled) { return noListener }
         do {
             _ = try validatedHostedRemoteURL(from: publicBaseURL)
         } catch {

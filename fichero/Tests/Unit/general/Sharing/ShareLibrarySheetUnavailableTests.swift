@@ -10,14 +10,18 @@ struct ShareLibrarySheetUnavailableTests {
     }
 
     @Test func aSocketOnlyEngineGivesTheReasonAndTheSetting() throws {
-        let reason = try #require(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: false)))
+        let reason = try #require(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: false), hostingEnabled: true))
         #expect(reason.headline == "This engine was started without network sharing")
         #expect(reason.detail.contains("FICHERO_TCP_TLS_ALSO=1"))
     }
 
     @Test func anEngineWithAListenerOrAnOlderEngineGivesNoReason() {
-        #expect(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: true)) == nil)
-        #expect(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: nil)) == nil)
-        #expect(ShareLibrarySheet.noNetworkListenerReason(nil) == nil)
+        #expect(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: true), hostingEnabled: true) == nil)
+        #expect(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: nil), hostingEnabled: true) == nil)
+        #expect(ShareLibrarySheet.noNetworkListenerReason(nil, hostingEnabled: true) == nil)
+    }
+
+    @Test func withSharingOffTheAppsOwnSocketOnlyEngineGivesNoReason() {
+        #expect(ShareLibrarySheet.noNetworkListenerReason(state(networkListener: false), hostingEnabled: false) == nil)
     }
 }
