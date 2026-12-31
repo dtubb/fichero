@@ -4428,7 +4428,7 @@ browser (the report file above); and whether 20 MB of history is enough.
   (fixture rows, a fake `gh`): a frame at 7% in two runs files one issue with the key, the title and the inline frames; the
   same row in a third run files nothing; the same key on a closed issue reopens it with a comment; a 7% row seen once
   files nothing; a hang of 300 ms seen once files; a fourth and a tenth new key in one pass each file their own issue (no cap, owner 2026-11-15). Test (to
-  write): test_perf_sweep (a new test file), case test_the_filing_rule_floors_two_runs_dedupe_by_key_reopen_and_no_cap.
+  write): test_perf_sweep (a new test file), case test_the_filing_rule_floors_two_runs_dedupe_by_key_reopen_and_no_cap. Built for #9317 (part): `perf_note.slower_note` writes the nightly's "what got slower and why" note (metric, change vs baseline, merge range, top stack) over the rows, and `perf_note.top_by_endpoint` turns py-spy's speedscope file into the top functions per endpoint; neither files an issue yet. Test: `fichero-builder/tests/test_perf_note_9317.py`.
 
 
 ### From `performance-sweep.md` — Ratchet — second goal: nothing gets slower
