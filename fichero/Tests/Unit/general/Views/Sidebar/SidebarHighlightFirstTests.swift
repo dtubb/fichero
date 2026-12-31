@@ -42,4 +42,9 @@ struct SidebarHighlightFirstTests {
         await waitPastRouting()
         #expect(state.selectedItemId == "doc:revealed")
     }
+
+    @Test("routing waits longer than one 60 Hz frame, so the highlight frame is committed first")
+    func routingDelayCoversOneFrame() {
+        #expect(SidebarSelectionState.routingDelay > 1.0 / 60.0)
+    }
 }

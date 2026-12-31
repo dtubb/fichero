@@ -290,7 +290,8 @@ class SidebarSelectionState {
     /// How long a click's routing waits after its highlight (`routeAfterHighlight`). A timer, not a
     /// plain main-queue block: a block queued while AppKit handles the click can run before that
     /// turn's drawing commit, while a timer fires only after the run loop has drawn and slept.
-    nonisolated static let routingDelay: TimeInterval = 0.01
+    /// Longer than one 60 Hz frame (16.7 ms), so the highlight's frame has been committed by then.
+    nonisolated static let routingDelay: TimeInterval = 0.02
 
     /// The latest click's routing; an older one that is still waiting does nothing.
     @ObservationIgnored private var routingToken = 0

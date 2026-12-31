@@ -101,8 +101,7 @@ extension LibraryView {
             handleDoubleClick(doc)
         })
         .onTapGesture {
-            handleTap(doc)
-            onRequestFocus()
+            handleTap(doc)  // claims pane focus itself
         }
         // Menu built at OPEN, not per render (#4544 pattern).
         .contextMenu {
