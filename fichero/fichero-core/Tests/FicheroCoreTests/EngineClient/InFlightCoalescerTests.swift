@@ -10,7 +10,7 @@
 
 import Foundation
 import Testing
-@testable import Fichero
+import FicheroCore
 
 @MainActor
 struct InFlightCoalescerTests {

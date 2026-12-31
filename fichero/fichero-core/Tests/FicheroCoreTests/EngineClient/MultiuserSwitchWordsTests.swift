@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import Testing
 
 /// `sharing.multiuser-switch-says-the-refusal` (docs/contributor_manual/specs/source/sharing-two-macs.md §10.4, #6299): the

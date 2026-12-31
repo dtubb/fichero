@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import XCTest
 
 /// Behavioural race tests for `CoalescingSaveRunner` — the serial+coalescing
