@@ -239,7 +239,7 @@ class Pass:
         """#9256: the scheduled hosted nightly. Newest scheduled run failed -> one alert per run; no scheduled run within NIGHTLY_MISSED_H
         hours (or none ever) -> one alert a day. Off while the repo's workflow file has no `schedule:`."""
         wf = Path(self.w.root) / ".github" / "workflows" / NIGHTLY_WORKFLOW
-        if not wf.is_file() or not re.search(r"^\s+schedule:", wf.read_text(), re.M):
+        if not wf.is_file() or not re.search(r"^[ \t]+schedule:", wf.read_text(), re.M):
             return
         runs = self.w.gh_json("run", "list", "--workflow", NIGHTLY_WORKFLOW, "--event", "schedule", "--limit", "5",
                               "--json", "databaseId,status,conclusion,createdAt") or []
@@ -247,7 +247,7 @@ class Pass:
         newest = max((datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")) for r in runs), default=None)
         if newest is None or (now - newest).total_seconds() > NIGHTLY_MISSED_H * 3600:
             keep.add("gh-nightly-release-missed")
-            self.raise_("gh-nightly-release-missed", time.strftime("%Y-%m-%d"),
+            self.raise_("gh-nightly-release-missed", now.strftime("%Y-%m-%d"),
                         f"nightly-release: no scheduled run in the last {NIGHTLY_MISSED_H} h (newest: {newest:%Y-%m-%d %H:%M} UTC)" if newest
                         else f"nightly-release: no scheduled run in the last {NIGHTLY_MISSED_H} h (none ever)", f"gh run list --workflow {NIGHTLY_WORKFLOW}")
         last = max(runs, key=lambda r: r["createdAt"], default=None)

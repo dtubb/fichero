@@ -467,7 +467,7 @@ def _judge(res, keep, reds, names, merge, rung, tid, clock, deadline, t_start, t
         for s in reversed(touching):
             _stop(res, t_start, deadline, clock)
             if over(res, name, clock, deadline):
-                return cut([x for x in remaining if x not in touching], s)
+                return cut([], s)  # #8741: a step this search never ran alone is not proven green, touching the case or not
             c, bad = merge([s["head"]])
             if bad:
                 continue

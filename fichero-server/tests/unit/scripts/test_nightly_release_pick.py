@@ -49,6 +49,8 @@ def test_the_workflow_is_scheduled_nightly_a_dry_run_by_default_when_dispatched_
     wf = (ROOT / ".github/workflows/nightly-release.yml").read_text()
     assert re.search(r"^on:\s*\n\s+schedule:\s*\n\s+- cron: '0 7 \* \* \*'\s*\n\s+workflow_dispatch:", wf, re.M)
     assert re.search(r"dry_run:[\s\S]*?default: 'true'", wf)
+    # a scheduled run has no inputs: it must read as a dry run, so it publishes nothing until the signing secrets land (#9256)
+    assert "DRY: ${{ inputs.dry_run || 'true' }}" in wf and "(inputs.dry_run || 'true') != 'true'" in wf
     assert "runs-on: xcode-27" in wf and "release-all.sh --dev --skip-testflight" in wf
     assert "--public" not in re.sub(r"#.*", "", wf) and "make_latest" not in wf
 

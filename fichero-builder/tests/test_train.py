@@ -2263,6 +2263,24 @@ def test_a_whole_tests_search_past_its_budget_lands_the_proven_greens_and_sends_
     assert "ran out of time" in r.back["l/d"]["why"]
 
 
+def test_an_exhausted_whole_tests_budget_in_the_single_step_search_lands_no_untouched_step():
+    """#8741: A fails whole-tests outside its declared reach; C and D touch the case; the budget runs out after D passes alone. A and B were
+    never run alone: they are not proven green, so none lands; C, the step the search was on, goes back."""
+    now = [0.0]
+    red = "RED: 1 case(s) fail on the candidate and pass on the base b\nfailing: pkg/tests/test_x.py::test_a\n"
+
+    def rung(name, cand, only=()):
+        now[0] += 100.0
+        bad = "a" in cand.split("+") and not only
+        return (not bad), (red if bad else "ok")
+    r = train.run_train([{"key": f"l/{h}", "head": h} for h in "abcd"], merge=lambda hs: ("+".join(hs), {}), rung=rung,
+                        rungs_for=lambda hs: ["whole-tests"], tid="t", clock=lambda: now[0], deadline=250,
+                        touches=lambda n, h, names: h in ("c", "d"))
+    assert any("past its budget" in x for x in r.bisect), r.bisect
+    assert "l/a" not in r.landed and "l/b" not in r.landed and r.landed == [], (r.landed, r.bisect)
+    assert set(r.back) == {"l/c"} and set(r.again) == {"l/a", "l/b", "l/d"}
+
+
 def test_a_whole_tests_search_inside_its_budget_is_the_ordinary_bisect():
     r = _timed_whole("d", deadline=100000)
     assert r.result == "red" and r.landed == ["l/a", "l/b", "l/c"] and set(r.back) == {"l/d"} and not r.again
