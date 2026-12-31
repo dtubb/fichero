@@ -7,6 +7,7 @@ linking it with `copy_of` is a different act: it makes a second record.
 
 from __future__ import annotations
 
+import logging
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from fichero_server.db import Database
 from fichero_server.models import Document, DocType, FileType
 
 # No prefix: `documents.router` includes this one, so the route is `/api/documents/{doc_id}/file`.
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -93,8 +95,8 @@ def attach_to_record(
     elif doc.file_type in _TEXT_EXTRACTABLE and not doc.page_content:
         try:
             _extract_text_content(doc, dest)
-        except Exception:  # noqa: BLE001 -- recorded on the record by _extract_text_content, as an import records it
-            pass
+        except Exception as exc:  # noqa: BLE001 -- the file is attached; the failure is on the record, as an import keeps it
+            logger.warning("Text extraction failed for %s: %s", dest, exc)
     db.save(doc)
     spec = ChangeSpec(
         domains=["document"],
@@ -111,6 +113,11 @@ def attach_to_record(
     "/{doc_id}/file",
     summary="Attach a file to a record, or replace its file",
     response_model=FileAttached,
+    responses={
+        404: {"description": "No such record."},
+        413: {"description": "The upload is over the size limit."},
+        422: {"description": "The upload is empty or unnamed, or the record is a folder."},
+    },
 )
 async def attach_document_file(
     doc_id: str,

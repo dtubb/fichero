@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
+from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.models import Document
 
 FILES = Path(__file__).resolve().parents[4] / "test-fixtures" / "files"
@@ -79,3 +80,20 @@ def test_undo_gives_the_record_its_old_file_back(client, db):
     assert answer.json()["document"]["id"] == record["id"]
     assert client.post(f"/api/actions/audit/{answer.json()['audit_id']}/undo").status_code == 200
     assert db.get(Document, record["id"]).path is None
+
+
+def test_a_folder_is_refused_and_keeps_no_file(client, db):
+    folder = client.post("/api/documents", json={"name": "Box 1", "doc_type": "folder"}).json()
+    refused = _attach(client, folder["id"], "sample.pdf")
+    assert refused.status_code == 422
+    assert db.get(Document, folder["id"]).path is None
+
+
+def test_undo_of_a_plain_upload_still_deletes_the_document_it_made(client, db):
+    package = Path(db.path).parent
+    (package / "plain.txt").write_text("hello")
+    ctx = ActionContext(actor="ui", library_path=str(package), is_bootstrap=True)
+    made = registry.invoke(db, "import.upload_file", {"path": "plain.txt", "original_filename": "plain.txt"}, ctx)
+    doc_id = made.result["id"]
+    assert client.post(f"/api/actions/audit/{made.audit_id}/undo").status_code == 200
+    assert db.get(Document, doc_id).deleted_at is not None
