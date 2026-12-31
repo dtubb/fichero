@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 
-
 from fichero_builder import journal, nightly, ui_nightly
 from test_nightly import CFG, Night, state  # noqa: F401
 
@@ -70,3 +69,10 @@ def test_the_ui_part_is_a_row_never_a_red_night_and_files_the_reds(state, monkey
 def test_a_red_gate_with_no_parsable_test_still_files_one_issue_for_the_gate():
     reds, _ = ui_nightly.parse("UX GATE: engine bundle build failed\nRED\n")
     assert [r["test"] for r in reds] == ["ux-gate"] and "engine bundle build failed" in reds[0]["failure"]
+
+
+def test_a_key_that_is_a_prefix_of_another_tests_key_files_its_own_issue():
+    gh = Gh([{"number": 5, "body": "ui-red:LibraryUITests.testOpenPDF\n\nold", "state": "OPEN"}])
+    reds = [{"test": "LibraryUITests.testOpen", "failure": "x"}]
+    assert ui_nightly.file_reds(reds, "2026-12-31", "c" * 40, "", gh) == [77]
+    assert [c for c in gh.calls if c[:2] == ("issue", "create")] and not [c for c in gh.calls if c[:2] == ("issue", "comment")]

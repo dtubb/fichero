@@ -98,7 +98,7 @@ class Ctx:
 
     def file(self, key: str, title: str, body: str) -> tuple[int, bool]:
         """(number, new): the open issue whose body starts with `key`, else a new one in the milestone."""
-        if self.dry and not any((i.get("body") or "").lstrip().startswith(key) for i in self.issues()):
+        if self.dry and steps.open_with_key(self.issues(), key) is None:
             return 0, False
         n, new = steps.file_by_key(self.gh, MILESTONE, key, title, body, self.issues(), LABEL)
         if new:

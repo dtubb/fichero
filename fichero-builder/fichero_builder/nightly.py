@@ -294,7 +294,7 @@ def _ui_part(r: Runners, sha: str, night: str) -> None:
         reds, results = ui_nightly.parse(out)
         try:
             ui_nightly.file_reds(reds, night, sha, results, lambda *a: steps._gh("gh", *a))
-        except Exception as e:  # noqa: BLE001 - a filing that fails is a row; the reds stay in the row above
+        except (RuntimeError, OSError, ValueError, KeyError, steps.Refused) as e:  # a filing that fails is a row; the reds stay in the row above
             journal.append("nightly", state="ui-filing-failed", night=night, sha=sha, detail=f"{type(e).__name__}: {e}"[:300])
 
 
