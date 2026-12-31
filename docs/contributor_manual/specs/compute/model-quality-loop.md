@@ -572,6 +572,8 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 #### Step 6.2 — One right-to-left script and one without spaces
 - Behaviours: `mql.first.rtl-and-no-space`
 - Tests: test_experiment_first_cells.py (to write, in the engine's training unit tests)
+- Files: the engine's training modules and the knowledge bench's matrix.
+- Done when: test_experiment_first_cells.py passes for the right-to-left and no-space cells.
 - Size: M
 
 ### Stage 7 — The model factory: sets, rules, many models (#9349; later, the owner keeps the order)
