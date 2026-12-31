@@ -211,7 +211,6 @@ extension SidebarItemRow {
             // Contiguous-selection merging (2026-08-09): a block selection
             // reads as ONE squircle — merged edges square off.
             let childSelection = rowSelection.forChild(child)
-            let childSelected = childSelection.isSelected
             SidebarItemRow(
                 item: child,
                 lookupItem: lookupItem,
@@ -219,15 +218,13 @@ extension SidebarItemRow {
                 selectedItemId: $selectedItemId,
                 rowSelection: childSelection,
                 currentSelection: currentSelection,
-                renameState: renameState,
-                deleteState: deleteState,
-                sidebarState: sidebarState,
+                renameState: renameState, deleteState: deleteState, sidebarState: sidebarState,
                 libraryManager: libraryManager,
                 onOpenChatWithCurrentScope: onOpenChatWithCurrentScope,
                 onSelectionProposal: onSelectionProposal,
-                mergeSelectionAbove: childSelected && index > 0
+                mergeSelectionAbove: childSelection.isSelected && index > 0
                     && rowSelection.selectedBelow.contains(children[index - 1].destination),
-                mergeSelectionBelow: childSelected && index + 1 < children.count
+                mergeSelectionBelow: childSelection.isSelected && index + 1 < children.count
                     && rowSelection.selectedBelow.contains(children[index + 1].destination),
                 siblingsStamp: siblingsStamp,
                 onExpandedLabelTap: { childFallbackTap(child, among: children) }
