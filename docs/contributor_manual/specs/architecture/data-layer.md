@@ -420,11 +420,10 @@ imported and its tests were not run.
   `scripts/repro_duckdb_wal_index.py` prints "clean" on the bundled DuckDB. #8046 (closed).
 - `data.recovery.crash-loop-is-seen` [OK] — an engine that dies again and again is stopped and its reason
   shown: a crash every 74 s trips the guard, one crash an hour does not, and a clean restart resets the count. The
-  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Step 1.3,
-  #8043 (the UX gate #8044 is closed).
-  Was (before #8043): `EmbeddedBackendService.swift:146-158` stopped only above 5 crashes in 60 s (`crashLoopMaxRestarts`,
-  `crashLoopWindow`), and on 2026-12-17 an engine that died every 74 s was restarted without end
-  (`EngineLifecycleController.swift:115-185`), against `engine.auto-respawn-bounded-backoff` [OK].
+  window and the limit are named constants; ruled 2026-12-27: more than 3 restarts in 600 s (Decisions). Before
+  this step the guard stopped only above 5 crashes in 60 s, and on 2026-12-17 an engine that died every 74 s was
+  restarted without end. This contradicted `engine.auto-respawn-bounded-backoff` [OK], named in the table of lines
+  elsewhere. Step 1.3, #8043 (the UX gate #8044 is closed).
   Built: `EngineCrashLoopGuard` (`EngineCrashLoopGuard.swift`, 3 in 600 s) behind `shouldAutoRestartAfterCrash`; a restart the person, an update or the menu asked for clears the count in `EmbeddedBackendService.stopForRestart` (`Services/Engine/EngineProcessControl.swift`); so does the awaited stop behind Retry and Restart Server (`stopAndAwaitExitForRestart`); the supervised auto-restart's own stop does not. Tests: `fichero/Tests/Unit/general/App/BackendDropAutoRestartTests.swift` (`testAnEngineDyingEvery74SecondsTripsTheGuard`, `testOneCrashAnHourNeverTripsTheGuard`, `testACleanRestartResetsTheCount`, `testARestartAskedByThePersonAnUpdateOrTheMenuIsNotACrash`, `testTheSupervisedRestartStopKeepsTheCrashCount`, `testARetryThePersonAsksForResetsTheCrashCount`).
 
 ### Backup
