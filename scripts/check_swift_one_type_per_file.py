@@ -308,7 +308,7 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Models/DocumentStore.swift": 1,
     "Models/DocumentTypes.swift": 2,
     "Models/EntityStore.swift": 1,
-    "Models/ErrorModel.swift": 1,
+    "fichero-core/Sources/FicheroCore/EngineClient/ErrorModel.swift": 1,
     "Models/FicheroDocument.swift": 1,
     "Models/FoundDocumentsStore.swift": 1,
     "Models/GeneratedTypeExtensions.swift": 1,
