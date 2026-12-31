@@ -207,28 +207,30 @@ extension SidebarItemRow {
         // capability NSTableView has, just one level up. Same-section
         // reorder via the row's native drag handle still goes through
         // `.onMove` and shows the system's row-drop indicator.
+        // The stamp of THESE siblings: each child's click closure captures `children`, not the parent's list.
+        let childStamp = children.map(\.destination).hashValue
         ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
             // Contiguous-selection merging (2026-08-09): a block selection
             // reads as ONE squircle — merged edges square off.
-            let childSelected = selectedDestinations.contains(child.destination)
+            let childSelection = rowSelection.forChild(child)
             SidebarItemRow(
                 item: child,
                 lookupItem: lookupItem,
                 expandedItems: $expandedItems,
                 selectedItemId: $selectedItemId,
-                selectedDestinations: selectedDestinations,
-                renameState: renameState,
-                deleteState: deleteState,
-                sidebarState: sidebarState,
+                rowSelection: childSelection, currentSelection: currentSelection,
+                renameState: renameState, deleteState: deleteState, sidebarState: sidebarState,
                 libraryManager: libraryManager,
                 onOpenChatWithCurrentScope: onOpenChatWithCurrentScope,
                 onSelectionProposal: onSelectionProposal,
-                mergeSelectionAbove: childSelected && index > 0
-                    && selectedDestinations.contains(children[index - 1].destination),
-                mergeSelectionBelow: childSelected && index + 1 < children.count
-                    && selectedDestinations.contains(children[index + 1].destination),
+                mergeSelectionAbove: childSelection.isSelected && index > 0
+                    && rowSelection.selectedBelow.contains(children[index - 1].destination),
+                mergeSelectionBelow: childSelection.isSelected && index + 1 < children.count
+                    && rowSelection.selectedBelow.contains(children[index + 1].destination),
+                siblingsStamp: childStamp,
                 onExpandedLabelTap: { childFallbackTap(child, among: children) }
             )
+            .equatable()
             .contentShape(Rectangle())
             // `.draggable` BEFORE `.tag` so NSTableView's row-drag
             // mechanism arms the Transferable at the row level before

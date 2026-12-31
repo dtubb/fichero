@@ -59,9 +59,14 @@ struct SyncedHostAskSheet: View {
 /// The window's one host for the ask: shown for the current project while the engine reports a host its copy names
 /// and this Mac holds no token for it, until connected or dismissed.
 struct SyncedHostAskHost: ViewModifier {
-    let libraryPath: String?
+    @Environment(LibraryManager.self) private var libraryManager
     @State private var record: SyncedHostRecord?
     private let registry = KnownLibraryRegistryStore.shared
+
+    /// Read here, not in `ContentView.body`, so the window does not re-evaluate when the library list changes (#9399).
+    private var libraryPath: String? {
+        libraryManager.openLibraries.first { $0.id == libraryManager.currentLibraryId }?.url.path
+    }
 
     func body(content: Content) -> some View {
         content

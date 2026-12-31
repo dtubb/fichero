@@ -37,7 +37,7 @@ func sidebarShouldReconcileSelection(selectedId: String?, lastHandled: String?) 
     return selectedId != lastHandled
 }
 
-struct SidebarItemRow: View {
+struct SidebarItemRow: View, Equatable {
     let item: SidebarItem
     /// O(1) row resolution by id, backed by `SidebarView.cachedItemIndex`.
     ///
@@ -49,7 +49,12 @@ struct SidebarItemRow: View {
     let lookupItem: (String) -> SidebarItem?
     @Binding var expandedItems: Set<String>
     @Binding var selectedItemId: String?
-    let selectedDestinations: Set<SidebarDestination>
+    /// What this row draws from the selection; the row is `Equatable` on it (#9399), so a click re-evaluates only the
+    /// rows whose value changed.
+    let rowSelection: SidebarRowSelection
+    /// The live highlighted set, read only inside an action (a click, a drag, a menu), never while the body is built:
+    /// a read in the body would make every row depend on the selection again.
+    let currentSelection: () -> Set<SidebarDestination>
     @Bindable var renameState: RenameStateManager
     @Bindable var deleteState: DeleteStateManager
     @Bindable var sidebarState: SidebarState
@@ -86,6 +91,20 @@ struct SidebarItemRow: View {
     /// that edge so a block selection reads as one squircle.
     var mergeSelectionAbove: Bool = false
     var mergeSelectionBelow: Bool = false
+    /// A hash of the sibling order the click closures capture (`onExpandedLabelTap`), so `==` sees a reorder.
+    var siblingsStamp: Int = 0
+
+    var selectedDestinations: Set<SidebarDestination> { currentSelection() }
+
+    // nonisolated: Equatable's `==` must be (Swift 6); every compared property is an immutable value type. The
+    // closures and bindings are left out: they read live state, and `siblingsStamp` stands for the one they capture.
+    nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.item == rhs.item
+            && lhs.rowSelection == rhs.rowSelection
+            && lhs.mergeSelectionAbove == rhs.mergeSelectionAbove
+            && lhs.mergeSelectionBelow == rhs.mergeSelectionBelow
+            && lhs.siblingsStamp == rhs.siblingsStamp
+    }
 
     @State var isDropTargeted = false
     /// Pointer-over state driving the trailing open affordance (#2496).

@@ -60,7 +60,7 @@ extension SidebarItemRow {
             .textSelection(.disabled)
             .onAppear { claimActivityBox() }
             // Project › Workflows ▸'s automation verbs on the selected schedule, trigger or batch (#5712).
-            .focusedSceneValue(\.automationVerbs, selectedItemId == item.id ? automationTarget : nil)
+            .focusedSceneValue(\.automationVerbs, rowSelection.isAnchor ? automationTarget : nil)
             .accessibilityLabel(accessibilityLabel)
             .accessibilityHint(accessibilityHint)
             .accessibilityValue(accessibilityValue)
