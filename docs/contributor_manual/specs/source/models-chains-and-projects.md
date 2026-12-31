@@ -4273,8 +4273,8 @@ The recipe and its format
   `training.start_vision_lora`, `training.start_regions_here`); a project that keeps its pages on this Mac is
   offered this Mac only. Each offer says how many more corrected lines and pages it needs, counted as the
   bake-off counts them (`bakeoff.readiness`) at the train step's `offered_when` threshold (2,000 corrected lines
-  on at least 2 pages by default); regions count the pages holding a person's regions. Built in
-  `recipes/train_offers.py`; pinned by `fichero-server/tests/unit/recipes/test_train_offers_5660.py` (4 tests).
+  on at least 2 pages by default; 250 for the read step when a pretrained base is named, #9407); regions count the pages holding a person's regions. Built in
+  `recipes/train_offers.py`; pinned by `fichero-server/tests/unit/recipes/test_train_offers_5660.py` (6 tests).
   *Not built: Core ML (the engine has no Core ML training path); a cluster (ACENET) or another Mac as a
   training place; the app showing the offers.*
 - `source.recipe.train-offered-once-ready` — **[PARTIAL]** (#5804, owner ruling) training is not a Set Up step and not a per-stage block: no Set Up sidebar entry, no "Train your own" on a stage page. The Start plan lists an offer for a step only once the project has enough corrected work for it (`train_offers.offered`): below the threshold there is no row, no greyed button and no count ("Compare the line finders on your corrected pages: Needs 100 corrected lines…" is the same scold and is **[GAP]**: not yet left out until it applies, #5841). An offer lists only trainers Fichero has (a spaCy names trainer it does not have is left out, never listed as unavailable), each way once (per method and how), and a way the where-it-runs answers refuse carries a plain sentence with what to do ("Your pages stay on this Mac, and this training runs only on Hugging Face Jobs. Allow this project's pages to leave this Mac for Hugging Face, or choose a training that runs here."). Set Up shows the offers on Ready only when there are some. *Not built:* a single engine-picked offer with an audited yes and not-now answer, and a Models surface for it (a later slice).

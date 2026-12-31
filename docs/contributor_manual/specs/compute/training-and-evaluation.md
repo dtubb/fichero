@@ -495,7 +495,8 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   with its count and how many more it needs, in the readiness sentence's form (`bakeoff.readiness`); it is
   offered again when there are enough. Built: the Start plan's offers (`recipes/train_offers.py`), including the names
   offer, whose readiness is the names set's own refusal (`spacy_names_local.refusal`); tested in
-  `fichero-server/tests/unit/recipes/test_train_offers_5660.py` and `test_names_train_offer.py`. Not built: the sheet row.
+  `fichero-server/tests/unit/recipes/test_train_offers_5660.py` and `test_names_train_offer.py`; the read step's threshold is 250 lines when a pretrained base is named (#9407,
+  `test_train_offered_at_250_lines_with_a_base`). Not built: the sheet row.
 - `training.propose.at-threshold` — **[GAP]** (#5440, #5941; owner, 2026-12-08, the learning loop) when a step has gathered its kind's
   threshold of new corrections since its last training (a number per kind, 200 lines for a Kraken reader to start; boxes for YOLO, units
   for normalise), Fichero offers "Train a better reader for this project" (named for the step), saying the time, the place (this
