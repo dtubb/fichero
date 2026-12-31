@@ -8,7 +8,7 @@ extension SidebarItemRow {
     /// that is lighter green gray"). Membership drives the STYLE; the primary
     /// gets a distinct glyph later (#4563), never a text shade.
     var isRowInSelection: Bool {
-        selectedDestinations.contains(item.destination)
+        rowSelection.isSelected
     }
 
     /// Finder's grammar, settled in Daniel's preview review (2026-08-08,

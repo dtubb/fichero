@@ -210,13 +210,15 @@ extension SidebarItemRow {
         ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
             // Contiguous-selection merging (2026-08-09): a block selection
             // reads as ONE squircle — merged edges square off.
-            let childSelected = selectedDestinations.contains(child.destination)
+            let childSelection = rowSelection.forChild(child)
+            let childSelected = childSelection.isSelected
             SidebarItemRow(
                 item: child,
                 lookupItem: lookupItem,
                 expandedItems: $expandedItems,
                 selectedItemId: $selectedItemId,
-                selectedDestinations: selectedDestinations,
+                rowSelection: childSelection,
+                currentSelection: currentSelection,
                 renameState: renameState,
                 deleteState: deleteState,
                 sidebarState: sidebarState,
@@ -224,11 +226,13 @@ extension SidebarItemRow {
                 onOpenChatWithCurrentScope: onOpenChatWithCurrentScope,
                 onSelectionProposal: onSelectionProposal,
                 mergeSelectionAbove: childSelected && index > 0
-                    && selectedDestinations.contains(children[index - 1].destination),
+                    && rowSelection.selectedBelow.contains(children[index - 1].destination),
                 mergeSelectionBelow: childSelected && index + 1 < children.count
-                    && selectedDestinations.contains(children[index + 1].destination),
+                    && rowSelection.selectedBelow.contains(children[index + 1].destination),
+                siblingsStamp: siblingsStamp,
                 onExpandedLabelTap: { childFallbackTap(child, among: children) }
             )
+            .equatable()
             .contentShape(Rectangle())
             // `.draggable` BEFORE `.tag` so NSTableView's row-drag
             // mechanism arms the Transferable at the row level before
