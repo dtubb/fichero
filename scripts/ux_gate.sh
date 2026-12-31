@@ -92,5 +92,8 @@ if [ -s "$RESULTS/engine-restarts.txt" ]; then fail "engine restarted $(wc -l < 
 if [ ${#FAILS[@]} -eq 0 ]; then
   echo "GREEN" | tee "$RESULTS/verdict.txt"; exit 0
 fi
+# #9257: the nightly reads the failed tests and the results dir from this output
+grep -h -E "error: -\[|Test Case .* failed" "$RESULTS"/*.log 2>/dev/null
+echo "UX GATE RESULTS: $RESULTS"
 { echo "RED"; printf '%s\n' "${FAILS[@]}"; } | tee "$RESULTS/verdict.txt" >&2
 exit 1
