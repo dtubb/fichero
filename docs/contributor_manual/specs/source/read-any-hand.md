@@ -507,6 +507,8 @@ built in the Swift client after its engine part.
   where the local reader's invented and dropped lines are no more than the compared reader's. *Test (to write):*
   test_invented_and_dropped_lines.py (a reading with one made-up line and one missing line counts one of each and the
   character error is reported apart).
+  Built (#9405): `metrics.totals` reports pooled, median and worst-page character error, repeated runs and the
+  not-read failure rate over a round's pages (test_totals_report_median_and_worst_page).
 
 Reading order is scored by `readers.page.order-is-scored`; time and memory beside error by
 `readers.bakeoff.time-and-memory-beside-error`. Those lines are theirs and are built in their steps.

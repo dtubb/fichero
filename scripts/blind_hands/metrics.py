@@ -13,6 +13,8 @@ that is empty, shorter than the engine's `READ_SHARE` of the reference, or loopi
 
 from __future__ import annotations
 
+import statistics
+
 HEADLINE = "diplomatic"
 BESIDE = ("layout-insensitive", "lenient")
 MATCH_CER = 0.5
@@ -72,3 +74,18 @@ def line_faults(reference: list[str], reads: list[str]) -> dict:
 def no_more_than(local: dict, compared: dict) -> bool:
     """The claim's part 2 holds on faults only where the local reader's invented and dropped lines are no more."""
     return local["invented"] <= compared["invented"] and local["dropped"] <= compared["dropped"]
+
+
+def totals(pages: list[dict]) -> dict:
+    """A round's figures over its pages: pooled, median and worst-page character error over the pages read, the
+    repeated runs summed, and the share of pages that were no reading. A page is `{"distance", "reference_chars"}`
+    (optionally `"repeated_runs"`) or `{"failure": why}`; a failure is counted in the rate, never dropped."""
+    read = [p for p in pages if "failure" not in p and p["reference_chars"]]
+    cers = sorted(p["distance"] / p["reference_chars"] for p in read)
+    chars = sum(p["reference_chars"] for p in read)
+    median = statistics.median(cers) if cers else None
+    return {"pooled_cer": sum(p["distance"] for p in read) / chars if chars else None,
+            "median_cer": median, "worst_page_cer": cers[-1] if cers else None,
+            "repetitions": sum(p.get("repeated_runs", 0) for p in pages),
+            "failure_rate": sum(1 for p in pages if "failure" in p) / len(pages) if pages else None,
+            "pages_read": len(read), "pages_total": len(pages)}
