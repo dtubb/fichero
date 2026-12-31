@@ -2,8 +2,6 @@
 Pure readers: nothing here measures or runs a tool."""
 from __future__ import annotations
 
-import json
-
 from fichero_builder import perf_profiles, perf_sweep
 
 ENDPOINT_DIR = "/api/routes/"  # a route module of the engine; the outermost frame in one names the endpoint
@@ -22,19 +20,13 @@ def slower_note(rows: list[dict], merge_range: str, band: float = perf_sweep.BAN
 def top_by_endpoint(speedscope_text: str, n: int = perf_profiles.TOP_FRAMES) -> dict[str, list[dict]]:
     """py-spy's speedscope file -> {endpoint: its top own functions by self time}. A sample is the endpoint of its outermost route frame;
     a sample outside any route is left out."""
-    doc = json.loads(speedscope_text)
-    frames = doc["shared"]["frames"]
-    per: dict[str, dict[int, float]] = {}
-    for prof in doc["profiles"]:
-        if prof.get("type") != "sampled":
-            continue
-        mult = 1000.0 if prof.get("unit") == "seconds" else 1.0
-        for stack, w in zip(prof["samples"], prof["weights"]):
-            ep = next((i for i in stack if ENDPOINT_DIR in frames[i].get("file", "")), None)
-            if ep is None or not stack:
-                continue
+    frames, samples = perf_profiles.speedscope_samples(speedscope_text)
+    per: dict[int, dict[int, float]] = {}
+    for stack, w in samples:
+        ep = next((i for i in stack if ENDPOINT_DIR in frames[i].get("file", "")), None)
+        if ep is not None:
             leaf = per.setdefault(ep, {})
-            leaf[stack[-1]] = leaf.get(stack[-1], 0.0) + w * mult
+            leaf[stack[-1]] = leaf.get(stack[-1], 0.0) + w
     out = {}
     for ep, selfs in per.items():
         mine = [(i, t) for i, t in selfs.items() if perf_profiles._own(frames[i].get("file", ""))]

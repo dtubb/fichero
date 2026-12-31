@@ -59,24 +59,30 @@ def read_pyinstrument(text: str, n: int = TOP_FRAMES) -> list[dict]:
     return out
 
 
-def read_speedscope(text: str, n: int = TOP_FRAMES) -> list[dict]:
-    """The same rows from py-spy's speedscope file (sampled profiles: the leaf of each sample is self time)."""
+def speedscope_samples(text: str):
+    """(frames, [(stack, weight_ms)]) of py-spy's speedscope file; only the sampled profiles, weights in milliseconds."""
     doc = json.loads(text)
-    frames = doc["shared"]["frames"]
-    self_t: dict[int, float] = {}
-    tot_t: dict[int, float] = {}
-    total = 0.0
+    samples = []
     for prof in doc["profiles"]:
         if prof.get("type") != "sampled":
             continue
         mult = 1000.0 if prof.get("unit") == "seconds" else 1.0
-        for stack, w in zip(prof["samples"], prof["weights"]):
-            w *= mult
-            total += w
-            if stack:
-                self_t[stack[-1]] = self_t.get(stack[-1], 0.0) + w
-            for i in set(stack):
-                tot_t[i] = tot_t.get(i, 0.0) + w
+        samples += [(stack, w * mult) for stack, w in zip(prof["samples"], prof["weights"])]
+    return doc["shared"]["frames"], samples
+
+
+def read_speedscope(text: str, n: int = TOP_FRAMES) -> list[dict]:
+    """The same rows from py-spy's speedscope file (sampled profiles: the leaf of each sample is self time)."""
+    frames, samples = speedscope_samples(text)
+    self_t: dict[int, float] = {}
+    tot_t: dict[int, float] = {}
+    total = 0.0
+    for stack, w in samples:
+        total += w
+        if stack:
+            self_t[stack[-1]] = self_t.get(stack[-1], 0.0) + w
+        for i in set(stack):
+            tot_t[i] = tot_t.get(i, 0.0) + w
     out = []
     for i, t in self_t.items():
         f = frames[i]
