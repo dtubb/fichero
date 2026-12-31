@@ -13,12 +13,15 @@ class _Db:
 
 
 def test_a_slow_poll_is_not_rerun_during_its_backoff(monkeypatch):
-    monkeypatch.setattr(single_flight, "WARN_MS", -1)  # every run counts as slow
+    monkeypatch.setattr(single_flight, "WARN_MS", 1000)
+    now = [100.0]  # a clock the poll itself advances: a 5 s run, without waiting 5 s
+    monkeypatch.setattr(single_flight.time, "monotonic", lambda: now[0])
     calls: list[int] = []
 
     @single_flight.single_flight
     async def poll(*, db):
         calls.append(1)
+        now[0] += 5.0
         return {"n": len(calls)}
 
     async def go():
