@@ -11,6 +11,8 @@ RED = """-- leg ui-general --
 /x/LibraryUITests.swift:41: error: -[FicheroUITests.LibraryUITests testOpenPDF] : XCTAssertTrue failed - no reader
 Test Case '-[FicheroUITests.LibraryUITests testOpenPDF]' failed (12.3 seconds).
 Test Case '-[FicheroUITests.LibraryUITests testScroll]' passed (3.0 seconds).
+Failing tests:
+	LibraryUITests.testOpenPDF()
 UX GATE: scripts/ux_smoke.py failed (see ux_smoke.log)
 UX GATE RESULTS: ux-gate-results/20261230-0300
 RED

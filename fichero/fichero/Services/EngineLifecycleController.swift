@@ -44,6 +44,13 @@ final class EngineLifecycleController {
     /// swaps in a recorder, because the real one reads the keychain and the open libraries.
     @ObservationIgnored var handOff: (() async -> Void)?
 
+    /// What `connect(restart:)` runs. Nil runs the real sequence; a test swaps in a recorder, because the real one
+    /// spawns an engine (#8043).
+    @ObservationIgnored var connectSequence: ((_ restart: Bool) async -> Void)?
+
+    /// Whether a supervised drop may respawn here. Nil asks `EngineConfig`; a test says yes (the XCTest host is inert).
+    @ObservationIgnored var spawnsEngineForSupervisedDrop: (() -> Bool)?
+
     /// The connection half — readiness probe, auth, heartbeat, and the observable
     /// `EngineSession` phase the window gate renders.
     let appState = AppState()
@@ -88,7 +95,10 @@ final class EngineLifecycleController {
     /// Re-run the connect sequence — respawns a wedged embedded engine (#3108).
     /// Backs the connection view's Retry button, so Retry never re-implements
     /// `start()`.
+    /// Only a person calls this (Retry, Restart Server): not a crash, so the crash-loop count is forgotten (#8043). The supervised
+    /// auto-restart loop calls `connect(restart: true)` itself, so its attempts keep adding up.
     func retry() async {
+        backendService.crashLoopGuard.cleanRestart()
         await connect(restart: true)
     }
 
@@ -126,7 +136,7 @@ final class EngineLifecycleController {
         // — those surface their existing diagnosis and the user retries by
         // hand. The heartbeat's `supervisedDropOutcome` already gates this, but
         // double-check here so a mis-routed call can't spawn in the wrong build.
-        guard EngineConfig.engineProvisioningStrategy().spawnsBundledEngine else {
+        guard spawnsEngineForSupervisedDrop?() ?? EngineConfig.engineProvisioningStrategy().spawnsBundledEngine else {
             logger.info("Supervised backend drop: strategy doesn't spawn — skipping auto-restart (#4064)")
             return
         }
@@ -161,7 +171,7 @@ final class EngineLifecycleController {
             // heartbeat's next `.ready` flips it back the moment the engine
             // answers.
             appState.engine.markStarting()
-            await retry() // reuses the single connect sequence (#3108)
+            await connect(restart: true) // reuses the single connect sequence (#3108); not `retry()`, which forgets the crash count
             if appState.isBackendRunning {
                 logger.info("Supervised backend drop: auto-restart recovered on attempt \(attempt) (#4064)")
                 return // recovered — no modal
@@ -238,6 +248,10 @@ final class EngineLifecycleController {
     /// sequence stays readable; each helper preserves the original ordering
     /// and side effects exactly.
     private func connect(restart: Bool) async {
+        if let connectSequence {
+            await connectSequence(restart)
+            return
+        }
         // A single app-scoped controller means the old per-window reuse guard is
         // gone (#3394/#3407 can't occur — no window triggers connect). Keep only a
         // narrow overlap guard so a Retry fired mid-connect is a no-op.
@@ -300,7 +314,7 @@ final class EngineLifecycleController {
         // starts. Awaited, not blocking: the respawn still needs the port
         // released first, but Retry must not beachball the window (#4291).
         if restart {
-            await backendService.stopAndAwaitExitForRestart(askedBy: "Retry")
+            await backendService.stopAndAwaitExit(policy: .restart)
         }
         LaunchProfile.milestone("engine spawn requested")
         try await backendService.start()

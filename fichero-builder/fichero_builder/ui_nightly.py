@@ -6,11 +6,10 @@ from __future__ import annotations
 import json
 import re
 
-from fichero_builder import steps
+from fichero_builder import check_tool, steps
 
 MILESTONE = "ui-testing-strategy"  # ponytail: one milestone for every screen; a per-screen map is the upgrade
 LABEL = "filed-by-claude"
-CASE = re.compile(r"Test Case '-\[(?:\w+\.)?(\w+) (\w+)\]' failed")
 ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
 RESULTS = re.compile(r"UX GATE RESULTS: (\S+)")
 GATE_FAIL = re.compile(r"^UX GATE(?: RED)?: (.*)$", re.M)
@@ -19,7 +18,13 @@ GATE_FAIL = re.compile(r"^UX GATE(?: RED)?: (.*)$", re.M)
 def parse(out: str) -> tuple[list[dict], str]:
     """(the failed tests as {test, failure}, the gate's results dir) of a red gate's output; a red with no named test is one `ux-gate` row."""
     errors = {(m[1], m[2]): m[3].strip() for m in ERROR.finditer(out)}
-    reds = [{"test": f"{c}.{t}", "failure": errors.get((c, t), "")} for c, t in dict.fromkeys(CASE.findall(out))]
+    reds, seen = [], set()  # failing_cases names one failure twice (the XCTest line and the `Failing tests:` entry): one row per class.test
+    for name in check_tool.failing_cases(out):  # ponytail: Swift Testing's `✘ Test … failed` lines are read by neither this nor failing_cases; a red of only those is one `ux-gate` row
+        *_, cls, test = ["", *filter(None, re.split(r"[\s/.\[\]-]+", name.replace("()", "")))]
+        row = f"{cls}.{test}" if cls else test
+        if row not in seen:
+            seen.add(row)
+            reds.append({"test": row, "failure": errors.get((cls, test), "")})
     lines = [m.group(1) for m in GATE_FAIL.finditer(out)]
     if any("ux_smoke" in ln for ln in lines):
         reds.append({"test": "ux_smoke", "failure": next(ln for ln in lines if "ux_smoke" in ln)})
