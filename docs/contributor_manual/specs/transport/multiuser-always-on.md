@@ -171,13 +171,13 @@ the app, to that named client, and Activity says "Claude Code (MCP) for Daniel o
 
 Owner 2026-12-31: many agents (Builder workers, research workers, Fable, the manager) work in the same libraries through MCP and CLI at once; their changes are recorded as one account or as a person (#9428). This section extends the `cli`/`mcp` client of section E; it adds no second identity table. What the code has today: `clients` rows of kind `cli`/`mcp` with a revocable key and `(person, client)` on sessions; `BackgroundJob.started_by` (`api/routes/system/activity.py`); `ChangeEvent` (`api/change_stream.py`) with no identity field; `ModelCallUsage` (`llm/usage.py`) with no identity field; `expected_version` on reading-order writes only (`api/routes/document/reading_orders.py`); per-library `library_acl_overrides` (`db/app.py`). Agent names are labels such as `worker:jesuits-2`, `fable`, `manager`.
 
-- `multiuser.agent-identity` — **[GAP]** (#9433 item 1) a client of kind `cli` or `mcp` carries an `agent` label, unique among live clients of a library; a connection with no label is refused for an agent session. Builder creates one client per worker and revokes it when the worker ends (`POST/DELETE /api/auth/local-clients/agents`, UDS only); revoking ends its sessions at once. Test: (not yet written: `fichero-server/tests/unit/security/test_agent_identity_to_spec.py::test_agent_label_unique_and_revoked_ends_session`).
-- `multiuser.agent-recorded-on-every-change` — **[GAP]** (#9433 item 2) every audited action stamps `(person, client, agent)` once, in the action layer, on the audit row and the `ChangeEvent`: documents, segments and readings, notes, entities, claims, verdicts, imports and runs (a run's `started_by` names the agent). No route stamps it by itself. Test: (not yet written: `fichero-server/tests/unit/security/test_agent_stamp_to_spec.py::test_each_action_domain_stamps_agent_through_its_route`, one case per domain, through the real route).
-- `multiuser.agent-shown-and-filterable` — **[GAP]** (#9433 item 2) the Inspector history and Activity show the agent ("worker:jesuits-2 for Daniel"); the change list and Activity routes take `agent=` and `since=`, so "changes by worker X today" is one call and the same through MCP and CLI. Test: (not yet written: `fichero-server/tests/unit/security/test_changes_filter_by_agent_to_spec.py`, plus an MCP and a CLI case).
-- `multiuser.agent-proposes-person-confirms` — **[GAP]** (#9433 item 3) an agent's verdict, merge or claim confirmation is stored as a **proposal** (`status = proposed`, agent named); only a person's session turns it to `confirmed`, and that confirmation is its own audit row. An agent session calling a confirm action gets 403 with a stable code. Test: (not yet written: `fichero-server/tests/unit/security/test_agent_cannot_confirm_to_spec.py`).
-- `multiuser.agent-limited-per-library` — **[GAP]** (#9433 item 3) the owner limits an agent per library (`none` | `read` | `propose` | `write`; default `propose`), through the same override table as people's access; `none` answers 404 for that library (for example a private library the agent must never see). Test: (not yet written: `fichero-server/tests/unit/security/test_agent_library_limit_to_spec.py`).
-- `multiuser.no-silent-overwrite` — **[GAP]** (#9433 item 4) every update action on a document, segment, reading, note, entity or claim takes `expected_version` (generalising `reading_orders`); a stale version answers 409 `version_conflict` with the current row and the agent who wrote it, and changes nothing. A write that does not name a version is refused for an agent session. Test: (not yet written: `fichero-server/tests/unit/security/test_stale_write_conflicts_to_spec.py`, two sessions on one item, through the real route).
-- `multiuser.cost-per-identity` — **[GAP]** (#9433 item 5) `ModelCallUsage` gains `person`, `client`, `agent` and the landing/run it was spent for, set where the call is recorded (`llm/usage.py`), never at call sites; a call outside any session records `unattributed`, never a default agent. The usage totals group by agent and by run; Builder reads the sum per worker and per landing. Test: (not yet written: `fichero-server/tests/unit/security/test_usage_by_agent_to_spec.py`).
+- `multiuser.agent-identity` — **[GAP]** (#9433 item 1) a client of kind `cli` or `mcp` carries an `agent` label, unique among live clients of a library; a connection with no label is refused for an agent session. Builder creates one client per worker and revokes it when the worker ends (`POST/DELETE /api/auth/local-clients/agents`, UDS only); revoking ends its sessions at once. Test: (not yet written: `test_agent_identity_to_spec::test_agent_label_unique_and_revoked_ends_session`).
+- `multiuser.agent-recorded-on-every-change` — **[GAP]** (#9433 item 2) every audited action stamps `(person, client, agent)` once, in the action layer, on the audit row and the `ChangeEvent`: documents, segments and readings, notes, entities, claims, verdicts, imports and runs (a run's `started_by` names the agent). No route stamps it by itself. Test: (not yet written: `test_agent_stamp_to_spec::test_each_action_domain_stamps_agent_through_its_route`, one case per domain, through the real route).
+- `multiuser.agent-shown-and-filterable` — **[GAP]** (#9433 item 2) the Inspector history and Activity show the agent ("worker:jesuits-2 for Daniel"); the change list and Activity routes take `agent=` and `since=`, so "changes by worker X today" is one call and the same through MCP and CLI. Test: (not yet written: `test_changes_filter_by_agent_to_spec`, plus an MCP and a CLI case).
+- `multiuser.agent-proposes-person-confirms` — **[GAP]** (#9433 item 3) an agent's verdict, merge or claim confirmation is stored as a **proposal** (`status = proposed`, agent named); only a person's session turns it to `confirmed`, and that confirmation is its own audit row. An agent session calling a confirm action gets 403 with a stable code. Test: (not yet written: `test_agent_cannot_confirm_to_spec`).
+- `multiuser.agent-limited-per-library` — **[GAP]** (#9433 item 3) the owner limits an agent per library (`none` | `read` | `propose` | `write`; default `propose`), through the same override table as people's access; `none` answers 404 for that library (for example a private library the agent must never see). Test: (not yet written: `test_agent_library_limit_to_spec`).
+- `multiuser.no-silent-overwrite` — **[GAP]** (#9433 item 4) every update action on a document, segment, reading, note, entity or claim takes `expected_version` (generalising `reading_orders`); a stale version answers 409 `version_conflict` with the current row and the agent who wrote it, and changes nothing. A write that does not name a version is refused for an agent session. Test: (not yet written: `test_stale_write_conflicts_to_spec`, two sessions on one item, through the real route).
+- `multiuser.cost-per-identity` — **[GAP]** (#9433 item 5) `ModelCallUsage` gains `person`, `client`, `agent` and the landing/run it was spent for, set where the call is recorded (`llm/usage.py`), never at call sites; a call outside any session records `unattributed`, never a default agent. The usage totals group by agent and by run; Builder reads the sum per worker and per landing. Test: (not yet written: `test_usage_by_agent_to_spec`).
 
 ## The trade-off: iCloud Keychain key vs Secure Enclave key
 
@@ -248,43 +248,50 @@ step the milestone `Security and dependencies` asks for is written here (`transp
 
 #### Step 2.1 — an agent label on a client, created and revoked per worker (#9433)
 - Behaviours: `multiuser.agent-identity`
-- Tests: fichero-server/tests/unit/security/test_agent_identity_to_spec.py
+- Files: the local-client routes and the clients table (auth); a new test file in the security unit tests
+- Done when: test_agent_identity_to_spec
 - Size: M
 
 #### Step 2.2 — the audit row and change event carry the agent (#9433)
 - Behaviours: `multiuser.agent-recorded-on-every-change`
 - After: Step 2.1
-- Tests: fichero-server/tests/unit/security/test_agent_stamp_to_spec.py
+- Files: the action layer audit write and `ChangeEvent`; a new test file in the security unit tests
+- Done when: test_agent_stamp_to_spec
 - Size: M
 
 #### Step 2.3 — Inspector, Activity, MCP and CLI show and filter by agent (#9433)
 - Behaviours: `multiuser.agent-shown-and-filterable`
 - After: Step 2.2
-- Tests: fichero-server/tests/unit/security/test_changes_filter_by_agent_to_spec.py
+- Files: the changes and activity routes, the Inspector history, the MCP and CLI wrappers; a new test file in the security unit tests
+- Done when: test_changes_filter_by_agent_to_spec
 - Size: M
 
 #### Step 2.4 — an agent proposes, a person confirms (#9433)
 - Behaviours: `multiuser.agent-proposes-person-confirms`
 - After: Step 2.1
-- Tests: fichero-server/tests/unit/security/test_agent_cannot_confirm_to_spec.py
+- Files: the verdict and merge actions and the session role check; a new test file in the security unit tests
+- Done when: test_agent_cannot_confirm_to_spec
 - Size: M
 
 #### Step 2.5 — a per-library limit on each agent (#9433)
 - Behaviours: `multiuser.agent-limited-per-library`
 - After: Step 2.1
-- Tests: fichero-server/tests/unit/security/test_agent_library_limit_to_spec.py
+- Files: the library access override table and its check; a new test file in the security unit tests
+- Done when: test_agent_library_limit_to_spec
 - Size: S
 
 #### Step 2.6 — a stale write is refused, not merged silently (#9433)
 - Behaviours: `multiuser.no-silent-overwrite`
 - After: Step 2.2
-- Tests: fichero-server/tests/unit/security/test_stale_write_conflicts_to_spec.py
+- Files: the update actions of documents, segments, readings, notes, entities and claims; a new test file in the security unit tests
+- Done when: test_stale_write_conflicts_to_spec
 - Size: L
 
 #### Step 2.7 — model calls and spend recorded and totalled by agent (#9433)
 - Behaviours: `multiuser.cost-per-identity`
 - After: Step 2.2
-- Tests: fichero-server/tests/unit/security/test_usage_by_agent_to_spec.py
+- Files: `llm/usage.py` and the usage totals route; a new test file in the security unit tests
+- Done when: test_usage_by_agent_to_spec
 - Size: M
 
 ## Decisions
