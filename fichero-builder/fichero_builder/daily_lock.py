@@ -29,7 +29,7 @@ def not_run_on_wait_expired(fn):
         except LockWaitExpired as e:
             if k.get("lock_wait_s") is not None:  # the caller set its own limit and handles the TimeoutError itself
                 raise
-            return {"ok": True, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": f"NOT RUN: {e}", "stderr_tail": "", "results": []}
+            return {"ok": False, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": f"NOT RUN: {e}", "stderr_tail": "", "results": []}
     return run
 
 

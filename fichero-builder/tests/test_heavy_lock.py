@@ -849,3 +849,16 @@ def test_a_runner_build_past_the_default_lock_wait_is_not_run_and_one_with_its_o
         assert row["not_run"] is True and row["lock_busy"] is True and "held for" in row["stdout_tail"]
         with pytest.raises(TimeoutError):
             check_tool._remote_build(tmp_path, cfg, ("true",), "test", reuse=False, lock_wait_s=0.3)
+
+
+def test_a_rung_whose_runner_build_waits_out_the_lock_is_not_run_not_an_index_error(state, tmp_path, monkeypatch):
+    """#8728 review: `_remote_build`'s lock_busy row (no results) is a NOT RUN for perf, ui and security, never an IndexError or a green."""
+    import subprocess
+    busy = {"ok": False, "skipped": False, "not_run": True, "lock_busy": True, "stdout_tail": "NOT RUN: held", "stderr_tail": "", "results": []}
+    monkeypatch.setattr(check_tool, "_remote_build", lambda *a, **k: busy)
+    monkeypatch.setattr(check_tool, "_ssh", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=b"", stderr=b""))
+    cfg = check_tool.Config(build_remote="m:~/g", build=("true", "build"), perf={"swift_test": "S/t"}, ui_tests=("S/t",))
+    assert check_tool._perf_swift(tmp_path, cfg)["not_run"] is True
+    row = check_tool.ui(tmp_path, [check_tool.UI_VIEW_PATH + "/SegmentX.swift"], cfg)
+    assert row.get("not_run") is True and "NOT RUN" in row["stdout_tail"]
+    assert "_runner_refused" in check_tool._security_on(tmp_path, "a", "b", cfg, [], {}, False)

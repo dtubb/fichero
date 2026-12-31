@@ -3526,8 +3526,8 @@ def _perf_engine(root, since: str, changed: list[str], cfg: Config) -> dict:
     py = _gate_python(cfg, GATE)  # the gate venv beside the build tree (resolved on the runner)
     argv = (py, "scripts/perf_engine_run.py", "--baseline", perf_rung.BASELINE, *cfg.perf.get("args", ()))
     r = _remote_build(root, push_gate.rung_runner(cfg, cfg.perf, "perf"), argv, "perf", reuse=False)
-    if r is None:
-        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable: the engine perf rung did not run (never run here)")
+    if r is None or r.get("lock_busy"):
+        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable or its build lock stayed held: the engine perf rung did not run (never run here)")
     row = r["results"][0]
     if r.get("crashed") or r.get("remote_env_red"):
         tail = (row.get("stderr_tail") or row.get("stdout_tail") or "")[-300:]
@@ -3564,8 +3564,8 @@ def _perf_swift(root, cfg: Config) -> dict:
         return _not_run("perf", cfg.perf, "no build_remote", "Swift perf never runs on the manager's Mac")
     argv = ("/usr/bin/time", "-l", *cfg.build[:-1], f"-only-testing:{test}", "test")
     r = _remote_build(root, cfg, argv, "perf", reuse=False)
-    if r is None:
-        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable: the Swift perf rung did not run (never run here)")
+    if r is None or r.get("lock_busy"):
+        return _not_run("perf", cfg.perf, "runner down", "the build runner is unreachable or its build lock stayed held: the Swift perf rung did not run (never run here)")
     row = r["results"][0]
     if (t := _timed_out_row("perf", row)) is not None:
         return t
@@ -3785,8 +3785,8 @@ def ui(root, changed: list[str], cfg: Config) -> dict:
         return _rung_not_run("ui", f"no logged-in GUI session for the ssh user on {host}")
     argv = (*cfg.build[:-1], *(f"-only-testing:{t}" for t in cfg.ui_tests), "test")
     r = _remote_build(root, replace(cfg, build_remote=runner), argv, "ui", reuse=False)
-    if r is None:
-        return _rung_not_run("ui", f"runner {host} unreachable")
+    if r is None or r.get("lock_busy"):
+        return _rung_not_run("ui", f"runner {host} unreachable or its build lock stayed held")
     row = r["results"][0]
     if r.get("remote_env_red"):
         return _rung_not_run("ui", f"the UI tests could not run on {host} (not a test failure)", row.get("stderr_tail") or "")
@@ -3832,8 +3832,8 @@ def swift_core(root, changed: list[str], cfg: Config) -> dict:
         if not scfg.build_remote:
             return _rung_not_run("swift-core", "no build runner answers")
         r = _remote_build(root, scfg, argv, "swift-core", reuse=False, timeout_s=cfg.swift_core_timeout_s or cfg.build_timeout_s)
-        if r is None:
-            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable")
+        if r is None or r.get("lock_busy"):
+            return _rung_not_run("swift-core", f"runner {scfg.build_remote.partition(':')[0]} unreachable or its build lock stayed held")
         row = {**r["results"][0], "name": f"swift-core:{pkg}"}
         if r.get("remote_env_red"):
             return _rung_not_run("swift-core", f"swift test could not run on {r.get('remote')} (not a test failure)", row.get("stderr_tail") or "")
@@ -3873,8 +3873,8 @@ def ui_smoke(root, cfg: Config, timeout_s: float | None = None, only: tuple | li
         if left < 60:
             return not_run(f"the {cfg.ui_smoke_budget_s} s budget ran out before attempt {attempt}", said)
         t = _remote_build(root, replace(r, build_remote=host, build_remotes=(host,)), argv, "ui", reuse=False, timeout_s=left)
-        if t is None:
-            return not_run(f"runner {host} unreachable", said)
+        if t is None or t.get("lock_busy"):
+            return not_run(f"runner {host} unreachable or its build lock stayed held", said)
         row = t["results"][0]
         out = (row.get("stdout_tail") or "") + "\n" + (row.get("stderr_tail") or "")
         names = failing_cases(out)
@@ -4758,8 +4758,8 @@ def _security_on(root, since: str, head: str, cfg: Config, problems: list, pins:
     # the pin check first (its report goes to stderr; a mismatch is the scan's own REFUSED line), then the scan under the same PATH
     script = f"export PATH={path}; scripts/install_security_tools.sh --check >&2; {scan}"
     rr = _remote_build(root, cfg, ("sh", "-c", script), "security", reuse=False, timeout_s=float(cfg.security.get("timeout_s", 720)), **({"lock_wait_s": lock_wait_s} if lock_wait_s else {}))  # the scan keeps its own budget
-    if rr is None or "_runner_refused" in rr:  # unreachable, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
-        return rr or {"_runner_refused": ["(unreachable)"]}
+    if rr is None or "_runner_refused" in rr or rr.get("lock_busy"):  # unreachable, its build lock held, or its tree could not be made (#8558: named): the runner's fault too, the next one scans
+        return {"_runner_refused": ["(its build lock stayed held)"]} if rr and rr.get("lock_busy") else rr or {"_runner_refused": ["(unreachable)"]}
     r = rr["results"][0]
     if (t := _timed_out_row("security", r)) is not None:
         return t
