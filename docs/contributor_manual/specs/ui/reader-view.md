@@ -728,6 +728,91 @@ Added by the UX review (2026-12-10); each is the owner's, as 1 to 9 are:
 13. **The Disagree lens:** kept as a lens of its own (recommended: it needs no column picked), or folded into Show
     Differences?
 
+## The Reader's Graph lens: what it shows and why it is empty or broken (spec review, owner 2026-12-31; #9414)
+
+Written from the code. Nothing here was run: the app was not launched and no failing response was captured, so
+every "why" below is a read of the code path, marked **to confirm** until step 1 below shows the failing call.
+
+### What the Graph lens is today
+
+- `DocumentKGSurface.nativeTabContent` (`.graph`) mounts `KGGraphFindBar` over `ForceDirectedGraphView(entities:
+  documentEntities, selectedEntityId: selectedEntityBinding)`.
+- `documentEntities` is `EntityStore.entitiesByDocumentId[documentId]`, filled by `EntityStore.loadEntities(forDocument:)`
+  → `EntityService.listInspectorEntitiesForDocument` → the document inspector route (`GET /api/documents/{id}/inspector`).
+- `ForceDirectedGraphView.load()` picks ONE focus: the bound `selectedEntityId`, else `GraphKind.firstFocus` (the most
+  corroborated person, else the most corroborated name of a shown kind; events and keywords are off by default). It then
+  calls `EntityService.fetchNeighborhood(entityId:hops:limit: 30, rank: "edge_weight")` → `GET
+  /api/kg/graph/neighborhood/{entity_id}` (`neighborhood_impl`, `fichero-server/src/fichero_server/api/routes/kg/graph.py`) and `GraphSimulation.rebuild`
+  draws the focus plus at most 24 neighbours and 80 edges.
+- It draws one focus and its neighbours, not "the document's graph", and it shows no page, claim text, quote or confidence.
+
+### Why it is empty or broken (read from the code; each to confirm with a failing call)
+
+1. **The data is the library's, not the document's.** `neighborhood_impl` walks `kg_mentions` over the whole library
+   (`db.claim_ids_mentioning`); no route argument names a document. A document's most corroborated person may be a name
+   whose neighbours all sit in other documents, so the lens shows something unrelated to the page, or one lone node.
+   Nothing filters edges to `source_document_id == this document`.
+2. **A lone name draws "No graph data".** Edges exist only where a statement names two entities, or its object resolves
+   to a name (`neighborhood_impl` edges 1 and 2). An object that is not a name becomes a `literal:` edge, and
+   `GraphSimulation.buildNodes` drops those (#6772). A document of single-subject statements therefore gives one node,
+   no edges, and the empty-state text "Entities need shared claims to form edges".
+3. **Nothing to focus.** `firstFocus` returns nil when the document has no person and no entity of a shown kind (the kinds
+   default leaves out events and keywords); `load()` then empties the graph without saying the kinds are why. The same
+   happens while `documentEntities` is still empty, and `selectedEntityBinding`'s setter ignores a nil selection, so a
+   focus cannot be cleared.
+4. **Which service answers.** `entityService` falls back to `LibraryManager.shared.globalLibrary` when the environment
+   injects none; a Reader tab that misses the injection asks the Global library for an entity it never held and gets
+   404 ("Unexpected response from the server (status 404)", the 2026-09-04 defect, same family as #4461). **To confirm:**
+   that the Reader host injects `EntityService` today.
+5. **Failure is shown as one line.** `loadError` is a single caption; a 403 (page the caller may not read), a 404 and a
+   timeout all look alike, and `isLoading` hides the previous graph.
+6. **The page is not in the picture.** The graph is not told the current page; a document's graph cannot be narrowed to
+   the page being read, and an entity node cannot open its claims (an edge tap opens the claim's source page, a node tap
+   only refocuses).
+
+The first step below settles which of 1 to 4 is the failing path before anything is changed.
+
+### What the lens should show (behaviours)
+
+- `reader.graph.shows-this-documents-names` — **[GAP]** (#9414) app. The Graph lens of a document draws names that have a
+  statement resting on that document, joined by the statements on it; a name that appears only in other documents is not
+  drawn. With the current page on, only the names and statements on that page. *Tests:* `ReaderGraphScopeTests` (to write: a
+  fixture with two documents; the lens of the first draws only its own names and edges).
+- `reader.graph.opens-on-a-name-that-has-edges` — **[GAP]** (#9414) app. With nothing chosen the lens opens on the name
+  of the document with the most joined statements, not the most corroborated person. *Tests:* `ReaderGraphFocusTests` (to
+  write: a document whose top person has no edge opens on the best-joined name).
+- `reader.graph.says-why-it-is-empty` — **[GAP]** (#9414) app. An empty lens says which of these it is: no names on this
+  document, names but no statement joining two of them, or the kinds control hides them (with a button to show all kinds).
+  A failed load says which call failed and offers Retry. *Tests:* `ReaderGraphEmptyStateTests` (to write: each of the
+  three cases and a 404 give their own text).
+- `reader.graph.name-opens-its-statements` — **[GAP]** (#9414) app. Choosing a name lists its statements on this document,
+  each with its quote and page; choosing one opens that page in the Reader. *Tests:* `ReaderGraphNodeStatementsTests`
+  (to write; reuses `ClaimSourceNavigationState`).
+- `reader.graph.scope-route` — **[GAP]** (#9414) engine. The engine answers a document-scoped neighbourhood (the
+  existing route gains an optional `document_id`, and `page`), one bounded walk, readable only where the caller may read
+  the document. *Tests:* `test_routes_kg_graph.py::test_neighborhood_scoped_to_one_document` (to write, through the route).
+- `reader.graph.renders-for-a-fixture` — **[GAP]** (#9414) app. A test builds the Reader's Graph lens for a fixture
+  project through the real route and sees nodes and edges drawn. *Tests:* `ReaderGraphRenderTests` (to write).
+
+The project-level graph (filters by kind, source and confidence; expand on demand; thousands of nodes) is the same
+view with a wider scope, and is built on these same routes; it is a separate step list once the Reader lens works.
+
+### Steps (each with its test, smallest first)
+
+1. **Find the failing call.** Rebuild the test app from `main`, open a document of a fixture project with claims, open
+   the Graph lens, and record which of causes 1 to 4 holds and the response (status, body). Test: a recorded engine
+   test of `neighborhood_impl` on the fixture asserting the edges the lens needs exist (red if cause 2). No fix yet.
+2. **Render test on a fixture.** `ReaderGraphRenderTests`: the lens over a two-document fixture draws the expected
+   nodes and edges; it fails today for the cause step 1 found.
+3. **Engine: document scope.** Add `document_id` (and `page`) to the neighbourhood route; filter `hop_claims` by
+   `source_document_id` and page label; regenerate the OpenAPI and client files with the official tool. Test through the route.
+4. **App: pass the document.** `fetchNeighborhood` takes the document; `ForceDirectedGraphView` receives the document id
+   and page from `DocumentKGSurface`. Test: `ReaderGraphScopeTests`.
+5. **Focus.** Open on the best-joined name; let a nil selection clear the focus. Test: `ReaderGraphFocusTests`.
+6. **Empty and failed states.** Test: `ReaderGraphEmptyStateTests`.
+7. **A name opens its statements** with quote and page; a statement opens its page. Test: `ReaderGraphNodeStatementsTests`.
+8. **Verify-close #4605** against this section: the same lens, now drawn from the document's own statements.
+
 ## Future (ideas, not scheduled)
 - (#973) Book-native page numbers and chapter markers for book-shaped sources; backend detection feature, no current spec owner
 - (#1493) Chapter jump-list atop Content tab from BookStructureNode; design-gated on thinking-layer #1488
