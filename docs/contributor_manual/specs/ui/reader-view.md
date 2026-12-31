@@ -733,7 +733,11 @@ Added by the UX review (2026-12-10); each is the owner's, as 1 to 9 are:
 - (#1493) Chapter jump-list atop Content tab from BookStructureNode; design-gated on thinking-layer #1488
 - (#2418) Investigation of iOS/iPad text-editor parity with the Mac RTF editor; capability confirmed missing, not scheduled; Future of reader-view
 
+- `reader.content.flowing-text-in-reading-order` — **[GAP]** (#9386, #9098; owner 2026-12-31) app. For a page of a born-digital PDF the Reader's content shows the article as flowing text in reading order, not one word or line per row: paragraphs, headings, footnotes marked and columns joined, from the words and region types of `importer.pdf.text-layer-as-words-with-boxes` and `importer.pdf.structure-from-layout`; Copy keeps the paragraphs. *Tests:* `ReaderFlowingTextTests` (to write: a two-column article shows its paragraphs in order, one column after the other, a footnote marked; Copy gives the paragraph breaks).
+- `reader.content.selection-and-page-agree` — **[GAP]** (#9386; owner 2026-12-31) app. Selecting text in the Reader highlights the same words on the page image and selecting on the page selects them in the Reader; a search hit or a citation jumps to its word boxes. *Tests:* `ReaderFlowingTextTests` (to write: a selection round-trip gives the same word span both ways; a hit scrolls to and marks its boxes).
+
 ## Decisions
 
+- 2026-12-31 owner (#9386): an article from a born-digital PDF is shown as flowing text tied to the page's words (Source model Stage 14).
 - 2026-12-21 manager (#8316): Views work with proposed target: direction per line, a wrong-script flag, the ground-truth pass shown first, a warning for uncovered lines; a view harness (a walk, screenshots, engine-side checks, nightly); direction right on every line of the 8-script set, 0 engine-side check failures. (moved from the master plan of 2026-11-28, §0.5 (#8316), #8514)
 - undated: Decision with no spec home or a partial one: Reader view: seven answered questions, among them the Reader's transcript is read-only, no split inside one pane, a windowed transcript for very large folders (deleted 2026-07-14 audit and design, 3dbab6748b). Phase 2. (moved from the master plan of 2026-11-28, §15.1 row 5, #8514)

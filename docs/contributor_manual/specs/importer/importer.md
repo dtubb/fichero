@@ -227,6 +227,22 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   (#2106, owned by `capture-and-clip.md`); the drop in the running app is untested, and the path on iPad
   is unchecked. Test (to write): a dropped PDF and a PDF link each reach the one import path in the app's drop loader (Step 8.7).
 
+- `importer.pdf.text-layer-as-words-with-boxes` — **[GAP]** (#9386, #9022; owner 2026-12-31; Fichero Server) importing a
+  PDF with a text layer reads it through pdfium (never PyMuPDF, `importer.no-agpl-pdf-dependency`) into the source model as
+  page, blocks, lines and words, each word with its bounding box on the page, its font size and bold, italic and
+  superscript flags, and its place in the reading order; a ligature or a hyphenated break is resolved to the word with the
+  original glyph span kept; right-to-left and vertical text is kept in logical order; no model runs. Acceptance: fixtures
+  of a two-column article, a footnoted humanities article, a right-to-left PDF and a CJK PDF give the expected word count,
+  every box inside its page, and the expected reading order; a hyphenated word is one word whose span covers both glyph runs.
+- `importer.pdf.scanned-page-says-why-it-has-no-words` — **[GAP]** (#9386, #6664; Fichero Server) a page with no text
+  layer has no words and says why (a scan), never an empty list read as a failure. Acceptance: a scanned page returns
+  zero words and the reason `no text layer`, and a page with a layer returns no reason.
+- `importer.pdf.structure-from-layout` — **[GAP]** (#9386; Fichero Server) columns, headers and footers, footnotes,
+  figure and table captions, section headings and the References section are detected from geometry and font alone, no
+  model, and recorded as region types on the source model; the citations extraction reads the References region, and an
+  in-text citation marker keeps its page anchor. Acceptance: on the fixtures the columns are joined in reading order, a
+  footnote is typed as a footnote, the References region is found, and a marker's anchor names its page and word boxes.
+
 ### Dropping onto the app
 
 - `import.content-pane-drop-scoped` — **[OK]** (#4458) the drop target for outside files is the content column,
@@ -734,6 +750,24 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 - After: 10.1
 - Size: M
 
+### Wave 12 — Born-digital PDFs as words with boxes (#9386)
+
+#### Step 12.1 — The text layer is imported as words with boxes, and says why a scan has none (#9386)
+- Behaviours: `importer.pdf.text-layer-as-words-with-boxes`, `importer.pdf.scanned-page-says-why-it-has-no-words`
+- Tests: test_pdf_words_with_boxes.py (to write, in `fichero-server/tests/unit/loaders/`; the four fixtures; each fails first)
+- Files: the engine's PDF loader and its pdfium page reader.
+- Done when: test_pdf_words_with_boxes.py passes on the four fixtures.
+- After: 9.2
+- Size: M
+
+#### Step 12.2 — Structure from layout: columns, footnotes, captions, headings, References (#9386)
+- Behaviours: `importer.pdf.structure-from-layout`
+- Tests: test_pdf_layout_structure.py (to write, in `fichero-server/tests/unit/loaders/`)
+- Files: the engine's PDF loader and the source model's region types.
+- Done when: test_pdf_layout_structure.py passes on the four fixtures.
+- After: 12.1
+- Size: M
+
 ## Test matrix
 
 | Area | Engine unit | Engine, real run | Swift unit | Guard |
@@ -761,6 +795,7 @@ Originals sheet (#8172), 7.1 a JSONL manifest folder (#8174). The other closed i
 
 ## Decisions
 
+- 2026-12-31 owner (#9386): for born-digital PDFs the text layer is imported as words with bounding boxes and a layout structure, read through pdfium with no model, for any language and script (Steps 12.1, 12.2).
 - 2026-12-01 owner: q.33 #4609: replace PyMuPDF with pypdfium2 and pypdf now or later? Answer: Now: an early importer step. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.47 #1798: bilingual text? Answer: Kept, and tagged. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.48 #4830: the NLP draft? Answer: Off until the purge UI exists. SUPERSEDED by the owner ruling of 2026-12-26 (the automatic names pass is removed; Decisions below). (moved from the questions list, #8514)

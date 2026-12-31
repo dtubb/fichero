@@ -1850,6 +1850,24 @@ Each step cites behaviour ids that already exist; none adds a behaviour. The def
 - Done when: fetching /view/document/{id} for a page of an imported PDF returns 200; the unpack error is found and covered; more than one row for the id is logged with the id and the count, never a 500
 - Size: S
 
+### Stage 14 — Born-digital PDFs: words tied to their boxes (#9386)
+
+The importer half is `importer/importer.md` Steps 12.1 and 12.2; the Reader half is in `ui/reader-view.md`.
+
+- `source.words.a-statement-cites-its-word-span` — **[GAP]** (#9386; owner 2026-12-31; Fichero Server) a claim, citation,
+  note or knowledge-graph statement made from a born-digital PDF cites the word span it rests on (the page and the word
+  boxes of `importer.pdf.text-layer-as-words-with-boxes`), so the statement can be checked against the page; an edit that
+  keeps the word keeps its boxes (`source/editable-reader.md`). Acceptance: a statement's span resolves to its words and
+  their boxes, and a span whose words were removed is reported, not dropped.
+
+#### Step 14.1 — Statements cite a word span; the Reader shows an article as flowing text (#9386)
+- Behaviours: `source.words.a-statement-cites-its-word-span`, `reader.content.flowing-text-in-reading-order`, `reader.content.selection-and-page-agree`
+- Tests: test_word_span_citation.py (to write, in fichero-server/tests/unit/api/), ReaderFlowingTextTests (to write)
+- Lines in: `source-model.md`, `../ui/reader-view.md`
+- Files: the engine's source model reads and the Reader's content view.
+- Done when: test_word_span_citation.py and ReaderFlowingTextTests pass.
+- Size: M
+
 ## Behaviour tests
 
 | Behaviour | Test |
@@ -1863,6 +1881,7 @@ Each step cites behaviour ids that already exist; none adds a behaviour. The def
 
 ## Decisions
 
+- 2026-12-31 owner (#9386): words imported from a born-digital PDF stay tied to their boxes, and claims, citations, notes and statements cite the word span (Stage 14).
 - 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
 - 2026-12-01 owner (#4830): The NLP draft is off until the purge UI exists. (moved from the master plan of 2026-11-28, §0.1 (Q48), #8514)
