@@ -31412,6 +31412,92 @@
         }
       }
     },
+    "/api/documents/{doc_id}/file": {
+      "post": {
+        "tags": [
+          "documents"
+        ],
+        "summary": "Attach a file to a record, or replace its file",
+        "description": "`POST /api/documents/{doc_id}/file` \u2014 the record keeps its id, name, metadata, note and links; a\nPDF's pages are made again from the new file (the old pages go to the Trash).",
+        "operationId": "attach_document_file_api_documents__doc_id__file_post",
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Id"
+            }
+          },
+          {
+            "name": "X-Fichero-Origin-Window",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Origin-Window"
+            }
+          },
+          {
+            "name": "X-Fichero-Client",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "title": "X-Fichero-Client"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_attach_document_file_api_documents__doc_id__file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileAttached"
+                }
+              }
+            },
+            "headers": {
+              "X-Fichero-Audit-Ids": {
+                "description": "Ids of the audit rows this request wrote, comma-separated, in the order written. Absent when it wrote none.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "X-Fichero-Audit-Ids-Omitted": {
+                "description": "How many rows this request wrote when that is more than 500; the ids are then not named.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record."
+          },
+          "413": {
+            "description": "The upload is over the size limit."
+          },
+          "422": {
+            "description": "The upload is empty or unnamed, or the record is a folder."
+          }
+        }
+      }
+    },
     "/api/documents/{doc_id}/view": {
       "get": {
         "tags": [
@@ -70563,6 +70649,21 @@
         "title": "BatchResponse",
         "description": "Response model for a batch execution."
       },
+      "Body_attach_document_file_api_documents__doc_id__file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "The file the record gets."
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_attach_document_file_api_documents__doc_id__file_post"
+      },
       "Body_import_document_page_api_documents__doc_id__import_post": {
         "properties": {
           "file": {
@@ -85419,6 +85520,25 @@
         ],
         "title": "Figure",
         "description": "One number and where it came from: measured here, an estimate, or unknown."
+      },
+      "FileAttached": {
+        "properties": {
+          "document": {
+            "$ref": "#/components/schemas/Document"
+          },
+          "audit_id": {
+            "type": "string",
+            "nullable": true,
+            "title": "Audit Id",
+            "description": "The audit row of the change; Undo takes it back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "document"
+        ],
+        "title": "FileAttached",
+        "description": "The record as it is now, and the audit row the app takes back with Undo."
       },
       "FileFailure": {
         "properties": {
