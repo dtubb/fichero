@@ -1941,3 +1941,24 @@ Read-only; both read the `kind` reading (`transcription` by default, at `level`)
 ## Run one tool alone (#6052)
 
 `POST /api/workflow-execution/run-tool` — run one tool (`tool_name`, its `config` over the tool's defaults) on the `selection` as a one-step run named for the tool; it starts as `/execute` does and answers `202` with the `thread_id` and `stream_url`. An unknown tool is `404`; a tool whose kind of model is not installed, whose settings are refused, or that writes to a path or runs a program is `400`, in words.
+
+## Taxonomy, sign sequences, MCP server secrets and training steps (2026-12)
+
+Routes added in December 2026 (listed so every public path is documented; each route's request and response shapes are in `openapi.json`):
+
+- `POST /api/mcp-servers/secrets/take-migrated`: Take Migrated Mcp Secrets.
+- `PUT /api/mcp-servers/{server_id}/secrets`: Supply Mcp Server Secrets.
+- `GET /api/signs/sequences/counts`: Sign Counts.
+- `GET /api/signs/sequences/distribution`: Sign Distribution.
+- `POST /api/taxonomy/category-decision`: Accept or reject every proposal in a category and beneath it.
+- `PUT /api/taxonomy/entities/{entity_id}/kinds`: Set an entity's kinds (a subset of the closed list).
+- `POST /api/taxonomy/entities/{entity_id}/memberships`: Propose an entity into a category.
+- `POST /api/taxonomy/entities/{entity_id}/memberships/decision`: Accept or reject a proposed membership.
+- `GET /api/taxonomy/kinds`: The closed list of kinds.
+- `GET /api/taxonomy/starter-trees`: The starter trees the app carries (offered, never imposed).
+- `POST /api/taxonomy/starter-trees/{tree_id}/import`: Copy a starter tree into the project's own tree.
+- `GET /api/taxonomy/trees/{tree}`: A tree of categories with its counts (accepted, beneath, proposed).
+- `POST /api/training/steps/{step_id}/switch-back`: Switch Back: restore the model the step's last switch replaced.
+- `GET /api/training/steps/{step_id}/switches`: A step's switch history, newest first.
+- `GET /api/training/steps/{step_id}/trend`: A step's trend: its kept evaluations on the same held-out set.
+- `GET /api/training/tree`: The project's training tree: each row's state and the editors' truth.
