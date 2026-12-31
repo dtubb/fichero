@@ -236,7 +236,7 @@ struct BackendDropAutoRestartTests {
         let controller = EngineLifecycleController()
         controller.spawnsEngineForSupervisedDrop = { true }
         // Real times: the loop reads the clock itself.
-        for step in 1...2 { #expect(controller.backendService.shouldAutoRestartAfterCrash(now: Date().addingTimeInterval(-Double(3 - step)))) }
+        for ago in [2.0, 1.0] { #expect(controller.backendService.shouldAutoRestartAfterCrash(now: Date().addingTimeInterval(-ago))) }
         var loop: Task<Void, Never>?
         var restarts: [Bool] = []
         var budgetLeftAfterAttempt: Bool?
