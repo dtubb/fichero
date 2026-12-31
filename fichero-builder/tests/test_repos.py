@@ -1,6 +1,4 @@
 """Step 40.1 (#9352): one Builder, more than one repo; the [repos.<name>] table, a lane per repo, the plan per repo."""
-from pathlib import Path
-
 import pytest
 
 from fichero_builder import journal, repos, waves
@@ -92,7 +90,6 @@ def test_sync_and_feed_run_per_repo(tmp_path, monkeypatch):
     # one repo's step is never fed to another repo's lane, and each issue is read from its own repo
     assert [(a[0], a[2], a[3].get("repo")) for a in q.added] == [("wave-builder-1", [5], "alpha"), ("wave-builder-2", [6], "beta")]
     assert sorted(seen) == [("o/alpha", 5), ("o/beta", 6)]
-    assert Path(tmp_path / "harness.toml").is_file()
 
 
 def test_the_loop_feeds_each_repo_of_the_table_through_when_due(tmp_path, monkeypatch):

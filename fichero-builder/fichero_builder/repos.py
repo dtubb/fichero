@@ -1,7 +1,8 @@
 """One Builder, more than one repo (#9352, Step 40.1 of building-fichero-locally).
 
-`[repos.<name>]` of harness.toml names each repo the loop drives: `slug` (owner/name, what gh talks to), `remote` (default
-"origin"), `base` (the integration branch, default "integration") and `default = true` on exactly one. A lane names its repo
+`[repos.<name>]` of harness.toml names each repo the loop drives: `slug` (owner/name, what gh talks to; the default repo's is
+[github].repo), `remote` (default "origin"), `base` (the integration branch; the default repo's is [land].branch, else
+"integration") and `default = true` on exactly one. A lane names its repo
 with a `repo` key; a lane with none belongs to the default repo. `feed_all` runs the wave feeder once per repo over that repo's
 own lanes, milestones and issues, so one repo's step is never fed to another repo's lane.
 """
@@ -49,6 +50,8 @@ def lane_repo(table: dict[str, Repo], lane: dict) -> Repo:
     """The repo a lane works in: the one it names, else the default. A name not in the table is refused naming it."""
     name = lane.get("repo")
     if not name:
+        if not table:
+            raise UnknownRepo("harness.toml has no [repos] table, so no lane has a repo")
         return next(r for r in table.values() if r.default)
     if name not in table:
         raise UnknownRepo(f"lane {lane.get('id', '?')} names the repo {name!r}, which harness.toml has no [repos.{name}] table for")
