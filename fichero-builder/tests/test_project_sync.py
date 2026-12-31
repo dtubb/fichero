@@ -321,7 +321,7 @@ def test_the_mutation_text_has_one_alias_per_op_and_escapes_values():
     q = ps.build_mutation("P", ops)
     assert [f"m{i}:" in q for i in range(5)] == [True] * 5 and "m5:" not in q
     assert 'text:"3.\\"x\\""' in q and "number:7" in q and 'singleSelectOptionId:"o1"' in q and "clearProjectV2ItemFieldValue" in q
-    assert q.startswith("mutation{") and q.endswith("rateLimit{remaining resetAt cost}}")
+    assert q.startswith("mutation{") and q.endswith("}") and "rateLimit" not in q  # #9319: GitHub's Mutation type has no rateLimit
 
 
 def test_the_real_client_reads_rate_limit_and_parses_items_and_mutation_errors():
@@ -340,9 +340,11 @@ def test_the_real_client_reads_rate_limit_and_parses_items_and_mutation_errors()
     r = ps.GhClient("t", reply(page)).project_page("o", 16, None)
     assert r.remaining == 4321 and r.reset and r.body["next"] == "c" and r.body["fields"]["Spec"]["options"] == {"x": "o"}
     assert r.body["items"] == [{"id": "I1", "number": 4, "state": "OPEN", "values": {"Spec": "x", "Wave": 3, "Step": "1.2"}}]
-    m = ps.GhClient("t", reply({"data": {"m0": {"item": {"id": "I9"}}, "m1": None, "rateLimit": {"remaining": 9, "resetAt": None, "cost": 1}},
-                                "errors": [{"path": ["m1"], "message": "nope"}]})).mutate("P", [ps.Op("add", 1, content_id="N"), ps.Op("clear", 2, item_id="I", field_id="F")])
-    assert m.body == {"item_ids": {0: "I9", 1: None}, "failed": {1: "nope"}} and m.remaining == 9
+    class H(R):
+        headers = {"ETag": "e", "X-RateLimit-Remaining": "9", "X-RateLimit-Reset": "1790000000"}
+    mbody = {"data": {"m0": {"item": {"id": "I9"}}, "m1": None}, "errors": [{"path": ["m1"], "message": "nope"}]}
+    m = ps.GhClient("t", lambda req, timeout=0: H(json.dumps(mbody).encode())).mutate("P", [ps.Op("add", 1, content_id="N"), ps.Op("clear", 2, item_id="I", field_id="F")])
+    assert m.body == {"item_ids": {0: "I9", 1: None}, "failed": {1: "nope"}} and m.remaining == 9 and m.reset == 1790000000.0
 
 
 def test_a_mutation_error_with_no_alias_path_is_reported_once_and_the_aliased_results_are_kept():
@@ -352,7 +354,7 @@ def test_a_mutation_error_with_no_alias_path_is_reported_once_and_the_aliased_re
 
     class R(io.BytesIO):
         status, headers = 200, {"ETag": "e"}
-    body = {"data": {"m0": {"item": {"id": "I0"}}, "m1": None, "rateLimit": {"remaining": 5, "resetAt": None, "cost": 1}},
+    body = {"data": {"m0": {"item": {"id": "I0"}}, "m1": None},
             "errors": [{"path": ["mutation"], "message": "x"}, {"path": ["m1"], "message": "y"}]}
     m = ps.GhClient("t", lambda req, timeout=0: R(json.dumps(body).encode())).mutate(
         "P", [ps.Op("add", 1, content_id="N"), ps.Op("clear", 2, item_id="I", field_id="F")])
