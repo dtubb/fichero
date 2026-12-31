@@ -18,7 +18,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import actions, check_tool, client, journal, perf_rung, tip_full
+from fichero_builder import actions, check_tool, client, journal, perf_rung, steps, tip_full, ui_nightly
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
@@ -247,6 +247,7 @@ class Runners:
     tree: str = ""                                 # the worktree of the base-reds-now lane, where the tip run's steps are queued
     perf: Callable[[str], tuple] | None = None     # sha -> the engine perf run on check_runner, after the night's other work (#8256); None = off
     bench: Callable[[str], tuple] | None = None    # sha -> the engine benchmark, 1 cold + 3 warm runs in one process, one PERF-RESULT line, on check_runner when idle (#8263); None = off
+    ui: Callable[[str], tuple] | None = None       # sha -> the UX gate (XCUITests + ux_smoke) in the fichero-ux session (#9257); None = off
     ci: Callable[[str, str], tuple] | None = None  # (sha, night) -> hosted CI on the frozen sha (local.ci.nightly-gate-on-the-frozen-sha); None = off
 
 
@@ -268,23 +269,43 @@ def run_night(cfg: Cfg, r: Runners, sha: str, night: str, alert: Callable[[str],
         _perf_part(r, sha, night)
     if r.bench:  # the benchmark follows perf on the same idle machine: busy is a void row, only a genuine regression alerts
         _bench_part(r, sha, night, alert)
+    if r.ui:  # the XCUITests and ux_smoke: a red is a row and one issue per red test, never a red night
+        _ui_part(r, sha, night)
     return published
 
 
-def _perf_part(r: Runners, sha: str, night: str) -> None:
+def _row_part(runner: Callable[[str], tuple], name: str, sha: str, night: str) -> tuple[int, str, str]:
+    """(rc, output, kept log path) of one of the night's row parts: a runner that cannot run is red with its reason, a log that cannot be kept is said."""
     try:
-        rc, out = r.perf(sha)
+        rc, out = runner(sha)
     except (RuntimeError, OSError, ValueError) as e:
         rc, out = 1, f"{type(e).__name__}: {e}"
     try:
-        log = str(keep_log(night, "perf", out))
+        log = str(keep_log(night, name, out))
     except OSError as e:
         log, out = "", f"{out}\nlog not kept: {e}"
+    return rc, out, log
+
+
+def _ui_part(r: Runners, sha: str, night: str) -> None:
+    rc, out, log = _row_part(r.ui, "ui", sha, night)
+    journal.append("nightly", state=f"ui-{'red' if rc else 'green'}", night=night, sha=sha, detail=red_detail(out) if rc else out[-300:], log=log)
+    if rc:
+        reds, results = ui_nightly.parse(out)
+        try:
+            ui_nightly.file_reds(reds, night, sha, results, lambda *a: steps._gh("gh", *a))
+        except (RuntimeError, OSError, ValueError, KeyError, steps.Refused) as e:  # a filing that fails is a row; the reds stay in the row above
+            journal.append("nightly", state="ui-filing-failed", night=night, sha=sha, detail=f"{type(e).__name__}: {e}"[:300])
+
+
+def _perf_part(r: Runners, sha: str, night: str) -> None:
+    rc, out, log = _row_part(r.perf, "perf", sha, night)
     verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
 
 
 BENCH_S = 7200
+UI_S = 10800  # the UX gate's own timeout (#9257)
 
 
 def bench_verdict(out: str) -> str:
@@ -299,14 +320,7 @@ def bench_verdict(out: str) -> str:
 
 
 def _bench_part(r: Runners, sha: str, night: str, alert: Callable[[str], None]) -> None:
-    try:
-        rc, out = r.bench(sha)
-    except (RuntimeError, OSError, ValueError) as e:
-        rc, out = 1, f"{type(e).__name__}: {e}"
-    try:
-        log = str(keep_log(night, "bench", out))
-    except OSError as e:
-        log, out = "", f"{out}\nlog not kept: {e}"
+    rc, out, log = _row_part(r.bench, "bench", sha, night)
     verdict = "red" if rc else bench_verdict(out)
     journal.append("nightly", state=f"bench-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
     if verdict == "red" and not rc:  # a regression the trials found; a failed run is a row (like perf's), never an alert
@@ -518,6 +532,10 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
         run = f"PYTHONPATH=fichero-server/src {py} -m fichero_server.evaluation.engine_bench --corpus bench-corpus --baseline {keep}/baseline.json --history {keep}/history.jsonl"
         return _on(cfg.check_runner, f"{env(cfg.check_runner)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && mkdir -p {keep} && {{ [ -e {keep}/baseline.json ] || cp fichero-server/scripts/bench_baseline.json {keep}/baseline.json; }} && {py} fichero-server/scripts/bench_corpus.py bench-corpus && {run}", BENCH_S, tail=None)
 
+    def ui(sha):  # the UX gate in the fichero-ux session that FICHERO_UX_GATE_CMD reaches (as ux_gate_soft.sh); a clone of its own
+        t = tree(cfg.smoke_machine, "ui")
+        return _on(cfg.smoke_machine, f"{env(cfg.smoke_machine)}{_clean_tree(origin, sha, t)} && cd {_q(t)} && {os.environ['FICHERO_UX_GATE_CMD']}", UI_S, tail=None)
+
     def publish(sha):
         return _on(cfg.build_machine, f"{env(cfg.build_machine)}cd {_q(tree(cfg.build_machine, 'dmg'))} && scripts/release-all.sh --{cfg.publish} --skip-dmg --github --prerelease", 7200, tail=None)
 
@@ -564,7 +582,7 @@ def real_runners(root, cfg: Cfg, branch: str, state, texter: Callable[[str], Non
     hosted = ci.Hosted(cic, str(root)) if cic.nightly else None
     ci_part = (lambda sha, night: ci.nightly_part(cic, hosted, sha, night, lambda m: (texter or text_owner)(m))) if hosted else None
     return Runners(head=head, check=check, dmg=dmg, smoke=smoke, publish=publish, text=texter or text_owner, test_list=test_list, cleanup=cleanup, sizes=sizes,
-                   tip=tip, probe=probe, perf=perf, bench=bench, hosted_swift=hosted_swift if cic.nightly else None, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
+                   tip=tip, probe=probe, ui=ui if os.environ.get("FICHERO_UX_GATE_CMD") else None, perf=perf, bench=bench, hosted_swift=hosted_swift if cic.nightly else None, tree=str(Path(root).parent / f"wt-{tip_full.LANE}"), ci=ci_part)
 
 
 def project_venv(root) -> str:

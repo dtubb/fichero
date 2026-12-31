@@ -218,4 +218,14 @@ struct BackendDropAutoRestartTests {
         await service.stopAndAwaitExit(policy: .restart, askedBy: "the supervised retry")
         #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 4)))
     }
+
+    @Test("a Retry or Restart Server the person asks for resets the count")
+    func testARetryThePersonAsksForResetsTheCrashCount() async {
+        let service = EmbeddedBackendService()
+        for step in 0..<4 { _ = service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: Double(step))) }
+        #expect(!service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 5)), "the guard has tripped")
+        service.backendPID = 2_000_000_000
+        await service.stopAndAwaitExitForRestart(askedBy: "Retry")
+        #expect(service.shouldAutoRestartAfterCrash(now: Date(timeIntervalSince1970: 6)))
+    }
 }
