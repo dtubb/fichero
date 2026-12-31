@@ -11,7 +11,7 @@ import json
 import re
 from pathlib import Path
 
-from fichero_builder import client, closure
+from fichero_builder import client, closure, steps
 
 LABEL = "Build warnings"
 MILESTONE = "performance-sweep"
@@ -133,18 +133,16 @@ def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
     """One issue per kind, found again by its key; a changed count retitles it; a kind gone to zero closes it with the run id. A source
     or platform not in `measured` was not read this run and closes nothing. Returns the new issue numbers (a repeat run returns none)."""
     have = json.loads(gh("issue", "list", "--label", LABEL, "--state", "all", "--json", "number,title,body,state,labels", "--limit", "1000") or "[]")
-    open_by_key = {}
-    for i in have:
-        m = re.match(r"(warn:\S+?:\S+?:.*)", (i.get("body") or "").strip().splitlines()[0] if (i.get("body") or "").strip() else "")
-        if m and i.get("state", "OPEN").upper() == "OPEN":
-            open_by_key[m.group(1)] = i
+    # Not `steps.file_by_key`: this one needs the whole issue (retitle on a changed count, close at zero), `--state all` and the close rules.
+    open_issues = [i for i in have if i.get("state", "OPEN").upper() == "OPEN"]
     live = set()
     new: list[int] = []
     labelled = False
     for r in rank(rows):
         key = dedupe_key(r["source"], r["platform"], r["kind"])
         live.add(key)
-        issue = open_by_key.get(key)
+        number = steps.open_with_key(open_issues, key)
+        issue = next((i for i in open_issues if i["number"] == number), None)
         if issue:
             if issue["title"] != _title(r):
                 gh("issue", "edit", str(issue["number"]), "--title", _title(r))
@@ -157,7 +155,10 @@ def file_issues(rows: list[dict], measured: set, run: str, gh) -> list[int]:
             labelled = True
         url = gh("issue", "create", "--milestone", MILESTONE, "--title", _title(r), "--body", _body(r, run), "--label", LABEL).strip()
         new.append(int(url.rstrip("/").rsplit("/", 1)[-1]))
-    for key, issue in open_by_key.items():
+    for issue in open_issues:
+        key = (issue.get("body") or "").strip().split("\n", 1)[0].strip()
+        if not key.startswith("warn:") or key.count(":") < 3:
+            continue
         _, source, platform, _kind = key.split(":", 3)
         if key not in live and (source, platform) in measured and (d := closure.decide(labels=[x["name"] for x in issue["labels"]], why="measured")).action == "close":
             gh(*closure.close_argv(issue["number"], d, comment=f"This kind reached zero in run {run}."))  # #8414: a held (needs-your-test) issue stays
@@ -175,7 +176,7 @@ def _xcode_reader():
 def main(a) -> int:
     from datetime import datetime, timezone
 
-    from fichero_builder import journal, steps
+    from fichero_builder import journal
     run = a.run or datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     if not re.fullmatch(r"[\w.-]+", run):
         print("a run id is letters, digits, dots, dashes and underscores")
