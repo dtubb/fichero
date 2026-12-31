@@ -44,9 +44,10 @@ def test_a_missing_required_check_is_not_green():
     assert pick_mod.pick([{"sha": "c1", "checks": {"Guards": "success"}}], last_released="")["sha"] == ""
 
 
-def test_the_workflow_is_dispatch_only_a_dry_run_by_default_and_never_latest_or_testflight():
+def test_the_workflow_is_scheduled_nightly_a_dry_run_by_default_when_dispatched_and_never_latest_or_testflight():
+    # #9256 (manager ruling 2026-12-30): the schedule is on, the owner's launchd job cannot read the dev volume; a dispatch is still a dry run by default
     wf = (ROOT / ".github/workflows/nightly-release.yml").read_text()
-    assert re.search(r"^on:\s*\n\s+workflow_dispatch:", wf, re.M) and not re.search(r"^\s*schedule:", wf, re.M)
+    assert re.search(r"^on:\s*\n\s+schedule:\s*\n\s+- cron: '0 7 \* \* \*'\s*\n\s+workflow_dispatch:", wf, re.M)
     assert re.search(r"dry_run:[\s\S]*?default: 'true'", wf)
     assert "runs-on: xcode-27" in wf and "release-all.sh --dev --skip-testflight" in wf
     assert "--public" not in re.sub(r"#.*", "", wf) and "make_latest" not in wf
@@ -85,6 +86,8 @@ def test_the_ios_testflight_job_runs_in_the_protected_environment_for_the_owner_
     assert "needs: pick" in job and "runs-on: xcode-27" in job
     assert "environment: nightly-release" in job
     assert "github.actor == github.repository_owner" in job and "inputs.dry_run != 'true'" in job
+    # #9256: the schedule is on, and a scheduled run's actor can be the owner; only a dispatch may upload
+    assert "github.event_name == 'workflow_dispatch'" in job.split("runs-on:", 1)[0]
     assert "scripts/release-all.sh --dev --ios-only --skip-dmg" in job and "--public" not in job
     for secret in ("APP_STORE_CONNECT_KEY_P8", "APP_STORE_CONNECT_KEY_ID", "APP_STORE_CONNECT_ISSUER_ID"):
         assert f"secrets.{secret}" in job

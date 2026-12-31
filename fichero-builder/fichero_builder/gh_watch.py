@@ -31,6 +31,8 @@ from fichero_builder import journal
 
 TEST_LINE = re.compile(r"Z (?:FAILED|ERROR) (\S+::\S+)")
 NOT_ACQUIRED = "not acquired by Runner"
+NIGHTLY_WORKFLOW = "nightly-release.yml"  # #9256: the hosted nightly; watched only while the repo's copy has a `schedule:`
+NIGHTLY_MISSED_H = 26  # a scheduled night with no run newer than this is missed
 SEEN = "gh-watch.json"  # step -> the head or build it alerted at (dedupe across passes)
 
 
@@ -233,6 +235,28 @@ class Pass:
                             f"App Store Connect ciBuildRuns/{b['id']}")
         self.clear("xcode-cloud-", keep, f"Xcode Cloud build {n} has no such failed action")
 
+    def nightly_release(self) -> None:
+        """#9256: the scheduled hosted nightly. Newest scheduled run failed -> one alert per run; no scheduled run within NIGHTLY_MISSED_H
+        hours (or none ever) -> one alert a day. Off while the repo's workflow file has no `schedule:`."""
+        wf = Path(self.w.root) / ".github" / "workflows" / NIGHTLY_WORKFLOW
+        if not wf.is_file() or not re.search(r"^\s+schedule:", wf.read_text(), re.M):
+            return
+        runs = self.w.gh_json("run", "list", "--workflow", NIGHTLY_WORKFLOW, "--event", "schedule", "--limit", "5",
+                              "--json", "databaseId,status,conclusion,createdAt") or []
+        now, keep = datetime.now(timezone.utc), set()
+        newest = max((datetime.fromisoformat(r["createdAt"].replace("Z", "+00:00")) for r in runs), default=None)
+        if newest is None or (now - newest).total_seconds() > NIGHTLY_MISSED_H * 3600:
+            keep.add("gh-nightly-release-missed")
+            self.raise_("gh-nightly-release-missed", time.strftime("%Y-%m-%d"),
+                        f"nightly-release: no scheduled run in the last {NIGHTLY_MISSED_H} h (newest: {newest:%Y-%m-%d %H:%M} UTC)" if newest
+                        else f"nightly-release: no scheduled run in the last {NIGHTLY_MISSED_H} h (none ever)", f"gh run list --workflow {NIGHTLY_WORKFLOW}")
+        last = max(runs, key=lambda r: r["createdAt"], default=None)
+        if last and last.get("status") == "completed" and last.get("conclusion") == "failure":
+            keep.add("gh-nightly-release-failed")
+            self.raise_("gh-nightly-release-failed", str(last["databaseId"]), f"nightly-release run {last['databaseId']} failed",
+                        f"gh run view {last['databaseId']} --log-failed")
+        self.clear("gh-nightly-release-", keep, "the scheduled nightly-release ran and is not red")
+
     def release_info(self) -> None:
         cfg, day = self.w.cfg, time.strftime("%Y-%m-%d")
         if not cfg.release_branch or self.seen.get("info-release") == day:
@@ -252,7 +276,7 @@ def main_run(root, *, world: World | None = None, out=print) -> int:
     w = world or World(root, cfg, text=_texter())
     p = Pass(w)
     for part, fn in (("tests", lambda: p.workflow(cfg.tests_workflow, False)), ("security", lambda: p.workflow(cfg.security_workflow, True)),
-                     ("xcode", p.xcode), ("release", p.release_info)):
+                     ("xcode", p.xcode), ("release", p.release_info), ("nightly-release", p.nightly_release)):
         try:
             fn()
         except Exception as e:  # noqa: BLE001 - one part failing (gh down, ASC refusing) leaves the others watched

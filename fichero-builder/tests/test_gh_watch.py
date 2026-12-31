@@ -188,3 +188,49 @@ def test_five_stuck_runs_of_one_cause_raise_one_alert_and_later_passes_say_nothi
     got = [a for a in alerts() if "stuck" in a]
     assert len(got) == 1, got
     assert len([r for r in journal.read() if r["event"] == "alert" and "stuck" in r["what"]]) == 1, "no second alert was ever written"
+
+
+# #9256: the hosted nightly (.github/workflows/nightly-release.yml, scheduled) is watched: a failed run or a night with no run is an alert row.
+def _nightly_world(root, runs, mkdir=True):
+    wf = root / ".github" / "workflows"
+    if mkdir:
+        wf.mkdir(parents=True)
+        (wf / "nightly-release.yml").write_text("on:\n  schedule:\n    - cron: '0 7 * * *'\n")
+
+    def run(argv, **k):
+        a = argv[1:]
+        out = runs if a[:2] == ["run", "list"] and a[a.index("--workflow") + 1] == "nightly-release.yml" else []
+        return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
+    return gh_watch.World(root, gh_watch.load(root), run=run, asc=XC.__getitem__)
+
+
+def _ago(hours):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _nightly_alerts():
+    return [a for a in alerts() if "nightly-release" in a]
+
+
+def test_a_failed_scheduled_nightly_raises_one_alert_and_a_green_one_clears_it(root):
+    bad = [{"databaseId": 77, "status": "completed", "conclusion": "failure", "createdAt": _ago(3)}]
+    gh_watch.main_run(root, world=_nightly_world(root, bad), out=lambda s: None)
+    assert len(_nightly_alerts()) == 1 and "run 77 failed" in _nightly_alerts()[0]
+    green = [{"databaseId": 78, "status": "completed", "conclusion": "success", "createdAt": _ago(1)}]
+    gh_watch.main_run(root, world=_nightly_world(root, green, mkdir=False), out=lambda s: None)
+    assert _nightly_alerts() == []
+
+
+def test_a_night_with_no_scheduled_run_raises_a_missed_alert(root):
+    old = [{"databaseId": 70, "status": "completed", "conclusion": "success", "createdAt": _ago(50)}]
+    gh_watch.main_run(root, world=_nightly_world(root, old), out=lambda s: None)
+    assert len(_nightly_alerts()) == 1 and "no scheduled run in the last 26 h" in _nightly_alerts()[0]
+
+
+def test_no_alert_without_the_scheduled_workflow(root):
+    def run(argv, **k):
+        assert "nightly-release.yml" not in argv, "the watch is off when the repo has no scheduled nightly workflow"
+        return subprocess.CompletedProcess(argv, 0, "[]", "")
+    gh_watch.Pass(gh_watch.World(root, gh_watch.load(root), run=run, asc=XC.__getitem__)).nightly_release()
+    assert _nightly_alerts() == []
