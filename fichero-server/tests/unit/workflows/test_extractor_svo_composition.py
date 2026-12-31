@@ -360,6 +360,33 @@ def test_write_kg_rows_caps_overlarge_page_batches(_capture_save_claim, caplog) 
     assert any("capped people_extract page Page 1" in record.message for record in caplog.records)
 
 
+def test_extractor_never_stamps_confirmed(_capture_save_claim) -> None:
+    """Machine output stays proposed (`tentative`): whatever the model tags,
+    no claim the extractor writes is `confirmed` (#9432). Only a person's
+    verdict confirms."""
+    from fichero_server.models.knowledge import EpistemicStatus
+
+    db, captured = _capture_save_claim
+    _write_kg_rows(
+        db,
+        _people_section(),
+        items=[{
+            "name": "Juan Anto. de la Serna",
+            "verb": "signed",
+            "object": f"deed {i}",
+            "source_text": f"Juan Anto. de la Serna signed deed {i}",
+            "epistemic_status": tag,
+            "claim_type": "fact",
+        } for i, tag in enumerate(("confirmed", " Confirmed ", "tentative", "rejected"))],
+        container_id="doc-1",
+    )
+    got = [c["epistemic_status"] for c in captured]
+    assert len(got) == 4
+    assert EpistemicStatus.confirmed not in got
+    assert got[:3] == [EpistemicStatus.tentative] * 3
+    assert got[3] == EpistemicStatus.rejected
+
+
 def test_epistemic_and_claim_type_plumbed_through(_capture_save_claim) -> None:
     """LLM-emitted epistemic_status + claim_type land on the claim,
     coerced to enums. Unknown values silently fall back to None /
@@ -393,7 +420,7 @@ def test_epistemic_and_claim_type_plumbed_through(_capture_save_claim) -> None:
         container_id="doc-1",
     )
     assert len(captured) == 3
-    assert captured[0]["epistemic_status"] == EpistemicStatus.confirmed
+    assert captured[0]["epistemic_status"] == EpistemicStatus.tentative  # machine never confirms (#9432)
     assert captured[0]["claim_type"] == ClaimType.fact
     assert captured[1]["epistemic_status"] == EpistemicStatus.tentative
     assert captured[1]["claim_type"] == ClaimType.interpretation

@@ -2688,19 +2688,7 @@ def _write_kg_rows(
         deduped = deduped[:item_cap]
     items = deduped
 
-    def _coerce_enum(raw: Any, enum_cls):
-        """Map an LLM-emitted string to enum_cls; None for unknowns.
-
-        Grammar-constrained decoding usually keeps values inside the
-        valid set, but legacy artifacts and unconstrained providers can
-        emit anything. None → save_claim leaves the model default.
-        """
-        if not raw:
-            return None
-        try:
-            return enum_cls(str(raw).strip().lower())
-        except ValueError:
-            return None
+    from fichero_server.workflows.tools._machine_status import coerce_enum as _coerce_enum, machine_epistemic
 
     # Language detection (#1113): detect from page_excerpt once per
     # call rather than per-item. The lang_detect helper is stdlib-only
@@ -3106,7 +3094,7 @@ def _write_kg_rows(
         #   claim_type        — ontological status (fact/analysis/.../theory)
         # Both are declared fields on KnowledgeClaim, so values survive
         # model_dump(). Unknown LLM strings → None → model default.
-        epistemic = _coerce_enum(item.get("epistemic_status"), EpistemicStatus)
+        epistemic = machine_epistemic(_coerce_enum(item.get("epistemic_status"), EpistemicStatus))  # never confirmed (#9432)
         ctype = _coerce_enum(item.get("claim_type"), ClaimType)
 
         # No confidence and no confidence source are written here: nobody measured the claim
