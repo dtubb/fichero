@@ -97,3 +97,16 @@ def test_undo_of_a_plain_upload_still_deletes_the_document_it_made(client, db):
     doc_id = made.result["id"]
     assert client.post(f"/api/actions/audit/{made.audit_id}/undo").status_code == 200
     assert db.get(Document, doc_id).deleted_at is not None
+
+
+def test_undo_of_a_replace_gives_back_the_first_file(client, db):
+    record = _record(client)
+    assert _attach(client, record["id"], "multipage.pdf").status_code == 200
+    first = db.get(Document, record["id"])
+    replaced = _attach(client, record["id"], "sample.pdf")
+    assert replaced.status_code == 200, replaced.text
+    undone = client.post(f"/api/actions/audit/{replaced.json()['audit_id']}/undo")
+    assert undone.status_code == 200, undone.text
+    after = db.get(Document, record["id"])
+    assert after.path == first.path
+    assert after.metadata["source_filename"] == "multipage.pdf"

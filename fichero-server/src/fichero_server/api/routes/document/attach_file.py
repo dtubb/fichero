@@ -22,8 +22,8 @@ from fichero_server.api.main import get_library_database_for_write
 from fichero_server.db import Database
 from fichero_server.models import Document, DocType, FileType
 
-# No prefix: `documents.router` includes this one, so the route is `/api/documents/{doc_id}/file`.
 logger = logging.getLogger(__name__)
+# No prefix: `documents.router` includes this one, so the route is `/api/documents/{doc_id}/file`.
 router = APIRouter()
 
 
