@@ -3,7 +3,7 @@
 //  FicheroTests
 //
 //  A recording transport for the "service calls generated operations" tests
-//  (ClaimsTypedOperationsTests):
+//  (ClaimsTypedOperationsTests, TaxonomyTypedOperationsTests, BibliographyTypedOperationsTests):
 //  it answers by path, and keeps each request's method, path, query and body so a test can
 //  assert what went over the wire.
 //
