@@ -3587,8 +3587,6 @@ class DocumentTrashListParams(BaseModel):
 def _invert_create_document(
     before: dict | None, after: dict | None, ctx: ActionContext
 ) -> tuple[str, dict] | None:
-    if before:  # an attach: the record's row as it was, not a deletion
-        return ("document.restore", {"documents": [before]})
     if not after:
         return None
     document_id = after.get("document_id")
@@ -4542,6 +4540,8 @@ class UploadFileImportParams(BaseModel):
 def _invert_import_upload_to_delete(
     before: dict | None, after: dict | None, ctx: ActionContext
 ) -> tuple[str, dict] | None:
+    if before:  # an attach: the record's row as it was, not a deletion
+        return ("document.restore", {"documents": [before]})
     if not after:
         return None
     document_id = after.get("document_id")
