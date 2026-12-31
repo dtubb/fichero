@@ -4893,6 +4893,20 @@ Behaviours the grooming found in no step; each is placed in the step named in th
 - `local.canary.no-retry-on-same-evidence` **[GAP]** (#8477) — a canary is not retried on the same evidence. Step 15.25. Test: to be written (see Step 15.25).
 - `local.review.sees-new-symbols-and-searches-the-index` **[OK]** (#8512) — the review is given the diff's new public symbols and a code-index search; a second code path is NOT READY, naming both file:line. Step 6.5. Built: `review_lenses.one_path_block` lists the new names beside the tree's same-job names (`git grep`) and tells the reviewer to run `search_symbols` and `search_text` for each, falling back to the listing without the index. Tests: `fichero-builder/tests/test_one_path_8512.py` (the block names both searches and the fallback; the second-closer and replacing-diff cases).
 
+### P. One Builder drives more than one repo; the Fichero lane (#9352, owner rulings 2026-12-30 and 2026-12-31)
+
+Rulings (owner): ONE Builder, never a second tool. The model and recipe research lives in a second, private repository (milestones per language, its own private Project) and reuses this Builder (2026-12-30). It owns the literature knowledge graph and the experiments; what proves good is promoted into the Fichero repository as a proposal issue (feature or spec change, or a recipe or default change) carrying its evidence (KG citations and experiment results), groomed into the owning milestone's build order (2026-12-30). Different compute (HF Jobs, ACENET) is another runner for the same Builder (2026-12-31). The research lane has its own train area with fast checks (spec guards, small Fichero runs, measured scores) and never waits on Swift builds (2026-12-31). Workers on cheap small models (Haiku-class, escalating only on failure) use the Fichero MCP only, with a brief generated from the spec or issue; spend is capped per project (HF $10 a day); the first pilot is the Jesuit recipe round (#9349) (2026-12-31). Direction, not now: Builder is later embedded in Fichero, which replaces the research-agent spec, gets its own in-app plan store (milestones, issues, steps, history per project; audit what Fichero already has first and reuse it), and gets per-worker capabilities, a sandbox for code, an audit trail per worker (#9360) and person-approval for irreversible or outward actions. The core therefore keeps no repo-specific assumption: Builder is a library with an engine-facing API and its own state DB.
+
+Prerequisites of the Fichero lane (owner 2026-12-30, groomed in their own milestones): per-session project selection in the MCP (#9354); heavy previews off the event loop (#9372, #9327, #9328); agent identity in provenance (#9360); per-lane spend caps; per-worker scratch libraries.
+
+- `plan.repos.lane-names-its-repo` **[GAP]** (#9352) — a lane names its repo (default `dtubb/fichero`); worktrees, trains, checks and pushes act on that repo's integration branch, and `harness.toml` has a `[repos.<name>]` table (remote, base branch, checks, pinned files, guards). A lane naming an unknown repo is refused naming it. Test `test_repos.py` (new, in fichero-builder/tests), test `test_two_fake_repos_each_have_a_lane_and_a_train`.
+- `plan.repos.plan-per-repo` **[GAP]** (#9352) — the GitHub walk, the milestones.txt snapshot, the project sync (#9319) and the feeder read each repo's own milestones and Project; build order is per repo, and one repo's step is never fed to another repo's lane. Test `test_repos.py`, test `test_sync_and_feed_run_per_repo`.
+- `plan.repos.fichero-lane-step-kind` **[GAP]** (#9352) — besides a code step there is a Fichero-lane step: its work is done through a Fichero engine by MCP or CLI (a research pass, an experiment, a recipe or step-instruction update), its tools are the Fichero MCP only, and its brief is generated from the spec or issue. Test `test_fichero_lane.py` (new, in fichero-builder/tests), test `test_a_fichero_lane_step_gets_only_the_mcp_tools_and_a_generated_brief`.
+- `plan.repos.fichero-lane-checks` **[GAP]** (#9352) — a Fichero-lane step is done only when: every claim cites a KG claim and a page (one citing none is refused); its spend is under the lane cap (over the cap stops the step); its experiment log is complete (`mql.factory.experiment-log-is-complete`); and a recipe change carries the owner's confirmation. Test `test_fichero_lane.py`, tests `test_an_uncited_claim_is_refused`, `test_spend_over_the_lane_cap_stops_the_step`, `test_a_recipe_change_without_the_owners_confirmation_is_refused`.
+- `plan.repos.cross-repo-finding-lands-in-the-right-repo` **[GAP]** (#9352) — a finding of a research lane that is a Fichero gap goes through the intake (#9351) into the Fichero repo's milestones; a finding about the research goes to the research repo. Test `test_repos.py`, test `test_a_cross_repo_finding_lands_in_the_right_repo`.
+- `plan.repos.private-repo-stays-private` **[GAP]** (#9352) — nothing from a private repo is copied into the public repo's issues, logs or commits except a generic gap description; a filing carrying private text is refused. Test `test_repos.py`, test `test_private_text_is_not_filed_in_the_public_repo`.
+- `plan.repos.core-has-no-repo-assumption` **[GAP]** (#9352) — owner 2026-12-31: the core names no repo, path or label of its own; every repo-specific value comes from its `[repos.<name>]` table, so Builder can later be embedded as a library. Test `test_repos.py`, test `test_no_core_module_names_a_repo`.
+
 ## What is brought in, spec by spec
 
 | Spec | Bring in | Leave |
@@ -9127,6 +9141,30 @@ A wave is the open step issues of one spec with the same first number. Step 25.1
 - Size: M
 - Files: `fichero-builder/fichero_builder/closure.py`, `fichero-builder/fichero_builder/landed.py`, `fichero-builder/fichero_builder/release_issues.py`
 - Done when: test_a_manager_check_issue_is_held_and_needs_your_test_is_retired
+
+#### Step 40.1 — Repo per lane and plan per repo: the `[repos.<name>]` table (#9352)
+- Behaviours: `plan.repos.lane-names-its-repo`, `plan.repos.plan-per-repo`, `plan.repos.core-has-no-repo-assumption`
+- Tests: test_repos.py (new, in fichero-builder/tests)
+- Size: L
+- Files: `repos.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`, `fichero-builder/fichero_builder/waves.py`, `harness.toml`
+- After: Step 25.4
+- Done when: test_two_fake_repos_each_have_a_lane_and_a_train, test_sync_and_feed_run_per_repo, test_no_core_module_names_a_repo
+
+#### Step 40.2 — Cross-repo findings and the privacy rule (#9352)
+- Behaviours: `plan.repos.cross-repo-finding-lands-in-the-right-repo`, `plan.repos.private-repo-stays-private`
+- Tests: test_repos.py (new, in fichero-builder/tests)
+- Size: M
+- Files: `repos.py` (new in Step 40.1, in fichero-builder/fichero_builder)
+- After: Step 40.1, #9351
+- Done when: test_a_cross_repo_finding_lands_in_the_right_repo, test_private_text_is_not_filed_in_the_public_repo
+
+#### Step 40.3 — The Fichero-lane step kind and its checks (#9352)
+- Behaviours: `plan.repos.fichero-lane-step-kind`, `plan.repos.fichero-lane-checks`
+- Tests: test_fichero_lane.py (new, in fichero-builder/tests)
+- Size: L
+- Files: `fichero_lane.py` (new, in fichero-builder/fichero_builder), `fichero-builder/fichero_builder/queue.py`
+- After: Step 40.1, #9354, #9360
+- Done when: test_a_fichero_lane_step_gets_only_the_mcp_tools_and_a_generated_brief, test_an_uncited_claim_is_refused, test_spend_over_the_lane_cap_stops_the_step, test_a_recipe_change_without_the_owners_confirmation_is_refused
 
 #### Step 25.7 — efficiency per step: time, tokens, cost, bounces; the hourly line; the worker count (#8649)
 - Behaviours: `plan.efficiency.step-ledger`, `plan.efficiency.hourly-line`, `plan.efficiency.feeds-the-worker-count`
