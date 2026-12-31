@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from fastapi import HTTPException
+
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.actions.registry import ActionContext, registry
 from fichero_server.models import Document
@@ -110,3 +113,14 @@ def test_undo_of_a_replace_gives_back_the_first_file(client, db):
     after = db.get(Document, record["id"])
     assert after.path == first.path
     assert after.metadata["source_filename"] == "multipage.pdf"
+
+
+def test_an_upload_path_outside_the_library_is_refused(db):
+    package = Path(db.path).parent
+    outside = package.parent / "outside_the_library.txt"
+    outside.write_text("not yours")
+    ctx = ActionContext(actor="ui", library_path=str(package), is_bootstrap=True)
+    with pytest.raises(HTTPException) as refused:
+        registry.invoke(db, "import.upload_file", {"path": str(outside), "original_filename": outside.name}, ctx)
+    assert refused.value.status_code == 400
+    assert "inside the library package" in refused.value.detail
