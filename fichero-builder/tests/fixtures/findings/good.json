@@ -1,0 +1,1 @@
+{"title": "Export button does nothing", "what_happened": "Clicked Export; no file appeared.", "steps_to_reproduce": ["Open a document", "Click Export"], "expected": "A file is written", "actual": "Nothing happens", "severity": "P2", "source": {"lane": "app-tester", "commit": "abc1234"}, "evidence": ["shot.png"], "files": ["Fichero/Export.swift"]}

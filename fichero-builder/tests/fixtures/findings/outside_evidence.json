@@ -1,0 +1,1 @@
+{"title": "Evidence escapes", "what_happened": "x", "steps_to_reproduce": ["a"], "expected": "e", "actual": "y", "severity": "P3", "source": {"lane": "logs", "commit": "abc1234"}, "evidence": ["../secret.png"]}

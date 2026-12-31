@@ -41,15 +41,15 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 
 ### The finding
 
-- `intake.finding.schema` [GAP] (#9351) — a finding is one JSON file in the step's findings directory. Required: `title`,
+- `intake.finding.schema` [OK] (#9351) — a finding is one JSON file in the step's findings directory. Required: `title`,
   `what_happened`, `steps_to_reproduce` (a list), `expected`, `actual`, `severity` (`P0` to `P3`), `source` (lane and the
   commit tested). Optional: `evidence` (paths inside the findings directory), `files` (repository paths), `behaviour` (a spec
   behaviour id), `test` (a failing test id), `stack` (the top frames), `repo` (default the Fichero repository). A missing
   required field, an unknown field, an unknown severity or an evidence path outside the directory refuses that finding
-  by name; the others in the directory are still read.
-- `intake.finding.research-bugs-md` [GAP] (#9351) — a research worker's `fichero-bugs.md` is read as findings too: one
+  by name; the others in the directory are still read. Built: `fichero-builder/fichero_builder/intake.py`, `fichero-builder/tests/test_intake.py::test_a_finding_missing_a_field_is_refused_by_name`.
+- `intake.finding.research-bugs-md` [OK] (#9351) — a research worker's `fichero-bugs.md` is read as findings too: one
   finding per `##` heading (the generic title), with `Tool:`, `What happened:` and `Expected:` lines. It maps to the
-  schema above with `repo` = the Fichero repository and no `files`; a section missing a line is refused by name.
+  schema above with `repo` = the Fichero repository and no `files`; a section missing a line is refused by name. Built: `fichero-builder/tests/test_intake.py::test_research_bugs_md_sections_become_findings`.
 - `intake.finding.workers-write-only-findings` [GAP] (#9351) — the worker brief and the jail say a worker writes a finding and
   never an issue. `builder brief` carries the findings path and the schema for every lane that may find bugs.
 
