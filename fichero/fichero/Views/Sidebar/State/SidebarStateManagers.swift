@@ -290,7 +290,8 @@ class SidebarSelectionState {
     /// How long a click's routing waits after its highlight (`routeAfterHighlight`). A timer, not a
     /// plain main-queue block: a block queued while AppKit handles the click can run before that
     /// turn's drawing commit, while a timer fires only after the run loop has drawn and slept.
-    nonisolated static let routingDelay: TimeInterval = 0.01
+    /// Longer than one 60 Hz frame (16.7 ms), so the highlight's frame has been committed by then.
+    nonisolated static let routingDelay: TimeInterval = 0.02
 
     /// The latest click's routing; an older one that is still waiting does nothing.
     @ObservationIgnored private var routingToken = 0
@@ -306,13 +307,31 @@ class SidebarSelectionState {
     func routeAfterHighlight(_ primary: SidebarDestination?) {
         routingToken &+= 1
         let token = routingToken
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.routingDelay) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.routingToken == token else { return }
-                InteractionProfile.lap(.selectionCommit, "highlight")
-                if self.selectedDestination != primary { self.selectedDestination = primary }
-            }
+        Self.afterHighlight { [weak self] in
+            guard let self, self.routingToken == token else { return }
+            InteractionProfile.lap(.selectionCommit, "highlight")
+            if self.selectedDestination != primary { self.selectedDestination = primary }
         }
+    }
+
+    /// Runs `work` after the highlight's frame is drawn (`routingDelay`): the one scheduling seam for every
+    /// click's follow-up, sidebar or Library pane.
+    static func afterHighlight(_ work: @escaping @MainActor () -> Void) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + routingDelay) {
+            MainActor.assumeIsolated(work)
+        }
+    }
+
+    /// Whether the event being handled is a pointer click, as opposed to a key press or a programmatic write.
+    @MainActor static var currentEventIsPointerClick: Bool {
+        #if os(macOS)
+        switch NSApp.currentEvent?.type {
+        case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp: return true
+        default: return false
+        }
+        #else
+        return false
+        #endif
     }
 
     var selectedItemId: String? {
@@ -331,7 +350,10 @@ class SidebarSelectionState {
     /// A click on a project (library) row (#5422). The row sits outside `List(selection:)`
     /// (#160), so its tap is the one writer of both halves: the highlight and the routed primary.
     func selectProject(_ libraryId: UUID) {
-        selectedItemId = SidebarDestination.library(libraryId).serializedID
+        let destination = SidebarDestination.library(libraryId)
+        programmaticSelectionAt = Date()
+        selectedDestinations = sidebarCollapsedSelection(primary: destination)  // the highlight, at once
+        routeAfterHighlight(destination)  // the routing, after the highlight is drawn
         revealGeneration &+= 1  // choosing the row that is already selected writes nothing, yet still goes in (#5964)
     }
 

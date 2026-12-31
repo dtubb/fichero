@@ -226,8 +226,7 @@ extension LibraryView {
                                     handleDoubleClick(doc)
                                 })
                                 .onTapGesture {
-                                    handleTap(doc)
-                                    onRequestFocus()
+                                    handleTap(doc)  // claims pane focus itself
                                 }
                                 // Menu built at OPEN, not per render (#4544).
                                 .contextMenu { SidebarDeferredMenuContent { documentContextMenu(for: doc) } }
@@ -457,7 +456,7 @@ extension LibraryView {
                 // follows the ORDERED cursor (#4160) — watching the Set's
                 // hash-first element could miss changes entirely when the
                 // hash-first id stayed the same.
-                .onChange(of: selection) { _, _ in
+                .onChange(of: selection) { previous, next in
                     // NOT while a rubber band is live (2026-08-31): every hit
                     // set change re-entered here and ANIMATED the viewport to
                     // the sweep's primary id — the scroll view relaid out and
@@ -466,7 +465,13 @@ extension LibraryView {
                     // grid out from under the pointer. Autoscroll owns the
                     // viewport during a sweep.
                     guard marqueeModel.anchorContent == nil else { return }
-                    guard let id = orderedPrimarySelectionId else { return }
+                    // Not for a click on a tile that is already under the pointer (`ListSelectionScrollPolicy`).
+                    guard ListSelectionScrollPolicy.shouldScroll(
+                        isUserDriven: selectionChangeIsUserDriven,
+                        previous: previous,
+                        next: next,
+                        primary: orderedPrimarySelectionId
+                    ), let id = orderedPrimarySelectionId else { return }
                     withAnimation(.easeInOut(duration: 0.15)) {
                         proxy.scrollTo(id, anchor: nil)
                     }

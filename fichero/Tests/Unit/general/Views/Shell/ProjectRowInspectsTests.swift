@@ -9,13 +9,16 @@ struct ProjectRowInspectsTests {
     private let projectId = UUID(uuidString: "6F2A0A6E-2C2B-4B49-9E9B-000000000001")!
 
     @Test("a project click is the selection: the row highlights and the Inspector shows the project")
-    func projectClickSelectsAndInspects() {
+    @MainActor
+    func projectClickSelectsAndInspects() async {
         // WHY: the bug was a project click that neither highlighted the row nor moved the
         // Inspector; the highlight reads `selectedDestinations`, the routing reads the primary.
         let state = SidebarSelectionState()
         state.selectedItemId = "doc:image-1"
         state.selectProject(projectId)
+        // The tests follow #9398's ruled deferral: the highlight is immediate, the routed primary follows it.
         #expect(state.selectedDestinations == [.library(projectId)])
+        try? await Task.sleep(for: .milliseconds(Int(SidebarSelectionState.routingDelay * 1000) + 80))
         #expect(state.selectedDestination == .library(projectId))
         // The project click clears the Library pane's pick (ContentView+StateEvents), so the
         // Inspector routes with an empty browser selection.

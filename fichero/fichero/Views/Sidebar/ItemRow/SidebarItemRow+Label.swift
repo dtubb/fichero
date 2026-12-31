@@ -310,6 +310,13 @@ extension SidebarItemRow {
             return
         }
         #endif
+        // A plain click goes through the same commit seam as a modified one, so its highlight is drawn
+        // before its routing (`routeAfterHighlight`); writing `selectedItemId` routed on the click frame.
+        if let onSelectionProposal {
+            InteractionProfile.lap(.selectionCommit, "childFallback")
+            onSelectionProposal([child.destination])
+            return
+        }
         selectedItemId = child.id
     }
 }
