@@ -45,6 +45,7 @@ import asyncio
 import json
 import os
 import re
+import random
 import threading
 import time
 import unicodedata
@@ -305,24 +306,20 @@ def person_read_lines(db: Any, page_id: str, kind: str = "transcription") -> dic
 AUDIT_LINES = 3
 
 
-def with_audit(lines: list[dict[str, Any]], corrected: set[str], seed: str) -> list[dict[str, Any]]:
-    """The lines a person corrected plus a random sample of `AUDIT_LINES` of ALL the read lines (#9406), each tagged
-    `source` `corrected` or `audit`. The draw repeats from `seed`; a corrected line is never drawn twice."""
-    import random
-
-    drawn = {ln["id"] for ln in random.Random(seed).sample(sorted(lines, key=lambda ln: ln["id"]),
-                                                            min(AUDIT_LINES, len(lines)))}
-    return [{**ln, "source": "corrected" if ln["id"] in corrected else "audit"}
-            for ln in lines if ln["id"] in corrected or ln["id"] in drawn]
+def audit_sample(lines: list[dict[str, Any]], corrected: set[str], seed: str) -> list[dict[str, Any]]:
+    """`AUDIT_LINES` lines drawn at random from the read lines a person did not correct (#9406); the draw repeats
+    from `seed`. They are kept apart from the page's reference lines, which stay the corrected ones only."""
+    uncorrected = sorted((ln for ln in lines if ln["id"] not in corrected), key=lambda ln: ln["id"])
+    return random.Random(seed).sample(uncorrected, min(AUDIT_LINES, len(uncorrected)))
 
 
-def scores_by_source(lines: list[dict[str, Any]], reads: list[str]) -> dict[str, dict[str, Any]]:
-    """The CER of the audit lines and of the corrected lines, apart (lines tagged by `with_audit`)."""
-    out = {}
-    for source in ("audit", "corrected"):
-        picked = [(ln["text"], r) for ln, r in zip(lines, reads) if ln.get("source") == source]
-        if picked:
-            out[source] = score_page([t for t, _ in picked], [r for _, r in picked])
+def audit_scores(page: dict[str, Any], reads: list[str], read_audit: Callable[[list[dict[str, Any]]], list[str]]
+                 ) -> dict[str, dict[str, Any]]:
+    """The CER of the corrected lines (`reads` against the page's lines) and of the audit lines (read by
+    `read_audit`), apart; the audit is left out of a page with no audit lines."""
+    out = {"corrected": score_page([ln["text"] for ln in page["lines"]], reads)}
+    if page.get("audit_lines"):
+        out["audit"] = score_page([ln["text"] for ln in page["audit_lines"]], read_audit(page["audit_lines"]))
     return out
 
 
@@ -379,21 +376,21 @@ def reference_page(db: Any, page_id: str, checked: str | None) -> tuple[dict[str
     except (ExportRefused, InvalidExport) as exc:  # one page that cannot be exported is left out, never fatal (#8471)
         return None, str(exc)
     lines = [ln for ln in page_lines(xml) if line_flag(ln["text"], False) is None]
-    trust = trust_of(chosen)
+    trust, audit = trust_of(chosen), []
     if checked is None and trust != "person":
         # A model's pass with a person's corrections in it (#5499): only the lines a person corrected are
         # right readings; the rest are the model's, and scoring against them would score the model.
         from fichero_server.formats.harness import xml_id
 
         corrected = {xml_id(sid) for sid in person_read_lines(db, page_id).get(chosen.id, set())}
-        lines = with_audit(lines, corrected, seed=page_id)
-        trust = "audit" if any(ln["source"] == "audit" for ln in lines) else "person"
+        audit = audit_sample(lines, corrected, seed=page_id)
+        lines, trust = [ln for ln in lines if ln["id"] in corrected], "person"
     if not lines:
         return None, f"the pass {by_whom(checked)} has no read lines"
     from fichero_server.media.upright import pass_frame
 
     return {"document_id": page_id, "name": doc.name, "photo": photo, "pass_id": chosen.id,
-            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines,
+            "dataset": str((doc.metadata or {}).get("dataset") or ""), "trust": trust, "lines": lines, "audit_lines": audit,
             "line_shapes": "imported" if chosen.import_file else "drawn here", "frame": pass_frame(db, chosen)}, None
 
 
@@ -1033,8 +1030,6 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                                       "seconds": round(page_seconds, 3), "cost_usd": page_cost(c, usage),
                                       "scores": score_page(reference, reads),
                                       "words": word_errors(reference, reads),
-                                      **({"by_source": scores_by_source(page["lines"], reads)}
-                                         if any("source" in ln for ln in page["lines"]) else {}),
                                       **({"answers": {"asked": reads.asked, "unreadable": reads.unreadable}}
                                          if isinstance(reads, VisionReads) else {})}, why)
             if judged_page.get("read"):
@@ -1044,6 +1039,8 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
                     whole, whole_peak = read_peak(lambda: _whole_page(
                         page, found_lines, lambda lines, frame: read_lines(lines, frame)[0]))
                 judged_page.update(whole)
+                if page.get("audit_lines"):
+                    judged_page["by_source"] = audit_scores(page, reads, lambda ls: read_lines(ls, page.get("frame"))[0])
                 whole_seconds = time.monotonic() - whole_began
                 seconds += whole_seconds
                 judged_page["seconds"] = round(page_seconds + whole_seconds, 3)
