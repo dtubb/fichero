@@ -20,7 +20,8 @@ def _thousand_jobs(db) -> None:
         "now() - to_seconds(2000 - i), 'automatic' FROM range(1200) t(i)")
 
 
-def test_the_jobs_list_answers_in_under_a_second_with_a_thousand_jobs(db):
+def test_the_jobs_list_answers_in_under_a_second_with_a_thousand_jobs(db, monkeypatch):
+    monkeypatch.setattr(single_flight_module, "WARN_MS", 10**9)  # a slow warm-up must not back the timed call off (#9437)
     _thousand_jobs(db)
     from fichero_server.workflows.activity import get_activity_tracker
 
