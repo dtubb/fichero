@@ -1,10 +1,13 @@
 name: nightly-release
 # #9185: the nightly release off the last green integration head, on the free hosted `xcode-27` Mac. INERT: workflow_dispatch only and a dry run
-# by default. The schedule (~02:00) stays off until the owner's go; a cron line would go under `on:` as `schedule: [{cron: '0 7 * * *'}]`.
+# by default. #9256 (manager ruling 2026-12-30): it also runs on a nightly schedule (07:00 UTC), because the owner's launchd job cannot read the
+# dev volume; a scheduled run has no inputs, so it is a live run. A failed or missing scheduled run is an alert row (gh_watch.Pass.nightly_release).
 # Built: head selection (scripts/nightly_release_pick.py), the build/sign/DMG/pre-release call (release-all.sh --dev: a GitHub PRE-RELEASE on the
 # Sparkle dev channel, never Latest). Gated on #9184, #8764, #7106 and the owner: the TestFlight upload and processing poll, the signing
 # secrets, the Xcode Cloud decision. A skipped night's reason goes to #9179.
 on:
+  schedule:
+    - cron: '0 7 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -73,14 +76,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/release-all.sh --dev --skip-testflight --github
-  # #9261: the iOS build uploaded to internal TestFlight, on the hosted Mac and not the iMac. Dry runs skip it; so does anyone but the owner. The
+  # #9261: the iOS build uploaded to internal TestFlight, on the hosted Mac and not the iMac. Dry runs skip it, so does anyone but the owner, and so does a scheduled run (#9256). The
   # App Store Connect key and the signing material are secrets of the protected `nightly-release` environment (the owner adds them; no pull
   # request or fork ever runs this file). A missing secret stops the job at its first step. macOS TestFlight waits on #7106 and is not here.
   ios-testflight:
     needs: pick
     permissions:
       contents: read
-    if: needs.pick.outputs.sha != '' && inputs.dry_run != 'true' && github.actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && needs.pick.outputs.sha != '' && inputs.dry_run != 'true' && github.actor == github.repository_owner
     runs-on: xcode-27
     environment: nightly-release
     timeout-minutes: 180
