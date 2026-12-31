@@ -46,32 +46,45 @@ final class EntityTypeMappingTests: XCTestCase {
             Self.appSource("Services/EntityService+DocumentMetadata.swift"),
             Self.appSource("Services/EntityService+Entities.swift"),
             Self.appSource("Services/EntityService+EntityCuration.swift"),
-            Self.appSource("Services/EntityService+KnowledgeGraph.swift")
+            Self.appSource("Services/EntityService+KnowledgeGraph.swift"),
+            Self.appSource("Services/EntityService+Prototypes.swift")
         ].joined(separator: "\n")
     }
 
     func testClaimsAndEntitiesEndpointsAreWired() throws {
         let source = try Self.entityServiceSource()
-        let requiredPaths = [
-            "/api/claim-links/\\(linkId)",
-            "/api/claims/assign-time-period",
+        // #8862 (ffa4182786, a91e7fe12e) moved these routes off hand-written "/api/" strings onto the generated
+        // client, so each is pinned by the generated operation it calls rather than by a path literal.
+        let requiredOperations = [
+            "client.api.getClaimLinkApiClaimLinksLinkIdGet(",
+            "client.api.updateClaimLinkApiClaimLinksLinkIdPatch(",
+            "client.api.deleteClaimLinkApiClaimLinksLinkIdDelete(",
+            "client.api.assignTimePeriodApiClaimsAssignTimePeriodPost(",
             // The claim transitions are not hand-rolled here any more (#5613, e444c00ff): the one transition the
             // app makes goes through the generated client (StatementService.reject), pinned by
             // ClaimStoreRoutingTests and StatementCorrectionTests; POST …/batch/transition is a recorded coverage gap.
-            "/api/claims/queues/curated",
-            "/api/claims/queues/rejected",
-            "/api/claims/queues/shortlisted",
-            "/api/claims/queues/unreviewed",
-            "/api/claims/resolve-source",
-            "/api/claims/\\(claimId)/related",
-            "/api/classifications",
-            "/api/classifications/\\(valueId)",
-            "/api/entities/alias-map",
-            "/api/entities/claim-counts",
+            "client.api.getCuratedQueueApiClaimsQueuesCuratedGet(",
+            "client.api.getRejectedQueueApiClaimsQueuesRejectedGet(",
+            "client.api.getShortlistedQueueApiClaimsQueuesShortlistedGet(",
+            "client.api.getUnreviewedQueueApiClaimsQueuesUnreviewedGet(",
+            "client.api.resolveClaimSourceApiClaimsResolveSourcePost(",
+            "client.api.getRelatedClaimsApiClaimsClaimIdRelatedGet(",
+            "client.api.listValuesApiClassificationsGet(",
+            "client.api.createValueApiClassificationsPost(",
+            "client.api.patchValueApiClassificationsValueIdPatch(",
+            "client.api.deleteValueApiClassificationsValueIdDelete(",
+            "client.api.getEntityAliasMapApiEntitiesAliasMapGet(",
+            "client.api.entityClaimCountsApiEntitiesClaimCountsGet(",
+            "client.api.resolveEntityApiEntitiesResolveValueGet(",
+            "client.api.topEntitiesApiEntitiesTopGet("
+        ]
+        for operation in requiredOperations {
+            XCTAssertTrue(source.contains(operation), "Missing generated-operation wiring for \(operation)")
+        }
+
+        let requiredPaths = [
             // /api/entities/digest is consumed by the WebKit document view, not a
             // native Swift call site (#3765) — it stays allowlisted, not wired.
-            "/api/entities/resolve/\\(encoded)",
-            "/api/entities/top",
             "/api/entities/\\(entityId)/aliases",
             "/api/entities/\\(entityId)/biography",
             "/api/entities/\\(entityId)/co-occurrence",

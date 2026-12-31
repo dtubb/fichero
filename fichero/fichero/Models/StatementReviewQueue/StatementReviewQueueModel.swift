@@ -1,3 +1,4 @@
+import FicheroAPIClient
 import Foundation
 import Observation
 
@@ -19,11 +20,11 @@ final class StatementReviewQueueModel {
     /// The last decision, said in words ("Accepted: …").
     private(set) var statusMessage: String?
 
-    private let fetch: (StatementQueueState) async throws -> Data
+    private let fetch: (StatementQueueState) async throws -> Components.Schemas.QueueListResponse
     private let transition: (StatementQueueItem, StatementQueueState) async throws -> Void
 
     init(
-        fetch: @escaping (StatementQueueState) async throws -> Data,
+        fetch: @escaping (StatementQueueState) async throws -> Components.Schemas.QueueListResponse,
         transition: @escaping (StatementQueueItem, StatementQueueState) async throws -> Void
     ) {
         self.fetch = fetch
@@ -53,7 +54,7 @@ final class StatementReviewQueueModel {
     func load() async {
         phase = .loading
         do {
-            let parsed = try Self.parse(try await fetch(queue))
+            let parsed = Self.parse(try await fetch(queue))
             items = parsed.items
             total = parsed.total
             phase = .loaded
@@ -76,20 +77,15 @@ final class StatementReviewQueueModel {
         }
     }
 
-    static func parse(_ data: Data) throws -> (items: [StatementQueueItem], total: Int) {
-        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let claims = root["claims"] as? [[String: Any]] else {
-            throw CocoaError(.coderReadCorrupt)
-        }
-        let items = try claims.map { claim -> StatementQueueItem in
-            guard let id = claim["claim_id"] as? String, let text = claim["text"] as? String else {
-                throw CocoaError(.coderReadCorrupt)
-            }
-            return StatementQueueItem(
-                claimId: id, text: text, curationState: claim["curation_state"] as? String ?? "unreviewed",
-                entityNames: claim["entity_names"] as? [String] ?? [], confidence: claim["confidence"] as? Double
+    static func parse(
+        _ response: Components.Schemas.QueueListResponse
+    ) -> (items: [StatementQueueItem], total: Int) {
+        let items = response.claims.map { claim in
+            StatementQueueItem(
+                claimId: claim.claimId, text: claim.text, curationState: claim.curationState,
+                entityNames: claim.entityNames, confidence: claim.confidence
             )
         }
-        return (items, root["total"] as? Int ?? items.count)
+        return (items, response.total)
     }
 }
