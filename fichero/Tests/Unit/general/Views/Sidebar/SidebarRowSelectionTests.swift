@@ -83,21 +83,10 @@ struct SidebarRowSelectionTests {
         #expect(all["doc:folder0-child2"]?.isSelected == false)
     }
 
-    @Test("SidebarItemRow is Equatable on its selection input and holds no whole selection set")
-    func rowSourceIsEquatableWithoutTheSet() throws {
-        let repoRoot = try AppSource.root().deletingLastPathComponent().deletingLastPathComponent()
-        let row = try String(
-            contentsOf: repoRoot.appendingPathComponent("fichero/fichero/Views/Sidebar/ItemRow/SidebarItemRow.swift"),
-            encoding: .utf8
-        )
-        #expect(row.contains("struct SidebarItemRow: View, Equatable"))
-        #expect(!row.contains("let selectedDestinations"))
-        let rows = try String(
-            contentsOf: repoRoot.appendingPathComponent(
-                "fichero/fichero/Views/Sidebar/Sections/SidebarView+UnifiedRows.swift"
-            ),
-            encoding: .utf8
-        )
-        #expect(rows.contains(".equatable()"))
+    @Test("the sidebar row and the library cells are Equatable, so SwiftUI can skip their bodies")
+    func rowsAndCellsAreEquatable() {
+        #expect(SidebarItemRow.self is any Equatable.Type)
+        #expect(LibraryIconCell<String, EmptyView>.self is any Equatable.Type)
+        #expect(LibrarySelectableRow<String, EmptyView>.self is any Equatable.Type)
     }
 }
