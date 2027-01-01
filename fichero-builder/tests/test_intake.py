@@ -64,3 +64,52 @@ def test_a_wrongly_typed_field_is_refused_and_the_rest_are_read(tmp_path):
     for name, field in (("evidence_int.json", "evidence"), ("steps_str.json", "steps_to_reproduce"), ("evidence_str.json", "evidence"),
                         ("title_int.json", "title"), ("source_str.json", "source"), ("source_nocommit.json", "source")):
         assert field in _refusal(refused, name).reason
+
+
+# --- Step 1.2: dedup (#9351) ---
+
+def _f(**kw):
+    base = dict(title="Export button does nothing", what_happened="w", steps_to_reproduce=("s",), expected="e", actual="a",
+                severity="P2", source={"lane": "app-tester", "commit": "c2"})
+    return intake.Finding(**{**base, **kw})
+
+
+def _never_newer(commit, closed):
+    return False
+
+
+def test_a_duplicate_title_becomes_a_comment_with_a_count():
+    known = [intake.Known(number=41, title="Export Button does nothing!", state="open", sightings=2)]
+    acts = intake.plan([_f(title="bug: export  button, does nothing")], known, newer=_never_newer)
+    assert [(a.kind, a.number) for a in acts] == [("comment", 41)]
+    assert "3" in acts[0].comment and "app-tester" in acts[0].comment and "c2" in acts[0].comment
+
+
+def test_the_same_stack_signature_is_one_issue():
+    frames = ("/repo/a/Foo.swift:10 bar()", "/repo/a/Baz.swift:20 qux()")
+    a = _f(title="first title", stack=frames)
+    b = _f(title="quite another title", stack=("a/Foo.swift:99 bar()", "a/Baz.swift:7 qux()"))
+    assert intake.signature(a) == intake.signature(b) != ""
+    acts = intake.plan([a, b], [], newer=_never_newer)
+    assert [(x.kind, x.count) for x in acts] == [("file", 2)]  # a second finding of the same run folds into the first
+    assert intake.signature(_f(test="t.py::x", stack=frames)) == "t.py::x"
+    assert intake.signature(_f()) == ""
+    known = [intake.Known(number=7, title="unrelated", state="open", signature=intake.signature(a))]
+    assert [(x.kind, x.number) for x in intake.plan([b], known, newer=_never_newer)] == [("comment", 7)]
+
+
+def test_the_same_finding_read_twice_comments_once():
+    f = _f()
+    known = [intake.Known(number=41, title=f.title, state="open")]
+    first = intake.plan([f], known, newer=_never_newer)
+    assert len(first) == 1 and intake.finding_id(f) in first[0].comment
+    seen = [intake.Known(number=41, title=f.title, state="open", seen_ids=frozenset({intake.finding_id(f)}))]
+    assert intake.plan([f], seen, newer=_never_newer) == []
+    assert intake.finding_id(f) != intake.finding_id(_f(actual="different"))
+
+
+def test_a_closed_match_reopens_only_on_a_newer_commit():
+    known = [intake.Known(number=9, title=_f().title, state="closed", closed_commit="c1")]
+    assert intake.plan([_f()], known, newer=lambda c, closed: (c, closed) == ("c2", "c1"))[0].kind == "reopen"
+    assert intake.plan([_f()], known, newer=_never_newer)[0].kind == "comment"
+    assert intake.plan([_f(title="brand new")], known, newer=_never_newer)[0].kind == "file"
