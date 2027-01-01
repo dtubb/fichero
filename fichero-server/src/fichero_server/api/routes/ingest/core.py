@@ -700,6 +700,8 @@ def _import_paired_layout(
     (layout file, document id, format) for each file that became one document's pass whole,
     for an adopted folder to write back into (#4952).
     """
+    from fichero_server.importers.interchange_pairing import is_ground_truth_text
+
     # An UPLOADED set (`POST /api/documents/import-batch`) records no source path -- the temp
     # folder is never provenance -- so its caller hands the image -> document map in.
     by_source = by_source if by_source is not None else {
@@ -722,7 +724,7 @@ def _import_paired_layout(
                 db,
                 "format.import",
                 {"document_id": document.id, "path": str(layout), "format": plan.formats[layout],
-                 "ground_truth": ground_truth},
+                 "ground_truth": ground_truth or is_ground_truth_text(layout)},
                 ctx,
             )
             imported.append(layout.name)

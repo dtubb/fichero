@@ -35,7 +35,8 @@ from pathlib import Path
 PAGED_FORMATS = ("pagexml", "alto", "hocr", "tesseract-box")
 
 IMAGE_SUFFIXES = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff", ".jp2", ".webp", ".gif", ".bmp"})
-LAYOUT_SUFFIXES = (".page.xml", ".alto.xml", ".xml", ".hocr", ".html", ".htm", ".box", ".txt")
+# `.gt.txt` first: its `.gt` is part of the suffix (`0000.gt.txt` is the transcript of `0000.*`), not of the stem.
+LAYOUT_SUFFIXES = (".page.xml", ".alto.xml", ".xml", ".hocr", ".html", ".htm", ".box", ".gt.txt", ".txt")
 
 
 @dataclass
@@ -58,6 +59,11 @@ def _layout_stem(path: Path) -> str:
         if lowered.endswith(suffix):
             return name[: -len(suffix)]
     return path.stem
+
+
+def is_ground_truth_text(path: Path) -> bool:
+    """A `NAME.gt.txt` is ground truth by its suffix, the Kraken convention (#9509)."""
+    return path.name.lower().endswith(".gt.txt")
 
 
 def _candidates(layout: Path, by_dir: dict[Path, list[Path]]) -> list[list[Path]]:
