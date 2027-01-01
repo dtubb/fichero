@@ -4,7 +4,8 @@ import Foundation
 /// day, month and time, and the year when it is not the current year. Never a relative phrase.
 public enum RunNameDate {
     /// One formatter per template, locale, calendar and zone: a list calls this for every row of every redraw.
-    private static let formatters = NSCache<NSString, DateFormatter>()
+    /// `NSCache` and `DateFormatter.string(from:)` are thread-safe; the compiler cannot see it (`NSCache` is not `Sendable`).
+    nonisolated(unsafe) private static let formatters = NSCache<NSString, DateFormatter>()
 
     public static func text(
         _ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
