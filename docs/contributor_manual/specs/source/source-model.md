@@ -2007,6 +2007,14 @@ wait on the engine step named in `After:`.
 - Done when: CompareWithTests passes, and a click-around test opens two named columns from the Artifacts tree.
 - Size: M
 
+#### Step 15.16 — Agent-made folders and documents: the agent's name, apart behind a toggle, where the work was carried (#9599)
+- Behaviours: `runs.agent-items.maker-recorded-at-creation`, `runs.agent-items.badge-with-the-agents-name`, `runs.agent-items.grouped-apart-behind-a-toggle`, `runs.agent-items.where-the-work-was-carried`
+- Tests: test_agent_made_items_name_their_agent.py, test_carried_to_is_recorded.py (to write, in fichero-server/tests/unit/api/), AgentMadeItemsTests (to write)
+- Lines in: `readings-and-runs.md`
+- Files: the engine's document model and its create and read routes, the carry action, the app's sidebar row model and the Inspector's document section.
+- Done when: the two engine tests and AgentMadeItemsTests pass, and a click-around test hides and shows Agent Work.
+- Size: M
+
 ## Behaviour tests
 
 | Behaviour | Test |
