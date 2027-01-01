@@ -128,7 +128,7 @@ def _change_event_to_activity_response(event: ChangeEvent) -> ActivityResponse:
             "run_id": event.run_id,
             "origin_window": event.origin_window,
             "origin_user": event.origin_user,
-            "ts": event.ts,
+            "ts": event.ts, **({"agent": event.agent} if event.agent else {}),
             **({"row_kind": event.row_kind} if event.row_kind else {}),
             "change_metadata": json.dumps(event.metadata),
             **id_list_metadata,

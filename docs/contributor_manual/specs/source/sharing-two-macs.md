@@ -1237,7 +1237,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   `test_promoting_someone_to_owner_is_socket_only_even_without_a_password`, `test_creating_an_owner_is_socket_only`,
   `test_creating_a_non_owner_then_promoting_them_over_tcp_cannot_make_an_owner` (same file, Multi-user on). Open product question: a
   remote-engine Mac's Accounts add sheet and promote control reach the engine over TCP and now get the 403. Owed: the `FICHERO_MULTIUSER`
-  environment still sets the switch at start. *Built:* (#9433) `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
+  environment still sets the switch at start. *Built:* (#9433) `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes. *Note (#9433 step 2.3):* `actions_registry.py` gained `agent=` and `since=` on the audit list; the socket-only rule is unchanged.
 
 #### Transport
 

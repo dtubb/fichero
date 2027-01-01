@@ -58711,6 +58711,31 @@
               "title": "Ids"
             },
             "description": "Only these audit rows (an undo's step and its new row), 50 at most"
+          },
+          {
+            "name": "agent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "nullable": true,
+              "description": "Only rows this agent session ran (#9433)",
+              "title": "Agent"
+            },
+            "description": "Only rows this agent session ran (#9433)"
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true,
+              "description": "Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)",
+              "title": "Since"
+            },
+            "description": "Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)"
           }
         ],
         "responses": {
@@ -68595,6 +68620,12 @@
             "title": "Device",
             "description": "The paired device that made the edit, {id, name}; None = the host (#5319)."
           },
+          "agent": {
+            "type": "string",
+            "nullable": true,
+            "title": "Agent",
+            "description": "The agent session that ran it, e.g. worker:x; None for a person's own action (#9433)."
+          },
           "target_ids": {
             "items": {
               "type": "string"
@@ -70664,6 +70695,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The file the record gets."
@@ -70679,12 +70711,14 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "description": "The interchange file"
           },
           "dataset": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "nullable": true,
             "title": "Dataset",
@@ -70702,6 +70736,7 @@
           "files": {
             "items": {
               "type": "string",
+              "format": "binary",
               "contentMediaType": "application/octet-stream"
             },
             "type": "array",

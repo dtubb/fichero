@@ -37,6 +37,11 @@
         "path_params": [],
         "query_params": [
           {
+            "name": "agent",
+            "required": false,
+            "type": "string"
+          },
+          {
             "name": "ids",
             "required": false,
             "type": "array"
@@ -45,6 +50,11 @@
             "name": "limit",
             "required": false,
             "type": "integer"
+          },
+          {
+            "name": "since",
+            "required": false,
+            "type": "string"
           }
         ],
         "request_model": null,
