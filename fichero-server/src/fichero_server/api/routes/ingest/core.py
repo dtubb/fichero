@@ -722,7 +722,7 @@ def _import_paired_layout(
                 db,
                 "format.import",
                 {"document_id": document.id, "path": str(layout), "format": plan.formats[layout],
-                 "ground_truth": ground_truth},
+                 "ground_truth": ground_truth or layout in plan.ground_truth},
                 ctx,
             )
             imported.append(layout.name)
