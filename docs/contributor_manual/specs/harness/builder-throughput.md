@@ -806,6 +806,171 @@ Each step is one issue under the milestone. Sizes: S under a day, M one to two d
 - Depends on: 6.1
 - Size: M
 
+### Stage 7 — wave A: reliability, now (#9318, owner 2026-12-30; order is the manager's priority order)
+
+Steps 7 to 10 put the issues filed 2026-12-30 into this plan so the Project derives Step and Wave from the title. Each step's text is the
+issue's title and its line in #9318; a behaviour marked "inferred" is named by the step that builds it, not invented here.
+
+#### Step 7.1 — the red-on-base auto-rule types the permitted cases (#9262)
+- Behaviours: `local.queue.auto-rule-at-raise` (its remaining "Not built": approve only typed red-on-base cases)
+- Tests: `fichero-builder/tests/test_auto_rule.py`
+- Files: `fichero-builder/fichero_builder/`auto_rule.py`
+- Done when: the rule approves only a red-on-base refusal whose reds are also red on the base and none new
+- Size: M
+
+#### Step 7.2 — empty branches after retries are parked, not relanded (#9314)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: a test in `fichero-builder/tests/`, named by the step
+- Files: `fichero-builder/fichero_builder/`queue.py`
+- Done when: a branch that is still empty after its retries is parked with a reason, and no further retry starts
+- Size: M
+
+#### Step 7.3 — the guards a worker must pass are in the common prompt (#9252)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: `fichero-builder/tests/`, the prompt's test, named by the step
+- Files: `fichero-builder/fichero_builder/``, the worker prompt
+- Done when: the common prompt names the guards and the checks a branch must pass before DONE
+- Size: M
+
+#### Step 7.4 — worker notes carry what one worker learned to the next (#9248)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: `fichero-builder/tests/`, named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: a note a worker writes is read by the next worker of the same area
+- Size: M
+
+#### Step 7.5 — a warm, shared build cache (#9315)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: `fichero-builder/tests/`, named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: a second build of the same tree reuses the first's cache and the run time shows it
+- Size: M
+
+### Stage 8 — wave B: quality gates
+
+#### Step 8.1 — the tests-to-spec lens in review (#9253)
+- Behaviours: `dev-workflows.review.tests-to-spec` (already a bullet; this step is its remaining work)
+- Tests: `fichero-builder/tests/`, named by the bullet
+- Files: `fichero-builder/fichero_builder/``
+- Done when: the bullet's own done-when
+- Size: M
+
+#### Step 8.2 — coverage measured nightly for Python and Swift, baselines set, the ratchet on (#9254)
+- Behaviours: `local.behavior-coverage-report` (built); the nightly runs, seeded baselines and the armed ratchet are the rest
+- Tests: `fichero-server/tests/unit/scripts/test_report_behavior_coverage_9254.py`
+- Files: `scripts/check_coverage_ratchet.py`, `coverage-baseline.json`, `scripts/spec_pipeline.py`
+- Done when: engine, FicheroCore and Xcode-target line coverage are measured by a nightly, each with a baseline from a real run, and the ratchet gates
+- Size: M
+
+#### Step 8.3 — linters, FicheroCore SwiftLint first (#9255)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: `fichero-builder/tests/`, named by the step
+- Files: `.swiftlint.yml`, `scripts/`
+- Done when: SwiftLint runs over FicheroCore with a baseline that only shrinks
+- Size: M
+
+### Stage 9 — wave C: the nightly
+
+#### Step 9.1 — the nightly runs again (#9256)
+- Behaviours: `local.release.hosted-nightly`
+- Tests: `fichero-builder/tests/`, named by the bullet
+- Files: .github/workflows/nightly-release.yml
+- Done when: the nightly starts on its schedule and a missed start alerts
+- Size: M
+
+#### Step 9.2 — nightly XCUITests (#9257)
+- Behaviours: `local.nightly.ui-runs`
+- Tests: the bullet's tests
+- Files: `.github/workflows/`
+- Done when: the UI tests run in the nightly and a red is reported
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.3 — nightly performance (#9259)
+- Behaviours: `local.nightly.perf-series`
+- Tests: the bullet's tests
+- Files: `.github/workflows/`
+- Done when: the nightly records the performance series
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.4 — profiling (#9317)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `scripts/`
+- Done when: a profile of the slowest step is kept with the nightly's result
+- Depends on: 9.3
+- Size: M
+
+#### Step 9.5 — logs to issues (#9260)
+- Behaviours: `local.nightly.perf-series`
+- Tests: the bullet's tests
+- Files: `fichero-builder/fichero_builder/`
+- Done when: a red in the nightly's logs files an issue in its milestone
+- Depends on: 9.1
+- Size: M
+
+#### Step 9.6 — the daily app tester (#9258)
+- Behaviours: `ui-testing.app-tester` (in `../testing/ui-testing-strategy.md`)
+- Tests: the bullet's tests
+- Files: `../testing/ui-testing-strategy.md`
+- Done when: the bullet's own done-when
+- Depends on: 9.2
+- Size: M
+
+#### Step 9.7 — nightly TestFlight (#9261)
+- Behaviours: `local.release.hosted-nightly`
+- Tests: the bullet's tests
+- Files: .github/workflows/nightly-release.yml
+- Done when: a nightly build reaches TestFlight
+- Depends on: 9.1
+- Size: M
+
+### Stage 10 — wave D: the manager's cost
+
+#### Step 10.1 — the attempt and spend ceiling (#9263)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: a step stops at its attempt or spend ceiling and says why
+- Size: M
+
+#### Step 10.2 — the escalation queue (#9264)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: an escalation is one row in one queue the owner reads
+- Depends on: 10.1
+- Size: M
+
+#### Step 10.3 — a scripted watch (#9265)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: the watch runs from a script, not a model session
+- Size: M
+
+#### Step 10.4 — short sessions (#9266)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: a manager session ends at a set size and the next starts from its notes
+- Size: M
+
+#### Step 10.5 — small-model triage (#9267)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: triage runs on the small model first
+- Size: M
+
+#### Step 10.6 — manager token metrics (#9268)
+- Behaviours: (inferred from the issue title, to be named when the step is built)
+- Tests: named by the step
+- Files: `fichero-builder/fichero_builder/``
+- Done when: the hourly report carries the manager's tokens per landing
+- Size: M
+
 ## Decisions
 
 - 2026-11-28 owner: q.18 Six writing lanes and one spec lane, on one phase, until Alpha 1? Answer: 6 writing lanes + 1 spec lane. (moved from the questions list, #8514)
