@@ -9,12 +9,11 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import journal
+from fichero_builder import escalations, journal
 
 
 MAX_ACTS = 20  # rule answers and inbox lines one sweep gives (sweep_parked caps itself the same)
 MAX_AGE_S = 6 * 3600  # an alert older than this is not "at raise": a person or sweep_parked has it
-INBOX_LINES = 500  # the inbox keeps its newest lines
 _CACHE: dict = {}  # harness.toml path -> (mtime, table)
 
 
@@ -85,13 +84,9 @@ def decide(tbl: dict, a: dict, s: dict | None) -> tuple[str, str, str] | None:
     return None
 
 
-def escalate(a: dict, why: str) -> None:
-    """One line to the manager's inbox (`manager/auto/inbox.txt` in the state dir, #8639 item 3), labelled as the builder's, never the owner's voice."""
-    f = journal.STATE / "manager" / "auto" / "inbox.txt"
-    f.parent.mkdir(parents=True, exist_ok=True)
-    line = f"from: builder auto-rule | {a['id']} ({a.get('lane', '')} {a.get('step', '')}): {a.get('what', '')[:300]} [{why[:200]}]\n"
-    lines = (f.read_text().splitlines(keepends=True) if f.exists() else [])[-(INBOX_LINES - 1):]
-    f.write_text("".join(lines) + line)
+def escalate(a: dict, why: str, head: str = "") -> None:
+    """One row of the escalation queue (#9264), and one inbox line the first time; labelled the builder's, never the owner's voice."""
+    escalations.raise_item(a, why, head)
 
 
 def at_raise(what: str) -> tuple[str, str] | None:

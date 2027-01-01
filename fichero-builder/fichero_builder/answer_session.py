@@ -183,7 +183,7 @@ def _by_rule(tbl: dict, a: dict, s: dict | None, hit: tuple[str, str, str]) -> b
     code, why = queue.answer(a["id"], action, only=only)  # the step's state is judged again under the queue lock
     _row(a, s, action, text, code == 0, rule)
     if code != 0 and _open(a):  # refused (the step moved on): the alert goes to the manager's inbox, never reset
-        auto_rule.escalate(a, f"the step moved on: {why}")
+        auto_rule.escalate(a, f"the step moved on: {why}", (s or {}).get("head", ""))
     return code == 0
 
 
@@ -191,7 +191,7 @@ def _escalate(a: dict, s: dict | None, why: str, rule: str) -> None:
     """#8639: an alert no rule answers goes to the manager's inbox, one line, once (its `answer` row, ok false, keeps it open for a person)."""
     if not _open(a):
         return
-    auto_rule.escalate(a, why)
+    auto_rule.escalate(a, why, (s or {}).get("head", ""))
     _row(a, s, "to-manager", why, False, rule)
 
 
