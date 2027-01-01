@@ -536,7 +536,7 @@ def run_feed(root, client, queue, fetch=None, cluster=None, base_has=None, now=N
             held.append((n, why))
             dry or journal.append("waves", state="held", issue=n, why=why, milestone=milestone_title)
     idle = [(x["id"], "idle, nothing to hand out: no unblocked, unheld issue is left") for x in lanes if x["id"].startswith(WAVE_LANE_PREFIX) and hungry(x)]
-    return {"milestone": rounds[0][0], "milestones": [t for t, _ in rounds], "assigned": assigned, "held": held, "acts": acts, "waits": waits,
+    return {"milestone": rounds[0][0], "assigned": assigned, "held": held, "acts": acts, "waits": waits,
             "notes": notes, "idle": idle, "titles": titles}
 
 
