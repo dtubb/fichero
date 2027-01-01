@@ -6,6 +6,7 @@ A page read by a pinned model comes back as lines (`text`, `kind`, and figures a
 and `brought` (the total brought forward from the previous page). Every check here is plain arithmetic on exact
 decimals; a failed check flags the line for review and never changes a figure.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -48,7 +49,11 @@ def check_page(lines: list[dict]) -> list[dict]:
     items_ok = True
     for line in lines:
         kind = line.get("kind", "item")
-        amount = _amount(line, flags) if kind in ("item", "total") or "amount" in line else None
+        amount = (
+            _amount(line, flags)
+            if kind in ("item", "total") or "amount" in line
+            else None
+        )
         if kind == "item":
             if amount is None:
                 items_ok = False
@@ -58,12 +63,26 @@ def check_page(lines: list[dict]) -> list[dict]:
                 try:
                     product = money(line["quantity"]) * money(line["rate"])
                 except ValueError:
-                    flags.append(_flag(line, "figure", "the quantity or rate is not a figure"))
+                    flags.append(
+                        _flag(line, "figure", "the quantity or rate is not a figure")
+                    )
                     continue
                 if product != amount:
-                    flags.append(_flag(line, "product", f"{line['quantity']} times {line['rate']} is {product}, read {amount}"))
+                    flags.append(
+                        _flag(
+                            line,
+                            "product",
+                            f"{line['quantity']} times {line['rate']} is {product}, read {amount}",
+                        )
+                    )
         elif kind == "total" and amount is not None and items_ok and amount != items:
-            flags.append(_flag(line, "page-total", f"the lines add up to {items}, the total reads {amount}"))
+            flags.append(
+                _flag(
+                    line,
+                    "page-total",
+                    f"the lines add up to {items}, the total reads {amount}",
+                )
+            )
     return flags
 
 
@@ -76,11 +95,19 @@ def check_carried(page: list[dict], next_page: list[dict]) -> list[dict]:
     flags: list[dict] = []
     a, b = _amount(carried, flags), _amount(brought, flags)
     if a is not None and b is not None and a != b:
-        flags.append(_flag(carried, "carried-total", f"carried {a}, the next page brings forward {b}"))
+        flags.append(
+            _flag(
+                carried,
+                "carried-total",
+                f"carried {a}, the next page brings forward {b}",
+            )
+        )
     return flags
 
 
-def place_on_boxes(lines: list[dict], boxes: list[dict]) -> tuple[list[dict], list[dict]]:
+def place_on_boxes(
+    lines: list[dict], boxes: list[dict]
+) -> tuple[list[dict], list[dict]]:
     """Lines onto the page's own line boxes in reading order, one box each; a line with no box is flagged."""
     placed, flags = [], []
     for i, line in enumerate(lines):
@@ -88,12 +115,18 @@ def place_on_boxes(lines: list[dict], boxes: list[dict]) -> tuple[list[dict], li
             placed.append({**line, "box": boxes[i]["id"]})
         else:
             placed.append({**line, "box": None})
-            flags.append(_flag(line, "no-box", "the page has no line box left for this line"))
+            flags.append(
+                _flag(line, "no-box", "the page has no line box left for this line")
+            )
     return placed, flags
 
 
 def _digest(value: Any) -> str:
-    raw = value if isinstance(value, bytes) else json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    raw = (
+        value
+        if isinstance(value, bytes)
+        else json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    )
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -102,7 +135,14 @@ def input_hashes(inputs: dict[str, Any]) -> dict[str, str]:
     return {name: _digest(value) for name, value in inputs.items()}
 
 
-def build_pass(read: list[dict], boxes: list[dict], inputs: dict[str, Any], model: dict, *, recipe_version: str) -> dict:
+def build_pass(
+    read: list[dict],
+    boxes: list[dict],
+    inputs: dict[str, Any],
+    model: dict,
+    *,
+    recipe_version: str,
+) -> dict:
     """The expert-read pass: numbered lines on their boxes, the flags, the label, model, recipe version and input hashes.
     Same inputs and same read give an equal pass (nothing in it is a clock or a random id)."""
     lines, flags = place_on_boxes(number_lines(read), boxes)

@@ -1,5 +1,6 @@
 """The expert read's checks in code, the placement onto line boxes and the reproducible pass (#9538,
 `step.read-a-page.expert-read-checks`, `step.read-a-page.expert-read-reproducible`)."""
+
 from __future__ import annotations
 
 from decimal import Decimal
@@ -11,8 +12,20 @@ PIN = {"cloud": "anthropic", "model": "claude-opus-5-5", "version": "2026-12-01"
 
 def _page():
     return [
-        {"text": "6 yds cloth at 2s", "kind": "item", "quantity": "6", "rate": "2", "amount": "12"},
-        {"text": "3 yds linen at 1s", "kind": "item", "quantity": "3", "rate": "1", "amount": "3"},
+        {
+            "text": "6 yds cloth at 2s",
+            "kind": "item",
+            "quantity": "6",
+            "rate": "2",
+            "amount": "12",
+        },
+        {
+            "text": "3 yds linen at 1s",
+            "kind": "item",
+            "quantity": "3",
+            "rate": "1",
+            "amount": "3",
+        },
         {"text": "sum", "kind": "total", "amount": "15"},
     ]
 
@@ -31,7 +44,9 @@ def test_a_line_product_that_does_not_add_up_flags_that_line():
     page = _page()
     page[1]["amount"] = "4"
     flags = er.check_page(er.number_lines(page))
-    assert [(f["n"], f["check"]) for f in flags if f["check"] == "product"] == [(2, "product")]
+    assert [(f["n"], f["check"]) for f in flags if f["check"] == "product"] == [
+        (2, "product")
+    ]
 
 
 def test_a_page_total_that_does_not_add_up_flags_the_total_line():
@@ -42,11 +57,15 @@ def test_a_page_total_that_does_not_add_up_flags_the_total_line():
 
 
 def test_a_carried_total_must_match_the_next_pages_brought_forward():
-    one = er.number_lines(_page() + [{"text": "carried", "kind": "carried", "amount": "15"}])
+    one = er.number_lines(
+        _page() + [{"text": "carried", "kind": "carried", "amount": "15"}]
+    )
     good = er.number_lines([{"text": "brought", "kind": "brought", "amount": "15"}])
     bad = er.number_lines([{"text": "brought", "kind": "brought", "amount": "14"}])
     assert er.check_carried(one, good) == []
-    assert [(f["n"], f["check"]) for f in er.check_carried(one, bad)] == [(4, "carried-total")]
+    assert [(f["n"], f["check"]) for f in er.check_carried(one, bad)] == [
+        (4, "carried-total")
+    ]
 
 
 def test_every_line_lands_on_a_box_and_an_extra_line_is_flagged():
@@ -57,7 +76,9 @@ def test_every_line_lands_on_a_box_and_an_extra_line_is_flagged():
 
 
 def test_amounts_are_exact_decimals():
-    page = [{"text": "x", "kind": "item", "quantity": "3", "rate": "0.1", "amount": "0.3"}]
+    page = [
+        {"text": "x", "kind": "item", "quantity": "3", "rate": "0.1", "amount": "0.3"}
+    ]
     assert er.check_page(er.number_lines(page)) == []
     assert er.money("0.3") == Decimal("0.3")
 
@@ -91,6 +112,12 @@ def test_a_changed_input_changes_its_hash_only():
 def test_a_failing_check_is_in_the_pass_with_its_line_marked_for_review():
     page = _page()
     page[2]["amount"] = "16"
-    p = er.build_pass(page, _boxes(3), {"image": b"i", "boxes": [], "prompt": "p", "model": PIN}, PIN, recipe_version="1")
+    p = er.build_pass(
+        page,
+        _boxes(3),
+        {"image": b"i", "boxes": [], "prompt": "p", "model": PIN},
+        PIN,
+        recipe_version="1",
+    )
     assert [line["n"] for line in p["lines"] if line["review"]] == [3]
     assert p["flags"][0]["check"] == "page-total"
