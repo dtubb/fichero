@@ -34,13 +34,13 @@ struct ReaderLineVersions: View {
         }
     }
 
-    /// "Transcription, modernised · gemini-3-flash via OpenRouter · 2 days ago".
+    /// "Transcription, modernised · gemini-3-flash via OpenRouter · Jan 3, 2:05 PM".
     static func caption(_ reading: InspectorText.Reading) -> String {
         let what = ([reading.kind] + [reading.level].compactMap { $0 })
             .map { $0.replacingOccurrences(of: "_", with: " ") }
             .joined(separator: ", ")
         let who = reading.whoRead ?? reading.author ?? reading.maker
-        let when = reading.createdAt.map { $0.formatted(.relative(presentation: .named)) }
+        let when = reading.createdAt.map { RunNameDate.text($0) }
         return ([what.prefix(1).uppercased() + what.dropFirst(), who] + [when].compactMap { $0 }).joined(separator: " · ")
     }
 
