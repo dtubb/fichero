@@ -7,5 +7,5 @@
 
 public enum BakedContractIdentity {
     public static let version = "2026.12.17.2"
-    public static let sha256 = "145cb5631a226b63967fcb6f5670ad140e5f5edecaa0a35eeb6f45654d02fc1b"
+    public static let sha256 = "51adb3f7a21fd60396ef7e72d9baabcb3637b9ce005f387882bae1538c6c528b"
 }
