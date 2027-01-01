@@ -54,6 +54,7 @@ from fichero_server.models import (
 from fichero_server.security.path_security import validate_stored_document_path
 from fichero_server.security import authz
 from fichero_server.core.perf import perf_span
+from fichero_server.db.document_teardown import delete_document_artifacts
 from fichero_server.db.storage import auto_snapshot_before_risky_operation, drop_edited_pictures
 from fichero_server.db.storage_snapshots import SnapshotRefused
 from fichero_server.db.storage import settings as storage_settings
@@ -3350,12 +3351,7 @@ def purge_document_impl(
 
     artifact_snapshots: list[dict[str, Any]] = []
     for current_id in to_delete_ids:
-        artifacts = db.query(Artifact, document_id=current_id)
-        for artifact in artifacts:
-            artifact_snapshots.append(artifact.model_dump(mode="json"))
-            db.delete(artifact)
-        db.delete_embedding(current_id)
-        drop_edited_pictures(db.path.parent, current_id)
+        artifact_snapshots.extend(delete_document_artifacts(db, current_id))
 
     # Cascade KG cleanup before the documents go — claims reference docs
     # by id string, so order doesn't matter, but doing it here keeps the
