@@ -177,3 +177,26 @@ def test_a_recipe_step_on_huggingface_reads_every_page_and_the_readings_land_und
     assert (state, why) == ("done", None)
     assert db.execute_fetchone("SELECT parent_id FROM jobs WHERE id = ?", [child])[0] == parent
     assert all(len(list(db.query(SegmentPass, document_id=doc_id))) == 1 for doc_id in ids)
+
+
+HF_VISION_RUN = {**VISION_RUN, "hf_reader": "Qwen/Qwen3-VL-8B-Instruct"}
+
+
+def test_an_open_weights_vision_step_the_person_put_on_huggingface_is_placed_there():
+    run = _place(HF_VISION_RUN)
+    assert run["place"] == "huggingface" and run["target"] == "huggingface-jobs"
+
+
+def test_start_sends_a_vision_reader_to_huggingface_as_a_vlm_read_of_its_hub_repo(db, monkeypatch):
+    from fichero_server.recipes import train_offers
+    from fichero_server.remote_read import job as read_job
+
+    _setup(monkeypatch, {"cloud_allowed": True, "hf_spend_cap_usd": 10})
+    monkeypatch.setattr(places, "allows", lambda place, _p=None: True)
+    monkeypatch.setattr(train_offers, "spend_this_month", lambda _db, *, cap: {"spent_at_most_usd": 0.0})
+    sent = {}
+    monkeypatch.setattr(read_job, "start", lambda db, request, *, started_by, stage: sent.update(r=request) or {"job_id": "read-2"})
+    monkeypatch.setattr(runner, "_wait", lambda _db, child, parent: (child, "done", None))
+    card = {**_card(), "model_override": "mlx-community/Qwen3-VL-8B-Instruct-4bit", "hf_reader": "Qwen/Qwen3-VL-8B-Instruct"}
+    assert runner._run_at_scale(db, card, ["p1"], "run-1", "owner") == ("read-2", "done", None)
+    assert (sent["r"].reader, sent["r"].card, sent["r"].target) == ("vlm", "Qwen/Qwen3-VL-8B-Instruct", "huggingface-jobs")
