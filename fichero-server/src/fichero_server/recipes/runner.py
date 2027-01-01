@@ -915,8 +915,7 @@ def _send_at_scale(db: Any, card: dict[str, Any], documents: list[str], parent: 
             return None, (f"this step was placed on Hugging Face, but this month's spend (at most ${spent:.2f}) "
                           f"has reached the ${cap:.2f} cap")
     try:
-        reader, model = ("vlm", card["hf_reader"]) if card.get("hf_reader") else ("kraken", card["model_override"])
-        child = read_job.start(db, ReadAtScaleRequest(scope_ids=documents, reader=reader, card=model,
+        child = read_job.start(db, ReadAtScaleRequest(scope_ids=documents, reader="vlm" if card.get("hf_reader") else "kraken", card=card.get("hf_reader") or card["model_override"],
                                                       target=card["target"], pages_may_leave=True,
                                                       parent_job_id=parent), started_by=started_by,
                                stage=tuple(card.get("stage") or ("read",)))["job_id"]  # a card queued before stages: the read alone

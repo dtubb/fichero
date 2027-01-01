@@ -742,9 +742,7 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                           "workflow can read with it" if job == "read-a-line" else
                           f"{label}: {name} cannot run the model {pin}", "choose-model")
                 continue
-            entry.update(reading)
-            if job == "read-a-line" and step.get("place") == HF_JOBS_PLACE and pin.get("hf") and reading["provider_override"] != KRAKEN_READER_PROVIDER:
-                entry["hf_reader"] = str(pin["hf"])  # an open-weights vision model the Job fetches from the Hub by this repo
+            entry.update(reading, **({"hf_reader": str(pin["hf"])} if pin.get("hf") and job == "read-a-line" and step.get("place") == HF_JOBS_PLACE and reading["provider_override"] != "kraken" else {}))  # a Hub vision repo
             measured = step.get("granularity")
             if job == "read-a-line" and measured not in ("lines", "region", "page") and _override(pin) is not None and _uses_cloud(step):
                 # A cloud reader on Kraken's lines is asked ONE call a page, the page's line crops in reading order, unless the
@@ -966,7 +964,7 @@ def place_runs(runs: list[dict[str, Any]], pages: int, *, cloud_allowed: bool, b
             continue
         if run.get("job") != "read-a-line":
             continue
-        sendable = (run.get("provider_override") == KRAKEN_READER_PROVIDER or bool(run.get("hf_reader"))) and not run.get("readers")
+        sendable = (run.get("provider_override") == KRAKEN_READER_PROVIDER or run.get("hf_reader")) and not run.get("readers")
         if run.get("chosen_place") == HF_JOBS_PLACE:  # the person's own choice, not the scale rule (#6173)
             run.update(place_on_huggingface(sendable, pages_may_leave=hf_allowed, cap_usd=hf_cap_usd, spent_usd=hf_spent_usd))
         else:
