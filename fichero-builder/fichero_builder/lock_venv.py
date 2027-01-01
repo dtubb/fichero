@@ -17,6 +17,7 @@ def script(py: str, gate: str, lock: str) -> str:
     """Shell that prints the python of the venv for `lock`; any failed step exits non-zero with its output."""
     q = shlex.quote
     return f"""set -e; L={q(lock)}; D={q(gate)}/lockvenv; V=$D/$(shasum "$L" | cut -c1-12); export PATH="$HOME/.local/bin:/opt/homebrew/bin:$PATH"
+H=miss; [ -f "$V/.ok" ] && H=hit
 mkdir -p "$D"; G=0; n=0
 while [ ! -f "$V/.ok" ]; do
   if (set -C; : > "$V.lock") 2>/dev/null; then G=1; break; fi
@@ -33,16 +34,23 @@ if [ $G = 1 ]; then
     ls -t "$D" | grep -v '[.]lock$' | tail -n +{KEEP + 1} | while read -r old; do rm -rf "$D/$old"; done
   fi
 fi
+echo "LOCKVENV=$H"
 echo "$V/bin/python"
 """
 
 
-def python(ssh, host: str, py: str, gate: str, lock: str) -> str:
-    """The venv python for `lock` on `host` (built there if new); OSError with the reason when the sync fails (an outage, never a red). No `lock` (the setting is off): `py` as it is."""
+def python_status(ssh, host: str, py: str, gate: str, lock: str) -> tuple[str, str]:
+    """(python, status) for `lock` on `host`: status is "hit" (the venv was already built), "miss" (this sync built it) or "off" (no lock: `py` as it is).
+    OSError with the reason when the sync fails (an outage, never a red)."""
     if not lock:
-        return py
+        return py, "off"
     r = ssh(host, script(py, gate, lock), 1800 + WAIT_S * WAIT_TRIES)
     out = r.stdout.decode().strip().splitlines()
-    if r.returncode or not out or not out[-1].startswith("/"):
+    if r.returncode or len(out) < 2 or not out[-1].startswith("/") or out[-2] not in ("LOCKVENV=hit", "LOCKVENV=miss"):
         raise OSError(f"{host}: the lock venv could not be synced from {lock}: {r.stderr.decode(errors='replace').strip()[-300:]}")
-    return out[-1]
+    return out[-1], out[-2].removeprefix("LOCKVENV=")
+
+
+def python(ssh, host: str, py: str, gate: str, lock: str) -> str:
+    """The venv python for `lock` on `host` (built there if new); see python_status."""
+    return python_status(ssh, host, py, gate, lock)[0]

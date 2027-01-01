@@ -43,7 +43,7 @@ def test_the_lock_venv_is_built_from_the_commits_lock_once(tmp_path):
     assert "pypdf==6.0" in log.read_text() and "pytest==9.0" in log.read_text()
     log.unlink()
     again = _run_script(script, tmp_path, log)  # same lock: the cached venv, nothing installed
-    assert again.stdout.strip() == py and not log.exists()
+    assert again.stdout.strip().splitlines()[-1] == py and not log.exists()  # #9315: the status line comes before the path
     lock.write_text("version = 1\n# pypdf\n")  # a new lock is a new venv
     assert _run_script(script, tmp_path, log).stdout.strip() != py
 
@@ -87,7 +87,7 @@ def test_a_remote_run_uses_the_lock_venv_python(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, remote="": str(tmp_path / "gate/run-1"))
     monkeypatch.setattr(check_tool, "_gate_python", lambda cfg, gate: "/gate/venv/bin/python")
-    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: seen.setdefault("sync", script) and subprocess.CompletedProcess([], 0, b"/gate/lockvenv/abc/bin/python\n", b""))
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: seen.setdefault("sync", script) and subprocess.CompletedProcess([], 0, b"LOCKVENV=miss\n/gate/lockvenv/abc/bin/python\n", b""))
     monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script, **k: script)
     monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
     monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: seen.setdefault("script", argv[-1]) and {"exit_code": 0, "stderr_tail": ""})
@@ -106,3 +106,22 @@ def test_a_failed_sync_is_an_outage_not_a_red(tmp_path, monkeypatch):
     cfg = check_tool.Config(remote="m4:/gate", lock_venv="fichero-server/uv.lock")
     assert check_tool._remote_run("t", [check_tool._py(cfg)], tmp_path, 60, cfg, None, None) is None
     assert "uv: no such lock" in downs[0]
+
+
+def test_a_sync_reports_a_miss_when_it_builds_and_a_hit_when_it_reuses(tmp_path):
+    """#9315: each sync says whether its venv was cached, so the metrics can count hit rates."""
+    lock = _fake_uv(tmp_path)
+    log = tmp_path / "uv.log"
+    gate = str(tmp_path / "gate")
+    env = {"HOME": str(tmp_path), "PATH": f"{tmp_path}/.local/bin:/usr/bin:/bin", "UV_LOG": str(log)}
+
+    def ssh(host, script, timeout, **kwargs):
+        return subprocess.run(["sh", "-c", script], capture_output=True, env=env)
+
+    first_py, first = lock_venv.python_status(ssh, "h", "/g/python", gate, str(lock))
+    assert first == "miss" and first_py.endswith("/bin/python")
+    again_py, again = lock_venv.python_status(ssh, "h", "/g/python", gate, str(lock))
+    assert (again_py, again) == (first_py, "hit")
+    lock.write_text("version = 1\n# new\n")
+    assert lock_venv.python_status(ssh, "h", "/g/python", gate, str(lock))[1] == "miss"
+    assert lock_venv.python_status(ssh, "h", "/g/python", gate, "")  == ("/g/python", "off")
