@@ -1682,12 +1682,12 @@ class AccountClient(BaseModel):
     It holds the client's PUBLIC key; the private half never reaches the engine."""
 
     model_config = ConfigDict(from_attributes=True)
-
     id: str = Field(default_factory=_new_id)
     user_id: str
     kind: str
     name: str
     host: str = ""
+    agent: str = ""  # multiuser.agent-identity: a cli/mcp client's label, unique among live clients
     public_key_pem: str
     key_algorithm: str = ML_DSA_65_ALGORITHM  # crypto.signin.algorithm-per-key; an old row has none and reads as P-256
     created_at: datetime = Field(default_factory=utc_now)

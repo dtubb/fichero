@@ -2785,12 +2785,7 @@ from fichero_server.api.routes.ai import (  # noqa: E402
     local_models,
     multilingual,
 )
-from fichero_server.api.routes.auth import (  # noqa: E402
-    accounts as auth_accounts,
-    authz,
-    pairing,
-    sandbox_access,
-)
+from fichero_server.api.routes.auth import accounts as auth_accounts, agents as auth_agents, authz, pairing, sandbox_access  # noqa: E402
 from fichero_server.api.routes.citation import (  # noqa: E402
     bibliography,
     citations,
@@ -2931,6 +2926,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     (authz.router, "/api", ["authz"]),
     (auth_accounts.auth_router, "/api", ["auth"]),
     (auth_accounts.users_router, "/api", ["users"]),
+    (auth_agents.router, "/api", ["auth"]),
     (pairing.router, "/api", ["pairing"]),
     # POST /api/sandbox/security-scoped-access — the App Store build hands the
     # RUNNING engine a bookmark for a library the user just picked (#3773). Core

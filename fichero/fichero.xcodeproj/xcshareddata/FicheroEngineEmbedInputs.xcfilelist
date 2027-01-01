@@ -57,6 +57,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/ai/provider_models.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/ai/providers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/accounts.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/agents.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/authz.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/pairing.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/auth/sandbox_access.py
