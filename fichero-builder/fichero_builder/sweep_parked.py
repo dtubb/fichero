@@ -95,6 +95,23 @@ def issue_landed(tree: str, branch: str, issues: list, since: float | None) -> s
     return max(shas, key=lambda x: int(x[1]))[0] if shas and all(shas) else ""
 
 
+def held_step(lane: dict, s: dict) -> bool:
+    """A person's hold: the lane is held, or the step was parked from the console. Nothing closes or moves such a step on its own."""
+    return bool(lane.get("hold")) or str(s.get("why", "")).startswith("parked from the console")
+
+
+def landed_at(lane: dict, s: dict, branch: str, since: float | None) -> str:
+    """The sha at which a lane's step is already on origin/<branch>: its own head when every commit is there by patch (an external lane may
+    have no commits of its own), else the newest Fixes/Closes commit for all its issues since `since`. '' for a held step or lane, or when it is
+    not there; no `since` (a step that was never timed) never matches by issue."""
+    if held_step(lane, s):
+        return ""
+    head = head_of(s)
+    if is_landed(lane.get("worktree", ""), branch, head, empty_ok=lane.get("kind") == "external"):
+        return head
+    return issue_landed(lane.get("worktree", ""), branch, s.get("issues", []), since) if since is not None else ""
+
+
 def issue_open(n: int, cache: dict, now: float, may_ask: bool) -> tuple[bool | None, bool]:
     """(is issue `n` open, None when unknown; did this ask gh). A cached closed answer stands for good, an open one for OPEN_TTL_S;
     past that gh is asked only when `may_ask` (the sweep's MAX_COSTLY budget has room)."""
@@ -267,10 +284,11 @@ def sweep(root, ask=None) -> list[str]:
                 up = UP.get(models.for_role(cfg, lane.get("role") or "builder").model, "")
             except models.Question:
                 up = ""
-            facts = {"held": bool(lane.get("hold")) or s.get("why", "").startswith("parked from the console"),
-                     "landed": is_landed(tree, branch, head, empty_ok=lane.get("kind") == "external"), "spec": spec_state(lanes, s.get("waits_spec", "")),
+            at = landed_at(lane, s, branch, queued.get(key) or s.get("entered_at"))  # one decision with the feeder's (waves.base_sha_of)
+            facts = {"held": held_step(lane, s),
+                     "landed": bool(at) and at == head, "spec": spec_state(lanes, s.get("waits_spec", "")),
                      # ponytail: a step with no `queued` row (an older journal) reads its later set-aside time, which misses a fix, never invents one
-                     "by_issue": issue_landed(tree, branch, s.get("issues", []), queued.get(key) or s.get("entered_at")), "ruled": ruled_since(lane["id"], s),
+                     "by_issue": at if at != head else "", "ruled": ruled_since(lane["id"], s),
                      "tool": tool_due(s, tree, branch), "owner": kind_of(s)[0] == "owner",
                      "rule": next((name for name, pat, _ in RULES if pat.search(text)), ""),
                      "spent": bool(up) and s.get("fix_rounds", 0) >= queue.MAX_ROUNDS[0], "tried": tried.get(key, [])}

@@ -75,6 +75,12 @@ class _View:
     def add(self, lane_id: str, worktree: str, step: str, brief: str, issues: list[int], **kw) -> str:
         return self._q.add(lane_id, worktree, step, brief, issues, repo=self._repo.name, **kw)
 
+    def landed(self, *a, **kw) -> str:
+        return self._q.landed(*a, **kw)
+
+    def reorder(self, *a, **kw) -> str:
+        return self._q.reorder(*a, **kw)
+
 
 def view(queue: object, table: dict[str, Repo], name: str) -> _View:
     return _View(queue, table, table[name])
@@ -91,4 +97,4 @@ def feed_all(root: str | Path, queue: object, make_client: Callable | None = Non
     table = load(root)
     if not table:  # a harness.toml with no [repos]: the one repo the checkout is in
         return {"": waves.run_feed(root, waves.GhClient(), queue)}
-    return {name: waves.run_feed(root, make_client(r.slug), view(queue, table, name), fetch=fetch_for(r.slug), cluster=cluster) for name, r in table.items()}
+    return {name: waves.run_feed(root, make_client(r.slug), view(queue, table, name), fetch=fetch_for(r.slug), cluster=cluster, branch=r.base) for name, r in table.items()}
