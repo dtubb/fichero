@@ -162,13 +162,24 @@ final class GraphSimulation {
 
     /// Lay out the focus at the origin + neighbor entities on a circle
     /// around it. Edges carry the predicate (verb) from the backend.
-    func rebuild(from response: Components.Schemas.NeighborhoodResponse, shownKinds: Set<GraphKind>) {
-        let newNodes = buildNodes(from: response, shownKinds: shownKinds)
+    /// With a `documentId` (the Reader's lens) only statements resting on that document are drawn, and a
+    /// neighbour is drawn only if one of them reaches it: the route's walk is the library's (#9414).
+    func rebuild(
+        from response: Components.Schemas.NeighborhoodResponse,
+        shownKinds: Set<GraphKind>,
+        documentId: String? = nil
+    ) {
+        let scoped = response.edges.filter { documentId == nil || $0.sourceDocumentId == documentId }
+        let reachable = Set(scoped.flatMap { [$0.sourceId, $0.targetId] })
+        let newNodes = buildNodes(
+            from: response, shownKinds: shownKinds,
+            only: documentId == nil ? nil : reachable
+        )
         let nodeIds = Set(newNodes.map(\.id))
-        edges = buildEdges(from: response, allowedNodeIds: nodeIds)
+        edges = buildEdges(edges: scoped, allowedNodeIds: nodeIds)
         nodes = newNodes
         var literals: [String: Int] = [:]
-        for edge in response.edges where !Self.isEntityId(edge.targetId) {
+        for edge in scoped where !Self.isEntityId(edge.targetId) {
             literals[edge.sourceId, default: 0] += 1
         }
         literalStatementCounts = literals
@@ -186,7 +197,8 @@ final class GraphSimulation {
 
     private func buildNodes(
         from response: Components.Schemas.NeighborhoodResponse,
-        shownKinds: Set<GraphKind>
+        shownKinds: Set<GraphKind>,
+        only reachable: Set<String>?
     ) -> [GraphNode] {
         let focusKind = response.focusEntityType
         var newNodes: [GraphNode] = []
@@ -211,7 +223,8 @@ final class GraphSimulation {
         // The focus is always drawn; a neighbour of a kind the control has off is not (#6774).
         let shown = response.neighbors.filter { neighbor in
             let type = neighbor.entityType.flatMap { Components.Schemas.EntityTypeOutput(rawValue: $0) }
-            return Self.isEntityId(neighbor.id) && GraphKind.shows(type, in: shownKinds)
+            return Self.isEntityId(neighbor.id) && (reachable?.contains(neighbor.id) ?? true)
+                && GraphKind.shows(type, in: shownKinds)
         }
         for neighbor in shown.prefix(maxNeighbors) {
             peripheral.append(Peripheral(
@@ -248,11 +261,11 @@ final class GraphSimulation {
     }
 
     private func buildEdges(
-        from response: Components.Schemas.NeighborhoodResponse,
+        edges: [Components.Schemas.NeighborhoodEdge],
         allowedNodeIds: Set<String>
     ) -> [GraphEdge] {
         let reduced = EpistemologyGraphReducer.reduce(
-            edges: response.edges.map { edge in
+            edges: edges.map { edge in
                 EpistemologyGraphEdgeInput(
                     sourceId: edge.sourceId,
                     targetId: edge.targetId,
