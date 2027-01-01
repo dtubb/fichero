@@ -1230,7 +1230,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   Built (#9441): `POST /api/actions/invoke` and the undo routes refuse `sharing.set_multiuser` off the socket (403;
   `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS`); test
   `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Owed: the owner's password by
-  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket. *Note (#9433):* `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
+  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket. *Built:* (#9433) `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
 
 #### Transport
 
