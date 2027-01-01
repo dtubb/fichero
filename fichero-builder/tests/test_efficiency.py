@@ -103,3 +103,16 @@ def test_usd_comes_from_the_step_rows_not_the_session_cost_rows():
 
 def test_a_red_train_counts_only_the_lane_that_was_sent_back():
     assert one(ROWS + [{"ts": "2026-12-28T11:50:00", "event": "train", "result": "red", "back": {"M/1.1": "red"}}])["red_trains"] == 0
+
+
+def test_tokens_and_usd_per_day_per_role():
+    rows = [
+        {"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "model": "claude-opus-5-5", "usd": 1.5, "tokens": 100, "role": "manager"},
+        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "M", "model": "claude-sonnet-5-5", "usd": 0.5, "tokens": 40, "role": "manager"},
+        {"ts": "2026-12-28T12:00:00", "event": "cost", "task": "N", "model": "claude-sonnet-5-5", "usd": 0.25, "tokens": 10},
+        {"ts": "2026-12-29T09:00:00", "event": "cost", "task": "M", "model": "claude-opus-5-5", "usd": 2.0, "tokens": 7, "role": "reviewer"},
+    ]
+    assert ef.daily_by_role(rows) == {
+        "2026-12-28": {"manager": {"tokens": 140, "usd": 2.0, "sessions": 2}, "-": {"tokens": 10, "usd": 0.25, "sessions": 1}},
+        "2026-12-29": {"reviewer": {"tokens": 7, "usd": 2.0, "sessions": 1}},
+    }
