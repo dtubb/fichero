@@ -427,9 +427,9 @@ class ActionRegistry:
         )
 
     def _emit(self, ctx: ActionContext, spec: ChangeSpec) -> None:
-        if spec.emit_fn is not None:
-            from fichero_server.api.change_stream import _emitting_agent
+        from fichero_server.api.change_stream import CHANGE_ID_LISTS, _emitting_agent, emit_change  # local: avoid cycle at module load
 
+        if spec.emit_fn is not None:
             token = _emitting_agent.set((ctx.device or {}).get("agent"))
             try:
                 spec.emit_fn(ctx, spec)
@@ -440,11 +440,6 @@ class ActionRegistry:
             return
         if not ctx.library_path or not spec.emit_type:
             return
-        from fichero_server.api.change_stream import (
-            CHANGE_ID_LISTS,
-            emit_change,
-        )  # local: avoid cycle at module load
-
         try:
             # Iterates the one declared tuple (source-model slice 2, #4920)
             # rather than naming each id list here by hand -- a kind added
