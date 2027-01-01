@@ -639,6 +639,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/diff.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/discovery.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/done.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/examples.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/expert_read.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_answers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_overrides.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/hands.py
