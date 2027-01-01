@@ -405,28 +405,23 @@ STUCK_S = 1800  # a wave lane's head parked this long is checked against the bas
 def stuck_heads(lanes: list[dict], now: float, after_s: int = STUCK_S) -> list[tuple[dict, dict, int]]:
     """(lane, step, minutes parked) for each wave lane whose cursor step is parked and has been since `after_s` ago. `entered_at` is reset by any
     change of state, so a step parked this long has had the one reason (its `why`) all that time."""
+    from fichero_builder import sweep_parked  # a held lane or a step parked from the console is a person's: never touched
+
     out = []
     for x in lanes:
         s = x["steps"][x["cursor"]] if x["id"].startswith(WAVE_LANE_PREFIX) and x["cursor"] < len(x["steps"]) else None
-        if s and s["state"] == "parked" and now - s.get("entered_at", now) >= after_s:
+        if s and s["state"] == "parked" and not sweep_parked.held_step(x, s) and now - s.get("entered_at", now) >= after_s:
             out.append((x, s, int((now - s["entered_at"]) // 60)))
     return out
 
 
-def base_sha_of(root) -> Callable[[dict, dict], str]:
-    """The test `sweep_heads` asks: the sha at which a lane's step is already on the land branch (its commits by patch, or its issues' Fixes/Closes
-    commit since it was queued), '' when it is not."""
+def base_sha_of(root, branch: str | None = None) -> Callable[[dict, dict], str]:
+    """The test `sweep_heads` asks: `sweep_parked.landed_at` against `origin/<branch>` (the repo's land branch; default [land].branch), with the
+    step's `queued_at` as `since` (a step queued before that field existed fails closed)."""
     from fichero_builder import client, sweep_parked  # the builder's modules; the planner above stays pure
 
-    branch = client.land_branch(root)
-
-    def base_has(lane: dict, s: dict) -> str:
-        tree, head = lane.get("worktree", ""), sweep_parked.head_of(s)
-        if sweep_parked.is_landed(tree, branch, head):
-            return head
-        return sweep_parked.issue_landed(tree, branch, s.get("issues", []), s.get("queued_at"))
-
-    return base_has
+    branch = branch or client.land_branch(root)
+    return lambda lane, s: sweep_parked.landed_at(lane, s, branch, s.get("queued_at"))
 
 
 def sweep_heads(lanes: list[dict], queue, now: float, base_has, dry: bool = False) -> list[dict]:
@@ -449,18 +444,18 @@ def sweep_heads(lanes: list[dict], queue, now: float, base_has, dry: bool = Fals
     return acts
 
 
-def run_feed(root, client, queue, fetch=None, cluster=None, base_has=None, now=None, dry=False) -> dict:
+def run_feed(root, client, queue, fetch=None, cluster=None, base_has=None, now=None, dry=False, branch=None) -> dict:
     """The builder's round (#8653): a wave lane's head parked 30 minutes or more is closed or moved aside (`sweep_heads`); then the first open
     milestone in build order that still has an open issue is planned for 40 workers, its handed-out issues go to the hungry wave lanes through
     `queue.add`, a lane with nothing handed out takes a never-queued chain of After steps blockers-first (`feed`), and every handed-out or held
     issue is journalled. `queue` is the queue module (its `load`, `add`, `landed` and `reorder`); `client` is `GhClient` (or a fake with the same `get`).
     Each brief is a file written by `milestone.write_briefs` (the brief tool's issue text, the project's [brief].rules and the test-to-spec line);
-    `fetch`, `cluster`, `base_has` and `now` are replaceable by a test. `dry`: nothing is written, queued or journalled; the result says what would be."""
+    `branch` is the repo's land branch (default [land].branch); `fetch`, `cluster`, `base_has` and `now` are replaceable by a test. `dry`: nothing is written, queued or journalled; the result says what would be."""
     from fichero_builder import brief_tool, journal, milestone  # the builder's modules; the planner above stays pure
 
     now = time.time() if now is None else now
     lanes = queue.load()
-    acts = sweep_heads(lanes, queue, now, base_has or base_sha_of(root), dry)
+    acts = sweep_heads(lanes, queue, now, base_has or base_sha_of(root, branch), dry) if stuck_heads(lanes, now) else []  # the base is read only when a head is stuck
     for a in acts:
         dry or journal.append("waves", state="head-" + a["kind"], lane=a["lane"], step=a["step"], why=f"parked {a['minutes']} min: {a['why']}")
     lanes = queue.load() if acts and not dry else lanes

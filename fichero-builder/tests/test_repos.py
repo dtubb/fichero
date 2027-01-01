@@ -107,3 +107,30 @@ def test_the_loop_feeds_each_repo_of_the_table_through_when_due(tmp_path, monkey
         if t.name == "waves-feed":
             t.join(5)
     assert sorted(seen) == ["o/beta", "o/main"]
+
+
+def test_a_head_parked_30_minutes_is_swept_in_each_repo_against_that_repos_own_base(tmp_path, monkeypatch):
+    """#9520: the feed round's head sweep goes through the repo's queue view (which has `landed` and `reorder`) and reads that repo's land branch."""
+    _table(tmp_path)
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setattr(journal, "append", lambda *a, **k: None)
+    monkeypatch.setattr(waves, "open_milestone_titles", lambda client: [])
+    branches = []
+    monkeypatch.setattr(waves, "base_sha_of", lambda root, branch=None: branches.append(branch) or (lambda ln, s: ""))
+
+    def stuck(lane_id, repo=None):
+        old = 1.0  # entered_at long ago
+        steps = [{"step": "wb-1", "issues": [1], "state": "parked", "entered_at": old, "why": "x"}, {"step": "wb-2", "issues": [2], "state": "queued", "entered_at": old}]
+        return {**lane(lane_id, repo), "steps": steps}
+
+    class Q(FakeQueue):
+        moved = []
+
+        def reorder(self, lane_id, step, action, to=None, why=""):
+            self.moved.append((lane_id, step, action))
+            return ""
+
+    q = Q([stuck("wave-builder-1"), stuck("wave-builder-2", "beta")])
+    repos.feed_all(tmp_path, q, lambda slug: None, fetch_for=lambda slug: None)
+    assert sorted(branches) == ["integration", "trunk"]
+    assert sorted(q.moved) == [("wave-builder-1", "wb-1", "move"), ("wave-builder-2", "wb-1", "move")]

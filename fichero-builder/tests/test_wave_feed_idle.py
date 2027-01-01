@@ -134,3 +134,30 @@ def test_builder_waves_feed_dry_run_prints_the_round_and_a_real_run_is_refused(m
     assert m.main(["waves", "feed", "--dry-run", "--root", str(tmp_path)]) == 0
     assert seen == {"dry": True} and "would queue #5 on wave-builder-1: next unbuilt step in build order" in capsys.readouterr().out
     assert m.main(["waves", "feed"]) == 2
+
+
+def test_a_head_a_person_parked_is_neither_closed_nor_moved_aside(monkeypatch, tmp_path):
+    console = step([5], "parked", age_s=60 * 60)
+    console["why"] = "parked from the console"
+    held = lane("wave-builder-2", [step([8], "parked", age_s=60 * 60), step([9], "queued")])
+    held["hold"] = True
+    mine = lane("wave-builder-1", [console, step([6], "queued")])
+    out, q, _ = run(monkeypatch, tmp_path, [issue(7)], [mine, held], base_has=lambda ln, s: "abc1234")
+    assert q.landed_calls == [] and q.moved == [] and out["acts"] == []
+
+
+def test_the_base_is_read_only_when_a_head_is_stuck(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(waves, "base_sha_of", lambda root, branch=None: calls.append(branch) or (lambda ln, s: ""))
+    run(monkeypatch, tmp_path, [issue(7)], [lane("wave-builder-1", [step([5], "parked", age_s=60)])])
+    assert calls == []
+
+
+def test_a_step_never_timed_is_never_landed_by_its_issues(tmp_path, monkeypatch):
+    from fichero_builder import sweep_parked
+
+    monkeypatch.setattr(sweep_parked, "is_landed", lambda *a, **k: False)
+    monkeypatch.setattr(sweep_parked, "issue_landed", lambda *a, **k: "deadbeef")
+    ln, s = lane("wave-builder-1"), {"step": "wb-5", "issues": [5], "state": "parked"}
+    assert sweep_parked.landed_at(ln, s, "integration", None) == ""
+    assert sweep_parked.landed_at(ln, s, "integration", 1.0) == "deadbeef"
