@@ -141,8 +141,8 @@ def test_a_milestone_with_nothing_open_falls_through_to_the_next(tmp_path, monke
 
 
 def test_current_fixes_is_fed_first_to_at_most_two_lanes_and_the_rest_of_the_lanes_go_on_in_build_order(tmp_path, monkeypatch):
-    """#9393: the open `current-fixes` milestone is fed before the build order, whatever its place in the milestone list, and
-    takes at most two lanes a round; the third lane takes the build order."""
+    """`plan.waves.builder-runs-waves` (#9393): the open `current-fixes` milestone is fed before the build order, whatever its place in the
+    milestone list, and takes at most two lanes a round; the third lane takes the build order."""
     (tmp_path / "harness.toml").write_text("[brief]\nrules = \"\"\n")
     monkeypatch.setattr(journal, "STATE", tmp_path / "state")
     monkeypatch.setattr(journal, "append", lambda *a, **k: None)
