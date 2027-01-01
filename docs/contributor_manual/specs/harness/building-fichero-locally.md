@@ -6243,6 +6243,11 @@ and `local.scale.builder-answers-what-a-rule-can`. Six [OK] switches of 2026-11-
   again. Today the limit is two rounds per send and a send-back sets the count to 0; two steps took 24 and 25 rounds.
   Test: fichero-builder/tests/test_loop.py (a step red over two sessions is sent three
   times, then parked with one alert). (#6589)
+  Built (#9263): the step also keeps `attempts`, every fix round it was ever sent, which no answer clears; past
+  `[loop].max_attempts` (code default 6, `attempts.MAX`), or when a red's findings name the same issue, commit, file or
+  behaviour id as the last fix round's (`queue.same_blocker`), no fix is sent and the step is parked with one alert
+  that carries every finding. Not yet: the per-step spend ceiling, and the `max_attempts` key in harness.toml (pinned).
+  Tests: fichero-builder/tests/test_attempt_ceiling.py.
 - `local.speed.repeat-waiting-is-not-retried` [OK] — a WAITING for a step whose last WAITING is unanswered and names
   the same blocker (the same issue number, commit, file or behaviour id) adds its text to the first alert and parks the
   step; the `[loop].blocked_hours` retry does not start a session for it. Today the retry starts a fresh session that

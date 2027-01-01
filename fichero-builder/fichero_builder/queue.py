@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
@@ -938,7 +938,7 @@ def _run_stage(procs: Procs, lane: dict, held: list) -> dict:
 def send_fix(lane: dict, s: dict, text: str, findings: str, why: str, procs: Procs, handles: dict, move) -> None:
     """One fix round for a step: count it, keep its findings, and put the brief into the lane's live session; with none, write the brief
     plus the findings as the step's resume brief and queue it (a new session)."""
-    s["rounds"] += 1
+    s["rounds"], s["attempts"] = s["rounds"] + 1, s.get("attempts", 0) + 1  # attempts: #9263, never cleared by an answer
     s["fix_rounds"] = s.get("fix_rounds", 0) + 1
     s.setdefault("fix_findings", []).append(findings[-1500:])
     live = handles.get(lane["id"])
@@ -1790,16 +1790,16 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
             move(s, "red", r["why"])
             move(s, "done", "autofix " + ", ".join(x["class"] for x in res["rows"]) + ": the check runs again, no message to the worker")
             return True
-    capped = s.get("fix_rounds", 0) >= MAX_ROUNDS[0]
-    if r.get("kind") in ("red", "not-ready", "refused") and not ask and capped and lane.get("kind") != "external":
+    ceiling = attempts.stop(s, r.get("findings") or r["why"], same_blocker) if r.get("kind") in ("red", "not-ready", "refused") else None
+    if r.get("kind") in ("red", "not-ready", "refused") and not ask and (s.get("fix_rounds", 0) >= MAX_ROUNDS[0] or ceiling) and lane.get("kind") != "external":
         # local.speed.rounds-are-capped-per-step: the step's own count, kept across sessions and retries; only a manager's answer clears it
         every = "\n".join(f"round {i}: {f}" for i, f in enumerate(s.get("fix_findings", []), 1))
-        spent = f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}"
+        spent = (f"{ceiling[1]}: {r['why']}" if ceiling else f"fix rounds spent ({s['fix_rounds']} of [loop].max_rounds): {r['why']}")
         block(s, f"{spent}\nladder log: {r.get('evidence', '')}\nevery finding:\n{every}\nlast: {r.get('findings', '')}".strip(), ACTIONS,
               evidence="", red=True)  # the question file above is the evidence: it lists every round
         # #6893: parked with that one alert, so the lane goes on to its next step; the alert's answer sends it again
         _park(lane, s, spent)
-        journal.append("auto", rule="fix-rounds-spent-parks", lane=lane["id"], step=s["step"], detail=f"fix rounds spent: parked with one alert: {r['why'][:200]}")
+        journal.append("auto", rule=ceiling[0] if ceiling else "fix-rounds-spent-parks", lane=lane["id"], step=s["step"], detail=f"fix rounds spent: parked with one alert: {r['why'][:200]}")
         store(lane)
         if off_cursor or lane["cursor"] >= len(lane["steps"]) or lane["steps"][lane["cursor"]] is s:
             return False
@@ -4858,7 +4858,7 @@ def publish_all(root, out=print) -> None:
 def apply_loop_cfg(cfg: dict) -> None:
     global ROUNDS
     ROUNDS = int(cfg.get("rounds", ROUNDS))
-    MAX_ROUNDS[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0]))
+    MAX_ROUNDS[0], attempts.MAX[0] = int(cfg.get("max_rounds", MAX_ROUNDS[0])), int(cfg.get("max_attempts", attempts.MAX[0]))
     ONLY[0], DISPATCH[0], lane_priority.PRIORITY[0] = (tuple(cfg.get(k, ())) for k in ("only", "dispatch", "priority"))
     BLOCKED_H[0], waiting.KEEP_H[0] = float(cfg.get("blocked_hours", BLOCKED_H[0])), float(cfg.get("keep_waiting_hours", 6.0))  # #8491
     CLOSE_IDLE[0], daily_window.HOURS[0] = bool(cfg.get("close_idle_sessions", False)), daily_window.daily_hours_of(cfg.get("daily_hours", daily_window.HOURS[0]))  # #8592
