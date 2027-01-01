@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import shutil
 
-import pytest
-
 from fichero_server.importers import ingest as ingest_module
 from fichero_server.models import Status
 from tests.fixture_paths import sample_file

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import ctypes
 import hashlib
 import json
@@ -533,9 +534,16 @@ def ingest_file(
         # each page is searchable on its own.
         # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
         if file_type == FileType.pdf:
-            created_pages = _create_pdf_page_children(
-                doc, content_path, db, auto_embed=auto_embed
-            )
+            try:
+                created_pages = _create_pdf_page_children(
+                    doc, content_path, db, auto_embed=auto_embed
+                )
+            except Exception:
+                # The file fails whole (#9508): its row and its library copy go, and the caller records a failed stub.
+                _discard_failed_pdf(
+                    db, doc, content_path if mode in (IngestMode.COPY, IngestMode.MOVE) else None
+                )
+                raise
             # The PDF's own annotation layer survives import (bbox step 3,
             # 2026-08-25): highlights/notes made in Preview/Acrobat land as
             # Annotation rows on their page children, with node-frame
@@ -752,6 +760,40 @@ def _choose_pdf_page_records(
     return kreuzberg_records, None
 
 
+def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
+    """Remove the pages of a failed PDF whose batches already committed (#9508).
+
+    If the removal itself fails, the pages are marked failed instead, so no page of a failed file reads as done.
+    """
+    if not pages:
+        return
+    try:
+        with db.transaction():
+            for page in pages:
+                db.delete(page)
+    except Exception as exc:
+        logger.error("Could not remove %d committed pages of a failed PDF; marking them failed: %s", len(pages), exc)
+        for page in pages:
+            page.status = Status.failed
+            try:
+                db.save(page)
+            except Exception as save_exc:
+                logger.error("Could not mark page %s failed: %s", page.id, save_exc)
+
+
+def _discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
+    """Remove a PDF row whose page import failed, and the library copy it made (#9508)."""
+    try:
+        db.delete(doc)
+    except Exception as exc:
+        logger.error("Could not remove failed PDF %s: %s", doc.name, exc)
+    if copy is not None:
+        try:
+            copy.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("Could not remove copy of failed PDF %s: %s", copy, exc)
+
+
 def _create_pdf_page_children(
     parent_doc: Document,
     path: Path,
@@ -853,6 +895,7 @@ def _create_pdf_page_children(
             pdf_doc.close()
         return []
 
+    # `pages` holds only pages whose batch committed: a batch that fails rolls back on its own.
     pages: list[Document] = []
     # #4395: count embedding OUTCOMES BY REASON, not just successes. One
     # warning per document is thousands of unread lines on a real import;
@@ -860,61 +903,70 @@ def _create_pdf_page_children(
     # working?" without anyone reading code.
     embed_counts: dict[str, int] = {"embedded": 0}
     try:
-        for page_index, page_dict in enumerate(page_records):
-            page_number = page_dict.get("page_number") or (len(pages) + 1)
-            page_label = (
-                _page_label_for(pdf_doc, page_index)
-                if pdf_doc is not None
-                else None
-            )
-            content = page_dict.get("content") or ""
-            page_doc = Document(
-                parent_id=parent_doc.id,
-                doc_type=DocType.page,
-                file_type=None,  # a page is not a file in itself
-                name=f"{parent_doc.name} - Page {page_number}",
-                sequence=page_number,
-                page_label=page_label,
-                status=Status.completed,
-                page_content=content if content else None,
-                metadata={
-                    "pdf_parent_id": parent_doc.id,
-                    "pdf_parent_name": parent_doc.name,
-                    "pdf_path": str(path),  # so frontend can render page thumbnail locally
-                    "page_number": page_number,
-                    "is_blank": bool(page_dict.get("is_blank")),
-                    "text_extracted": bool(content),
-                    "text_length": len(content),
-                },
-            )
-            db.save(page_doc)
-
-            # Persist per-page structured outputs (tables, image OCR /
-            # descriptions) as artifacts on the page Document. (#885)
-            _save_pdf_page_artifacts(page_doc, page_dict, db)
-
-            # Capture the page's existing text-layer geometry (#4418). Free:
-            # the rectangles are already in the file and we are already
-            # holding the page open.
-            _save_pdf_text_layer_geometry(page_doc, pdf_doc, page_index, db)
-
-            if auto_embed and page_doc.page_content:
-                try:
-                    if db.embed(page_doc):
-                        embed_counts["embedded"] += 1
-                    else:
-                        outcome = getattr(db, "last_embed_outcome", None)
-                        reason = getattr(outcome, "reason", None) or "unknown"
-                        embed_counts[reason] = embed_counts.get(reason, 0) + 1
-                except Exception as exc:
-                    logger.debug("Embedding failed for page %s: %s", page_number, exc)
-                    embed_counts["embedding_failed"] = (
-                        embed_counts.get("embedding_failed", 0) + 1
+        for batch_start in range(0, len(page_records), _PDF_PAGE_BATCH):
+            batch_pages: list[Document] = []
+            # One committed transaction per batch (#9508): a fault inside it rolls back only this batch.
+            with db.transaction():
+                for page_index in range(batch_start, min(batch_start + _PDF_PAGE_BATCH, len(page_records))):
+                    page_dict = page_records[page_index]
+                    page_number = page_dict.get("page_number") or (page_index + 1)
+                    page_label = (
+                        _page_label_for(pdf_doc, page_index)
+                        if pdf_doc is not None
+                        else None
                     )
+                    content = page_dict.get("content") or ""
+                    page_doc = Document(
+                        parent_id=parent_doc.id,
+                        doc_type=DocType.page,
+                        file_type=None,  # a page is not a file in itself
+                        name=f"{parent_doc.name} - Page {page_number}",
+                        sequence=page_number,
+                        page_label=page_label,
+                        status=Status.completed,
+                        page_content=content if content else None,
+                        metadata={
+                            "pdf_parent_id": parent_doc.id,
+                            "pdf_parent_name": parent_doc.name,
+                            "pdf_path": str(path),  # so frontend can render page thumbnail locally
+                            "page_number": page_number,
+                            "is_blank": bool(page_dict.get("is_blank")),
+                            "text_extracted": bool(content),
+                            "text_length": len(content),
+                        },
+                    )
+                    db.save(page_doc)
 
-            _touch_ancestor_documents(db, page_doc.parent_id)
+                    # Persist per-page structured outputs (tables, image OCR /
+                    # descriptions) as artifacts on the page Document. (#885)
+                    _save_pdf_page_artifacts(page_doc, page_dict, db)
 
-            pages.append(page_doc)
+                    # Capture the page's existing text-layer geometry (#4418). Free:
+                    # the rectangles are already in the file and we are already
+                    # holding the page open.
+                    _save_pdf_text_layer_geometry(page_doc, pdf_doc, page_index, db)
+
+                    if auto_embed and page_doc.page_content:
+                        try:
+                            if db.embed(page_doc):
+                                embed_counts["embedded"] += 1
+                            else:
+                                outcome = getattr(db, "last_embed_outcome", None)
+                                reason = getattr(outcome, "reason", None) or "unknown"
+                                embed_counts[reason] = embed_counts.get(reason, 0) + 1
+                        except Exception as exc:
+                            logger.debug("Embedding failed for page %s: %s", page_number, exc)
+                            embed_counts["embedding_failed"] = (
+                                embed_counts.get("embedding_failed", 0) + 1
+                            )
+
+                    _touch_ancestor_documents(db, page_doc.parent_id)
+
+                    batch_pages.append(page_doc)
+            pages.extend(batch_pages)
+    except Exception:
+        _discard_committed_pages(db, pages)
+        raise
     finally:
         if pdf_doc is not None:
             pdf_doc.close()
@@ -1768,7 +1820,9 @@ def ingest_folder(
                 _raise_if_changed_while_read(file_path, before)
                 pending_links.append((doc, source_key, checksum))
             else:
-                with db.transaction():
+                # A PDF runs outside the file's transaction: its page batches commit on their own (#9508). Nested
+                # inside one, they would all wait for the outer commit and the memory would be held the same way.
+                with contextlib.nullcontext() if file_type == FileType.pdf else db.transaction():
                     doc = ingest_file(
                         file_path,
                         mode=mode,
