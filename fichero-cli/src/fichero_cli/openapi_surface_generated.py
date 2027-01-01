@@ -6194,6 +6194,18 @@ def register_generated_openapi_commands(
             return client.request("GET", endpoint_path, params=params)
         invoke(ctx, op_call)
 
+    @target_app.command("get-working-reading")
+    def documents_get_working_reading_get(
+        ctx: typer.Context,
+        doc_id: str = typer.Argument(..., help='Doc Id'),
+    ) -> None:
+        """Get Working Reading (GET /api/documents/{doc_id}/working-reading)."""
+        def op_call(client: FicheroClient) -> Any:
+            endpoint_path = f"/api/documents/{doc_id}/working-reading"
+            params = None
+            return client.request("GET", endpoint_path, params=params)
+        invoke(ctx, op_call)
+
     @target_app.command("patch-workspace-items")
     def documents_patch_workspace_items_patch(
         ctx: typer.Context,
