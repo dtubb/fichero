@@ -452,9 +452,9 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.pair-code-is-single-use-and-rate-limited` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`; `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request` | #5049 |
 | `sharing.device-token-stored-as-hash` | **[OK]** | `fichero-server/src/fichero_server/security/accounts.py::hash_token` | #5049 |
 | `sharing.library-not-given-keeps-nothing` | **[PARTIAL]** | `fichero/fichero/Services/PairingSequence.swift::confirmLibrary` | #3273 |
-| `sharing.multiuser-switch-only-from-the-socket` | **[BROKEN]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (via `POST /api/actions/invoke`, no socket check); `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (owner password, no socket check) | #NEW-4, #5049, #3284 |
-| `sharing.hand-started-engine-stays-on-loopback` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host` (0.0.0.0 accepted with the acknowledgement) | #NEW-5, #2603 |
-| `sharing.tailscale-never-funnel` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call, no guard) | #5311 |
+| `sharing.multiuser-switch-only-from-the-socket` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (via `POST /api/actions/invoke`, no socket check); `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (owner password, no socket check) | #NEW-4, #5049, #3284 |
+| `sharing.hand-started-engine-stays-on-loopback` | **[OK]** | `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host` (0.0.0.0 accepted with the acknowledgement) | #NEW-5, #2603 |
+| `sharing.tailscale-never-funnel` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call, no guard) | #5311 |
 | `sharing.tailscale-cli-found-in-the-app` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::tailscale_cli` | #5317 |
 | `sharing.clone-a-shared-library` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_manifest`; `fichero-cli/src/fichero_cli/__main__.py::library_clone` | #5239 |
 | `sharing.clone-carries-no-credential` | **[OK]** | `fichero-server/src/fichero_server/api/routes/library/sync.py::get_sync_object` | #5239 |
@@ -1215,7 +1215,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   the host's spelling, standardized and case-insensitive. A host that gives nothing, or a step that fails, also discards
   the token. Built in Swift and not run on two Macs: `fichero/fichero/Services/PairingSequence.swift::confirmLibrary`;
   test `fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift`.
-- `sharing.multiuser-switch-only-from-the-socket` — **[BROKEN]** (→ #NEW-4; umbrella #5049, #3284) only this Mac's own
+- `sharing.multiuser-switch-only-from-the-socket` — **[PARTIAL]** (→ #NEW-4; umbrella #5049, #3284; #9441) only this Mac's own
   app, over its Unix socket, turns Multi-user on or off and sets the owner password; a network caller never does.
   Today `fichero-server/src/fichero_server/api/routes/auth/pairing.py::set_multiuser` and
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::set_owner_password` refuse any transport but the socket
@@ -1227,17 +1227,21 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   environment `FICHERO_MULTIUSER` still sets it too (`fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled`,
   `::gate_env_at_start`, `pairing.py::_set_multiuser_action`,
   `fichero-server/src/fichero_server/workflows/tools/cli_agent.py`).
+  Built (#9441): `POST /api/actions/invoke` and the undo routes refuse `sharing.set_multiuser` off the socket (403;
+  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS`); test
+  `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Owed: the owner's password by
+  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket.
 
 #### Transport
 
-- `sharing.hand-started-engine-stays-on-loopback` — **[PARTIAL]** (→ #NEW-5; #2603) an engine started by hand binds
-  loopback unless the shared-secret risk acknowledgement is set, and `::` is always refused. But `0.0.0.0` is still
-  accepted with the acknowledgement, which `sharing.listener-is-lan-only-not-wildcard` says never happens. Built:
+- `sharing.hand-started-engine-stays-on-loopback` — **[OK]** (→ #NEW-5; #2603) an engine started by hand binds
+  loopback unless the shared-secret risk acknowledgement is set, and `::` is always refused. `0.0.0.0` is refused with or
+  without the acknowledgement, as `sharing.listener-is-lan-only-not-wildcard` says (#9441). Built:
   `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host`; tests
   `fichero-server/tests/unit/security/test_bind_host.py`.
-- `sharing.tailscale-never-funnel` — **[PARTIAL]** (→ #5311) the engine reaches the tailnet only by `tailscale serve` to its
-  loopback port and never runs `tailscale funnel`. Today this holds only because the code does it that way: no guard
-  test fails on a `funnel` call. Code: `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call).
+- `sharing.tailscale-never-funnel` — **[OK]** (→ #5311) the engine reaches the tailnet only by `tailscale serve` to its
+  loopback port and never runs `tailscale funnel`. Built (#9441): a guard test fails on any `funnel` call
+  (`fichero-server/tests/unit/security/test_tailscale_serve.py::test_the_engine_never_runs_tailscale_funnel_9441`). Code: `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call).
 - `sharing.tailscale-cli-found-in-the-app` — **[OK]** (→ #5317) when `tailscale` is not on PATH, the engine uses the CLI
   inside the Tailscale application bundle, so a Mac that only has Tailscale installed as an application still gets its forward. Built:
   `fichero-server/src/fichero_server/security/tailscale_serve.py::tailscale_cli`; test

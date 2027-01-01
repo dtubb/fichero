@@ -154,3 +154,12 @@ def test_a_uds_only_engine_never_forwards_to_a_port_it_does_not_bind(cli) -> Non
     }
     assert ts.start_for_engine(sharing, log=log) is None
     assert ts.start_for_engine({**sharing, "FICHERO_TCP_TLS_ALSO": "1"}, log=log) == ("tailscale", 8765)
+
+
+def test_the_engine_never_runs_tailscale_funnel_9441(cli) -> None:
+    """`sharing.tailscale-never-funnel`: every call the module makes is `serve`, never `funnel`."""
+    ts.ensure_forward(8765, "tailscale")
+    ts.remove_forward(8765, "tailscale")
+    assert cli.calls and all(c[0] == "serve" for c in cli.calls)
+    source = open(ts.__file__, encoding="utf-8").read()
+    assert '"funnel"' not in source and "'funnel'" not in source
