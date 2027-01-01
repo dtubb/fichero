@@ -145,7 +145,19 @@ def test_a_failure_after_the_pages_leaves_one_failed_row_and_the_source(db, tmp_
 
     monkeypatch.setattr(ingest_module, "_copy_to_library", remember_copy)
 
+    page_ids: set[str] = set()
+
     def fail_after_the_pages(docs):
+        # The rows a page carries by the time the save fails: an annotation and a queued job (#9508).
+        from fichero_server.execution import jobs
+        from fichero_server.importers.derivatives import EMBED_KIND
+        from fichero_server.models.knowledge import Annotation, AnnotationKind
+
+        for doc in docs:
+            for page in db.query(Document, parent_id=doc.id):
+                page_ids.add(page.id)
+                db.save(Annotation(document_id=page.id, page_id=page.id, kind=AnnotationKind.note, text="forced"))
+                jobs.enqueue(db, EMBED_KIND, page.id)
         raise RuntimeError("forced: a job row could not be written")
 
     ingest_module.ingest_folder(
@@ -163,3 +175,12 @@ def test_a_failure_after_the_pages_leaves_one_failed_row_and_the_source(db, tmp_
     assert [d for d in docs if d.doc_type == DocType.page] == []
     assert copies and not copies[0].exists(), "the library copy of the failed PDF was left behind"
     assert source.exists(), "the MOVE source was deleted although the import failed"
+    assert page_ids, "on_saved saw no pages, so the orphan checks below prove nothing"
+
+    from fichero_server.models.knowledge import Annotation
+
+    orphan_annotations = [a for a in db.query(Annotation) if a.document_id in page_ids]
+    assert orphan_annotations == [], "an annotation of a removed page is still in the library"
+    marks = ", ".join("?" * len(page_ids))
+    orphan_jobs = db.execute_fetchall(f"SELECT id FROM jobs WHERE subject IN ({marks})", sorted(page_ids))
+    assert orphan_jobs == [], "a job of a removed page is still in the library"
