@@ -2,11 +2,15 @@
 and validates them. A bad finding is refused by name and the rest of the directory is still read."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from typing import Literal
 from pathlib import Path
 
+from .bulk_triage import norm as normalise_title
 from .waves import REPO as FICHERO_REPO
 
 SEVERITIES = ("P0", "P1", "P2", "P3")
@@ -97,3 +101,96 @@ def read_research_bugs(path: Path) -> tuple[list[Finding], list[Refusal]]:
                              expected=got["expected"], actual=got["what_happened"], severity="P2",
                              source={"lane": "research", "commit": ""}))
     return found, refused
+
+
+# --- Dedup (#9351, Step 1.2) ---
+
+
+def signature(f: Finding) -> str:
+    """The `test` id, else a hash of the first five `stack` frames with line numbers dropped and paths cut to their last two
+    components (ponytail: a repository-root-relative path needs the root, which a finding does not carry); "" with neither."""
+    if f.test:
+        return f.test
+    if not f.stack:
+        return ""
+    frames = []
+    for frame in f.stack[:5]:
+        path, _, rest = re.sub(r":\d+(?::\d+)?", "", frame).strip().partition(" ")
+        frames.append("/".join(path.split("/")[-2:]) + " " + rest.strip())
+    return hashlib.sha256("\n".join(frames).encode()).hexdigest()[:16]
+
+
+def finding_id(f: Finding) -> str:
+    """A hash of the finding's content: the same finding read twice has the same id."""
+    return hashlib.sha256(json.dumps(asdict(f), sort_keys=True).encode()).hexdigest()[:12]
+
+
+@dataclass(frozen=True)
+class Known:
+    """An issue already in the repository, open or closed, as the filer reads it."""
+    number: int
+    title: str
+    state: Literal["open", "closed"]
+    signature: str = ""
+    sightings: int = 1
+    seen_ids: frozenset[str] = frozenset()
+    closed_commit: str = ""
+
+
+@dataclass(frozen=True)
+class Action:
+    kind: Literal["file", "comment", "reopen"]
+    finding: Finding
+    number: int | None  # None for a new issue
+    count: int
+    comment: str = ""
+
+
+def _comment(f: Finding, count: int) -> str:
+    ev = ", ".join(f.evidence) or "none"
+    return (f"Seen {count} times. Latest source: {f.source['lane']} at {f.source['commit']}. Evidence: {ev}.\n"
+            f"<!-- finding:{finding_id(f)} -->")
+
+
+def plan(findings: list[Finding], known: list[Known], newer: Callable[[str, str], bool]) -> list[Action]:
+    """One action per matched issue or new defect, in input order. Two findings are one when their normalised titles or their
+    non-empty signatures are equal, against `known` (open and closed) and earlier findings of the run. A match on an open issue is
+    a comment; on a closed one a reopen when `newer(commit, closed_commit)`, else a comment; never a second issue. A finding
+    whose id an issue, or an earlier finding of the run, already carries is skipped. Later findings of a run that match a new
+    defect fold into its `file` action's count."""
+    acts: list[Action] = []
+    by_title: dict[str, Known] = {}
+    by_sig: dict[str, Known] = {}
+    for k in sorted(known, key=lambda k: k.state != "open"):  # an open issue wins over a closed one of the same title
+        by_title.setdefault(normalise_title(k.title), k)
+        if k.signature:
+            by_sig.setdefault(k.signature, k)
+    # per action index: (normalised title, signature, ids seen) of the issue or new defect that action stands for
+    pending: list[tuple[str, str, frozenset[str]]] = []
+    for f in findings:
+        t, sig, fid = normalise_title(f.title), signature(f), finding_id(f)
+        i = next((n for n, (pt, ps, _) in enumerate(pending) if pt == t or (sig and ps == sig)), None)
+        if i is not None:
+            pt, ps, ids = pending[i]
+            if fid in ids:
+                continue
+            pending[i] = (pt, ps or sig, ids | {fid})
+            a = acts[i]
+            count = a.count + 1
+            if a.kind == "file":
+                acts[i] = Action("file", a.finding, None, count)
+            else:
+                acts[i] = Action(a.kind, f, a.number, count, _comment(f, count))
+            continue
+        match = by_title.get(t) or (by_sig.get(sig) if sig else None)
+        if match is None:
+            pending.append((t, sig, frozenset({fid})))
+            acts.append(Action("file", f, None, 1))
+            continue
+        if fid in match.seen_ids:
+            continue
+        count = match.sightings + 1
+        kind = "reopen" if match.state == "closed" and newer(f.source["commit"], match.closed_commit) else "comment"
+        pending.append((t, sig or match.signature, match.seen_ids | {fid}))
+        acts.append(Action(kind, f, match.number, count, _comment(f, count)))
+    return acts

@@ -24,6 +24,11 @@ def test_each_class_needs_its_evidence_and_a_residue_or_an_owner_test_is_never_c
     assert d[5]["class"] == "keep" and d[6]["class"] == "question" and d[8]["class"] == "keep", "a PARTIAL line closes nothing"
 
 
+def test_a_leading_fix_or_bug_prefix_does_not_make_a_title_new():
+    d = bt.classify([issue(2, "fix: Reader shows the wrong page")], [issue(99, "reader shows the wrong page")], fixes={}, residue=set(), cites={})
+    assert d[0]["class"] == "duplicate" and "#99" in d[0]["evidence"]
+
+
 def test_a_spec_line_closes_only_the_issue_in_its_own_leading_parenthesis(tmp_path, monkeypatch):
     from fichero_builder import triage
     s = tmp_path / "s.md"
