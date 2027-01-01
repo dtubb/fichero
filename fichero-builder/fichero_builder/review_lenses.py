@@ -56,7 +56,12 @@ Localization: every new user-facing string is a localized key in the String Cata
 Organization: the code sits in the module and folder its kind belongs to (views with views, stores with stores, routes under api/routes, tests mirroring the source); a file growing past its folder's size rule is split by responsibility, not by line count.
 NOT READY where a route is untyped, unauthenticated or unpaged, a model accepts unbounded input, or a sentence is concatenated; otherwise a note."""
 
-LENSES = f"{PERFORMANCE}\n\n{SECURITY}\n\n{APP_SCREEN}\n\n{SIMPLICITY}\n\n{DUPLICATION}\n\n{ONE_PATH}\n\n{PRACTICE}\n\n{ACCESSIBILITY}\n\n{API_AND_STRUCTURE}"
+TESTS_TO_SPEC = """\
+LENS: Tests to spec (#9253). Every spec behaviour the batch cites (a `Behaviour: <id>` trailer, or the step's Behaviours line) needs a test that names its id and asserts the spec's "Done when" outcome, not only that the code runs.
+The TESTS TO SPEC block above lists each cited id that no test in the diff names. Each is NOT READY, naming the id and where its test belongs (beside the code that does the work; FicheroCore Tests where the logic lives).
+A test that only exercises the code, without asserting the outcome the spec states, is a finding (file:line). A behaviour the diff adds that the spec does not yet state is NOT READY until its spec bullet is written."""
+
+LENSES = f"{PERFORMANCE}\n\n{SECURITY}\n\n{APP_SCREEN}\n\n{SIMPLICITY}\n\n{DUPLICATION}\n\n{ONE_PATH}\n\n{PRACTICE}\n\n{ACCESSIBILITY}\n\n{API_AND_STRUCTURE}\n\n{TESTS_TO_SPEC}"
 
 # the files whose change touches the security surface: an entitlement, an ATS exception (Info.plist), a route's module
 _SURFACE = re.compile(r"(\.entitlements$|(^|/)Info[^/]*\.plist$|(^|/)api/routes/.+\.py$)")
@@ -154,6 +159,27 @@ def one_path_block(diff: str, existing_defs: list[tuple[str, int, str]], existin
             "listing (a `git grep` of the tree) is what you have:\n" + ("\n".join(lines) or "none"))
 
 
+def tests_to_spec_block(log: str, diff: str) -> str:
+    """#9253: the prompt's TESTS TO SPEC block. Each behaviour id a `Behaviour:` trailer of the batch cites, that no added line of a
+    test file in the diff names. Never empty."""
+    from fichero_builder.landed import BEHAVIOUR_ID  # the one parser of the trailer; landed imports nothing of this package at load
+    cited = sorted(set(BEHAVIOUR_ID.findall(log)))
+    if not cited:
+        return "TESTS TO SPEC: none (the batch cites no behaviour id)"
+    tested, path = [], ""
+    for ln in diff.splitlines():
+        if ln.startswith("+++ "):
+            path = ln[4:].removeprefix("b/")
+        elif ln.startswith("+") and not ln.startswith("+++") and _TESTDIR.search(path):
+            tested.append(ln[1:])
+    tested_text = "\n".join(tested)
+    missing = [i for i in cited if i not in tested_text]
+    if not missing:
+        return "TESTS TO SPEC: every cited behaviour has a test in the diff that names it: " + ", ".join(cited)
+    return ("TESTS TO SPEC (NOT READY: no test in the diff names these behaviour ids; each test belongs beside the code it proves): "
+            + ", ".join(missing))
+
+
 # The path-to-area map (#6600): a hotspot and a reviewer finding land in the same bucket. First match wins; a directory under
 # `Views/` or the engine package names its own area, and what matches nothing is "other".
 _AREA_PATTERNS = (
@@ -193,10 +219,10 @@ def skips_model(name_status: str, build_paths: tuple, guard_inputs: dict) -> boo
 
 def lenses_for(name_status: str) -> str:
     """#8219: the lenses a diff can use. The app-screen and accessibility lenses need a Swift or catalog path, the platform-practice
-    lens a Swift or Python one; performance, security, simplicity, duplication and API/placement always stay."""
+    lens a Swift or Python one; performance, security, simplicity, duplication, API/placement and tests to spec always stay."""
     paths = [p.lower() for p in paths_of(name_status)]
     swift = any(p.endswith(_SWIFT) or ".xcassets/" in p for p in paths)  # an asset catalog is a folder
     code = any(p.endswith(_SWIFT + (".py",)) for p in paths)
     keep = [PERFORMANCE, SECURITY] + ([APP_SCREEN] if swift else []) + [SIMPLICITY, DUPLICATION, ONE_PATH] + ([PRACTICE] if code else []) \
-        + ([ACCESSIBILITY] if swift else []) + [API_AND_STRUCTURE]
+        + ([ACCESSIBILITY] if swift else []) + [API_AND_STRUCTURE, TESTS_TO_SPEC]
     return "\n\n".join(keep)
