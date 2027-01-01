@@ -74,15 +74,18 @@ from fichero_server.models import Artifact, Document, DocType, FileType, Status 
 if TYPE_CHECKING:
     from fichero_server.db import Database
 
+# The PDF split and failed-import cleanup live in pdf_split.py; ingest.py re-exports them for its callers.
+from fichero_server.importers.pdf_split import (  # noqa: E402
+    _KreuzbergExtractionError,
+    _KreuzbergUnavailableError,
+    _choose_pdf_page_records,
+    _discard_committed_pages,
+    _discard_failed_pdf,
+    _kreuzberg_pdf_pages,
+    _page_records_have_text,
+)
+
 logger = logging.getLogger(__name__)
-
-
-class _KreuzbergUnavailableError(RuntimeError):
-    """Kreuzberg is not installed for PDF page extraction."""
-
-
-class _KreuzbergExtractionError(RuntimeError):
-    """Kreuzberg failed while extracting PDF pages."""
 
 
 # File types that support text extraction via loaders
@@ -670,128 +673,6 @@ def _load_companion_json(path: Path) -> dict[str, Any] | None:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         logger.warning("Failed to parse companion metadata %s: %s", sidecar, exc)
     return None
-
-
-def _kreuzberg_pdf_pages(path: Path) -> list[dict[str, Any]]:
-    """Extract per-page records from a PDF via Kreuzberg.
-
-    Returns a list of page dicts (``page_number``, ``content``, ``is_blank``,
-    …). Missing Kreuzberg and extractor failures raise distinct internal
-    errors so callers can surface the real reason instead of collapsing them
-    into "no pages" (#3135).
-    """
-    # GATE FIRST (2026-08-09 freeze root): kreuzberg's sync FFI holds the
-    # GIL, so a hanging pdfium bind freezes the WHOLE engine — health goes
-    # dark and the watchdog SIGKILLs it. The gate probed PDF extraction in a
-    # throwaway subprocess; if that failed, do not gamble the process.
-    from fichero_server.loaders.kreuzberg_cache import (
-        KreuzbergSubprocessError,
-        extract_pdf_pages_subprocess,
-        kreuzberg_pdf_usable,
-    )
-
-    if not kreuzberg_pdf_usable(logger=logger):
-        raise _KreuzbergUnavailableError(
-            "pdfium probe failed — kreuzberg disabled for PDFs this run"
-        )
-    # OUT OF PROCESS (2026-08-10): the in-process extract_file_sync
-    # deadlocked the whole engine — its sync FFI holds the GIL while worker
-    # callbacks lazily import C extensions (charset_normalizer one
-    # faulthandler dump, uuid_utils the next). The child pays for any hang
-    # with its own life at the timeout; the engine never stops serving.
-    try:
-        return extract_pdf_pages_subprocess(path)
-    except KreuzbergSubprocessError as exc:
-        raise _KreuzbergExtractionError(str(exc)) from exc
-
-
-def _page_records_have_text(records: list[dict[str, Any]]) -> int:
-    """How many of these page records carry non-empty text."""
-    return sum(1 for record in records if (record.get("content") or "").strip())
-
-
-def _choose_pdf_page_records(
-    kreuzberg_records: list[dict[str, Any]],
-    pdfium_records: list[dict[str, Any]],
-    kreuzberg_reason: str = "returned no pages",
-) -> tuple[list[dict[str, Any]], str | None]:
-    """Pick the usable split, and say when the first extractor failed (#4555).
-
-    "No pages" is not the only way Kreuzberg fails. The shipped app extracts
-    its bundled pdfium to ``Data/tmp/kreuzberg-pdfium/`` and dlopens it, which
-    Gatekeeper blocks; extraction then returns the right NUMBER of page records
-    with EMPTY content. The old gate was ``not page_records``, false in that
-    case, so the pdfium fallback never ran: every page was stamped
-    ``is_blank: true``, the PDF had no searchable text, and per-page
-    transcription had nothing to work from.
-
-    The distinction that must be preserved is a genuine SCAN, which also has no
-    text layer and for which ``is_blank: true`` is the correct answer. The two
-    are told apart by asking pdfium. Text where Kreuzberg found none means
-    Kreuzberg failed; no text from either means the page really is imagery and
-    NOTHING should be reported as broken — a warning on every scan trains
-    everyone to ignore the warning that matters.
-
-    Returns ``(records, reason)`` where a non-nil ``reason`` is the loud line
-    the caller must log.
-    """
-    kreuzberg_text = _page_records_have_text(kreuzberg_records)
-    pdfium_text = _page_records_have_text(pdfium_records)
-
-    if not kreuzberg_records:
-        if pdfium_records:
-            return pdfium_records, f"Kreuzberg {kreuzberg_reason}"
-        return [], None
-
-    if kreuzberg_text > 0:
-        return kreuzberg_records, None
-
-    # Kreuzberg returned pages but no text on any of them.
-    if pdfium_text > 0:
-        return pdfium_records, (
-            f"Kreuzberg returned {len(kreuzberg_records)} page(s) with NO text "
-            f"on any of them; pdfium recovered text on {pdfium_text}/"
-            f"{len(pdfium_records)} page(s)"
-        )
-
-    # Both agree: no text layer. That is a fact about the pages, not a defect.
-    # Keep Kreuzberg's records — they may carry per-page artifacts pdfium never
-    # produced.
-    return kreuzberg_records, None
-
-
-def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
-    """Remove the pages of a failed PDF whose batches already committed (#9508).
-
-    If the removal itself fails, the pages are marked failed instead, so no page of a failed file reads as done.
-    """
-    if not pages:
-        return
-    try:
-        with db.transaction():
-            for page in pages:
-                db.delete(page)
-    except Exception as exc:
-        logger.error("Could not remove %d committed pages of a failed PDF; marking them failed: %s", len(pages), exc)
-        for page in pages:
-            page.status = Status.failed
-            try:
-                db.save(page)
-            except Exception as save_exc:
-                logger.error("Could not mark page %s failed: %s", page.id, save_exc)
-
-
-def _discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
-    """Remove a PDF row whose page import failed, and the library copy it made (#9508)."""
-    try:
-        db.delete(doc)
-    except Exception as exc:
-        logger.error("Could not remove failed PDF %s: %s", doc.name, exc)
-    if copy is not None:
-        try:
-            copy.unlink(missing_ok=True)
-        except OSError as exc:
-            logger.warning("Could not remove copy of failed PDF %s: %s", copy, exc)
 
 
 def _create_pdf_page_children(

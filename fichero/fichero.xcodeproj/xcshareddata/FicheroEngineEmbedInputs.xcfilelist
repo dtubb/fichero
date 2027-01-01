@@ -378,6 +378,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/importers/manifest_renditions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/merge_proposals.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/nlp_draft.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/pdf_annotations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/importers/pdf_split.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/project_merge.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/relink.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/rendition_sidecar.py
