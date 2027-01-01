@@ -185,7 +185,7 @@ Rules for every format
   `files` part per file) runs the same pairing over the set, so a jpg and its ALTO selected and
   dropped become one page with its pass and the ALTO its kept original, never an XML document
   (`fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`; the real Ajami
-  set is found by its original name under `FICHERO_TEST_CORPUS` (#9504), so it runs where the local corpus is). The app's drop must send a multi-file drop there, not one
+  set runs from the local corpus). The app's drop must send a multi-file drop there, not one
   request per file. Each pair is imported through
   the audited `format.import` action, the same path as the one-file menu import, so the pass is the
   same record. Pinned by
@@ -208,6 +208,7 @@ Rules for every format
   **Not built, and why PARTIAL:** a **zip** of the same (the folder ingest does not unpack
   archives); a **METS** file's page order and grouping; and showing the unpaired names in the app,
   which today sees them only in the action's result and the engine log.
+  *Built (#9504):* the Ajami set is found by its original name under `FICHERO_TEST_CORPUS` (`fichero-server/tests/corpus_layout.py`).
 - `source.format.corpus-sidecars` — **[OK]** (→ #5174, ruled 2026-09-28) two sidecars that are not
   interchange formats still reach their page, through the same folder pairing and `format.import`:
   **a Tesseract `.box` file** (`glyph left bottom right top page`, pixels from the BOTTOM-left) becomes
@@ -218,7 +219,7 @@ Rules for every format
   page's transcription: one reading on one segment with no box, anchored to the page and marked
   `shape: unstated` (`fichero-server/tests/unit/importers/test_a_txt_beside_its_image_becomes_its_transcription.py::test_the_text_becomes_one_reading_on_its_page_with_no_box`;
   the Florentine Codex page, CC BY-NC-ND, runs from the local corpus only:
-  `::test_the_florentine_codex_page_arrives_whole`; *Built (#9504):* the Florentine set is found by its original name under `FICHERO_TEST_CORPUS`, `fichero-server/tests/corpus_layout.py`). **A `NAME.gt.txt` beside `NAME.*`** is that image's
+  `::test_the_florentine_codex_page_arrives_whole`). **A `NAME.gt.txt` beside `NAME.*`** is that image's
   ground-truth transcription, a pass marked ground truth and never a document of its own, in a folder
   import and a multi-file drop alike (`fichero-server/tests/unit/importers/test_a_gt_txt_beside_its_image_is_its_ground_truth.py`).
   A `.txt` is never recognised by its extension:
@@ -226,6 +227,7 @@ Rules for every format
   (`::test_a_txt_with_no_image_of_its_stem_stays_an_ordinary_file`,
   `::test_yolo_labels_named_after_their_image_are_not_read_as_a_transcription`). One file can be
   forced with `fichero import-page DOC FILE --format plain-text`. Both are read only.
+  *Built (#9504):* the Florentine set is found by its original name under `FICHERO_TEST_CORPUS` (`fichero-server/tests/corpus_layout.py`).
 - `source.format.import-is-pass` — **[OK]** (→ #4943) an import arrives as a new pass with its provenance and
   overwrites nothing. `format.import` writes a pass, its segments, their readings and the file's
   order in four batches; the pass records `import_file` and `import_checksum` (fields slice 1 had
