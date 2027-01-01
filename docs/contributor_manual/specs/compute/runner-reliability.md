@@ -418,10 +418,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
 - `runner.surface.a-declined-pdf-page-keeps-the-others` — **[OK]** (#8268) a whole-PDF vision read keeps the pages that were read when one is declined: the result carries `page_failures` naming the failed page, with a note and a warning, so two successes and one actionable failure come back. *Test:* `fichero-server/tests/unit/workflows/test_review_step_precise_errors_8113.py::test_a_declined_middle_page_keeps_two_successes_and_one_actionable_failure`.
 - `runner.import.a-pdf-is-every-one-of-its-pages` — **[OK]** (#8268) importing a PDF makes one page child for every page pdfium counts, whether or not text
   extraction worked: a scan with no text layer used to stay one document and setup counted "Pages 1" for 153. An extractor that returns fewer pages than
-  pdfium is filled with blank children, and the pages created announce a library change so the cached Start plan counts them. The children commit in
-  batches of `_PDF_PAGE_BATCH`, so one long book does not hold the whole import in the database; a PDF that fails mid-import has its committed pages,
-  row and library copy removed. *Built:* the batched write in `fichero-server/src/fichero_server/importers/ingest.py`. *Test:*
+  pdfium is filled with blank children, and the pages created announce a library change so the cached Start plan counts them. *Test:*
   `fichero-server/tests/unit/importers/test_pdf_import_page_count.py` (image-only PDF with failed extraction, a short split, the generation moving).
+  *Built (#9508):* the children commit in batches of `_PDF_PAGE_BATCH` (`fichero-server/src/fichero_server/importers/ingest.py`), so one long book does not
+  hold the whole import in the database; a PDF that fails mid-import has its committed pages, row and library copy removed.
 - `runner.memory.hold-not-kill` — **[PARTIAL]** (#6075, #4987; `activity.throttle.hold-when-swapping`,
   `recipes-run.memory.hold-when-paging` own it) new heavy work is held while the Mac pages; a hold that outlasts its
   patience becomes a `memory` pause with the row saying so, never a killed engine. Built: the hold; a page of a run held
