@@ -512,20 +512,20 @@ shows the origins and the terms again.
 
 ### A. The guide is data
 
-- `guides.data.one-schema` — **[GAP]** (#9564) a guide is one file with the fields of section 1; it is validated on
+- `guides.data.one-schema` — **[OK]** (#9564) a guide is one file with the fields of section 1; it is validated on
   load, and a missing field, an unknown key, or a name where a languoid, script or hand id belongs is refused with the
   field named. Acceptance: a guide keyed to a private-use script alone loads; one whose fit is the word for a language
-  is refused. *Tests (to write):* `test_guide_schema` in the engine's recipes unit tests.
-- `guides.data.every-rule-cites` — **[GAP]** (#9564, #9590) every rule carries at least one citation (literature with
+  is refused. *Built:* `recipes/guides.py`; *tests:* `test_guide_schema` in `fichero-server/tests/unit/recipes/test_guide_schema.py`.
+- `guides.data.every-rule-cites` — **[OK]** (#9564, #9590) every rule carries at least one citation (literature with
   a locator, observed on checked lines, measured by a test, or stated by a named role or by the drafting model); a
   rule with none is refused with the rule named; a rule resting only on a source marked not read, or stated only by a
   model, is `unverified` and a shipped guide does not send it. Acceptance: a guide with one uncited rule fails to
   load; a shipped guide with an unverified rule renders without that rule and says so.
-  *Tests (to write):* `test_guide_schema`.
-- `guides.data.versions-never-edited` — **[GAP]** (#9564) the content of a shipped id and version never changes: a
+  *Built:* `recipes/guides.py` (`unverified_rules`, `rules_sent`); *tests:* `test_guide_schema`. The `stated` citation of section 1 is not built yet (#9590).
+- `guides.data.versions-never-edited` — **[OK]** (#9564) the content of a shipped id and version never changes: a
   guard compares a ledger of hashes and fails on a changed guide with an unchanged version, and on a ledger entry
   whose guide is gone. Acceptance: the guard fails on a planted edit and passes on the tree; its self-test plants the
-  defect. *Tests (to write):* `test_guide_version_is_never_edited` in the scripts unit tests.
+  defect. *Built:* `scripts/check_guide_version_is_never_edited.py` and `resources/guides/ledger.json`; *tests:* `test_guide_version_is_never_edited` in `fichero-server/tests/unit/scripts/test_guide_version_is_never_edited.py`.
 
 ### B. Layers and the guide for a page
 
