@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
-from fichero_builder import check_tool, steps
+from fichero_builder import check_tool, steps, triage
 
-MILESTONE = "ui-testing-strategy"  # ponytail: one milestone for every screen; a per-screen map is the upgrade
+MILESTONE = "ui-testing-strategy"  # the fallback for a test no spec names
 LABEL = "filed-by-claude"
 ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
 RESULTS = re.compile(r"UX GATE RESULTS: (\S+)")
@@ -38,14 +39,24 @@ def _key(test: str) -> str:
     return f"ui-red:{test}"
 
 
-def file_reds(reds: list[dict], night: str, sha: str, results: str, gh) -> list[int]:
-    """One issue per red test (`steps.file_by_key`); an open one found by its key gets a comment for this night. Returns the issue numbers."""
+def milestone_of(test: str, root) -> str:
+    """The milestone of the first spec (`triage.spec_files` order) that names the test's class and has a plain `> Milestone:` title; else MILESTONE."""
+    cls = test.split(".")[0]
+    for p in triage.spec_files(root):
+        text = p.read_text()
+        if re.search(rf"\b{re.escape(cls)}\b", text) and (m := triage.spec_milestone(text)):
+            return m
+    return MILESTONE
+
+
+def file_reds(reds: list[dict], night: str, sha: str, results: str, gh, root=Path(__file__).resolve().parents[2]) -> list[int]:
+    """One issue per red test (`steps.file_by_key`) in the milestone of the spec naming its class; an open one found by its key gets a comment for this night. Returns the issue numbers."""
     issues = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number,body,state", "--limit", "1000") or "[]")
     shots = f"{results}/screenshots" if results else "(no results dir reported)"
     nums = []
     for r in reds:
         what = f"night {night}, {sha[:9]}: {r['failure'] or 'failed'}\nscreenshots and xcresult on the UX machine: {shots}"
-        n, new = steps.file_by_key(gh, MILESTONE, _key(r["test"]), f"UI test red: {r['test']}", f"The nightly UX gate found this test red. {what}", issues, LABEL)
+        n, new = steps.file_by_key(gh, milestone_of(r["test"], root), _key(r["test"]), f"UI test red: {r['test']}", f"The nightly UX gate found this test red. {what}", issues, LABEL)
         if not new:
             gh("issue", "comment", str(n), "--body", f"Red again. {what}")
         nums.append(n)
