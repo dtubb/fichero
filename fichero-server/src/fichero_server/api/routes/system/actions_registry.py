@@ -174,7 +174,7 @@ async def invoke_action(
             library_access_denial_payload(
                 request=http_request,
                 library_path=ctx.library_path or "",
-                required="write",
+                required=exc.required if exc.required == authz.REQUIRED_PERSON else "write",
                 detail=str(exc),
             )
         ) from exc
