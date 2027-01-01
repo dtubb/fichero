@@ -116117,6 +116117,11 @@
             "title": "Shared Library Count",
             "default": 0
           },
+          "network_listener": {
+            "type": "boolean",
+            "title": "Network Listener",
+            "default": true
+          },
           "multiuser_blocker": {
             "type": "string",
             "nullable": true,

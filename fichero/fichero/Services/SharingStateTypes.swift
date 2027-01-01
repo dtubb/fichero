@@ -24,4 +24,7 @@ struct SharingStateRecord: Equatable {
     var tailnetServeConflict: TailnetServeConflict?
     /// How many projects someone can open (`shared_library_count`, #6366); 0 asks which to share; nil from an older engine.
     var sharedLibraryCount: Int?
+    /// False when the engine serves a socket only (`network_listener`, #9434): no link or remote connection can reach it.
+    /// nil from an older engine, which is read as "has one".
+    var networkListener: Bool?
 }

@@ -565,6 +565,9 @@ def _main(argv: list[str] | None = None):
         )
         logger.info("Starting Fichero Backend (UDS transport)")
         logger.info("Server will listen on unix:%s (no TCP port, no TLS)", uds_path)
+        from fichero_server.api.transport_diagnostics import note_tcp_listeners
+
+        note_tcp_listeners([])  # socket only until the sharing listener below binds and records its addresses (#9434)
 
         # Sharing / CLI / MCP (Daniel, 2026-08-27): when the app's Sharing
         # toggle is ON it sets FICHERO_TCP_TLS_ALSO=1, and the engine binds
@@ -588,8 +591,6 @@ def _main(argv: list[str] | None = None):
             # 8765 is the product port; a dev or test engine may choose another (#5895).
             tcp_port = listen_port()
             tcp_sockets = _bind_sharing_listeners(tcp_hosts, tcp_bind_host, tcp_port)
-            from fichero_server.api.transport_diagnostics import note_tcp_listeners
-
             note_tcp_listeners([s.getsockname()[0] for s in tcp_sockets])  # what a pairing link may name (#5736)
             if tcp_sockets:
                 tcp_kwargs = dict(

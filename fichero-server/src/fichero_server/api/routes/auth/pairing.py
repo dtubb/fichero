@@ -175,6 +175,9 @@ class SharingStateResponse(BaseModel):
     # How many of this Mac's projects someone can open (`sharing.host.asks-which-projects-when-nothing-is-shared`, #6366):
     # 0 makes the app ask which projects to share.
     shared_library_count: int = 0
+    # False when this engine bound no TCP listener (socket only; `transport_diagnostics.tcp_listeners()`): no pairing link or
+    # remote connection can reach it (`sharing.share.says-why-no-link`, #9434).
+    network_listener: bool = True
     # Why Multi-user cannot be turned on yet (no owner password chosen), else None: the pane reads this, not a guess.
     multiuser_blocker: str | None = None
     # The audit row of a change this answer follows (PUT /multiuser): what ⌘Z takes back.
@@ -228,6 +231,7 @@ def _sharing_state(app_db: AppDatabase) -> SharingStateResponse:
     from fichero_server.security import tailscale_serve  # lazy: app-import budget (#3950)
     from fichero_server.security.multiuser import multiuser_enabled, owner_password_gap
 
+    from fichero_server.api import transport_diagnostics
     from fichero_server.security import bind_host
 
     try:
@@ -238,6 +242,7 @@ def _sharing_state(app_db: AppDatabase) -> SharingStateResponse:
     conflict = tailscale_serve.forward_conflict(bind_host.listen_port())
     return SharingStateResponse(
         multiuser_enabled=enabled,
+        network_listener=transport_diagnostics.tcp_listeners() != [],  # None: this engine did not say, so not judged
         multiuser_blocker=None if enabled else owner_password_gap(app_db),
         public_base_url=(os.environ.get("FICHERO_PUBLIC_BASE_URL") or "").strip() or None,
         lan_ip=lan_ip,
