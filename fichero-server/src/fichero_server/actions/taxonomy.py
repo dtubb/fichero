@@ -175,7 +175,7 @@ def _value_snap(value: ClassificationValue) -> dict:
     return value.model_dump(mode="json")
 
 
-@action("classification.merge", MergeParams, domains=["entity", "classification"], undoable=True,
+@action("classification.merge", MergeParams, domains=["entity", "classification"], undoable=True, person_confirms=True,
         invert=lambda before, after, ctx: ("classification.merge_restore", {"snapshot": before}) if before else None)
 def _merge(db: Database, params: MergeParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     """Repoint a category's members and children into another, remove it; one undo puts every touched row back."""

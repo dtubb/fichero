@@ -602,7 +602,7 @@ def library_access_denial_payload(
     normalized = authz.normalize_library_path(library_path) or library_path
     return {
         "detail": detail,
-        "code": "library_access_denied",
+        "code": "agent_cannot_confirm" if required == authz.REQUIRED_PERSON else "library_access_denied",
         "library_path": normalized,
         "auth_kind": auth_kind_from_request(request),
         "username": str(username) if username else None,
@@ -692,7 +692,7 @@ def _device_attribution(request: Request) -> dict | None:
     client = get_app_db().session_client(session.token_hash)
     if client is None:
         return None
-    return {"id": client.id, "name": client.name, "kind": client.kind}
+    return {"id": client.id, "name": client.name, "kind": client.kind, **({"agent": client.agent} if client.agent else {})}
 
 
 CANONICAL_OWNER_USERNAME = "owner"

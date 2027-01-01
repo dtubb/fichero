@@ -55,7 +55,7 @@ def _action_cancel(db: Database, params: CheckRunParams, ctx: ActionContext) -> 
         emit_type="job.updated")
 
 
-@action("check.verdict", CheckVerdictParams, domains=["check"], undoable=False)
+@action("check.verdict", CheckVerdictParams, domains=["check"], undoable=False, person_confirms=True)
 def _action_verdict(db: Database, params: CheckVerdictParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     """Registered here, at app start, so every surface finds it; the work is `checking.verdicts`."""
     from fichero_server.checking.verdicts import record_verdict
