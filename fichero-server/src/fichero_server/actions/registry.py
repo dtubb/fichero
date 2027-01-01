@@ -323,6 +323,8 @@ class ActionRegistry:
 
         if reg.person_confirms and (ctx.device or {}).get("agent"):
             raise authz.AuthorizationError("an agent proposes; a person confirms", required=authz.REQUIRED_PERSON)
+        if not ctx.is_bootstrap and (ctx.device or {}).get("agent"):
+            authz.assert_agent_limit(ctx.actor, ctx.library_path, ctx.device["agent"], write=True)
         params = reg.params_model.model_validate(raw_params)
         ctx = replace(ctx, is_undo=inverse_of is not None)
 

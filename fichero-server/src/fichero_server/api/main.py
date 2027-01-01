@@ -1956,6 +1956,22 @@ def _caller_is_scoped(request: Request, library_path: str | None) -> bool:
     return bool(library_path) and authz.is_scoped(getattr(getattr(request, "state", None), "user", None), library_path)
 
 
+def _assert_agent_limit(request: Request, library_path: str, user: Any, *, write: bool) -> None:
+    """An agent session held to the owner's limit for it in this library: `none` answers 404, `read` refuses a write."""
+    from fichero_server.api.auth import _device_attribution, library_access_denial_payload
+    from fichero_server.security import authz
+
+    if not authz.multiuser_enabled():
+        return
+    try:
+        authz.assert_agent_limit(user, library_path, (_device_attribution(request) or {}).get("agent"), write=write)
+    except authz.AuthorizationError as exc:
+        if exc.required == "hidden":
+            raise HTTPException(status_code=404, detail="Not found") from exc
+        raise LibraryAccessDeniedError(
+            library_access_denial_payload(request, library_path, required="write", detail=str(exc))) from exc
+
+
 def assert_library_read_authorized(
     request: Request,
     library_path: str,
@@ -1972,6 +1988,7 @@ def assert_library_read_authorized(
         return
 
     user = getattr(getattr(request, "state", None), "user", None)
+    _assert_agent_limit(request, library_path, user, write=False)
     # Every id the request names, not only the first (#5180); none -> the library itself.
     targets = named if named is not None else (
         [target_id] if target_id is not None else (authz.target_ids_from_request(request) or [None]))
@@ -2030,6 +2047,7 @@ def assert_library_write_authorized(
         return
 
     user = getattr(getattr(request, "state", None), "user", None)
+    _assert_agent_limit(request, library_path, user, write=True)
     # Every id the request names, not only the first (#5180); none -> the library itself.
     targets = named if named is not None else (
         [target_id] if target_id is not None else (authz.target_ids_from_request(request) or [None]))
