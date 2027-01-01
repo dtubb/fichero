@@ -282,8 +282,8 @@ def _audit_is_reversible(audit: ActionAudit) -> bool:
 async def list_audit_log(
     limit: int = 50,
     ids: list[str] | None = Query(default=None, max_length=50, description="Only these audit rows (an undo's step and its new row), 50 at most"),
-    agent: str | None = Query(default=None, description="Only rows this agent session ran (#9433)"),
-    since: datetime | None = Query(default=None, description="Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)"),
+    agent: Annotated[str | None, Query(description="Only rows this agent session ran (#9433)")] = None,
+    since: Annotated[datetime | None, Query(description="Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)")] = None,
     db: Database = Depends(get_library_database),
     x_fichero_library_path: str = Depends(require_library_path),
 ) -> AuditLogResponse:
