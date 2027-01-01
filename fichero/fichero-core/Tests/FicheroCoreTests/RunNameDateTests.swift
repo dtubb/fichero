@@ -14,10 +14,12 @@ struct RunNameDateTests {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
-    /// The text with the narrow no-break space newer systems put before AM/PM read as a plain space.
+    /// The text with the narrow no-break space newer systems put before AM/PM read as a plain space, and the system's
+    /// word between date and time ("Dec 31, 2026 at 11:59 PM") read as the comma the other forms carry.
     private func text(_ when: Date, now: Date) -> String {
         RunNameDate.text(when, now: now, calendar: calendar, locale: Locale(identifier: "en_US"))
             .replacingOccurrences(of: "\u{202F}", with: " ").replacingOccurrences(of: "\u{00A0}", with: " ")
+            .replacingOccurrences(of: " at ", with: ", ")
     }
 
     @Test("runs.name.dates-are-absolute: today and earlier this year read as day, month and time, without the year")
