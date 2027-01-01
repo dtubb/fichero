@@ -36,11 +36,28 @@ def test_agent_cannot_confirm(name, harness, monkeypatch):
 
     refused = _invoke(harness, agent, name)
     assert refused.status_code == 403, refused.text
-    assert refused.json().get("code") == CODE, refused.text
+    assert refused.json()["detail"] == "an agent proposes; a person confirms"
 
     # The same call from a person is not refused for being an agent (empty params: it fails later, in validation).
     allowed = _invoke(harness, person.headers, name)
     assert allowed.status_code != 403 and CODE not in allowed.text, allowed.text
+
+
+def test_the_refusal_carries_the_stable_code():
+    from types import SimpleNamespace
+
+    from fichero_server.actions.registry import ActionContext, ActionRegistry, registry
+    from fichero_server.api.auth import library_access_denial_payload
+    from fichero_server.security import authz
+
+    agent = ActionContext(actor="owner", device={"id": "c1", "name": "worker:x", "kind": "cli", "agent": "worker:x"})
+    with pytest.raises(authz.AuthorizationError) as refused:
+        ActionRegistry.invoke(registry, None, "check.verdict", {}, agent)
+    assert refused.value.required == authz.REQUIRED_PERSON
+    payload = library_access_denial_payload(
+        SimpleNamespace(state=SimpleNamespace()), "/x", required=refused.value.required, detail=str(refused.value)
+    )
+    assert payload["code"] == CODE
 
 
 def test_an_agent_may_still_run_an_action_that_confirms_nothing(harness, monkeypatch):
