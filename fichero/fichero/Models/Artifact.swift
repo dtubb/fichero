@@ -1,3 +1,4 @@
+import FicheroCore
 import Foundation
 
 // MARK: - Artifact Model
@@ -148,6 +149,9 @@ extension Artifact {
         default: return artifactType.capitalized
         }
     }
+
+    /// When it was made, as every list of readings and artifacts says it (`runs.name.dates-are-absolute`).
+    var createdText: String { RunNameDate.text(createdAt) }
 
     /// Icon for the artifact type
     var artifactTypeIcon: String {
