@@ -50,3 +50,8 @@ def test_a_non_string_ref_action_or_topic_escalates_and_never_crashes():
 
 def test_a_boolean_is_not_a_confidence():
     assert st.decide(p(confidence=True), REFS)["action"] == "escalate"
+
+
+def test_nan_infinity_and_a_confidence_above_one_escalate():
+    for conf in (float("nan"), float("inf"), 1.5):
+        assert st.decide(p(confidence=conf), REFS)["action"] == "escalate", conf
