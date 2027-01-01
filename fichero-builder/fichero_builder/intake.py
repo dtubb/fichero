@@ -121,12 +121,12 @@ def signature(f: Finding) -> str:
     for frame in f.stack[:5]:
         path, _, rest = re.sub(r":\d+(?::\d+)?", "", frame).strip().partition(" ")
         frames.append("/".join(path.split("/")[-2:]) + " " + rest.strip())
-    return hashlib.sha1("\n".join(frames).encode()).hexdigest()[:16]
+    return hashlib.sha256("\n".join(frames).encode()).hexdigest()[:16]
 
 
 def finding_id(f: Finding) -> str:
     """A hash of the finding's content: the same finding read twice has the same id."""
-    return hashlib.sha1(json.dumps(asdict(f), sort_keys=True).encode()).hexdigest()[:12]
+    return hashlib.sha256(json.dumps(asdict(f), sort_keys=True).encode()).hexdigest()[:12]
 
 
 @dataclass(frozen=True)
