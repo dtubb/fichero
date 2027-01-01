@@ -17,11 +17,14 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+
 class _KreuzbergUnavailableError(RuntimeError):
     """Kreuzberg is not installed for PDF page extraction."""
 
+
 class _KreuzbergExtractionError(RuntimeError):
     """Kreuzberg failed while extracting PDF pages."""
+
 
 def _kreuzberg_pdf_pages(path: Path) -> list[dict[str, Any]]:
     """Extract per-page records from a PDF via Kreuzberg.
@@ -55,9 +58,11 @@ def _kreuzberg_pdf_pages(path: Path) -> list[dict[str, Any]]:
     except KreuzbergSubprocessError as exc:
         raise _KreuzbergExtractionError(str(exc)) from exc
 
+
 def _page_records_have_text(records: list[dict[str, Any]]) -> int:
     """How many of these page records carry non-empty text."""
     return sum(1 for record in records if (record.get("content") or "").strip())
+
 
 def _choose_pdf_page_records(
     kreuzberg_records: list[dict[str, Any]],
@@ -108,6 +113,7 @@ def _choose_pdf_page_records(
     # produced.
     return kreuzberg_records, None
 
+
 def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
     """Remove the pages of a failed PDF whose batches already committed (#9508).
 
@@ -120,13 +126,18 @@ def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
             for page in pages:
                 db.delete(page)
     except Exception as exc:
-        logger.error("Could not remove %d committed pages of a failed PDF; marking them failed: %s", len(pages), exc)
+        logger.error(
+            "Could not remove %d committed pages of a failed PDF; marking them failed: %s",
+            len(pages),
+            exc,
+        )
         for page in pages:
             page.status = Status.failed
             try:
                 db.save(page)
             except Exception as save_exc:
                 logger.error("Could not mark page %s failed: %s", page.id, save_exc)
+
 
 def _discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
     """Remove a PDF row whose page import failed, and the library copy it made (#9508)."""
