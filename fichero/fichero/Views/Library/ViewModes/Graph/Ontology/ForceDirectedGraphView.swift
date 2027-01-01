@@ -15,6 +15,8 @@ import SwiftUI
 struct ForceDirectedGraphView: View {
     let entities: [Components.Schemas.KnowledgeEntity]
     @Binding var selectedEntityId: String?
+    /// The document the Reader is open on: only its statements are drawn (#9414). Nil draws the neighbourhood whole.
+    var documentId: String?
     @Environment(KGFocusState.self) var kgFocusState
     /// THIS surface's entity service — the library the drawn entities actually
     /// came from. The neighborhood fetch used to reach for
@@ -311,7 +313,7 @@ struct ForceDirectedGraphView: View {
                 limit: neighborLimit,
                 rank: "edge_weight"
             )
-            sim.rebuild(from: response, shownKinds: shownKinds)
+            sim.rebuild(from: response, shownKinds: shownKinds, documentId: documentId)
             graphRevision += 1
         } catch {
             loadError = error.localizedDescription

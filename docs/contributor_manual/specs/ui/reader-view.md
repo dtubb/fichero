@@ -774,10 +774,9 @@ The first step below settles which of 1 to 4 is the failing path before anything
 
 ### What the lens should show (behaviours)
 
-- `reader.graph.shows-this-documents-names` — **[GAP]** (#9414) app. The Graph lens of a document draws names that have a
+- `reader.graph.shows-this-documents-names` — **[PARTIAL]** (#9414) app. The Graph lens of a document draws names that have a
   statement resting on that document, joined by the statements on it; a name that appears only in other documents is not
-  drawn. With the current page on, only the names and statements on that page. *Tests:* `ReaderGraphScopeTests` (to write: a
-  fixture with two documents; the lens of the first draws only its own names and edges).
+  drawn. With the current page on, only the names and statements on that page. *Built 2026-12-31 (#9414, step 2, Swift uncompiled):* the lens gives `GraphSimulation.rebuild` the Reader's document id and draws only the statements resting on it and the names they reach; the page scope and the engine-side filter are steps 3 and 4. *Tests:* `ReaderGraphRenderTests` (a two-document fixture: each document's lens draws only its own names and edges); `ReaderGraphScopeTests` (to write, step 4: the page).
 - `reader.graph.opens-on-a-name-that-has-edges` — **[GAP]** (#9414) app. With nothing chosen the lens opens on the name
   of the document with the most joined statements, not the most corroborated person. *Tests:* `ReaderGraphFocusTests` (to
   write: a document whose top person has no edge opens on the best-joined name).
@@ -791,8 +790,8 @@ The first step below settles which of 1 to 4 is the failing path before anything
 - `reader.graph.scope-route` — **[GAP]** (#9414) engine. The engine answers a document-scoped neighbourhood (the
   existing route gains an optional `document_id`, and `page`), one bounded walk, readable only where the caller may read
   the document. *Tests:* `test_routes_kg_graph.py::test_neighborhood_scoped_to_one_document` (to write, through the route).
-- `reader.graph.renders-for-a-fixture` — **[GAP]** (#9414) app. A test builds the Reader's Graph lens for a fixture
-  project through the real route and sees nodes and edges drawn. *Tests:* `ReaderGraphRenderTests` (to write).
+- `reader.graph.renders-for-a-fixture` — **[PARTIAL]** (#9414) app. A test builds the Reader's Graph lens for a fixture
+  project through the real route and sees nodes and edges drawn. *Built 2026-12-31 (step 2):* the two-document fixture through the simulation, not yet through the route. *Tests:* `ReaderGraphRenderTests`.
 
 The project-level graph (filters by kind, source and confidence; expand on demand; thousands of nodes) is the same
 view with a wider scope, and is built on these same routes; it is a separate step list once the Reader lens works.
@@ -802,7 +801,7 @@ view with a wider scope, and is built on these same routes; it is a separate ste
 1. **Find the failing call.** Rebuild the test app from `main`, open a document of a fixture project with claims, open
    the Graph lens, and record which of causes 1 to 4 holds and the response (status, body). Test: a recorded engine
    test of `neighborhood_impl` on the fixture asserting the edges the lens needs exist (red if cause 2). No fix yet.
-2. **Render test on a fixture.** `ReaderGraphRenderTests`: the lens over a two-document fixture draws the expected
+2. **Render test on a fixture (built 2026-12-31).** `ReaderGraphRenderTests`: the lens over a two-document fixture draws the expected
    nodes and edges; it fails today for the cause step 1 found.
 3. **Engine: document scope.** Add `document_id` (and `page`) to the neighbourhood route; filter `hop_claims` by
    `source_document_id` and page label; regenerate the OpenAPI and client files with the official tool. Test through the route.

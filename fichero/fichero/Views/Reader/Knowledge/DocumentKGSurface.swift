@@ -213,7 +213,8 @@ struct DocumentKGSurface: View {
                 KGGraphFindBar(entities: documentEntities)
                 ForceDirectedGraphView(
                     entities: documentEntities,
-                    selectedEntityId: selectedEntityBinding
+                    selectedEntityId: selectedEntityBinding,
+                    documentId: documentId
                 )
             }
         case .timeline:
