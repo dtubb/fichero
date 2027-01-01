@@ -1009,6 +1009,7 @@ class TestIngestFolder:
             db,
             package_path,
             known_checksum=None,  # 2026-08-09: checksum-reuse plumbing
+            on_saved=None,  # #9508: the caller passes it into ingest_file
         ):
             return Document(
                 name=file_path.name,
