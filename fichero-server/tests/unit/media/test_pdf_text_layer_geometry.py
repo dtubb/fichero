@@ -12,6 +12,7 @@ network, no model, no provider key.
 """
 
 from __future__ import annotations
+import contextlib
 
 from pathlib import Path
 
@@ -190,6 +191,9 @@ class TestGeometryIsPersistedAtIngest:
         saved: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, row):
                 saved.append(row)
 
@@ -250,6 +254,9 @@ class TestGeometryIsPersistedAtIngest:
         saved: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, row):
                 saved.append(row)
 
