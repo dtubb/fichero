@@ -184,3 +184,30 @@ def import_annotations_best_effort(db: "Database", doc: Document, content_path: 
         import_pdf_annotations(db, doc, str(content_path), page_children_by_index=pages_by_index)
     except Exception as annot_exc:
         logger.warning("PDF annotation-layer import failed for %s: %s", content_path, annot_exc)
+
+
+def save_pdf_parent(db: "Database", doc: Document, path: Path) -> None:
+    """Save a PDF's parent row marked incomplete until its pages are all committed (#9508).
+
+    A crash before `finish_pdf_pages` leaves the row marked: dedup does not count it, and the next import of the file
+    first removes it with its pages.
+    """
+    from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
+
+    stale = db.execute_fetchall(
+        "SELECT id FROM documents WHERE json_extract_string(metadata, '$.pages_incomplete') = 'true' "
+        "AND json_extract_string(metadata, '$.source_path') = ?",
+        [str(path)],
+    )
+    for (doc_id,) in stale:
+        remove_document_subtree(db, descendant_document_ids(db, doc_id))
+    doc.metadata["pages_incomplete"] = True
+    db.save(doc)
+
+
+def finish_pdf_pages(db: "Database", doc: Document, content_path: Path, created_pages: list[Any] | None) -> None:
+    """Import the PDF's annotation layer, then clear the incomplete mark in its own transaction (#9508)."""
+    import_annotations_best_effort(db, doc, content_path, created_pages)
+    with db.transaction():
+        doc.metadata["pages_incomplete"] = False
+        db.save(doc)

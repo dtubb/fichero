@@ -2076,7 +2076,7 @@ class Database(DatabaseEmbeddingMixin):
                        json_extract_string(metadata, '$.source_path'), path),
                    TRY_CAST(json_extract_string(metadata, '$.file_size') AS BIGINT)
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.file_size') IS NOT NULL
             """
         if root_id is None:
@@ -2098,7 +2098,7 @@ class Database(DatabaseEmbeddingMixin):
                    TRY_CAST(json_extract_string(metadata, '$.file_size') AS BIGINT),
                    json_extract_string(metadata, '$.source_mtime')
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.file_size') IS NOT NULL
               AND json_extract_string(metadata, '$.source_mtime') IS NOT NULL
             """
@@ -2375,7 +2375,7 @@ class Database(DatabaseEmbeddingMixin):
                     with self._lock, self._volume_guard():
                         self.conn.execute("COMMIT")
                     hooks = list(getattr(self._tx_state, "after_commit_hooks", []))
-        except Exception:
+        except BaseException:
             started = bool(getattr(self._tx_state, "started", False))
             if not outermost:
                 self._tx_state.rollback_only = True
