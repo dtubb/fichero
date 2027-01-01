@@ -25,18 +25,18 @@ def _b(spec: str, bid: str, tests: list[str]):
 
 def test_counts_with_and_without_a_test_per_spec():
     behaviors = [
-        _b("specs/a.md", "a.one", ["test_a.py::test_one"]),
-        _b("specs/a.md", "a.two", []),
-        _b("specs/b.md", "b.one", []),
+        _b("spec-a", "a.one", ["test_a.py::test_one"]),
+        _b("spec-a", "a.two", []),
+        _b("spec-b", "b.one", []),
     ]
     report = _mod.coverage_report(behaviors)
-    assert report["specs"]["specs/a.md"] == {"total": 2, "tested": 1, "untested": ["a.two"]}
-    assert report["specs"]["specs/b.md"] == {"total": 1, "tested": 0, "untested": ["b.one"]}
+    assert report["specs"]["spec-a"] == {"total": 2, "tested": 1, "untested": ["a.two"]}
+    assert report["specs"]["spec-b"] == {"total": 1, "tested": 0, "untested": ["b.one"]}
     assert (report["total"], report["tested"]) == (3, 1)
 
 
 def test_metrics_line_carries_the_counts():
-    report = _mod.coverage_report([_b("s.md", "x.y", ["t.py"]), _b("s.md", "x.z", [])])
+    report = _mod.coverage_report([_b("spec-s", "x.y", ["t.py"]), _b("spec-s", "x.z", [])])
     assert _mod.metrics_line(report) == "behavior_coverage tested=1 total=2 pct=50.0"
 
 
