@@ -361,8 +361,8 @@ def main(argv=None) -> int:
     fl.add_argument("--milestone", required=True), fl.add_argument("--title", required=True), fl.add_argument("--body-file", required=True)
     fl.add_argument("--label", action="append", default=[]), fl.add_argument("--gh", default="gh"), fl.add_argument("--dry-run", action="store_true")
     fl.add_argument("--state", help="where the journal lives (default: the owner's journal dir)")
-    wv = sub.add_parser("waves", help="`plan --milestone T [--workers N] [--simulate] [--json]`: what the builder would hand out now per spec track, wave by wave; read-only, changes nothing (#8653)")
-    wv.add_argument("what", choices=["plan"]), wv.add_argument("--milestone", required=True), wv.add_argument("--workers", type=int, default=11)
+    wv = sub.add_parser("waves", help="`plan --milestone T [--workers N] [--simulate] [--json]`: what the builder would hand out now per spec track, wave by wave; read-only, changes nothing (#8653). `feed --dry-run`: what the feeder would queue, close or move aside on each idle or parked wave lane now, and why; `feed` without --dry-run is refused (the loop runs it) (#9520)")
+    wv.add_argument("what", choices=["plan", "feed"]), wv.add_argument("--milestone"), wv.add_argument("--dry-run", action="store_true"), wv.add_argument("--root", default=str(Path.cwd())), wv.add_argument("--workers", type=int, default=11)
     wv.add_argument("--simulate", action="store_true"), wv.add_argument("--minutes-per-step", type=int, default=30), wv.add_argument("--json", action="store_true"), wv.add_argument("--gh", default="gh")
     sp = sub.add_parser("spec", help="write the spec-writer's brief for an issue to FILE; starts no worker")
     sp.add_argument("--issue", type=int, required=True), sp.add_argument("--out", required=True), sp.add_argument("--gh", default="gh")
@@ -380,8 +380,21 @@ def main(argv=None) -> int:
 
         return lane_preflight.main(Path(a.worktree))
     if a.cmd == "waves":
-        from fichero_builder import waves
+        from fichero_builder import queue as queue_mod, waves
 
+        if a.what == "feed":
+            if not a.dry_run:
+                print("REFUSED: `waves feed` only runs as --dry-run; the loop feeds the lanes", file=sys.stderr)
+                return 2
+            try:
+                print(waves.format_feed(waves.run_feed(a.root, waves.GhClient(a.gh), queue_mod, dry=True)))
+            except (RuntimeError, ValueError, OSError) as e:
+                print(f"REFUSED: {e}", file=sys.stderr)
+                return 1
+            return 0
+        if not a.milestone:
+            print("REFUSED: plan needs --milestone", file=sys.stderr)
+            return 2
         try:
             issues = waves.read_milestone(a.milestone, waves.GhClient(a.gh))
         except (RuntimeError, ValueError, OSError) as e:
