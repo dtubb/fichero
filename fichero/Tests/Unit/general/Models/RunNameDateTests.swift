@@ -1,4 +1,5 @@
 @testable import Fichero
+import FicheroCore
 import Foundation
 import Testing
 
@@ -12,8 +13,8 @@ struct RunNameDateTests {
     }
     private let locale = Locale(identifier: "en_US")
 
-    private func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int, _ min: Int) -> Date {
-        calendar.date(from: DateComponents(year: y, month: m, day: d, hour: h, minute: min))!
+    private func date(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
     }
 
     private func text(_ when: Date, now: Date) -> String {

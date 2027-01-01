@@ -1,3 +1,4 @@
+import FicheroCore
 import SwiftUI
 
 /// A native `List(selection:)` of artifacts (#2003, EPIC #2002).
