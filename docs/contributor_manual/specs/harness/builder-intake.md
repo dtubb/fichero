@@ -66,15 +66,15 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 
 ### Spec, milestone, order
 
-- `intake.spec.from-behaviour-or-files` [GAP] (#9351) — the owning spec is found, in this order: the `behaviour` id (the spec
+- `intake.spec.from-behaviour-or-files` [OK] (#9351) — the owning spec is found, in this order: the `behaviour` id (the spec
   file that defines it); else the spec whose `Files:` or area paths contain the most of the finding's `files` (ties: the
-  spec with the lower build order, then the path); else **spec absent**. The same input gives the same spec.
-- `intake.spec.absent-files-a-spec-writer-step` [GAP] (#9351) — spec absent files the bug and one spec-writer step beside it
-  (test to spec; write the spec when none exists), as the owner-bugs route already does; the bug is blocked by it.
-- `intake.milestone.from-spec-never-free` [GAP] (#9351) — the milestone is the owning spec's `> Milestone:`; with no spec, the
+  spec with the lower build order, then the path); else **spec absent**. The same input gives the same spec. Built: `intake.place`, test `fichero-builder/tests/test_intake.py::test_a_behaviour_id_gives_its_spec_and_milestone`, `::test_a_finding_with_only_a_file_path_maps_to_the_owning_spec`.
+- `intake.spec.absent-files-a-spec-writer-step` [PARTIAL] (#9351) — spec absent files the bug and one spec-writer step beside it
+  (test to spec; write the spec when none exists), as the owner-bugs route already does; the bug is blocked by it. Built: `intake.place` returns `spec_writer_step` (test `fichero-builder/tests/test_intake.py::test_no_spec_files_a_spec_writer_step`). Owed: the filer files the step and the blocked-by.
+- `intake.milestone.from-spec-never-free` [OK] (#9351) — the milestone is the owning spec's `> Milestone:`; with no spec, the
   milestone that owns the area of the finding's files (the family of that area in `milestones.txt`); with neither, the
   finding is refused and listed as unplaced (an alert), never filed in a guessed milestone. A milestone not on the target
-  list is refused, as `builder file` refuses it.
+  list is refused, as `builder file` refuses it. Built: `intake.place`, test `fichero-builder/tests/test_intake.py::test_an_unplaceable_finding_is_refused_not_guessed`. The no-spec area fallback covers the builder area only.
 - `intake.order.bug-step-in-the-spec-build-order` [PARTIAL] (#9351) — the issue joins the spec's plan as a bug step (a sub-issue
   of the spec's parent issue) in the milestone's current wave, or its next wave when the current one is running. A bug that
   blocks a step in flight (the failing test or file is in that step's `Files:` or `Done when:`) takes that step's wave and

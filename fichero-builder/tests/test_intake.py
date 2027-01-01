@@ -188,3 +188,45 @@ def test_a_bug_blocking_a_step_in_flight_takes_its_wave_and_blocks_it():
 def test_bugs_sort_by_severity_inside_a_wave():
     rows = [(_f(severity="P2"), 5, 10), (_f(severity="P0"), 1, 30), (_f(severity="P2"), 9, 11), (_f(severity="P2"), 9, 5)]
     assert intake.sort_in_wave(rows) == [rows[1], rows[3], rows[2], rows[0]]
+
+
+# --- Step 2.1: spec and milestone resolution (#9351) ---
+
+def _root(tmp_path):
+    specs = tmp_path / "docs/contributor_manual/specs"
+    (specs / "ui").mkdir(parents=True)
+    (specs / "harness").mkdir()
+    (specs / "milestones.txt").write_text("# parked: Bugs - *\nsearching\nBuilder\n")
+    (specs / "ui/search.md").write_text("> Milestone: searching\n\n- `search.accents` [OK] (#1) - text\n\n#### Step 1\n- Files: `api/routes/search.py`\n")
+    (specs / "harness/builder.md").write_text("> Milestone: Builder\n\n- `builder.thing` [GAP] (#2) - text\n")
+    (specs / "code-areas.yaml").write_text("roots: []\nareas:\n  - id: engine/api\n    path: fichero-server/src/api\n    specs: [ui/search.md]\n")
+    return tmp_path
+
+
+def test_a_behaviour_id_gives_its_spec_and_milestone(tmp_path):
+    root = _root(tmp_path)
+    got = intake.place(_f(behaviour="search.accents", files=("fichero-builder/x.py",)), root)
+    assert (got.spec, got.milestone, got.spec_writer_step) == ("ui/search.md", "searching", False)
+    assert intake.place(_f(behaviour="search.accents"), root) == got  # the same input, the same spec
+
+
+def test_a_finding_with_only_a_file_path_maps_to_the_owning_spec(tmp_path):
+    root = _root(tmp_path)
+    by_area = intake.place(_f(files=("fichero-server/src/api/search.py",)), root)
+    assert (by_area.spec, by_area.milestone) == ("ui/search.md", "searching")
+    by_files = intake.place(_f(files=("fichero-server/src/other/api/routes/search.py",)), root)  # named in a spec's Files: line
+    assert by_files.spec == "ui/search.md"
+
+
+def test_no_spec_files_a_spec_writer_step(tmp_path):
+    got = intake.place(_f(files=("fichero-builder/fichero_builder/x.py",)), _root(tmp_path))
+    assert (got.spec, got.milestone, got.spec_writer_step) == ("", "Builder", True)
+
+
+def test_an_unplaceable_finding_is_refused_not_guessed(tmp_path):
+    root = _root(tmp_path)
+    for f in (_f(), _f(files=("Somewhere/Else.swift",)), _f(behaviour="no.such-id")):
+        got = intake.place(f, root)
+        assert isinstance(got, intake.Refusal) and "unplaced" in got.reason
+    (root / "docs/contributor_manual/specs/milestones.txt").write_text("searching\n")  # Builder is not on the target list
+    assert isinstance(intake.place(_f(files=("fichero-builder/x.py",)), root), intake.Refusal)

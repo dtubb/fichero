@@ -12,7 +12,9 @@ from pathlib import Path
 
 from .bulk_triage import norm as normalise_title
 from .file_tool import FILED_LABEL
+from . import target_milestones, triage
 from .land_tool import DEFAULT_BOUNDARY
+from .train_areas import BUILDER_PATHS
 from .waves import REPO as FICHERO_REPO
 
 SEVERITIES = ("P0", "P1", "P2", "P3")
@@ -289,3 +291,52 @@ def sort_in_wave(bugs: list[tuple[Finding, int, int | None]]) -> list[tuple[Find
     """Bugs inside a wave, as (finding, sightings, issue number): most severe first, then most sightings, then lowest issue
     number. A bug with no number yet sorts after the numbered ones."""
     return sorted(bugs, key=lambda b: (SEVERITIES.index(b[0].severity), -b[1], b[2] is None, b[2] or 0))
+
+
+# --- Step 2.1: the owning spec and milestone (#9351) ---
+
+@dataclass(frozen=True)
+class SpecPlacement:
+    spec: str  # the owning spec under specs/, "" when absent
+    milestone: str
+    spec_writer_step: bool  # spec absent: one spec-writer step is filed beside the bug, and blocks it
+
+
+def _area_specs(root: Path) -> list[tuple[str, str]]:
+    """[(area path, spec path)] from code-areas.yaml."""
+    import yaml
+    doc = yaml.safe_load((root / triage.SPECS / "code-areas.yaml").read_text()) or {}
+    return [(a["path"].rstrip("/") + "/", s) for a in doc.get("areas", []) for s in a.get("specs") or []]
+
+
+def _file_score(spec: str, text: str, files: tuple[str, ...], areas: list[tuple[str, str]]) -> int:
+    """How many of `files` the spec owns: under one of its code areas, or named on one of its `Files:` lines (as a path tail)."""
+    lines = " ".join(ln for ln in text.splitlines() if ln.lstrip("- ").startswith("Files:"))
+    return sum(any(f.startswith(a) for a, s in areas if s == spec) or
+               any(t in lines for t in (f, *("/".join(f.split("/")[-n:]) for n in (3, 2))) if t.count("/") or t == f) for f in files)
+
+
+def place(f: Finding, root: Path) -> SpecPlacement | Refusal:
+    """The spec and milestone a finding belongs to, never guessed. Spec: the one that defines `behaviour`; else the one owning
+    most of `files` (ties: lower build order, then path); else absent. Milestone: the spec's `> Milestone:`; with no spec, the
+    builder's when every file is the builder's; else a Refusal (unplaced). A milestone not on the target list is a Refusal."""
+    root = Path(root)
+    texts = {p.relative_to(root / triage.SPECS).as_posix(): p.read_text() for p in triage.spec_files(root)}
+    order, _ = triage.build_order(root)
+    rank = {s: i for i, (_, s) in enumerate(order) if s}
+    spec = next((s for s, t in sorted(texts.items()) if f.behaviour and re.search(rf"`{re.escape(f.behaviour)}` \[", t)), "")
+    if not spec and f.files:
+        areas = _area_specs(root)
+        scores = {s: _file_score(s, t, f.files, areas) for s, t in texts.items()}
+        best = max(scores.values(), default=0)
+        spec = min((s for s, n in scores.items() if n == best and n), key=lambda s: (rank.get(s, len(rank)), s), default="")
+    unplaced = lambda why: Refusal(f.title, f"unplaced: {why}")  # noqa: E731
+    if spec:
+        milestone, writer = triage.spec_milestone(texts[spec]), False
+    elif f.files and all(x.startswith(BUILDER_PATHS) for x in f.files):
+        milestone, writer = "Builder", True
+    else:
+        return unplaced("no spec owns its behaviour or files, and its files are in no known area")
+    if not milestone or target_milestones.find(milestone, triage.listed(root)) is None:
+        return unplaced(f"milestone {milestone or '(none)'!r} is not on the target list")
+    return SpecPlacement(spec, milestone, writer)
