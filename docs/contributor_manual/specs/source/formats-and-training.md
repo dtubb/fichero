@@ -185,7 +185,7 @@ Rules for every format
   `files` part per file) runs the same pairing over the set, so a jpg and its ALTO selected and
   dropped become one page with its pass and the ALTO its kept original, never an XML document
   (`fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`; the real Ajami
-  set runs from the local corpus). The app's drop must send a multi-file drop there, not one
+  set is found by its original name under `FICHERO_TEST_CORPUS` (#9504), so it runs where the local corpus is). The app's drop must send a multi-file drop there, not one
   request per file. Each pair is imported through
   the audited `format.import` action, the same path as the one-file menu import, so the pass is the
   same record. Pinned by
@@ -218,7 +218,7 @@ Rules for every format
   page's transcription: one reading on one segment with no box, anchored to the page and marked
   `shape: unstated` (`fichero-server/tests/unit/importers/test_a_txt_beside_its_image_becomes_its_transcription.py::test_the_text_becomes_one_reading_on_its_page_with_no_box`;
   the Florentine Codex page, CC BY-NC-ND, runs from the local corpus only:
-  `::test_the_florentine_codex_page_arrives_whole`). **A `NAME.gt.txt` beside `NAME.*`** is that image's
+  `::test_the_florentine_codex_page_arrives_whole`; *Built (#9504):* the Florentine set is found by its original name under `FICHERO_TEST_CORPUS`, `fichero-server/tests/corpus_layout.py`). **A `NAME.gt.txt` beside `NAME.*`** is that image's
   ground-truth transcription, a pass marked ground truth and never a document of its own, in a folder
   import and a multi-file drop alike (`fichero-server/tests/unit/importers/test_a_gt_txt_beside_its_image_is_its_ground_truth.py`).
   A `.txt` is never recognised by its extension:

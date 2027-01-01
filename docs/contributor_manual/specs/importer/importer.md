@@ -78,7 +78,7 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   with the staged files and the count of uploads that share each image's name; `import_dropped_set` is deleted.
   Tests: `fichero-server/tests/unit/importers/test_same_named_uploads_import.py`,
   `fichero-server/tests/unit/api/test_dropped_files_pair_like_a_folder.py`,
-  `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py`.
+  `fichero-server/tests/unit/importers/test_loose_files_dropped_together_pair.py` (its real Ajami set is found by original name under `FICHERO_TEST_CORPUS`, #9504).
   *Built:* an uploaded file that is empty or over the upload limit is named in the answer's `failed` with its
   reason and the rest of the set is imported (#5220); a request with no file left is refused, 422 or 413.
 - `importer.one-path.local-client-sends-paths` — **[OK]** (#5220) the Mac client sends paths in every mode and
