@@ -84,7 +84,7 @@ def test_a_red_is_filed_in_the_milestone_of_the_spec_that_names_its_test_class_e
     spec = tmp_path / ui_nightly.triage.SPECS / "ui"
     spec.mkdir(parents=True)
     (spec / "library.md").write_text("> Milestone: Library\n\n- a bullet. *Test:* `LibraryUITests.testOpenPDF`\n")
-    (spec / "other.md").write_text("> Milestone: Other\n\n- nothing about it\n")
+    (spec / "other.md").write_text("> Milestone: Other\n\n- ux_smoke and ux-gate are mentioned in prose here\n")
     gh = Gh()
     reds = [{"test": "LibraryUITests.testOpenPDF", "failure": "x"}, {"test": "ux_smoke", "failure": "y"}]
     ui_nightly.file_reds(reds, "2026-12-31", "a" * 40, "", gh, root=tmp_path)
