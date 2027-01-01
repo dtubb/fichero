@@ -59,3 +59,17 @@ def test_the_owners_password_is_set_only_over_the_socket(harness, monkeypatch):
     over_socket = uds_client(harness).patch(f"/api/users/{owner.id}", json={"password": "a chosen one"}, headers=who.headers)
     assert over_socket.status_code == 200, over_socket.text
     assert harness.app_db.get_user(owner.id).password_hash != before
+
+
+def test_making_someone_owner_and_setting_their_password_in_one_patch_is_socket_only(harness, monkeypatch):
+    """A PATCH that sets `password` and `is_owner: true` on a non-owner makes an owner's password: same rule, same 403 over TCP."""
+    owner = _owner(harness, monkeypatch)
+    ann = harness.app_db.create_user(username="ann", display_name="Ann", password_hash=accounts.hash_password("x" * 8))
+    who = signed_in_client(harness, owner)
+    before = harness.app_db.get_user(ann.id).password_hash
+    body = {"password": "a chosen one", "is_owner": True}
+
+    over_tcp = harness.client().patch(f"/api/users/{ann.id}", json=body, headers=who.headers)
+    assert over_tcp.status_code in (403, 409), over_tcp.text  # 409: Multi-user off refuses any but the owner's own password
+    after = harness.app_db.get_user(ann.id)
+    assert after.password_hash == before and not after.is_owner, "nothing was written"

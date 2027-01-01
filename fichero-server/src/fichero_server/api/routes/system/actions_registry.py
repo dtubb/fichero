@@ -35,7 +35,7 @@ from fichero_server.actions import ActionContext, ActionNotFoundError, ChangeSpe
 from fichero_server.actions.registry import ActionRefused
 from fichero_server.actions.undo import UndoneSet
 from fichero_server.actions.undo import undo_set as undo_steps_together
-from fichero_server.api.auth import action_context, library_access_denial_payload
+from fichero_server.api.auth import action_context, library_access_denial_payload, require_socket
 from fichero_server.db.app import get_app_db
 from fichero_server.api.main import (
     LibraryAccessDeniedError,
@@ -144,11 +144,6 @@ class AuditLogResponse(BaseModel):
 SOCKET_ONLY_ACTIONS = frozenset({"sharing.set_multiuser"})
 
 
-def _refuse_off_the_socket(request: Request) -> None:
-    if request.scope.get("fichero.transport") != "uds":
-        raise HTTPException(status_code=403, detail="only this Mac's own app can change Multi-user")
-
-
 @router.post("/invoke", response_model=ActionResultResponse)
 async def invoke_action(
     body: InvokeActionRequest,
@@ -159,7 +154,7 @@ async def invoke_action(
     """Validate + run a registered action through the audited choke point."""
     ctx.run_id = body.run_id
     if body.name in SOCKET_ONLY_ACTIONS:
-        _refuse_off_the_socket(http_request)
+        require_socket(http_request, "only this Mac's own app can change Multi-user")
     try:
         # Off the loop: a bulk delete of runs held every other request for seconds (#6732).
         result = await asyncio.to_thread(registry.invoke, db, body.name, body.params, ctx)
@@ -419,7 +414,7 @@ def _database_holding(db: Database, audit_ids: list[str]) -> Database:
 def _undo_set_or_refuse(db: Database, audit_ids: list[str], ctx: ActionContext, request: Request) -> UndoneSet:
     db = _database_holding(db, audit_ids)
     if any((row := db.get(ActionAudit, audit_id)) is not None and row.action_name in SOCKET_ONLY_ACTIONS for audit_id in audit_ids):
-        _refuse_off_the_socket(request)
+        require_socket(request, "only this Mac's own app can change Multi-user")
     try:
         return undo_steps_together(db, audit_ids, ctx)
     except authz.AuthorizationError as exc:

@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field, field_validator
 from fichero_server.security import accounts, launch_secret
 from fichero_server.security.multiuser import MULTIUSER_OFF_DETAIL, MultiuserOff
 from fichero_server.api.errors import REKEY_REFUSED, SIGN_IN_REFUSED_401
-from fichero_server.api.auth import _rate_limit_scope_from_request, _use_multiuser_auth, auth_kind_from_request
+from fichero_server.api.auth import _rate_limit_scope_from_request, _use_multiuser_auth, auth_kind_from_request, require_socket
 from fichero_server.db.app import AppDatabase, get_app_db
 from fichero_server.models import _new_id as new_id
 from fichero_server.models import (
@@ -845,8 +845,8 @@ def update_user(
 
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
-    if body.password is not None and user.is_owner:  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
-        launch_secret.require_socket(request, "only this Mac's own app can set the owner's password")
+    if body.password is not None and (user.is_owner or body.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+        require_socket(request, "only this Mac's own app can set the owner's password")
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
     display_name = None
@@ -1256,7 +1256,7 @@ _first_run_lock = threading.Lock()
 
 def _require_local_launch(request: Request, secret: str | None, public_key_pem: str) -> None:
     """Guards shared by first-run and migrate-owner: Unix socket only, launch secret, an accepted key."""
-    launch_secret.require_socket(request, "this route is local only")
+    require_socket(request, "this route is local only")
     if not launch_secret.matches(secret):
         raise HTTPException(status_code=401, detail="refused")
     _require_key_algorithm(public_key_pem)
@@ -1337,7 +1337,7 @@ def set_owner_password(
     register another through first-run or migrate-owner, so the app had no way to ask for a password. Local only
     (the Unix socket), and only the local owner: the app's own start-up credential, or the owner's signed-in session.
     Works with Multi-user off (the point) or on. The 8-character rule applies; audited before the change."""
-    launch_secret.require_socket(request, "this route is local only")
+    require_socket(request, "this route is local only")
     session_user = _current_session_user(request)
     if getattr(request.state, "bootstrap_auth", False):
         owners = [user for user in app_db.list_users() if user.is_owner and user.active]
@@ -1426,7 +1426,7 @@ def _signed_in_owner(request: Request):
 
 
 def _verified_peer(request: Request) -> dict:
-    launch_secret.require_socket(request, "this route is local only")
+    require_socket(request, "this route is local only")
     peer = request.scope.get("fichero.peer")
     if not peer or peer.get("uid") != os.getuid():
         raise HTTPException(status_code=403, detail="the connecting program could not be verified")

@@ -25,7 +25,7 @@ from fichero_server.security.multiuser import MultiuserOff
 from fichero_server.security import accounts
 from fichero_server.actions import ActionContext, ChangeSpec, action, registry
 from fichero_server.actions.registry import ActionRefused
-from fichero_server.api.auth import app_action_context, _has_proxy_origin_headers, _rate_limit_scope_from_request, _use_multiuser_auth, actor_from_request, ensure_owner_account
+from fichero_server.api.auth import app_action_context, require_socket, _has_proxy_origin_headers, _rate_limit_scope_from_request, _use_multiuser_auth, actor_from_request, ensure_owner_account
 from fichero_server.api.routes.auth.accounts import _audit, _current_session_user, _engine_id
 from fichero_server.db import Database
 from fichero_server.db.app import AppDatabase, get_app_db
@@ -714,8 +714,7 @@ def set_multiuser(
     (`multiuser.owner-session-sets-the-switch`, owner ruling 2026-11-12).
     App-wide, so no library header is needed (`sharing.multiuser-switch-needs-no-library`): the audit row goes to the
     global library package, as the known-library registry's actions do; the Settings window sends no library."""
-    if request.scope.get("fichero.transport") != "uds":  # owner ruling 2026-11-12: only this Mac's own app, over its socket
-        raise HTTPException(status_code=403, detail="only this Mac's own app can change Multi-user")
+    require_socket(request, "only this Mac's own app can change Multi-user")  # owner ruling 2026-11-12: only this Mac's own app, over its socket
     _owner_only(request, app_db)
     from fichero_server.api.routes.library.registry import get_global_database  # lazy: routes import each other
 
@@ -1242,8 +1241,7 @@ class OwnDevicesResponse(BaseModel):
 
 def _require_owner_over_uds(request: Request, app_db: AppDatabase) -> AccountUser:
     """The owner, asking over this Mac's own Unix socket; 403 for anyone else."""
-    if request.scope.get("fichero.transport") != "uds":
-        raise HTTPException(status_code=403, detail="only this Mac's own app can change sign-in options")
+    require_socket(request, "only this Mac's own app can change sign-in options")
     owner = _pairing_user(request, app_db)
     if not owner.is_owner:
         raise HTTPException(status_code=403, detail="only the owner can change sign-in options")
