@@ -203,6 +203,11 @@ def alert_rows() -> list[dict]:
     return read_cached(markers=(b'"event": "alert',), keep=lambda r: r.get("event") in ("alert", "alert-answer"))
 
 
+def answered_ids(rows: list[dict]) -> set:
+    """The ids of the alerts some `alert-answer` row in `rows` answered with ok true (a failed answer leaves the alert open)."""
+    return {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+
+
 def next_alert_number() -> int:
     """One more than the highest number any alert id ends in: the number of the next alert. Not a count of rows, which the cap of
     `rows()` shrinks as old alerts age out, so an id is never used twice (#8550). Reads `alert_rows()`."""

@@ -92,7 +92,7 @@ def alerts_view(rows: list[dict], now: float | None = None, st: dict | None = No
 
 def open_alerts(rows: list[dict]) -> list[dict]:
     """The alerts with an id and no answer that took. #6589: a row with no id (the rung alerts before 2026-11-15) can take no answer."""
-    answered = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    answered = journal.answered_ids(rows)
     return [{k: r.get(k) for k in ("id", "ts", "lane", "step", "what", "actions")} for r in rows
             if r.get("event") == "alert" and r.get("id") and r.get("id") not in answered]
 
