@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime
-from fichero_server.core.timeutil import ensure_utc, same_version, utc_now, version_token
+from fichero_server.core.timeutil import ensure_utc, same_version, utc_now
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
@@ -538,10 +538,10 @@ def forward_links(
 # documents) so the observable layer refreshes the windows the note hangs off;
 # the note id itself rides in ``target_ids``.
 
-from fichero_server.actions.registry import action, ActionContext, ChangeSpec  # noqa: E402
+from fichero_server.actions.registry import action, ActionContext, ChangeSpec, Versioned, row_version  # noqa: E402
 
 
-class NoteUpdateActionParams(BaseModel):
+class NoteUpdateActionParams(Versioned):
     """``note.update`` params — the path note_id plus the partial patch body.
 
     ``update`` is a nested :class:`NotePatchRequest` so the registry's
@@ -550,7 +550,6 @@ class NoteUpdateActionParams(BaseModel):
 
     note_id: str = Field(description="Note id to update")
     update: NotePatchRequest = Field(description="Partial note update")
-    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class NoteIdParams(BaseModel):
@@ -632,16 +631,10 @@ def _action_create_note(
     return note.model_dump(mode="json"), spec
 
 
-def _note_version(db: Database, params: NoteUpdateActionParams):
-    note = db.get(Note, params.note_id)
-    return None if note is None else (version_token(note.updated_at), note.model_dump(mode="json"))
-
-
 @action(
     "note.update",
     NoteUpdateActionParams,
-    domains=["note"],
-    current_version=_note_version,
+    domains=["note"], current_version=row_version(Note, "note_id"),
     undoable=True,
     invert=_invert_to_restore_before,
 )

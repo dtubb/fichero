@@ -28,7 +28,9 @@ import logging
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Protocol, runtime_checkable
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from fichero_server.core.timeutil import version_token
 
 from fichero_server.actions import answered_rows
 
@@ -496,6 +498,22 @@ def _refuse_stale_write(db: Any, reg: ActionRegistration, params: BaseModel, ctx
         "expected_version": expected, "current_version": version, "current": row,
         "agent": ((last.device or {}).get("agent") if last else None),
     })
+
+
+class Versioned(BaseModel):
+    """Mixin for an update action's params: the version of the row as last read."""
+
+    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
+
+
+def row_version(model: type, id_field: str):
+    """`current_version` for an action whose params name a row by `id_field` and whose row keeps `updated_at`."""
+
+    def current(db: Any, params: BaseModel) -> tuple[int, dict] | None:
+        row = db.get(model, getattr(params, id_field))
+        return None if row is None else (version_token(row.updated_at), row.model_dump(mode="json"))
+
+    return current
 
 
 # Process-global singleton — THE registry.

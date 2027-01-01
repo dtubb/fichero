@@ -6,7 +6,7 @@ providing a clean separation from the broader knowledge graph functionality.
 
 from __future__ import annotations
 
-from fichero_server.core.timeutil import utc_now, version_token
+from fichero_server.core.timeutil import utc_now
 import re
 from typing import Annotated, Any
 
@@ -1208,7 +1208,7 @@ async def list_claims(
 #   * claim.patch  -> claim.restore   (restore the before-snapshot)
 #   * claim.delete -> claim.restore   (restore claim + its deleted links)
 
-from fichero_server.actions.registry import action, ActionContext, ChangeSpec  # noqa: E402
+from fichero_server.actions.registry import action, ActionContext, ChangeSpec, Versioned, row_version  # noqa: E402
 
 
 class ClaimDeleteParams(BaseModel):
@@ -1221,7 +1221,7 @@ class ClaimDeleteParams(BaseModel):
     record_rule: bool = True
 
 
-class ClaimPatchActionParams(BaseModel):
+class ClaimPatchActionParams(Versioned):
     """Params for claim.patch — the path claim_id + the partial patch body.
 
     ``patch`` is a nested :class:`ClaimPatchRequest` so the registry's
@@ -1232,7 +1232,6 @@ class ClaimPatchActionParams(BaseModel):
 
     claim_id: str = Field(description="Claim id to patch")
     patch: ClaimPatchRequest = Field(description="Partial claim update")
-    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class ClaimRestoreParams(BaseModel):
@@ -1330,16 +1329,10 @@ def _action_create_claim(
     return _resolved_claim_dict(claim), spec
 
 
-def _claim_version(db: Database, params: ClaimPatchActionParams):
-    claim = db.get(KnowledgeClaim, params.claim_id)
-    return None if claim is None else (version_token(claim.updated_at), claim.model_dump(mode="json"))
-
-
 @action(
     "claim.patch",
     ClaimPatchActionParams,
-    domains=["claim"],
-    current_version=_claim_version,
+    domains=["claim"], current_version=row_version(KnowledgeClaim, "claim_id"),
     undoable=True,
     invert=_invert_patch_claim,
 )

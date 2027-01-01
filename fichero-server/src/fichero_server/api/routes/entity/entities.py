@@ -10,7 +10,7 @@ import logging
 import re
 import json
 from datetime import datetime
-from fichero_server.core.timeutil import utc_now, version_token
+from fichero_server.core.timeutil import utc_now
 from collections import defaultdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -32,7 +32,7 @@ from fichero_server.api.main import (
     get_library_database,
     get_library_database_for_write,
 )
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry, Versioned, row_version
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.db import Database
 from fichero_server.models.knowledge import (
@@ -141,9 +141,8 @@ class EntityCreateActionParams(BaseModel):
     source_document_ids: list[str] = Field(default_factory=list)
 
 
-class EntityUpdateActionParams(EntityCreateActionParams):
+class EntityUpdateActionParams(EntityCreateActionParams, Versioned):
     entity_id: str
-    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class EntityDeleteActionParams(BaseModel):
@@ -863,16 +862,10 @@ async def bulk_upsert_entities(
     return EntityBulkUpsertResponse.model_validate(result.result)
 
 
-def _entity_version(db: Database, params: EntityUpdateActionParams):
-    entity = db.get(KnowledgeEntity, params.entity_id)
-    return None if entity is None else (version_token(entity.updated_at), entity.model_dump(mode="json"))
-
-
 @action(
     "entity.update",
     EntityUpdateActionParams,
-    domains=["entity"],
-    current_version=_entity_version,
+    domains=["entity"], current_version=row_version(KnowledgeEntity, "entity_id"),
     undoable=True,
     invert=_invert_update_entity,
 )

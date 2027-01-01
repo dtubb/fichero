@@ -10,7 +10,7 @@ import tempfile
 from datetime import datetime, timezone
 from enum import Enum
 
-from fichero_server.core.timeutil import ensure_utc, same_version, utc_now, version_token
+from fichero_server.core.timeutil import ensure_utc, same_version, utc_now
 from fichero_server.core.naturalsort import in_folder_order
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -896,7 +896,7 @@ async def list_deleted_documents(
     return trash_listing(db, readable, limit=limit, offset=offset)
 
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action  # noqa: E402
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, Versioned, row_version  # noqa: E402
 
 
 class InIcloud(BaseModel):
@@ -3448,7 +3448,7 @@ def restore_documents_impl(
 
 
 
-class DocumentUpdateActionParams(BaseModel):
+class DocumentUpdateActionParams(Versioned):
     """Params for document.update — the path doc_id + the partial update body.
 
     ``update`` is a nested :class:`DocumentUpdate` so the registry's
@@ -3458,7 +3458,6 @@ class DocumentUpdateActionParams(BaseModel):
 
     doc_id: str = Field(description="Document id to update")
     update: DocumentUpdate = Field(description="Partial document update")
-    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class DocumentDeleteParams(BaseModel):
@@ -3706,16 +3705,10 @@ def _action_bulk_create_documents(
     return {"document_ids": ids}, spec
 
 
-def _document_version(db: Database, params: DocumentUpdateActionParams):
-    doc = db.get(Document, params.doc_id)
-    return None if doc is None else (version_token(doc.updated_at), doc.model_dump(mode="json"))
-
-
 @action(
     "document.update",
     DocumentUpdateActionParams,
-    domains=["document"],
-    current_version=_document_version,
+    domains=["document"], current_version=row_version(Document, "doc_id"),
     undoable=True,
     invert=_invert_restore_from_snapshot,
 )
