@@ -208,6 +208,19 @@ def test_dry_run_prints_the_same_lines_and_writes_nothing():
     assert dry_written == [] and dry_lines == wet_lines and dry_lines
 
 
+# --- Step 4.2 (part): the brief names where a worker writes its findings, and the schema (#9351) ---
+
+def test_the_brief_names_the_findings_path_and_schema():
+    from fichero_builder import brief_tool
+    note = brief_tool.findings_note("wave-builder-7", "/Users/Shared/fichero-worker/wave-builder-7/findings")
+    assert "/Users/Shared/fichero-worker/wave-builder-7/findings" in note
+    for field in intake.REQUIRED + intake.OPTIONAL:
+        assert f"`{field}`" in note
+    for sev in intake.SEVERITIES:
+        assert sev in note
+    assert "never an issue" in note  # workers write a finding, not an issue
+
+
 def test_bugs_sort_by_severity_inside_a_wave():
     rows = [(_f(severity="P2"), 5, 10), (_f(severity="P0"), 1, 30), (_f(severity="P2"), 9, 11), (_f(severity="P2"), 9, 5)]
     assert intake.sort_in_wave(rows) == [rows[1], rows[3], rows[2], rows[0]]

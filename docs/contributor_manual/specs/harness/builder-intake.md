@@ -50,8 +50,10 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 - `intake.finding.research-bugs-md` [OK] (#9351) — a research worker's `fichero-bugs.md` is read as findings too: one
   finding per `##` heading (the generic title), with `Tool:`, `What happened:` and `Expected:` lines. It maps to the
   schema above with `repo` = the Fichero repository and no `files`; a section missing a line is refused by name. Built: `fichero-builder/tests/test_intake.py::test_research_bugs_md_sections_become_findings`.
-- `intake.finding.workers-write-only-findings` [GAP] (#9351) — the worker brief and the jail say a worker writes a finding and
-  never an issue. `builder brief` carries the findings path and the schema for every lane that may find bugs.
+- `intake.finding.workers-write-only-findings` [PARTIAL] (#9351) — the worker brief and the jail say a worker writes a finding and
+  never an issue. `builder brief` carries the findings path and the schema for every lane that may find bugs. Built: (#9351, Step 4.2 part)
+  `brief_tool.findings_note` renders the path and the schema, test `fichero-builder/tests/test_intake.py::test_the_brief_names_the_findings_path_and_schema`.
+  Owed: the brief calls it for each bug-finding lane, and the jail text (Step 4.2 and the brief wiring).
 
 ### Dedup
 
