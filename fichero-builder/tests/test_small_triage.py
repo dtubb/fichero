@@ -40,3 +40,13 @@ def test_frontier_only_topics_always_escalate():
 def test_dismiss_and_retry_and_send_back_are_allowed():
     for action in ("retry", "send_back", "dismiss"):
         assert st.decide(p(action=action), REFS)["action"] == action
+
+
+def test_a_non_string_ref_action_or_topic_escalates_and_never_crashes():
+    for field, value in (("ref", ["wave-1 1.1"]), ("ref", {"a": 1}), ("action", ["park"]), ("topic", {"t": "brief"})):
+        d = st.decide(p(**{field: value}), REFS)
+        assert d["action"] == "escalate", (field, value)
+
+
+def test_a_boolean_is_not_a_confidence():
+    assert st.decide(p(confidence=True), REFS)["action"] == "escalate"
