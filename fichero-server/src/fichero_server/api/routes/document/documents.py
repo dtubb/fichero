@@ -896,7 +896,7 @@ async def list_deleted_documents(
     return trash_listing(db, readable, limit=limit, offset=offset)
 
 
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action  # noqa: E402
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, Versioned, row_version  # noqa: E402
 
 
 class InIcloud(BaseModel):
@@ -3448,7 +3448,7 @@ def restore_documents_impl(
 
 
 
-class DocumentUpdateActionParams(BaseModel):
+class DocumentUpdateActionParams(Versioned):
     """Params for document.update — the path doc_id + the partial update body.
 
     ``update`` is a nested :class:`DocumentUpdate` so the registry's
@@ -3708,7 +3708,7 @@ def _action_bulk_create_documents(
 @action(
     "document.update",
     DocumentUpdateActionParams,
-    domains=["document"],
+    domains=["document"], current_version=row_version(Document, "doc_id"),
     undoable=True,
     invert=_invert_restore_from_snapshot,
 )

@@ -1208,7 +1208,7 @@ async def list_claims(
 #   * claim.patch  -> claim.restore   (restore the before-snapshot)
 #   * claim.delete -> claim.restore   (restore claim + its deleted links)
 
-from fichero_server.actions.registry import action, ActionContext, ChangeSpec  # noqa: E402
+from fichero_server.actions.registry import action, ActionContext, ChangeSpec, Versioned, row_version  # noqa: E402
 
 
 class ClaimDeleteParams(BaseModel):
@@ -1221,7 +1221,7 @@ class ClaimDeleteParams(BaseModel):
     record_rule: bool = True
 
 
-class ClaimPatchActionParams(BaseModel):
+class ClaimPatchActionParams(Versioned):
     """Params for claim.patch — the path claim_id + the partial patch body.
 
     ``patch`` is a nested :class:`ClaimPatchRequest` so the registry's
@@ -1332,7 +1332,7 @@ def _action_create_claim(
 @action(
     "claim.patch",
     ClaimPatchActionParams,
-    domains=["claim"],
+    domains=["claim"], current_version=row_version(KnowledgeClaim, "claim_id"),
     undoable=True,
     invert=_invert_patch_claim,
 )

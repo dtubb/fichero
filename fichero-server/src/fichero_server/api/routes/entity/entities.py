@@ -32,7 +32,7 @@ from fichero_server.api.main import (
     get_library_database,
     get_library_database_for_write,
 )
-from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry
+from fichero_server.actions.registry import ActionContext, ChangeSpec, action, registry, Versioned, row_version
 from fichero_server.models.knowledge import KnowledgeClaim
 from fichero_server.db import Database
 from fichero_server.models.knowledge import (
@@ -141,7 +141,7 @@ class EntityCreateActionParams(BaseModel):
     source_document_ids: list[str] = Field(default_factory=list)
 
 
-class EntityUpdateActionParams(EntityCreateActionParams):
+class EntityUpdateActionParams(EntityCreateActionParams, Versioned):
     entity_id: str
 
 
@@ -865,7 +865,7 @@ async def bulk_upsert_entities(
 @action(
     "entity.update",
     EntityUpdateActionParams,
-    domains=["entity"],
+    domains=["entity"], current_version=row_version(KnowledgeEntity, "entity_id"),
     undoable=True,
     invert=_invert_update_entity,
 )
@@ -918,7 +918,7 @@ def _action_update_entity(
         EntityUpsertRequest.model_validate(
             {
                 "id": params.entity_id,
-                **params.model_dump(mode="json", exclude={"entity_id"}),
+                **params.model_dump(mode="json", exclude={"entity_id", "expected_version"}),
             }
         ),
         actor=ctx.actor,
