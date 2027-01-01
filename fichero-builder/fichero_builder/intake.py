@@ -12,7 +12,7 @@ from pathlib import Path
 
 from .bulk_triage import norm as normalise_title
 from .file_tool import FILED_LABEL
-from . import target_milestones, triage
+from . import roadmap, target_milestones, triage
 from .land_tool import DEFAULT_BOUNDARY
 from .train_areas import BUILDER_PATHS
 from .waves import REPO as FICHERO_REPO
@@ -304,16 +304,15 @@ class SpecPlacement:
 
 def _area_specs(root: Path) -> list[tuple[str, str]]:
     """[(area path, spec path)] from code-areas.yaml."""
-    import yaml
-    doc = yaml.safe_load((root / triage.SPECS / "code-areas.yaml").read_text()) or {}
+    doc = roadmap._yaml(root / roadmap.CODE_AREAS) or {}  # the one reader of code-areas.yaml
     return [(a["path"].rstrip("/") + "/", s) for a in doc.get("areas", []) for s in a.get("specs") or []]
 
 
 def _file_score(spec: str, text: str, files: tuple[str, ...], areas: list[tuple[str, str]]) -> int:
-    """How many of `files` the spec owns: under one of its code areas, or named on one of its `Files:` lines (as a path tail)."""
-    lines = " ".join(ln for ln in text.splitlines() if ln.lstrip("- ").startswith("Files:"))
-    return sum(any(f.startswith(a) for a, s in areas if s == spec) or
-               any(t in lines for t in (f, *("/".join(f.split("/")[-n:]) for n in (3, 2))) if t.count("/") or t == f) for f in files)
+    """How many of `files` the spec owns: under one of its code areas, or ending in a path named in backticks on one of its `Files:` lines
+    (a whole path, cut at a `/`, so `a/b.py` does not match `xa/b.py`)."""
+    named = [t for ln in text.splitlines() if ln.lstrip("- ").startswith("Files:") for t in re.findall(r"`([^`\s]+)`", ln)]
+    return sum(any(f.startswith(a) for a, s in areas if s == spec) or any(f == t or f.endswith("/" + t) for t in named) for f in files)
 
 
 def place(f: Finding, root: Path) -> SpecPlacement | Refusal:
@@ -330,10 +329,12 @@ def place(f: Finding, root: Path) -> SpecPlacement | Refusal:
         scores = {s: _file_score(s, t, f.files, areas) for s, t in texts.items()}
         best = max(scores.values(), default=0)
         spec = min((s for s, n in scores.items() if n == best and n), key=lambda s: (rank.get(s, len(rank)), s), default="")
-    unplaced = lambda why: Refusal(f.title, f"unplaced: {why}")  # noqa: E731
+    def unplaced(why: str) -> Refusal:
+        return Refusal(f.title, f"unplaced: {why}")
+
     if spec:
         milestone, writer = triage.spec_milestone(texts[spec]), False
-    elif f.files and all(x.startswith(BUILDER_PATHS) for x in f.files):
+    elif f.files and all(x.startswith(BUILDER_PATHS) for x in f.files):  # train_areas.BUILDER_PATHS: the builder area, as the train splits it
         milestone, writer = "Builder", True
     else:
         return unplaced("no spec owns its behaviour or files, and its files are in no known area")

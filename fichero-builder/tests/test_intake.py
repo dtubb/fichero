@@ -216,6 +216,7 @@ def test_a_finding_with_only_a_file_path_maps_to_the_owning_spec(tmp_path):
     assert (by_area.spec, by_area.milestone) == ("ui/search.md", "searching")
     by_files = intake.place(_f(files=("fichero-server/src/other/api/routes/search.py",)), root)  # named in a spec's Files: line
     assert by_files.spec == "ui/search.md"
+    assert isinstance(intake.place(_f(files=("x/xapi/routes/search.py",)), root), intake.Refusal)  # a tail must start at a /
 
 
 def test_no_spec_files_a_spec_writer_step(tmp_path):
