@@ -27,6 +27,7 @@ import logging
 import os
 import threading
 import weakref
+from contextvars import ContextVar
 from functools import lru_cache
 from collections import OrderedDict, defaultdict, deque
 from dataclasses import dataclass
@@ -107,6 +108,11 @@ def reset_sse_shutdown() -> None:
 # =============================================================================
 
 
+#: The agent session whose action is emitting, set once by the action layer around an action's own emitter, so a custom
+#: emitter needs no agent argument (#9433).
+_emitting_agent: ContextVar[str | None] = ContextVar("emitting_agent", default=None)
+
+
 class ChangeEvent(BaseModel):
     """A single data-layer change broadcast to a library's windows.
 
@@ -165,6 +171,7 @@ class ChangeEvent(BaseModel):
     origin_user: str | None = None  # user-level self-echo de-dup seam (#2023)
     person: str | None = None  # who made the change: the account name (#5735)
     device: str | None = None  # the paired Mac it came from; None for the host's own edit (#5735)
+    agent: str | None = None  # the agent session that made the change; None for a person's own (#9433)
     event_id: int | None = None
     replay_required: bool = False
     gap_reason: str | None = None
@@ -594,6 +601,7 @@ def emit_change(
     origin_user: str | None = None,
     document_parents: dict[str, str] | None = None,
     device: str | None = None,
+    agent: str | None = None,
 ) -> None:
     """Broadcast a change to every window subscribed to ``library_path``.
 
@@ -633,6 +641,7 @@ def emit_change(
             origin_user=origin_user,
             person=origin_user,
             device=device,
+            agent=agent or _emitting_agent.get(),
             document_parents=dict(document_parents or {}),
             **deduped,
         )

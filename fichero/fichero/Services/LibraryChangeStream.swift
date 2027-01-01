@@ -65,6 +65,8 @@ struct ChangeEvent: Decodable, Sendable {
     /// edit), so a window can say who edited (`sharing.names-on-edits`, #5735).
     let person: String?
     let device: String?
+    /// The agent session that made the change; nil for a person's own (#9433).
+    let agent: String?
     let timestamp: String?
 
     /// `"entity"` from `"entity.updated"`.
@@ -98,6 +100,7 @@ struct ChangeEvent: Decodable, Sendable {
         case originWindow = "origin_window"
         case person
         case device
+        case agent
         case timestamp = "ts"
     }
 
@@ -123,6 +126,7 @@ struct ChangeEvent: Decodable, Sendable {
         originWindow = try container.decodeIfPresent(String.self, forKey: .originWindow)
         person = try container.decodeIfPresent(String.self, forKey: .person)
         device = try container.decodeIfPresent(String.self, forKey: .device)
+        agent = try container.decodeIfPresent(String.self, forKey: .agent)
         timestamp = try container.decodeIfPresent(String.self, forKey: .timestamp)
     }
 
@@ -164,6 +168,7 @@ struct ChangeEvent: Decodable, Sendable {
         originWindow = nil
         person = nil
         device = nil
+        agent = nil
         timestamp = metadata["ts"]
     }
 }
