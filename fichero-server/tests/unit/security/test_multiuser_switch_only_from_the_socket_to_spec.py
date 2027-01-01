@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fichero_server.security import accounts
 from tests.signed_in import mac_app_client, signed_in_client, tcp_app_client, uds_client
-from tests.unit.security.test_sharing_probe_2026_10_01 import harness  # noqa: F401  # the probe's fixture
+from tests.unit.security.test_sharing_probe_2026_10_01 import _login, _multiuser_on, harness  # noqa: F401  # the probe's fixture
 
 # ruff: noqa: F811  -- pytest fixtures are passed by name
 
@@ -61,15 +61,54 @@ def test_the_owners_password_is_set_only_over_the_socket(harness, monkeypatch):
     assert harness.app_db.get_user(owner.id).password_hash != before
 
 
+def _multiuser_owner(harness, monkeypatch):
+    """Multi-user on, with an owner, alice and bob; the owner's bearer headers."""
+    _multiuser_on(harness, monkeypatch)
+    return {"Authorization": f"Bearer {_login(harness, 'owner')}"}
+
+
+def _alice(harness):
+    return next(u for u in harness.app_db.list_users() if u.username == "alice")
+
+
 def test_making_someone_owner_and_setting_their_password_in_one_patch_is_socket_only(harness, monkeypatch):
     """A PATCH that sets `password` and `is_owner: true` on a non-owner makes an owner's password: same rule, same 403 over TCP."""
-    owner = _owner(harness, monkeypatch)
-    ann = harness.app_db.create_user(username="ann", display_name="Ann", password_hash=accounts.hash_password("x" * 8))
-    who = signed_in_client(harness, owner)
-    before = harness.app_db.get_user(ann.id).password_hash
+    headers = _multiuser_owner(harness, monkeypatch)
+    alice = _alice(harness)
     body = {"password": "a chosen one", "is_owner": True}
 
-    over_tcp = harness.client().patch(f"/api/users/{ann.id}", json=body, headers=who.headers)
-    assert over_tcp.status_code in (403, 409), over_tcp.text  # 409: Multi-user off refuses any but the owner's own password
-    after = harness.app_db.get_user(ann.id)
-    assert after.password_hash == before and not after.is_owner, "nothing was written"
+    over_tcp = harness.client().patch(f"/api/users/{alice.id}", json=body, headers=headers)
+    assert over_tcp.status_code == 403 and "this Mac's own app" in over_tcp.text, over_tcp.text
+    after = harness.app_db.get_user(alice.id)
+    assert after.password_hash == alice.password_hash and not after.is_owner, "nothing was written"
+
+    over_socket = uds_client(harness).patch(f"/api/users/{alice.id}", json=body, headers=headers)
+    assert over_socket.status_code == 200, over_socket.text
+    assert harness.app_db.get_user(alice.id).is_owner
+
+
+def test_promoting_someone_to_owner_is_socket_only_even_without_a_password(harness, monkeypatch):
+    """Create a non-owner with a chosen password, then promote them: two requests must not do what one may not."""
+    headers = _multiuser_owner(harness, monkeypatch)
+    alice = _alice(harness)
+
+    over_tcp = harness.client().patch(f"/api/users/{alice.id}", json={"is_owner": True}, headers=headers)
+    assert over_tcp.status_code == 403 and "this Mac's own app" in over_tcp.text, over_tcp.text
+    assert not harness.app_db.get_user(alice.id).is_owner, "nothing was written"
+
+    over_socket = uds_client(harness).patch(f"/api/users/{alice.id}", json={"is_owner": True}, headers=headers)
+    assert over_socket.status_code == 200, over_socket.text
+    assert harness.app_db.get_user(alice.id).is_owner
+
+
+def test_creating_an_owner_is_socket_only(harness, monkeypatch):
+    headers = _multiuser_owner(harness, monkeypatch)
+    body = {"username": "cy", "display_name": "Cy", "password": "a chosen one", "is_owner": True}
+
+    over_tcp = harness.client().post("/api/users", json=body, headers=headers)
+    assert over_tcp.status_code == 403 and "this Mac's own app" in over_tcp.text, over_tcp.text
+    assert all(u.username != "cy" for u in harness.app_db.list_users()), "nothing was written"
+
+    over_socket = uds_client(harness).post("/api/users", json=body, headers=headers)
+    assert over_socket.status_code == 200, over_socket.text
+    assert over_socket.json()["is_owner"]
