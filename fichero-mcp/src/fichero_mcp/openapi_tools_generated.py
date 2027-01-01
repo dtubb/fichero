@@ -39,11 +39,13 @@ def fichero_actions_create(
 
 def fichero_actions_list_audit_log(
     *,
+    agent: Annotated[Optional[str], Field(description='Only rows this agent session ran (#9433)')] = None,
     ids: Annotated[Optional[list[str]], Field(description="Only these audit rows (an undo's step and its new row), 50 at most")] = None,
     limit: Annotated[Optional[int], Field(description='Limit')] = None,
+    since: Annotated[Optional[str], Field(description='Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)')] = None,
 ) -> Any:
     "List Audit Log\n\nRecent action-audit rows, newest first — the UI's undo-stack history.\n\nWith ``ids`` (repeated, 50 at most), only the named rows, each read by its id, newest first; an unknown id matches nothing.\n\n``before``/``after`` payloads are deliberately omitted (they can be large and\nare only needed server-side for inversion); this returns the lightweight\nactor/action/target/timestamp/undone shape the undo stack reads.\n\nRoute: GET /api/actions/audit (toolset `actions`; reads)."
-    return _rt.call("GET", "/api/actions/audit", params={"ids": ids, "limit": limit})
+    return _rt.call("GET", "/api/actions/audit", params={"agent": agent, "ids": ids, "limit": limit, "since": since})
 
 
 def fichero_actions_undo_set(

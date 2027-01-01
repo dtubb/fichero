@@ -24,6 +24,7 @@ cannot be forged through request bodies or headers.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -121,6 +122,7 @@ class AuditLogEntry(BaseModel):
         default=None,
         description="The paired device that made the edit, {id, name}; None = the host (#5319).",
     )
+    agent: str | None = Field(default=None, description="The agent session that ran it, e.g. worker:x; None for a person's own action (#9433).")
     target_ids: list[str]
     created_at: str
     undone: bool
@@ -280,6 +282,8 @@ def _audit_is_reversible(audit: ActionAudit) -> bool:
 async def list_audit_log(
     limit: int = 50,
     ids: list[str] | None = Query(default=None, max_length=50, description="Only these audit rows (an undo's step and its new row), 50 at most"),
+    agent: str | None = Query(default=None, description="Only rows this agent session ran (#9433)"),
+    since: datetime | None = Query(default=None, description="Only rows made at or after this time (ISO 8601; no zone means UTC) (#9433)"),
     db: Database = Depends(get_library_database),
     x_fichero_library_path: str = Depends(require_library_path),
 ) -> AuditLogResponse:
@@ -296,6 +300,11 @@ async def list_audit_log(
         audits = [a for i in dict.fromkeys(ids) if (a := db.get(ActionAudit, i)) is not None]
     else:
         audits = db.all(ActionAudit)
+    if agent is not None:
+        audits = [a for a in audits if ((a.device or {}).get("agent")) == agent]
+    if since is not None:
+        floor = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
+        audits = [a for a in audits if (a.created_at if a.created_at.tzinfo else a.created_at.replace(tzinfo=timezone.utc)) >= floor]
     rows = sorted(audits, key=lambda a: a.created_at, reverse=True)[:limit]
     items = [
         AuditLogEntry(
@@ -304,6 +313,7 @@ async def list_audit_log(
             actor=a.actor,
             client=a.client,
             device=getattr(a, "device", None),
+            agent=(a.device or {}).get("agent"),
             target_ids=list(a.target_ids),
             created_at=a.created_at.isoformat(),
             undone=a.undone,
