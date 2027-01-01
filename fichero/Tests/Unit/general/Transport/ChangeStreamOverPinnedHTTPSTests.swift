@@ -117,7 +117,7 @@ final class ChangeStreamOverPinnedHTTPSTests: XCTestCase {
         guard CFGetTypeID(rawIdentity as CFTypeRef) == SecIdentityGetTypeID() else {
             throw TestServerError.identityNotUsable
         }
-        let identity = unsafeBitCast(rawIdentity, to: SecIdentity.self)
+        let identity = rawIdentity as! SecIdentity
 
         return TestCertificate(
             identity: identity,
