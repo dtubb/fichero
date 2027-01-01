@@ -79,10 +79,11 @@ from fichero_server.importers.pdf_split import (  # noqa: E402
     _KreuzbergExtractionError,
     _KreuzbergUnavailableError,
     _choose_pdf_page_records,
-    _discard_committed_pages,
-    _discard_failed_pdf,
+    _discard_pdf_pages,
+    discard_failed_pdf,
     _kreuzberg_pdf_pages,
     _page_records_have_text,
+    import_annotations_best_effort,
 )
 
 logger = logging.getLogger(__name__)
@@ -319,8 +320,9 @@ def ingest_file(
     package_path: Path | None = None,
     original_filename: str | None = None,
     known_checksum: str | None = None,
+    on_saved: "Callable[[list[Document]], None] | None" = None,
 ) -> Document:
-    """Ingest a single file.
+    """Ingest a single file. `on_saved` runs inside the import, before a MOVE source is deleted (#9508).
 
     Args:
         path: Path to file
@@ -519,115 +521,100 @@ def ingest_file(
             doc.metadata["no_text_reason"] = reason
 
     if save:
-        db.save(doc)
-        if text_extraction_failed:
-            logger.warning(
-                "Saved document with failed text extraction: %s", path.name
-            )
-        else:
-            logger.info("Ingested: %s (%s)", path.name, mode.value)
+        # A PDF is a container of pages and runs outside its file's transaction (#9508): a failure from the parent
+        # save to the end, the caller's on_saved included, removes its rows, pages and library copy. The MOVE source
+        # goes only after every step has succeeded.
+        try:
+            db.save(doc)
+            if text_extraction_failed:
+                logger.warning(
+                    "Saved document with failed text extraction: %s", path.name
+                )
+            else:
+                logger.info("Ingested: %s (%s)", path.name, mode.value)
 
-        # Persist any structured outputs Kreuzberg surfaced alongside the
-        # primary text (tables, slide text, image descriptions, transcripts).
-        # (#885)
-        _save_pending_artifacts(doc, db)
+            # Persist any structured outputs Kreuzberg surfaced alongside the
+            # primary text (tables, slide text, image descriptions, transcripts).
+            # (#885)
+            _save_pending_artifacts(doc, db)
 
-        # PDFs are containers of pages. Create a child Document for each page
-        # so workflows (transcribe, extract, etc.) can fan out per-page and
-        # each page is searchable on its own.
-        # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
-        if file_type == FileType.pdf:
-            try:
+            # PDFs are containers of pages. Create a child Document for each page
+            # so workflows (transcribe, extract, etc.) can fan out per-page and
+            # each page is searchable on its own.
+            # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
+            if file_type == FileType.pdf:
                 created_pages = _create_pdf_page_children(
                     doc, content_path, db, auto_embed=auto_embed
                 )
-            except Exception:
-                # The file fails whole (#9508): its row and its library copy go, and the caller records a failed stub.
-                _discard_failed_pdf(
+                import_annotations_best_effort(db, doc, content_path, created_pages)
+                def _page_text(page: object) -> str:
+                    if isinstance(page, dict):
+                        return (page.get("content") or "").strip()
+                    return (getattr(page, "page_content", None) or "").strip()
+
+                if any(_page_text(page) for page in created_pages or []):
+                    # Pages are the ONE home for text (Daniel's ruling,
+                    # 2026-08-23): the container used to keep a full concatenated
+                    # duplicate — which the editor loaded whole (the 1s beachball
+                    # on big documents) and search indexed twice. The reader
+                    # composes its transcript from pages; a PDF whose page
+                    # extraction produced nothing keeps its own text below.
+                    doc.page_content = None
+                    doc.metadata["transcript_source"] = "pages"
+                    db.save(doc)
+
+            # Create embedding for search — AFTER the container decision above, so
+            # a PDF whose text now lives on its pages never leaves a stale
+            # container vector behind (the pages embedded themselves).
+            if auto_embed and doc.page_content:
+                outcome = db.embed(doc)
+                if not outcome and outcome.is_infrastructure_failure:
+                    logger.error("Embedding is not working: %s was imported unsearchable (%s)", path.name, outcome.error)
+
+            _touch_ancestor_documents(db, doc.parent_id)
+
+            # MOVE becomes destructive only after every database write for this
+            # file commits. If extraction, page creation, embedding, or commit
+            # fails, the source remains available for a safe retry (#4203).
+            # A new project's Set Up holds the move until Start (#6245): the copy is kept and the source stays put.
+            if on_saved is not None:
+                on_saved([doc])
+
+            if mode == IngestMode.MOVE and package_path is not None and "source_path" in doc.metadata:
+                from fichero_server.recipes.project import holds_moves
+
+                if holds_moves(Path(package_path)):
+                    doc.metadata["move_pending"] = True
+                    db.save(doc)
+                    mode = IngestMode.COPY
+            if mode == IngestMode.MOVE:
+                def delete_original() -> None:
+                    try:
+                        path.unlink()
+                        logger.info("Moved file (original deleted): %s", path)
+                    except Exception as exc:
+                        logger.warning("Failed to delete original file after move: %s", exc)
+                        doc.status = Status.failed
+                        doc.metadata["ingest_error"] = (
+                            f"Stored copy committed, but the source could not be deleted: {exc}"
+                        )
+                        try:
+                            db.save(doc)
+                        except Exception as save_exc:  # pragma: no cover - last-resort log
+                            logger.error(
+                                "Could not persist move cleanup failure for %s: %s",
+                                path,
+                                save_exc,
+                            )
+
+                db.add_after_commit_hook(delete_original)
+
+        except BaseException:
+            if file_type == FileType.pdf:
+                discard_failed_pdf(
                     db, doc, content_path if mode in (IngestMode.COPY, IngestMode.MOVE) else None
                 )
-                raise
-            # The PDF's own annotation layer survives import (bbox step 3,
-            # 2026-08-25): highlights/notes made in Preview/Acrobat land as
-            # Annotation rows on their page children, with node-frame
-            # anchors. Best-effort — a torn /Annots never fails the ingest
-            # that carries the pages.
-            try:
-                from fichero_server.importers.pdf_annotations import (
-                    import_pdf_annotations,
-                )
-                pages_by_index = {
-                    index: page for index, page in enumerate(created_pages or [])
-                    if not isinstance(page, dict)
-                }
-                import_pdf_annotations(
-                    db, doc, str(content_path),
-                    page_children_by_index=pages_by_index,
-                )
-            except Exception as annot_exc:
-                logger.warning(
-                    "PDF annotation-layer import failed for %s: %s",
-                    content_path, annot_exc,
-                )
-            def _page_text(page: object) -> str:
-                if isinstance(page, dict):
-                    return (page.get("content") or "").strip()
-                return (getattr(page, "page_content", None) or "").strip()
-
-            if any(_page_text(page) for page in created_pages or []):
-                # Pages are the ONE home for text (Daniel's ruling,
-                # 2026-08-23): the container used to keep a full concatenated
-                # duplicate — which the editor loaded whole (the 1s beachball
-                # on big documents) and search indexed twice. The reader
-                # composes its transcript from pages; a PDF whose page
-                # extraction produced nothing keeps its own text below.
-                doc.page_content = None
-                doc.metadata["transcript_source"] = "pages"
-                db.save(doc)
-
-        # Create embedding for search — AFTER the container decision above, so
-        # a PDF whose text now lives on its pages never leaves a stale
-        # container vector behind (the pages embedded themselves).
-        if auto_embed and doc.page_content:
-            outcome = db.embed(doc)
-            if not outcome and outcome.is_infrastructure_failure:
-                logger.error("Embedding is not working: %s was imported unsearchable (%s)", path.name, outcome.error)
-
-        _touch_ancestor_documents(db, doc.parent_id)
-
-        # MOVE becomes destructive only after every database write for this
-        # file commits. If extraction, page creation, embedding, or commit
-        # fails, the source remains available for a safe retry (#4203).
-        # A new project's Set Up holds the move until Start (#6245): the copy is kept and the source stays put.
-        if mode == IngestMode.MOVE and package_path is not None and "source_path" in doc.metadata:
-            from fichero_server.recipes.project import holds_moves
-
-            if holds_moves(Path(package_path)):
-                doc.metadata["move_pending"] = True
-                db.save(doc)
-                mode = IngestMode.COPY
-        if mode == IngestMode.MOVE:
-            def delete_original() -> None:
-                try:
-                    path.unlink()
-                    logger.info("Moved file (original deleted): %s", path)
-                except Exception as exc:
-                    logger.warning("Failed to delete original file after move: %s", exc)
-                    doc.status = Status.failed
-                    doc.metadata["ingest_error"] = (
-                        f"Stored copy committed, but the source could not be deleted: {exc}"
-                    )
-                    try:
-                        db.save(doc)
-                    except Exception as save_exc:  # pragma: no cover - last-resort log
-                        logger.error(
-                            "Could not persist move cleanup failure for %s: %s",
-                            path,
-                            save_exc,
-                        )
-
-            db.add_after_commit_hook(delete_original)
-
+            raise
     return doc
 
 
@@ -846,7 +833,7 @@ def _create_pdf_page_children(
                     batch_pages.append(page_doc)
             pages.extend(batch_pages)
     except Exception:
-        _discard_committed_pages(db, pages)
+        _discard_pdf_pages(db, pages)
         raise
     finally:
         if pdf_doc is not None:
@@ -1717,11 +1704,16 @@ def ingest_folder(
                         # The skip test's hash is the file's one read; the file's size and date
                         # before and after stand for "unchanged while read" (#6832).
                         known_checksum=checksum,
+                        on_saved=on_saved,
                     )
                     if mode == IngestMode.LINK:
-                        _raise_if_changed_while_read(file_path, before)
-                    if on_saved is not None:
-                        on_saved([doc])
+                        try:
+                            _raise_if_changed_while_read(file_path, before)
+                        except BaseException:
+                            # A LINK PDF has no library copy; its pages and row go, as in ingest_file's own guard (#9508).
+                            if file_type == FileType.pdf:
+                                discard_failed_pdf(db, doc, None)
+                            raise
 
                 # Same retain-light rule as the batch path above.
                 documents.append(_retained_copy(doc))

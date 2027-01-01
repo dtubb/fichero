@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fichero_server.db.document_teardown import delete_document_artifacts
 from fichero_server.models import Document, Status
 
 if TYPE_CHECKING:
@@ -114,20 +115,23 @@ def _choose_pdf_page_records(
     return kreuzberg_records, None
 
 
-def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
-    """Remove the pages of a failed PDF whose batches already committed (#9508).
+def _discard_pdf_pages(db: "Database", pages: list[Document]) -> bool:
+    """Remove page rows of a failed PDF, with their artifacts and embeddings (#9508).
 
-    If the removal itself fails, the pages are marked failed instead, so no page of a failed file reads as done.
+    Returns False when they could not all be removed; the ones left are then marked failed, so no page of a failed
+    file reads as done.
     """
     if not pages:
-        return
+        return True
     try:
+        for page in pages:
+            delete_document_artifacts(db, page.id)
         with db.transaction():
             for page in pages:
                 db.delete(page)
     except Exception as exc:
         logger.error(
-            "Could not remove %d committed pages of a failed PDF; marking them failed: %s",
+            "Could not remove %d pages of a failed PDF; marking them failed: %s",
             len(pages),
             exc,
         )
@@ -137,11 +141,24 @@ def _discard_committed_pages(db: "Database", pages: list[Document]) -> None:
                 db.save(page)
             except Exception as save_exc:
                 logger.error("Could not mark page %s failed: %s", page.id, save_exc)
+        return False
+    return True
 
 
-def _discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
-    """Remove a PDF row whose page import failed, and the library copy it made (#9508)."""
+def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
+    """Remove a PDF whose import failed: its pages, everything hanging off them and off it, its row and its library copy (#9508).
+
+    If a page cannot be removed, the PDF row is kept and marked failed, so the pages that remain still have a parent.
+    """
+    if not _discard_pdf_pages(db, db.query(Document, parent_id=doc.id)):
+        doc.status = Status.failed
+        try:
+            db.save(doc)
+        except Exception as exc:
+            logger.error("Could not mark failed PDF %s: %s", doc.name, exc)
+        return
     try:
+        delete_document_artifacts(db, doc.id)
         db.delete(doc)
     except Exception as exc:
         logger.error("Could not remove failed PDF %s: %s", doc.name, exc)
@@ -150,3 +167,18 @@ def _discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> Non
             copy.unlink(missing_ok=True)
         except OSError as exc:
             logger.warning("Could not remove copy of failed PDF %s: %s", copy, exc)
+
+
+def import_annotations_best_effort(db: "Database", doc: Document, content_path: Path, created_pages: list[Any] | None) -> None:
+    """The PDF's own annotation layer survives import (bbox step 3, 2026-08-25): highlights and notes made in Preview or
+    Acrobat land as Annotation rows on their page children, with node-frame anchors. Best-effort: a torn /Annots never
+    fails the ingest that carries the pages."""
+    from fichero_server.importers.pdf_annotations import import_pdf_annotations
+
+    try:
+        pages_by_index = {
+            index: page for index, page in enumerate(created_pages or []) if not isinstance(page, dict)
+        }
+        import_pdf_annotations(db, doc, str(content_path), page_children_by_index=pages_by_index)
+    except Exception as annot_exc:
+        logger.warning("PDF annotation-layer import failed for %s: %s", content_path, annot_exc)

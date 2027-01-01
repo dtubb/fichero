@@ -49,17 +49,36 @@ def _folder_with_pdf(tmp_path):
     return folder
 
 
+def _count_outermost_transactions(db, monkeypatch) -> dict:
+    """Number each outermost db.transaction() entry, so a save can be tied to the transaction it ran in."""
+    from contextlib import contextmanager
+
+    counter = {"outer": 0}
+    real_transaction = db.transaction
+
+    @contextmanager
+    def counted(*args, **kwargs):
+        if not db.in_transaction:
+            counter["outer"] += 1
+        with real_transaction(*args, **kwargs):
+            yield
+
+    monkeypatch.setattr(db, "transaction", counted)
+    return counter
+
+
 def test_a_long_pdf_commits_its_pages_in_batches(db, tmp_path, monkeypatch):
     """A 3-page PDF with a batch of one page commits three batches, not one transaction (#9508)."""
     from fichero_server.models import DocType, Document
 
     monkeypatch.setattr(ingest_module, "_PDF_PAGE_BATCH", 1)
+    counter = _count_outermost_transactions(db, monkeypatch)
     committed_batches: set[int] = set()
     real_save = db.save
 
     def record_batch_of_each_page(obj, *args, **kwargs):
         if isinstance(obj, Document) and obj.doc_type == DocType.page and db.in_transaction:
-            committed_batches.add(id(db._tx_state.after_commit_hooks))
+            committed_batches.add(counter["outer"])
         return real_save(obj, *args, **kwargs)
 
     monkeypatch.setattr(db, "save", record_batch_of_each_page)
@@ -100,3 +119,47 @@ def test_a_failed_batch_leaves_no_page_done_and_the_next_file_imports(db, tmp_pa
     assert by_name["z_next.txt"].status != Status.failed
     leftover_pages = [d for d in docs if d.doc_type == DocType.page]
     assert leftover_pages == [], "a page of the failed PDF is still in the library"
+    # The committed page's artifacts and the PDF's own artifacts went with it: none is left without its document.
+    from fichero_server.models import Artifact
+
+    doc_ids = {d.id for d in docs}
+    orphans = [a for a in db.query(Artifact) if a.document_id not in doc_ids]
+    assert orphans == [], f"{len(orphans)} artifact(s) of the failed PDF are still in the library"
+
+
+def test_a_failure_after_the_pages_leaves_one_failed_row_and_the_source(db, tmp_path, monkeypatch):
+    """on_saved raises after every page committed: the PDF is one failed row, its pages and copy are gone, and a
+    MOVE source stays where it was (#9508)."""
+    from fichero_server.importers.ingest import IngestMode
+    from fichero_server.models import DocType, Document
+
+    folder = _folder_with_pdf(tmp_path)
+    source = folder / "long_book.pdf"
+    copies: list = []
+    real_copy = ingest_module._copy_to_library
+
+    def remember_copy(*args, **kwargs):
+        dest = real_copy(*args, **kwargs)
+        copies.append(dest)
+        return dest
+
+    monkeypatch.setattr(ingest_module, "_copy_to_library", remember_copy)
+
+    def fail_after_the_pages(docs):
+        raise RuntimeError("forced: a job row could not be written")
+
+    ingest_module.ingest_folder(
+        folder,
+        db=db,
+        auto_embed=False,
+        mode=IngestMode.MOVE,
+        on_saved=fail_after_the_pages,
+    )
+
+    docs = list(db.query(Document))
+    pdfs = [d for d in docs if d.name == "long_book.pdf"]
+    assert len(pdfs) == 1, "the failed PDF left more than one row"
+    assert pdfs[0].status == Status.failed
+    assert [d for d in docs if d.doc_type == DocType.page] == []
+    assert copies and not copies[0].exists(), "the library copy of the failed PDF was left behind"
+    assert source.exists(), "the MOVE source was deleted although the import failed"
