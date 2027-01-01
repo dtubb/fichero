@@ -53,6 +53,7 @@ are the test.
 | `source-survey.md` | the evidence: standards, worked examples from philology, the field's tools, other document models, sources |
 | `segments-and-geometry.md` | identity, shape, images, the ladder, passes, reading orders, links, maps, versions, storage |
 | `readings-and-apparatus.md` | readings, written and read, hands, campaigns, the three kinds of "sure", letterforms, the researcher's marks |
+| `readings-and-runs.md` | what a run makes, the one name for each thing a run made, the working reading and its reason, the lists in every view, comparing two readings (#9543) |
 | `languages-scripts-signs.md` | language, script, encoding, the cascade, direction, declared signs, sign lists, fonts, input |
 | `segment-editor.md` | the native editor in the Source view, the Segments pane, the Pencil, the performance trial, accessibility |
 | `formats-and-training.md` | every format in and out, validation, loss reports, the training loop, measuring a model |
@@ -1868,6 +1869,144 @@ The importer half is `importer/importer.md` Steps 12.1 and 12.2; the Reader half
 - Done when: test_word_span_citation.py and ReaderFlowingTextTests pass.
 - Size: M
 
+### Stage 15 — Runs, readings and their names (#9543)
+
+The behaviours are in `readings-and-runs.md`. Steps 15.1 to 15.3 are app work on fields the app already holds; the rest
+wait on the engine step named in `After:`.
+
+#### Step 15.1 — Dates and times, never relative, in the readings, artifacts and history views (#9545)
+- Behaviours: `runs.name.dates-are-absolute`
+- Tests: RunNameDateTests (to write)
+- Lines in: `readings-and-runs.md`
+- Files: fichero/fichero/Views/Inspector/Artifacts/ArtifactListView.swift, fichero/fichero/Views/Inspector/Source/Sections/InspectorTextSection.swift, fichero/fichero/Views/Reader/Page/Lines/ReaderLineVersions.swift, fichero/fichero/Views/Inspector/Source/Info/DocumentInspectorInfoTab+Workflow.swift, fichero/fichero/Views/Reader/Page/Lenses/ReadingPaneView+ArtifactLens.swift
+- Done when: RunNameDateTests passes (today, this year, last year; each view's row builder returns the formatter's text).
+- Size: S
+
+#### Step 15.2 — One name builder in the app, no raw ids, one wording for the working reading (#9546)
+- Behaviours: `runs.name.one-renderer-in-the-app`, `runs.name.no-raw-ids`, `runs.working.one-wording`, `runs.list.history-names-and-order`, `runs.list.line-reading-names-its-run`
+- Tests: RunNameTests (to write)
+- Lines in: `readings-and-runs.md`
+- Files: fichero/fichero/Models/Segments/PassChoice.swift, fichero/fichero/Models/ReadingOrderChoice+Passes.swift, fichero/fichero/Models/InspectorMaking.swift, fichero/fichero/Models/ShownReadingLabel.swift, fichero/fichero/Models/InspectorText.swift, fichero/fichero/Views/Shell/Toolbar/WorkflowBarPolicy+ScopeMenu.swift, fichero/fichero/Views/Inspector/Source/Sections/InspectorMakingSection.swift
+- After: Step 15.1
+- Done when: RunNameTests passes (one name per reading across the row models; no raw kind, tool id or pass name; equal working words; History's order).
+- Size: M
+
+#### Step 15.3 — The Segments list and the editor say which reading and order they edit (#9547)
+- Behaviours: `runs.orders.editor-says-what-it-edits`, `runs.orders.named-by-their-reading`
+- Tests: SegmentsHeadReadingTests (to write)
+- Lines in: `readings-and-runs.md`, `../ui/segment-editor.md`
+- Files: fichero/fichero/Views/Segments/SegmentsPaneView.swift, fichero/fichero/Models/ReadingOrderChoice.swift, fichero/fichero/Views/Components/ReadingOrder/ReadingOrderMenu.swift
+- After: Step 15.2
+- Done when: SegmentsHeadReadingTests passes (the head's name and working mark; two same-day orders titled apart; the notice).
+- Size: S
+
+#### Step 15.4 — An import is one run, and one reader in the compare answers (#9548)
+- Behaviours: `runs.model.import-is-one-run`, `runs.compare.reader-is-a-run`
+- Tests: test_import_is_one_run.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/api/routes/document/format_import.py, fichero-server/src/fichero_server/api/routes/document/compare_readings.py, fichero-server/src/fichero_server/maintenance/converted_readings.py
+- Done when: test_import_is_one_run.py passes (35 lines, one reader; old import readings, one reader after open).
+- Size: M
+
+#### Step 15.5 — Other Readings lists runs by name and keeps ticks by id (#9549)
+- Behaviours: `runs.compare.other-readings-by-id`
+- Tests: OtherReadingsByIdTests (to write)
+- Lines in: `readings-and-runs.md`
+- Files: fichero/fichero/Views/Segments/SegmentsOtherReadingsMenu.swift
+- After: Step 15.4
+- Done when: OtherReadingsByIdTests passes.
+- Size: S
+
+#### Step 15.6 — The engine's one name on every pass and artifact (#9550)
+- Behaviours: `runs.name.one-rule`, `runs.name.engine-gives-the-parts`, `runs.name.same-names-told-apart`, `runs.name.cli-and-mcp-say-the-same`
+- Tests: test_run_names.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/models/segments.py, fichero-server/src/fichero_server/api/routes/document/segments.py, fichero-server/src/fichero_server/api/routes/document/artifacts.py, the generated contract and clients
+- After: #9539, #9482
+- Done when: test_run_names.py passes, and the contract test shows equal titles through the API, the command line and the MCP.
+- Size: M
+
+#### Step 15.7 — Line readings, orders and compare readers carry the same name (#9551)
+- Behaviours: `runs.name.readings-and-orders-carry-it`
+- Tests: test_run_names_on_readings_and_orders.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/api/routes/document/segment_readings.py, fichero-server/src/fichero_server/api/routes/document/reading_orders.py, fichero-server/src/fichero_server/api/routes/document/compare_readings.py
+- After: Step 15.6, Step 15.4
+- Done when: test_run_names_on_readings_and_orders.py passes (one run's title equal through four routes).
+- Size: M
+
+#### Step 15.8 — Every run is recorded and has its own name (#9552, first half)
+- Behaviours: `runs.model.a-run-makes-everything`, `runs.model.run-has-a-name`
+- Tests: test_run_records_and_names.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: the engine's run model, fichero-server/src/fichero_server/api/routes/document/format_import.py, the audited rename action, the generated contract and clients
+- After: Step 15.6
+- Done when: test_run_records_and_names.py passes (a recipe run, an import and a hand edit give three runs; rename and undo).
+- Size: M
+
+#### Step 15.9 — A page's runs come as one tree (#9552, second half)
+- Behaviours: `runs.model.page-tree-answer`
+- Tests: test_page_run_tree.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: a new page run-tree route beside fichero-server/src/fichero_server/api/routes/document/artifacts.py, the command line and MCP commands, the generated contract and clients
+- After: Step 15.8
+- Done when: test_page_run_tree.py passes (three runs and their children; one request, timed, for 20 runs).
+- Size: M
+
+#### Step 15.10 — One readings menu in the Reader, the Source pane and Showing (#9553)
+- Behaviours: `runs.list.one-readings-menu`, `runs.list.same-order-everywhere`
+- Tests: ReadingsMenuTests (to write)
+- Lines in: `readings-and-runs.md`, `../ui/reader-view.md`
+- Files: fichero/fichero/Views/Components/Menus/PassPickerMenu.swift, fichero/fichero/Views/Reader/Page/Lenses/ReaderArtifactMenu.swift, fichero/fichero/Models/Segments/PassChoice.swift
+- After: Step 15.6, Step 15.9, Step 15.2
+- Done when: ReadingsMenuTests passes, and a click-around test picks a reading in the Reader's head and the Source pane shows it.
+- Size: M
+
+#### Step 15.11 — The Artifacts tab as a tree by run (#9554)
+- Behaviours: `runs.list.artifacts-by-run`
+- Tests: ArtifactsByRunTests (to write)
+- Lines in: `readings-and-runs.md`, `build-notes-inspector.md`
+- Files: fichero/fichero/Views/Inspector/Artifacts/ArtifactListView.swift, fichero/fichero/Views/Inspector/Artifacts/ArtifactRunGrouping.swift, fichero/fichero/Views/Inspector/Artifacts/ArtifactKindGroup.swift
+- After: Step 15.9, Step 15.1
+- Done when: ArtifactsByRunTests passes, and a click-around test finds an import's row in the tab.
+- Size: M
+
+#### Step 15.12 — Every reading's rank and reason, and who chose the working one (#9555)
+- Behaviours: `runs.working.rank-and-reason-for-each`, `runs.working.who-chose`, `runs.working.named-and-why`, `runs.working.not-on-the-image`, `runs.working.import-does-not-take-over`
+- Tests: test_pass_rank_reasons.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/models/readings.py, fichero-server/src/fichero_server/api/routes/document/segments.py
+- After: Step 15.6
+- Done when: test_pass_rank_reasons.py passes; the app half is #9534, the choice by an agent #9542, the import #9535.
+- Size: M
+
+#### Step 15.13 — Compare any two readings, also across passes: pairing the lines (#9556, first half)
+- Behaviours: `runs.compare.any-two-across-readings`
+- Tests: test_compare_across_readings.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/api/routes/document/compare_readings.py
+- After: Step 15.7
+- Done when: test_compare_across_readings.py passes (shared boxes, overlapping boxes, text alignment; one unpaired line; timed on 60 lines).
+- Size: M
+
+#### Step 15.14 — Compare: agreed, differing and unpaired, with the differing words (#9556, second half)
+- Behaviours: `runs.compare.agreed-and-differing`, `runs.words.compare-is-by-line-words-by-diff`
+- Tests: test_compare_differences.py (to write, in fichero-server/tests/unit/api/)
+- Lines in: `readings-and-runs.md`
+- Files: fichero-server/src/fichero_server/api/routes/document/compare_readings.py
+- After: Step 15.13
+- Done when: test_compare_differences.py passes (one changed word marked; the three counts; a word box named where the line has them).
+- Size: M
+
+#### Step 15.15 — Compare With…, from any list of readings (#9557)
+- Behaviours: `runs.compare.compare-with-from-any-list`, `runs.compare.agreed-and-differing`
+- Tests: CompareWithTests (to write)
+- Lines in: `readings-and-runs.md`, `../ui/panes-workspaces.md`
+- Files: the Compare view and its view model, fichero/fichero/Views/Components/Menus/PassPickerMenu.swift, fichero/fichero/Views/Inspector/Artifacts/ArtifactListView.swift
+- After: Step 15.14, Step 15.10, Step 15.11
+- Done when: CompareWithTests passes, and a click-around test opens two named columns from the Artifacts tree.
+- Size: M
+
 ## Behaviour tests
 
 | Behaviour | Test |
@@ -1881,6 +2020,7 @@ The importer half is `importer/importer.md` Steps 12.1 and 12.2; the Reader half
 
 ## Decisions
 
+- 2027-01-01 owner (#9543): a page's readings are named, ordered and marked the same in every view; an import is one run; dates are dates (Stage 15, `readings-and-runs.md`).
 - 2026-12-31 owner (#9386): words imported from a born-digital PDF stay tied to their boxes, and claims, citations, notes and statements cite the word span (Stage 14).
 - 2026-12-01 owner: q.34 #5906: where does it go in source-model? Answer: First in source-model. (moved from the questions list, #8514)
 - 2026-12-01 owner: q.40 #5078: how is a language stored and shown? Answer: Stored as a BCP 47 code, shown as a name. (moved from the questions list, #8514)
