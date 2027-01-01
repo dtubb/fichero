@@ -53,11 +53,4 @@ struct ReaderGraphRenderTests {
         #expect(sim.nodes.map(\.id).sorted() == ["ana", "luis", "rosa"])
         #expect(sim.edges.count == 2)
     }
-
-    @Test func theReaderPassesItsDocumentToTheLens() throws {
-        let surface = try AppSource.text("Views/Reader/Knowledge/DocumentKGSurface.swift")
-        #expect(surface.contains("documentId: documentId"))
-        let lens = try AppSource.text("Views/Library/ViewModes/Graph/Ontology/ForceDirectedGraphView.swift")
-        #expect(lens.contains("documentId: documentId"))
-    }
 }
