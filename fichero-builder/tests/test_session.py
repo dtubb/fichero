@@ -97,3 +97,17 @@ def test_a_claude_code_message_written_as_one_line_per_block_costs_once(tmp_path
     spend = watcher.Spend(day_usd=1.0, prices={"sonnet": [3, 15]})
     assert round(watcher.cost_of(s, spend, s["model"]), 6) == round((1010 * 3 + 50000 * 0.3 + 100 * 15) / 1e6, 6)
     assert s["tool_calls"] == {"Read": 1, "Bash": 1}, "each block is still read"
+
+
+def test_a_claude_code_session_splits_input_cache_and_output_tokens(tmp_path):
+    """#9268: the cost rows carry the split, so the metrics show input, cache-write, cache-read and output apart."""
+    claude = [{"type": "user", "message": {"role": "user", "content": "go"}},
+              {"type": "assistant", "message": {"id": "m1", "role": "assistant", "stop_reason": "end_turn", "model": "claude-x",
+                                                "usage": {"input_tokens": 10, "cache_creation_input_tokens": 50,
+                                                          "cache_read_input_tokens": 900, "output_tokens": 5},
+                                                "content": [{"type": "text", "text": "done"}]}}]
+    p = tmp_path / "c.jsonl"
+    _write(p, claude)
+    s = session.parse_session(p)
+    assert (s["fresh"], s["cache_write"], s["cache_read"], s["output"]) == (10, 50, 900, 5)
+    assert session.split_of(s) == {"input": 10, "cache_write": 50, "cache_read": 900, "output": 5}
