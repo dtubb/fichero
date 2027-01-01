@@ -25,7 +25,7 @@ from fichero_server.security.multiuser import MultiuserOff
 from fichero_server.security import accounts
 from fichero_server.actions import ActionContext, ChangeSpec, action, registry
 from fichero_server.actions.registry import ActionRefused
-from fichero_server.api.auth import app_action_context, require_socket, _has_proxy_origin_headers, _rate_limit_scope_from_request, _use_multiuser_auth, actor_from_request, ensure_owner_account
+from fichero_server.api.auth import app_action_context, _has_proxy_origin_headers, _rate_limit_scope_from_request, _use_multiuser_auth, actor_from_request, ensure_owner_account, require_socket
 from fichero_server.api.routes.auth.accounts import _audit, _current_session_user, _engine_id
 from fichero_server.db import Database
 from fichero_server.db.app import AppDatabase, get_app_db

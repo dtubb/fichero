@@ -25,6 +25,7 @@ from starlette.routing import Route
 from fichero_server.api.routes.auth import pairing
 from fichero_server.models import ActionAudit
 from fichero_server.security import accounts, authz
+from tests.signed_in import uds_client
 
 REMOTE_ADDR = ("198.51.100.20", 5000)
 SPKI_PIN = "c3BraS1waW4="
@@ -462,8 +463,11 @@ def test_promoting_a_person_who_has_signed_in_to_owner_works(harness, monkeypatc
     else:
         _login(harness, "alice")
     owner_session = _login(harness, "owner")
+    refused = harness.client().patch(  # making an owner is socket-only (#9441)
+        f"/api/users/{users['alice'].id}", json={"is_owner": True}, headers=_bearer(owner_session))
+    assert refused.status_code == 403, refused.text
     try:
-        status = harness.client().patch(
+        status = uds_client(harness).patch(
             f"/api/users/{users['alice'].id}", json={"is_owner": True}, headers=_bearer(owner_session)
         ).status_code
     except Exception as exc:  # TestClient re-raises the server's ConstraintException

@@ -737,7 +737,19 @@ def test_owner_can_rename_user_and_change_owner_status(client, app_db, monkeypat
     )
     owner_token = _login(client, owner.username, "password")
 
-    response = client.patch(
+    refused = client.patch(
+        f"/api/users/{member.id}",
+        headers=_bearer(owner_token),
+        json={"display_name": "Renamed Member", "is_owner": True},
+    )
+    assert refused.status_code == 403, refused.text  # making an owner is socket-only (#9441)
+
+    async def over_the_socket(scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope["fichero.transport"] = "uds"
+        await client.app(scope, receive, send)
+
+    response = TestClient(over_the_socket, base_url="http://testserver").patch(
         f"/api/users/{member.id}",
         headers=_bearer(owner_token),
         json={"display_name": "Renamed Member", "is_owner": True},

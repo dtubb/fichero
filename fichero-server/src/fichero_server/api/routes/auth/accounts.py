@@ -779,7 +779,7 @@ def create_user(
         _require_owner_or_bootstrap(request)
         is_owner = body.is_owner
         if is_owner:  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
-            require_socket(request, "only this Mac's own app can set the owner's password")
+            require_socket(request, "only this Mac's own app can make someone an owner")
     else:
         # First-run bootstrap: the first account is always an owner, so the app needs no separate invite flow.
         if not getattr(request.state, "bootstrap_auth", False):
@@ -845,8 +845,8 @@ def update_user(
 
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
-    if body.is_owner or (body.password is not None and user.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
-        require_socket(request, "only this Mac's own app can set the owner's password")
+    if (body.is_owner and not user.is_owner) or (body.password is not None and user.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+        require_socket(request, "only this Mac's own app can " + ("make someone an owner" if body.password is None else "set the owner's password"))
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
     display_name = None
@@ -867,7 +867,7 @@ def update_user(
         # with the same key session (`multiuser.owner-session-sets-the-switch`, #5908)
         own = getattr(request.state, "session", None)
         app_db.revoke_all_for_user(user_id, keep_token_hash=own.token_hash if own is not None and own.user_id == user_id else None)
-        if user.is_owner:
+        if user.is_owner or body.is_owner:
             from fichero_server.security.multiuser import note_owner_password_set
 
             note_owner_password_set(app_db)
