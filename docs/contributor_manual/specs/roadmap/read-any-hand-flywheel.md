@@ -231,6 +231,17 @@ Behaviours:
   the evidence; the old default stays in the history.
 - `flywheel.harness.reproducible-pins-seeds-repeats` [GAP] (#8302) — pinned set, seeds, at least three repeats, spread reported.
 
+## 5a. Measure before optimise (owner plan 2026-12-30, #9353)
+
+The loop's scores are measured on the audit sample of `source/read-any-hand.md` section P, never on the lines a
+student trained on. This section adds only what the loop itself must show; the sampling, the statistics and the
+metrics are owned by that spec and are cited here, not copied.
+
+- `flywheel.measure.confirm-queue-blind` — **[GAP]** (#9353) the confirm queue hides which reader drafted a line and
+  rotates the drafts, so a person's check is not steered by the reader's name. *Tests (to write):* test_confirm_queue_blind.py.
+- `flywheel.measure.three-thresholds` — **[GAP]** (#9353) the loop has three thresholds, for exploring, reporting and
+  promoting a candidate; a promotion needs the confirmation on the sealed report half. *Tests (to write):* test_flywheel_thresholds.py.
+
 ## 6. Evidence so far (2026-12-20; public sets, small samples)
 
 These numbers are a reason to build the loop, not a result a card may show: the samples are small and the ground truth
@@ -297,6 +308,16 @@ here says "uses", the owner's step has landed first. Issue numbers are added onc
 - Tests: test_each_stage_placeable, test_chooser_names_what_a_place_cannot_do
 - Depends on: 1.5
 - Size: S
+
+#### Step 1.7 — The confirm queue hides the drafter; the three thresholds (#9353)
+- Behaviours: `flywheel.measure.confirm-queue-blind`, `flywheel.measure.three-thresholds`
+- Tests: test_confirm_queue_blind.py, test_flywheel_thresholds.py
+- Size: S
+- Files: engine confirm queue and threshold code (new, named by its Tests line)
+- Done when: the confirm queue shows no drafter's name, and a candidate is promoted only with its confirmation on the report half.
+
+Engine. Waits for `source/read-any-hand.md` Steps 0.6 and 0.7, which build the audit and the paired statistics this step
+reads. Measurement only: it changes no default and promotes nothing.
 
 ### Stage 2 — Students and the comparison
 
