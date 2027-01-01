@@ -5812,6 +5812,7 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_dry_run.py::test_a_lowered_cap_in_the_root_rules_parks_on_the_next_tick`,
   `fichero-builder/tests/test_dry_run.py::test_unreadable_rules_mid_run_alert_once_and_keep_the_last_figures`,
   `fichero-builder/tests/test_watcher.py::test_the_loop_publishes_the_owners_spend_and_models_for_the_jailed_run`. → #6851
+  **Built** (#9331): the tick reads `harness.toml` once per change of the file (`fichero-builder/fichero_builder/toml_cache.py`, read by `watcher.table`, `models.load` and `queue.reload_rules`/`load_cfg`), builds the rules once for every lane, and rewrites a lane's `rules.json` only when its content changed or the file is new. Tests `fichero-builder/tests/test_harness_toml_cache.py::test_three_ticks_over_an_unchanged_harness_toml_parse_and_write_nothing_after_the_first`, `::test_an_edit_to_harness_toml_is_picked_up_on_the_next_tick`.
 - `local.perf.day-cap-counts-live-sessions` [OK] — the day's spend is the finished sessions' rows plus the running
   cost of every live session, so the cap holds with any number of workers. **Built** 2026-11-21: each run rewrites
   `<state>/live/<name>.json` with its running cost every tick, zeroes it at a handoff and removes it at its end; the spend a
