@@ -1699,6 +1699,15 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   Acceptance: a brief built for a worktree carries the line "land branch: origin/integration"; a worker prompt holds no
   instruction to rebase onto `main`. Test: owed, in `fichero-builder/tests/test_profiles.py` (the common prompt and a built
   brief each name `origin/integration`). Serves: reliable.
+- `local.step.archived-start-ref-is-the-same-commit` [GAP] (#6589; manager 2026-12-12 park triage) — a brief that starts a
+  step from a named branch and sha (for example "reset to `owner-polish-rebased` (7c732656de)") is answered by the sha. The
+  branch may have moved to an `origin/archive/` ref (stamp, then its old name) when its repository was archived; the commit is the same, so
+  the worker runs `git cat-file -t` on the sha, and when it is a commit resets the lane to it (`git branch -a --contains`
+  with the sha names where it lives) and never parks the step for a missing branch name. The commit is not on `origin/integration`
+  until it lands: the worker rebases it onto `origin/integration` (`local.step.land-branch-is-integration`) and adds its
+  fixes as new commits. Only a sha that `git cat-file` cannot find is WAITING. Acceptance: with the branch deleted and the
+  sha present on an archive ref, the step resets to the sha and reaches DONE. Test: owed, in
+  `fichero-builder/tests/test_profiles.py` (the common prompt says a named sha beats a named branch). Serves: reliable.
 - `local.flow.report` [OK] (#6589; built 2026-11-26; test `fichero-builder/tests/test_rung_stats.py::test_flow_prints_each_target_from_a_fixture_journal_and_exits_1_when_one_is_over`) — `builder rung-stats --flow [--since TS]` prints, from the journal alone, one line
   for each target with its measured value and `ok` or `over`, and exits 1 when any is over:
 
