@@ -37,7 +37,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
-IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+import corpus_layout  # noqa: E402  (the grouped corpus layout: a set is found by its original name: #9504)
+
+IMAGES ={".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 
 # folder-name prefix -> (languages, scripts, direction, material, classes). Read off the corpus README's rows (language, script,
 # direction) and the set names; an entry is a CLAIM about the set that the XML's own language tags then check. Codes are
@@ -142,8 +145,9 @@ def error_rates(truth: str, read: str) -> dict[str, float | None]:
 
 
 def sets_in(corpus: Path, only: list[str]) -> list[Path]:
-    folders = sorted(p for p in corpus.iterdir() if p.is_dir())
-    return [p for p in folders if not only or any(o.lower() in p.name.lower() for o in only)]
+    """Every set under the grouped corpus (group/language/set, each with an ORIGINAL_NAME.txt), whose original name matches `only`."""
+    folders = corpus_layout.set_folders(corpus)
+    return [p for p in folders if not only or any(o.lower() in corpus_layout.original_name(p).lower() for o in only)]
 
 
 def pages_of(folder: Path, count: int) -> list[tuple[Path, Path | None]]:
@@ -321,15 +325,16 @@ def main() -> int:
     (args.out / "sets").mkdir(parents=True, exist_ok=True)
     rows = []
     for folder in sets_in(args.corpus, [o.strip() for o in args.only.split(",") if o.strip()]):
-        truth = truth_for(folder.name)
+        name = corpus_layout.original_name(folder)
+        truth = truth_for(name)
         if truth is None:
-            rows.append({"set": folder.name, "truth": dict(languages=["?"], scripts=["?"], direction="?", classes=["UNKNOWN-SET"]),
+            rows.append({"set": name, "truth": dict(languages=["?"], scripts=["?"], direction="?", classes=["UNKNOWN-SET"]),
                          "proposed": {"refused": "no TRUTH row for this folder: add one"}, "right": "refused", "scores": {}})
             continue
         pages = pages_of(folder, args.pages)
         prop = proposal(truth)
         file_langs = sorted({lang for _, xml in pages if xml for lang in page_truth(xml)["languages"]})
-        row = {"set": folder.name, "truth": truth, "file_languages": file_langs, "pages": [i.name for i, _ in pages],
+        row = {"set": name, "truth": truth, "file_languages": file_langs, "pages": [i.name for i, _ in pages],
                "proposed": prop, "right": judge(truth, prop), "scores": {}}
         for arm in arms:
             scores = read_pages(arm, pages, args.seed_reader)
@@ -340,9 +345,9 @@ def main() -> int:
             row["scores"]["default"] = row["scores"]["seed"]  # the proposed reader IS the seed reader: same read
         if args.search:
             row["search"] = search_for(truth)
-        (args.out / "sets" / f"{folder.name[:80].replace('/', '-')}.json").write_text(json.dumps(row, indent=1, default=str), encoding="utf-8")
+        (args.out / "sets" / f"{name[:80].replace('/', '-')}.json").write_text(json.dumps(row, indent=1, default=str), encoding="utf-8")
         rows.append(row)
-        print(f"| {folder.name}: {row['right']}; " + "; ".join(f"{a} CER {row['scores'][a]['cer']}" for a in row["scores"]) + " |", flush=True)
+        print(f"| {name}: {row['right']}; " + "; ".join(f"{a} CER {row['scores'][a]['cer']}" for a in row["scores"]) + " |", flush=True)
     (args.out / "matrix.json").write_text(json.dumps(rows, indent=1, default=str), encoding="utf-8")
     (args.out / "matrix.md").write_text(report(rows), encoding="utf-8")
     print(f"matrix: {args.out / 'matrix.md'} ({len(rows)} sets)")

@@ -71,3 +71,15 @@ def test_the_dev_engine_allows_the_corpus_root_the_env_var_names(tmp_path):
     roots = result.stdout.strip().split(":")
     assert str(corpus) in roots
     assert f"{tmp_path / 'home'}/Fichero Test Corpus" not in roots
+
+
+def test_the_matrix_finds_each_set_by_its_original_name_under_the_grouped_root(tmp_path):
+    spec = importlib.util.spec_from_file_location("onboard_defaults_matrix", REPO / "fichero-server" / "scripts" / "onboard_defaults_matrix.py")
+    matrix = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(matrix)
+    latin = _set(tmp_path, "latin", "latin", "catmus-medieval-42-manuscripts", "Medieval Latin (MUFI) - Clm 13027")
+    syriac = _set(tmp_path, "syriac", "syriac", "syriac-onb-syr1", "Syriac - Vienna Cod. Syr. 1 (right-to-left)")
+
+    assert matrix.sets_in(tmp_path, []) == [latin, syriac]
+    assert matrix.sets_in(tmp_path, ["vienna"]) == [syriac]
+    assert matrix.truth_for(matrix.corpus_layout.original_name(syriac)) is not None
