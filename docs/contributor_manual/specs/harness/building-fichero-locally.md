@@ -6760,7 +6760,35 @@ Boarding and proof:
   `local.train.swift-search-not-bisect`, `local.train.bisect-with-budget` and `local.train.red-goes-to-its-step`.
   Test: owed, in the builder's train tests (a red train of three: the lane is free before any proof ends, one step
   goes back, two wait). Serves: fast.
-  Not yet: not started until culprit search holds an area's lane over 60 min a day (`builder-throughput.md`, "Later, if the metrics say so", #7762).
+  Rules (velocity brief v2-prove-alone-off-lane; key `[train].prove_off_lane`, off in the committed harness.toml: off is
+  today's in-train search and bisect, which stay in the code until the key has been on for 7 days, and a test says the key
+  off changes nothing): (1) after the flaky re-run and the base-reds check, the first red rung ends the train, result red,
+  with no search or bisect in the train thread. (2) For each step the failing rung can concern (the touching-step rule of the
+  Swift search; every step for build) one proof is queued: current base plus that step alone, the failing rung only,
+  through the proof run of `local.check.owed-rungs-proven-before-boarding` and `local.check.swift-proof-before-boarding`
+  (Step 14.6); this line builds no second proof runner. Proofs of one red start together, at most `[train].proofs_at_once`
+  (default 4) run and the rest wait, and the train keeps first call on its build slot. A proof never runs on the Mac that
+  lands; with every runner down the proofs wait. (3) A green proof returns the step to waiting with the proven mark (head,
+  base, rung); red returns it to its worker with the failing cases; infra is retried once, then the step waits and one alert
+  is raised, and infra is never green. (4) A step named in a red may not board until it holds a green proof of that rung for
+  its current head; the mark is void when the head changes and stays good when only the base moved. (5) Every proof green
+  means the failure is a combination: the steps board the next two trains as two halves, a half of one that is red alone on
+  the new base goes to its worker, and a pair red together and green apart raises one alert naming both and both workers get
+  the failing cases. (6) A loop restart re-queues proofs in flight from queue.json; a proof row survives or is run again,
+  never assumed. Order: the proof run and the proven mark come first (Step 14.6, the two GAP lines above); a step that
+  builds this line while they are not on integration ends `BLOCKED: Step 14.6`, is set aside and retried, and is not asked
+  of a person; it never builds the runner itself. When the key is on by default, and not before, mark
+  `local.train.swift-search-not-bisect`, `local.train.bisect-with-budget` and the search half of
+  `local.train.red-goes-to-its-step` replaced. Measure: train-hours a day in results unresolved or timeout, 6.2 before, under
+  0.5 after; minutes from a red first pass to the lane's next train, about 20 before, under 2 after, both from the journal.
+  Tests owed (`fichero-builder/tests/test_train.py`, `test_proof.py`): a red train of four with one bad step frees the lane at
+  the first pass, queues four proofs at once, boards three steps and returns one; a step that failed a proof is not picked
+  until its head changes and a proof is green; all proofs green gives the two halves; an infra proof is retried once and
+  never marks a step proven; no proof row has runner localhost; a restart mid-proof loses no step; key off runs the in-train
+  search as today.
+  Ruled (manager 2026-12-12, from the measures above: search, bisect and flaky re-runs took about 18 of 76.7 rung-hours and
+  unresolved trains 6.2 train-hours a day, far over 60 min): the condition of #7762 is met, so this line may be built once
+  Step 14.6 has landed.
 
 Running at once:
 
