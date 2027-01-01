@@ -84,14 +84,18 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 
 ### Labels and the public repository
 
-- `intake.labels.type-area-severity-source` [GAP] (#9351) — each issue carries `type:bug`, the area label of the spec,
+- `intake.labels.type-area-severity-source` [PARTIAL] (#9351) — each issue carries `type:bug`, the area label of the spec,
   `severity:P0..P3`, and `filed-by-claude`; the body records the source lane, the commit tested and the finding id.
-  The labels exist before use (`steps.ensure_labels`).
-- `intake.scrub.public-repo-refuses-private` [GAP] (#9351) — before any write to the public repository the title, body,
+  The labels exist before use (`steps.ensure_labels`). Built: (#9351, Step 3.1) `intake.issue_labels` and `intake.issue_body`,
+  test `fichero-builder/tests/test_intake.py::test_the_issue_carries_type_area_severity_and_source`. Owed: the filer calls them
+  and ensures the labels (Step 4.1).
+- `intake.scrub.public-repo-refuses-private` [PARTIAL] (#9351) — before any write to the public repository the title, body,
   steps and evidence names are scanned; a private repository name, an absolute home path, a token-shaped string or a path
   into a private library is refused naming the field. A finding with `repo` = a private repository is never copied to
   the public one in its own words: the generic form (title, tool, what happened, expected) is filed, as the Projects guide
-  requires.
+  requires. Built: (#9351, Step 3.1) `intake.public_refusals` (the `land_tool` boundary patterns; a private path into a library
+  is caught by its home path), `intake.public_form`; tests `fichero-builder/tests/test_intake.py::test_a_private_path_is_refused_naming_the_field`,
+  `::test_a_private_repo_finding_is_filed_publicly_only_in_generic_words`. Owed: the write path calls them before any `gh` write (Step 4.1).
 
 ### One code path
 

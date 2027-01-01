@@ -126,3 +126,36 @@ def test_an_open_issue_wins_over_a_closed_one_of_the_same_title():
     f = _f()
     known = [intake.Known(number=9, title=f.title, state="closed", closed_commit="c1"), intake.Known(number=10, title=f.title, state="open")]
     assert [(a.kind, a.number) for a in intake.plan([f], known, newer=lambda c, k: True)] == [("comment", 10)]
+
+
+# --- Step 3.1: labels and the public-repository scrub (#9351) ---
+
+HOME = "/" + "Users/alice/"  # built at run time: the public-boundary check reads this file and must not see a home path
+
+
+def test_the_issue_carries_type_area_severity_and_source():
+    f = _f(severity="P1", source={"lane": "app-tester", "commit": "abc1234"})
+    assert intake.issue_labels(f, "area:engine") == ["type:bug", "area:engine", "severity:P1", "filed-by-claude"]
+    body = intake.issue_body(f, "f00dbeef1234")
+    assert "app-tester" in body and "abc1234" in body and "f00dbeef1234" in body
+
+
+def test_a_private_path_is_refused_naming_the_field():
+    f = _f(what_happened=f"the export opened {HOME}Library/Fichero/notes.fichero and failed")
+    (r,) = intake.public_refusals(f)
+    assert r.name == "what_happened" and "what_happened" in r.reason
+    assert HOME not in r.reason
+    assert intake.public_refusals(_f()) == []
+
+
+def test_a_private_repo_finding_is_filed_publicly_only_in_generic_words():
+    f = _f(repo="dtubb/private-thing", what_happened="w", expected="e", actual="a",
+           steps_to_reproduce=("Tool: export", "open the vault"), evidence=("shot.png",), files=("Secret/File.swift",),
+           stack=("Secret.swift:3 load",))
+    pub = intake.public_form(f)
+    assert (pub.title, pub.what_happened, pub.expected) == (f.title, "w", "e")
+    assert pub.steps_to_reproduce == ("Tool: export",) and pub.evidence == () and pub.files == () and pub.stack == ()
+    assert intake.public_refusals(pub) == []
+    body = intake.issue_body(pub, "f00dbeef1234")
+    assert "Secret/File.swift" not in body and "open the vault" not in body and "shot.png" not in body
+    assert intake.public_form(_f()) == _f()  # a public repository's finding goes as it is
