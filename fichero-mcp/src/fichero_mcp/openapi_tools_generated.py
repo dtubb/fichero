@@ -2893,6 +2893,14 @@ def fichero_documents_get_workflow_runs(
     return _rt.call("GET", f"/api/documents/{doc_id}/workflow-runs")
 
 
+def fichero_segments_get_working_reading(
+    *,
+    doc_id: Annotated[str, Field(description='Doc Id')],
+) -> Any:
+    "Get Working Reading\n\n`GET /api/documents/{doc_id}/working-reading` -- the page's working reading, named, with why; and its readings\nthat are not on the image.\n\nRoute: GET /api/documents/{doc_id}/working-reading (toolset `segments`; reads)."
+    return _rt.call("GET", f"/api/documents/{doc_id}/working-reading")
+
+
 def fichero_documents_patch_workspace_items(
     *,
     doc_id: Annotated[str, Field(description='Doc Id')],
@@ -10540,6 +10548,7 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_documents_get_scope_template", "documents", "GET", "/api/documents/{doc_id}/template", fichero_documents_get_scope_template),
     GeneratedTool("fichero_documents_get_view", "documents", "GET", "/api/documents/{doc_id}/view", fichero_documents_get_view),
     GeneratedTool("fichero_documents_get_workflow_runs", "documents", "GET", "/api/documents/{doc_id}/workflow-runs", fichero_documents_get_workflow_runs),
+    GeneratedTool("fichero_segments_get_working_reading", "segments", "GET", "/api/documents/{doc_id}/working-reading", fichero_segments_get_working_reading),
     GeneratedTool("fichero_documents_patch_workspace_items", "documents", "PATCH", "/api/documents/{doc_id}/workspace", fichero_documents_patch_workspace_items),
     GeneratedTool("fichero_documents_get_workspace_items", "documents", "GET", "/api/documents/{doc_id}/workspace/items", fichero_documents_get_workspace_items),
     GeneratedTool("fichero_references_get_document_citations", "references", "GET", "/api/documents/{document_id}/citations", fichero_references_get_document_citations),

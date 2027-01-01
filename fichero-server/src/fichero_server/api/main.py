@@ -2798,7 +2798,7 @@ from fichero_server.api.routes.document import (  # noqa: E402
     annotations,
     artifacts,
     classifications,
-    compare_readings,
+    compare_readings, working_reading,
     content_representations,
     dataset,
     documents,
@@ -2951,7 +2951,7 @@ _CORE_ROUTE_SPECS: list[RouteSpec] = [
     # the representation table AND from the artifacts the engine's text still
     # lives in, and the caller cannot tell which (source.one-store).
     (document_segment_readings.router, "/api", ["segments"]),
-    (compare_readings.router, "/api", ["segments"]),
+    (compare_readings.router, "/api", ["segments"]), (working_reading.router, "/api", ["segments"]),
     # Source-model slice 9 (#4938): the cascade's facts at the project and node
     # levels, and the one resolve read that says which rung answered. A SEGMENT's
     # facts are set through `segment.update` (ruled 2026-09-26) -- see that

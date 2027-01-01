@@ -9597,6 +9597,49 @@
         }
       }
     },
+    "/api/documents/{doc_id}/working-reading": {
+      "get": {
+        "tags": [
+          "segments"
+        ],
+        "summary": "Get Working Reading",
+        "description": "`GET /api/documents/{doc_id}/working-reading` -- the page's working reading, named, with why; and its readings\nthat are not on the image.",
+        "operationId": "get_working_reading_api_documents__doc_id__working_reading_get",
+        "parameters": [
+          {
+            "name": "doc_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Doc Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkingReadingResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/source-settings/resolve": {
       "get": {
         "tags": [
@@ -99827,6 +99870,45 @@
         ],
         "title": "NotFoundResponse"
       },
+      "NotOnImageReading": {
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "title": "Artifact Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "title": "Provider"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Made At"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": "not on the image"
+          }
+        },
+        "type": "object",
+        "required": [
+          "artifact_id",
+          "name"
+        ],
+        "title": "NotOnImageReading"
+      },
       "Note": {
         "properties": {
           "id": {
@@ -127823,6 +127905,91 @@
         ],
         "title": "WorkflowVisualizationResponse",
         "description": "Response with workflow visualization data."
+      },
+      "WorkingReading": {
+        "properties": {
+          "pass_id": {
+            "type": "string",
+            "title": "Pass Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "actor": {
+            "type": "string",
+            "nullable": true,
+            "title": "Actor"
+          },
+          "model": {
+            "type": "string",
+            "nullable": true,
+            "title": "Model"
+          },
+          "provider": {
+            "type": "string",
+            "nullable": true,
+            "title": "Provider"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Made At"
+          },
+          "basis": {
+            "type": "string",
+            "title": "Basis"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "chosen_by": {
+            "type": "string",
+            "nullable": true,
+            "title": "Chosen By"
+          },
+          "chosen_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "title": "Chosen At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pass_id",
+          "name",
+          "basis",
+          "reason"
+        ],
+        "title": "WorkingReading"
+      },
+      "WorkingReadingResponse": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "title": "Document Id"
+          },
+          "working": {
+            "$ref": "#/components/schemas/WorkingReading",
+            "nullable": true
+          },
+          "not_on_image": {
+            "items": {
+              "$ref": "#/components/schemas/NotOnImageReading"
+            },
+            "type": "array",
+            "title": "Not On Image"
+          }
+        },
+        "type": "object",
+        "required": [
+          "document_id",
+          "not_on_image"
+        ],
+        "title": "WorkingReadingResponse"
       },
       "WorkspaceCuratedItem": {
         "properties": {
