@@ -1,4 +1,4 @@
-"""#9264: escalations are rows in the builder state keyed by alert id, step, head and reason; one per item, acknowledged, expiring, closed
+"""local.manager.escalation-queue, #9264: escalations are rows in the builder state keyed by alert id, step, head and reason; one per item, acknowledged, expiring, closed
 only by a successful answer; each renders a short card."""
 from __future__ import annotations
 

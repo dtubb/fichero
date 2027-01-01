@@ -1,10 +1,10 @@
-"""#9265: the watch runs as a script. It reads the numbers, the disk and the queue with no model and starts a model session only for an
+"""local.manager.scripted-watch, #9265: the watch runs as a script. It reads the loop's disk flag and the queue with no model and starts a model session only for an
 urgent row, a bounded batch of waiting escalation cards, an owner message, or one daily plan."""
 from __future__ import annotations
 
 import pytest
 
-from fichero_builder import escalations, journal, watch
+from fichero_builder import escalations, journal, queue, watch
 
 A = {"id": "al-1", "lane": "ln", "step": "1.1", "what": "odd", "actions": ["retry"]}
 
@@ -15,19 +15,39 @@ def state(tmp_path, monkeypatch):
 
 
 def _run(**kw):
-    kw.setdefault("free_gb", 100.0)
-    kw.setdefault("floor_gb", 10.0)
     return watch.run(now=1_800_000_000.0, **kw)
 
 
 def test_a_quiet_watch_logs_a_line_and_starts_no_model():
     r = _run(daily_done=True)
-    assert r["wake"] is None and "free 100 GB" in r["line"]
-    assert [x for x in journal.read_cached(markers=(b'"event": "watch"',)) if x["event"] == "watch"]
+    assert r["wake"] is None and "disk ok" in r["line"]
+    assert [x for x in journal.read_cached(markers=(b'"event": "manager-watch"',)) if x["event"] == "manager-watch"]
 
 
-def test_the_disk_under_its_floor_is_urgent():
-    assert _run(free_gb=3.0)["wake"] == "urgent: disk 3 GB free, under the floor of 10 GB"
+def _disk_alert(held: bool):
+    if held:
+        (journal.STATE / queue.DISK_FLOOR_MARK).parent.mkdir(parents=True, exist_ok=True)
+        (journal.STATE / queue.DISK_FLOOR_MARK).write_text("held\n")
+    journal.append("alert", id="al-d", lane="-", step="disk-floor", what="3 GB free, under the floor", actions=[])
+
+
+def test_the_loops_held_disk_floor_is_urgent_and_a_cleared_one_is_not():
+    _disk_alert(held=False)
+    assert _run(daily_done=True)["wake"] is None, "the alert that says lanes start again is not urgent"
+    _disk_alert(held=True)
+    assert _run(daily_done=True)["wake"].startswith("urgent: 3 GB free")
+
+
+def test_a_worker_session_watch_row_does_not_hide_an_owner_message():
+    journal.append("owner-message", who="o", chars=5)
+    journal.append("watch", kind="nudge", lane="ln")
+    assert _run(daily_done=True)["wake"] == "owner message"
+
+
+def test_an_urgent_wake_also_names_the_owner_message():
+    journal.append("owner-message", who="o", chars=5)
+    journal.append("alert", id="al-9", lane="-", step="heartbeat", what="no loop tick", actions=[])
+    assert _run(daily_done=True)["wake"] == "urgent: no loop tick + owner message"
 
 
 def test_an_open_urgent_alert_wakes_a_session():

@@ -13,6 +13,7 @@ HUNK_LINES = 40  # lines of diff a card shows
 
 
 def key_of(a: dict, reason: str, head: str = "") -> str:
+    """The item's key: alert id, step, head and reason."""
     return f"{a['id']}|{a.get('step', '')}|{head}|{reason}"
 
 
@@ -34,13 +35,14 @@ def raise_item(a: dict, reason: str, head: str = "") -> bool:
 
 
 def ack(key: str) -> None:
+    """Mark the item acknowledged (the manager has its card); it stays open until a successful answer closes it."""
     journal.append("escalation-ack", key=key)
 
 
 def items(open_only: bool = False) -> list[dict]:
     """Every item (latest row of each key, in first-raised order) with `acked`, `closed` and `expired`; `open_only` drops closed and expired ones."""
-    rows = journal.read_cached(markers=(b'"event": "escalation', b'"event": "alert-answer"'))
-    done = {r.get("id") for r in rows if r.get("event") == "alert-answer" and r.get("ok")}
+    rows = journal.read_cached(markers=(b'"event": "escalation', b'"event": "alert-answer"'), cap=journal.KEY_CAP)  # newest rows only: the read is bounded
+    done = journal.answered_ids(rows)
     acked = {r["key"] for r in rows if r.get("event") == "escalation-ack"}
     out: dict[str, dict] = {}
     for r in rows:
