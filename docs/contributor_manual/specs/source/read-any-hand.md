@@ -1211,6 +1211,8 @@ claim are set against.
 - Tests: test_measure_first_slice.py, test_measure_audit_sample.py, test_measure_blind_check.py
 - Depends on: 0.5
 - Size: M
+- Files: new scripts under fichero-server/scripts/ for the slice (named by its Tests line)
+- Done when: the table for one Spanish project exists with the audit, the blind check and the convention written down.
 
 Server. The slice is measurement on one project only. The audit is drawn by hash, fully checked by a person, and part of
 it is transcribed blind from the image. Nothing is tuned or published by this step.
@@ -1220,6 +1222,8 @@ it is transcribed blind from the image. Nothing is tuned or published by this st
 - Tests: test_measure_agreement_curve.py, test_measure_paired_stats.py, test_measure_leakage_groups.py, test_measure_substitution_measure.py, test_measure_determinism_record.py
 - Depends on: 0.6
 - Size: M
+- Files: new scripts under fichero-server/scripts/ (named by its Tests line)
+- Done when: the table of Step 0.6 reports each of these measures with its interval.
 
 Server. The agreement-versus-error curve, paired intervals clustered by page, the leakage groups, the defined
 real-word-substitution count and the determinism record are the measures that the table in Step 0.6 reports.
@@ -1229,6 +1233,8 @@ real-word-substitution count and the determinism record are the measures that th
 - Tests: test_evaluation_common_pages.py, test_measure_experiment_log.py
 - Depends on: 0.7
 - Size: S
+- Files: `training/evaluation.py` (existing); new experiment-log script under fichero-server/scripts/
+- Done when: a comparison that includes a page one candidate did not read is refused, and the experiment log holds a run's hypothesis before its result.
 
 Server. `training/evaluation.py` refuses a coverage below every candidate's full page set and takes its noise band from
 the winner's pages only. The experiment log is written before each run and keeps the negative results. Owned by
@@ -1239,6 +1245,8 @@ the winner's pages only. The experiment log is written before each run and keeps
 - Tests: test_export_release_dry_run.py, test_confirmed_lines_train.py, test_project_places.py, test_export_searchable_pdf.py
 - Depends on: 0.8
 - Size: M
+- Files: new release and export scripts under fichero-server/scripts/ (named by its Tests line)
+- Done when: a release dry run on a cleared project writes what would be published, and refuses an uncleared one.
 
 Server and scripts. The owner's publishing, training-ownership and per-project place rules, and the release dry run
 on cleared projects only. The searchable PDF is #9350's requirement for any script that writes one; the
