@@ -10,7 +10,11 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fichero_server.db.document_teardown import delete_document_artifacts
+from fichero_server.db.document_teardown import (
+    delete_document_artifacts,
+    descendant_document_ids,
+    remove_document_subtree,
+)
 from fichero_server.models import Document, Status
 
 if TYPE_CHECKING:
@@ -157,8 +161,7 @@ def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None
             logger.error("Could not mark failed PDF %s: %s", doc.name, exc)
         return
     try:
-        delete_document_artifacts(db, doc.id)
-        db.delete(doc)
+        remove_document_subtree(db, descendant_document_ids(db, doc.id))
     except Exception as exc:
         logger.error("Could not remove failed PDF %s: %s", doc.name, exc)
     if copy is not None:

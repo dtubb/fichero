@@ -2,7 +2,7 @@
 
 Worked out when reading, from the documents' own trash mark: nothing is stored, so trashing is
 instant, Put Back brings every statement and entity back exactly, and only Empty Trash removes
-them (through `_cascade_delete_kg_rows`).
+them (through `cascade_delete_kg_rows`).
 
 * A **statement** is out of view when it names at least one source and every source is in the
   Trash. One that rests on a live source too stays.
@@ -112,7 +112,7 @@ def visible_entities(
 
 def claims_resting_on(db: Any, doc_ids: set[str]) -> list[Any]:
     """The statements Empty Trash removes with ``doc_ids``: the same rule as the purge's cascade
-    (`_cascade_delete_kg_rows`), so the preview's count is what is then removed."""
+    (`cascade_delete_kg_rows`), so the preview's count is what is then removed."""
     from fichero_server.models.knowledge import KnowledgeClaim
 
     if not doc_ids:

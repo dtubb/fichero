@@ -54,7 +54,7 @@ from fichero_server.models import (
 from fichero_server.security.path_security import validate_stored_document_path
 from fichero_server.security import authz
 from fichero_server.core.perf import perf_span
-from fichero_server.db.document_teardown import delete_document_artifacts
+from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
 from fichero_server.db.storage import auto_snapshot_before_risky_operation, drop_edited_pictures
 from fichero_server.db.storage_snapshots import SnapshotRefused
 from fichero_server.db.storage import settings as storage_settings
@@ -599,23 +599,6 @@ def _workspace_doc_or_404(db: Database, doc_id: str) -> Document:
     if doc.doc_type != DocType.folder:
         raise HTTPException(status_code=400, detail="Document is not a folder")
     return doc
-
-
-def _descendant_document_ids(
-    db: Database, root_id: str, *, include_deleted: bool = True
-) -> list[str]:
-    stack = [root_id]
-    descendants: list[str] = []
-    while stack:
-        current_id = stack.pop()
-        descendants.append(current_id)
-        children = _list_documents(
-            db,
-            parent_id=current_id,
-            include_deleted=include_deleted,
-        )
-        stack.extend(child.id for child in children)
-    return descendants
 
 
 def _ordered_by_sort_order(docs: list[Document]) -> list[Document]:
@@ -2164,64 +2147,10 @@ async def page_range_for_page(
     raise HTTPException(status_code=404, detail=f"No page-range for page {page}")
 
 
-def _cascade_delete_kg_rows(db: Database, doc_ids: set[str]) -> tuple[int, int]:
-    """Delete KG claims sourced from any of ``doc_ids`` and prune entities
-    left with no remaining claims.
-
-    Without this, deleting a source document leaves orphaned
-    ``KnowledgeClaim`` rows pointing at a ``source_document_id`` that
-    404s, and ``KnowledgeEntity`` rows with nothing behind them (#1021).
-
-    Writes no log of its own: the registered ``document.purge`` /
-    ``document.delete`` action that calls it records the one ``ActionAudit`` row.
-
-    Returns ``(claims_deleted, entities_pruned)``.
-    """
-    from fichero_server.models.knowledge import (
-        KnowledgeClaim,
-        KnowledgeEntity,
-    )
-
-    all_claims = db.query(KnowledgeClaim)
-    orphaned = [
-        c
-        for c in all_claims
-        if c.source_document_id in doc_ids
-        or any(sid in doc_ids for sid in (c.source_ids or []))
-    ]
-    if not orphaned:
-        return (0, 0)
-
-    orphaned_ids = {c.id for c in orphaned}
-    touched_entity_ids: set[str] = set()
-    for claim in orphaned:
-        touched_entity_ids.update(claim.entity_ids or [])
-        db.delete(claim)
-
-    # Prune entities whose only claims were the ones we just deleted.
-    # An entity referenced by a claim sourced from a *different* document
-    # survives — we only drop the genuinely-orphaned ones.
-    remaining_entity_ids: set[str] = set()
-    for claim in all_claims:
-        if claim.id in orphaned_ids:
-            continue
-        remaining_entity_ids.update(claim.entity_ids or [])
-
-    entities_pruned = 0
-    for entity_id in touched_entity_ids - remaining_entity_ids:
-        entity = db.get(KnowledgeEntity, entity_id)
-        if entity is None:
-            continue
-        db.delete(entity)
-        entities_pruned += 1
-
-    return (len(orphaned), entities_pruned)
-
-
 def restore_document_subtree_impl(db: Database, doc_id: str) -> list[str]:
     """Restore a soft-deleted document subtree using the synchronous DB layer."""
     target = _document_or_404(db, doc_id, include_deleted=True)
-    to_restore_ids = _descendant_document_ids(db, target.id, include_deleted=True)
+    to_restore_ids = descendant_document_ids(db, target.id)
     return restore_documents_impl(db, doc_ids=to_restore_ids)
 
 
@@ -3292,7 +3221,7 @@ def delete_document_impl(
     deleted_at = utc_now()
     before_snapshots: list[dict[str, Any]] = []
     to_delete_ids: list[str] = []
-    for current_id in _descendant_document_ids(db, doc.id, include_deleted=True):
+    for current_id in descendant_document_ids(db, doc.id):
         current_doc = _get_document_row(db, current_id, include_deleted=True)
         if current_doc is None:
             continue
@@ -3323,7 +3252,7 @@ def purge_document_impl(
     + artifact rows.
     """
     doc = _document_or_404(db, doc_id, include_deleted=True)
-    to_delete_ids = _descendant_document_ids(db, doc.id, include_deleted=True)
+    to_delete_ids = descendant_document_ids(db, doc.id)
 
     if library_path:
         # #5070: NO SNAPSHOT, NO DELETE. This is a permanent removal of a
@@ -3349,20 +3278,7 @@ def purge_document_impl(
         if snap_doc is not None:
             document_snapshots.append(snap_doc.model_dump(mode="json"))
 
-    artifact_snapshots: list[dict[str, Any]] = []
-    for current_id in to_delete_ids:
-        artifact_snapshots.extend(delete_document_artifacts(db, current_id))
-
-    # Cascade KG cleanup before the documents go — claims reference docs
-    # by id string, so order doesn't matter, but doing it here keeps the
-    # teardown in one place.
-    claims_deleted, entities_pruned = _cascade_delete_kg_rows(db, set(to_delete_ids))
-
-    # Delete children first for clean hierarchical teardown.
-    for current_id in reversed(to_delete_ids):
-        current_doc = _get_document_row(db, current_id, include_deleted=True)
-        if current_doc:
-            db.delete(current_doc)
+    artifact_snapshots, claims_deleted, entities_pruned = remove_document_subtree(db, to_delete_ids)
 
     return (
         to_delete_ids,

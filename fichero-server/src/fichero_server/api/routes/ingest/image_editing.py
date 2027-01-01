@@ -26,7 +26,7 @@ if TYPE_CHECKING:
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import get_library_database, get_library_database_for_write
 from fichero_server.api.routes.workflow.batch import BatchResponse, get_batch_manager
-from fichero_server.api.routes.document.documents import _descendant_document_ids
+from fichero_server.db.document_teardown import descendant_document_ids
 from fichero_server.db import Database
 from fichero_server.media.enhance import params as enhance_params  # the request-side params only; each step loads where it runs (#3950)
 from fichero_server.models import DocType, Document, FileType, ImageEditChain
@@ -855,7 +855,7 @@ def _folder_images(db: Database, folder_id: str) -> list[Document]:
     folder = _get_or_404_document(db, folder_id)
     if folder.doc_type != DocType.folder:
         raise HTTPException(status_code=422, detail="Batch source must be a folder")
-    ids = _descendant_document_ids(db, folder.id)
+    ids = descendant_document_ids(db, folder.id)
     return [
         document
         for document_id in ids
