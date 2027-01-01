@@ -7,7 +7,8 @@
 > Milestone: source-model
 > Manual: TBD — a "The readings of a page" section: what a run is, how to tell a page's readings apart (recipe and
 > step, who or what made it, when), which one is the working reading and why, how to make another one the working
-> reading, how to compare two, and where imported files appear.
+> reading, how to compare two, where imported files appear, and how to tell and hide the folders and documents an
+> agent made for its own work.
 > **Status: DRAFT — awaiting approval before tests/code.** Written 2027-01-01 from the code on `integration` and the
 > owner's report of that day (#9543). Tags: **[OK]** built and tested · **[PARTIAL]** part built or not wired ·
 > **[GAP]** not built · **[BROKEN]** built and failing. Every line that is not [OK] cites an issue.
@@ -32,6 +33,17 @@ The model a person sees has four words.
   lines. Both are named with the reading they belong to.
 - **Working reading.** The one reading the page's text, search and edits come from. Either a person (or an agent, named
   as such) chose it, or the project's rule picked it; the view says which, and shows how the other readings rank.
+
+What a run keeps of what it sent and what came back (the image hashes, the guide and its version, the prompt, the
+model, the settings, the raw answer, the reasoning where it is returned, and later the person's corrections and the
+checked reading) is owned by `reading/reading-guides.md` (`guides.capture.run-keeps-the-full-record`, #9595), as is the
+guide a reading names and the trust shown for it (`guides.record.reading-stores-its-guide`,
+`guides.trust.how-made-recorded-and-shown`). A review made of several checks is one run and one item in a page's list,
+with its findings under it (`guides.review.one-review-with-findings`, #9594). This file cites those lines and does not
+restate them.
+
+An agent's run may also make folders and documents for its own work: copies to read on, scratch folders. Those are
+marked as the agent's, kept apart from the person's, and say where their work went (section H).
 
 Everything a run made is listed under its run, and named by one rule built in the engine. The app, the command line
 and the MCP render that name; none assembles its own. The Reader's **Showing** submenu (results grouped by step, with
@@ -290,23 +302,52 @@ ranking rule is shown beside each reading, which the transcription tools above d
   difference names the word's box so the view can mark it on the picture. Acceptance: a differing word in a line with
   word boxes returns that word's segment id, and in a line without them returns the character range only.
 
+### H. Folders and documents an agent made for its own work
+
+- `runs.agent-items.maker-recorded-at-creation` — **[GAP]** (#9599, #9539) a folder or a document made by an agent
+  session records, when it is made, the agent's name and that it is working material, from the caller's identity; the
+  document read, the command line and the MCP return both. An item made before this is not guessed at: it stays
+  unmarked until a person or the agent marks it with one audited action. Acceptance: a folder made through the MCP by
+  a named agent returns that name and the working mark; one made in the app by a person returns neither. *Tests (to
+  write):* `test_agent_made_items_name_their_agent` in the engine's unit tests under api.
+- `runs.agent-items.badge-with-the-agents-name` — **[GAP]** (#9599) in the app a folder or document an agent made
+  carries a badge and the agent's name in the sidebar, the list views and the Inspector, with an accessibility label
+  that says both; a person's own item never carries it. *Test:* AgentMadeItemsTests (to write, in the app's unit
+  tests).
+- `runs.agent-items.grouped-apart-behind-a-toggle` — **[GAP]** (#9599) the app lists a project's agent-made working
+  items together under one "Agent Work" section, apart from the person's folders, shown or hidden by one View toggle
+  that the window remembers; a hidden item is still found by search, marked as an agent's. Acceptance: with the
+  toggle off the sidebar's row model holds no agent-made item and the count of hidden items is shown; search returns
+  one with its mark. *Test:* AgentMadeItemsTests (to write, in the app's unit tests).
+- `runs.agent-items.where-the-work-was-carried` — **[GAP]** (#9599) when readings or edits made on a working copy are
+  carried to another document, the engine records on the copy where and when; the document read returns "carried to"
+  with the target, or "not carried"; the app shows it on the row and in the Inspector and opens the target; an item
+  whose work was all carried says it is safe to delete, and deleting it is the ordinary move to the Trash.
+  Acceptance: after a reading made on a copy is carried to its original, the copy's read names the original and the
+  date, and a copy with one reading not carried does not say it is safe to delete. *Tests (to write):*
+  `test_carried_to_is_recorded` in the engine's unit tests under api. *Test:* AgentMadeItemsTests (to write, in the
+  app's unit tests).
+
 ## What the person sees
 
 - **Where it opens.** The readings menu sits in the head of the Reader pane and of the Source pane, and under View As
   > Showing; its label is the shown reading's short name. The Artifacts tree is the Inspector's Artifacts tab. History
   is in the Inspector's page level. The Segments list's head and the segment editor's head name the reading being
-  edited. "Compare With…" is on every row that names a reading and opens the Compare view.
+  edited. "Compare With…" is on every row that names a reading and opens the Compare view. Agent Work is a section of
+  the sidebar, under the project's own folders, with Show Agent Work in the View menu.
 - **Empty.** A page with no reading shows the menu greyed, labelled "No Reading Yet", and the Artifacts tree says
   "Nothing has been made for this page yet" with the action to run a recipe. A run that made nothing for this page is
-  not listed.
+  not listed. A project in which no agent made anything has no Agent Work section.
 - **Loading.** While the run tree is loading, the menu keeps the last names it had for the page and the tree shows its
   rows greyed; neither shows another page's readings. A name is never shown half built.
 - **Error.** When the read fails, the menu and the tree say "Couldn't load this page's readings" with Try Again, and
   the page keeps showing the reading it had. A reading whose run record is missing is listed under "Run not recorded"
-  with its maker and date, never dropped.
+  with its maker and date, never dropped. A working copy whose target was deleted says "carried to a document that
+  is in the Trash".
 - **Acceptance.** On a page with an imported file, two runs of one model and a person's reading, a person can say from
   any of these views which reading is the working one and why, which is newest, and what made each; the names are
-  word for word the same in each view; and two of them can be put side by side from any list.
+  word for word the same in each view; and two of them can be put side by side from any list. A folder an agent made
+  for reading copies carries the agent's name, sits under Agent Work, and each copy says where its reading was carried.
 
 ## Decisions
 
@@ -317,6 +358,9 @@ ranking rule is shown beside each reading, which the transcription tools above d
   `runs.compare.reader-is-a-run`).
 - 2027-01-01 owner (#9543): a page's artifacts are probably best shown by run, with their order and what is promoted
   or ranked; proposed here as the default with kind as the second arrangement, to confirm (`runs.list.artifacts-by-run`).
+- 2027-01-01 owner (#9543, fourth point; now #9599): folders and documents an agent makes for its own work are marked
+  with a badge and the agent's name, grouped apart or hidden behind a toggle, and show where their work was carried
+  (`runs.agent-items.*`).
 - 2026-11-28 owner (#7109): the Artifacts tab groups by kind; kept as the second arrangement
   (`runs.list.artifacts-by-run`).
 
@@ -324,9 +368,9 @@ ranking rule is shown beside each reading, which the transcription tools above d
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
-| Pure rule (Swift) | y | the one name builder; the date formatter; the working mark's words; list order; the tree from the run-tree answer | RunNameTests, ReadingsMenuTests, ArtifactsByRunTests (to write, in the Swift unit tests under Models and Views) |
+| Pure rule (Swift) | y | the one name builder; the date formatter; the working mark's words; list order; the tree from the run-tree answer; the agent badge, the Agent Work section and its toggle | RunNameTests, ReadingsMenuTests, ArtifactsByRunTests, AgentMadeItemsTests (to write, in the Swift unit tests under Models and Views) |
 | Availability (Swift) | y | the readings menu is mounted in the Reader's head, the Source pane's head and Showing; "Compare With…" on every reading row | same |
-| Backend (pytest) | y | the typed name field on pass, artifact, reading, order and compare reader; an import is one run; rank and reason; the run tree; compare across passes | test_run_names, test_import_is_one_run, test_pass_rank_reasons, test_page_run_tree, test_compare_across_readings (to write, in the engine unit tests under api) |
+| Backend (pytest) | y | the typed name field on pass, artifact, reading, order and compare reader; an import is one run; rank and reason; the run tree; compare across passes; an agent-made item names its agent; carried-to | test_run_names, test_import_is_one_run, test_pass_rank_reasons, test_page_run_tree, test_compare_across_readings, test_agent_made_items_name_their_agent, test_carried_to_is_recorded (to write, in the engine unit tests under api) |
 | MCP | y | the run tree and the compare request are tools; titles equal the API's | `fichero-mcp/tests/test_mcp_generated.py` |
 | CLI | y | `fichero` prints the engine's titles; the run tree and compare commands | `fichero-cli/tests/` |
 | Click-around (XCUITest, Mac) | y | pick a reading in the Reader's head and the Source shows it; Artifacts tree shows an import; Compare With… opens two columns | `fichero/Tests/UI/` |
@@ -366,6 +410,8 @@ screenshots come from these.
 | `artifacts.tree.arrange` | By Run or By Kind |
 | `segments.head.reading` | the reading named in the Segments list's and the editor's head |
 | `compare.column.<item id>`, `compare.only-differences`, `compare.make-working.<item id>` | the Compare view |
+| `sidebar.agent-work`, `sidebar.agent-work.toggle` | the Agent Work section and Show Agent Work |
+| `item.agent-badge.<item id>`, `item.carried-to.<item id>` | the badge with the agent's name, and where the work was carried |
 
 ## UX completeness (required on EVERY surface)
 
@@ -377,6 +423,8 @@ screenshots come from these.
 | `artifacts.tree.arrange` | "By Run" / "By Kind" | "How the page's results are grouped" | `artifacts.arrange.help` | [MISSING] |
 | `segments.head.reading` | the shown reading's short name | "The reading whose lines you are editing" | `segments.head.reading.help` | [MISSING] |
 | `compare.only-differences` | "Show Only Differences" | "Hide the lines where the readings agree" | `compare.only-differences.help` | [MISSING] |
+| `sidebar.agent-work.toggle` | "Show Agent Work" | "Show or hide the folders and documents agents made for their own work" | `sidebar.agent-work.toggle.help` | [MISSING] |
+| `item.agent-badge.<item id>` | the agent's name | "Made by this agent as working material" | `item.agent-badge.help` | [MISSING] |
 
 ## Open questions
 
@@ -390,9 +438,11 @@ screenshots come from these.
   (`runs.list.same-order-everywhere`); History alone puts it first. Should every list put it first?
 - The word on screen: "reading" for a pass with text, "layout" for its regions and lines, "run" for what made them; the
   word "pass" is no longer shown. Confirm before the menus are renamed (`runs.list.one-readings-menu`).
-- Folders and documents an agent makes for its own work (the fourth point of #9543) are not in this spec; they need a
-  sidebar behaviour and an issue of their own.
+- Agent Work shown or hidden to begin with: proposed shown, so nothing an agent made is out of sight until the person
+  hides it (`runs.agent-items.grouped-apart-behind-a-toggle`). Confirm.
+- Items agents made before the maker was recorded: left unmarked, as written, or marked by a one-time pass over the
+  audit log where it names an agent (`runs.agent-items.maker-recorded-at-creation`)?
 
 ## Plan steps
 
-The steps are Stage 15 of `source-model.md` (Steps 15.1 to 15.15), the index spec of this milestone.
+The steps are Stage 15 of `source-model.md` (Steps 15.1 to 15.16), the index spec of this milestone.
