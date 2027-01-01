@@ -117,6 +117,8 @@ final class ChangeStreamOverPinnedHTTPSTests: XCTestCase {
         guard CFGetTypeID(rawIdentity as CFTypeRef) == SecIdentityGetTypeID() else {
             throw TestServerError.identityNotUsable
         }
+        // The type-ID check above guarantees this cast; a CF type cannot use `as?` (the compiler rejects it).
+        // swiftlint:disable:next force_cast
         let identity = rawIdentity as! SecIdentity
 
         return TestCertificate(
