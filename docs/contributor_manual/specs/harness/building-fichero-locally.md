@@ -378,6 +378,10 @@ With no stronger model on call, quality is whatever the gates enforce. These are
 - `local.new-route-has-a-spec` — **[OK]** (#7067) `check_endpoint_coverage_matrix.py` fails a route whose path or operation id no spec
   names, unless it is in `check_endpoint_coverage_matrix_no_spec_baseline.json` (694 at landing). Test:
   `fichero-server/tests/unit/scripts/test_report_engine_ux_coverage.py::test_the_matrix_fails_a_route_no_spec_names_unless_it_is_baselined`.
+- `local.behavior-coverage-report` — **[OK]** (#9254) `python scripts/spec_pipeline.py coverage` prints, per spec, how many tagged behaviours cite a test and
+  which ids cite none, then a metrics line `behavior_coverage tested=N total=M pct=P` (`--json` for the nightly summary). A report, not a gate. Test:
+  `fichero-server/tests/unit/scripts/test_report_behavior_coverage_9254.py::test_counts_with_and_without_a_test_per_spec`.
+  Not built (#9254): the nightly Python, FicheroCore and Xcode-target coverage runs, the seeded baselines and the armed ratchet.
 - `local.review-screen-lens` — **[OK]** (#7067) the reviewer prompt's third lens (`review_lenses.APP_SCREEN`) makes a step whose
   behaviours contain the word `app` NOT READY when the diff adds no Window/openWindow id, menu command or pane kind reaching the feature.
   Test: `fichero-builder/tests/test_perf_sweep.py::test_the_reviewer_refuses_an_app_step_whose_diff_adds_no_screen_reaching_the_feature`.

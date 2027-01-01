@@ -49,6 +49,7 @@ import sys
 import tempfile
 import tomllib
 from dataclasses import dataclass, field
+from typing import TypedDict
 from _scan_files import scan_rglob
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -1138,6 +1139,48 @@ def cmd_status() -> int:
     return 0
 
 
+class CoverageRow(TypedDict):
+    total: int
+    tested: int
+    untested: list[str]
+
+
+def coverage_report(behaviors: list[Behavior]) -> dict:
+    """Per spec: total behaviours, how many cite a test, and the ids that cite none (#9254)."""
+    specs: dict[str, CoverageRow] = {}
+    for b in behaviors:
+        row = specs.setdefault(b.spec_path, {"total": 0, "tested": 0, "untested": []})
+        row["total"] += 1
+        if b.tests:
+            row["tested"] += 1
+        else:
+            row["untested"].append(b.id)
+    return {
+        "total": sum(r["total"] for r in specs.values()),
+        "tested": sum(r["tested"] for r in specs.values()),
+        "specs": specs,
+    }
+
+
+def metrics_line(report: dict) -> str:
+    """The one-line count the nightly summary and the metrics line carry."""
+    total, tested = report["total"], report["tested"]
+    pct = round(100.0 * tested / total, 1) if total else 0.0
+    return f"behavior_coverage tested={tested} total={total} pct={pct}"
+
+
+def cmd_coverage(as_json: bool) -> int:
+    """Per spec, how many tagged behaviours cite a test. A report, not a gate: always exits 0."""
+    report = coverage_report(load_behaviors())
+    if as_json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+        return 0
+    for spec, row in sorted(report["specs"].items()):
+        print(f"{row['tested']:>4}/{row['total']:<4} {spec}")
+    print(metrics_line(report))
+    return 0
+
+
 # --- queue ------------------------------------------------------------------------------
 
 def _milestone_rank(name: str | None) -> tuple[int, str]:
@@ -1359,6 +1402,9 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("status")
 
+    p_cov = sub.add_parser("coverage")
+    p_cov.add_argument("--json", action="store_true")
+
     p_check = sub.add_parser("check")
     p_check.add_argument("--offline", action="store_true")
     p_check.add_argument("--strict", action="store_true", help="promote orphan-issue INFO to a failure")
@@ -1384,6 +1430,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "status":
         return cmd_status()
+
+    if args.command == "coverage":
+        return cmd_coverage(args.json)
 
     if args.command == "agent-work":
         return cmd_agent_work()
