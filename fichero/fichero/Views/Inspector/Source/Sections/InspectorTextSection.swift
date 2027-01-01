@@ -1,3 +1,4 @@
+import FicheroCore
 import SwiftUI
 
 /// Language, script, direction and encoding for the inspected segment, each saying where it came from

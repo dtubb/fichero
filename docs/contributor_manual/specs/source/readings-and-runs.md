@@ -194,7 +194,7 @@ ranking rule is shown beside each reading, which the transcription tools above d
   shows the date and time it was made, through one formatter: day, month and time, and the year when it is not the
   current year. A relative time ("2 hours ago") is not used in these views. Today the Artifacts tab, a line's Readings
   row, a line's versions and the page's run history use relative times. Acceptance: a date from today, from earlier
-  this year and from last year each format as specified, and each view's row builder returns that text. Built (part of #9545): `RunNameDate.text` in `fichero/fichero/Models/RunNameDate.swift` is the one formatter; the Artifacts list and panel, a line's Readings row, a line's versions and the run history call it. Tests: `fichero/Tests/Unit/general/Models/RunNameDateTests.swift`.
+  this year and from last year each format as specified, and each view's row builder returns that text. Built: (part of #9545) `RunNameDate.text` in `fichero/fichero-core/Sources/FicheroCore/Segments/RunNameDate.swift` is the one formatter; the Artifacts list and panel, a line's Readings row, a line's versions and the run history call it. Tests: `fichero/Tests/Unit/general/Models/RunNameDateTests.swift`.
 - `runs.name.one-renderer-in-the-app` — **[GAP]** (#9546) the app has one pure builder for these names, and the app's
   eleven places in "What exists today" call it; the first build reads the fields the app already holds, and it reads the
   engine's typed field once `runs.name.engine-gives-the-parts` lands. Acceptance: every view's row model returns the
