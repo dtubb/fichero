@@ -10,7 +10,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from fichero_server.security import accounts
-from tests.signed_in import mac_app_client, signed_in_client
+from tests.signed_in import mac_app_client, signed_in_client, uds_client
 from tests.unit.security.test_sharing_probe_2026_10_01 import (  # noqa: F401  # the probe's fixture and helpers
     _bearer,
     _login,
@@ -60,7 +60,8 @@ def test_the_switch_flips_with_no_library_header(harness, monkeypatch):
 
 def test_the_switchs_audit_row_is_undone_from_a_library_window(harness, monkeypatch):
     """Review 2026-10-31 (M): the switch's row lives in the global package; the undo routes look in the window's library.
-    Undo of an app-wide step must still work from a library window, the CLI or MCP (`sharing.set_multiuser` is undoable)."""
+    Undo of an app-wide step must still work from a library window of this Mac's own app, over the socket; over TCP (the CLI or
+    MCP off the socket) it is refused (`sharing.multiuser-switch-only-from-the-socket`, #9441)."""
     owner = _owner(harness, monkeypatch)
     who = signed_in_client(harness, owner)
     window = _settings_window(harness)
@@ -69,7 +70,11 @@ def test_the_switchs_audit_row_is_undone_from_a_library_window(harness, monkeypa
     assert on.status_code == 200, on.text
     assert harness.app_db.get_setting("multiuser.enabled") == "true"
 
-    library_window = harness.client()  # a project window: the library header, the owner's session
+    over_tcp = harness.client().post(f"/api/actions/audit/{on.json()['audit_id']}/undo", headers=who.headers)
+    assert over_tcp.status_code == 403, over_tcp.text
+    assert harness.app_db.get_setting("multiuser.enabled") == "true", "the refused undo changed nothing"
+
+    library_window = uds_client(harness)  # a project window of the Mac's own app: the library header, the owner's session
     undone = library_window.post(f"/api/actions/audit/{on.json()['audit_id']}/undo", headers=who.headers)
     assert undone.status_code == 200, undone.text
     assert harness.app_db.get_setting("multiuser.enabled") == "false", "the undo took the switch back"

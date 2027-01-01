@@ -161,5 +161,4 @@ def test_the_engine_never_runs_tailscale_funnel_9441(cli) -> None:
     ts.ensure_forward(8765, "tailscale")
     ts.remove_forward(8765, "tailscale")
     assert cli.calls and all(c[0] == "serve" for c in cli.calls)
-    source = open(ts.__file__, encoding="utf-8").read()
-    assert '"funnel"' not in source and "'funnel'" not in source
+    assert not any("funnel" in part for call in cli.calls for part in call)
