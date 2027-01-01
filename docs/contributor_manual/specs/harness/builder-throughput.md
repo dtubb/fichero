@@ -936,7 +936,7 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 10.2 — the escalation queue (#9264)
-- Behaviours: `local.queue.auto-rule-at-raise` (the inbox line is now a row of the escalation queue)
+- Behaviours: `local.manager.escalation-queue`
 - Tests: `fichero-builder/tests/test_escalations.py`
 - Files: `fichero-builder/fichero_builder/escalations.py`
 - Done when: an escalation is one row in one queue the owner reads. Built (#9264): `escalations.raise_item` writes one `escalation` row keyed by alert id, step, head and reason (a repeat raises its `seen` count and adds no inbox line), `ack` acknowledges, an item expires after `TTL_S` and only a successful `alert-answer` closes it, `card` renders alert, actions, diff hunks, latest finding, retries and spend. Not built: the manager's reading of the cards (#9265).
@@ -944,7 +944,7 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 10.3 — a scripted watch (#9265)
-- Behaviours: `local.queue.auto-rule-at-raise` (the escalation cards it hands out)
+- Behaviours: `local.manager.scripted-watch`
 - Tests: `fichero-builder/tests/test_watch_script.py`
 - Files: `fichero-builder/fichero_builder/watch.py`
 - Done when: the watch runs from a script, not a model session. Built (#9265): `builder watch` logs one `watch` row (disk, open escalations) with no model and exits 10 only for an urgent open alert (`heartbeat`, `disk-floor`, `builder-suite-base-red`) or a disk under the floor, a batch (default 5) of unacknowledged escalation cards, an owner message, or one daily plan; it acknowledges the cards it hands out. Not built: the stale-lock check and the metrics line (`builder health`) in the script's log line; the manager's prompt change.
