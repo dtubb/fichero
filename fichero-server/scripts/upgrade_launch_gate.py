@@ -59,20 +59,26 @@ def _command(engine: str) -> tuple[list[str], dict[str, str]]:
     return [str(binary)], {}
 
 
-def _start(engine: str, home: Path, sock: str, log: Path) -> EngineProcess:
-    """Launch the engine with HOME at `home`. It is registered with the harness, so a gate killed mid-run (a timeout,
+def _auth_headers(token: str, library: Path) -> dict[str, str]:
+    """What the app and CLI send a staged engine: the library, and its shared-secret token as a Bearer (#742, #9540)."""
+    return {"X-Fichero-Library-Path": str(library), "Authorization": f"Bearer {token}"}
+
+
+def _start(engine: str, home: Path, sock: str, log: Path, token: str | None = None) -> EngineProcess:
+    """Launch the engine with HOME at `home` and `token` (a new one when none is given) as its bootstrap token. It is registered with the harness, so a gate killed mid-run (a timeout,
     a Ctrl-C during release-all) still stops it at exit or on a signal."""
     from fichero_server.security.real_data_guard import refuse_real_base
 
     refuse_real_base(str(home))  # the gate's engine runs on a scratch HOME, never the owner's real libraries
     cmd, extra = _command(engine)
-    env = dict(os.environ, HOME=str(home), FICHERO_UDS_PATH=sock, FICHERO_MULTIUSER="0", **extra)
+    token = token or secrets.token_urlsafe(24)
+    env = dict(os.environ, HOME=str(home), FICHERO_UDS_PATH=sock, FICHERO_MULTIUSER="0", FICHERO_BOOTSTRAP_TOKEN=token, **extra)
     for name in ("FICHERO_BASE_PATH", "FICHERO_TOKEN_DIR", "FICHERO_MODEL_STORE_ROOT"):
         env.pop(name, None)
     _install_hooks()
     with log.open("ab") as out:
         proc = subprocess.Popen(cmd, env=env, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-    return EngineProcess(proc, token="", base_path=str(home), uds_path=sock, log_path=str(log))
+    return EngineProcess(proc, token=token, base_path=str(home), uds_path=sock, log_path=str(log))
 
 
 def _health(sock: str, timeout: float = 5):
@@ -255,13 +261,13 @@ def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = N
         build_fixture.build(home, "none")
         pdfs = build_fixture.build_pdfs(work / "pdfs")
         library = work / "Backlog.fichero"
-        headers = {"X-Fichero-Library-Path": str(library)}
         ep = _start(engine, home, sock, log)
+        headers = _auth_headers(ep.token, library)
         try:
             if not _wait(ep, engine, sock, budget):
                 return [f"backlog: the engine did not answer /api/health within {budget:g}s: {_last_error(log)}"]
             with httpx.Client(transport=httpx.HTTPTransport(uds=sock), base_url="http://localhost", timeout=60) as c:
-                made = c.post("/api/library", json={"path": str(library)})
+                made = c.post("/api/library", json={"path": str(library)}, headers=headers)
                 if made.status_code != 200:
                     return [f"backlog: the project was not created ({made.status_code}): {made.text[:200]}"]
                 ids = []
@@ -277,7 +283,7 @@ def backlog_check(engine: str, budget: float = 120, reports_dir: Path | None = N
                 requests.result()
         finally:
             ep.stop()
-        again = _start(engine, home, sock, log)
+        again = _start(engine, home, sock, log, ep.token)
         try:
             if not _wait(again, engine, sock, budget):
                 return [f"backlog: after SIGKILL under {len(pdfs)} PDFs the engine did not answer again: {_last_error(log)}"]
