@@ -4027,7 +4027,7 @@ after its one retry on another runner, as held: none is sent back. A train whose
   the 102 MB journal 15.5 s, a pass 0.13 s). The History tab (`GET /api/history?range=30|90|all`) shows landings, cost by model,
   checks and alerts by kind per day (per week for All), the rungs' runs, mean, p90 and red share, and each lane's landings, cost
   and red rounds; 30 days by default, 90 days and All a click away; each range answers in under 200 ms on that journal. Tests:
-  `fichero-builder/tests/test_history_index.py`.
+  `fichero-builder/tests/test_history_index.py`. Built (#9315): the GitHub panel also counts the remote lock venvs' hits and misses, the hit rate and the median seconds of the misses (`lock-venv` rows, `history.venv_cache`).
 - `builder-console.tailnet.owner-only` [OK] (owner 2026-11-28: testing builds on other devices) (`console.py` `_host_ok`) —
   the console behind `tailscale serve` (tailnet only, no funnel) answers a Host named in `[console].tailnet_hosts` only for
   a request that came through serve (its peer is loopback) and whose `Tailscale-User-Login` is `[console].tailnet_owner`;

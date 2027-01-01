@@ -183,6 +183,14 @@ def views(rng: str = "30", today: str = "") -> dict:
     }
 
 
+def venv_cache(rows: list[dict]) -> dict:
+    """#9315: the remote lock venvs' hits and misses (`lock-venv` rows), the hit rate, and the median seconds of the misses (the builds)."""
+    hits = sum(1 for r in rows if r.get("cache") == "hit")
+    builds = [r["seconds"] for r in rows if r.get("cache") == "miss"]
+    return {"hit": hits, "miss": len(builds), "hit_rate": round(hits / (hits + len(builds)), 2) if rows else None,
+            "median_build_s": statistics.median(builds) if builds else None}
+
+
 def github_panel(today: str, allowance: float = 0.0) -> dict:
     """#9193 the console's GitHub panel for the day `today` (YYYY-MM-DD), from the indexed journal's `ci` and `alert` rows: jobs acquired and
     "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
@@ -215,6 +223,7 @@ def github_panel(today: str, allowance: float = 0.0) -> dict:
             "builds": [{"train": r.get("train"), "seconds": r.get("seconds"), "cache": {True: "warm", False: "cold"}.get(r["cache_hit"], "unknown"), "shards": r.get("shards")}
                        for r in swift if r.get("cache_hit") is not None],
             "swift": verdicts(swift, "hosted-swift", "agreed"), "python": verdicts(ci("train-python-report"), "train-python-report", "agree"), "first": first,
+            "lock_venv": venv_cache(ci("lock-venv")),
             "minutes": {"used": sum(r.get("minutes") or 0 for r in jobs), "allowance": allowance}}
 
 

@@ -247,3 +247,15 @@ def test_github_today_reads_the_allowance_from_the_roots_harness_toml(state):
     (state / "root" / "harness.toml").write_text("[ci]\nactions_minutes_month = 2000\n")
     got = history.github_today(state / "root")
     assert got["minutes"] == {"used": 0, "allowance": 2000.0} and got["acquire"] == []
+
+
+def test_the_github_panel_counts_the_python_lock_venv_hit_rate_and_the_median_build_time(state):
+    """#9315: the Python side of the cache: hits and misses of the remote lock venvs, the hit rate, and the median seconds of the misses (the builds)."""
+    d = "2026-12-29T"
+    rows = [{"ts": d + "09:10:00", "event": "ci", "state": "lock-venv", "train": "t1", "host": "m4", "cache": "hit", "seconds": 1.0},
+            {"ts": d + "09:20:00", "event": "ci", "state": "lock-venv", "train": "t2", "host": "m4", "cache": "miss", "seconds": 60.0},
+            {"ts": d + "09:30:00", "event": "ci", "state": "lock-venv", "train": "t3", "host": "m4", "cache": "miss", "seconds": 120.0},
+            {"ts": d + "09:40:00", "event": "ci", "state": "lock-venv", "train": "t4", "host": "m4", "cache": "hit", "seconds": 2.0}]
+    put(journal.path(), *rows)
+    history.update()
+    assert history.github_panel("2026-12-29")["lock_venv"] == {"hit": 2, "miss": 2, "hit_rate": 0.5, "median_build_s": 90.0}
