@@ -452,7 +452,7 @@ def _record_usage(
     INFO. Centralizes the logging shape so chat / chat_structured /
     apple_chat / apple_structured all emit identically formatted lines
     that downstream consumers can parse uniformly."""
-    from fichero_server.llm import provider_status, spend
+    from fichero_server.llm import provider_status, spend, usage
 
     provider_status.note_answered(provider)
     if method != "batch":  # a batch's answer was booked by its row, at the batch price (#5940)
@@ -474,7 +474,7 @@ def _record_usage(
             "cache_read_tokens": cache_read_tokens,
             "estimated": estimated,
             # Where it ran (llm/places.py): a model server off this Mac is not free (#5586).
-            "place": place,
+            "place": place, **usage.attribution_now(),
         }
         if provider_cost_usd is not None:
             entry["provider_cost_usd"] = provider_cost_usd
@@ -489,7 +489,7 @@ def _record_usage(
     jobs.note_usage({"provider": provider, "model": model, "kind": kind, "input_tokens": input_tokens,
                      "output_tokens": output_tokens, "total_tokens": total_tokens,
                      "cache_read_tokens": cache_read_tokens, "estimated": estimated,
-                     "place": place, "provider_cost_usd": provider_cost_usd, "resolved_model": resolved_model})
+                     "place": place, "provider_cost_usd": provider_cost_usd, "resolved_model": resolved_model, **usage.attribution_now()})
 
     marker = "~" if estimated else ""
     estimated_suffix = " (estimated)" if estimated else ""

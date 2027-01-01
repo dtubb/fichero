@@ -297,16 +297,19 @@ class ActionRegistry:
         inverse_of: str | None = None,
     ) -> ActionResult:
         """`_invoke`, with the action's own `restore` run if it fails (see :attr:`ActionRegistration.snapshot`)."""
+        from fichero_server.llm.usage import spending_as
+
         reg = self.get(name)  # ActionNotFoundError if unknown
-        if reg.snapshot is None or reg.restore is None:
-            return self._invoke(db, name, raw_params, ctx, inverse_of=inverse_of)
-        params = reg.params_model.model_validate(raw_params)
-        token = reg.snapshot(db, params, ctx)
-        try:
-            return self._invoke(db, name, raw_params, ctx, inverse_of=inverse_of)
-        except BaseException:
-            reg.restore(db, params, ctx, token)
-            raise
+        with spending_as(ctx):  # a model call inside the action is spent for this session (`multiuser.cost-per-identity`)
+            if reg.snapshot is None or reg.restore is None:
+                return self._invoke(db, name, raw_params, ctx, inverse_of=inverse_of)
+            params = reg.params_model.model_validate(raw_params)
+            token = reg.snapshot(db, params, ctx)
+            try:
+                return self._invoke(db, name, raw_params, ctx, inverse_of=inverse_of)
+            except BaseException:
+                reg.restore(db, params, ctx, token)
+                raise
 
     def _invoke(
         self,
