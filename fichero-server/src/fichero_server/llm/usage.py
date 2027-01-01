@@ -29,6 +29,8 @@ on screen, which is exactly how a cost display becomes a lie. Hence ``None``.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any, Iterable
 
 from pydantic import BaseModel, Field
@@ -67,6 +69,27 @@ def provider_is_free(provider: str | None, place: str | None = None) -> bool:
     if place is not None and place != "this_mac":
         return False
     return bool(info.is_local or info.is_builtin)
+
+
+UNATTRIBUTED = "unattributed"
+_spender: ContextVar[dict[str, str | None] | None] = ContextVar("usage_spender", default=None)
+
+
+@contextmanager
+def spending_as(ctx: Any):
+    """Calls made inside this block are spent for the action context's person, client, agent and run
+    (`multiuser.cost-per-identity`, #9433). Set by the action layer; no call site names it."""
+    token = _spender.set({"person": ctx.actor, "client": ctx.client, "agent": (ctx.device or {}).get("agent"),
+                          "run_id": ctx.run_id})
+    try:
+        yield
+    finally:
+        _spender.reset(token)
+
+
+def attribution_now() -> dict[str, str | None]:
+    """Who the call being recorded is spent for: the surrounding session, or `unattributed` with no agent (never a default one)."""
+    return dict(_spender.get() or {"person": UNATTRIBUTED, "client": None, "agent": None, "run_id": None})
 
 
 class ModelCallUsage(BaseModel):
@@ -117,6 +140,12 @@ class ModelCallUsage(BaseModel):
     free: bool = False
     """True when the call genuinely cost nothing (on-device / built-in)."""
 
+    person: str | None = None
+    client: str | None = None
+    agent: str | None = None
+    run_id: str | None = None
+    """Who the call was spent for (`attribution_now`); None on a call recorded before this was kept."""
+
     @property
     def unpriced(self) -> bool:
         return not self.priced
@@ -153,6 +182,12 @@ class UsageTotals(BaseModel):
     """Distinct model ids nobody could price, so the client can name them."""
 
     calls: list[ModelCallUsage] = Field(default_factory=list)
+
+    by_agent: dict[str, "UsageTotals"] = Field(default_factory=dict)
+    """The same totals per agent label; a person's own calls read `person`, a call outside any session `unattributed`."""
+
+    by_run: dict[str, "UsageTotals"] = Field(default_factory=dict)
+    """The same totals per run id; a call spent for no run reads `none`."""
 
     def to_activity_metadata(self) -> dict[str, Any]:
         """The flat shape the Activity record carries.
@@ -289,6 +324,7 @@ def price_call(entry: dict[str, Any] | ModelCallUsage) -> ModelCallUsage:
         place=entry.get("place"),
         provider_cost_usd=entry.get("provider_cost_usd"),
         resolved_model=entry.get("resolved_model"),
+        **{k: entry.get(k) for k in ("person", "client", "agent", "run_id")},
     )
 
     if provider_is_free(call.provider, call.place):
@@ -318,7 +354,11 @@ def price_call(entry: dict[str, Any] | ModelCallUsage) -> ModelCallUsage:
     return call.model_copy(update={"cost_usd": cost, "priced": True, "free": False, "cost_source": "price_list"})
 
 
-def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> UsageTotals:
+def _agent_key(call: ModelCallUsage) -> str:
+    return call.agent or (UNATTRIBUTED if call.person in (None, UNATTRIBUTED) else "person")
+
+
+def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage], *, grouped: bool = False) -> UsageTotals:
     """Sum a set of model calls into one honest total.
 
     The aggregate is priced only when EVERY call priced. One unpriceable call
@@ -337,7 +377,14 @@ def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage]) -> Usage
 
     cost = sum(c.cost_usd or 0.0 for c in priced_calls) if priced_calls else None
     all_priced = len(priced_calls) == len(calls)  # a call with no model id is unpriced yet has no name to list
+    by_agent: dict[str, list[ModelCallUsage]] = {}
+    by_run: dict[str, list[ModelCallUsage]] = {}
+    for call in calls if grouped else []:  # only a caller that asks pays for the groups
+        by_agent.setdefault(_agent_key(call), []).append(call)
+        by_run.setdefault(call.run_id or "none", []).append(call)
     return UsageTotals(
+        by_agent={k: aggregate_usage(v).model_copy(update={"calls": []}) for k, v in by_agent.items()},
+        by_run={k: aggregate_usage(v).model_copy(update={"calls": []}) for k, v in by_run.items()},
         model_calls=len(calls),
         input_tokens=sum(c.input_tokens for c in calls),
         output_tokens=sum(c.output_tokens for c in calls),
