@@ -203,7 +203,10 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   the colour `/C` after dropping the annotation's appearance stream in memory, because pdfium answers no colour
   while one is there; `fichero-server/tests/unit/importers/test_pdf_annotations_import.py`); no engine module
   imports `fitz` or `pymupdf`, held by `test_no_engine_module_imports_pymupdf` in
-  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Not built:* the
+  `fichero-server/tests/unit/importers/test_pdf_split_falls_back_when_text_is_missing.py`. *Built (#9508):* a PDF's
+  pages commit in batches of `_PDF_PAGE_BATCH` (`fichero-server/src/fichero_server/importers/ingest.py`), so the geometry
+  test's fakes follow the batched write (`fichero-server/tests/unit/media/test_pdf_text_layer_geometry.py`); the PDF split
+  helpers live in `fichero-server/src/fichero_server/importers/pdf_split.py`. *Not built:* the
   dependency's removal: PyMuPDF is still in the engine's `pyproject.toml` (the engine's dependencies and the app
   bundle's list), its lock and `fichero-server/dependency-exceptions.toml`. No test file imports it: each writes
   its PDFs (annotations, turned text and an AES-256 encrypted file included) with
