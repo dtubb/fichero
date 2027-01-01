@@ -46,7 +46,8 @@ def decision(gh, root, d: dict, cls: str, own: dict, visible: bool = False) -> c
 
 
 def norm(title: str) -> str:
-    return " ".join(re.sub(r"[^a-z0-9 ]", " ", title.lower()).split())
+    """A title's match key: lower case, a leading `fix:` or `bug:` dropped, punctuation and runs of spaces collapsed."""
+    return " ".join(re.sub(r"[^a-z0-9 ]", " ", re.sub(r"^\s*(?:fix|bug)\s*:", "", title, flags=re.I).lower()).split())
 
 
 def fixes_by_issue(repo, ref: str) -> dict[int, str]:

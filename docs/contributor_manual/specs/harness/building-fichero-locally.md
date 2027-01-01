@@ -840,7 +840,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   with its cost, and the verb prints the projected cost of the rest. Tests: `fichero-builder/tests/test_bulk_triage.py`.
 - `local.triage.bulk` [OK] (owner 2026-11-28, master plan section 11.1; roadmap step 9) (`bulk_triage.py`) — `builder triage-bulk
   plan` reads only and sorts every open issue: `fixed` (a commit on the land branch says Fixes/Closes/Resolves #N and no landing
-  left it open; the sha), `duplicate` (the same title, case and punctuation aside, as an older or closed issue; its number),
+  left it open; the sha), `duplicate` (the same title, case and punctuation aside and a leading `fix:` or `bug:` dropped, as an older or closed issue; its number),
   `spec-ok` (every spec line whose own leading parenthesis cites it is `[OK]`; a candidate only: it never closes on this alone), `residue` (a landing named it
   and left it open: kept, never closed), `keep` (needs-your-test, or placed by its milestone) and `question`. `apply` closes the
   next 50, each with a comment naming its class and evidence and a `triage-bulk` row; a tenth (at least one) is first read by
