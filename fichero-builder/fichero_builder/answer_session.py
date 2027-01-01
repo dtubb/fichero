@@ -132,7 +132,8 @@ def _ask(root, prompt: str, model) -> str:
     `[models].pi_agent_dir`/models.json gives."""
     from fichero_builder import bulk_triage
     if model.provider == "claude-code":
-        return bulk_triage.ask_model(root, prompt, model.model)
+        from fichero_builder import manager_batch  # #9266: a batch is one turn
+        return bulk_triage.ask_model(root, prompt, model.model, max_turns=manager_batch.TURN_LIMIT)
     agent_dir = models.load(root).get("pi_agent_dir")
     if not agent_dir:
         raise RuntimeError(f"[models] uses {model.provider!r} and harness.toml [models].pi_agent_dir names no agent dir")
