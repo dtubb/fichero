@@ -208,9 +208,9 @@ ranking rule is shown beside each reading, which the transcription tools above d
 - `runs.working.named-and-why` — **[PARTIAL]** (#9534) the page view, the Reader's head and the Inspector name the working
   reading by its name and say why it is the one: "Working · chosen by PERSON, DATE" or "Working · by rule: REASON".
   Acceptance: a page with a chosen reading, and one with none chosen, each show the name and the reason.
-  *Built (part 1, engine):* `GET /api/documents/{doc_id}/working-reading` (`api/routes/document/working_reading.py`)
+  **Built** (part 1, engine): `GET /api/documents/{doc_id}/working-reading` (`api/routes/document/working_reading.py`)
   returns the working reading's pass id, name, maker (person, model and provider), date, basis, and the reason in
-  words, with who chose it and when for a chosen one. *Not built:* the page view, Reader head and Inspector wording
+  words, with who chose it and when for a chosen one. **Not built:** the page view, Reader head and Inspector wording
   (part 4). Test: `fichero-server/tests/unit/api/test_working_reading_named_and_why.py` (chosen, fallback).
 - `runs.working.rank-and-reason-for-each` — **[GAP]** (#9555) every reading in the read carries its rank and the
   reason for its place, from a closed list: chosen; a person's work; marked ground truth; the file's own text; measured
@@ -232,8 +232,8 @@ ranking rule is shown beside each reading, which the transcription tools above d
 - `runs.working.not-on-the-image` — **[PARTIAL]** (#9534) a reading with no line boxes is listed with the others and says
   "not on the image", with an action to place it on the page's lines; it is never left out of a list. Acceptance: a
   page with a page-level transcription and no pass for it lists that reading with the note and the action.
-  *Built (part 1, engine):* the same route lists, as `not_on_image`, each transcription result with text and no line
-  boxes and no pass made from it, with the note "not on the image". *Not built:* the place-on-the-lines action
+  **Built** (part 1, engine): the same route lists, as `not_on_image`, each transcription result with text and no line
+  boxes and no pass made from it, with the note "not on the image". **Not built:** the place-on-the-lines action
   (part 3) and the row in the app (part 4). Test: `test_working_reading_named_and_why.py` (no line boxes).
 
 ### D. The lists, the same in every view

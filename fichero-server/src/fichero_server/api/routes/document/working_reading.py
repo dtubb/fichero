@@ -95,7 +95,7 @@ def _not_on_image(db: Database, document_id: str) -> list[NotOnImageReading]:
         NotOnImageReading(
             artifact_id=a.id, name=a.artifact_type, model=a.model, provider=a.provider, made_at=a.created_at)
         for a in db.query(Artifact, document_id=document_id, artifact_type="transcription")
-        if (a.content or "").strip() and not (a.ocr_geometry and a.ocr_geometry.boxes)
+        if (a.content or "").strip() and not (a.ocr_geometry and a.ocr_geometry.boxes)  # raw-geometry-ok: only asks whether any box exists
         and a.geometry_superseded_by_pass_id is None and a.id not in made_from
     ]
 
