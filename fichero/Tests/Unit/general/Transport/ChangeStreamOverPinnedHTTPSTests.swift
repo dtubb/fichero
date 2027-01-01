@@ -112,7 +112,12 @@ final class ChangeStreamOverPinnedHTTPSTests: XCTestCase {
         )
         XCTAssertEqual(status, errSecSuccess, "SecPKCS12Import failed for the test certificate")
         let first = try XCTUnwrap((items as? [[String: Any]])?.first)
-        let identity = try XCTUnwrap(first[kSecImportItemIdentity as String] as? SecIdentity)
+        let rawIdentity = try XCTUnwrap(first[kSecImportItemIdentity as String])
+        // A CoreFoundation value cannot be downcast with `as?` (the compiler rejects it), so check its type ID.
+        guard CFGetTypeID(rawIdentity as CFTypeRef) == SecIdentityGetTypeID() else {
+            throw TestServerError.identityNotUsable
+        }
+        let identity = unsafeBitCast(rawIdentity, to: SecIdentity.self)
 
         return TestCertificate(
             identity: identity,
