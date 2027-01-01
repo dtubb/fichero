@@ -57,22 +57,21 @@ def test_resolve_bind_host_accepts_non_loopback_with_explicit_ack() -> None:
         )
 
 
-def test_resolve_bind_host_refuses_wildcard_without_ack() -> None:
+def test_resolve_bind_host_refuses_wildcard_with_or_without_ack() -> None:
+    """`sharing.hand-started-engine-stays-on-loopback` (#9441): `0.0.0.0` is never bound, the acknowledgement included.
+    (It used to be accepted with the acknowledgement; that followed the behaviour this step reverses.)"""
     with pytest.raises(ValueError, match=r"0\.0\.0\.0 is not allowed"):
         resolve_bind_host({"FICHERO_BIND_HOST": "0.0.0.0"})
+    with pytest.raises(ValueError, match=r"0\.0\.0\.0 is not allowed"):
+        resolve_bind_host({"FICHERO_BIND_HOST": "0.0.0.0", NON_LOOPBACK_BIND_ACK_ENV: NON_LOOPBACK_BIND_ACK_VALUE})
+    with pytest.raises(ValueError, match=r"0\.0\.0\.0 is not allowed"):
+        resolve_bind_host({}, host="0.0.0.0")
 
 
-def test_resolve_bind_host_accepts_wildcard_with_explicit_ack() -> None:
-    with pytest.warns(RuntimeWarning, match="non-loopback host"):
-        assert (
-            resolve_bind_host(
-                {
-                    "FICHERO_BIND_HOST": "0.0.0.0",
-                    NON_LOOPBACK_BIND_ACK_ENV: NON_LOOPBACK_BIND_ACK_VALUE,
-                }
-            )
-            == "0.0.0.0"
-        )
+def test_a_hand_started_engine_stays_on_loopback_unless_told_otherwise() -> None:
+    assert resolve_bind_host({"FICHERO_BIND_HOST": "127.0.0.1"}) == "127.0.0.1"
+    assert resolve_bind_host({}) == DEFAULT_BIND_HOST == "127.0.0.1"
+    assert resolve_lan_bind_host({}) is None
 
 
 def test_resolve_bind_host_refuses_ipv6_blanket_wildcard() -> None:

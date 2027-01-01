@@ -74,14 +74,11 @@ def resolve_bind_host(
         return DEFAULT_BIND_HOST
     resolved = (raw_host or DEFAULT_BIND_HOST).strip()
 
-    if resolved == "0.0.0.0":
-        if source.get(NON_LOOPBACK_BIND_ACK_ENV) != NON_LOOPBACK_BIND_ACK_VALUE:
-            raise ValueError(
-                "FICHERO_BIND_HOST=0.0.0.0 is not allowed without the shared-"
-                "secret risk acknowledgement. Set "
-                f"{NON_LOOPBACK_BIND_ACK_ENV}={NON_LOOPBACK_BIND_ACK_VALUE} to "
-                "bind all interfaces."
-            )
+    if resolved == "0.0.0.0":  # never, acknowledgement or not (`sharing.hand-started-engine-stays-on-loopback`, #9441)
+        raise ValueError(
+            "FICHERO_BIND_HOST=0.0.0.0 is not allowed. Keep the engine on 127.0.0.1, or name one explicit "
+            "LAN address with FICHERO_LAN_HOST."
+        )
 
     if resolved == "::":
         raise ValueError(
