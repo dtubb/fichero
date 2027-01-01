@@ -175,6 +175,22 @@ Every open line names its test, and none of the test files exists yet unless the
   replaces a key through the re-key route, deleting the old item only after the engine confirms the new one. Tests:
   `fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift` and
   `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py`.
+- `crypto.signin.refusal-does-not-reveal-the-client` [GAP] (#7214) — a sign-in or challenge for a client id the engine
+  does not know, for a revoked client, and for a client whose stored key is not ML-DSA-65 all get one and the same 401
+  body, which says the sign-in was refused and to sign in again (the old key is never named as the reason). A caller
+  who has not proved the key therefore cannot tell the three apart, and the ids stay unprobeable. The specific words
+  about an old algorithm are given only after a valid signature has proved the caller holds that client. Each of the
+  three refusals counts toward the sign-in failure counter. Test:
+  `fichero-server/tests/unit/security/test_sign_in_key_algorithms.py` (three requests, equal bodies, equal counter).
+- `crypto.signin.first-launch-key-race` [GAP] (#7214) — when the app adds its owner key and the Keychain reports the item
+  already exists (another device through iCloud Keychain, or another process, stored it first), it loads that item
+  and uses it; it neither throws nor overwrites it. Test:
+  `fichero/Tests/Unit/general/Services/OwnerKeyStoreAlgorithmTests.swift`.
+- `crypto.signin.tests-name-what-they-assert` [GAP] (#7214) — a test whose asserted behaviour changed is renamed to say
+  the new behaviour (for example a P-256 or P-384 sign-in is refused, not "signs in"), and every spec line that cites
+  it is updated in the same commit. `ML_DSA_65_ALGORITHM` is the one name for the algorithm; there is no alias and no
+  one-element list of accepted algorithms beside it. Test: `scripts/check_test_assertions.py` and a search that no spec
+  cites a removed test name.
 
 ### The cluster key
 
