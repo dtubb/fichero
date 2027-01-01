@@ -185,6 +185,29 @@ def test_a_bug_blocking_a_step_in_flight_takes_its_wave_and_blocks_it():
         assert intake.place_bug(near, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=4, blocked_by=None)
 
 
+# --- Step 4.1: builder intake runs one path; dry run and a second run (#9351) ---
+
+def test_a_second_run_files_nothing():
+    f = _f()
+    written: list[intake.Action] = []
+    first = intake.run_intake([f], [], newer=_never_newer, write=written.append, dry_run=False, say=lambda s: None)
+    assert [a.kind for a in first] == ["file"] and len(written) == 1
+    known = [intake.Known(number=1, title=f.title, state="open", seen_ids=frozenset({intake.finding_id(f)}))]
+    second = intake.run_intake([f], known, newer=_never_newer, write=written.append, dry_run=False, say=lambda s: None)
+    assert second == [] and len(written) == 1
+
+
+
+def test_dry_run_prints_the_same_lines_and_writes_nothing():
+    f = _f()
+    wet_lines, dry_lines, written = [], [], []
+    intake.run_intake([f], [], newer=_never_newer, write=written.append, dry_run=False, say=wet_lines.append)
+    assert len(written) == 1
+    dry_written: list[intake.Action] = []
+    intake.run_intake([f], [], newer=_never_newer, write=dry_written.append, dry_run=True, say=dry_lines.append)
+    assert dry_written == [] and dry_lines == wet_lines and dry_lines
+
+
 def test_bugs_sort_by_severity_inside_a_wave():
     rows = [(_f(severity="P2"), 5, 10), (_f(severity="P0"), 1, 30), (_f(severity="P2"), 9, 11), (_f(severity="P2"), 9, 5)]
     assert intake.sort_in_wave(rows) == [rows[1], rows[3], rows[2], rows[0]]
