@@ -184,3 +184,42 @@ def test_a_failure_after_the_pages_leaves_one_failed_row_and_the_source(db, tmp_
     marks = ", ".join("?" * len(page_ids))
     orphan_jobs = db.execute_fetchall(f"SELECT id FROM jobs WHERE subject IN ({marks})", sorted(page_ids))
     assert orphan_jobs == [], "a job of a removed page is still in the library"
+
+
+def test_a_page_that_cannot_be_removed_keeps_its_artifacts(db, tmp_path, monkeypatch):
+    """A page the discard cannot delete is kept failed WITH its artifacts: the artifact removal rolls back with the
+    delete that failed, so no kept page is left without the artifacts it had (#9508)."""
+    import duckdb
+
+    from fichero_server.models import Artifact, DocType, Document
+
+    folder = _folder_with_pdf(tmp_path)
+    monkeypatch.setattr(ingest_module, "_PDF_PAGE_BATCH", 1)
+
+    real_artifacts = ingest_module._save_pdf_page_artifacts
+    calls = {"n": 0}
+
+    def fault_on_the_second_page(page_doc, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise duckdb.OutOfMemoryException("Out of Memory Error: failed to allocate data (forced)")
+        return real_artifacts(page_doc, *args, **kwargs)
+
+    monkeypatch.setattr(ingest_module, "_save_pdf_page_artifacts", fault_on_the_second_page)
+
+    real_delete = db.delete
+
+    def refuse_to_delete_a_page(obj):
+        if isinstance(obj, Document) and obj.doc_type == DocType.page:
+            raise duckdb.OutOfMemoryException("Out of Memory Error: failed to allocate data (forced)")
+        return real_delete(obj)
+
+    monkeypatch.setattr(db, "delete", refuse_to_delete_a_page)
+
+    ingest_module.ingest_folder(folder, db=db, auto_embed=False)
+
+    kept = [d for d in db.query(Document) if d.doc_type == DocType.page]
+    assert kept, "no page was kept, so the artifacts were not checked"
+    for page in kept:
+        assert page.status == Status.failed
+        assert db.query(Artifact, document_id=page.id), f"kept page {page.id} lost its artifacts"

@@ -124,10 +124,9 @@ def _discard_pdf_pages(db: "Database", pages: list[Document]) -> bool:
     if not pages:
         return True
     try:
-        for page in pages:
-            delete_document_artifacts(db, page.id)
         with db.transaction():
             for page in pages:
+                delete_document_artifacts(db, page.id)
                 db.delete(page)
     except Exception as exc:
         logger.error(
