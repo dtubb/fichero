@@ -341,3 +341,18 @@ def test_undo_reaches_an_old_batch_beyond_the_journal_row_caps(tmp_path, monkeyp
     monkeypatch.setattr(bt, "_gh", lambda gh, root, *a: calls.append(a) or "")
     assert bt.undo(tmp_path, "tb-old") == 2 and ("issue", "reopen", "7", "--comment", "Reopened: batch tb-old of the backlog triage was undone.") in calls
     assert bt.undo(tmp_path, "tb-old") == 0, "undone once"
+
+
+def test_a_turn_limit_is_passed_to_the_claude_call(tmp_path, monkeypatch):
+    import types
+
+    from fichero_builder import jail
+    seen = {}
+    j = types.SimpleNamespace(user="fichero-worker", workroot=str(tmp_path), mkdtemp=lambda p: str(tmp_path),
+                              argv=lambda argv, cwd=None: argv)
+    monkeypatch.setattr(jail, "load", lambda root: j)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "claude").write_text("")
+    monkeypatch.setattr(bt.subprocess, "run", lambda argv, **k: seen.update(argv=argv) or bt.subprocess.CompletedProcess(argv, 0, "AGREE", ""))
+    bt.ask_model(tmp_path, "the prompt", "sonnet", max_turns=1)
+    assert "--max-turns 1 " in seen["argv"][-1]
