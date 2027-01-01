@@ -159,3 +159,32 @@ def test_a_private_repo_finding_is_filed_publicly_only_in_generic_words():
     body = intake.issue_body(pub, "f00dbeef1234")
     assert "Secret/File.swift" not in body and "open the vault" not in body and "shot.png" not in body
     assert intake.public_form(_f()) == _f()  # a public repository's finding goes as it is
+
+
+# --- Step 2.2: wave and blocked-by (#9351) ---
+
+def _step(**kw):
+    base = dict(number=9101, wave=3, files=("fichero_builder/intake.py",), done_when=("tests/test_intake.py::test_x",))
+    return intake.PlanStep(**{**base, **kw})
+
+
+def test_a_bug_joins_the_current_or_next_wave():
+    f = _f(files=("fichero_builder/elsewhere.py",))
+    assert intake.place_bug(f, current=3, current_running=False, in_flight=[]) == intake.Placement(wave=3, blocked_by=None)
+    assert intake.place_bug(f, current=3, current_running=True, in_flight=[]) == intake.Placement(wave=4, blocked_by=None)
+    assert intake.place_bug(f, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=4, blocked_by=None)
+
+
+def test_a_bug_blocking_a_step_in_flight_takes_its_wave_and_blocks_it():
+    by_test = _f(test="tests/test_intake.py::test_x")
+    by_file = _f(files=("fichero_builder/intake.py",))
+    for f in (by_test, by_file):
+        assert intake.place_bug(f, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=3, blocked_by=9101)
+    # near misses: membership is exact, so a longer test id or a short file name is not the step's entry
+    for near in (_f(test="tests/test_intake.py::test_x_other"), _f(files=("intake.py",)), _f(test="tests/test_intake.py")):
+        assert intake.place_bug(near, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=4, blocked_by=None)
+
+
+def test_bugs_sort_by_severity_inside_a_wave():
+    rows = [(_f(severity="P2"), 5, 10), (_f(severity="P0"), 1, 30), (_f(severity="P2"), 9, 11), (_f(severity="P2"), 9, 5)]
+    assert intake.sort_in_wave(rows) == [rows[1], rows[3], rows[2], rows[0]]
