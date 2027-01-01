@@ -131,7 +131,7 @@ jobs:
             if [[ "$pkg" == fichero-server ]]; then
               (cd fichero-server && uv run --frozen pytest "$@" -q -rfE -p no:cacheprovider -m 'not macos_only' --timeout=300 --timeout-method=thread)
             else
-              (cd fichero-builder && PYTHONPATH=. uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' python -m pytest "$@" -q -rfE -p no:cacheprovider)
+              (cd fichero-builder && PYTHONPATH=. uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' --with 'PyYAML>=6' python -m pytest "$@" -q -rfE -p no:cacheprovider)
             fi
           }
           status=0

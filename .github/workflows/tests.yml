@@ -275,7 +275,7 @@ jobs:
         run: |
           paths="$(python3 ../scripts/ci_shard_tests.py tests ${{ matrix.shard }} 3 --by-count)"
           echo "shard ${{ matrix.shard }}/3: $(echo $paths | wc -w) files"
-          uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' python -m pytest $paths -q -p no:cacheprovider
+          uv run --no-project --python 3.12 --with pytest --with ruff==0.17.6 --with 'duckdb>=1.4' --with 'PyYAML>=6' python -m pytest $paths -q -p no:cacheprovider
 
   swift:
     name: Swift build and unit tests
