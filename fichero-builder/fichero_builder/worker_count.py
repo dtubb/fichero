@@ -1,9 +1,16 @@
 """[queue].workers and [loop].lanes of harness.toml (#8702): the loop reads them on every tick, so a changed count takes effect at the next
 tick with no restart. `live` and `live_lanes` are those reads for the loop: a file that does not parse keeps the count the loop had and is
 one `loop` row. `tick` sets the chain pool's cap: growing starts new slots at the next tick; shrinking lets running chains finish and
-starts none above the cap (the chain gate counts `cap - running`)."""
+starts none above the cap (the chain gate counts `cap - running`).
+
+#9403: with `[queue].workers_max` set, `scaled` moves the writer count itself, at most one step per STEP_GAP_S, between MIN_WORKERS and
+`workers_max`: one down when the 15-minute load is over the ceiling (`[machines.*].load_ceiling`, LOAD_CEILING by default) or swap is over
+SWAP_PCT_MAX, or a runner is unreachable; one up after CALM_S under half the ceiling. The count lives in SCALE (memory); harness.toml is
+never written, and editing its `workers` starts the scale again from the file. Without `workers_max` the file's count is used as is."""
 from __future__ import annotations
 
+import os
+import time
 import tomllib
 from pathlib import Path
 
@@ -15,9 +22,58 @@ def workers(root) -> int:
     return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers", 1)) if f.is_file() else 1
 
 
-def slots(root, lanes_n: int) -> int:
-    """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all."""
-    w = workers(root)
+MIN_WORKERS = 2
+STEP_GAP_S = 600        # one step in either direction per this long
+CALM_S = 900            # the load stays under half the ceiling this long before one more writer
+LOAD_CEILING = 30.0     # the 15-minute load ceiling when no [machines] entry sets `load_ceiling` (the iMac's)
+SWAP_PCT_MAX = 85.0
+SCALE: dict = {}        # the loop's own count: {"file": the file's count when it began, "n", "last": time of the last step, "calm": since when calm}
+
+
+def readings() -> dict:
+    """The live readings `scaled` acts on: {load15, swap_pct (None when unread), down: names of runners whose latest row is unreachable}."""
+    from fichero_builder import budget, check_tool
+    return {"load15": os.getloadavg()[2], "swap_pct": budget.swap_pct(),
+            "down": sorted(k for k, r in check_tool.runner_rows().items() if r.get("reachable") is False)}
+
+
+def scaled(root, now: float, read=None) -> int | None:
+    """The writer count the loop has set itself, or None when `[queue].workers_max` is absent or the file's `workers` is 0 (no new start).
+    Each change is one `loop` row `workers-scaled` with its reason."""
+    doc = tomllib.loads((Path(root) / "harness.toml").read_text())
+    q, file_n = doc.get("queue", {}), int(doc.get("queue", {}).get("workers", 1))
+    if "workers_max" not in q or file_n == 0:
+        SCALE.clear()
+        return None
+    top = max(MIN_WORKERS, int(q["workers_max"]))
+    ceiling = float(next((m["load_ceiling"] for m in doc.get("machines", {}).values() if isinstance(m, dict) and "load_ceiling" in m), LOAD_CEILING))
+    if SCALE.get("file") != file_n:
+        SCALE.clear()
+        SCALE.update(file=file_n, n=min(top, max(MIN_WORKERS, file_n)), last=None, calm=None)
+    r = (read or readings)()
+    n = SCALE["n"]
+    calm = r["load15"] < ceiling / 2
+    SCALE["calm"] = (SCALE["calm"] if SCALE["calm"] is not None else now) if calm else None
+    if SCALE["last"] is not None and now - SCALE["last"] < STEP_GAP_S:
+        return n
+    why = (f"load15 {r['load15']:g} over the ceiling {ceiling:g}" if r["load15"] > ceiling else
+           f"swap {r['swap_pct']:g}% over {SWAP_PCT_MAX:g}%" if (r.get("swap_pct") or 0) > SWAP_PCT_MAX else
+           f"{', '.join(r['down'])} unreachable" if r.get("down") else "")
+    if why and n > MIN_WORKERS:
+        new = n - 1
+    elif not why and calm and now - SCALE["calm"] >= CALM_S and n < top:
+        new, why = n + 1, f"load15 {r['load15']:g} under half the ceiling for {CALM_S // 60} min"
+    else:
+        return n
+    SCALE.update(n=new, last=now)
+    journal.append("loop", state="workers-scaled", detail=f"{n} -> {new}: {why}")
+    return new
+
+
+def slots(root, lanes_n: int, override: int | None = None) -> int:
+    """How many sessions the loop may run at once: one per lane at least, but `[queue].workers = 0` is no new start at all.
+    `override`: the count `scaled` set in place of the file's."""
+    w = workers(root) if override is None else override
     return 0 if w == 0 else max(w, lanes_n)
 
 
@@ -30,8 +86,9 @@ def _read(root, table: str, key: str, current: int, state: str, parse) -> int:
         return current
 
 
-def live(root, lanes_n: int, current: int) -> int:
-    return _read(root, "queue", "workers", current, "workers-refused", lambda r: slots(r, lanes_n))
+def live(root, lanes_n: int, current: int, now: float | None = None) -> int:
+    return _read(root, "queue", "workers", current, "workers-refused",
+                 lambda r: slots(r, lanes_n, scaled(r, time.time() if now is None else now)))
 
 
 def live_lanes(root, current: int) -> int:
@@ -40,10 +97,10 @@ def live_lanes(root, current: int) -> int:
                  lambda r: max(1, int(tomllib.loads(f.read_text()).get("loop", {}).get("lanes", current))) if f.is_file() else current)
 
 
-def tick(root, chains: dict | None, lanes_n: int, workers_n: int, lanes_flag: bool = False) -> tuple[int, int]:
+def tick(root, chains: dict | None, lanes_n: int, workers_n: int, lanes_flag: bool = False, now: float | None = None) -> tuple[int, int]:
     """`lanes_flag`: `--lanes` was given on the command line; it wins over [loop].lanes for the life of the loop (#8702 review)."""
     if not lanes_flag:
         lanes_n = live_lanes(root, lanes_n)
     if chains is not None:
         chains["pool"]._max_workers = lanes_n
-    return lanes_n, live(root, lanes_n, workers_n)
+    return lanes_n, live(root, lanes_n, workers_n, now)

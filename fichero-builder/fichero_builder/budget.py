@@ -47,6 +47,15 @@ def swap_mb() -> float | None:
     return None if not m else float(m.group(1)) * (1024 if m.group(2) == "G" else 1)
 
 
+def swap_pct() -> float | None:
+    """This Mac's swap in use as a percentage of its swap total (`vm.swapusage`); None when unread or the total is 0."""
+    m = re.search(r"total = ([\d.]+)([MG]).*?used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]))
+    if not m:
+        return None
+    total, used = (float(m.group(i)) * (1024 if m.group(i + 1) == "G" else 1) for i in (1, 3))
+    return round(100 * used / total, 1) if total else None
+
+
 RSS_DEFAULT_MB = 200  # one writer's memory when no `claude` process runs to measure
 
 

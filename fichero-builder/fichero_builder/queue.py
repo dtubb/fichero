@@ -86,7 +86,7 @@ def load_cfg(root) -> None:
     """`[queue]` of harness.toml into CFG. A bad value is a ValueError, never a default."""
     f = Path(root) / "harness.toml"
     q = tomllib.loads(f.read_text()).get("queue", {}) if f.is_file() else {}
-    if unknown := sorted(set(q) - {"workers", "batch_max", "session", "session_max_context", "session_max_steps"}):
+    if unknown := sorted(set(q) - {"workers", "workers_max", "batch_max", "session", "session_max_context", "session_max_steps"}):
         raise ValueError(f"[queue] has no key {', '.join(unknown)}")
     cfg = {"batch_max": int(q.get("batch_max", 4)), "session": str(q.get("session", "lane")),
            "session_max_context": float(q.get("session_max_context", 0.70)), "session_max_steps": int(q.get("session_max_steps", 5))}
