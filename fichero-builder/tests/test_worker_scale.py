@@ -19,7 +19,8 @@ def root(tmp_path, monkeypatch):
 
 
 def step(root, at, **reading):
-    return worker_count.scaled(root, at, lambda: {**CALM, **reading})
+    r = {**CALM, **reading}
+    return worker_count.scaled(root, at, lambda: r["load15"], lambda: r)
 
 
 def rows():
@@ -75,7 +76,7 @@ def test_without_workers_max_the_count_is_the_files_and_zero_stays_zero(root):
 
 
 def test_the_ceiling_comes_from_machines(root):
-    (root / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.imac]\nload_ceiling = 50\n")
+    (root / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.pro]\nrole = \"land\"\nload_ceiling = 50\n")
     assert step(root, T0, load15=40.0) == 6, "40 is under the imac's 50"
     assert step(root, T0 + 600, load15=51.0) == 5
 
@@ -87,6 +88,24 @@ def test_an_edit_of_the_file_count_starts_the_scale_again_from_the_file(root):
 
 
 def test_the_tick_uses_the_scaled_count_as_its_slots(root, monkeypatch):
-    monkeypatch.setattr(worker_count, "readings", lambda: {**CALM, "load15": 40.0})
+    monkeypatch.setattr(worker_count, "load15", lambda: 40.0)
+    monkeypatch.setattr(worker_count, "pressure", lambda: CALM)
     assert worker_count.tick(root, None, 2, 6, now=T0) == (2, 5)
     assert worker_count.tick(root, None, 2, 6, now=T0 + 60) == (2, 5)
+
+
+def test_a_missing_harness_file_is_the_files_default_with_no_refused_row(tmp_path, monkeypatch):
+    monkeypatch.setattr(journal, "STATE", tmp_path / "s")
+    assert worker_count.tick(tmp_path, None, 2, 6, now=T0) == (2, 2) and not [r for r in journal.read() if "refused" in str(r.get("state"))]
+
+
+def test_follow_capacity_owning_the_count_switches_scaled_off(root, monkeypatch):
+    monkeypatch.setattr(worker_count, "load15", lambda: 99.0)
+    assert worker_count.tick(root, None, 2, 6, now=T0, follow=True) == (2, 6) and rows() == []
+
+
+def test_swap_and_runners_are_not_read_inside_the_ten_minute_hold(root):
+    step(root, T0, load15=40.0)
+    def boom():
+        raise AssertionError("read inside the hold")
+    assert worker_count.scaled(root, T0 + 60, lambda: 40.0, boom) == 5

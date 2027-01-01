@@ -5031,7 +5031,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             [_safe(fn, root) for fn in (reload_rules, waves.loop_tick)]  # #6589 reload; #8653 the wave lanes are fed each tick (waves.loop_tick, every FEED_EVERY_S)
-            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
+            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag, follow=bool(LANES_MAX[0]))  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
