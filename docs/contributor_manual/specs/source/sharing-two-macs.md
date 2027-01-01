@@ -1205,7 +1205,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`,
   `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request`; tests
   `fichero-server/tests/unit/security/test_auth_accounts.py::test_pairing_is_rate_limited`,
-  `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`.
+  `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`. *Note (#9433):* `api/auth.py` gained the agent label in the client attribution and a `person` code in `library_access_denial_payload`; the rate-limit scope is unchanged.
 - `sharing.device-token-stored-as-hash` — **[OK]** (→ #5049) the host keeps only a one-way hash of each device token and
   session token, never the token itself, so a read of the host's account database gives no working credential. Built:
   `fichero-server/src/fichero_server/security/accounts.py::hash_token`, used by `pairing.py::pair_device` and
@@ -1230,7 +1230,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   Built (#9441): `POST /api/actions/invoke` and the undo routes refuse `sharing.set_multiuser` off the socket (403;
   `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS`); test
   `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Owed: the owner's password by
-  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket.
+  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket. *Note (#9433):* `actions_registry.py::invoke_action` now keeps the `person` required-code of an agent refusal in its 403; the socket-only rule is unchanged.
 
 #### Transport
 
