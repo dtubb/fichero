@@ -1,4 +1,3 @@
-import FicheroCore
 import SwiftUI
 
 /// A native `List(selection:)` of artifacts (#2003, EPIC #2002).
@@ -404,7 +403,7 @@ private struct ArtifactRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(RunNameDate.text(artifact.createdAt))
+            Text(artifact.createdText)
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
