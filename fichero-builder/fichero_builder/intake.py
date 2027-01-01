@@ -267,15 +267,18 @@ class Placement:
     blocked_by: int | None
 
 
-def _named(s: PlanStep) -> str:
-    return " ".join((*s.files, *s.done_when))
+def _blocks(f: Finding, s: PlanStep) -> bool:
+    """Exact membership, never a substring: the finding's test id is one of the step's `Done when:` entries, or the file that
+    test is in is one of its `Files:`; a finding's file is one of its `Files:` or `Done when:` entries."""
+    named = {*s.files, *s.done_when}
+    return bool((f.test and (f.test in named or f.test.split("::")[0] in s.files)) or any(p in named for p in f.files if p))
 
 
 def place_bug(f: Finding, current: int, current_running: bool, in_flight: list[PlanStep]) -> Placement:
     """The wave of a bug and the step it blocks. A step in flight whose `Files:` or `Done when:` names the finding's test or one
     of its files is blocked by the bug, and the bug takes that step's wave (the lowest-numbered one when several match).
     Otherwise the bug joins the current wave, or the next one while the current wave is running."""
-    hits = [s for s in in_flight if (f.test and f.test in _named(s)) or any(p and p in _named(s) for p in f.files)]
+    hits = [s for s in in_flight if _blocks(f, s)]
     if hits:
         s = min(hits, key=lambda s: s.number)
         return Placement(wave=s.wave, blocked_by=s.number)

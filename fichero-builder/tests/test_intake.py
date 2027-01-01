@@ -180,6 +180,9 @@ def test_a_bug_blocking_a_step_in_flight_takes_its_wave_and_blocks_it():
     by_file = _f(files=("fichero_builder/intake.py",))
     for f in (by_test, by_file):
         assert intake.place_bug(f, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=3, blocked_by=9101)
+    # near misses: membership is exact, so a longer test id or a short file name is not the step's entry
+    for near in (_f(test="tests/test_intake.py::test_x_other"), _f(files=("intake.py",)), _f(test="tests/test_intake.py")):
+        assert intake.place_bug(near, current=3, current_running=True, in_flight=[_step()]) == intake.Placement(wave=4, blocked_by=None)
 
 
 def test_bugs_sort_by_severity_inside_a_wave():
