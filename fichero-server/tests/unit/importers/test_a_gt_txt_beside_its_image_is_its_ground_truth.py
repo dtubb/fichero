@@ -9,6 +9,8 @@ the report named nothing as unpaired. The `.gt` is part of the suffix, not the s
 from __future__ import annotations
 
 import io
+import os
+import tempfile
 from pathlib import Path
 
 import fichero_server.api.routes.ingest  # noqa: F401  (registers import.folder)
@@ -51,7 +53,10 @@ def _assert_three_pages_with_their_text(db) -> None:
     assert sorted(db.get(Document, p.document_id).name for p in passes) == [f"{stem}.jpg" for stem in LINES]
 
 
-def test_three_gt_pairs_in_a_folder_import_as_three_pages_with_their_text(db, tmp_path):
+def test_three_gt_pairs_in_a_folder_import_as_three_pages_with_their_text(db, tmp_path, monkeypatch):
+    # The folder import refuses a path outside an allowed root; the temp folder is one for this test.
+    roots = [os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), str(tmp_path), str(tmp_path.resolve())]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(r for r in roots if r))
     folder = tmp_path / "lines"
     folder.mkdir()
     for stem, text in LINES.items():
@@ -65,7 +70,10 @@ def test_three_gt_pairs_in_a_folder_import_as_three_pages_with_their_text(db, tm
     _assert_three_pages_with_their_text(db)
 
 
-def test_three_gt_pairs_dropped_together_import_as_three_pages_with_their_text(client, db):
+def test_three_gt_pairs_dropped_together_import_as_three_pages_with_their_text(client, db, tmp_path, monkeypatch):
+    # The library lives under tmp_path, and the staged upload under the temp dir: the engine opens only allowed roots.
+    roots = [os.environ.get("FICHERO_LIBRARY_ALLOWED_ROOTS", ""), str(tmp_path), str(tmp_path.resolve()), tempfile.gettempdir()]
+    monkeypatch.setenv("FICHERO_LIBRARY_ALLOWED_ROOTS", os.pathsep.join(r for r in roots if r))
     files = []
     for stem, text in LINES.items():
         files.append(("files", (f"{stem}.jpg", _jpeg(), "image/jpeg")))
