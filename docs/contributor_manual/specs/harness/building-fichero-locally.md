@@ -1691,6 +1691,14 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
 - `local.step.small-commits-one-landing` [OK] (#6589; built 2026-11-26) — the common worker prompt says: commit each logical change by
   itself as the work goes; before any DONE rebase onto the land branch (never a merge); after the first DONE only add commits,
   never amend or squash (the loop rebases); a step lands whole. Nothing lands a part of a step. Tests: `fichero-builder/tests/test_profiles.py::test_the_common_prompt_says_small_commits_and_only_added_commits_after_done`. Serves: fast.
+- `local.step.land-branch-is-integration` [GAP] (#6589; manager 2026-12-12 park triage) — the land branch a worker rebases
+  onto is `origin/integration`, never `origin/main`: `main` takes only the land step's pull requests, so a rebase onto it
+  conflicts in generated files (`chore(contracts): regenerate OpenAPI…`) that the step does not touch. A brief always names
+  it (`client.land_branch(root)`), a worker whose brief lacks it uses `origin/integration` and never parks the step to ask,
+  and a worker that meets such a conflict on `origin/main` resets the rebase and rebases onto `origin/integration`.
+  Acceptance: a brief built for a worktree carries the line "land branch: origin/integration"; a worker prompt holds no
+  instruction to rebase onto `main`. Test: owed, in `fichero-builder/tests/test_profiles.py` (the common prompt and a built
+  brief each name `origin/integration`). Serves: reliable.
 - `local.flow.report` [OK] (#6589; built 2026-11-26; test `fichero-builder/tests/test_rung_stats.py::test_flow_prints_each_target_from_a_fixture_journal_and_exits_1_when_one_is_over`) — `builder rung-stats --flow [--since TS]` prints, from the journal alone, one line
   for each target with its measured value and `ok` or `over`, and exits 1 when any is over:
 
