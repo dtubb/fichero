@@ -59,6 +59,7 @@ remote host can't redirect a hermetic test).
   Built 2026-12-01: the gated suite's equivalence sweep covers UDS, HTTPS and the in-process ASGI app:
   the action registry is the same over all three. Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`
   Built 2027-01-01 (#8883): a write is compared too. One note is created and read back over UDS, HTTPS and the in-process app with auth on (the in-process leg asserts a no-token 401 first). Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_a_write_reads_back_the_same_over_each_transport`
+  Built 2027-01-01 (#8884, `d3e3051392`): the in-process leg reloads `api.main` under the suite default (auth off) after it restores the caller's environment, so a preset `FICHERO_DISABLE_AUTH=0` no longer leaves auth on for later tests. Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_in_memory_asgi_round_trip`
   (ASGI level; the Swift in-memory transport was deleted in #7309). Still open (#2383): remote KG panes.
   Not built: #2383.
   Re-checked 2026-12-27: `test_transport_round_trips.py` passes (9 tests). They compare reads only: health, the 401 and the token
