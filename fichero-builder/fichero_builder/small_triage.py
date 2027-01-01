@@ -14,11 +14,15 @@ def decide(proposal: dict, refs: set[str]) -> dict:
     missing = [f for f in FIELDS if f not in proposal]
     if missing:
         return _escalate(proposal, f"schema: missing {', '.join(missing)}")
+    text = [f for f in ("action", "ref", "topic", "why") if not isinstance(proposal[f], str)]
+    if text:  # checked before any comparison: a list or dict here would raise, and a refusal must never crash
+        return _escalate(proposal, f"schema: {', '.join(text)} must be text")
     if proposal["action"] not in ACTIONS:
         return _escalate(proposal, f"action {proposal['action']!r} is not one the small model may propose (approve is never its)")
     if proposal["ref"] not in refs:
         return _escalate(proposal, f"reference {proposal['ref']!r} is not in the records")
-    if not isinstance(proposal["confidence"], (int, float)) or proposal["confidence"] < MIN_CONFIDENCE:
+    conf = proposal["confidence"]
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or conf < MIN_CONFIDENCE:  # a bool is an int in Python: refused first
         return _escalate(proposal, f"confidence {proposal['confidence']} is under {MIN_CONFIDENCE}")
     if proposal["topic"] in FRONTIER_ONLY:
         return _escalate(proposal, f"topic {proposal['topic']!r} is decided by the frontier manager or the owner")
