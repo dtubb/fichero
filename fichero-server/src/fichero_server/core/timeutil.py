@@ -78,7 +78,8 @@ def same_version(seen: datetime, current: datetime) -> bool:
 
 def version_token(updated_at: datetime) -> int:
     """The `expected_version` of a row that keeps no version counter: its `updated_at` in microseconds since the epoch."""
-    return int(ensure_utc(updated_at).timestamp() * 1_000_000)
+    delta = ensure_utc(updated_at) - datetime(1970, 1, 1, tzinfo=timezone.utc)
+    return (delta.days * 86_400 + delta.seconds) * 1_000_000 + delta.microseconds
 
 
 def naive_utc(value: Optional[datetime] = None) -> Optional[datetime]:

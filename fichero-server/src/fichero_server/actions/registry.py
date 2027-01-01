@@ -480,6 +480,8 @@ def _refuse_stale_write(db: Any, reg: ActionRegistration, params: BaseModel, ctx
 
     from fichero_server.models import ActionAudit
 
+    # ponytail: a check before `execute`, not a row lock; two agents reading one version at the same instant can both pass.
+    # A compare-and-set inside the write's transaction is the upgrade path.
     expected = getattr(params, "expected_version", None)
     if expected is None:
         if (ctx.device or {}).get("agent"):
@@ -491,7 +493,7 @@ def _refuse_stale_write(db: Any, reg: ActionRegistration, params: BaseModel, ctx
     if found is None or found[0] == expected:
         return  # a missing row is the action's own 404
     version, row = found
-    wrote = [a for a in db.query(ActionAudit) if set(a.target_ids or []) & set(target_ids)]
+    wrote = db.query_json_list_intersects(ActionAudit, "target_ids", target_ids)
     last = max(wrote, key=lambda a: a.created_at, default=None)
     raise HTTPException(status_code=409, detail={
         "code": "version_conflict", "message": "changed since it was read; nothing was written",
