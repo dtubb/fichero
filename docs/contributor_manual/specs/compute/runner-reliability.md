@@ -422,6 +422,10 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   `fichero-server/tests/unit/importers/test_pdf_import_page_count.py` (image-only PDF with failed extraction, a short split, the generation moving).
   *Built (#9508):* the children commit in batches of `_PDF_PAGE_BATCH` (`fichero-server/src/fichero_server/importers/ingest.py`), so one long book does not
   hold the whole import in the database; a PDF that fails mid-import has its committed pages, row and library copy removed.
+- `runner.import.a-failed-pdf-leaves-nothing` — **[OK]** (#9508) a PDF whose import fails at any point (a page batch, the PDF's own
+  artifacts, an embedding, `on_saved`, the MOVE source) leaves one failed row and no page, artifact, embedding or library copy; a MOVE source
+  stays where it was, and the next file in the folder imports. *Test:*
+  `fichero-server/tests/unit/importers/test_pdf_failure_does_not_poison_next_file_9508.py` (a fault on the second page; a fault after every page).
 - `runner.memory.hold-not-kill` — **[PARTIAL]** (#6075, #4987; `activity.throttle.hold-when-swapping`,
   `recipes-run.memory.hold-when-paging` own it) new heavy work is held while the Mac pages; a hold that outlasts its
   patience becomes a `memory` pause with the row saying so, never a killed engine. Built: the hold; a page of a run held
