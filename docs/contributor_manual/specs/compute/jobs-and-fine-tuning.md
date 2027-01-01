@@ -914,6 +914,16 @@ needs them.
   limited to the person's own repositories, and lives in the one key store. *Test:* a broad
   token is accepted with a warning naming what is wider than needed.
 
+- `jobs.place.per-project-setting` — **[GAP]** (#9353) where a project's material may go (cloud, Hugging Face Jobs, ACENET)
+  is a setting of that project, taken from the existing places and cloud permissions; no global setting decides it.
+  *Tests (to write):* test_job_place_per_project.py.
+- `jobs.stage.private-package-behind-egress-gate` — **[GAP]** (#9353) a remote training run stages a private package of
+  its lines and configuration behind the existing egress gate (`source.egress.one-gate`), and nothing leaves the project
+  before the gate passes it. *Tests (to write):* test_job_stage_behind_egress.py.
+- `jobs.train.confirmed-lines-are-ours` — **[GAP]** (#9353) a line the owner has confirmed is training data whatever model
+  drafted it; the training set records the confirmation and not the drafter. *Tests (to write):*
+  test_job_confirmed_lines_train.py.
+
 ## Accessibility identifiers
 
 - `compute.run.where` — **[GAP]** (#5240) the target chooser where a workflow is run; `compute.run.where.<id>`
@@ -1015,6 +1025,18 @@ in a scratch folder. A model whose training data may not be released is refused 
 
 Against a recorded Hub. The first real publish is a private repository in the person's own account, from the named
 machine, after the dry run was read by the person.
+
+### Stage 3 — Per-project places and the egress gate (#9353)
+
+#### Step 3.1 — Each project sets its own place; a remote run stages behind the gate; confirmed lines train (#9353)
+- Behaviours: `jobs.place.per-project-setting`, `jobs.stage.private-package-behind-egress-gate`, `jobs.train.confirmed-lines-are-ours`
+- Tests: test_job_place_per_project.py, test_job_stage_behind_egress.py, test_job_confirmed_lines_train.py
+- Files: the job start sheet and the staging code in the engine's training package (named by its Tests line)
+- Depends on: 2.2
+- Size: M
+- Done when: a project whose material may not leave this Mac is never staged to a remote place, and a remote run's package is refused unless the egress gate has passed it.
+
+Waits for `source/read-any-hand.md` Step 0.9, which sets the publishing and training-ownership rules this step applies.
 
 ## Test matrix
 
