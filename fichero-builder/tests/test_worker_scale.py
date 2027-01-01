@@ -43,13 +43,14 @@ def rows():
 def test_load_over_the_ceiling_takes_one_writer_off_with_the_reason_and_the_file_is_untouched(world):
     before = (world / "harness.toml").read_text()
     assert step(world, 6, T0, load=31.0) == 5
-    assert "writers 6 -> 5: load15 31 over the ceiling 30" in rows()[0]
+    assert "writers 6 -> 5: load15: 31 over the ceiling 30" in rows()[0]
+    assert [r["reason"] for r in journal.read() if r.get("event") == "capacity"] == ["load15"], "the reason field is a label only"
     assert (world / "harness.toml").read_text() == before
 
 
 def test_swap_over_85_percent_and_an_unreachable_runner_each_take_one_off(world):
-    assert step(world, 6, T0, swap_pct=86.0) == 5 and "swap 86% over 85%" in rows()[0]
-    assert step(world, 6, T0 + 600, down=["pro-tester"]) == 4 and "pro-tester unreachable" in rows()[1]
+    assert step(world, 6, T0, swap_pct=86.0) == 5 and "swap: 86% over 85%" in rows()[0]
+    assert step(world, 6, T0 + 600, down=["pro-tester"]) == 4 and "unreachable: pro-tester" in rows()[1]
 
 
 def test_no_flapping_one_step_per_ten_minutes(world):
@@ -94,3 +95,21 @@ def test_swap_and_runners_are_not_read_inside_the_ten_minute_hold(world):
 def test_lanes_max_is_the_cap_when_set(world):
     queue.LANES_MAX[0] = 6
     assert step(world, 6, T0, load=10.0) == 6
+
+
+def test_workers_max_is_the_floor_of_two_even_when_lanes_max_is_also_set(world):
+    queue.LANES_MAX[0] = 6
+    n = [step(world, 6, T0 + 600 * i, load=99.0) for i in range(8)]
+    assert n[-1] == 2 and min(n) == 2
+
+
+def test_a_calm_tick_that_moves_nothing_does_not_use_up_the_gap(world):
+    assert step(world, 8, T0, load=10.0) == 8, "calm at workers_max: no step"
+    assert step(world, 8, T0 + 60, load=40.0) == 7, "load over the ceiling 60 s later: one off"
+
+
+def test_the_helpers_are_pure(world):
+    worker_count.load15 = lambda: 10.0
+    assert worker_count.calm(world, T0) and worker_count.calm(world, T0) and worker_count.LAST == [0.0]
+    worker_count.load15 = lambda: 99.0
+    assert worker_count.pressure_why(world, T0) and worker_count.LAST == [0.0]

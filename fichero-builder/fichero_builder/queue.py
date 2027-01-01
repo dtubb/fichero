@@ -4671,7 +4671,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         WRITERS[0] = 0
         return 0
     free_mb, rss_mb = (budget.free_mb(), budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
-    floor = min(max(1 if LANES_MAX[0] else worker_count.MIN_WORKERS, LANES_MIN[0]), top)
+    floor = min(max(worker_count.MIN_WORKERS if worker_count.workers_max(root) else 1, LANES_MIN[0]), top)
     cur = min(max(WRITERS[0] or workers_n, floor), top)
     if not slots:
         try:
@@ -4701,10 +4701,8 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
-    elif why := worker_count.pressure_why(root, now):
-        new, reason = cur - 1, why
-    elif tight or free_mb < rss_mb:
-        new, reason = cur - 1, f"swap: {tight}" if tight else f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB"
+    elif tight or free_mb < rss_mb or (why := worker_count.pressure_why(root, now)):
+        new, reason = cur - 1, f"swap: {tight}" if tight else f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB" if free_mb < rss_mb else why
     elif (free_mb >= 2 * rss_mb and waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
           and (swap_mb < budget.SWAP_MB_MAX / 2 or pressure == "normal")
           and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held and worker_count.calm(root, now)):
@@ -4712,6 +4710,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     new = min(max(new, floor), top)
     if new != (WRITERS[0] or workers_n):
         reason = reason or f"bounds: [{floor}, {top}]"
+        worker_count.stepped(reason, now)
         if pace and reason.split(":")[0] in ("pile", "room"):
             PACE_LAST[0] = now
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,

@@ -58,7 +58,8 @@ MIN_WORKERS = 2
 STEP_GAP_S = 600
 LOAD_CEILING = 30.0  # the 15-minute load ceiling when the land machine sets no `load_ceiling` (the iMac's)
 SWAP_PCT_MAX = 85.0
-LAST = [0.0]         # when `pressure_why` or `calm` last allowed a step
+LAST = [0.0]         # when follow_capacity last moved the count for one of these rules (set by `stepped`)
+LABELS = ("load15", "swap", "unreachable", "room")
 
 
 def load15() -> float:
@@ -85,23 +86,30 @@ def _ceiling(root) -> float:
 
 def pressure_why(root, now: float) -> str:
     """Why one writer comes off ("" when none): the 15-minute load over the ceiling, swap over SWAP_PCT_MAX or an unreachable runner.
-    "" too when `workers_max` is unset or the last step was under STEP_GAP_S ago (swap and runners are not read then)."""
+    "" too when `workers_max` is unset or the last step was under STEP_GAP_S ago (swap and runners are not read then). Pure: `stepped` records a step.
+    These stay beside follow_capacity's own rules because they answer other questions: `load15` is the machine's absolute 15-minute load against
+    the land machine's declared ceiling, where `per_core` is the 1-minute load per core against LOAD_PER_CORE_MAX; the 85% is swap as a share of
+    its total, where `budget.swap_tight` reads MB in use against SWAP_MB_MAX with memory pressure."""
     if not workers_max(root) or now - LAST[0] < STEP_GAP_S:
         return ""
     ceiling, l15 = _ceiling(root), load15()
     p = pressure() if l15 <= ceiling else {}
-    why = (f"load15 {l15:g} over the ceiling {ceiling:g}" if l15 > ceiling else
-           f"swap {p['swap_pct']:g}% over {SWAP_PCT_MAX:g}%" if (p.get("swap_pct") or 0) > SWAP_PCT_MAX else
-           f"{', '.join(p['down'])} unreachable" if p.get("down") else "")
-    LAST[0] = now if why else LAST[0]
+    why = (f"load15: {l15:g} over the ceiling {ceiling:g}" if l15 > ceiling else
+           f"swap: {p['swap_pct']:g}% over {SWAP_PCT_MAX:g}%" if (p.get("swap_pct") or 0) > SWAP_PCT_MAX else
+           f"unreachable: {', '.join(p['down'])}" if p.get("down") else "")
     return why
 
 
 def calm(root, now: float) -> bool:
     """True when one writer may go on: `workers_max` is unset (no extra rule), or the 15-minute load is under half the ceiling and the last
-    step was STEP_GAP_S or more ago (a True is the step: the gap starts again)."""
+    step was STEP_GAP_S or more ago (pure: `stepped` records a step)."""
     if not workers_max(root):
         return True
-    ok = now - LAST[0] >= STEP_GAP_S and load15() < _ceiling(root) / 2
-    LAST[0] = now if ok else LAST[0]
-    return ok
+    return now - LAST[0] >= STEP_GAP_S and load15() < _ceiling(root) / 2
+
+
+def stepped(reason: str, now: float) -> None:
+    """follow_capacity moved the count for `reason` (its label or the text with its detail): the gap of these rules starts when it is one of
+    LABELS (a `room` step is one of them, the others' own rules leave the gap alone)."""
+    if reason.split(":")[0] in LABELS:
+        LAST[0] = now
