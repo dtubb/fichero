@@ -140,6 +140,15 @@ class AuditLogResponse(BaseModel):
 # =============================================================================
 
 
+# Actions only this Mac's own app, over the engine's Unix socket, may run, undo or redo (`sharing.multiuser-switch-only-from-the-socket`, #9441).
+SOCKET_ONLY_ACTIONS = frozenset({"sharing.set_multiuser"})
+
+
+def _refuse_off_the_socket(request: Request) -> None:
+    if request.scope.get("fichero.transport") != "uds":
+        raise HTTPException(status_code=403, detail="only this Mac's own app can change Multi-user")
+
+
 @router.post("/invoke", response_model=ActionResultResponse)
 async def invoke_action(
     body: InvokeActionRequest,
@@ -149,6 +158,8 @@ async def invoke_action(
 ) -> ActionResultResponse:
     """Validate + run a registered action through the audited choke point."""
     ctx.run_id = body.run_id
+    if body.name in SOCKET_ONLY_ACTIONS:
+        _refuse_off_the_socket(http_request)
     try:
         # Off the loop: a bulk delete of runs held every other request for seconds (#6732).
         result = await asyncio.to_thread(registry.invoke, db, body.name, body.params, ctx)
@@ -405,6 +416,8 @@ def _database_holding(db: Database, audit_ids: list[str]) -> Database:
 
 def _undo_set_or_refuse(db: Database, audit_ids: list[str], ctx: ActionContext, request: Request) -> UndoneSet:
     db = _database_holding(db, audit_ids)
+    if any((row := db.get(ActionAudit, audit_id)) is not None and row.action_name in SOCKET_ONLY_ACTIONS for audit_id in audit_ids):
+        _refuse_off_the_socket(request)
     try:
         return undo_steps_together(db, audit_ids, ctx)
     except authz.AuthorizationError as exc:
