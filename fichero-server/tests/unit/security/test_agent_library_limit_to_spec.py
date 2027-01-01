@@ -58,3 +58,14 @@ def test_an_unknown_limit_is_refused(harness, monkeypatch):
     users = _multiuser_on(harness, monkeypatch)
     with pytest.raises(ValueError):
         _limit(harness, users, "worker:x", "admin")
+
+
+def test_none_hides_the_library_from_an_agent_acting_as_an_editor(harness, monkeypatch):
+    from tests.signed_in import signed_in_client
+
+    users = _multiuser_on(harness, monkeypatch)
+    session = signed_in_client(harness, users["alice"], kind="app", name="Agent host")
+    harness.app_db.conn.execute("UPDATE clients SET agent = ? WHERE id = ?", ["worker:as-editor", session.client.id])
+    assert _list(harness, session.headers).status_code == 200
+    _limit(harness, users, "worker:as-editor", "none")
+    assert _list(harness, session.headers).status_code == 404

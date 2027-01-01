@@ -390,12 +390,21 @@ def assert_agent_limit(user: Any, library: str | Path | None, agent: str | None,
     """Refuse an agent session what the owner's limit for it in this library does not allow."""
     if not agent or not multiuser_enabled():
         return
-    resolved = resolve_user(user)
-    library_path = normalize_library_path(library)
-    if resolved is None or library_path is None:
+    if resolve_user(user) is None:
         return
-    row = get_app_db().get_library_acl_override(resolved.id, library_path, AGENT_TARGET_PREFIX + agent)
-    limit = row.effect if row else AGENT_LIMIT_DEFAULT
+    library_path = normalize_library_path(library)
+    if library_path is None:
+        return
+    # The limit is the owner's, whoever the agent session acts as: read it from the library's owners' rows, the most
+    # restrictive one when several owners set one.
+    app_db = get_app_db()
+    rows = [
+        app_db.get_library_acl_override(role.user_id, library_path, AGENT_TARGET_PREFIX + agent)
+        for role in app_db.list_library_roles(library_path)
+        if role.role == ROLE_OWNER
+    ]
+    limits = [row.effect for row in rows if row and row.effect in AGENT_LIMITS]
+    limit = min(limits, key=AGENT_LIMITS.index) if limits else AGENT_LIMIT_DEFAULT
     if limit == "none":
         raise AuthorizationError("not found", required="hidden")
     if write and limit == "read":

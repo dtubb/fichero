@@ -691,7 +691,8 @@ def user_within_agent_limit(request: Request, library_path: str, *, write: bool)
     except authz.AuthorizationError as exc:
         if exc.required == "hidden":
             raise HTTPException(status_code=404, detail="Not found") from exc
-        raise LibraryAccessDeniedError(library_access_denial_payload(request, library_path, required="write", detail=str(exc))) from exc
+        raise LibraryAccessDeniedError(
+            library_access_denial_payload(request, library_path, required="write", detail=str(exc))) from exc
     return user
 
 
