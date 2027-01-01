@@ -29,7 +29,7 @@ from pydantic import BaseModel, Field, field_validator
 from fichero_server.security import accounts, launch_secret
 from fichero_server.security.multiuser import MULTIUSER_OFF_DETAIL, MultiuserOff
 from fichero_server.api.errors import REKEY_REFUSED, SIGN_IN_REFUSED_401
-from fichero_server.api.auth import _rate_limit_scope_from_request, _use_multiuser_auth, auth_kind_from_request
+from fichero_server.api.auth import _rate_limit_scope_from_request, _use_multiuser_auth, auth_kind_from_request, require_socket
 from fichero_server.db.app import AppDatabase, get_app_db
 from fichero_server.models import _new_id as new_id
 from fichero_server.models import (
@@ -778,10 +778,10 @@ def create_user(
     if existing_users:
         _require_owner_or_bootstrap(request)
         is_owner = body.is_owner
+        if is_owner:  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+            require_socket(request, "only this Mac's own app can make someone an owner")
     else:
-        # First-run bootstrap: the first account is always an owner so the
-        # app can bootstrap itself from the shared-secret path without a
-        # separate invite flow.
+        # First-run bootstrap: the first account is always an owner, so the app needs no separate invite flow.
         if not getattr(request.state, "bootstrap_auth", False):
             raise HTTPException(status_code=403, detail="bootstrap auth required")
         is_owner = True
@@ -845,6 +845,8 @@ def update_user(
 
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
+    if (body.is_owner and not user.is_owner) or (body.password is not None and user.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+        require_socket(request, "only this Mac's own app can make someone an owner" if body.is_owner and not user.is_owner else "only this Mac's own app can set the owner's password")
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
     display_name = None
@@ -865,7 +867,7 @@ def update_user(
         # with the same key session (`multiuser.owner-session-sets-the-switch`, #5908)
         own = getattr(request.state, "session", None)
         app_db.revoke_all_for_user(user_id, keep_token_hash=own.token_hash if own is not None and own.user_id == user_id else None)
-        if user.is_owner:
+        if user.is_owner or body.is_owner:
             from fichero_server.security.multiuser import note_owner_password_set
 
             note_owner_password_set(app_db)
@@ -1254,8 +1256,7 @@ _first_run_lock = threading.Lock()
 
 def _require_local_launch(request: Request, secret: str | None, public_key_pem: str) -> None:
     """Guards shared by first-run and migrate-owner: Unix socket only, launch secret, an accepted key."""
-    if request.scope.get("fichero.transport") != "uds":
-        raise HTTPException(status_code=403, detail="this route is local only")
+    require_socket(request, "this route is local only")
     if not launch_secret.matches(secret):
         raise HTTPException(status_code=401, detail="refused")
     _require_key_algorithm(public_key_pem)
@@ -1336,8 +1337,7 @@ def set_owner_password(
     register another through first-run or migrate-owner, so the app had no way to ask for a password. Local only
     (the Unix socket), and only the local owner: the app's own start-up credential, or the owner's signed-in session.
     Works with Multi-user off (the point) or on. The 8-character rule applies; audited before the change."""
-    if request.scope.get("fichero.transport") != "uds":
-        raise HTTPException(status_code=403, detail="this route is local only")
+    require_socket(request, "this route is local only")
     session_user = _current_session_user(request)
     if getattr(request.state, "bootstrap_auth", False):
         owners = [user for user in app_db.list_users() if user.is_owner and user.active]
@@ -1426,8 +1426,7 @@ def _signed_in_owner(request: Request):
 
 
 def _verified_peer(request: Request) -> dict:
-    if request.scope.get("fichero.transport") != "uds":
-        raise HTTPException(status_code=403, detail="this route is local only")
+    require_socket(request, "this route is local only")
     peer = request.scope.get("fichero.peer")
     if not peer or peer.get("uid") != os.getuid():
         raise HTTPException(status_code=403, detail="the connecting program could not be verified")

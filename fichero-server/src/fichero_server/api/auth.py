@@ -521,6 +521,12 @@ def _authenticate_device_token(token: str):
     return user, device, None
 
 
+def require_socket(request: Request, detail: str) -> None:
+    """403 with `detail` unless the request came over the engine's Unix socket (the server-stamped transport, never a client's word)."""
+    if request.scope.get("fichero.transport") != "uds":
+        raise HTTPException(status_code=403, detail=detail)
+
+
 def _is_loopback_request(request: Request) -> bool:
     """Return true only for direct loopback clients.
 
