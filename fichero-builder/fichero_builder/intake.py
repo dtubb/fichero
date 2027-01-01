@@ -247,3 +247,42 @@ def public_refusals(f: Finding) -> list[Refusal]:
         elif f.repo not in PUBLIC_REPOS and f.repo in text:
             out.append(Refusal(name, f"{name} names a private repository: not filed publicly"))
     return out
+
+
+# --- Step 2.2: wave and blocked-by (#9351). Pure: the caller passes the milestone's waves and the steps in flight. The feed
+# from the resolved spec plan (step 2.1) is not here yet. ---
+
+
+@dataclass(frozen=True)
+class PlanStep:
+    number: int  # the step's issue number
+    wave: int
+    files: tuple[str, ...]  # the step's `Files:`
+    done_when: tuple[str, ...]  # the step's `Done when:` test ids
+
+
+@dataclass(frozen=True)
+class Placement:
+    wave: int
+    blocked_by: int | None
+
+
+def _named(s: PlanStep) -> str:
+    return " ".join((*s.files, *s.done_when))
+
+
+def place_bug(f: Finding, current: int, current_running: bool, in_flight: list[PlanStep]) -> Placement:
+    """The wave of a bug and the step it blocks. A step in flight whose `Files:` or `Done when:` names the finding's test or one
+    of its files is blocked by the bug, and the bug takes that step's wave (the lowest-numbered one when several match).
+    Otherwise the bug joins the current wave, or the next one while the current wave is running."""
+    hits = [s for s in in_flight if (f.test and f.test in _named(s)) or any(p and p in _named(s) for p in f.files)]
+    if hits:
+        s = min(hits, key=lambda s: s.number)
+        return Placement(wave=s.wave, blocked_by=s.number)
+    return Placement(wave=current + 1 if current_running else current, blocked_by=None)
+
+
+def sort_in_wave(bugs: list[tuple[Finding, int, int | None]]) -> list[tuple[Finding, int, int | None]]:
+    """Bugs inside a wave, as (finding, sightings, issue number): most severe first, then most sightings, then lowest issue
+    number. A bug with no number yet sorts after the numbered ones."""
+    return sorted(bugs, key=lambda b: (SEVERITIES.index(b[0].severity), -b[1], b[2] is None, b[2] or 0))
