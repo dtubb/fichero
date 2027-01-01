@@ -580,6 +580,7 @@ A move is a move: no behaviour changes in the batch that moves a file.
   rule 5 (exactly one `@_exported import FicheroCore` in the target).
   Built: `App/CoreModule.swift` holds the one `@_exported import FicheroCore`, and `check_swift_core_boundary` rule 5 fails unless exactly one file of the app has it, with a `--self-test` planting two and none (#7513); the move tool is `scripts/move_to_core.py`. Test: fichero-server/tests/unit/scripts/test_move_to_core.py; the hosted consumer of a moved type runs unchanged through that one import: fichero/Tests/Unit/general/Models/SegmentEditCommandTests.swift.
 - `code-org.core.suite-or-covering-suite` [GAP] (#9278) — A file moves into the package only with a test that proves it there: its same-name suite, or, where it has none, a suite named on the command line (`--covered-by <Suite>Tests.swift`) that names the file's primary type and moves in the same batch. A file no moving suite names is refused, with the words "write its suite first". The tool never moves a file on the strength of a suite that stays hosted. Test: `fichero-server/tests/unit/scripts/test_move_to_core.py` (a struct with no same-name suite and a covering suite that names it moves; the same struct with a covering suite that does not name it is refused; with no covering suite it is refused as today).
+  Built (#9278): `move_to_core --covered-by <Suite>Tests.swift` finds the file's primary type (the first struct, enum, class, actor or protocol it declares) in the covering suite, which must move in the same batch; a covering suite that stays hosted is refused. The three cases and a fourth for the hosted suite are in `test_move_to_core.py`. The tag stays [GAP] until the landing marks it.
 - `code-org.core.move-is-only-a-move` [PARTIAL] — The batch that moves a file into the package changes nothing in it
   but its path, its access words and its imports, and adds no logic to the package. A file with `#if FICHERO_APP_STORE`,
   or any compile condition the package does not define, does not move (`check_swift_core_boundary` rule 7 fails on one under
@@ -1095,7 +1096,7 @@ Tests: <fichero-server/tests/unit/scripts/test_check_swift_core_boundary.py>
 - After: Step 0.6
 - Done when: the three cases of `test_move_to_core.py` named in the bullet; `move_to_core.py --check` on a file with no same-name suite and no `--covered-by` still exits 1
 - Tests: the three cases of `test_move_to_core.py` named in the bullet
-- State: (to write)
+- State: built (#9278): `move_to_core.py` takes `--covered-by`; `test_move_to_core.py` 15 passed (the three cases, a fourth for a covering suite that stays hosted, and the eleven existing cases unchanged)
 Tests: <fichero-server/tests/unit/scripts/test_move_to_core.py>
 
 ### Stage 1 — guards first, then the tree
