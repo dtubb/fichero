@@ -50,6 +50,8 @@ class PairingPlan:
     #: A MULTI-PAGE file (TEI: one page per `<pb>`, #5143) -> image -> the file's page numbers
     #: (1-based) that describe that image. Two printed pages on one scan are one pass on it.
     pages: dict[Path, dict[Path, list[int]]] = field(default_factory=dict)
+    #: the layout files that are ground truth by their suffix (`NAME.gt.txt`, #9509): their pass is ground truth
+    ground_truth: set[Path] = field(default_factory=set)
 
 
 def _layout_stem(path: Path) -> str:
@@ -97,6 +99,8 @@ def plan_pairs(files: list[Path]) -> PairingPlan:
             if isinstance(match, Path):
                 plan.formats[path] = "plain-text"
                 plan.pairs[path] = match
+                if is_ground_truth_text(path):
+                    plan.ground_truth.add(path)
             continue
         if spec is not None and spec.name == "tei" and _plan_tei_pages(plan, path, data, by_dir):
             continue
