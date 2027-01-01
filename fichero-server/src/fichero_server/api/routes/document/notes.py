@@ -541,7 +541,7 @@ def forward_links(
 from fichero_server.actions.registry import action, ActionContext, ChangeSpec, Versioned, row_version  # noqa: E402
 
 
-class NoteUpdateActionParams(Versioned):
+class NoteUpdateActionParams(BaseModel, Versioned):
     """``note.update`` params — the path note_id plus the partial patch body.
 
     ``update`` is a nested :class:`NotePatchRequest` so the registry's
