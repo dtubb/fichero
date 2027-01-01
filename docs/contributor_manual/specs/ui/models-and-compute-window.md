@@ -767,7 +767,7 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   HF token leave it. *Test:* `AISettingsAfterTheMoveTests.swift` (the pane has those controls and no provider rows).
 - `models.settings.one-download-location` — **[GAP]** (#5460) one path field in Settings where models are kept; the
   window shows it read-only on This Mac's row with the space used, and Reveal in Finder opens it.
-- `models.settings.parity-with-ai-settings` — **[GAP]** (owner 2026-12-10, question 9's ruling of 2026-12-09; app + engine) the
+- `models.settings.parity-with-ai-settings` — **[GAP]** (#6588; owner 2026-12-10, question 9's ruling of 2026-12-09; app + engine) the
   window does everything Settings › AI did, and then Settings › AI shows only the button "Open Models & Providers…". Parity
   is a table in this spec, one row per Settings › AI control (the "What leaves Settings" table above, expanded to each
   control) with the window's equivalent and the test that proves it; a control with no equivalent row is built in the
@@ -1102,6 +1102,8 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 - Behaviours: `models.settings.parity-with-ai-settings`
 - Tests: AISettingsAfterTheMoveTests, ModelsSettingsParityTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write)
 - Depends on: 6.3, and `models-window-search-cards` (the owner-polish lane's search over cards and provider catalogs) landed on integration
+- Files: fichero/fichero/Views/Settings/AI/AISettingsView.swift, fichero/fichero/Views/ModelsWindow/ (the controls the parity table shows missing)
+- Done when: Settings › AI shows only the Open Models & Providers button, and each row of the parity table has its window control and test
 - Size: M
 
 ### Stage 8 — CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
