@@ -1221,7 +1221,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::set_owner_password` refuse any transport but the socket
   (403), but the same switch is reachable without that check: the action
   `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` through
-  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::invoke_action` (`POST /api/actions/invoke`, *Note (#9433):* `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
+  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::invoke_action` (`POST /api/actions/invoke`,
   and its undo and redo), and the owner's password through
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (`PATCH /api/users/{id}`). The
   environment `FICHERO_MULTIUSER` still sets it too (`fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled`,
@@ -1230,7 +1230,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   Built (#9441): `POST /api/actions/invoke` and the undo routes refuse `sharing.set_multiuser` off the socket (403;
   `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS`); test
   `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Owed: the owner's password by
-  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket.
+  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket. *Note (#9433):* `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
 
 #### Transport
 
