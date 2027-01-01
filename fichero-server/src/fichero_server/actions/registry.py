@@ -93,9 +93,11 @@ class ActionContext:
 
 def started_by_for(ctx: "ActionContext") -> str:
     """Who a run says started it: "<client> for <person>" for a CLI or MCP client, "<person> on <device>" for a
-    device, else the person (#5732, #2403)."""
+    device, "<agent> for <person>" for an agent session, else the person (#5732, #2403)."""
     person = ctx.actor or "owner"
     device = ctx.device or {}
+    if agent := device.get("agent"):
+        return f"{agent} for {person}"
     name = device.get("name")
     if not name:
         return person
@@ -425,19 +427,19 @@ class ActionRegistry:
         )
 
     def _emit(self, ctx: ActionContext, spec: ChangeSpec) -> None:
+        from fichero_server.api.change_stream import CHANGE_ID_LISTS, _emitting_agent, emit_change  # local: avoid cycle at module load
+
         if spec.emit_fn is not None:
+            token = _emitting_agent.set((ctx.device or {}).get("agent"))
             try:
                 spec.emit_fn(ctx, spec)
             except Exception as exc:  # pragma: no cover - emit is already best-effort
                 logger.debug("action custom emit_change failed (ignored): %s", exc)
+            finally:
+                _emitting_agent.reset(token)
             return
         if not ctx.library_path or not spec.emit_type:
             return
-        from fichero_server.api.change_stream import (
-            CHANGE_ID_LISTS,
-            emit_change,
-        )  # local: avoid cycle at module load
-
         try:
             # Iterates the one declared tuple (source-model slice 2, #4920)
             # rather than naming each id list here by hand -- a kind added
@@ -454,6 +456,7 @@ class ActionRegistry:
                 origin_window=ctx.origin_window,
                 origin_user=ctx.actor,
                 device=(ctx.device or {}).get("name"),
+                agent=(ctx.device or {}).get("agent"),
                 **id_list_kwargs,
             )
         except Exception as exc:  # pragma: no cover - emit is already best-effort
