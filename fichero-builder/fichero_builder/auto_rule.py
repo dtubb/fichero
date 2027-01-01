@@ -9,7 +9,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from fichero_builder import escalations, journal
+from fichero_builder import journal
 
 
 MAX_ACTS = 20  # rule answers and inbox lines one sweep gives (sweep_parked caps itself the same)
@@ -82,11 +82,6 @@ def decide(tbl: dict, a: dict, s: dict | None) -> tuple[str, str, str] | None:
             continue
         return (name, action, f"rule {name}")
     return None
-
-
-def escalate(a: dict, why: str, head: str = "") -> None:
-    """One row of the escalation queue (#9264), and one inbox line the first time; labelled the builder's, never the owner's voice."""
-    escalations.raise_item(a, why, head)
 
 
 def at_raise(what: str) -> tuple[str, str] | None:

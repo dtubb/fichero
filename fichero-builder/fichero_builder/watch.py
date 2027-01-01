@@ -6,7 +6,7 @@ from __future__ import annotations
 import argparse
 import time
 
-from fichero_builder import console, escalations, journal, queue
+from fichero_builder import answer_session, console, escalations, journal, queue
 
 BATCH = 5  # cards one wake carries; the rest follow on the next watch
 URGENT_STEPS = ("heartbeat", "builder-suite-base-red")  # loop down, base red; the disk is the loop's marker file (`queue.DISK_FLOOR_MARK`)
@@ -14,10 +14,12 @@ EVENT = "manager-watch"  # not `watch`: the worker sessions write their own `wat
 
 
 def _card(i: dict) -> str:
+    """The item's card with the step's diff hunks and the lane's spend (the cost rows name the lane, not the step)."""
     a = {"id": i["id"], "lane": i["lane"], "step": i["step"], "what": i["what"], "actions": i.get("actions", [])}
     lane = next((x for x in queue.load() if x["id"] == i["lane"]), {})
     s = next((x for x in lane.get("steps", []) if x["step"] == i["step"]), None)
-    return escalations.card(a, s)
+    spend = sum(float(r.get("usd") or 0) for r in journal.cost_rows() if r.get("task") == i["lane"])
+    return escalations.card(a, s, diff=answer_session._diff(lane, s) if s else "", spend=spend)
 
 
 def run(now: float | None = None, batch: int = BATCH, daily_done: bool | None = None) -> dict:

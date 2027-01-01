@@ -75,3 +75,14 @@ def test_an_owner_message_wakes_a_session_once():
 def test_one_daily_plan_a_day():
     assert _run()["wake"] == "daily plan"
     assert _run()["wake"] is None
+
+
+def test_a_handed_out_card_carries_the_steps_diff_hunks_and_the_lanes_spend(tmp_path, monkeypatch):
+    (tmp_path / "b").write_text("brief")
+    queue.add("ln", str(tmp_path / "wt"), "1.1", str(tmp_path / "b"), [7])
+    monkeypatch.setattr(watch.answer_session, "_diff", lambda lane, s: "diff --git a/x b/x\n@@ -1 +1 @@\n-a\n+b\n")
+    journal.append("cost", task="ln", usd=1.5)
+    journal.append("cost", task="other", usd=9)
+    escalations.raise_item(A, "r")
+    (card,) = _run(daily_done=True)["cards"]
+    assert "@@ -1 +1 @@" in card and "spend: $1.50" in card

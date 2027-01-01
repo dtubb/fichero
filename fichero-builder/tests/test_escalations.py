@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from fichero_builder import auto_rule, escalations, journal
+from fichero_builder import escalations, journal
 
 A = {"id": "al-1", "lane": "ln", "step": "1.1", "what": "something new went wrong", "actions": ["retry", "park"]}
 
@@ -22,7 +22,7 @@ def _inbox() -> list[str]:
 
 def test_a_repeated_check_in_updates_one_row_and_writes_one_inbox_line():
     for _ in range(3):
-        auto_rule.escalate(A, "no rule covers it")
+        escalations.raise_item(A, "no rule covers it")
     (item,) = escalations.items()
     assert item["seen"] == 3 and item["key"] == "al-1|1.1||no rule covers it"
     assert len(_inbox()) == 1
