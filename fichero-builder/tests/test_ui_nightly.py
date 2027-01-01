@@ -78,3 +78,15 @@ def test_a_key_that_is_a_prefix_of_another_tests_key_files_its_own_issue():
     reds = [{"test": "LibraryUITests.testOpen", "failure": "x"}]
     assert ui_nightly.file_reds(reds, "2026-12-31", "c" * 40, "", gh) == [77]
     assert [c for c in gh.calls if c[:2] == ("issue", "create")] and not [c for c in gh.calls if c[:2] == ("issue", "comment")]
+
+
+def test_a_red_is_filed_in_the_milestone_of_the_spec_that_names_its_test_class_else_the_default(tmp_path):
+    spec = tmp_path / ui_nightly.triage.SPECS / "ui"
+    spec.mkdir(parents=True)
+    (spec / "library.md").write_text("> Milestone: Library\n\n- a bullet. *Test:* `LibraryUITests.testOpenPDF`\n")
+    (spec / "other.md").write_text("> Milestone: Other\n\n- ux_smoke and ux-gate are mentioned in prose here\n")
+    gh = Gh()
+    reds = [{"test": "LibraryUITests.testOpenPDF", "failure": "x"}, {"test": "ux_smoke", "failure": "y"}]
+    ui_nightly.file_reds(reds, "2026-12-31", "a" * 40, "", gh, root=tmp_path)
+    creates = [c for c in gh.calls if c[:2] == ("issue", "create")]
+    assert [c[c.index("--milestone") + 1] for c in creates] == ["Library", ui_nightly.MILESTONE]

@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 import re
 
-from fichero_builder import check_tool, steps
+from fichero_builder import check_tool, release_issues, steps, triage
 
-MILESTONE = "ui-testing-strategy"  # ponytail: one milestone for every screen; a per-screen map is the upgrade
+MILESTONE = "ui-testing-strategy"  # the fallback for a test no spec names
 LABEL = "filed-by-claude"
 ERROR = re.compile(r"error: -\[(?:\w+\.)?(\w+) (\w+)\] : (.*)")
 RESULTS = re.compile(r"UX GATE RESULTS: (\S+)")
@@ -38,14 +38,25 @@ def _key(test: str) -> str:
     return f"ui-red:{test}"
 
 
-def file_reds(reds: list[dict], night: str, sha: str, results: str, gh) -> list[int]:
-    """One issue per red test (`steps.file_by_key`); an open one found by its key gets a comment for this night. Returns the issue numbers."""
+def milestone_of(test: str, specs: list[tuple[str, str]]) -> str:
+    """The milestone of the first spec (text, its plain `> Milestone:` title) that names the class of a `Class.test` row; else MILESTONE.
+    A gate row (`ux_smoke`, `ux-gate`) has no class and always gets MILESTONE."""
+    if "." not in test:
+        return MILESTONE
+    cls = re.compile(rf"\b{re.escape(test.split('.')[0])}\b")
+    return next((m for text, m in specs if m and cls.search(text)), MILESTONE)
+
+
+def file_reds(reds: list[dict], night: str, sha: str, results: str, gh, root=None) -> list[int]:
+    """One issue per red test (`steps.file_by_key`) in the milestone of the spec naming its class; an open one found by its key gets a comment for this night. Returns the issue numbers."""
     issues = json.loads(gh("issue", "list", "--label", LABEL, "--state", "open", "--json", "number,body,state", "--limit", "1000") or "[]")
+    texts = [p.read_text() for p in triage.spec_files(root or release_issues.ROOT)]
+    specs = [(t, triage.spec_milestone(t)) for t in texts]
     shots = f"{results}/screenshots" if results else "(no results dir reported)"
     nums = []
     for r in reds:
         what = f"night {night}, {sha[:9]}: {r['failure'] or 'failed'}\nscreenshots and xcresult on the UX machine: {shots}"
-        n, new = steps.file_by_key(gh, MILESTONE, _key(r["test"]), f"UI test red: {r['test']}", f"The nightly UX gate found this test red. {what}", issues, LABEL)
+        n, new = steps.file_by_key(gh, milestone_of(r["test"], specs), _key(r["test"]), f"UI test red: {r['test']}", f"The nightly UX gate found this test red. {what}", issues, LABEL)
         if not new:
             gh("issue", "comment", str(n), "--body", f"Red again. {what}")
         nums.append(n)
