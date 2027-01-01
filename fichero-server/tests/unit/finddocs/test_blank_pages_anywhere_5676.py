@@ -20,8 +20,9 @@ from PIL import Image, ImageDraw
 from fichero_server.finddocs.job import blank_versos
 from fichero_server.models import DocType, Document, FileType
 from fichero_server.recipes import sorting
+from tests.corpus_layout import set_or_absent
 
-CORPUS = Path.home() / "Fichero Test Corpus" / "Colombia" / "CACIQUES_INDIOS,17,D.5"
+CORPUS = set_or_absent("Colombia - CACIQUES_INDIOS,17,D.5")  # the test corpus's set, by its original name (#9504)
 
 
 def _sheet(path: Path, *, ground: int, written: bool, seed: str = "s") -> Path:

@@ -23,12 +23,12 @@ from fichero_server.api.routes.document.segment_readings import document_text
 from fichero_server.importers.interchange_pairing import plan_pairs
 from fichero_server.models import ContentRepresentation, Document
 from fichero_server.models.segments import Segment
+from tests.corpus_layout import set_or_absent
 
 NAHUATL = (
-    Path.home() / "Fichero Test Corpus"
-    / "Nahuatl - Florentine Codex, Book 12 (transcription beside image, no layout)"
+    set_or_absent("Nahuatl - Florentine Codex, Book 12 (transcription beside image, no layout)")
     / "Florentine_Codex_book12_1r.txt"
-)
+)  # the test corpus's set, by its original name (#9504)
 
 
 def _drop(db, folder: Path) -> dict:

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from tests.corpus_layout import ENV_VAR, find_set, root
+from tests.corpus_layout import ENV_VAR, find_set, root, set_or_absent
 
 REPO = Path(__file__).parents[4]
 
@@ -83,3 +83,13 @@ def test_the_matrix_finds_each_set_by_its_original_name_under_the_grouped_root(t
     assert matrix.sets_in(tmp_path, []) == [latin, syriac]
     assert matrix.sets_in(tmp_path, ["vienna"]) == [syriac]
     assert matrix.truth_for(matrix.corpus_layout.original_name(syriac)) is not None
+
+
+def test_a_missing_set_has_a_path_that_does_not_exist_so_the_skip_checks_skip(monkeypatch, tmp_path):
+    monkeypatch.setenv(ENV_VAR, str(tmp_path))
+    absent = set_or_absent("Nothing of this name")
+    assert absent == tmp_path / "Nothing of this name"
+    assert not absent.exists()
+
+    folder = _set(tmp_path, "latin", "latin", "catmus-medieval-42-manuscripts", "Medieval Latin (MUFI) - Clm 13027")
+    assert set_or_absent("Medieval Latin (MUFI) - Clm 13027") == folder

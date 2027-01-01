@@ -22,6 +22,7 @@ import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.formats import read_page, write_page
 from fichero_server.models import DocType, Document, FileType, Segment, Status
 from fichero_server.page_export import page_from_library
+from tests.corpus_layout import set_or_absent
 from tests.unit.api.test_page_text_follows_the_file import CHINESE, CLM, SYRIAC, _import
 
 CORPUS = Path(__file__).parents[1] / "formats" / "fixtures" / "corpus"
@@ -190,10 +191,10 @@ def test_the_imported_order_lists_every_line_under_its_block_in_file_order(db):
     )
 
 
-CHEROKEE = Path(
-    "/Users/danieltubb/Fichero Test Corpus/Cherokee and English - Cherokee Phoenix newspaper, 1828 "
-    "(ALTO 2, inch1200)/cherokee-phoenix_1828030601_0002.xml"
-)
+CHEROKEE = (
+    set_or_absent("Cherokee and English - Cherokee Phoenix newspaper, 1828 (ALTO 2, inch1200)")
+    / "cherokee-phoenix_1828030601_0002.xml"
+)  # the test corpus's set, by its original name (#9504)
 
 
 @pytest.mark.parametrize("path", [CLM, CHINESE, CHEROKEE], ids=["clm-38r", "chinese-vertical", "cherokee-p2"])

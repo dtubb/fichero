@@ -39,3 +39,9 @@ def original_name(folder: Path) -> str:
 def find_set(name: str, corpus: Path | None = None) -> Path | None:
     """The set folder whose ORIGINAL_NAME.txt says `name`, or None when the corpus or that set is absent."""
     return next((f for f in set_folders(corpus) if original_name(f) == name), None)
+
+
+def set_or_absent(name: str) -> Path:
+    """The set named `name` under the root, or root()/name when the corpus lacks it. That path does not exist, so a
+    test's own exists() or is_dir() check skips it: the corpus is local and is not on every machine."""
+    return find_set(name) or root() / name
