@@ -22,7 +22,8 @@ def decide(proposal: dict, refs: set[str]) -> dict:
     if proposal["ref"] not in refs:
         return _escalate(proposal, f"reference {proposal['ref']!r} is not in the records")
     conf = proposal["confidence"]
-    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or conf < MIN_CONFIDENCE:  # a bool is an int in Python: refused first
+    # a bool is an int in Python, refused first; NaN fails every comparison, so the floor is stated as "within [floor, 1]", which NaN is not
+    if isinstance(conf, bool) or not isinstance(conf, (int, float)) or not MIN_CONFIDENCE <= conf <= 1.0:
         return _escalate(proposal, f"confidence {proposal['confidence']} is under {MIN_CONFIDENCE}")
     if proposal["topic"] in FRONTIER_ONLY:
         return _escalate(proposal, f"topic {proposal['topic']!r} is decided by the frontier manager or the owner")
