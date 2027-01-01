@@ -944,10 +944,10 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 10.3 — a scripted watch (#9265)
-- Behaviours: (inferred from the issue title, to be named when the step is built)
-- Tests: named by the step
-- Files: `fichero-builder/fichero_builder/``
-- Done when: the watch runs from a script, not a model session
+- Behaviours: `local.queue.auto-rule-at-raise` (the escalation cards it hands out)
+- Tests: `fichero-builder/tests/test_watch_script.py`
+- Files: `fichero-builder/fichero_builder/watch.py`
+- Done when: the watch runs from a script, not a model session. Built (#9265): `builder watch` logs one `watch` row (disk, open escalations) with no model and exits 10 only for an urgent open alert (`heartbeat`, `disk-floor`, `builder-suite-base-red`) or a disk under the floor, a batch (default 5) of unacknowledged escalation cards, an owner message, or one daily plan; it acknowledges the cards it hands out. Not built: the stale-lock check and the metrics line (`builder health`) in the script's log line; the manager's prompt change.
 - Size: M
 
 #### Step 10.4 — short sessions (#9266)
