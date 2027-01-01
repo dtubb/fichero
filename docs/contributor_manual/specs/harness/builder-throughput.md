@@ -936,10 +936,10 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 10.2 — the escalation queue (#9264)
-- Behaviours: (inferred from the issue title, to be named when the step is built)
-- Tests: named by the step
-- Files: `fichero-builder/fichero_builder/``
-- Done when: an escalation is one row in one queue the owner reads
+- Behaviours: `local.queue.auto-rule-at-raise` (the inbox line is now a row of the escalation queue)
+- Tests: `fichero-builder/tests/test_escalations.py`
+- Files: `fichero-builder/fichero_builder/escalations.py`
+- Done when: an escalation is one row in one queue the owner reads. Built (#9264): `escalations.raise_item` writes one `escalation` row keyed by alert id, step, head and reason (a repeat raises its `seen` count and adds no inbox line), `ack` acknowledges, an item expires after `TTL_S` and only a successful `alert-answer` closes it, `card` renders alert, actions, diff hunks, latest finding, retries and spend. Not built: the manager's reading of the cards (#9265).
 - Depends on: 10.1
 - Size: M
 
