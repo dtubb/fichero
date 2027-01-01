@@ -5716,11 +5716,9 @@ async def process_vision(
                 # Distinct name: assigning to `artifact_data` here would make
                 # it local to this closure and UnboundLocalError every read
                 # above (the parameter lives in the enclosing scope).
-                effective_artifact_data = artifact_data
+                effective_artifact_data = {**(artifact_data or {}), **({IMAGE_MAX_DIMENSION: max_image_dimension} if vision_mode not in ("apple", "kraken") and not pdf_layer_used else {})} or None  # the side the model's picture was bounded to (0: the source's own), so a rerun sends the same one (#9541)
                 if _page_image is not None:  # what the model was sent: the skip-if-done cache and the line resume compare it (#6296)
-                    effective_artifact_data = {**(artifact_data or {}), IMAGE_READ: _page_image.signature, IMAGE_KIND: _page_image.kind}
-                if vision_mode not in ("apple", "kraken") and not pdf_layer_used:  # the longest side the model's picture was bounded to (0: the source's own), so a rerun sends the same one (#9541)
-                    effective_artifact_data = {**(effective_artifact_data or {}), IMAGE_MAX_DIMENSION: max_image_dimension}
+                    effective_artifact_data = {**(effective_artifact_data or {}), IMAGE_READ: _page_image.signature, IMAGE_KIND: _page_image.kind}
                 if page_thinking_single:
                     effective_artifact_data = {
                         **(effective_artifact_data or {}),
