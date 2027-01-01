@@ -140,6 +140,23 @@ def test_a_milestone_with_nothing_open_falls_through_to_the_next(tmp_path, monke
     assert [a[4] for a in q.added] == [[9]]
 
 
+def test_current_fixes_is_fed_first_to_at_most_two_lanes_and_the_rest_of_the_lanes_go_on_in_build_order(tmp_path, monkeypatch):
+    """#9393: the open `current-fixes` milestone is fed before the build order, whatever its place in the milestone list, and
+    takes at most two lanes a round; the third lane takes the build order."""
+    (tmp_path / "harness.toml").write_text("[brief]\nrules = \"\"\n")
+    monkeypatch.setattr(journal, "STATE", tmp_path / "state")
+    monkeypatch.setattr(journal, "append", lambda *a, **k: None)
+    monkeypatch.setattr(waves, "open_milestone_titles", lambda client: ["M1", "current-fixes"])
+    monkeypatch.setattr(waves, "read_milestone", lambda title, client=None: {
+        "M1": [_issue(5, "five"), _issue(6, "six")],
+        "current-fixes": [_issue(20, "twenty"), _issue(21, "twenty-one"), _issue(22, "twenty-two")],
+    }[title])
+    q = FakeQueue([lane("wave-builder-1"), lane("wave-builder-2"), lane("wave-builder-3")])
+    out = waves.run_feed(tmp_path, FakeClient({}), q, fetch=_fetch, cluster=_cluster)
+    assert out["milestone"] == "current-fixes"
+    assert [(a[0], a[4]) for a in q.added] == [("wave-builder-1", [20]), ("wave-builder-2", [21]), ("wave-builder-3", [5])]
+
+
 def test_the_loop_runs_one_round_per_interval_on_its_own_thread_and_never_while_one_runs(tmp_path, monkeypatch):
     import threading
     from fichero_builder import queue
