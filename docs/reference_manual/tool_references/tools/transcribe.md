@@ -49,7 +49,7 @@ Extract text from images (OCR)
 | `language` | string | auto | Language locale, or 'auto' to follow the library's language policy. |
 | `lines_read_by` | string | kraken | When vision_mode='kraken' and no kraken_model is named: 'model' has this step's vision model read each line Kraken found, a few lines per call, so the transcript carries Kraken's own line geometry. Exported as PAGE XML, that is a training set for a Kraken reader (distilling the model into it). One of: kraken, model. |
 | `match_mode` | string | prefer | Match mode. One of: prefer, strict, inform. |
-| `max_image_dimension` | integer | 8192 | Max image size. |
+| `max_image_dimension` | integer | 2048 | Longest side, in pixels, of the page picture the model is sent; never enlarged past the source's own size. 0 sends the source at its own size. Stored with each reading. |
 | `max_items` | integer | 10 | List max items. |
 | `max_tokens` | integer | 8192 | Max response. |
 | `max_words` | integer | 50 | Word limit. |
