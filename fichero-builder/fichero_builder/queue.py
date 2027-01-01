@@ -4661,21 +4661,18 @@ def landing_rate(rows: list[dict], size: int) -> float | None:
 
 def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None = None, spent: float | None = None,
                     swap_mb: float | None = None, now: float | None = None, pressure: str | None = None, free_mb: float | None = None, rss_mb: float = 0.0) -> int:
-    """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check
-    are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is
-    under half SWAP_MB_MAX (or, #7762, the memory pressure is normal and the swap is not tight) and today's spend is under
-    `[spend].day_usd`; down one when the waiting steps reach twice the slots, the load per core reaches twice LOAD_PER_CORE_MAX or
-    the swap is tight (budget.swap_tight: over SWAP_MB_MAX with memory pressure warn or critical or unread, or over SWAP_MB_HARD;
-    the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the
-    start gate in tick_lane reads the count, so a lower one never stops a running writer. One `capacity` row per change, with its reason.
-    The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h
-    of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.free_mb: one sysctl; session_rss_mb: one ps) is read here, once `[loop].lanes_max` is set, unless the caller passes it."""
-    if not LANES_MAX[0]:
+    """local.flow.writers-follow-the-checks (#6589): with `[loop].lanes_max`, the writers go up one while the steps waiting for a check are fewer than the ladder slots (`slots`, or `[check].parallel`), the load per core is under LOAD_PER_CORE_MAX, the swap in use is under half SWAP_MB_MAX (or,
+    #7762, the memory pressure is normal and the swap is not tight) and today's spend is under `[spend].day_usd`; down one when the waiting steps reach twice the slots, the load per core reaches twice LOAD_PER_CORE_MAX or the swap is tight (budget.swap_tight: over SWAP_MB_MAX with memory pressure
+    warn or critical or unread, or over SWAP_MB_HARD; the total in use alone lowers nothing) or the free memory is under one writer's RSS (reason "memory"; up needs two); within [`[loop].lanes_min`, lanes_max]. Only the start gate in tick_lane reads the count, so a lower one never stops a running
+    writer. One `capacity` row per change, with its reason. The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with
+    fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.free_mb: one sysctl; session_rss_mb: one ps) is read here, once `[loop].lanes_max` is set, unless the caller passes it. #9403: with `[queue].workers_max` set (worker_count.pressure_why, .calm) it
+    is also the cap when lanes_max is unset, the floor is 2, a runner unreachable, swap over 85% or the 15-minute load over the land machine's ceiling take one off, and one goes on only under half that ceiling; one such step per 10 minutes."""
+    if not (top := LANES_MAX[0] or worker_count.workers_max(root)):
         WRITERS[0] = 0
         return 0
     free_mb, rss_mb = (budget.free_mb(), budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
-    floor = min(max(1, LANES_MIN[0]), LANES_MAX[0])
-    cur = min(max(WRITERS[0] or workers_n, floor), LANES_MAX[0])
+    floor = min(max(1 if LANES_MAX[0] else worker_count.MIN_WORKERS, LANES_MIN[0]), top)
+    cur = min(max(WRITERS[0] or workers_n, floor), top)
     if not slots:
         try:
             slots = check_tool.load(check_tool.pinned_root(root)).parallel
@@ -4704,15 +4701,16 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
         new, reason = cur - 1, f"checks behind: {waiting} step(s) wait for {slots} check slot(s)"
     elif per_core >= 2 * LOAD_PER_CORE_MAX:
         new, reason = cur - 1, f"load: {per_core:.2f} per core"
+    elif why := worker_count.pressure_why(root, now): new, reason = cur - 1, why
     elif tight or free_mb < rss_mb:
         new, reason = cur - 1, f"swap: {tight}" if tight else f"memory: {free_mb:g} MB free, under one writer's {rss_mb:g} MB"
     elif (free_mb >= 2 * rss_mb and waiting < slots and per_core < LOAD_PER_CORE_MAX and swap_mb is not None
           and (swap_mb < budget.SWAP_MB_MAX / 2 or pressure == "normal")
-          and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held):
+          and (not cap or spent < cap) and (pile_h is None or pile_h < 1) and not held and worker_count.calm(root, now)):
         new, reason = cur + 1, f"room: {waiting} step(s) wait for {slots} check slot(s)"
-    new = min(max(new, floor), LANES_MAX[0])
+    new = min(max(new, floor), top)
     if new != (WRITERS[0] or workers_n):
-        reason = reason or f"bounds: [{floor}, {LANES_MAX[0]}]"
+        reason = reason or f"bounds: [{floor}, {top}]"
         if pace and reason.split(":")[0] in ("pile", "room"):
             PACE_LAST[0] = now
         journal.append("capacity", writers=new, was=WRITERS[0] or workers_n, reason=reason.split(":")[0], waiting=waiting, slots=slots,
@@ -5031,7 +5029,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         _mark("rules-slots-publish")
         if root:
             [_safe(fn, root) for fn in (reload_rules, waves.loop_tick)]  # #6589 reload; #8653 the wave lanes are fed each tick (waves.loop_tick, every FEED_EVERY_S)
-            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag, follow=bool(LANES_MAX[0]))  # #8702: [loop].lanes and [queue].workers are read each tick
+            lanes_n, workers_n = worker_count.tick(root, chains, lanes_n, workers_n, lanes_flag)  # #8702: [loop].lanes and [queue].workers are read each tick
             t = time.time()
             measured, tick_at = (t - tick_at if tick_at else 0.0), t  # #7760: the real gap between ticks, not the sleep
             _safe(follow_capacity, root, workers_n, count_slots(root, tick_s, measured_s=measured))
