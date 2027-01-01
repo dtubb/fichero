@@ -1665,6 +1665,15 @@ images and wait for the owner's ruling on the question of section K. Each step i
 - Files: (to write) the guard `check_doc_screenshots_current` under scripts
 - Done when: `check_doc_screenshots_current --self-test` passes
 
+### Stage 8 — FicheroCore stays done (#9316, #9318)
+
+#### Step 8.1 — FicheroCore stays done (#9316)
+- Behaviours: `code-org.core.package` (built; this step keeps it true); any further behaviour is inferred from the issue title and named by the step that builds it
+- Tests: `fichero/fichero-core/Tests/FicheroCoreTests/PackageShapeTests.swift`
+- Files: `fichero/fichero-core`, `scripts/check_swift_core_boundary.py`
+- Done when: a file that belongs in FicheroCore cannot be added to the app target, and `check_swift_core_boundary` says so
+- Size: M
+
 ## Decisions
 
 - 2026-12-27 manager (`code-org.core.tests-run-hostless`): a test of the package that names a type declared only in the app target does not stay in the package: it moves to `fichero/Tests/Unit/general/` (hosted) unless the type has no UI import, in which case the type moves with `move_to_core` instead; rule 8 of `check_swift_core_boundary` refuses the next one (Step 0.6).
