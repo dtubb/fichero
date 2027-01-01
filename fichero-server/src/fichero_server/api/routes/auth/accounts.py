@@ -846,7 +846,7 @@ def update_user(
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
     if (body.is_owner and not user.is_owner) or (body.password is not None and user.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
-        require_socket(request, "only this Mac's own app can " + ("make someone an owner" if body.password is None else "set the owner's password"))
+        require_socket(request, "only this Mac's own app can make someone an owner" if body.is_owner and not user.is_owner else "only this Mac's own app can set the owner's password")
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
     display_name = None

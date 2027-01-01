@@ -79,7 +79,7 @@ def test_making_someone_owner_and_setting_their_password_in_one_patch_is_socket_
     body = {"password": "a chosen one", "is_owner": True}
 
     over_tcp = harness.client().patch(f"/api/users/{alice.id}", json=body, headers=headers)
-    assert over_tcp.status_code == 403 and "this Mac's own app" in over_tcp.text, over_tcp.text
+    assert over_tcp.status_code == 403 and "can make someone an owner" in over_tcp.text, over_tcp.text
     after = harness.app_db.get_user(alice.id)
     assert after.password_hash == alice.password_hash and not after.is_owner, "nothing was written"
 
