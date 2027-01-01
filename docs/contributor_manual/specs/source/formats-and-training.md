@@ -218,7 +218,10 @@ Rules for every format
   page's transcription: one reading on one segment with no box, anchored to the page and marked
   `shape: unstated` (`fichero-server/tests/unit/importers/test_a_txt_beside_its_image_becomes_its_transcription.py::test_the_text_becomes_one_reading_on_its_page_with_no_box`;
   the Florentine Codex page, CC BY-NC-ND, runs from the local corpus only:
-  `::test_the_florentine_codex_page_arrives_whole`). A `.txt` is never recognised by its extension:
+  `::test_the_florentine_codex_page_arrives_whole`). **A `NAME.gt.txt` beside `NAME.*`** is that image's
+  ground-truth transcription, a pass marked ground truth and never a document of its own, in a folder
+  import and a multi-file drop alike (`fichero-server/tests/unit/importers/test_a_gt_txt_beside_its_image_is_its_ground_truth.py`).
+  A `.txt` is never recognised by its extension:
   one with no image of its stem, or YOLO labels, is left as before
   (`::test_a_txt_with_no_image_of_its_stem_stays_an_ordinary_file`,
   `::test_yolo_labels_named_after_their_image_are_not_read_as_a_transcription`). One file can be
