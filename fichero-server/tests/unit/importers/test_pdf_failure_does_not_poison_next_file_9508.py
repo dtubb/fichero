@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import shutil
 
+import pytest
+
 from fichero_server.importers import ingest as ingest_module
 from fichero_server.models import Status
 from tests.fixture_paths import sample_file
@@ -223,3 +225,45 @@ def test_a_page_that_cannot_be_removed_keeps_its_artifacts(db, tmp_path, monkeyp
     for page in kept:
         assert page.status == Status.failed
         assert db.query(Artifact, document_id=page.id), f"kept page {page.id} lost its artifacts"
+
+
+def test_a_crash_between_page_batches_does_not_poison_the_reimport(db, tmp_path, monkeypatch):
+    """The process dies after page 1's batch and before page 2's: the PDF row left behind is marked incomplete, is not
+    counted as imported by dedup, and the next import of the same file replaces it with a whole PDF (#9508)."""
+    from fichero_server.models import DocType, Document
+
+    folder = _folder_with_pdf(tmp_path)
+    monkeypatch.setattr(ingest_module, "_PDF_PAGE_BATCH", 1)
+
+    real_artifacts = ingest_module._save_pdf_page_artifacts
+    calls = {"n": 0}
+
+    def crash_on_the_second_page(page_doc, *args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise KeyboardInterrupt("forced: the process stops between batches")
+        return real_artifacts(page_doc, *args, **kwargs)
+
+    monkeypatch.setattr(ingest_module, "_save_pdf_page_artifacts", crash_on_the_second_page)
+    # A process that dies runs no cleanup: the failure handler's discard does not run either.
+    discard_for_real = ingest_module.discard_failed_pdf
+    monkeypatch.setattr(ingest_module, "discard_failed_pdf", lambda *args, **kwargs: None)
+
+    with pytest.raises(KeyboardInterrupt):
+        ingest_module.ingest_folder(folder, db=db, auto_embed=False)
+
+    stale = [d for d in db.query(Document) if d.name == "long_book.pdf"]
+    assert len(stale) == 1 and stale[0].metadata.get("pages_incomplete") is True, "the crash left no incomplete marker"
+    checksum = stale[0].metadata["checksum"]
+    assert all(source != checksum for source, _ in db.ingest_dedup_keys()), "dedup counts the incomplete PDF as imported"
+
+    monkeypatch.setattr(ingest_module, "_save_pdf_page_artifacts", real_artifacts)
+    monkeypatch.setattr(ingest_module, "discard_failed_pdf", discard_for_real)
+    ingest_module.ingest_folder(folder, db=db, auto_embed=False)
+
+    pdfs = [d for d in db.query(Document) if d.name == "long_book.pdf"]
+    assert len(pdfs) == 1, "the stale incomplete row was not replaced"
+    assert pdfs[0].status != Status.failed
+    assert "pages_incomplete" not in pdfs[0].metadata or pdfs[0].metadata["pages_incomplete"] is False
+    pages = [d for d in db.query(Document) if d.doc_type == DocType.page and d.parent_id == pdfs[0].id]
+    assert len(pages) == 3, f"the reimported PDF has {len(pages)} of its 3 pages"

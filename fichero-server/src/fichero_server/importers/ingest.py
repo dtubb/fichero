@@ -525,6 +525,10 @@ def ingest_file(
         # save to the end, the caller's on_saved included, removes its rows, pages and library copy. The MOVE source
         # goes only after every step has succeeded.
         try:
+            if file_type == FileType.pdf:
+                # Marked until its pages are all committed: a crash before then leaves a row dedup must not count (#9508).
+                _discard_incomplete_pdf_imports(db, str(path))
+                doc.metadata["pages_incomplete"] = True
             db.save(doc)
             if text_extraction_failed:
                 logger.warning(
@@ -547,6 +551,9 @@ def ingest_file(
                     doc, content_path, db, auto_embed=auto_embed
                 )
                 import_annotations_best_effort(db, doc, content_path, created_pages)
+                with db.transaction():
+                    doc.metadata["pages_incomplete"] = False
+                    db.save(doc)
                 def _page_text(page: object) -> str:
                     if isinstance(page, dict):
                         return (page.get("content") or "").strip()
@@ -660,6 +667,19 @@ def _load_companion_json(path: Path) -> dict[str, Any] | None:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         logger.warning("Failed to parse companion metadata %s: %s", sidecar, exc)
     return None
+
+
+def _discard_incomplete_pdf_imports(db: Database, source_path: str) -> None:
+    """Remove the PDF rows a crash left incomplete at this source, with their pages, before the file is imported again (#9508)."""
+    from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
+
+    stale = db.execute_fetchall(
+        "SELECT id FROM documents WHERE json_extract_string(metadata, '$.pages_incomplete') = 'true' "
+        "AND json_extract_string(metadata, '$.source_path') = ?",
+        [source_path],
+    )
+    for (doc_id,) in stale:
+        remove_document_subtree(db, descendant_document_ids(db, doc_id))
 
 
 def _create_pdf_page_children(

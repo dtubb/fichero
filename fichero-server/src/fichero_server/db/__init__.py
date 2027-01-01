@@ -2128,7 +2128,7 @@ class Database(DatabaseEmbeddingMixin):
                        json_extract_string(metadata, '$.source_path'), path),
                    json_extract_string(metadata, '$.checksum')
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.checksum') IS NOT NULL
             """
         if root_id is None:
