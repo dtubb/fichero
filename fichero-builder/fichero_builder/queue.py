@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import importlib
 import contextlib
+import copy
 import faulthandler
 import json
 import os
@@ -205,11 +206,22 @@ def path() -> Path:
     return journal.STATE / "queue.json"
 
 
+LANES_PARSED: dict = {}  # #9330: the file's (path, mtime_ns, size) and its parsed lanes; a tick's many reads parse it once
+
+
 def load() -> list[dict]:
-    lanes = json.loads(path().read_text())["lanes"] if path().is_file() else []
-    for x in lanes:  # 2026-11-27 10:52-11:15: two lanes with no `paused` key crashed every tick in idle_alert, and launchd restarted the loop into it
-        x.setdefault("paused", False)
-    return lanes
+    """The lanes of queue.json, as a copy: a caller may edit what it gets, and `store` writes it back. Parsed again only when the file changed."""
+    p = path()
+    if not p.is_file():
+        return []
+    st = p.stat()
+    key = (str(p), st.st_mtime_ns, st.st_size)
+    if LANES_PARSED.get("key") != key:
+        lanes = json.loads(p.read_text())["lanes"]
+        for x in lanes:  # 2026-11-27 10:52-11:15: two lanes with no `paused` key crashed every tick in idle_alert, and launchd restarted the loop into it
+            x.setdefault("paused", False)
+        LANES_PARSED.update(key=key, lanes=lanes)
+    return copy.deepcopy(LANES_PARSED["lanes"])
 
 
 RESUME: dict = {}  # tid -> the record of a train a restart cut off, to run again from its candidate (`train_when_due`)
