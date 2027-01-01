@@ -1,4 +1,3 @@
-import FicheroCore
 import SwiftUI
 
 extension ArtifactPanel {
@@ -60,7 +59,7 @@ extension ArtifactPanel {
         switch kind {
         case .pageContent: return nil
         case .artifact(let artifact):
-            return RunNameDate.text(artifact.createdAt)
+            return artifact.createdText
         }
     }
 

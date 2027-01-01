@@ -75,7 +75,7 @@ struct InspectorTextSection: View {
                 Text(reading.content).font(BundledFonts.shared.font(.body)).textSelection(.enabled)
             }
             HStack(spacing: 8) {
-                Text(detail(reading, counts: counts)).font(.caption).foregroundStyle(.secondary)
+                Text(Self.detail(reading, counts: counts, counting: text.counting)).font(.caption).foregroundStyle(.secondary)
                 if reading.producerRunId != nil {
                     Button("View Run") {
                         guard let threadId = RunTraceLink.threadId(reading.producerRunId) else { return }
@@ -102,7 +102,7 @@ struct InspectorTextSection: View {
     }
 
     /// Who made it, who wrote it down, the guideline, and -- for the one that counts -- why.
-    private func detail(_ reading: InspectorText.Reading, counts: Bool) -> String {
+    static func detail(_ reading: InspectorText.Reading, counts: Bool, counting: [String: InspectorText.Counting]) -> String {
         var parts = [reading.whoRead ?? reading.maker.capitalized]
         if let step = reading.producerStep { parts.append(step) }
         if let author = reading.author { parts.append(author) }
@@ -114,7 +114,7 @@ struct InspectorTextSection: View {
         if let confidence = reading.machineConfidence { parts.append("confidence \(Int((confidence * 100).rounded()))%") }
         if reading.correctsId != nil { parts.append("a correction") }
         if reading.readFromRenditionId != nil { parts.append("read from another image") }
-        if counts, let why = text.counting[reading.kind]?.why { parts.append(why.label) }
+        if counts, let why = counting[reading.kind]?.why { parts.append(why.label) }
         return parts.joined(separator: " · ")
     }
 }

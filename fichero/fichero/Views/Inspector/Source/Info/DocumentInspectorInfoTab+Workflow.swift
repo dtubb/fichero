@@ -79,7 +79,7 @@ struct WorkflowProvenancePanel: View {
                             .lineLimit(1)
                     }
                     if let started = run.startedAt, !started.isEmpty {
-                        Text(dateText(started))
+                        Text(Self.dateText(started))
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.tertiary)
                     }
@@ -112,7 +112,7 @@ struct WorkflowProvenancePanel: View {
         .accessibilityLabel(unavailable ?? "View this run's trace")
     }
 
-    private func dateText(_ iso: String) -> String {
+    static func dateText(_ iso: String) -> String {
         // Use the canonical lenient parser: a bare .withFractionalSeconds formatter
         // REJECTS whole-second engine timestamps, which would render the raw ISO
         // string instead of a date (sibling of the sortNewestFirst bug, #4016).
