@@ -402,23 +402,11 @@ extension WorkflowBarPolicy {
         providerDisplayNames[provider.lowercased()] ?? provider
     }
 
-    /// Short enough for a menu row, precise enough to separate two passes:
-    /// the clock for today, the day for this year, the year beyond that.
+    /// A menu row's date and time: `RunNameDate.text`, the one formatter.
     static func provenanceTime(
         _ date: Date, now: Date = Date(), calendar: Calendar = .current
     ) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = .autoupdatingCurrent
-        if calendar.isDate(date, inSameDayAs: now) {
-            formatter.dateStyle = .none
-            formatter.timeStyle = .short
-        } else if calendar.component(.year, from: date)
-                    == calendar.component(.year, from: now) {
-            formatter.setLocalizedDateFormatFromTemplate("MMMd")
-        } else {
-            formatter.setLocalizedDateFormatFromTemplate("MMMdyyyy")
-        }
-        return formatter.string(from: date)
+        RunNameDate.text(date, now: now, calendar: calendar)
     }
 
     private static func normalized(_ value: String?) -> String? {

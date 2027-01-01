@@ -403,7 +403,7 @@ private struct ArtifactRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Text(artifact.createdAt, format: .relative(presentation: .named))
+            Text(RunNameDate.text(artifact.createdAt))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
