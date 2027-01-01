@@ -35,6 +35,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import httpx
@@ -336,3 +337,89 @@ def test_sharing_dual_bind_serves_uds_and_https(dual_engine):
         assert client.get(AUTH_ENDPOINT).status_code == 401
         ok = client.get(AUTH_ENDPOINT, headers=engine.auth_header)
         assert ok.status_code == 200, f"got {ok.status_code}: {ok.text[:200]}"
+
+
+NOTE_TITLE = "Round-trip note"
+NOTE_BODY = "Written once over each transport, read back the same."
+
+
+def _write_and_read_back(request, library: Path) -> dict[str, object]:
+    """Create a library, write one note (a document row) into it, read the note back.
+
+    `request` is a `(method, path, **kwargs) -> httpx.Response` callable bound to one transport
+    and its auth. Returns only the fields the write set, so a per-process id or timestamp cannot
+    differ between transports.
+    """
+    library_header = {"X-Fichero-Library-Path": str(library)}
+    created = request("POST", "/api/library", json={"path": str(library)})
+    assert created.status_code in {200, 201}, created.text[:300]
+
+    note = request(
+        "POST", "/api/notes", json={"title": NOTE_TITLE, "body": NOTE_BODY}, headers=library_header
+    )
+    assert note.status_code in {200, 201}, note.text[:300]
+
+    read = request("GET", f"/api/notes/{note.json()['id']}", headers=library_header)
+    assert read.status_code == 200, read.text[:300]
+    return {"title": read.json()["title"], "body": read.json()["body"]}
+
+
+@contextmanager
+def _auth_on_in_process_app(token: str, token_dir: Path):
+    """The in-process app with auth ON. `tests/conftest.py` imports api.main with auth off for the
+    whole session, so this reloads it with auth on and restores the suite default after. The token
+    file goes to a temp dir, never the user's real one."""
+    import importlib
+
+    import fichero_server.api.main as api_main
+
+    env = pytest.MonkeyPatch()
+    env.setenv("FICHERO_DISABLE_AUTH", "0")
+    env.setenv("FICHERO_BOOTSTRAP_TOKEN", token)
+    env.setenv("FICHERO_TOKEN_DIR", str(token_dir))
+    try:
+        reloaded = importlib.reload(api_main)
+        yield reloaded.app
+    finally:
+        env.undo()
+        importlib.reload(api_main)
+
+
+def test_a_write_reads_back_the_same_over_each_transport(uds_engine, https_engine):
+    """spec: transport-http-uds (transport.same-result, #8883). One note is written and read back
+    over UDS, over HTTPS and over the in-process app with auth on. The three read-backs
+    must be equal. "Document" here is a note row, the engine's own Document-table write."""
+    from starlette.testclient import TestClient
+
+    # The library must sit under an allowed root (main._is_allowed_library_path: /tmp, not the
+    # checkout's tmp_path), so each leg's library goes under a short /tmp dir, removed after.
+    root = Path(tempfile.mkdtemp(dir="/tmp", prefix="fichero-rt-"))
+    try:
+        seen: dict[str, dict[str, object]] = {}
+
+        for label, engine in (("uds", uds_engine), ("https", https_engine)):
+            with httpx.Client(timeout=15, **engine.client_kwargs) as client:
+                def request(method, path, _client=client, _engine=engine, **kwargs):
+                    headers = {**_engine.auth_header, **kwargs.pop("headers", {})}
+                    return _client.request(method, path, headers=headers, **kwargs)
+
+                seen[label] = _write_and_read_back(request, root / label / "round-trip.fichero")
+
+        token = secrets.token_urlsafe(24)
+        with _auth_on_in_process_app(token, root / "token") as app:
+            with TestClient(app, base_url="http://localhost") as client:
+                # Auth must really be on for this leg: without it the leg proves nothing.
+                assert client.get(AUTH_ENDPOINT).status_code == 401
+
+                def request(method, path, _client=client, **kwargs):
+                    headers = {"Authorization": f"Bearer {token}", **kwargs.pop("headers", {})}
+                    return _client.request(method, path, headers=headers, **kwargs)
+
+                seen["in_process"] = _write_and_read_back(
+                    request, root / "in_process" / "round-trip.fichero"
+                )
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+    assert seen["uds"] == {"title": NOTE_TITLE, "body": NOTE_BODY}, seen
+    assert seen["uds"] == seen["https"] == seen["in_process"], seen
