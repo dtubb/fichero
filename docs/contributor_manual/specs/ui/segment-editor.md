@@ -877,6 +877,12 @@ See section 7.2 below for what exists. The design:
   pressure and tilt where given; `RegionInteractionLayer` loses its `#if os(macOS)`; the
   decisions in `SegmentEditingMode` and the tools above read the event, never the platform.
 
+**Which reading is being edited (2027-01-01, #9543, #9547).** The editor's head and the Segments list's head name the
+reading whose regions and lines are on screen and the order shown, by the one name of `../source/readings-and-runs.md`
+(`runs.orders.editor-says-what-it-edits`, `runs.orders.named-by-their-reading`); every tool in this file acts on that
+reading's segments only. Editing a reading that is not the page's working reading is allowed and is said before the
+first change.
+
 ### Integration
 
 - `segment-editor.export-carries-every-edit` — **[PARTIAL]** (→ #4943; engine; ties to `../source/formats-and-training.md`)

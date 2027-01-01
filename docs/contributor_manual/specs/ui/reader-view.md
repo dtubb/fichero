@@ -728,6 +728,14 @@ Added by the UX review (2026-12-10); each is the owner's, as 1 to 9 are:
 13. **The Disagree lens:** kept as a lens of its own (recommended: it needs no column picked), or folded into Show
     Differences?
 
+## The Reader's readings menu (2027-01-01, #9543; DRAFT)
+
+The Reader's head today has a Pass menu and, under View As, a Showing submenu; they list overlapping things under two
+naming rules. They become one readings menu, grouped by run as the Showing submenu is, mounted in the Reader's head,
+the Source pane's head and View As > Showing: `runs.list.one-readings-menu` and `runs.list.same-order-everywhere` in
+`../source/readings-and-runs.md` (#9553). The lens label, a line's versions and the shown-reading label use the same
+name and the date and time made (`runs.name.one-renderer-in-the-app`, #9546; `runs.name.dates-are-absolute`, #9545).
+
 ## The Reader's Graph lens: what it shows and why it is empty or broken (spec review, owner 2026-12-31; #9414)
 
 Written from the code. Nothing here was run: the app was not launched and no failing response was captured, so

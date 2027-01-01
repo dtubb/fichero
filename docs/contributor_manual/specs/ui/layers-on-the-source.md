@@ -285,6 +285,12 @@ a box and how sure it is stay as its stroke (`layers.state.drawn`), not its colo
   model's item is dashed until a person confirms it, solid once confirmed (or when a person made
   it), and hidden once rejected. The hover says it in words ("Proposed by <model>, not reviewed").
 
+**Naming the maker (2027-01-01, #9543).** Where a layer says who made an item (a tooltip, a hover, the legend, the
+What to Show menu's choice of reading), it uses the one name `source/readings-and-runs.md` defines
+(`runs.name.one-rule`): the step, the maker and the date and time made, from the engine's field, never a stored kind
+or a model path assembled in the view. A layer drawn from a reading other than the page's working reading says which
+reading it is drawn from, by that name (`runs.working.named-and-why`).
+
 ### F. Notes as a layer
 
 - `layers.notes.marks-drawn` — **[OK]** annotations (highlight, note, rating, bookmark, comment,

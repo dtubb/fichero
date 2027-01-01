@@ -1165,6 +1165,12 @@ math, not a mounted pane" lesson.
 - `panes.browse.library-narrow-left` — **[GAP, RULED]** (#4877) the Browse workspace's Library
   pane should be narrow, docked to the left edge — not the wider icon-strip composition the
   table above currently states. Not built as ruled.
+**Compare, by the one name (2027-01-01, #9543).** The `panes.compare.*` lines below head each column with the
+reading's short name from `../source/readings-and-runs.md` (`runs.name.one-rule`). Which readings can be set side by
+side (any two to four, on one pass or not), how their lines are paired, and the agreed, differing and unpaired marks
+are `runs.compare.any-two-across-readings` and `runs.compare.agreed-and-differing` (#9556); the way in from any list is
+`runs.compare.compare-with-from-any-list` (#9557).
+
 - `panes.compare.two-images-plus-inspector` — **[GAP, RULED]** (#4877) the Compare workspace
   should be two columns of images side by side, plus the Inspector as the third element —
   replacing the current composition's reading pane. Not built as ruled.
