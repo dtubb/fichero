@@ -10,6 +10,7 @@ import fcntl
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -137,6 +138,15 @@ def cached_rows() -> int:
     """How many parsed rows the process holds across every key (#8550)."""
     with _CACHED_LOCK:
         return sum(len(c[2]) for c in _CACHED.values())
+
+
+def own_rss_mb() -> float | None:
+    """This process's resident memory in MB (`ps -o rss=`, in KB), or None when ps gives no figure. Each loop tick journals it, so growth shows (#8550)."""
+    try:
+        out = subprocess.run(["ps", "-o", "rss=", "-p", str(os.getpid())], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return round(int(out) / 1024, 1) if out.isdigit() else None
 
 
 def status_rows() -> list[dict]:

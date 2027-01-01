@@ -362,6 +362,7 @@ def heartbeat_limit(rows: list[dict], tick_s: float, ticks: int, now: float) -> 
 
 
 WATCHDOG_WINDOW_S, WATCHDOG_MAX, STACKS_KEPT = 3600.0, 3, 10  # #9172: this many restarts in the window page instead; no tick for HEARTBEAT_MAX_S restarts
+LOOP_RSS_MAX_MB = 2048  # #8550: a loop whose newest tick reports more resident MB restarts between trains. ponytail: a fixed figure; lower it once the tick rows' rss_mb show the flat level
 
 
 def _dump_loop_stacks(pid: int, to: Path) -> None:
@@ -377,7 +378,8 @@ def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=
     A live loop (`queue.other_loop`: never a pid a reboot left behind) with no `loop tick` row since HEARTBEAT_MAX_S after the later of its last tick and its start (loop.pid's mtime) dumps the loop's stacks, ends it and its tree and starts
     a new one (`queue.restart_loop`: loop.pid names it, so a KeepAlive loop refuses to run beside it), with one `loop restarted-by-watchdog` row and
     one push. WATCHDOG_MAX restarts inside an hour restart nothing more: one push and a `watchdog-gave-up` row, written only once the push went
-    out (a push that failed is a `page-failed` row and is tried again). Returns ok, no-loop, restarted, refused, gave-up, gave-up-quiet or page-failed."""
+    out (a push that failed is a `page-failed` row and is tried again). #8550: a loop whose newest tick reports `rss_mb` over LOOP_RSS_MAX_MB is
+    restarted the same way, but only between trains. Returns ok, no-loop, restarted, refused, gave-up, gave-up-quiet or page-failed."""
     from fichero_builder import queue  # restart_loop lives in the queue, which imports this module
     t = time.time() if now is None else now
     ts = lambda r: time.mktime(time.strptime(r["ts"], "%Y-%m-%dT%H:%M:%S"))  # noqa: E731
@@ -390,9 +392,15 @@ def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=
     except OSError:
         started = 0.0
     ticks = [x for x in (ts(r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick") if x >= started]
-    if t - max([started, *ticks]) < HEARTBEAT_MAX_S:
+    silent = t - max([started, *ticks]) >= HEARTBEAT_MAX_S
+    last_rss = next((r.get("rss_mb") for r in reversed(rows) if r.get("event") == "loop" and r.get("state") == "tick"), None)  # #8550: the newest tick's RSS
+    bloated = last_rss is not None and last_rss > LOOP_RSS_MAX_MB and not queue.train_running()  # never during a train
+    if not silent and not bloated:
         return "ok"
-    why = f"no loop tick for {int(t - ticks[-1])} s" if ticks else f"no loop tick since the loop started {int(t - started)} s ago"
+    if silent:
+        why = f"no loop tick for {int(t - ticks[-1])} s" if ticks else f"no loop tick since the loop started {int(t - started)} s ago"
+    else:
+        why = f"loop RSS {last_rss:g} MB over the {LOOP_RSS_MAX_MB} MB limit, between trains"
     send = push or nightly.text_owner
     recent = [ts(r) for r in rows if r.get("state") == "restarted-by-watchdog" and t - ts(r) < WATCHDOG_WINDOW_S]
     if len(recent) >= WATCHDOG_MAX:

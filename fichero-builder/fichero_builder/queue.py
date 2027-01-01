@@ -5067,6 +5067,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
         if heartbeat:  # dev-workflows.run.loop: a watchdog reads the gap between these
             journal.append("loop", state="tick", lanes=[f"{x['id']} {x['cursor']}/{len(x['steps'])}" for x in load()], busy=busy,
                            sessions=len(handles),  # the worker sessions this loop holds (#6887)
+                           rss_mb=journal.own_rss_mb(),  # this loop's resident MB: growth shows in the journal (#8550)
                            took=round(sum(PHASES.values()), 1), phases={k: round(v, 1) for k, v in PHASES.items() if v >= 1})  # #7762
         if heartbeat and root:  # local.safe.known-good-sha, local.safe.canary-reverts (#7762)
             _safe(safety_tick, root, sum(PHASES.values()))

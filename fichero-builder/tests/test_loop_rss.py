@@ -28,7 +28,7 @@ def test_own_rss_mb_reads_this_process_in_megabytes():
 def test_each_tick_row_carries_the_loop_rss(state, monkeypatch):
     lane(state)
     monkeypatch.setattr(journal, "own_rss_mb", lambda: 1234.5)
-    run(Fake())
+    run(Fake(), heartbeat=True)  # the tick row is written only by a heartbeat loop
     ticks = [r for r in journal.read() if r.get("event") == "loop" and r.get("state") == "tick"]
     assert ticks and all(r["rss_mb"] == 1234.5 for r in ticks), ticks
 
