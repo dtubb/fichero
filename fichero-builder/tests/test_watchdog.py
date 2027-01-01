@@ -202,3 +202,32 @@ def test_a_silent_session_is_left_alone_while_its_try_runs(w):
     w.output["l1"] = T0
     w.run(lanes(), [], T0 + 25 * 60, median=lambda rows, lane: None, try_running=lambda lane: True)
     assert w.alerts == [] and w.nudges == []
+
+
+class _CountingRows(list):
+    scans = 0
+
+    def __iter__(self):
+        type(self).scans += 1
+        return super().__iter__()
+
+    def __reversed__(self):
+        type(self).scans += 1
+        return super().__reversed__()
+
+
+def test_causes_scans_the_journal_a_fixed_number_of_times_however_many_lanes_run_step_9332(w):
+    from fichero_builder import nightly
+    many = [{"id": f"l{i}", "cursor": 0, "steps": [{"step": "s1", "state": "sent", "head": "bbbbbbbbbbbb"}]} for i in range(20)]
+    base = []
+    for i in range(20):
+        for n in range(30):  # 30 landed steps per lane, then the cursor step sent long ago
+            base += [{"event": "queue", "lane": f"l{i}", "step": f"p{n}", "state": "sent", "ts": _ts(T0 + n * 100)},
+                     {"event": "queue", "lane": f"l{i}", "step": f"p{n}", "state": "landed", "ts": _ts(T0 + n * 100 + 60)}]
+        base.append({"event": "queue", "lane": f"l{i}", "step": "s1", "state": "sent", "ts": _ts(T0 + 5000)})
+    rows = _CountingRows(base)
+    _CountingRows.scans = 0
+    out = watchdog.causes(many, rows, T0 + 5000 + 9000, lambda lane: None, lambda r: 0.0, nightly.median_land_s)
+    assert len(out) == 20 and {c["kind"] for c in out} == {"slow-step"}
+    assert _CountingRows.scans <= 2, f"the journal was scanned {_CountingRows.scans} times for 20 lanes"
+    assert out == watchdog.causes(many, list(base), T0 + 5000 + 9000, lambda lane: None, lambda r: 0.0, nightly.median_land_s)

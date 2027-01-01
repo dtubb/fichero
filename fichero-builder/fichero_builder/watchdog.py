@@ -82,12 +82,17 @@ def causes(lanes: list[dict], rows: list[dict], now: float, last_output: Callabl
     """Every slow thing now: [{key, lane, step, kind, why, period}]; `period` is how long one more strike waits."""
     out = []
     running = {}
+    by_lane: dict[str, list[dict]] = {}  # one pass: each lane's queue rows, in order (#9332)
+    for r in rows:
+        if r.get("event") == "queue":
+            by_lane.setdefault(r.get("lane"), []).append(r)
     for lane in lanes:
         if (s := watched(lane, only)) is None:
             continue
         running[lane["id"]] = s
-        since = sent_at(rows, lane["id"], s["step"])
-        med = median(rows, lane["id"])
+        lane_rows = by_lane.get(lane["id"], [])
+        since = sent_at(lane_rows, lane["id"], s["step"])
+        med = median(lane_rows, lane["id"])
         seen = last_output(lane)
         busy = try_running(lane) or bool(seen and now - seen < SILENT_S)  # #8256: a running try or a pane that printed lately is work
         limit = max(SLOW_FACTOR * (med or 0), SLOW_FLOOR_S)
