@@ -42,7 +42,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
@@ -86,7 +86,7 @@ PART_HEAD = re.compile(r"(?m)^## PART (\d+) \(((?:#\d+(?:, )?)+)\)$")  # a batch
 def load_cfg(root) -> None:
     """`[queue]` of harness.toml into CFG. A bad value is a ValueError, never a default."""
     f = Path(root) / "harness.toml"
-    q = tomllib.loads(f.read_text()).get("queue", {}) if f.is_file() else {}
+    q = toml_cache.parse(f).get("queue", {})  # #9331: one parse of the file per change, shared with the [check] read below
     if unknown := sorted(set(q) - {"workers", "workers_max", "batch_max", "session", "session_max_context", "session_max_steps"}):
         raise ValueError(f"[queue] has no key {', '.join(unknown)}")
     cfg = {"batch_max": int(q.get("batch_max", 4)), "session": str(q.get("session", "lane")),
@@ -96,7 +96,7 @@ def load_cfg(root) -> None:
     if cfg["batch_max"] < 1 or cfg["session_max_steps"] < 1 or not 0 < cfg["session_max_context"] <= 1:
         raise ValueError(f"[queue] batch_max and session_max_steps are at least 1, session_max_context is in (0, 1]: {cfg}")
     CFG.update(cfg)
-    toml = tomllib.loads(f.read_text()) if f.is_file() else {}
+    toml = toml_cache.parse(f)
     TEST_PYTHON[0] = str(toml.get("check", {}).get("python") or "")
     PER_STAGE[0], CFG["small_builder"], WRITER_LADDER[0] = bool(toml.get("review", {}).get("per_stage", False)), models.SMALL_ROLE in toml.get("models", {}), tuple(toml.get("loop", {}).get("writer_ladder", ()))  # #8216: writer_ladder[0] writes a step's first session
 
@@ -4813,19 +4813,21 @@ def rotation(order: tuple, lanes: list[dict]) -> str:
 def reload_rules(root) -> None:
     """#6589: `[loop]` of harness.toml, read at every tick: a new lane in `only` needs no restart. An unreadable file keeps what was set."""
     f = Path(root) / "harness.toml"
+    if not f.is_file():  # an absent file keeps what was set
+        return
     try:
-        cfg = tomllib.loads(f.read_text()).get("loop", {})
+        cfg = toml_cache.parse(f).get("loop", {})  # #9331: one parse per change of the file for every section below
     except (OSError, tomllib.TOMLDecodeError):
         return
     apply_loop_cfg(cfg)
     from_roadmap(root, cfg)
     try:
-        TRAIN[0] = train.load(tomllib.loads(f.read_text()))
+        TRAIN[0] = train.load(toml_cache.parse(f))
         train.REDS[0] = TRAIN[0]  # local.reds.one-list: the judges read [train].reds_list and its limits from here
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [train] and says so
         journal.append("loop", state="train-cfg-refused", detail=str(e)[:300])
     try:
-        TIP[0] = tip_watch.load(tomllib.loads(f.read_text()))
+        TIP[0] = tip_watch.load(toml_cache.parse(f))
     except (ValueError, tomllib.TOMLDecodeError) as e:
         journal.append("loop", state="tip-cfg-refused", detail=str(e)[:300])
     try:
@@ -4834,28 +4836,41 @@ def reload_rules(root) -> None:
         journal.append("loop", state="queue-cfg-refused", detail=str(e)[:300])
 
 
-def publish_rules(root, feed) -> None:
-    """local.perf.caps-reread-each-tick (#6851): a lane's run reads its caps from `<feed>/rules.json` every tick, because its --root is
-    a pinned copy and the owner's own override is unreadable to the jail user. Written from the live rules file, checked first (a bad
-    table raises and leaves the last good copy), then renamed into place, readable by all."""
+def rules_doc(root) -> dict:
+    """The rules a lane's rules.json carries, read from the live rules file; a bad [spend] table raises."""
     doc = {"spend": watcher.table(root), "models": models.load(root)}
     watcher.parse(doc["spend"])
+    return doc
+
+
+def publish_rules(root, feed, doc: dict | None = None) -> None:
+    """local.perf.caps-reread-each-tick (#6851): a lane's run reads its caps from `<feed>/rules.json` every tick, because its --root is
+    a pinned copy and the owner's own override is unreadable to the jail user. Written from the live rules file, checked first (a bad
+    table raises and leaves the last good copy), then renamed into place, readable by all. #9331: `doc` is the tick's rules_doc, read
+    once for every lane; the file is rewritten only when its content changed or the lane has none yet."""
+    doc = rules_doc(root) if doc is None else doc
+    text = json.dumps(doc)
+    dest = Path(feed) / "rules.json"
+    if dest.is_file() and dest.read_text() == text:
+        return
     tmp = Path(feed) / ".rules.json.tmp"  # the feed is the owner's 0755 folder: no worker can plant this name
-    tmp.write_text(json.dumps(doc))
+    tmp.write_text(text)
     tmp.chmod(0o644)
-    tmp.replace(Path(feed) / "rules.json")
+    tmp.replace(dest)
 
 
 PUBLISH_ERR = [""]  # the last publish failure told, so a bad rules file gives one row, not one a tick
 
 
 def publish_all(root, out=print) -> None:
-    """Every lane with a live feed gets the current rules; a failure is told once and the lanes keep their last copy."""
+    """Every lane with a live feed gets the current rules; a failure is told once and the lanes keep their last copy. The rules are read once per tick."""
+    doc = None
     for lane in load():
         if not lane.get("feed") or not Path(lane["feed"]).is_dir():
             continue
         try:
-            publish_rules(root, lane["feed"])
+            doc = rules_doc(root) if doc is None else doc
+            publish_rules(root, lane["feed"], doc)
         except (OSError, ValueError) as e:
             if str(e) != PUBLISH_ERR[0]:
                 journal.append("rules", state="warning", detail=f"rules.json not published, the lanes keep their last caps: {e}"[:300])
