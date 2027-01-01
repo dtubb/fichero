@@ -32,9 +32,30 @@ def test_rulings_are_cited_by_file_and_line():
 
 
 def test_open_decisions_are_the_alerts_cited_by_id():
-    rows = [{"ts": "2027-01-01T08:00:00", "event": "alert", "id": "a-1", "why": "the check red on base"}]
+    rows = [{"ts": "2027-01-01T08:00:00", "event": "alert", "id": "a-1", "what": "the check red on base"}]
     text = ho.build(rows, RULINGS)
-    assert "a-1" in text and "the check red on base" in text
+    assert "a-1: the check red on base" in text
+
+
+def test_an_answered_alert_is_not_an_open_decision():
+    rows = [{"ts": "2027-01-01T08:00:00", "event": "alert", "id": "a-1", "what": "old"},
+            {"ts": "2027-01-01T08:05:00", "event": "alert-answer", "id": "a-1", "ok": True}]
+    assert "a-1" not in ho.build(rows, RULINGS)
+
+
+def test_a_step_that_landed_on_a_train_is_not_open():
+    rows = [q("1.1", "train", issues=[5]), {"ts": "2027-01-01T10:00:00", "event": "landed", "step": "done", "issues": [5], "left_open": []}]
+    assert "1.1" not in ho.build(rows, RULINGS)
+
+
+def test_a_train_landing_that_left_an_issue_open_keeps_the_step_open():
+    rows = [q("1.1", "train", issues=[5]), {"ts": "2027-01-01T10:00:00", "event": "landed", "step": "done", "issues": [5], "left_open": [5]}]
+    assert "wave-1 1.1: train" in ho.build(rows, RULINGS)
+
+
+def test_rows_with_no_step_are_not_steps():
+    rows = [q("-", "train-requeued"), q("-", "brief-renewed")]
+    assert "wave-1 -" not in ho.build(rows, RULINGS)
 
 
 def test_the_handoff_is_bounded_to_about_two_thousand_tokens():
@@ -56,7 +77,7 @@ def test_gather_reads_the_window_of_the_journal_and_the_manager_rulings(tmp_path
     (state / "journal.jsonl").write_text("\n".join(json.dumps(r) for r in [
         {"ts": "2026-12-31T23:00:00", "event": "queue", "lane": "wave-1", "step": "0.9", "state": "sent"},  # before the window
         {"ts": "2027-01-01T09:00:00", "event": "queue", "lane": "wave-1", "step": "1.1", "state": "sent"},
-        {"ts": "2027-01-01T09:10:00", "event": "alert", "id": "a-7", "why": "a check red on base"},
+        {"ts": "2027-01-01T09:10:00", "event": "alert", "id": "a-7", "what": "a check red on base"},
     ]) + "\n")
     monkeypatch.setattr(journal, "STATE", state)
     text = ho.gather(tmp_path, "2027-01-01T00:00:00", "2027-01-02T00:00:00")
