@@ -1203,7 +1203,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   expires. Redeeming allows 5 tries a minute per caller, and a caller behind `tailscale serve` (who arrives from
   loopback) is told apart by its Tailscale identity, so one person cannot lock pairing out for the others. Built:
   `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`,
-  `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request`; tests
+  `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request`; tests *Note (#9433):* `api/auth.py` gains `user_within_agent_limit`, the per-library limit on an agent session; no other behaviour changes.
   `fichero-server/tests/unit/security/test_auth_accounts.py::test_pairing_is_rate_limited`,
   `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`. Built (#9433): `api/auth.py` gained the agent label in the client attribution and a `person` code in `library_access_denial_payload`; the rate-limit scope is unchanged.
 - `sharing.device-token-stored-as-hash` — **[OK]** (→ #5049) the host keeps only a one-way hash of each device token and
@@ -1221,7 +1221,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::set_owner_password` refuse any transport but the socket
   (403), but the same switch is reachable without that check: the action
   `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` through
-  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::invoke_action` (`POST /api/actions/invoke`,
+  `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::invoke_action` (`POST /api/actions/invoke`, *Note (#9433):* `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
   and its undo and redo), and the owner's password through
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (`PATCH /api/users/{id}`). The
   environment `FICHERO_MULTIUSER` still sets it too (`fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled`,
