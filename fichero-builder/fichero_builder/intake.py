@@ -7,6 +7,7 @@ import json
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
+from typing import Literal
 from pathlib import Path
 
 from .bulk_triage import norm as normalise_title
@@ -129,7 +130,7 @@ class Known:
     """An issue already in the repository, open or closed, as the filer reads it."""
     number: int
     title: str
-    state: str  # "open" or "closed"
+    state: Literal["open", "closed"]
     signature: str = ""
     sightings: int = 1
     seen_ids: frozenset[str] = frozenset()
@@ -138,7 +139,7 @@ class Known:
 
 @dataclass(frozen=True)
 class Action:
-    kind: str  # "file", "comment" or "reopen"
+    kind: Literal["file", "comment", "reopen"]
     finding: Finding
     number: int | None  # None for a new issue
     count: int
@@ -158,7 +159,12 @@ def plan(findings: list[Finding], known: list[Known], newer: Callable[[str, str]
     whose id an issue, or an earlier finding of the run, already carries is skipped. Later findings of a run that match a new
     defect fold into its `file` action's count."""
     acts: list[Action] = []
-    by_title = {normalise_title(k.title): k for k in known}
+    by_title: dict[str, Known] = {}
+    by_sig: dict[str, Known] = {}
+    for k in sorted(known, key=lambda k: k.state != "open"):  # an open issue wins over a closed one of the same title
+        by_title.setdefault(normalise_title(k.title), k)
+        if k.signature:
+            by_sig.setdefault(k.signature, k)
     # per action index: (normalised title, signature, ids seen) of the issue or new defect that action stands for
     pending: list[tuple[str, str, frozenset[str]]] = []
     for f in findings:
@@ -176,7 +182,7 @@ def plan(findings: list[Finding], known: list[Known], newer: Callable[[str, str]
             else:
                 acts[i] = Action(a.kind, f, a.number, count, _comment(f, count))
             continue
-        match = by_title.get(t) or (next((k for k in known if k.signature == sig), None) if sig else None)
+        match = by_title.get(t) or (by_sig.get(sig) if sig else None)
         if match is None:
             pending.append((t, sig, frozenset({fid})))
             acts.append(Action("file", f, None, 1))

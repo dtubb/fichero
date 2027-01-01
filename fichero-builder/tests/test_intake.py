@@ -120,3 +120,9 @@ def test_a_finding_listed_twice_in_one_run_counts_once():
     acts = intake.plan([f, f], [intake.Known(number=41, title=f.title, state="open")], newer=_never_newer)
     assert [(a.kind, a.number, a.count) for a in acts] == [("comment", 41, 2)]
     assert [(a.kind, a.count) for a in intake.plan([f, f], [], newer=_never_newer)] == [("file", 1)]
+
+
+def test_an_open_issue_wins_over_a_closed_one_of_the_same_title():
+    f = _f()
+    known = [intake.Known(number=9, title=f.title, state="closed", closed_commit="c1"), intake.Known(number=10, title=f.title, state="open")]
+    assert [(a.kind, a.number) for a in intake.plan([f], known, newer=lambda c, k: True)] == [("comment", 10)]
