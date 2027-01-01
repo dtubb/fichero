@@ -443,8 +443,8 @@ class AppDatabase:
         # The algorithm of a client's sign-in key (crypto.signin.algorithm-per-key). NULL means ecdsa-p256-sha256, so
         # no existing row is rewritten.
         _client_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(clients)").fetchall()}
-        if "key_algorithm" not in _client_cols:
-            alter_table(self.conn.execute, "clients", "ADD COLUMN key_algorithm VARCHAR")
+        for _col in {"key_algorithm", "agent"} - _client_cols:  # agent: multiuser.agent-identity, '' or NULL for none
+            alter_table(self.conn.execute, "clients", f"ADD COLUMN {_col} VARCHAR")
             checkpoint_tolerating_writers(self.conn, "app database")  # an ALTER must not sit in the WAL (see below, #8041)
         _device_cols = {
             row[1] for row in self.conn.execute("PRAGMA table_info(devices)").fetchall()
@@ -1983,7 +1983,7 @@ class AppDatabase:
     def get_client(self, client_id: str) -> AccountClient | None:
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, key_algorithm "
+                "SELECT id, user_id, kind, name, host, public_key_pem, created_at, revoked_at, key_algorithm, agent "
                 "FROM clients WHERE id = ?",
                 [client_id],
             ))
@@ -1992,7 +1992,7 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
-            key_algorithm=row[8] or P256_ALGORITHM,
+            key_algorithm=row[8] or P256_ALGORITHM, agent=row[9] or "",
         )
 
     def replace_client_key(self, client_id: str, public_key_pem: str, key_algorithm: str) -> bool:
