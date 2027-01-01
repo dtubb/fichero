@@ -342,6 +342,8 @@ def place(f: Finding, root: Path) -> SpecPlacement | Refusal:
         return unplaced(f"milestone {milestone or '(none)'!r} is not on the target list")
     return SpecPlacement(spec, milestone, writer)
 
+VERBS = {"file": "file new issue", "comment": "comment on", "reopen": "reopen"}  # the printed verb of each action kind
+
 # --- Step 4.1: one run of intake (#9351). Planning and printing are shared by a dry run and a real one; only `write` differs.
 # The milestone, spec and wave for each action come from step 2.1, which is not here yet. ---
 
@@ -352,7 +354,7 @@ def run_intake(findings: list[Finding], known: list[Known], *, newer: Callable[[
     modes, so a dry run shows what a real run does. Returns the planned actions."""
     acts = plan(findings, known, newer)
     for a in acts:
-        verb = {"file": "file new issue", "comment": "comment on", "reopen": "reopen"}[a.kind]
+        verb = VERBS[a.kind]
         target = f" #{a.number}" if a.number else ""
         say(f"{verb}{target}: {a.finding.title} (seen {a.count})")
         if not dry_run:
