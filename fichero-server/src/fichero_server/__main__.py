@@ -591,8 +591,6 @@ def _main(argv: list[str] | None = None):
             # 8765 is the product port; a dev or test engine may choose another (#5895).
             tcp_port = listen_port()
             tcp_sockets = _bind_sharing_listeners(tcp_hosts, tcp_bind_host, tcp_port)
-            from fichero_server.api.transport_diagnostics import note_tcp_listeners
-
             note_tcp_listeners([s.getsockname()[0] for s in tcp_sockets])  # what a pairing link may name (#5736)
             if tcp_sockets:
                 tcp_kwargs = dict(
