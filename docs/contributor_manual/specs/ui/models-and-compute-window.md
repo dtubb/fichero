@@ -767,6 +767,19 @@ the surface those two lines describe, `models.row.account-from-a-probe` is their
   HF token leave it. *Test:* `AISettingsAfterTheMoveTests.swift` (the pane has those controls and no provider rows).
 - `models.settings.one-download-location` — **[GAP]** (#5460) one path field in Settings where models are kept; the
   window shows it read-only on This Mac's row with the space used, and Reveal in Finder opens it.
+- `models.settings.parity-with-ai-settings` — **[GAP]** (#6588; owner 2026-12-10, question 9's ruling of 2026-12-09; app + engine) the
+  window does everything Settings › AI did, and then Settings › AI shows only the button "Open Models & Providers…". Parity
+  is a table in this spec, one row per Settings › AI control (the "What leaves Settings" table above, expanded to each
+  control) with the window's equivalent and the test that proves it; a control with no equivalent row is built in the
+  window, never kept in Settings. Adding a model is a bookmark: Add lists it, a cloud model downloads nothing, a local one
+  downloads only when a recipe step uses it or on an explicit Download; Remove takes it out of the list; the recipe
+  designer's choices are that list plus the one search. **Order:** the search half of parity is not built again here: it is
+  `models.search.includes-provider-catalogs`, `models.sidebar.search-finds-local-and-online` and the engine route
+  `GET /api/providers/search/cloud-models`, built by the owner-polish lane's step `models-window-search-cards`. The
+  parity step builds only what the table shows missing, and starts when those lines are on the integration branch; until
+  then it ends `BLOCKED: models-window-search-cards` and is retried after that step lands, not asked of a person.
+  *Tests (to write):* `AISettingsAfterTheMoveTests.swift` (the pane is the one button), `ModelsSettingsParityTests.swift`
+  (each table row has its control in the window), and the engine's `test_provider_add_test_remove_routes` per provider verb.
 - `models.settings.deep-links-still-land` — **[GAP]** (#6354) the alert's `open-settings` with `settings.ai.providers`
   opens the window on that provider's row with the key field focused; `settings.ai.localModels` opens This Mac › Models.
 
@@ -1083,6 +1096,14 @@ Engine first. The comparison itself is built by `source/readers.md` Stage 0; Ste
 - Behaviours: `models.search-and-compare.works-end-to-end`
 - Tests: test_model_search_add_compare_e2e.py, ModelsWindowUITests (fichero/Tests/UI/mac/) (to write)
 - Depends on: 7.3, 7.4
+- Size: M
+
+#### Step 7.6 — Settings › AI is one button; the window has every control it had (owner 2026-12-10)
+- Behaviours: `models.settings.parity-with-ai-settings`
+- Tests: AISettingsAfterTheMoveTests, ModelsSettingsParityTests (fichero/Tests/Unit/general/Views/ModelsWindow/, to write)
+- Depends on: 6.3, and `models-window-search-cards` (the owner-polish lane's search over cards and provider catalogs) landed on integration
+- Files: fichero/fichero/Views/Settings/AI/AISettingsView.swift, fichero/fichero/Views/ModelsWindow/ (the controls the parity table shows missing)
+- Done when: Settings › AI shows only the Open Models & Providers button, and each row of the parity table has its window control and test
 - Size: M
 
 ### Stage 8 — CPU and GPU side by side (owner 2026-12-20, #8292; DRAFT until the owner rules)
