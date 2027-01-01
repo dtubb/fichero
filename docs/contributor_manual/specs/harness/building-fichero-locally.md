@@ -378,7 +378,7 @@ With no stronger model on call, quality is whatever the gates enforce. These are
 - `local.new-route-has-a-spec` — **[OK]** (#7067) `check_endpoint_coverage_matrix.py` fails a route whose path or operation id no spec
   names, unless it is in `check_endpoint_coverage_matrix_no_spec_baseline.json` (694 at landing). Test:
   `fichero-server/tests/unit/scripts/test_report_engine_ux_coverage.py::test_the_matrix_fails_a_route_no_spec_names_unless_it_is_baselined`.
-- `local.behavior-coverage-report` — **[OK]** (#9254) `scripts/report_behavior_coverage.py` prints, per spec, how many tagged behaviours cite a test and
+- `local.behavior-coverage-report` — **[OK]** (#9254) `python scripts/spec_pipeline.py coverage` prints, per spec, how many tagged behaviours cite a test and
   which ids cite none, then a metrics line `behavior_coverage tested=N total=M pct=P` (`--json` for the nightly summary). A report, not a gate. Test:
   `fichero-server/tests/unit/scripts/test_report_behavior_coverage_9254.py::test_counts_with_and_without_a_test_per_spec`.
   Not built (#9254): the nightly Python, FicheroCore and Xcode-target coverage runs, the seeded baselines and the armed ratchet.

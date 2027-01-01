@@ -6,13 +6,11 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import subprocess
 import sys
 from pathlib import Path
 
-_ROOT = Path(__file__).resolve().parents[4]
-_SCRIPT = _ROOT / "scripts" / "report_behavior_coverage.py"
-_SPEC = importlib.util.spec_from_file_location("report_behavior_coverage", _SCRIPT)
+_SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "spec_pipeline.py"
+_SPEC = importlib.util.spec_from_file_location("spec_pipeline", _SCRIPT)
 assert _SPEC and _SPEC.loader
 _mod = importlib.util.module_from_spec(_SPEC)
 sys.modules[_SPEC.name] = _mod
@@ -45,11 +43,9 @@ def test_empty_report_is_zero_not_a_division_error():
     assert _mod.metrics_line(report) == "behavior_coverage tested=0 total=0 pct=0.0"
 
 
-def test_cli_json_over_the_real_specs():
-    out = subprocess.run(
-        [sys.executable, str(_SCRIPT), "--json"], cwd=_ROOT, capture_output=True, text=True, check=True
-    ).stdout
-    data = json.loads(out)
-    assert data["total"] > 0
-    assert data["tested"] <= data["total"]
-    assert sum(s["total"] for s in data["specs"].values()) == data["total"]
+def test_coverage_subcommand_prints_json_counts(monkeypatch, capsys):
+    monkeypatch.setattr(_mod, "load_behaviors", lambda: [_b("spec-a", "a.one", ["t.py"]), _b("spec-a", "a.two", [])])
+    assert _mod.main(["coverage", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["specs"]["spec-a"] == {"total": 2, "tested": 1, "untested": ["a.two"]}
+    assert (data["total"], data["tested"]) == (2, 1)
