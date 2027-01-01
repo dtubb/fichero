@@ -102,10 +102,13 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 
 ### One code path
 
-- `intake.cli.builder-intake` [GAP] (#9351) — `builder intake [--dry-run] [--dir DIR]` reads the findings directories, applies
+- `intake.cli.builder-intake` [PARTIAL] (#9351) — `builder intake [--dry-run] [--dir DIR]` reads the findings directories, applies
   the rules above in a fixed order (sorted by finding id) and prints one line per finding: filed #N, commented #N,
   refused (why). Each action is an `intake` journal row. `--dry-run` writes nothing and prints the same lines. Running it
-  twice files nothing the second time.
+  twice files nothing the second time. Built: (#9351, Step 4.1) `intake.run_intake` (one run, the same lines for a dry run, a
+  second run files nothing), tests `fichero-builder/tests/test_intake.py::test_a_second_run_files_nothing` and
+  `::test_dry_run_prints_the_same_lines_and_writes_nothing`. Owed: the `builder intake` command and `--dir`, and the milestone,
+  spec and wave (`test_builder_intake_files_fixture_findings_to_the_expected_issue_milestone_spec_and_wave`, blocked on Step 2.1).
 - `intake.cli.one-path-for-every-filer` [GAP] (#9351) — the manager, the nightly jobs, `file_milestone_review`'s bugs and the
   owner-bug route all call the same intake function. `file_issue.sh --type bug` forwards to it; the keyword router for bugs is
   deleted. Owner bugs keep their owner-bugs lane and their spec-writer step; they differ only in `source`.
