@@ -6,6 +6,9 @@ venv at once; the second waits and reuses it), marked `.ok` last, and only the n
 from __future__ import annotations
 
 import shlex
+import time
+
+from fichero_builder import journal
 
 KEEP = 3
 WAIT_S = 3
@@ -54,3 +57,12 @@ def python_status(ssh, host: str, py: str, gate: str, lock: str) -> tuple[str, s
 def python(ssh, host: str, py: str, gate: str, lock: str) -> str:
     """The venv python for `lock` on `host` (built there if new); see python_status."""
     return python_status(ssh, host, py, gate, lock)[0]
+
+
+def python_journaled(ssh, host: str, py: str, gate: str, lock: str, train: str) -> str:
+    """python_status, and one `lock-venv` ci row per sync (cache hit or miss, the wall time it took): the Python hit rate the metrics count (#9315)."""
+    t0 = time.monotonic()
+    path, status = python_status(ssh, host, py, gate, lock)
+    if status != "off":
+        journal.append("ci", state="lock-venv", train=train, host=host, cache=status, seconds=round(time.monotonic() - t0, 1))
+    return path

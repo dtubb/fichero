@@ -9,7 +9,9 @@ import subprocess
 import sys
 import time
 
-from fichero_builder import check_tool, lock_venv
+import pytest
+
+from fichero_builder import check_tool, journal, lock_venv
 
 FAKE_UV = """#!/bin/sh
 case "$1 $2" in
@@ -125,3 +127,21 @@ def test_a_sync_reports_a_miss_when_it_builds_and_a_hit_when_it_reuses(tmp_path)
     lock.write_text("version = 1\n# new\n")
     assert lock_venv.python_status(ssh, "h", "/g/python", gate, str(lock))[1] == "miss"
     assert lock_venv.python_status(ssh, "h", "/g/python", gate, "")  == ("/g/python", "off")
+
+
+@pytest.mark.parametrize("status", ["hit", "miss"])
+def test_a_remote_run_journals_the_lock_venv_cache(tmp_path, monkeypatch, status):
+    """#9315: each remote rung writes one `lock-venv` ci row with whether its venv was cached, the input of the Python hit rate."""
+    rows = []
+    monkeypatch.setattr(journal, "append", lambda event, **fields: rows.append((event, fields)))
+    monkeypatch.setattr(check_tool, "_ship", lambda root, cfg, remote="": str(tmp_path / "gate/run-1"))
+    monkeypatch.setattr(check_tool, "_gate_python", lambda cfg, gate: "/gate/venv/bin/python")
+    monkeypatch.setattr(check_tool, "_ssh", lambda host, script, t, **k: subprocess.CompletedProcess([], 0, f"LOCKVENV={status}\n/gate/lockvenv/abc/bin/python\n".encode(), b""))
+    monkeypatch.setattr(check_tool, "_remote_heavy", lambda py, lock, script, **k: script)
+    monkeypatch.setattr(check_tool, "_remote_back", lambda remote: None)
+    monkeypatch.setattr(check_tool, "run_command", lambda name, argv, *a, **k: {"exit_code": 0, "stderr_tail": ""})
+    cfg = check_tool.Config(remote="m4:/gate", lock_venv="fichero-server/uv.lock")
+    check_tool._remote_run("t", [check_tool._py(cfg), "-c", "pass"], tmp_path, 60, cfg, None, None)
+    venv = [f for e, f in rows if e == "ci" and f.get("state") == "lock-venv"]
+    assert len(venv) == 1, rows
+    assert venv[0]["cache"] == status and venv[0]["host"] == "m4" and venv[0]["seconds"] >= 0
