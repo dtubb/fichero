@@ -947,7 +947,7 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Behaviours: `local.manager.scripted-watch`
 - Tests: `fichero-builder/tests/test_watch_script.py`
 - Files: `fichero-builder/fichero_builder/watch.py`
-- Done when: the watch runs from a script, not a model session. Built (#9265): `builder watch` logs one `watch` row (disk, open escalations) with no model and exits 10 only for an urgent open alert (`heartbeat`, `disk-floor`, `builder-suite-base-red`) or a disk under the floor, a batch (default 5) of unacknowledged escalation cards, an owner message, or one daily plan; it acknowledges the cards it hands out. Not built: the stale-lock check and the metrics line (`builder health`) in the script's log line; the manager's prompt change.
+- Done when: the watch runs from a script, not a model session. Built (#9265): `builder watch` logs one `manager-watch` row (the loop's disk flag, open escalations) with no model and exits 10 only for an urgent open alert (`heartbeat`, `builder-suite-base-red`, or `disk-floor` while the loop's `disk-floor.held` marker holds lanes), a batch (default 5) of unacknowledged escalation cards, an owner message, or one daily plan; it acknowledges the cards it hands out, each with the step's diff hunks and the lane's spend. Not built: the stale-lock check and the metrics line (`builder health`) in the script's log line; the manager's prompt change.
 - Size: M
 
 #### Step 10.4 — short sessions (#9266)
