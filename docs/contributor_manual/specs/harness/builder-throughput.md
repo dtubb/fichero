@@ -953,14 +953,16 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 10.4 — short sessions (#9266)
-- Behaviours: `local.manager.scripted-handoff` **[PARTIAL]** (#9266) — the manager's handoff is written by script from the journal rows (the open steps, with a train's landing closing its issues; the open alerts), the rulings files (their last lines, cited by file), bounded to about 1.5k tokens, and the journal is queried by window, never loaded whole. Test `fichero-builder/tests/test_handoff.py::test_the_handoff_is_bounded_to_about_two_thousand_tokens`. Built: `fichero_builder/handoff.py` (`build`, `gather`). Not built: the per-batch fresh session with a turn and context limit, which is the queue wiring.
+- Behaviours: `local.manager.scripted-handoff`
+- `local.manager.scripted-handoff` **[PARTIAL]** (#9266) — the manager's handoff is written by script from the journal rows (the open steps, with a train's landing closing its issues; the open alerts), the rulings files (their last lines, cited by file), bounded to about 1.5k tokens, and the journal is queried by window, never loaded whole. Test `fichero-builder/tests/test_handoff.py::test_the_handoff_is_bounded_to_about_two_thousand_tokens`. Built: `fichero_builder/handoff.py` (`build`, `gather`). Not built: the per-batch fresh session with a turn and context limit, which is the queue wiring.
 - Tests: named by the step
 - Files: `fichero-builder/fichero_builder/``
 - Done when: a manager session ends at a set size and the next starts from its notes
 - Size: M
 
 #### Step 10.5 — small-model triage (#9267)
-- Behaviours: `local.manager.small-triage-proposals` **[PARTIAL]** (#9267) — a small model's triage is a proposal: its output is schema-checked, its reference validated, it never approves, confidence under 0.7 escalates, and the frontier-only topics (check, guard, pinned, harness, release, data-risk) always escalate. Test `fichero-builder/tests/test_small_triage.py::test_approve_is_never_allowed_and_escalates`. Built: `fichero_builder/small_triage.py` (`decide`). Not built: the model call, a configured small model in `harness.toml`, the measurement against past rulings, and the topic taken from the record behind `ref` rather than the proposal.
+- Behaviours: `local.manager.small-triage-proposals`
+- `local.manager.small-triage-proposals` **[PARTIAL]** (#9267) — a small model's triage is a proposal: its output is schema-checked, its reference validated, it never approves, confidence under 0.7 escalates, and the frontier-only topics (check, guard, pinned, harness, release, data-risk) always escalate. Test `fichero-builder/tests/test_small_triage.py::test_approve_is_never_allowed_and_escalates`. Built: `fichero_builder/small_triage.py` (`decide`). Not built: the model call, a configured small model in `harness.toml`, the measurement against past rulings, and the topic taken from the record behind `ref` rather than the proposal.
 - Tests: named by the step
 - Files: `fichero-builder/fichero_builder/``
 - Done when: triage runs on the small model first
