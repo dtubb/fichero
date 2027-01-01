@@ -4,6 +4,9 @@ ORIGINAL_NAME.txt that names its old folder (#9504). The writer and the readers 
 from __future__ import annotations
 
 import importlib.util
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from tests.corpus_layout import ENV_VAR, find_set, root
@@ -55,3 +58,16 @@ def test_the_writer_output_is_found_by_the_readers(tmp_path):
     relative = fixtures.relative_to(tmp_path).as_posix()
     assert len(relative.split("/")) == 3  # group/language/set
     assert relative in (tmp_path / "README.md").read_text(encoding="utf-8")  # the README's mapping table names it
+
+
+def test_the_dev_engine_allows_the_corpus_root_the_env_var_names(tmp_path):
+    # The real script, a scratch HOME (no ~/.zshenv), the corpus root set to a folder of this test's own.
+    corpus = tmp_path / "my corpus"
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path / "home"), ENV_VAR: str(corpus), "FICHERO_PYTHON_BIN": sys.executable}
+    result = subprocess.run(
+        ["zsh", str(REPO / "scripts" / "start_dev_local_engine.sh"), "--print-roots"],
+        env=env, capture_output=True, text=True, timeout=30, check=True,
+    )
+    roots = result.stdout.strip().split(":")
+    assert str(corpus) in roots
+    assert f"{tmp_path / 'home'}/Fichero Test Corpus" not in roots

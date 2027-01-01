@@ -11,7 +11,8 @@
 #   curl -s --unix-socket "$SOCK" http://localhost/api/health
 #
 # Base state is a scratch folder (~/Fichero Dev Test/state), never the real libraries. Allowed project
-# roots (#7104, the owner's ruling): Dev Test, Test Corpus, ~/Fichero Projects and ~/Fichero, so Dev Local opens
+# roots (#7104, the owner's ruling): Dev Test, the test corpus ($FICHERO_TEST_CORPUS, default ~/Fichero Test Corpus: #9504),
+# ~/Fichero Projects and ~/Fichero, so Dev Local opens
 # the real libraries; plus any FICHERO_LIBRARY_ALLOWED_ROOTS the caller has (a scheme or xcconfig widens, never
 # narrows); plus each line of ROOTS_FILE, which the app's "Allow" on a refused library adds to. Every start (the app, dev_engine.sh, by hand) comes here,
 # so all get the same roots. Model store is the shared ~/Library/Application Support/Fichero.
@@ -39,7 +40,8 @@ fi
 [ "${1:-}" = "--print-python" ] && { print -r -- "$PY"; exit 0; }
 BASE="$HOME/Fichero Dev Test/state"
 # Added to, never replaced: ~/.zshenv on the owner's Macs exports FICHERO_LIBRARY_ALLOWED_ROOTS=$TMPDIR in every zsh.
-ROOTS="$HOME/Fichero Dev Test:$HOME/Fichero Test Corpus:$HOME/Fichero Projects:$HOME/Fichero"
+CORPUS="${FICHERO_TEST_CORPUS:-$HOME/Fichero Test Corpus}"  # the test corpus root, the one setting the corpus readers share (#9504)
+ROOTS="$HOME/Fichero Dev Test:$CORPUS:$HOME/Fichero Projects:$HOME/Fichero"
 ROOTS="$ROOTS${FICHERO_LIBRARY_ALLOWED_ROOTS:+:$FICHERO_LIBRARY_ALLOWED_ROOTS}"
 ROOTS_FILE="$HOME/Fichero Dev Test/allowed_library_roots"
 [ -f "$ROOTS_FILE" ] && while IFS= read -r extra; do [ -n "$extra" ] && ROOTS="$ROOTS:$extra"; done < "$ROOTS_FILE"
