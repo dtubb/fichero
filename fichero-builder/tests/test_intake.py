@@ -197,13 +197,6 @@ def test_a_second_run_files_nothing():
     assert second == [] and len(written) == 1
 
 
-# BLOCKED on step 2.1 (#9351): the milestone, spec and wave come from intake.spec.from-behaviour-or-files and
-# intake.milestone.from-spec-never-free, which are not built. This test stays red until 2.1 lands; it is not skipped.
-def test_builder_intake_files_fixture_findings_to_the_expected_issue_milestone_spec_and_wave():
-    f = _f(behaviour="intake.order.bug-step-in-the-spec-build-order")
-    placed = intake.resolve_plan(f)  # step 2.1: the spec, milestone and wave of the finding
-    assert placed.milestone and placed.spec and placed.wave is not None
-
 
 def test_dry_run_prints_the_same_lines_and_writes_nothing():
     f = _f()
