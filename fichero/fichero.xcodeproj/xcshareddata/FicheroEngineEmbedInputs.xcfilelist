@@ -1014,6 +1014,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_doc_lookup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_only_schema.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_run_index.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_entity_writer.py
+$(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_machine_status.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_page_anchor.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_together.py
 $(SRCROOT)/../fichero-server/src/fichero_server/workflows/tools/_workflow_change_emit.py
