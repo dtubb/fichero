@@ -1452,6 +1452,10 @@ def _run_async(coro: Coroutine[Any, Any, Any]) -> Any:
 
 
 _INGEST_BATCH_SIZE = 100
+# Pages a PDF's children are written in, one committed transaction per batch (#9508): one transaction for a whole
+# book held every page's rows in the project's DuckDB memory share at once.
+# ponytail: a fixed page count; upgrade path is sizing each batch by its bytes.
+_PDF_PAGE_BATCH = 50
 
 
 def ensure_folder_document(db: "Database", folder: Path, parent_id: str | None) -> tuple[Document, bool]:
