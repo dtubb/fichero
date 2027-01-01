@@ -59,14 +59,7 @@ extension ArtifactPanel {
         switch kind {
         case .pageContent: return nil
         case .artifact(let artifact):
-            // RelativeDateTimeFormatter renders <1 minute as "in 0 secs",
-            // which the maintainer correctly called silly. For fresh artifacts show
-            // "just now"; otherwise the abbreviated relative string.
-            let interval = abs(Date().timeIntervalSince(artifact.createdAt))
-            if interval < 60 { return "just now" }
-            let formatter = RelativeDateTimeFormatter()
-            formatter.unitsStyle = .abbreviated
-            return formatter.localizedString(for: artifact.createdAt, relativeTo: Date())
+            return RunNameDate.text(artifact.createdAt)
         }
     }
 
