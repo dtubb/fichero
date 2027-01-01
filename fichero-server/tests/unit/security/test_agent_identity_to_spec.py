@@ -20,7 +20,10 @@ def _bootstrap(harness):
 
 def _sign_in(harness, key, client_id):
     http = harness.client()
-    issued = http.post("/api/auth/challenge", json={"client_id": client_id}).json()
+    challenge = http.post("/api/auth/challenge", json={"client_id": client_id})
+    if challenge.status_code != 200:
+        return challenge  # a revoked client is refused before it can sign
+    issued = challenge.json()
     return http.post(
         "/api/auth/sign-in",
         json={"client_id": client_id, "nonce": issued["nonce"], "signature": signature_for(key, client_id, issued)},
