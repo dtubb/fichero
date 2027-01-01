@@ -5,8 +5,7 @@ import SwiftUI
 // MARK: - WorkflowProvenancePanel (#1434, #2434)
 
 /// Shows which workflow runs touched this document, backed by
-/// `GET /api/documents/{id}/workflow-runs`. Lists name, relative timestamp,
-/// and derived status; newest run first.
+/// `GET /api/documents/{id}/workflow-runs`: name, date and status, newest first.
 struct WorkflowProvenancePanel: View {
     let documentId: String
 
