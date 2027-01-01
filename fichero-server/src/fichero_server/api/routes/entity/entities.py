@@ -925,7 +925,7 @@ def _action_update_entity(
         EntityUpsertRequest.model_validate(
             {
                 "id": params.entity_id,
-                **params.model_dump(mode="json", exclude={"entity_id"}),
+                **params.model_dump(mode="json", exclude={"entity_id", "expected_version"}),
             }
         ),
         actor=ctx.actor,
