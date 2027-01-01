@@ -9,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from .bulk_triage import norm as normalise_title
 from .waves import REPO as FICHERO_REPO
 
 SEVERITIES = ("P0", "P1", "P2", "P3")
@@ -104,12 +105,6 @@ def read_research_bugs(path: Path) -> tuple[list[Finding], list[Refusal]]:
 # --- Dedup (#9351, Step 1.2) ---
 
 
-def normalise_title(title: str) -> str:
-    """Lower case, a leading `fix:` or `bug:` dropped, runs of spaces and punctuation collapsed."""
-    t = re.sub(r"^\s*(?:fix|bug)\s*:", "", title.strip(), flags=re.I)
-    return re.sub(r"[\W_]+", " ", t.lower()).strip()
-
-
 def signature(f: Finding) -> str:
     """The `test` id, else a hash of the first five `stack` frames with line numbers dropped and paths cut to their last two
     components (ponytail: a repository-root-relative path needs the root, which a finding does not carry); "" with neither."""
@@ -159,28 +154,37 @@ def _comment(f: Finding, count: int) -> str:
 def plan(findings: list[Finding], known: list[Known], newer: Callable[[str, str], bool]) -> list[Action]:
     """One action per matched issue or new defect, in input order. Two findings are one when their normalised titles or their
     non-empty signatures are equal, against `known` (open and closed) and earlier findings of the run. A match on an open issue is
-    a comment; on a closed one a reopen when `newer(commit, closed_commit)`, else a comment; never a second issue. A finding whose
-    id an issue already carries is skipped. Later findings of a run that match a new defect fold into its `file` action's count."""
+    a comment; on a closed one a reopen when `newer(commit, closed_commit)`, else a comment; never a second issue. A finding
+    whose id an issue, or an earlier finding of the run, already carries is skipped. Later findings of a run that match a new
+    defect fold into its `file` action's count."""
     acts: list[Action] = []
-    pending: dict[int, Known] = {}  # index in acts -> the issue (real or to be filed) that action stands for
+    by_title = {normalise_title(k.title): k for k in known}
+    # per action index: (normalised title, signature, ids seen) of the issue or new defect that action stands for
+    pending: list[tuple[str, str, frozenset[str]]] = []
     for f in findings:
-        t, sig = normalise_title(f.title), signature(f)
-        hit = next((i for i, k in pending.items() if normalise_title(k.title) == t or (sig and k.signature == sig)), None)
-        if hit is None:
-            match = next((k for k in known if normalise_title(k.title) == t or (sig and k.signature == sig)), None)
-            if match is None:
-                pending[len(acts)] = Known(number=0, title=f.title, state="new", signature=sig)
-                acts.append(Action("file", f, None, 1))
+        t, sig, fid = normalise_title(f.title), signature(f), finding_id(f)
+        i = next((n for n, (pt, ps, _) in enumerate(pending) if pt == t or (sig and ps == sig)), None)
+        if i is not None:
+            pt, ps, ids = pending[i]
+            if fid in ids:
                 continue
-            if finding_id(f) in match.seen_ids:
-                continue
-            count = match.sightings + 1
-            kind = "reopen" if match.state == "closed" and newer(f.source["commit"], match.closed_commit) else "comment"
-            pending[len(acts)] = Known(match.number, match.title, match.state, match.signature, count, match.seen_ids)
-            acts.append(Action(kind, f, match.number, count, _comment(f, count)))
+            pending[i] = (pt, ps or sig, ids | {fid})
+            a = acts[i]
+            count = a.count + 1
+            if a.kind == "file":
+                acts[i] = Action("file", a.finding, None, count)
+            else:
+                acts[i] = Action(a.kind, f, a.number, count, _comment(f, count))
             continue
-        a, k = acts[hit], pending[hit]
-        count = a.count + 1
-        pending[hit] = Known(k.number, k.title, k.state, k.signature or sig, count, k.seen_ids)
-        acts[hit] = Action(a.kind, a.finding if a.kind == "file" else f, a.number, count, _comment(f, count) if a.kind != "file" else "")
+        match = by_title.get(t) or (next((k for k in known if k.signature == sig), None) if sig else None)
+        if match is None:
+            pending.append((t, sig, frozenset({fid})))
+            acts.append(Action("file", f, None, 1))
+            continue
+        if fid in match.seen_ids:
+            continue
+        count = match.sightings + 1
+        kind = "reopen" if match.state == "closed" and newer(f.source["commit"], match.closed_commit) else "comment"
+        pending.append((t, sig or match.signature, match.seen_ids | {fid}))
+        acts.append(Action(kind, f, match.number, count, _comment(f, count)))
     return acts

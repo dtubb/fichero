@@ -57,14 +57,15 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
 
 - `intake.dedup.same-title-or-signature` [OK] (#9351) — two findings are one when their normalised titles are equal
   (lower case, runs of spaces and punctuation collapsed, a leading `fix:` or `bug:` dropped) or their signatures are equal
-  (the `test` id, else a hash of the first five `stack` frames with paths made relative and line numbers dropped). The
+  (the `test` id, else a hash of the first five `stack` frames with line numbers dropped and paths cut to their last two components). The
   match is made against the open and the closed issues of the repository, and against findings of the same run. Built: `fichero-builder/tests/test_intake.py::test_the_same_stack_signature_is_one_issue`.
 - `intake.dedup.comment-never-second-issue` [OK] (#9351) — a match on an open issue adds one comment: the count of
   sightings so far, the source and commit, and the latest evidence paths. A match on a closed issue reopens it only when
   the commit tested is newer than the commit that closed it; else it is a comment. A second issue is never filed for a
-  match. The same finding read twice adds no second comment (the comment carries the finding's id, a hash of its file). Built: `fichero-builder/tests/test_intake.py::test_a_duplicate_title_becomes_a_comment_with_a_count`.
+  match. The same finding read twice adds no second comment (the comment carries the finding's id, a hash of its fields). Built: `fichero-builder/tests/test_intake.py::test_a_duplicate_title_becomes_a_comment_with_a_count`.
 
 ### Spec, milestone, order
+
 - `intake.spec.from-behaviour-or-files` [GAP] (#9351) — the owning spec is found, in this order: the `behaviour` id (the spec
   file that defines it); else the spec whose `Files:` or area paths contain the most of the finding's `files` (ties: the
   spec with the lower build order, then the path); else **spec absent**. The same input gives the same spec.

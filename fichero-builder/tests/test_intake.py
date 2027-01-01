@@ -113,3 +113,10 @@ def test_a_closed_match_reopens_only_on_a_newer_commit():
     assert intake.plan([_f()], known, newer=lambda c, closed: (c, closed) == ("c2", "c1"))[0].kind == "reopen"
     assert intake.plan([_f()], known, newer=_never_newer)[0].kind == "comment"
     assert intake.plan([_f(title="brand new")], known, newer=_never_newer)[0].kind == "file"
+
+
+def test_a_finding_listed_twice_in_one_run_counts_once():
+    f = _f()
+    acts = intake.plan([f, f], [intake.Known(number=41, title=f.title, state="open")], newer=_never_newer)
+    assert [(a.kind, a.number, a.count) for a in acts] == [("comment", 41, 2)]
+    assert [(a.kind, a.count) for a in intake.plan([f, f], [], newer=_never_newer)] == [("file", 1)]
