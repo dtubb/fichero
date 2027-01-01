@@ -6,7 +6,7 @@ providing a clean separation from the broader knowledge graph functionality.
 
 from __future__ import annotations
 
-from fichero_server.core.timeutil import utc_now
+from fichero_server.core.timeutil import utc_now, version_token
 import re
 from typing import Annotated, Any
 
@@ -1232,6 +1232,7 @@ class ClaimPatchActionParams(BaseModel):
 
     claim_id: str = Field(description="Claim id to patch")
     patch: ClaimPatchRequest = Field(description="Partial claim update")
+    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class ClaimRestoreParams(BaseModel):
@@ -1329,10 +1330,16 @@ def _action_create_claim(
     return _resolved_claim_dict(claim), spec
 
 
+def _claim_version(db: Database, params: ClaimPatchActionParams):
+    claim = db.get(KnowledgeClaim, params.claim_id)
+    return None if claim is None else (version_token(claim.updated_at), claim.model_dump(mode="json"))
+
+
 @action(
     "claim.patch",
     ClaimPatchActionParams,
     domains=["claim"],
+    current_version=_claim_version,
     undoable=True,
     invert=_invert_patch_claim,
 )

@@ -76,6 +76,11 @@ def same_version(seen: datetime, current: datetime) -> bool:
     return a.replace(microsecond=a.microsecond // 1000 * 1000) == b.replace(microsecond=b.microsecond // 1000 * 1000)
 
 
+def version_token(updated_at: datetime) -> int:
+    """The `expected_version` of a row that keeps no version counter: its `updated_at` in microseconds since the epoch."""
+    return int(ensure_utc(updated_at).timestamp() * 1_000_000)
+
+
 def naive_utc(value: Optional[datetime] = None) -> Optional[datetime]:
     """UTC wall clock with the offset stripped, for naive storage columns.
 

@@ -231,6 +231,11 @@ class ActionRegistration:
     # A confirmation (a verdict, a merge): only a person's session runs it, an agent session is refused with 403
     # `agent_cannot_confirm` (`multiuser.agent-proposes-person-confirms`, #9433). Declared per action.
     person_confirms: bool = False
+    # A compare-and-set for an update of a row that others may be writing (`multiuser.no-silent-overwrite`, #9433):
+    # `current_version(db, params)` answers `(version, row)` for the row the params name, or None when it is gone.
+    # `invoke` refuses, before `execute`, a session naming no `expected_version` when it is an agent's, and a version
+    # that is no longer the row's (409 `version_conflict`, the current row and the agent who wrote it). Declared per action.
+    current_version: Callable[[Any, BaseModel], tuple[int, dict] | None] | None = None
     # For an action whose effect is not all in the database (a file in the project folder): `snapshot(db, params, ctx)` reads
     # what it will touch before it runs, and `restore(db, params, ctx, token)` puts just that back if the invocation then
     # fails (the action, its audit row, the commit). Every door, an undo and a redo too, goes through `invoke`, so every door has it.
@@ -358,6 +363,9 @@ class ActionRegistry:
             for target_id in target_ids:
                 authz.assert_can_write(ctx.actor, ctx.library_path, target_id)
 
+        if reg.current_version is not None and inverse_of is None:
+            _refuse_stale_write(db, reg, params, ctx, target_ids)
+
         from fichero_server import sync_folder
         from fichero_server.actions import page_text_cache
 
@@ -463,6 +471,33 @@ class ActionRegistry:
             logger.debug("action emit_change failed (ignored): %s", exc)
 
 
+def _refuse_stale_write(db: Any, reg: ActionRegistration, params: BaseModel, ctx: ActionContext, target_ids: list[str]) -> None:
+    """`multiuser.no-silent-overwrite`: 409 `version_required` for an agent that names no version, 409 `version_conflict`
+    for one that is no longer the row's. A person's edit that names none is let through (the app keeps its own guard)."""
+    from fastapi import HTTPException
+
+    from fichero_server.models import ActionAudit
+
+    expected = getattr(params, "expected_version", None)
+    if expected is None:
+        if (ctx.device or {}).get("agent"):
+            raise HTTPException(status_code=409, detail={
+                "code": "version_required", "message": f"{reg.name} needs expected_version from an agent session: read the row, send its version",
+            })
+        return
+    found = reg.current_version(db, params)
+    if found is None or found[0] == expected:
+        return  # a missing row is the action's own 404
+    version, row = found
+    wrote = [a for a in db.query(ActionAudit) if set(a.target_ids or []) & set(target_ids)]
+    last = max(wrote, key=lambda a: a.created_at, default=None)
+    raise HTTPException(status_code=409, detail={
+        "code": "version_conflict", "message": "changed since it was read; nothing was written",
+        "expected_version": expected, "current_version": version, "current": row,
+        "agent": ((last.device or {}).get("agent") if last else None),
+    })
+
+
 # Process-global singleton — THE registry.
 registry = ActionRegistry()
 
@@ -533,6 +568,7 @@ def action(
     owner_only: bool = False,
     owner_scope: str = "library",
     person_confirms: bool = False,
+    current_version: Callable[[Any, BaseModel], tuple[int, dict] | None] | None = None,
     snapshot: Callable[[Any, BaseModel, ActionContext], Any] | None = None,
     restore: Callable[[Any, BaseModel, ActionContext, Any], None] | None = None,
 ) -> Callable[[ExecuteFn], ExecuteFn]:
@@ -564,6 +600,7 @@ def action(
                 owner_only=owner_only,
                 owner_scope=owner_scope,
                 person_confirms=person_confirms,
+                current_version=current_version,
                 snapshot=snapshot,
                 restore=restore,
             )

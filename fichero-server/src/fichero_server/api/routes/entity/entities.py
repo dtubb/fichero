@@ -10,7 +10,7 @@ import logging
 import re
 import json
 from datetime import datetime
-from fichero_server.core.timeutil import utc_now
+from fichero_server.core.timeutil import utc_now, version_token
 from collections import defaultdict
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -143,6 +143,7 @@ class EntityCreateActionParams(BaseModel):
 
 class EntityUpdateActionParams(EntityCreateActionParams):
     entity_id: str
+    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class EntityDeleteActionParams(BaseModel):
@@ -862,10 +863,16 @@ async def bulk_upsert_entities(
     return EntityBulkUpsertResponse.model_validate(result.result)
 
 
+def _entity_version(db: Database, params: EntityUpdateActionParams):
+    entity = db.get(KnowledgeEntity, params.entity_id)
+    return None if entity is None else (version_token(entity.updated_at), entity.model_dump(mode="json"))
+
+
 @action(
     "entity.update",
     EntityUpdateActionParams,
     domains=["entity"],
+    current_version=_entity_version,
     undoable=True,
     invert=_invert_update_entity,
 )

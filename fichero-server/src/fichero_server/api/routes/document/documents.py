@@ -10,7 +10,7 @@ import tempfile
 from datetime import datetime, timezone
 from enum import Enum
 
-from fichero_server.core.timeutil import ensure_utc, same_version, utc_now
+from fichero_server.core.timeutil import ensure_utc, same_version, utc_now, version_token
 from fichero_server.core.naturalsort import in_folder_order
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -3458,6 +3458,7 @@ class DocumentUpdateActionParams(BaseModel):
 
     doc_id: str = Field(description="Document id to update")
     update: DocumentUpdate = Field(description="Partial document update")
+    expected_version: int | None = Field(default=None, description="The row's version as last read (its `version_token`); a changed row is refused 409 `version_conflict`. An agent session must name it.")
 
 
 class DocumentDeleteParams(BaseModel):
@@ -3705,10 +3706,16 @@ def _action_bulk_create_documents(
     return {"document_ids": ids}, spec
 
 
+def _document_version(db: Database, params: DocumentUpdateActionParams):
+    doc = db.get(Document, params.doc_id)
+    return None if doc is None else (version_token(doc.updated_at), doc.model_dump(mode="json"))
+
+
 @action(
     "document.update",
     DocumentUpdateActionParams,
     domains=["document"],
+    current_version=_document_version,
     undoable=True,
     invert=_invert_restore_from_snapshot,
 )
