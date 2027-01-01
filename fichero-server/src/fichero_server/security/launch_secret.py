@@ -98,4 +98,3 @@ def load_at_startup(environ: Mapping[str, str], stdin: TextIO, *, timeout: float
             read_from_file(environ["FICHERO_DEV_LAUNCH_SECRET_FILE"])
     except (ValueError, OSError) as exc:
         logger.warning("Launch secret not taken (%s); first-run stays closed", exc)
-
