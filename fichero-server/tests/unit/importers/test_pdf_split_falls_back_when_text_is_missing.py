@@ -12,6 +12,7 @@ text layer and for which ``is_blank: true`` is the correct answer. Warning on
 every scan would train everyone to ignore the warning that matters.
 """
 from __future__ import annotations
+import contextlib
 
 from _scan_files import scan_rglob
 from fichero_server.importers.ingest import _choose_pdf_page_records
@@ -139,6 +140,9 @@ def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_
     saved: list = []
 
     class FakeDB:
+        @contextlib.contextmanager
+        def transaction(self):
+            yield  # a clean exit commits; an exception through it rolls back (#9508)
         def save(self, row):
             saved.append(row)
 

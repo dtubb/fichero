@@ -4,6 +4,7 @@ The owner's 153-page handwritten manuscript has no text layer. Text extraction f
 split, the PDF stayed one document, and setup counted "Pages 1". All PDFs here are generated.
 """
 from __future__ import annotations
+import contextlib
 
 from unittest.mock import patch
 
@@ -15,6 +16,9 @@ PAGES = 5
 
 
 class _FakeDB:
+    @contextlib.contextmanager
+    def transaction(self):
+        yield  # a clean exit commits; an exception through it rolls back (#9508)
     def __init__(self, path=None):
         self.saved: list = []
         if path is not None:

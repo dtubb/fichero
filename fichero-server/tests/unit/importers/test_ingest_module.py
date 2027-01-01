@@ -1,5 +1,6 @@
 """Unit tests for file ingestion module."""
 import logging
+import contextlib
 import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -1831,6 +1832,9 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -1908,6 +1912,9 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -1953,6 +1960,9 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -2310,6 +2320,9 @@ class TestParentTextLivesOnPages:
         saved: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
             def save(self, doc): saved.append(doc)
             def get(self, *_a, **_k): return None
             def embed(self, *_a, **_k): return True
