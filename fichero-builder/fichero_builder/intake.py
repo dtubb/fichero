@@ -11,6 +11,8 @@ from typing import Literal
 from pathlib import Path
 
 from .bulk_triage import norm as normalise_title
+from .file_tool import FILED_LABEL
+from .land_tool import DEFAULT_BOUNDARY
 from .waves import REPO as FICHERO_REPO
 
 SEVERITIES = ("P0", "P1", "P2", "P3")
@@ -194,3 +196,54 @@ def plan(findings: list[Finding], known: list[Known], newer: Callable[[str, str]
         pending.append((t, sig or match.signature, match.seen_ids | {fid}))
         acts.append(Action(kind, f, match.number, count, _comment(f, count)))
     return acts
+
+
+# --- Step 3.1: labels and the public-repository scrub (#9351) ---
+
+PUBLIC_REPOS = (FICHERO_REPO,)  # a finding from any other repository is filed publicly only in its generic form
+SCRUB = DEFAULT_BOUNDARY  # the patterns the merge check refuses: a home path, a token, a private key
+
+
+def issue_labels(f: Finding, area: str) -> list[str]:
+    """The labels an issue is filed with: its type, the spec's area label as given, its severity and the filer's mark."""
+    return ["type:bug", area, f"severity:{f.severity}", FILED_LABEL]
+
+
+def issue_body(f: Finding, finding_id: str) -> str:
+    """The public issue text: what happened, expected and actual, the steps, the evidence names, then the files and stack when
+    present, then the source lane, the commit tested and the finding id."""
+    lines = [f.what_happened, "", f"Expected: {f.expected}", f"Actual: {f.actual}"]
+    if f.steps_to_reproduce:
+        lines += ["Steps:", *(f"  {s}" for s in f.steps_to_reproduce)]
+    if f.evidence:
+        lines.append("Evidence: " + ", ".join(f.evidence))
+    if f.files:
+        lines.append("Files: " + ", ".join(f.files))
+    if f.stack:
+        lines += ["Stack:", *(f"  {s}" for s in f.stack)]
+    lines += ["", f"Source lane: {f.source['lane']}", f"Commit tested: {f.source['commit']}", f"Finding id: {finding_id}"]
+    return "\n".join(lines)
+
+
+def public_form(f: Finding) -> Finding:
+    """The finding as a public issue may carry it: itself when its repository is public; else the generic form (title, what
+    happened, expected and the `Tool:` steps), as the Projects guide requires."""
+    if f.repo in PUBLIC_REPOS:
+        return f
+    tools = tuple(s for s in f.steps_to_reproduce if s.startswith("Tool:"))
+    return Finding(title=f.title, what_happened=f.what_happened, steps_to_reproduce=tools, expected=f.expected, actual="",
+                   severity=f.severity, source=f.source, repo=f.repo)
+
+
+def public_refusals(f: Finding) -> list[Refusal]:
+    """One Refusal per field of `f` that a public write must not carry: a scrub pattern matches it, or it names a private
+    repository. The reason names the field, never the matched text. [] when the finding may be filed publicly."""
+    fields = {"title": f.title, "what_happened": f.what_happened, "expected": f.expected, "actual": f.actual,
+              "steps_to_reproduce": " ".join(f.steps_to_reproduce), "evidence": " ".join(f.evidence)}
+    out = []
+    for name, text in fields.items():
+        if any(re.search(p, text) for p in SCRUB):
+            out.append(Refusal(name, f"{name} holds a home path, a token or a private key: not filed publicly"))
+        elif f.repo not in PUBLIC_REPOS and f.repo in text:
+            out.append(Refusal(name, f"{name} names a private repository: not filed publicly"))
+    return out
