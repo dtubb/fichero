@@ -1,5 +1,5 @@
-"""spec: code-organization — `code-org.core.one-import-line`, `code-org.core.move-is-only-a-move`: the move tool moves what it can
-prove and refuses the rest."""
+"""spec: code-organization — `code-org.core.one-import-line`, `code-org.core.move-is-only-a-move`, `code-org.core.suite-or-covering-suite`:
+the move tool moves what it can prove and refuses the rest, and moves a file with no suite of its own only under a covering suite."""
 from __future__ import annotations
 
 import pathlib
@@ -154,6 +154,7 @@ NAMES_PICKED = "@testable import Fichero\nimport Testing\n\nstruct ThingTests {\
 
 
 def test_a_struct_with_no_suite_moves_under_a_covering_suite_that_names_it(repo):
+    """`code-org.core.suite-or-covering-suite`: a struct with no same-name suite moves with a covering suite that names it."""
     _put(repo, PICKED, PICKED_SRC)
     _put(repo, TEST, NAMES_PICKED)
     subprocess.run("git add -A && git -c user.name=t -c user.email=t@t commit -qm picked", shell=True, cwd=repo, check=True)  # git mv needs tracked files
@@ -165,6 +166,7 @@ def test_a_struct_with_no_suite_moves_under_a_covering_suite_that_names_it(repo)
 
 
 def test_a_struct_with_no_suite_is_refused_when_the_covering_suite_does_not_name_it(repo):
+    """`code-org.core.suite-or-covering-suite`: a covering suite that does not name the struct refuses it, and nothing moves."""
     _put(repo, PICKED, PICKED_SRC)
     done = _run(repo, SRC, PICKED, covered_by=["ThingTests.swift"])
     assert done.returncode == 1 and "write its suite first" in done.stdout, done.stdout
@@ -172,6 +174,7 @@ def test_a_struct_with_no_suite_is_refused_when_the_covering_suite_does_not_name
 
 
 def test_a_struct_with_no_suite_and_no_covering_suite_is_refused_as_today(repo):
+    """`code-org.core.suite-or-covering-suite`: with no covering suite a struct with no suite is refused, "write its suite first"."""
     _put(repo, PICKED, PICKED_SRC)
     done = _run(repo, PICKED)
     assert done.returncode == 1 and "PickedTests.swift is missing" in done.stdout and "write its suite first" in done.stdout, done.stdout
@@ -179,6 +182,7 @@ def test_a_struct_with_no_suite_and_no_covering_suite_is_refused_as_today(repo):
 
 
 def test_a_covering_suite_that_stays_hosted_covers_nothing(repo):
+    """`code-org.core.suite-or-covering-suite`: a covering suite that does not move in the batch covers nothing ("the tool never moves a file on the strength of a suite that stays hosted")."""
     _put(repo, PICKED, PICKED_SRC)
     _put(repo, TEST, NAMES_PICKED)
     done = _run(repo, PICKED, covered_by=["ThingTests.swift"])
