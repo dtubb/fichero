@@ -75,12 +75,15 @@ Four ways to file, four rules for the milestone. The plan below keeps the workin
   milestone that owns the area of the finding's files (the family of that area in `milestones.txt`); with neither, the
   finding is refused and listed as unplaced (an alert), never filed in a guessed milestone. A milestone not on the target
   list is refused, as `builder file` refuses it.
-- `intake.order.bug-step-in-the-spec-build-order` [GAP] (#9351) — the issue joins the spec's plan as a bug step (a sub-issue
+- `intake.order.bug-step-in-the-spec-build-order` [PARTIAL] (#9351) — the issue joins the spec's plan as a bug step (a sub-issue
   of the spec's parent issue) in the milestone's current wave, or its next wave when the current one is running. A bug that
   blocks a step in flight (the failing test or file is in that step's `Files:` or `Done when:`) takes that step's wave and
   is set as that step's blocked-by. Order, Wave and Step are written by project sync (#9319), never by intake.
-- `intake.order.severity-orders-inside-the-wave` [GAP] (#9351) — inside a wave, bugs sort by severity, then by the number of
-  sightings, then by issue number.
+  Built: (#9351, Step 2.2) `intake.place_bug`, tests `fichero-builder/tests/test_intake.py::test_a_bug_joins_the_current_or_next_wave`
+  and `::test_a_bug_blocking_a_step_in_flight_takes_its_wave_and_blocks_it`. Owed: the feed from the resolved plan (Step 2.1).
+- `intake.order.severity-orders-inside-the-wave` [PARTIAL] (#9351) — inside a wave, bugs sort by severity, then by the number of
+  sightings, then by issue number. Built: (#9351, Step 2.2) `intake.sort_in_wave`, test
+  `fichero-builder/tests/test_intake.py::test_bugs_sort_by_severity_inside_a_wave`. Owed: the feed from the resolved plan (Step 2.1).
 
 ### Labels and the public repository
 
