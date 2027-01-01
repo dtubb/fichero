@@ -1150,6 +1150,16 @@ Section J. Fichero Server first in each step, then the app.
 ## Decisions
 
 - 2026-11-28 owner: q.24 Does the Models window search every step's models, or only reading, for 1.0? Answer: every step: the Models window searches online for every model-running step's models in 1.0. (moved from the questions list, #8514)
+- 2026-12-09 owner, carried by the manager (#6588): the text on `integration` is the one spec of this window. The rewrite
+  of this file on `origin/spec-models-window` (a draft named "Models & Cluster", its 19-step build order) is not laid over
+  it: `integration` already holds its two owner rulings (open questions 9 and 10), and it holds what the rewrite lacks:
+  sections A5, A6, H, I and J, the name "Models & Providers", the ids the app and its tests already cite (for example
+  `models.window.places-in-order`, which the rewrite retires) and 42 ids the rewrite does not have. A later change that
+  restructures this file into the template carries every behaviour line of the text it replaces, keeps each id that code
+  or a test cites, and leaves no line's tag or test path changed by the move. The 31 ids only the rewrite names
+  (`models.add.*`, `models.cluster.*`, `models.provider.*`, `models.providers.*`, `models.shared.macs-are-rows`,
+  `models.window.this-mac-line` and the rest) are not specified until a step writes each as a line here with its issue
+  and test.
 
 ## Open questions for the owner
 
