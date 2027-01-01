@@ -60,6 +60,17 @@ Every open line names its test; `test_deps_weekly.py` exists. Each part is behin
   fails a check naming the file and the line; a row whose review date has passed is an alert, not a red. Test (to
   write): `test_check_dependency_exceptions.py` in `fichero-server/tests/unit/scripts/`.
   Built: the list is `fichero-server/dependency-exceptions.toml` and `builder deps` reads it. Not built: the manifest check.
+- `deps.exceptions.mcp-held-under-2` [PARTIAL] (#6941; manager ruling 2026-12-12, from `fichero-mcp/pyproject.toml` and the
+  `#4337` cap) — `mcp` stays under 2 (`<2` in `fichero-mcp/pyproject.toml` and `fichero-server/pyproject.toml`) and Dependabot's
+  2.x pull request is not ported, shimmed or forced: mcp 2.0 removed `mcp.server.fastmcp`, which both `fichero-mcp` (`server.py` and
+  its tests) and `langchain-mcp-adapters` (the engine's MCP client) import, and the adapters' release in `uv.lock` (0.3.2) has no 2.x
+  support. A port of `fichero-mcp` alone would leave the engine unable to import its client, so the step ends `BLOCKED: #6941:
+  langchain-mcp-adapters has no mcp 2.x release` and is set aside, no person asked. The hold is a row in `dependency-exceptions.toml`
+  (reason: the adapters; review date: the next weekly pass), so `deps.weekly.majors-one-step-each` does not alert on it. When an
+  adapters release that imports `mcp.server.mcpserver` (or whatever 2.x provides) is in the lock, the port is one step: move every
+  `mcp.server.fastmcp` import to the 2.x server class, keep every tool name, argument and result shape (the generated-tool
+  tests in `fichero-mcp/tests/` are the proof), lift both caps and the exception row in the same commit, and re-pin the two
+  tests below. Tests: `fichero-mcp/tests/test_mcp_dependency_bounds.py`, `fichero-server/tests/unit/test_dependency_floors.py`.
 - `deps.weekly.swift-pins-report` [PARTIAL] (#6600) — every `Package.resolved` in the repository, the Xcode project's
   too, is compared with each package's latest release and its advisories, and one issue carries the exact list
   (package, from, to, why). A worker never commits a `Package.resolved` or the project file: the person with Xcode
