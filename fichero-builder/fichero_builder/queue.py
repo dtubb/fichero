@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import importlib
 import contextlib
-import copy
 import faulthandler
 import json
 import os
@@ -42,7 +41,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, lanes_file
+from fichero_builder.rules_feed import publish_rules, rules_doc
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
 from fichero_builder.queue_merge import _merge_outside, claimed, needs_clean_up, snapshot
@@ -206,22 +206,9 @@ def path() -> Path:
     return journal.STATE / "queue.json"
 
 
-LANES_PARSED: dict = {}  # #9330: the file's (path, mtime_ns, size) and its parsed lanes; a tick's many reads parse it once
-
-
 def load() -> list[dict]:
-    """The lanes of queue.json, as a copy: a caller may edit what it gets, and `store` writes it back. Parsed again only when the file changed."""
-    p = path()
-    if not p.is_file():
-        return []
-    st = p.stat()
-    key = (str(p), st.st_mtime_ns, st.st_size)
-    if LANES_PARSED.get("key") != key:
-        lanes = json.loads(p.read_text())["lanes"]
-        for x in lanes:  # 2026-11-27 10:52-11:15: two lanes with no `paused` key crashed every tick in idle_alert, and launchd restarted the loop into it
-            x.setdefault("paused", False)
-        LANES_PARSED.update(key=key, lanes=lanes)
-    return copy.deepcopy(LANES_PARSED["lanes"])
+    """The lanes of queue.json as a copy (#9330: parsed once per change of the file, see lanes_file)."""
+    return lanes_file.read(path())
 
 
 RESUME: dict = {}  # tid -> the record of a train a restart cut off, to run again from its candidate (`train_when_due`)
@@ -4834,29 +4821,6 @@ def reload_rules(root) -> None:
         load_cfg(root)
     except (ValueError, tomllib.TOMLDecodeError) as e:  # the running loop keeps the last good [queue] and says so
         journal.append("loop", state="queue-cfg-refused", detail=str(e)[:300])
-
-
-def rules_doc(root) -> dict:
-    """The rules a lane's rules.json carries, read from the live rules file; a bad [spend] table raises."""
-    doc = {"spend": watcher.table(root), "models": models.load(root)}
-    watcher.parse(doc["spend"])
-    return doc
-
-
-def publish_rules(root, feed, doc: dict | None = None) -> None:
-    """local.perf.caps-reread-each-tick (#6851): a lane's run reads its caps from `<feed>/rules.json` every tick, because its --root is
-    a pinned copy and the owner's own override is unreadable to the jail user. Written from the live rules file, checked first (a bad
-    table raises and leaves the last good copy), then renamed into place, readable by all. #9331: `doc` is the tick's rules_doc, read
-    once for every lane; the file is rewritten only when its content changed or the lane has none yet."""
-    doc = rules_doc(root) if doc is None else doc
-    text = json.dumps(doc)
-    dest = Path(feed) / "rules.json"
-    if dest.is_file() and dest.read_text() == text:
-        return
-    tmp = Path(feed) / ".rules.json.tmp"  # the feed is the owner's 0755 folder: no worker can plant this name
-    tmp.write_text(text)
-    tmp.chmod(0o644)
-    tmp.replace(dest)
 
 
 PUBLISH_ERR = [""]  # the last publish failure told, so a bad rules file gives one row, not one a tick
