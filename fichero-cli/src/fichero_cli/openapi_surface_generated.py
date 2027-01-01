@@ -2177,41 +2177,6 @@ def register_generated_openapi_commands(
             return client.request("POST", endpoint_path, params=params, json=payload)
         invoke(ctx, op_call)
 
-    @target_app.command("create-agent-client")
-    def auth_create_agent_client_post(
-        ctx: typer.Context,
-        agent: str = typer.Option(..., '--agent', help='Agent.'),
-        public_key_pem: str = typer.Option(..., '--public-key-pem', help='Public Key Pem.'),
-    ) -> None:
-        """Create Agent Client (POST /api/auth/local-clients/agents)."""
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = "/api/auth/local-clients/agents"
-            params = None
-            payload = _build_json_payload({
-                "agent": agent,
-                "public_key_pem": public_key_pem,
-            }, {
-                "agent": {'type': 'string', 'maxLength': 80, 'minLength': 1, 'pattern': '^[A-Za-z0-9][A-Za-z0-9:_.-]*$', 'title': 'Agent', 'x-cli-required': True},
-                "public_key_pem": {'type': 'string', 'maxLength': 4000, 'minLength': 1, 'title': 'Public Key Pem', 'x-cli-required': True},
-            }, required=True)
-            return client.request("POST", endpoint_path, params=params, json=payload)
-        invoke(ctx, op_call)
-
-    @target_app.command("revoke-agent-client")
-    def auth_revoke_agent_client_delete(
-        ctx: typer.Context,
-        agent: str = typer.Argument(..., help='Agent'),
-        yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
-    ) -> None:
-        """Revoke Agent Client (DELETE /api/auth/local-clients/agents/{agent})."""
-        if not yes:
-            typer.confirm("Delete auth?", abort=True)
-        def op_call(client: FicheroClient) -> Any:
-            endpoint_path = f"/api/auth/local-clients/agents/{agent}"
-            params = None
-            return client.request("DELETE", endpoint_path, params=params)
-        invoke(ctx, op_call)
-
     @target_app.command("register-local-client")
     def auth_register_local_client_post(
         ctx: typer.Context,

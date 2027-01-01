@@ -991,23 +991,6 @@ def fichero_auth_key_challenge(
     return _rt.call("POST", "/api/auth/key-challenge", json=_rt.body({"public_key_pem": public_key_pem}))
 
 
-def fichero_auth_create_agent_client(
-    *,
-    agent: Annotated[str, Field(description='Agent.')],
-    public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
-) -> Any:
-    'Create Agent Client\n\nRoute: POST /api/auth/local-clients/agents (toolset `auth`; changes data, as the agent account when one exists).'
-    return _rt.call("POST", "/api/auth/local-clients/agents", json=_rt.body({"agent": agent, "public_key_pem": public_key_pem}))
-
-
-def fichero_auth_revoke_agent_client(
-    *,
-    agent: Annotated[str, Field(description='Agent')],
-) -> Any:
-    "Revoke Agent Client\n\nEnd the worker's client; its sessions stop working at once.\n\nRoute: DELETE /api/auth/local-clients/agents/{agent} (toolset `auth`; changes data, as the agent account when one exists)."
-    return _rt.call("DELETE", f"/api/auth/local-clients/agents/{agent}")
-
-
 def fichero_auth_register_local_client(
     *,
     public_key_pem: Annotated[str, Field(description='Public Key Pem.')],
@@ -10367,8 +10350,6 @@ TOOLS: tuple[GeneratedTool, ...] = (
     GeneratedTool("fichero_auth_redeem_invite", "auth", "POST", "/api/auth/invites/redeem", fichero_auth_redeem_invite),
     GeneratedTool("fichero_auth_revoke_invite", "auth", "POST", "/api/auth/invites/{invite_id}/revoke", fichero_auth_revoke_invite),
     GeneratedTool("fichero_auth_key_challenge", "auth", "POST", "/api/auth/key-challenge", fichero_auth_key_challenge),
-    GeneratedTool("fichero_auth_create_agent_client", "auth", "POST", "/api/auth/local-clients/agents", fichero_auth_create_agent_client),
-    GeneratedTool("fichero_auth_revoke_agent_client", "auth", "DELETE", "/api/auth/local-clients/agents/{agent}", fichero_auth_revoke_agent_client),
     GeneratedTool("fichero_auth_register_local_client", "auth", "POST", "/api/auth/local-clients/register", fichero_auth_register_local_client),
     GeneratedTool("fichero_auth_request_local_client", "auth", "POST", "/api/auth/local-clients/request", fichero_auth_request_local_client),
     GeneratedTool("fichero_auth_list_local_client_requests", "auth", "GET", "/api/auth/local-clients/requests", fichero_auth_list_local_client_requests),

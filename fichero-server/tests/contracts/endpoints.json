@@ -1533,28 +1533,6 @@
       },
       {
         "method": "POST",
-        "path": "/auth/local-clients/agents",
-        "operation_id": "create_agent_client_api_auth_local_clients_agents_post",
-        "summary": "Create Agent Client",
-        "path_params": [],
-        "query_params": [],
-        "request_model": "AgentClientBody",
-        "response_model": "SignInClient"
-      },
-      {
-        "method": "DELETE",
-        "path": "/auth/local-clients/agents/{agent}",
-        "operation_id": "revoke_agent_client_api_auth_local_clients_agents__agent__delete",
-        "summary": "Revoke Agent Client",
-        "path_params": [
-          "agent"
-        ],
-        "query_params": [],
-        "request_model": null,
-        "response_model": null
-      },
-      {
-        "method": "POST",
         "path": "/auth/local-clients/register",
         "operation_id": "register_local_client_api_auth_local_clients_register_post",
         "summary": "Register Local Client",

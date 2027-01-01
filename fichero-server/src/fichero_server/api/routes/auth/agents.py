@@ -6,17 +6,13 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from fichero_server.api.routes.auth.accounts import (
-    SignInClient,
-    _audit,
-    _key_algorithm,
-    _require_key_algorithm,
-    _verified_peer,
-    get_app_database,
-)
+from fichero_server.api.routes.auth import accounts
+from fichero_server.api.routes.auth.accounts import SignInClient, get_app_database
 from fichero_server.db.app import AppDatabase
 
-router = APIRouter(prefix="/auth/local-clients/agents", tags=["auth"])
+# Not in the OpenAPI schema: Builder alone calls these, over the Unix socket. A generated MCP or CLI tool would let an
+# agent mint its own clients.
+router = APIRouter(prefix="/auth/local-clients/agents", tags=["auth"], include_in_schema=False)
 
 
 class AgentClientBody(BaseModel):
@@ -33,18 +29,18 @@ def _live_agent_client_id(app_db: AppDatabase, agent: str) -> str | None:
 def create_agent_client(
     body: AgentClientBody, request: Request, app_db: AppDatabase = Depends(get_app_database)
 ) -> SignInClient:
-    _verified_peer(request)
-    _require_key_algorithm(body.public_key_pem)
+    accounts._verified_peer(request)
+    accounts._require_key_algorithm(body.public_key_pem)
     owners = app_db.owner_user_ids()
     if not owners:
         raise HTTPException(status_code=409, detail="no owner account exists")
     with app_db._lock:  # the label check and the insert are one step
         if _live_agent_client_id(app_db, body.agent):
             raise HTTPException(status_code=409, detail="agent label already in use")
-        _audit(request, app_db, "local_clients.agent_created", body.agent, agent=body.agent)
+        accounts._audit(request, app_db, "local_clients.agent_created", body.agent, agent=body.agent)
         client = app_db.create_client(
             user_id=owners[0], kind="cli", name=body.agent, public_key_pem=body.public_key_pem,
-            key_algorithm=_key_algorithm(body.public_key_pem),
+            key_algorithm=accounts._key_algorithm(body.public_key_pem),
         )
         app_db.conn.execute("UPDATE clients SET agent = ? WHERE id = ?", [body.agent, client.id])
         app_db.conn.commit()
@@ -56,11 +52,11 @@ def revoke_agent_client(
     agent: str, request: Request, app_db: AppDatabase = Depends(get_app_database)
 ) -> dict[str, str]:
     """End the worker's client; its sessions stop working at once."""
-    _verified_peer(request)
+    accounts._verified_peer(request)
     with app_db._lock:
         client_id = _live_agent_client_id(app_db, agent)
         if client_id is None:
             raise HTTPException(status_code=404, detail="no live client with that agent label")
-        _audit(request, app_db, "local_clients.agent_revoked", client_id, agent=agent)
+        accounts._audit(request, app_db, "local_clients.agent_revoked", client_id, agent=agent)
         app_db.revoke_client(client_id)
     return {"revoked": client_id}
