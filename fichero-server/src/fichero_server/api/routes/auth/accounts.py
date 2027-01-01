@@ -845,6 +845,9 @@ def update_user(
 
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
+    if body.password is not None and user.is_owner and request.scope.get("fichero.transport") != "uds":
+        # `sharing.multiuser-switch-only-from-the-socket` (#9441): only this Mac's own app, over its socket, sets an owner's password
+        raise HTTPException(status_code=403, detail="only this Mac's own app can set the owner's password")
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
     display_name = None

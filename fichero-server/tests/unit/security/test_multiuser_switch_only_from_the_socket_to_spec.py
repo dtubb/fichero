@@ -4,7 +4,7 @@ any transport but the engine's Unix socket (403), the start-up credential over T
 from __future__ import annotations
 
 from fichero_server.security import accounts
-from tests.signed_in import mac_app_client, tcp_app_client
+from tests.signed_in import mac_app_client, signed_in_client, tcp_app_client, uds_client
 from tests.unit.security.test_sharing_probe_2026_10_01 import harness  # noqa: F401  # the probe's fixture
 
 # ruff: noqa: F811  -- pytest fixtures are passed by name
@@ -42,3 +42,20 @@ def test_undo_and_redo_of_the_switch_over_tcp_are_refused(harness, monkeypatch):
     undone = mac_app_client(harness).post(f"/api/actions/audit/{audit_id}/undo")
     assert undone.status_code == 200, undone.text
     assert tcp.post(f"/api/actions/audit/{undone.json()['audit_id']}/undo").status_code == 403, "the redo too"
+
+
+def test_the_owners_password_is_set_only_over_the_socket(harness, monkeypatch):
+    """`PATCH /api/users/{id}` with a password for an owner: the owner's own session over TCP is refused (403, nothing
+    changed), the same session over the socket works; a non-owner's password is not held to the socket (test_new_password_length_is_the_engines_757.py)."""
+    owner = _owner(harness, monkeypatch)
+    who = signed_in_client(harness, owner)
+    before = harness.app_db.get_user(owner.id).password_hash
+
+    over_tcp = harness.client().patch(f"/api/users/{owner.id}", json={"password": "a chosen one"}, headers=who.headers)
+    assert over_tcp.status_code == 403, over_tcp.text
+    assert "this Mac's own app" in over_tcp.text
+    assert harness.app_db.get_user(owner.id).password_hash == before, "nothing was written"
+
+    over_socket = uds_client(harness).patch(f"/api/users/{owner.id}", json={"password": "a chosen one"}, headers=who.headers)
+    assert over_socket.status_code == 200, over_socket.text
+    assert harness.app_db.get_user(owner.id).password_hash != before

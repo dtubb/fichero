@@ -452,7 +452,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.pair-code-is-single-use-and-rate-limited` | **[OK]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`; `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request` | #5049 |
 | `sharing.device-token-stored-as-hash` | **[OK]** | `fichero-server/src/fichero_server/security/accounts.py::hash_token` | #5049 |
 | `sharing.library-not-given-keeps-nothing` | **[PARTIAL]** | `fichero/fichero/Services/PairingSequence.swift::confirmLibrary` | #3273 |
-| `sharing.multiuser-switch-only-from-the-socket` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (the switch: `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS` refuses invoke, undo and redo off the socket); owed: `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (owner password, no socket check) | #NEW-4, #5049, #3284 |
+| `sharing.multiuser-switch-only-from-the-socket` | **[PARTIAL]** | `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_set_multiuser_action` (the switch: `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS` refuses invoke, undo and redo off the socket); `fichero-server/src/fichero_server/api/routes/auth/accounts.py::update_user` (owner password, socket only) | #NEW-4, #5049, #3284 |
 | `sharing.hand-started-engine-stays-on-loopback` | **[OK]** | `fichero-server/src/fichero_server/security/bind_host.py::resolve_bind_host` (0.0.0.0 always refused) | #NEW-5, #2603 |
 | `sharing.tailscale-never-funnel` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py` (no funnel call; guard `fichero-server/tests/unit/security/test_tailscale_serve.py::test_the_engine_never_runs_tailscale_funnel_9441`) | #5311 |
 | `sharing.tailscale-cli-found-in-the-app` | **[OK]** | `fichero-server/src/fichero_server/security/tailscale_serve.py::tailscale_cli` | #5317 |
@@ -1229,8 +1229,9 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   `fichero-server/src/fichero_server/workflows/tools/cli_agent.py`).
   Built (#9441): `POST /api/actions/invoke` and the undo routes refuse `sharing.set_multiuser` off the socket (403;
   `fichero-server/src/fichero_server/api/routes/system/actions_registry.py::SOCKET_ONLY_ACTIONS`); test
-  `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Owed: the owner's password by
-  `PATCH /api/users/{id}` and the `FICHERO_MULTIUSER` environment still work off the socket. *Built:* (#9433) `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
+  `fichero-server/tests/unit/security/test_multiuser_switch_only_from_the_socket_to_spec.py`. Also built (#9441): an owner's password by
+  `PATCH /api/users/{id}` is refused off the socket (403; `accounts.py::update_user`). Owed: the `FICHERO_MULTIUSER`
+  environment still sets the switch at start. *Built:* (#9433) `POST /api/actions/invoke` answers 404 for an agent the owner limited to `none` in the library; no other behaviour changes.
 
 #### Transport
 
