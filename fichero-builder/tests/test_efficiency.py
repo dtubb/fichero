@@ -106,6 +106,7 @@ def test_a_red_train_counts_only_the_lane_that_was_sent_back():
 
 
 def test_tokens_and_usd_per_day_per_role():
+    """plan.efficiency.hourly-line (#9268): the rollup under the hourly line's rows, per day and per role. The printed line does not carry it yet."""
     rows = [
         {"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "model": "claude-opus-5-5", "usd": 1.5, "tokens": 100, "role": "manager"},
         {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "M", "model": "claude-sonnet-5-5", "usd": 0.5, "tokens": 40, "role": "manager"},
