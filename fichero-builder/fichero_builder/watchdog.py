@@ -391,9 +391,10 @@ def watchdog_restart(root, tick_s: float = 30.0, now: float | None = None, push=
         started = (journal.STATE / "loop.pid").stat().st_mtime  # the loop writes loop.pid when it starts: a tick from before that is its predecessor's
     except OSError:
         started = 0.0
-    ticks = [x for x in (ts(r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick") if x >= started]
+    tick_rows = [(ts(r), r) for r in rows if r.get("event") == "loop" and r.get("state") == "tick"]
+    ticks = [x for x, _ in tick_rows if x >= started]
     silent = t - max([started, *ticks]) >= HEARTBEAT_MAX_S
-    last_rss = next((r.get("rss_mb") for r in reversed(rows) if r.get("event") == "loop" and r.get("state") == "tick"), None)  # #8550: the newest tick's RSS
+    last_rss = next((r.get("rss_mb") for x, r in reversed(tick_rows) if x >= started), None)  # #8550: the newest tick of this loop's RSS, never its predecessor's
     bloated = last_rss is not None and last_rss > LOOP_RSS_MAX_MB and not queue.train_running()  # never during a train
     if not silent and not bloated:
         return "ok"
