@@ -18,13 +18,14 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
-from fichero_builder import actions, check_tool, client, journal, perf_rung, steps, tip_full, ui_nightly
+from fichero_builder import actions, check_tool, client, journal, perf_rung, perf_series, steps, tip_full, ui_nightly
 
 LOG_DAYS = 7  # a night's whole part logs (state/nightly/logs/NIGHT/PART.log) are kept this many days
 BUILD_LOG_LINES = (" error: ", "failed", ".xcresult")  # the lines of the app build's log that a red row keeps beside its tail
 KEYS = ("no_new_steps_at", "freeze_at", "check_runner", "build_machine", "smoke_machine", "publish", "check_footprint_mb")
 OPTIONAL = {"notarize_timeout_min": 90, "smoke_fallbacks": ()}  # local.nightly.notarize-own-timeout
 BUILD_S = 7200  # the DMG part's build budget; notarization (the app and the DMG, two round trips) gets its own on top (notarize_budget_s)
+PERF_MILESTONE = "performance-sweep"
 PERF_S = 1800  # the engine perf run's own timeout (#8256); a timeout is a red perf row, never a red night
 TIP_S = 10800  # one plan of the tip run's budget
 NOTARY_POLL_S = 20  # scripts/notarize.sh polls `notarytool info` this often (FICHERO_NOTARY_POLL_SECONDS)
@@ -302,6 +303,33 @@ def _perf_part(r: Runners, sha: str, night: str) -> None:
     rc, out, log = _row_part(r.perf, "perf", sha, night)
     verdict = "red" if rc else perf_rung.verdict(perf_rung.read(out))
     journal.append("nightly", state=f"perf-{verdict}", night=night, sha=sha, detail=out[-300:] if verdict == "green" else red_detail(out), log=log)
+    if verdict in ("green", "red") and not rc:
+        _perf_series(perf_rung.read(out), sha, night)
+
+
+def _gh_filer() -> Callable[..., str]:
+    return lambda *a: steps._gh("gh", *a)
+
+
+def _perf_series(res: dict | None, sha: str, night: str) -> None:
+    """Append the night's figures to the series; each one over its tolerance files (or comments on) one issue (#9259). A filing that fails is a row."""
+    now = perf_series.metrics(res)
+    if not now:
+        return
+    past = perf_series.read(perf_series.path())
+    found = perf_series.regressions(past, now)
+    perf_series.record(perf_series.path(), night=night, sha=sha, metrics=now)
+    journal.append("nightly", state="perf-series", night=night, sha=sha, regressed=[f["metric"] for f in found], metrics=len(now))
+    try:
+        gh = _gh_filer()
+        issues = json.loads(gh("issue", "list", "--label", ui_nightly.LABEL, "--state", "open", "--json", "number,body,state", "--limit", "1000") or "[]")
+        for f in found:
+            body = perf_series.issue_body(f, night, sha, perf_series.commits_between(f["since"], sha))
+            n, new = steps.file_by_key(gh, PERF_MILESTONE, f"perf-regression:{f['metric']}", f"Perf regression: {f['metric']}", body, issues, ui_nightly.LABEL)
+            if not new:
+                gh("issue", "comment", str(n), "--body", body)
+    except (RuntimeError, OSError, ValueError, KeyError, steps.Refused) as e:
+        journal.append("nightly", state="perf-series-filing-failed", night=night, sha=sha, detail=f"{type(e).__name__}: {e}"[:300])
 
 
 BENCH_S = 7200
