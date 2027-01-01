@@ -1199,13 +1199,13 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   certificate. Built: `fichero-server/src/fichero_server/api/routes/auth/pairing.py::_require_secure_pairing_transport`;
   tests `fichero-server/tests/integration/test_device_pairing_e2e.py`,
   `fichero-server/tests/unit/security/test_pairing_auth_fork_adversarial.py`.
-- `sharing.pair-code-is-single-use-and-rate-limited` — **[OK]** (→ #5049) a pairing code works once and only until it
+- `sharing.pair-code-is-single-use-and-rate-limited` — **[OK]** (→ #5049; #9433) a pairing code works once and only until it
   expires. Redeeming allows 5 tries a minute per caller, and a caller behind `tailscale serve` (who arrives from
   loopback) is told apart by its Tailscale identity, so one person cannot lock pairing out for the others. Built:
   `fichero-server/src/fichero_server/api/routes/auth/pairing.py::pair_device`,
   `fichero-server/src/fichero_server/api/auth.py::_rate_limit_scope_from_request`; tests
   `fichero-server/tests/unit/security/test_auth_accounts.py::test_pairing_is_rate_limited`,
-  `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`.
+  `fichero-server/tests/unit/security/test_auth_helpers.py::test_rate_limit_scope_prefers_tailscale_identity_over_loopback_host`. Built (#9433): `api/auth.py` gained the agent label in the client attribution and a `person` code in `library_access_denial_payload`; the rate-limit scope is unchanged.
 - `sharing.device-token-stored-as-hash` — **[OK]** (→ #5049) the host keeps only a one-way hash of each device token and
   session token, never the token itself, so a read of the host's account database gives no working credential. Built:
   `fichero-server/src/fichero_server/security/accounts.py::hash_token`, used by `pairing.py::pair_device` and
@@ -1215,7 +1215,7 @@ that no line above states. Tags were set by reading the code on 2026-12-01; noth
   the host's spelling, standardized and case-insensitive. A host that gives nothing, or a step that fails, also discards
   the token. Built in Swift and not run on two Macs: `fichero/fichero/Services/PairingSequence.swift::confirmLibrary`;
   test `fichero/Tests/Unit/general/Sharing/PairingSequenceTests.swift`.
-- `sharing.multiuser-switch-only-from-the-socket` — **[PARTIAL]** (→ #NEW-4; umbrella #5049, #3284; #9441) only this Mac's own
+- `sharing.multiuser-switch-only-from-the-socket` — **[PARTIAL]** (→ #NEW-4; umbrella #5049, #3284; #9441; #9433) only this Mac's own
   app, over its Unix socket, turns Multi-user on or off and sets the owner password; a network caller never does.
   Today `fichero-server/src/fichero_server/api/routes/auth/pairing.py::set_multiuser` and
   `fichero-server/src/fichero_server/api/routes/auth/accounts.py::set_owner_password` refuse any transport but the socket
