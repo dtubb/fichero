@@ -14,7 +14,7 @@ Provides:
 
 from __future__ import annotations
 from fichero_server.media import quartz_warm  # (#5745: warm() resolves Quartz names under a lock at first use)
-from fichero_server.media.current_image import IMAGE_KIND, IMAGE_READ, ORIGINAL
+from fichero_server.media.current_image import IMAGE_KIND, IMAGE_MAX_DIMENSION, IMAGE_READ, ORIGINAL
 
 import asyncio
 import collections
@@ -5719,6 +5719,8 @@ async def process_vision(
                 effective_artifact_data = artifact_data
                 if _page_image is not None:  # what the model was sent: the skip-if-done cache and the line resume compare it (#6296)
                     effective_artifact_data = {**(artifact_data or {}), IMAGE_READ: _page_image.signature, IMAGE_KIND: _page_image.kind}
+                if vision_mode not in ("apple", "kraken") and not pdf_layer_used:  # the longest side the model's picture was bounded to (0: the source's own), so a rerun sends the same one (#9541)
+                    effective_artifact_data = {**(effective_artifact_data or {}), IMAGE_MAX_DIMENSION: max_image_dimension}
                 if page_thinking_single:
                     effective_artifact_data = {
                         **(effective_artifact_data or {}),

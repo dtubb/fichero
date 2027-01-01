@@ -62,6 +62,16 @@ TRANSCRIBE_CONFIG = {
         "default": "auto",
         "description": "Language locale, or 'auto' to follow the library's language policy",
     },
+    "max_image_dimension": {
+        "type": "integer",
+        "default": 2048,
+        "minimum": 0,
+        "description": (
+            "Longest side, in pixels, of the page picture the model is sent; never enlarged past the source's own "
+            "size. 0 sends the source at its own size. Stored with each reading."
+        ),
+        "x-group": "primary",
+    },
     "return_boxes": {
         "type": "boolean",
         "default": False,
