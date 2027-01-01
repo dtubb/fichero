@@ -325,6 +325,24 @@ extension SegmentService {
     }
 }
 
+extension SegmentService {
+    /// The page's working reading, why, and the readings not on the image
+    /// (`GET /api/documents/{doc_id}/working-reading`, `runs.working.named-and-why`).
+    func workingReading(documentId: String) async throws -> Components.Schemas.WorkingReadingResponse? {
+        let response = try await client.api.getWorkingReadingApiDocumentsDocIdWorkingReadingGet(
+            path: .init(docId: documentId)
+        )
+        switch response {
+        case .ok(let okResponse):
+            return try okResponse.body.json
+        case .undocumented(404, _), .unprocessableContent:
+            return nil
+        case .undocumented(let statusCode, let payload):
+            throw await SegmentServiceError.refused(statusCode, payload)
+        }
+    }
+}
+
 /// A kept original: its bytes as they arrived, and what to call it.
 struct PassOriginal: Equatable {
     let fileName: String?
