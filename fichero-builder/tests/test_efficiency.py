@@ -117,3 +117,15 @@ def test_tokens_and_usd_per_day_per_role():
         "2026-12-28": {"manager": {"tokens": 140, "usd": 2.0, "sessions": 2}, "-": {"tokens": 10, "usd": 0.25, "sessions": 1}},
         "2026-12-29": {"reviewer": {"tokens": 7, "usd": 2.0, "sessions": 1}},
     }
+
+
+def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():
+    """#9268: the split parts are summed per day and role; a row without them gives no split keys (the totals above stay as they are)."""
+    rows = [
+        {"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "usd": 1.0, "tokens": 965, "role": "manager",
+         "input": 10, "cache_write": 50, "cache_read": 900, "output": 5},
+        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "M", "usd": 0.5, "tokens": 40, "role": "manager",
+         "input": 5, "cache_write": 0, "cache_read": 30, "output": 5},
+    ]
+    assert ef.daily_by_role(rows) == {"2026-12-28": {"manager": {"tokens": 1005, "usd": 1.5, "sessions": 2,
+                                                                  "input": 15, "cache_write": 50, "cache_read": 930, "output": 10}}}
