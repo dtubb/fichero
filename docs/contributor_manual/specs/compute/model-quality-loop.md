@@ -561,6 +561,27 @@ It uses the experiment (section A), the ratchet (section C), the factory (sectio
   the evidence is recorded in the recipe's sources. Acceptance: a code idea with no independent review is refused, and an
   adopted feature is off until the gate passes and carries its evidence record.
 
+### J. Measure first, and promotion by evidence (owner plan 2026-12-30, #9353)
+
+The research loop runs on measured pages only, and what it learns reaches Fichero as a proposal with its evidence.
+The measures and the audit are owned by `source/read-any-hand.md` section P; this subsection states only the loop's
+record, its projects and its promotion.
+
+- `mql.measure.preregistered-before-run` — **[GAP]** (#9353) each experiment's hypothesis, its literature claim and its
+  decision rule are written as a record before the run starts, and the record is not edited after the run. *Tests
+  (to write):* test_experiment_preregistered.py.
+- `mql.measure.negatives-kept-with-cost` — **[GAP]** (#9353) an experiment with a negative result stays in the log
+  with the cost of each run; no negative result is removed from the history. *Tests (to write):*
+  test_experiment_negatives_kept.py.
+- `mql.measure.per-language-projects-in-models-repo` — **[GAP]** (#9353) model research lives in the private
+  fichero-models repository, with one milestone per language and its own project, and the Builder drives it (#9352).
+  *Tests (to write):* test_models_repo_per_language.py.
+- `mql.measure.promotion-with-evidence` — **[GAP]** (#9353) a proven approach is promoted into Fichero as a proposal
+  that carries its evidence; a proposal is reviewed before it lands, and no run lands code by itself. *Tests (to
+  write):* test_promotion_proposal.py.
+- `mql.measure.open-datasets-licence-recorded` — **[GAP]** (#9353) an open dataset, such as an HTR-United set or
+  CHURRO, is a first-class input, and its licence is recorded with it. *Tests (to write):* test_open_dataset_licence.py.
+
 ## Build order
 
 Each step is about one day and has a test. Nothing here starts before the knowledge bench exists
@@ -795,6 +816,25 @@ Entities in Spanish as their fixture cell, the first row of the master plan's 4.
 
 After Stage 6 each further step of the master plan's 4.7.1 is a lane opened, not a build step here: it needs its
 measure computed (`compute/correct-measure-distil.md`, Stage 2) and nothing else from this spec.
+
+### Stage 10 — Measure first, then promote by evidence (#9353)
+
+#### Step 10.1 — Pre-registered experiments, negatives kept with their cost (#9353)
+- Behaviours: `mql.measure.preregistered-before-run`, `mql.measure.negatives-kept-with-cost`
+- Tests: test_experiment_preregistered.py, test_experiment_negatives_kept.py
+- Files: the experiment record in the engine's training package (named by its Tests line)
+- Done when: a run with no written hypothesis and rule is refused, and a negative run stays in the log with its cost.
+- Size: S
+
+#### Step 10.2 — Per-language projects, promotion with evidence, open datasets with their licence (#9353)
+- Behaviours: `mql.measure.per-language-projects-in-models-repo`, `mql.measure.promotion-with-evidence`, `mql.measure.open-datasets-licence-recorded`
+- Tests: test_models_repo_per_language.py, test_promotion_proposal.py, test_open_dataset_licence.py
+- Files: the promotion proposal path and the dataset record (named by its Tests line)
+- Done when: a proven approach lands in Fichero only as a reviewed proposal with its evidence, and an open dataset without a recorded licence is refused.
+- Depends on: 10.1
+- Size: M
+
+Waits for `source/read-any-hand.md` Steps 0.6 to 0.9, which build the audit this stage's evidence is scored on.
 
 ## Decisions
 
