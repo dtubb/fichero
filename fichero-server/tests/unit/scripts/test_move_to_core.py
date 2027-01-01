@@ -47,8 +47,8 @@ def repo(tmp_path):
     return tmp_path
 
 
-def _run(repo, *files, check=False):
-    cmd = [sys.executable, str(_SCRIPT), "--root", str(repo), *(["--check"] if check else []), *files]
+def _run(repo, *files, check=False, covered_by=()):
+    cmd = [sys.executable, str(_SCRIPT), "--root", str(repo), *(["--check"] if check else []), *[x for s in covered_by for x in ("--covered-by", s)], *files]
     return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
 
 
@@ -138,3 +138,49 @@ def test_a_tag_declared_in_the_package_tests_lets_the_suite_move(repo):
     (repo / TEST).write_text(SUITE + "@Test(.tags(.paleography)) func f() {}\n")
     _put(repo, "fichero/fichero-core/Tests/FicheroCoreTests/CoreTestTags.swift", "import Testing\nextension Tag {\n    @Tag static var paleography: Self\n}\n")
     assert _run(repo, SRC, check=True).returncode == 0
+
+
+# A struct with no same-name suite: its primary type is `Picked`, and `ThingTests` is the suite that may cover it.
+PICKED = "fichero/fichero/Models/Selection/Picked.swift"
+PICKED_SRC = """import Foundation
+
+/// A picked id.
+public struct Picked: Equatable {
+    public let id: String
+    public init(id: String) { self.id = id }
+}
+"""
+NAMES_PICKED = "@testable import Fichero\nimport Testing\n\nstruct ThingTests {\n    @Test func picks() { _ = Picked(id: \"a\") }\n}\n"
+
+
+def test_a_struct_with_no_suite_moves_under_a_covering_suite_that_names_it(repo):
+    _put(repo, PICKED, PICKED_SRC)
+    _put(repo, TEST, NAMES_PICKED)
+    subprocess.run("git add -A && git -c user.name=t -c user.email=t@t commit -qm picked", shell=True, cwd=repo, check=True)  # git mv needs tracked files
+    done = _run(repo, SRC, PICKED, covered_by=["ThingTests.swift"])
+    assert done.returncode == 0, done.stdout
+    assert (repo / "fichero/fichero-core/Sources/FicheroCore/Selection/Picked.swift").read_text() == PICKED_SRC
+    assert not (repo / PICKED).exists()
+    assert (repo / "fichero/fichero-core/Tests/FicheroCoreTests/ThingTests.swift").read_text() == NAMES_PICKED.replace("@testable import Fichero", "import FicheroCore")
+
+
+def test_a_struct_with_no_suite_is_refused_when_the_covering_suite_does_not_name_it(repo):
+    _put(repo, PICKED, PICKED_SRC)
+    done = _run(repo, SRC, PICKED, covered_by=["ThingTests.swift"])
+    assert done.returncode == 1 and "write its suite first" in done.stdout, done.stdout
+    assert (repo / PICKED).exists() and (repo / SRC).exists()
+
+
+def test_a_struct_with_no_suite_and_no_covering_suite_is_refused_as_today(repo):
+    _put(repo, PICKED, PICKED_SRC)
+    done = _run(repo, PICKED)
+    assert done.returncode == 1 and "PickedTests.swift is missing" in done.stdout and "write its suite first" in done.stdout, done.stdout
+    assert (repo / PICKED).exists()
+
+
+def test_a_covering_suite_that_stays_hosted_covers_nothing(repo):
+    _put(repo, PICKED, PICKED_SRC)
+    _put(repo, TEST, NAMES_PICKED)
+    done = _run(repo, PICKED, covered_by=["ThingTests.swift"])
+    assert done.returncode == 1 and "no file in this batch moves with that suite" in done.stdout, done.stdout
+    assert (repo / PICKED).exists() and (repo / TEST).exists()

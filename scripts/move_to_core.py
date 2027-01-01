@@ -3,7 +3,7 @@
 
 spec: code-organization — `code-org.core.one-import-line`, `code-org.core.move-is-only-a-move`.
 
-    python3 scripts/move_to_core.py [--root DIR] [--check] <fichero/fichero/Models/...swift>...
+    python3 scripts/move_to_core.py [--root DIR] [--check] [--covered-by <Suite>Tests.swift]... <fichero/fichero/Models/...swift>...
     python3 scripts/move_to_core.py [--root DIR] --promote <fichero/fichero/Models/...swift>...   the preparatory commit, see below
 
 A move is only a move: the tool does `git mv` of each source file to `fichero/fichero-core/Sources/FicheroCore/<feature>/`, and of
@@ -18,7 +18,10 @@ A file is refused (nothing moves, every reason printed) when:
   - a declaration outside a function body, in it, has no access word (`public`, `private`, `fileprivate`), or a struct with a
     stored property has no explicit `init`;
   - its same-name suite is missing, found twice, uses `.tags(`, or imports a module outside ALLOWED_IMPORTS;
+  - its same-name suite is missing and no `--covered-by` suite that moves in the same batch names its primary type
+    (the first struct, enum, class, actor or protocol it declares): "write its suite first";
   - a destination exists already.
+`--covered-by` may repeat. Each named suite must move in the batch: a suite that stays hosted covers nothing, and is refused.
 `--promote` is the preparatory step: it adds `public` to every declaration that lacks an access word and writes a `public init` (same
 labels, order and defaults as the memberwise one) for each struct that relies on the memberwise init; commit it, and the app's own build
 and tests, before the move. A tag a suite uses (`.tags(.x)`) must be declared in `Tests/FicheroCoreTests/CoreTestTags.swift`.
@@ -44,6 +47,7 @@ _MODS = r"(?:(?:public|open|package|internal|private|fileprivate|static|class|fi
 _MEMBER = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*(" + _MODS + r")(struct|enum|class|actor|protocol|typealias|func|var|let|init|subscript|case)\b")
 _ACCESS_WORD = re.compile(r"\b(?:public|open|private|fileprivate)\b")
 _TESTABLE = re.compile(r"^([ \t]*)@testable[ \t]+import[ \t]+Fichero[ \t]*$", re.MULTILINE)
+_PRIMARY = re.compile(r"^[ \t]*(?:(?:public|open|internal|final|nonisolated|private|fileprivate)[ \t]+)*(?:struct|enum|class|actor|protocol)[ \t]+(\w+)", re.MULTILINE)  # the first type a file declares
 
 
 _STORED = re.compile(r"^\s*(?:@\w+(?:\([^)]*\))?\s+)*((?:(?:private|fileprivate|internal|public|let|var|nonisolated|lazy|weak)(?:\([^)]*\))?\s+)*?)(let|var)\s+(\w+)\s*(?::\s*([^={]+?))?\s*(?:=\s*(.+?))?\s*$")
@@ -134,10 +138,13 @@ def _imports_problems(code: str, what: str) -> list[str]:
     return [f"{what} imports {m}" for m in sorted({x.group(1) for x in _IMPORT.finditer(code)} - ALLOWED_IMPORTS - {"Fichero"})]
 
 
-def plan(root: Path, files: list[str]) -> tuple[list[tuple[str, str]], list[str]]:
-    """([(old, new) renames], refusals)."""
+def plan(root: Path, files: list[str], covered_by: tuple[str, ...] = ()) -> tuple[list[tuple[str, str]], list[str]]:
+    """([(old, new) renames], refusals). A file with no same-name suite moves only when a suite named in `covered_by` moves in this
+    batch and names the file's primary type; a suite that stays hosted covers nothing."""
     moves: list[tuple[str, str]] = []
     refused: list[str] = []
+    checked: list[tuple[str, str, str, list[str], str, list[str]]] = []  # (rel, dest, code, refusals, suite, hosted suites found)
+    batch: dict[str, str] = {}  # the suite files this batch moves, by name, to their hosted path
     for rel in files:
         path = root / rel
         if not rel.startswith(SOURCE_DIRS) or not rel.endswith(".swift") or not path.is_file():
@@ -150,10 +157,15 @@ def plan(root: Path, files: list[str]) -> tuple[list[tuple[str, str]], list[str]
         dest = f"{SOURCES}/{'/'.join(Path(rel).parts[3:])}"  # drop fichero/fichero/<Models|Services>
         suite = f"{Path(rel).stem}Tests.swift"
         found = sorted(p.relative_to(root).as_posix() for p in (root / HOSTED).rglob(suite))
+        if len(found) == 1:
+            batch[suite] = found[0]
+        checked.append((rel, dest, code, why, suite, found))
+    for name in covered_by:
+        if name not in batch:
+            refused.append(f"--covered-by {name}: no file in this batch moves with that suite (a suite that stays hosted covers nothing)")
+    for rel, dest, code, why, suite, found in checked:
         pair = [(rel, dest)]
-        if len(found) != 1:
-            why.append(f"{rel}: its suite {suite} is {'missing' if not found else 'found ' + str(len(found)) + ' times'} under {HOSTED}")
-        else:
+        if len(found) == 1:
             tcode = strip_comments_and_strings((root / found[0]).read_text(encoding="utf-8"))
             why += _imports_problems(tcode, found[0])
             tags = set(re.findall(r"\.tags\(([^)]*)\)", tcode))
@@ -162,6 +174,17 @@ def plan(root: Path, files: list[str]) -> tuple[list[tuple[str, str]], list[str]
             for tag in sorted({t.strip().lstrip(".") for group in tags for t in group.split(",")} - known):
                 why.append(f"{found[0]}: uses .tags(.{tag}), declared in the hosted target and not in {TESTS}/CoreTestTags.swift")
             pair.append((found[0], f"{TESTS}/{suite}"))
+        elif not found:
+            primary = _PRIMARY.search(code)
+            covers = [batch[name] for name in covered_by if name in batch]
+            named = bool(primary) and any(
+                re.search(rf"\b{re.escape(primary.group(1))}\b", strip_comments_and_strings((root / c).read_text(encoding="utf-8")))
+                for c in covers
+            )
+            if not named:
+                why.append(f"{rel}: its suite {suite} is missing under {HOSTED}; write its suite first, or name with --covered-by a suite moving in this batch that names {primary.group(1) if primary else 'its primary type'}")
+        else:
+            why.append(f"{rel}: its suite {suite} is found {len(found)} times under {HOSTED}")
         why += [f"{new}: exists already" for _old, new in pair if (root / new).exists()]
         moves += pair
         refused += why
@@ -170,7 +193,8 @@ def plan(root: Path, files: list[str]) -> tuple[list[tuple[str, str]], list[str]
 
 def main(argv: list[str]) -> int:
     root = Path(argv[argv.index("--root") + 1]) if "--root" in argv else ROOT
-    skip = {argv[argv.index("--root") + 1]} if "--root" in argv else set()
+    covered_by = tuple(argv[i + 1] for i, a in enumerate(argv) if a == "--covered-by" and i + 1 < len(argv))
+    skip = ({argv[argv.index("--root") + 1]} if "--root" in argv else set()) | set(covered_by)
     files = [a for a in argv if not a.startswith("--") and a not in skip]
     if not files:
         print(__doc__)
@@ -181,7 +205,7 @@ def main(argv: list[str]) -> int:
             path.write_text(promote(path.read_text(encoding="utf-8")), encoding="utf-8")
             print(f"promoted {rel}")
         return 0
-    moves, refused = plan(root, files)
+    moves, refused = plan(root, files, covered_by)
     if refused:
         print("\n".join(f"REFUSED {r}" for r in refused))
         return 1
