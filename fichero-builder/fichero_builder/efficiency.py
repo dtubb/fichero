@@ -125,13 +125,8 @@ def daily_by_role(rs: list[dict]) -> dict:
     """#9268: a session's `cost` rows summed per day (the row's local date) and per role (the row's `role`; a row with none is `-`,
     not filled in): tokens, USD and the number of sessions. The rows carry one total of tokens, so the cache and output split is not here yet."""
     out: dict = {}
-    for r in rs:
-        if r.get("event") != "cost":
-            continue
-        cell = out.setdefault(r["ts"][:10], {}).setdefault(r.get("role") or "-", {"tokens": 0, "usd": 0.0, "sessions": 0})
-        cell["tokens"] += int(r.get("tokens") or 0)
-        cell["usd"] = round(cell["usd"] + float(r.get("usd") or 0), 4)
-        cell["sessions"] += 1
+    for (day, role), u in throughput.cost_totals(rs, lambda r: (str(r.get("ts", ""))[:10], r.get("role") or "-")).items():
+        out.setdefault(day, {})[role] = u
     return out
 
 

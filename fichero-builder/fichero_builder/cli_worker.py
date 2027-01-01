@@ -11,7 +11,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from fichero_builder import session
+from fichero_builder import session, throughput
 
 HARNESS = {"codex": "Codex", "antigravity": "Antigravity"}  # provider -> the HARNESS words of the Written-By trailer
 KIND = {"codex": "codex", "antigravity": "agy"}  # provider -> `builder run --kind`
@@ -149,14 +149,8 @@ def cli_procs(*, root, provider: str, model: str, trailer: str, log_dir, cfg: di
 def provider_usage(rows: list[dict], day: str = "") -> list[dict]:
     """Today's worker sessions per provider from the journal's `cost` rows: sessions, tokens, USD (0 for a subscription CLI)."""
     day = day or time.strftime("%Y-%m-%d")
-    out: dict[str, dict] = {}
-    for r in rows:
-        if r.get("event") == "cost" and str(r.get("ts", "")).startswith(day) and r.get("provider"):
-            u = out.setdefault(r["provider"], {"provider": r["provider"], "sessions": 0, "tokens": 0, "usd": 0.0})
-            u["sessions"] += 1
-            u["tokens"] += int(r.get("tokens") or 0)
-            u["usd"] = round(u["usd"] + float(r.get("usd") or 0), 4)
-    return sorted(out.values(), key=lambda u: u["provider"])
+    totals = throughput.cost_totals(rows, lambda r: r.get("provider") if str(r.get("ts", "")).startswith(day) and r.get("provider") else None)
+    return [{"provider": p, **u} for p, u in sorted(totals.items())]
 
 
 def note_quota(state_dir, provider: str, now: float | None = None) -> None:

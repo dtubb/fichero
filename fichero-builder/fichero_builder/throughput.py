@@ -23,6 +23,21 @@ NUMBERS = ("landed", "trains", "steps_per_train", "green_pct", "wait50", "wait90
 HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped $/land $/hour"
 
 
+def cost_totals(rows: list[dict], key) -> dict:
+    """#9268: the sessions, tokens and USD of the `cost` rows, summed per `key(row)`; a row whose key is None is left out. One helper
+    under both the provider figures (cli_worker.provider_usage) and the per-day per-role figures (efficiency.daily_by_role)."""
+    out: dict = {}
+    for r in rows:
+        k = key(r) if r.get("event") == "cost" else None
+        if k is None:
+            continue
+        u = out.setdefault(k, {"sessions": 0, "tokens": 0, "usd": 0.0})
+        u["sessions"] += 1
+        u["tokens"] += int(r.get("tokens") or 0)
+        u["usd"] = round(u["usd"] + float(r.get("usd") or 0), 4)
+    return out
+
+
 def files(state: Path | None = None) -> list[Path]:
     """The journal files of the state dir, oldest first: rotated `journal-<date>.jsonl[.gz]`, then the current `journal.jsonl`."""
     st = Path(state or journal.STATE)
