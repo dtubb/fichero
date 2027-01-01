@@ -778,10 +778,10 @@ def create_user(
     if existing_users:
         _require_owner_or_bootstrap(request)
         is_owner = body.is_owner
+        if is_owner:  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+            require_socket(request, "only this Mac's own app can set the owner's password")
     else:
-        # First-run bootstrap: the first account is always an owner so the
-        # app can bootstrap itself from the shared-secret path without a
-        # separate invite flow.
+        # First-run bootstrap: the first account is always an owner, so the app needs no separate invite flow.
         if not getattr(request.state, "bootstrap_auth", False):
             raise HTTPException(status_code=403, detail="bootstrap auth required")
         is_owner = True
@@ -845,7 +845,7 @@ def update_user(
 
     if user is None:
         raise HTTPException(status_code=404, detail="user not found")
-    if body.password is not None and (user.is_owner or body.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
+    if body.is_owner or (body.password is not None and user.is_owner):  # `sharing.multiuser-switch-only-from-the-socket` (#9441)
         require_socket(request, "only this Mac's own app can set the owner's password")
     _require_new_password_length(body.password)  # after the access checks: a refusal there is still that refusal
 
