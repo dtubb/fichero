@@ -54,10 +54,12 @@ def test_a_call_outside_any_session_is_unattributed_with_no_agent():
 def test_usage_by_agent_to_spec():
     calls = [_record_as(_ctx("worker:ann", "run-1")), _record_as(_ctx("worker:ann", "run-2")),
              _record_as(_ctx("worker:bob", "run-1")), _record_as(_ctx(None)), _record_as(None)]
-    totals = aggregate_usage(calls)
+    totals = aggregate_usage(calls, grouped=True)
     assert {k: v.model_calls for k, v in totals.by_agent.items()} == {"worker:ann": 2, "worker:bob": 1, "person": 1, "unattributed": 1}
     assert {k: v.total_tokens for k, v in totals.by_run.items()} == {"run-1": 40, "run-2": 20, "none": 40}
     assert totals.by_agent["worker:ann"].total_tokens == 40
+    assert totals.by_agent["worker:ann"].calls == []  # a saved run does not keep its calls again per group
+    assert aggregate_usage(calls).by_agent == {}  # grouping is asked for, not default
 
 
 def test_the_action_layer_sets_who_a_call_inside_an_action_was_spent_for(harness, monkeypatch):

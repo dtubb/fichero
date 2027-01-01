@@ -358,7 +358,7 @@ def _agent_key(call: ModelCallUsage) -> str:
     return call.agent or (UNATTRIBUTED if call.person in (None, UNATTRIBUTED) else "person")
 
 
-def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage], *, grouped: bool = True) -> UsageTotals:
+def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage], *, grouped: bool = False) -> UsageTotals:
     """Sum a set of model calls into one honest total.
 
     The aggregate is priced only when EVERY call priced. One unpriceable call
@@ -377,13 +377,14 @@ def aggregate_usage(entries: Iterable[dict[str, Any] | ModelCallUsage], *, group
 
     cost = sum(c.cost_usd or 0.0 for c in priced_calls) if priced_calls else None
     all_priced = len(priced_calls) == len(calls)  # a call with no model id is unpriced yet has no name to list
-    groups: dict[str, dict[str, list[ModelCallUsage]]] = {"by_agent": {}, "by_run": {}}
-    for call in calls if grouped else []:
-        groups["by_agent"].setdefault(_agent_key(call), []).append(call)
-        groups["by_run"].setdefault(call.run_id or "none", []).append(call)
+    by_agent: dict[str, list[ModelCallUsage]] = {}
+    by_run: dict[str, list[ModelCallUsage]] = {}
+    for call in calls if grouped else []:  # only a caller that asks pays for the groups
+        by_agent.setdefault(_agent_key(call), []).append(call)
+        by_run.setdefault(call.run_id or "none", []).append(call)
     return UsageTotals(
-        by_agent={k: aggregate_usage(v, grouped=False) for k, v in groups["by_agent"].items()},
-        by_run={k: aggregate_usage(v, grouped=False) for k, v in groups["by_run"].items()},
+        by_agent={k: aggregate_usage(v).model_copy(update={"calls": []}) for k, v in by_agent.items()},
+        by_run={k: aggregate_usage(v).model_copy(update={"calls": []}) for k, v in by_run.items()},
         model_calls=len(calls),
         input_tokens=sum(c.input_tokens for c in calls),
         output_tokens=sum(c.output_tokens for c in calls),
