@@ -1,0 +1,57 @@
+"""The test corpus has one root (FICHERO_TEST_CORPUS) and a grouped layout, group/language/set, each set holding an
+ORIGINAL_NAME.txt that names its old folder (#9504). The writer and the readers agree on it."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+from tests.corpus_layout import ENV_VAR, find_set, root
+
+REPO = Path(__file__).parents[4]
+
+
+def _set(corpus: Path, group: str, language: str, key: str, original: str) -> Path:
+    folder = corpus / group / language / key
+    folder.mkdir(parents=True)
+    (folder / "ORIGINAL_NAME.txt").write_text(original + "\n", encoding="utf-8")
+    return folder
+
+
+def test_the_root_is_the_env_var_or_the_documented_default(monkeypatch, tmp_path):
+    monkeypatch.delenv(ENV_VAR, raising=False)
+    assert root() == Path.home() / "Fichero Test Corpus"
+    monkeypatch.setenv(ENV_VAR, str(tmp_path))
+    assert root() == tmp_path
+
+
+def test_a_set_is_found_by_its_original_name(tmp_path):
+    folder = _set(tmp_path, "latin", "latin", "catmus-medieval-42-manuscripts", "Medieval Latin (MUFI) - Clm 13027")
+    assert find_set("Medieval Latin (MUFI) - Clm 13027", tmp_path) == folder
+
+
+def test_an_absent_set_or_corpus_is_none_not_an_error(tmp_path):
+    assert find_set("Nothing of this name", tmp_path) is None
+    assert find_set("Nothing of this name", tmp_path / "not-there") is None
+
+
+def test_a_set_directly_under_the_root_is_not_found(tmp_path):
+    # The old flat layout (<root>/<Language - set>) is not the grouped layout and is not read.
+    flat = tmp_path / "Old flat"
+    flat.mkdir()
+    (flat / "ORIGINAL_NAME.txt").write_text("Old flat\n", encoding="utf-8")
+    assert find_set("Old flat", tmp_path) is None
+
+
+def test_the_writer_output_is_found_by_the_readers(tmp_path):
+    spec = importlib.util.spec_from_file_location("make_test_corpus_folder", REPO / "scripts" / "make_test_corpus_folder.py")
+    writer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(writer)
+
+    writer.build(tmp_path)
+
+    fixtures = find_set(writer.FIXTURE_FOLDER, tmp_path)
+    assert fixtures is not None
+    relative = fixtures.relative_to(tmp_path).as_posix()
+    assert len(relative.split("/")) == 3  # group/language/set
+    assert relative in (tmp_path / "README.md").read_text(encoding="utf-8")  # the README's mapping table names it
