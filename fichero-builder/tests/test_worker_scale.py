@@ -49,7 +49,7 @@ def test_load_over_the_ceiling_takes_one_writer_off_with_the_reason_and_the_file
 
 
 def test_swap_over_85_percent_and_an_unreachable_runner_each_take_one_off(world):
-    assert step(world, 6, T0, swap_pct=86.0) == 5 and "swap: 86% over 85%" in rows()[0]
+    assert step(world, 6, T0, swap_pct=86.0) == 5 and "swap85: 86% over 85%" in rows()[0]
     assert step(world, 6, T0 + 600, down=["pro-tester"]) == 4 and "unreachable: pro-tester" in rows()[1]
 
 
@@ -113,3 +113,22 @@ def test_the_helpers_are_pure(world):
     assert worker_count.calm(world, T0) and worker_count.calm(world, T0) and worker_count.LAST == [0.0]
     worker_count.load15 = lambda: 99.0
     assert worker_count.pressure_why(world, T0) and worker_count.LAST == [0.0]
+
+
+def test_workers_zero_is_stop_even_with_workers_max_set(world):
+    (world / "harness.toml").write_text("[queue]\nworkers = 0\nworkers_max = 8\n")
+    assert worker_count.workers_max(world) == 0
+    assert step(world, 0, T0, load=10.0) == 0 and rows() == [], "no floor of 2: the count stays the file's 0"
+
+
+def test_the_old_swap_tight_rule_does_not_use_up_the_gap_of_the_new_rules(world):
+    worker_count.load15 = lambda: 10.0
+    worker_count.pressure = lambda: CALM
+    queue.follow_capacity(world, 6, slots=4, per_core=0.1, spent=0, swap_mb=6000.0, pressure="critical", now=T0, free_mb=1e5, rss_mb=200.0)
+    assert [r["reason"] for r in journal.read() if r.get("event") == "capacity"] == ["swap"] and worker_count.LAST == [0.0]
+    assert step(world, 5, T0 + 60, load=40.0) == 4, "the new load rule still acts 60 s after a swap-tight step"
+
+
+def test_the_new_swap_rule_has_its_own_label(world):
+    step(world, 6, T0, swap_pct=90.0)
+    assert [r["reason"] for r in journal.read() if r.get("event") == "capacity"] == ["swap85"] and worker_count.LAST == [T0]

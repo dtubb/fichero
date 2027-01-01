@@ -59,7 +59,7 @@ STEP_GAP_S = 600
 LOAD_CEILING = 30.0  # the 15-minute load ceiling when the land machine sets no `load_ceiling` (the iMac's)
 SWAP_PCT_MAX = 85.0
 LAST = [0.0]         # when follow_capacity last moved the count for one of these rules (set by `stepped`)
-LABELS = ("load15", "swap", "unreachable", "room")
+LABELS = ("load15", "swap85", "unreachable", "room")  # not `swap`: that label is the older swap-tight rule, which leaves the gap alone
 
 
 def load15() -> float:
@@ -73,9 +73,10 @@ def pressure() -> dict:
 
 
 def workers_max(root) -> int:
-    """`[queue].workers_max`; 0 (these rules off) when absent or no harness.toml."""
+    """`[queue].workers_max`; 0 (these rules off) when absent, no harness.toml, or `[queue].workers` is 0 (0 means no new start: no floor)."""
     f = Path(root) / "harness.toml"
-    return int(tomllib.loads(f.read_text()).get("queue", {}).get("workers_max", 0)) if f.is_file() else 0
+    q = tomllib.loads(f.read_text()).get("queue", {}) if f.is_file() else {}
+    return 0 if q.get("workers", 1) == 0 else int(q.get("workers_max", 0))
 
 
 def _ceiling(root) -> float:
@@ -95,7 +96,7 @@ def pressure_why(root, now: float) -> str:
     ceiling, l15 = _ceiling(root), load15()
     p = pressure() if l15 <= ceiling else {}
     why = (f"load15: {l15:g} over the ceiling {ceiling:g}" if l15 > ceiling else
-           f"swap: {p['swap_pct']:g}% over {SWAP_PCT_MAX:g}%" if (p.get("swap_pct") or 0) > SWAP_PCT_MAX else
+           f"swap85: {p['swap_pct']:g}% over {SWAP_PCT_MAX:g}%" if (p.get("swap_pct") or 0) > SWAP_PCT_MAX else
            f"unreachable: {', '.join(p['down'])}" if p.get("down") else "")
     return why
 
