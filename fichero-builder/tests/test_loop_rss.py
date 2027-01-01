@@ -67,3 +67,9 @@ def test_the_watchdog_does_not_restart_over_the_rss_limit_during_a_train(state, 
 def test_the_watchdog_leaves_a_loop_under_the_rss_limit_alone(state, monkeypatch):
     ev, kw = _world(state, monkeypatch, rss_mb=watchdog.LOOP_RSS_MAX_MB - 1)
     assert watchdog.watchdog_restart("/r", 30.0, **kw) == "ok" and not ev.starts
+
+
+def test_a_tick_from_before_this_loop_started_is_not_read_for_its_rss(state, monkeypatch):
+    """The old loop's over-limit tick (10 min before this loop's start) must not restart the new loop (#8550 review)."""
+    ev, kw = _world(state, monkeypatch, rss_mb=watchdog.LOOP_RSS_MAX_MB + 1, tick_ago=6000, started_ago=30)
+    assert watchdog.watchdog_restart("/r", 30.0, **kw) == "ok" and not ev.starts and not ev.pushes
