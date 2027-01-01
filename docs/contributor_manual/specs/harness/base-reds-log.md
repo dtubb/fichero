@@ -84,5 +84,40 @@ files the test reads; a row says which checks it did not cover.
   `fichero-server/tests/unit/api/test_a_word_left_out_of_its_line_is_retired.py::test_redo_retires_the_word_again`,
   `fichero-server/tests/unit/api/test_activity_models_6588.py::test_this_macs_load_is_capped_at_all_cores_and_fichero_share_is_measured`.
 
+## 2026-12-14: the 74 Swift reds of swift-1214 (one runner cause first, then what is left)
+
+Read from the builder's list and the entries above; no Swift run was had (a worker may not run Xcode's tools), so this is
+the rule for the step, not a result.
+
+- The 74 are not 74 bugs. The failure lines the list did read name one cause: `Error Domain=NSCocoaErrorDomain Code=257
+  ... couldn't be opened because you don't have permission to view it` on `SidebarView+SelectionHandling.swift`. The
+  21 `DocumentStoreAndSidebarTypesTests` cases and the `SidebarWorkspaceNodeTests`, `ToolbarDuplicateRegistrationGuardTests`,
+  `ClaimSourceLandingTests` and `PaneMenuEntriesShapeTests` cases read app source files; the 2026-12-30 entry above
+  already found every check in them holds against the source, and the 2026-12-04 runner note in
+  `SidebarWorkspaceNodeTests` says they went red when the tests moved to a test account that could not read the tree.
+  `LogExportTests` (in 18 failure lists) fails for the second runner cause above: a full disk, so the unified log store
+  cannot be opened. A case listed with "(no failure line read)" is a case whose batch died before it printed one.
+- So the first move of the step is the runner, not the tests: the account that runs the Swift tests must read the
+  worktree's `fichero/` tree and have free disk. A red whose failure line is a read error (`Code=257` or `Code=260`)
+  or `Could not open local log store` is a runner red; it is fixed at the runner, and its test and code stay as they are.
+- What remains after the runner is fixed is judged case by case, each by its own failure line, one cause per commit:
+  `ToolbarDuplicateRegistrationGuardTests.testOnlyContentViewRegistersToolbarSearchable` (real, owner's question above),
+  `ArtifactStoreTests` and `KGStoreMutatorSpliceTests` (stubbed engine, a run decides), `SidebarWorkspaceNodeTests.testResearchProjectListViewHasNoWorkspaceUI`
+  (gone from the tree, so it leaves the list), the already-fixed entries above (they leave the list when they pass in a run on
+  the land branch).
+
+Behaviours (the builder's list is builder state; these lines bind the fix step):
+
+- `local.reds.runner-red-is-fixed-at-the-runner` [GAP] (#7762, swift-1214) — a listed Swift case whose failure line is a file
+  read refused (`Code=257`, `Code=260`) or an unreadable log store is a runner red: the step names the account and the
+  disk, fixes them, and makes no commit to the test or the code it reads. Test: owed, in the builder's train tests (a
+  base run whose only reds carry such a line files a runner alert, not a fix step on a lane).
+- `local.reds.one-cause-before-many-cases` [GAP] (#7762, swift-1214) — when more than 10 entries share a suite batch or one
+  failure line, the brief is one step for that cause, not one per case; per-case steps are filed for what is still red
+  after the cause is fixed. Test: owed, in the builder's train tests.
+- `local.reds.swift-step-without-xcode-waits-on-the-runner` [GAP] (#7762, swift-1214) — a worker that cannot read a Swift
+  failure (Xcode's tools are the manager's) ends `WAITING: tool:` only once, with its `builder-try --swift-tests` verdict
+  shown; it does not ask the owner. The manager's run supplies the failure lines. Test: owed, in the builder's brief tests.
+
 An entry leaves the list when its case passes in a run on the land branch (`local.reds.listed-cases-still-run` in
 `builder-throughput.md`); the list is builder state, not a file in the tree, so no commit here removes one.
