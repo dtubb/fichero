@@ -677,6 +677,25 @@ def app_action_context(
     )
 
 
+def user_within_agent_limit(request: Request, library_path: str, *, write: bool):
+    """The request's user, after holding an agent session to the owner's limit for it in this library: `none` answers 404,
+    `read` refuses a write (`multiuser.agent-limited-per-library`, #9433)."""
+    from fichero_server.api.main import LibraryAccessDeniedError
+    from fichero_server.security import authz
+
+    user = getattr(getattr(request, "state", None), "user", None)
+    if not authz.multiuser_enabled():
+        return user
+    try:
+        authz.assert_agent_limit(user, library_path, (_device_attribution(request) or {}).get("agent"), write=write)
+    except authz.AuthorizationError as exc:
+        if exc.required == "hidden":
+            raise HTTPException(status_code=404, detail="Not found") from exc
+        raise LibraryAccessDeniedError(
+            library_access_denial_payload(request, library_path, required="write", detail=str(exc))) from exc
+    return user
+
+
 def _device_attribution(request: Request) -> dict | None:
     """The paired device or signed-in client behind this request, as the audit names it (#5319, #2403).
 

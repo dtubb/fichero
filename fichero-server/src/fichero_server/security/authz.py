@@ -367,6 +367,50 @@ def set_override(
     )
 
 
+#: What the owner lets an agent do in a library (`multiuser.agent-limited-per-library`, #9433): stored in the access override
+#: table as a row whose target is `agent:<label>` and whose effect is the limit. `none` answers 404 (`required="hidden"`).
+AGENT_LIMITS = ("none", "read", "propose", "write")
+AGENT_LIMIT_DEFAULT = "propose"
+AGENT_TARGET_PREFIX = "agent:"
+
+
+def set_agent_limit(*, actor: Any, library: str | Path | None, agent: str, limit: str):
+    """Owner-only: limit the agent with this label in this library."""
+    if limit not in AGENT_LIMITS:
+        raise ValueError(f"invalid agent limit: {limit}")
+    owner = require_owner(actor, library)
+    library_path = normalize_library_path(library)
+    if not agent:
+        raise ValueError("an agent limit names the agent")
+    return get_app_db().set_library_acl_override(
+        user_id=owner.id, library_path=library_path, target_id=AGENT_TARGET_PREFIX + agent, effect=limit)
+
+
+def assert_agent_limit(user: Any, library: str | Path | None, agent: str | None, *, write: bool) -> None:
+    """Refuse an agent session what the owner's limit for it in this library does not allow."""
+    if not agent or not multiuser_enabled():
+        return
+    if resolve_user(user) is None:
+        return
+    library_path = normalize_library_path(library)
+    if library_path is None:
+        return
+    # The limit is the owner's, whoever the agent session acts as: read it from the library's owners' rows, the most
+    # restrictive one when several owners set one.
+    app_db = get_app_db()
+    rows = [
+        app_db.get_library_acl_override(role.user_id, library_path, AGENT_TARGET_PREFIX + agent)
+        for role in app_db.list_library_roles(library_path)
+        if role.role == ROLE_OWNER
+    ]
+    limits = [row.effect for row in rows if row and row.effect in AGENT_LIMITS]
+    limit = min(limits, key=AGENT_LIMITS.index) if limits else AGENT_LIMIT_DEFAULT
+    if limit == "none":
+        raise AuthorizationError("not found", required="hidden")
+    if write and limit == "read":
+        raise AuthorizationError("write access denied", required="write")
+
+
 def folder_of_library(library_path: str, folder_id: str) -> None:
     """Refuse, in words, a target that is not a folder of this project."""
     from fichero_server.db.manager import db_manager

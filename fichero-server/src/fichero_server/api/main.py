@@ -1966,12 +1966,12 @@ def assert_library_read_authorized(
     """Authorize a user-initiated request before touching a library path. `named`: the ids a handler read from the BODY
     (None: the whole library); they replace the path and query ids, which a caller can set to anything (#6320)."""
     from fichero_server.security import authz
-    from fichero_server.api.auth import library_access_denial_payload
+    from fichero_server.api.auth import library_access_denial_payload, user_within_agent_limit
 
     if getattr(getattr(request, "state", None), "bootstrap_auth", False):
         return
 
-    user = getattr(getattr(request, "state", None), "user", None)
+    user = user_within_agent_limit(request, library_path, write=False)
     # Every id the request names, not only the first (#5180); none -> the library itself.
     targets = named if named is not None else (
         [target_id] if target_id is not None else (authz.target_ids_from_request(request) or [None]))
@@ -2024,12 +2024,12 @@ def assert_library_write_authorized(
     """Authorize a user-initiated mutation before touching a library DB. `named`: the ids a handler read from the BODY (see
     `assert_library_read_authorized`)."""
     from fichero_server.security import authz
-    from fichero_server.api.auth import library_access_denial_payload
+    from fichero_server.api.auth import library_access_denial_payload, user_within_agent_limit
 
     if getattr(getattr(request, "state", None), "bootstrap_auth", False):
         return
 
-    user = getattr(getattr(request, "state", None), "user", None)
+    user = user_within_agent_limit(request, library_path, write=True)
     # Every id the request names, not only the first (#5180); none -> the library itself.
     targets = named if named is not None else (
         [target_id] if target_id is not None else (authz.target_ids_from_request(request) or [None]))

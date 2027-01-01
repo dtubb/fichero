@@ -170,6 +170,8 @@ async def invoke_action(
     except ActionRefused as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except authz.AuthorizationError as exc:
+        if exc.required == "hidden":
+            raise HTTPException(status_code=404, detail="Not found") from exc
         raise LibraryAccessDeniedError(
             library_access_denial_payload(
                 request=http_request,

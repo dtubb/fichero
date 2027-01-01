@@ -1530,13 +1530,13 @@ class AppDatabase:
     def list_library_acl_overrides(
         self, user_id: str, library_path: str
     ) -> list[LibraryAclOverride]:
-        """Return a user's target overrides for one library."""
+        """Return a user's target overrides for one library (an agent's limit, `agent:<label>`, is not one)."""
         with self._lock:
             rows = self.conn.execute(
                 """
                 SELECT id, user_id, library_path, target_id, effect, created_at, updated_at
                 FROM library_acl_overrides
-                WHERE user_id = ? AND library_path = ?
+                WHERE user_id = ? AND library_path = ? AND target_id NOT LIKE 'agent:%'
                 ORDER BY created_at, target_id
                 """,
                 [user_id, library_path],
