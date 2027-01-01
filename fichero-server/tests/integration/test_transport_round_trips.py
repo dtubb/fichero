@@ -382,7 +382,16 @@ def _auth_on_in_process_app(token: str, token_dir: Path):
         yield reloaded.app
     finally:
         env.undo()
-        importlib.reload(api_main)
+        # env.undo() restores whatever the caller had, which may be auth on (a preset
+        # FICHERO_DISABLE_AUTH=0). Reload under the suite default, not the caller's value.
+        suite = pytest.MonkeyPatch()
+        try:
+            suite.setenv("FICHERO_DISABLE_AUTH", "1")
+            suite.delenv("FICHERO_BOOTSTRAP_TOKEN", raising=False)
+            suite.delenv("FICHERO_TOKEN_DIR", raising=False)
+            importlib.reload(api_main)
+        finally:
+            suite.undo()
 
 
 def test_a_write_reads_back_the_same_over_each_transport(uds_engine, https_engine):
