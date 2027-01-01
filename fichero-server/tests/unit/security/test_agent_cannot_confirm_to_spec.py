@@ -36,7 +36,7 @@ def test_agent_cannot_confirm(name, harness, monkeypatch):
 
     refused = _invoke(harness, agent, name)
     assert refused.status_code == 403, refused.text
-    assert refused.json()["code"] == CODE
+    assert refused.json().get("code") == CODE, refused.text
 
     # The same call from a person is not refused for being an agent (empty params: it fails later, in validation).
     allowed = _invoke(harness, person.headers, name)
