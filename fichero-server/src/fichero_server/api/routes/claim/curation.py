@@ -1495,7 +1495,7 @@ def _action_batch_curation(
 @action(
     "claim.merge",
     ClaimMergeRequest,
-    domains=["claim"],
+    domains=["claim"], person_confirms=True,
     undoable=True,
     invert=_invert_merge_claims,
 )

@@ -226,6 +226,9 @@ class ActionRegistration:
     # Whose ownership `owner_only` asks for: "library" (the library's owner role, the default) or "app" (the person is an owner of
     # the app, `AccountUser.is_owner`): an app-wide setting such as Multi-user belongs to no one library (## 797).
     owner_scope: str = "library"
+    # A confirmation (a verdict, a merge): only a person's session runs it, an agent session is refused with 403
+    # `agent_cannot_confirm` (`multiuser.agent-proposes-person-confirms`, #9433). Declared per action.
+    person_confirms: bool = False
     # For an action whose effect is not all in the database (a file in the project folder): `snapshot(db, params, ctx)` reads
     # what it will touch before it runs, and `restore(db, params, ctx, token)` puts just that back if the invocation then
     # fails (the action, its audit row, the commit). Every door, an undo and a redo too, goes through `invoke`, so every door has it.
@@ -316,10 +319,12 @@ class ActionRegistry:
         from fichero_server.models import ActionAudit  # local import: avoid cycle at module load
 
         reg = self.get(name)  # ActionNotFoundError if unknown
+        from fichero_server.security import authz
+
+        if reg.person_confirms and (ctx.device or {}).get("agent"):
+            raise authz.AuthorizationError("an agent proposes; a person confirms", required=authz.REQUIRED_PERSON)
         params = reg.params_model.model_validate(raw_params)
         ctx = replace(ctx, is_undo=inverse_of is not None)
-
-        from fichero_server.security import authz
 
         if reg.owner_only and not ctx.is_bootstrap:
             if reg.owner_scope == "app":
@@ -522,6 +527,7 @@ def action(
     undo_keeps_later_work: bool = False,
     owner_only: bool = False,
     owner_scope: str = "library",
+    person_confirms: bool = False,
     snapshot: Callable[[Any, BaseModel, ActionContext], Any] | None = None,
     restore: Callable[[Any, BaseModel, ActionContext, Any], None] | None = None,
 ) -> Callable[[ExecuteFn], ExecuteFn]:
@@ -552,6 +558,7 @@ def action(
                 undo_keeps_later_work=undo_keeps_later_work,
                 owner_only=owner_only,
                 owner_scope=owner_scope,
+                person_confirms=person_confirms,
                 snapshot=snapshot,
                 restore=restore,
             )

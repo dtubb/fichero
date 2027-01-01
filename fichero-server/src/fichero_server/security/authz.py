@@ -77,6 +77,10 @@ EFFECT_EDIT = "edit"
 VALID_EFFECTS = frozenset({EFFECT_GRANT, EFFECT_DENY, EFFECT_EDIT})
 
 
+#: `AuthorizationError.required` of a refusal that a person, not an agent, must act (#9433): its 403 carries the code below.
+REQUIRED_PERSON = "person"
+
+
 class AuthorizationError(PermissionError):
     """Raised when multi-user ACLs deny an operation.
 

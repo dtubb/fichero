@@ -1761,7 +1761,7 @@ def _invert_unmerge(
 @action(
     "entity.merge",
     EntityMergeRequest,
-    domains=["entity", "claim"],
+    domains=["entity", "claim"], person_confirms=True,
     undoable=True,
     invert=_invert_merge,
 )

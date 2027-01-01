@@ -2023,7 +2023,7 @@ class AppDatabase:
         """The client a session was signed in through, in one read (None for password and device sessions)."""
         with self._lock:
             row = fetch_one(self.conn.execute(
-                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at, c.key_algorithm "
+                "SELECT c.id, c.user_id, c.kind, c.name, c.host, c.public_key_pem, c.created_at, c.revoked_at, c.key_algorithm, c.agent "
                 "FROM sessions s JOIN clients c ON c.id = s.client_id WHERE s.token_hash = ?",
                 [token_hash],
             ))
@@ -2032,7 +2032,7 @@ class AppDatabase:
         return AccountClient(
             id=row[0], user_id=row[1], kind=row[2], name=row[3], host=row[4] or "", public_key_pem=row[5],
             created_at=ensure_utc(row[6]), revoked_at=ensure_utc(row[7]) if row[7] else None,
-            key_algorithm=row[8] or P256_ALGORITHM,
+            key_algorithm=row[8] or P256_ALGORITHM, agent=row[9] or "",
         )
 
     def create_device(
