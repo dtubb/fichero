@@ -5824,15 +5824,19 @@ def real_procs(root) -> Procs:
                 reap_window(j, wid)
                 journal.append("queue", lane=lane["id"], step=step["step"], state="window-closed", rule="leftover-session",
                                detail=f"a leftover session ({wid}, {cmd}) held the tmux window named {lane['id']}: closed by the rule, the start goes on")
-        if lane.get("fresh") and not Path(a.worktree).exists() and step.get("head"):  # a retried batch: its head (in the engine repo) travels as a bundle
-            bundle, ref = work.shared_state(a) / f"base-{lane['id']}.bundle", f"base-lane-{lane['id']}"  # the ref ensure_worktree fetches
+        def head_bundle() -> tuple[Path, str]:  # a retried batch's head (in the engine repo) travels as a bundle of the ref ensure_worktree fetches
+            bundle, ref = work.shared_state(a) / f"base-{lane['id']}.bundle", f"base-lane-{lane['id']}"
             r = work._git(repo, "update-ref", f"refs/heads/{ref}", step["head"])
             r = r if r.returncode else work._git(repo, "bundle", "create", str(bundle), f"{land_tool.resolve_branch(repo, branch)}..{ref}")
             if r.returncode:
                 raise RuntimeError(f"no bundle of {step['head'][:9]} for the managed tree: {r.stderr.strip()[-200:]}")
             bundle.chmod(0o644)
-            a.base_bundle = str(bundle)
+            return bundle, ref
+        if lane.get("fresh") and not Path(a.worktree).exists() and step.get("head"):
+            a.base_bundle = str(head_bundle()[0])
         if why := work.ensure_worktree(a, f"lane-{lane['id']}"):
+            raise RuntimeError(why)
+        if why := work.restore_head(a, step.get("head", ""), head_bundle):  # #9314: a retry or fresh session starts from the step's recorded head, never the bare base
             raise RuntimeError(why)
         text_of_brief, conflict = Path(a.brief).read_text(), ""
         if not step.get("stacked_on") and (why := work.do_rebase(a, branch)):  # every start: 2026-12-02 idle lanes got steps 1160 commits behind origin's tip

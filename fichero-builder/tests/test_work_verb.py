@@ -1070,6 +1070,31 @@ def test_ensure_worktree_bases_a_managed_tree_on_a_bundle_of_the_steps_head(scra
     assert _g(wr / "wt-x", "rev-parse", "HEAD") == head and _g(wr / "wt-x", "branch", "--show-current") == "lane-x"
 
 
+def test_restore_head_puts_a_tree_reset_behind_the_steps_head_back_on_it(scratch):
+    """#9314: a retry or fresh session found the lane's tree reset to the base; the step's recorded head is restored before the start."""
+    w = scratch.wt
+    _commit(w, "one")
+    head = _g(w, "rev-parse", "HEAD")
+    _g(w, "reset", "-q", "--hard", "origin/integration")
+    assert work.restore_head(scratch.a, head) == ""
+    assert _g(w, "rev-parse", "HEAD") == head
+
+
+def test_restore_head_leaves_a_dirty_tree_and_a_tree_past_the_head_alone(scratch):
+    """A tree with uncommitted edits is never reset, and a tree that already holds the head (ahead of it) is left as it is."""
+    w = scratch.wt
+    _commit(w, "one")
+    head = _g(w, "rev-parse", "HEAD")
+    _g(w, "reset", "-q", "--hard", "origin/integration")
+    (w / "scratch.txt").write_text("edit")
+    _g(w, "add", "scratch.txt")
+    assert "uncommitted" in work.restore_head(scratch.a, head) and _g(w, "rev-parse", "HEAD") != head
+    _g(w, "reset", "-q", "--hard", head)
+    _commit(w, "two")
+    past = _g(w, "rev-parse", "HEAD")
+    assert work.restore_head(scratch.a, head) == "" and _g(w, "rev-parse", "HEAD") == past
+
+
 def test_a_review_started_by_do_review_leaves_its_dirs_where_the_sweep_looks(tmp_path, monkeypatch):
     """#6589: the review runs in its own process, which finds the state dir only through the environment; the loop's --state must reach it."""
     import os

@@ -217,6 +217,23 @@ def test_every_start_rebases_the_tree_after_it_exists(state, monkeypatch):
     assert order == ["tree", "rebase"]
 
 
+def test_a_start_restores_the_steps_recorded_head_before_the_rebase(state, monkeypatch):
+    """#9314: a retry or fresh session whose tree was reset behind the step's head starts from that head, before the rebase."""
+    order, popens = [], []
+    monkeypatch.setattr(queue.work, "as_worker", lambda a, s: type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
+    monkeypatch.setattr(queue.subprocess, "Popen", lambda argv, **k: popens.append(argv[-1]) or object())
+    monkeypatch.setattr(queue, "tmux_as_worker", lambda j, *a: "")
+    monkeypatch.setattr(queue.work, "ensure_pinned", lambda root, brief, base: str(state))
+    monkeypatch.setattr(queue.land_tool, "resolve_branch", lambda repo, branch: "d" * 40)
+    monkeypatch.setattr(queue.work, "ensure_worktree", lambda a, name: order.append("tree") or "")
+    monkeypatch.setattr(queue.work, "restore_head", lambda a, head, bundle_of=None: order.append(("restore", head)) or "")
+    monkeypatch.setattr(queue.work, "do_rebase", lambda a, branch: order.append("rebase") or "")
+    lane = {"id": "rs", "worktree": str(state / "wr" / "wt-rs"), "seq": 0}
+    (state / "brief").write_text("the brief")
+    queue.real_procs(state).start(lane, {"step": "1.1", "brief": str(state / "brief"), "issues": [], "head": "e" * 40})
+    assert order == ["tree", ("restore", "e" * 40), "rebase"]
+
+
 def test_a_conflict_at_the_start_goes_to_the_new_session_as_a_fix_round_and_other_failures_refuse_the_start(state, monkeypatch):
     why = "rebase onto origin/integration stopped on a conflict in a.py" + queue.work.REBASE_CONFLICT + "Conflicting files: a.py"
     _, lane = _start_with_rebase(state, monkeypatch, why)
