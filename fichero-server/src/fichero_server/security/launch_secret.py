@@ -16,6 +16,8 @@ import stat
 from collections.abc import Mapping
 from typing import TextIO
 
+from fastapi import HTTPException, Request
+
 logger = logging.getLogger(__name__)
 _HEX_32_BYTES = re.compile(r"[0-9a-f]{64}")
 _secret: str | None = None
@@ -98,3 +100,9 @@ def load_at_startup(environ: Mapping[str, str], stdin: TextIO, *, timeout: float
             read_from_file(environ["FICHERO_DEV_LAUNCH_SECRET_FILE"])
     except (ValueError, OSError) as exc:
         logger.warning("Launch secret not taken (%s); first-run stays closed", exc)
+
+
+def require_socket(request: Request, detail: str) -> None:
+    """403 with `detail` unless the request came over the engine's Unix socket (the server-stamped transport, never a client's word)."""
+    if request.scope.get("fichero.transport") != "uds":
+        raise HTTPException(status_code=403, detail=detail)
