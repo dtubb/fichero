@@ -4253,6 +4253,18 @@
         "response_model": "WorkflowRunProvenanceListResponse"
       },
       {
+        "method": "GET",
+        "path": "/documents/{doc_id}/working-reading",
+        "operation_id": "get_working_reading_api_documents__doc_id__working_reading_get",
+        "summary": "Get Working Reading",
+        "path_params": [
+          "doc_id"
+        ],
+        "query_params": [],
+        "request_model": null,
+        "response_model": "WorkingReadingResponse"
+      },
+      {
         "method": "PATCH",
         "path": "/documents/{doc_id}/workspace",
         "operation_id": "patch_workspace_items_api_documents__doc_id__workspace_patch",
