@@ -1,3 +1,4 @@
+import FicheroCore
 import SwiftUI
 
 /// A line's versions under its disclosure triangle (`source.editor.reader-line-discloses-its-versions`, #6492): each
