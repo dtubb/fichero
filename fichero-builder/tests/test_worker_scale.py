@@ -18,7 +18,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(queue, "LANES_MIN", [1])
     monkeypatch.setattr(queue, "WRITERS", [0])
     monkeypatch.setattr(worker_count, "LAST", [0.0])
-    (tmp_path / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.pro]\nrole = \"land\"\n")
+    (tmp_path / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.pro]\nrole = \"land\"\ncores = 8\nram_gb = 32\ncheck_slots = 1\nbuild_slots = 0\ntest_workers = 2\nmin_free_gb = 30\nwork_root = \"/w\"\nchecks_beside_build = 0\n")
     return tmp_path
 
 
@@ -78,7 +78,7 @@ def test_without_workers_max_nothing_moves(world):
 
 
 def test_the_ceiling_comes_from_the_land_machine(world):
-    (world / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.pro]\nrole = \"land\"\nload_ceiling = 50\n")
+    (world / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n[machines.pro]\nrole = \"land\"\ncores = 8\nram_gb = 32\ncheck_slots = 1\nbuild_slots = 0\ntest_workers = 2\nmin_free_gb = 30\nwork_root = \"/w\"\nchecks_beside_build = 0\nload_ceiling = 50\n")
     assert step(world, 6, T0, load=40.0) == 6 and rows() == [], "40 is under 50 and over half of it"
     assert step(world, 6, T0 + 600, load=51.0) == 5
 
@@ -132,3 +132,15 @@ def test_the_old_swap_tight_rule_does_not_use_up_the_gap_of_the_new_rules(world)
 def test_the_new_swap_rule_has_its_own_label(world):
     step(world, 6, T0, swap_pct=90.0)
     assert [r["reason"] for r in journal.read() if r.get("event") == "capacity"] == ["swap85"] and worker_count.LAST == [T0]
+
+
+def test_the_ceiling_is_the_land_machines_through_machines_declared(world, monkeypatch):
+    from fichero_builder import machines
+    seen = []
+    real = machines.declared
+    monkeypatch.setattr(machines, "declared", lambda doc: seen.append(1) or real(doc))
+    assert worker_count._ceiling(world) == 30.0 and seen, "no load_ceiling: the default, read through machines.declared"
+    (world / "harness.toml").write_text((world / "harness.toml").read_text() + "load_ceiling = 44\n")
+    assert worker_count._ceiling(world) == 44.0
+    (world / "harness.toml").write_text("[queue]\nworkers = 6\nworkers_max = 8\n")
+    assert worker_count._ceiling(world) == worker_count.LOAD_CEILING

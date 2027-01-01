@@ -80,9 +80,10 @@ def workers_max(root) -> int:
 
 
 def _ceiling(root) -> float:
-    land = next((m for m in tomllib.loads((Path(root) / "harness.toml").read_text()).get("machines", {}).values()
-                 if isinstance(m, dict) and m.get("role") == "land"), {})
-    return float(land.get("load_ceiling", LOAD_CEILING))
+    """The land machine's `load_ceiling` (machines.declared, the one `[machines]` reader); LOAD_CEILING when none declares role land."""
+    from fichero_builder import machines
+    land = next((m for m in machines.declared(tomllib.loads((Path(root) / "harness.toml").read_text())) if m.role == "land"), None)
+    return land.load_ceiling if land else LOAD_CEILING
 
 
 def pressure_why(root, now: float) -> str:
