@@ -591,6 +591,16 @@ run at setup, before the recipe is fixed:
   has them, shows each rank with its line count and confidence range, and marks candidates within
   one CER point "too close to call".
 
+- `distill.place.per-project-setting` — **[GAP]** (#9353) the place a project's pages may go for a hosted teacher is that
+  project's setting; a project not cleared for a hosted teacher has none of its pages sent, whatever the global setting.
+  *Tests (to write):* test_distill_place_per_project.py.
+- `distill.stage.private-package-behind-egress-gate` — **[GAP]** (#9353) a remote distillation stages a private package
+  behind the egress gate (`source.egress.one-gate`), as the jobs spec does, and sends nothing the gate has not passed.
+  *Tests (to write):* test_distill_stage_behind_egress.py.
+- `distill.train.confirmed-lines-are-ours` — **[GAP]** (#9353) an owner-confirmed line is a training line for the student
+  whatever model drafted it, and the set records the confirmation and not the drafter. *Tests (to write):*
+  test_distill_confirmed_lines.py.
+
 ## Documentation matrix, preview harness, accessibility identifiers, UX completeness
 
 Filled at approval, from the surfaces this spec settles (see Open questions). Listed here as
@@ -702,6 +712,18 @@ the line finder trained (`compute/jobs-and-fine-tuning.md` Step 1.2, `compute.tu
 `training.propose.names-tagger`, `training.eval.names-precision-recall`); publishing
 (`compute/jobs-and-fine-tuning.md` Stage 2); the window's loop rows and run settings
 (`ui/models-and-compute-window.md` Step 5.2).
+
+### Stage 3 — Per-project places and the egress gate (#9353)
+
+#### Step 3.1 — Each project's teacher place; the private package behind the gate; confirmed lines train the student (#9353)
+- Behaviours: `distill.place.per-project-setting`, `distill.stage.private-package-behind-egress-gate`, `distill.train.confirmed-lines-are-ours`
+- Tests: test_distill_place_per_project.py, test_distill_stage_behind_egress.py, test_distill_confirmed_lines.py
+- Files: the teacher's place check and the distillation set writer in the engine's training package (named by its Tests line)
+- Depends on: 2.2
+- Size: M
+- Done when: a project not cleared for a hosted teacher sends no page to it, and a remote distillation's package is refused unless the egress gate has passed it.
+
+Waits for `source/read-any-hand.md` Step 0.9, which sets the publishing and training-ownership rules this step applies.
 
 ## Test matrix
 

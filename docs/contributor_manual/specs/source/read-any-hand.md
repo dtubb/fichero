@@ -1019,6 +1019,61 @@ Stage 2's lines then make it true per hand. A train step, a measure step and a s
   and see its text change. *Tests (to write):*
   `test_teach_a_hand_e2e.py`; `TeachAHandUITests` in fichero/Tests/UI/mac/.
 
+### P. Measure before optimise (owner plan 2026-12-30, #9353)
+
+The first slice is measurement only: nothing is tuned, promoted or published until a measured table exists. The
+rules below are the reviewed decisions on that table; `compute/model-quality-loop.md` owns the experiments and
+`roadmap/read-any-hand-flywheel.md` owns the loop.
+
+- `hands.measure.first-slice-one-project` — **[GAP]** (#9353) the first slice is one Spanish project: about 300
+  random, person-checked lines across at least three hands, 4 to 5 readers run by replay on the same lines, one
+  fine-tune on the existing Hugging Face Jobs trainer, and one table with intervals, substitution counts, cost per
+  run and the agreement-versus-error curve. *Tests (to write):* `test_measure_first_slice.py`.
+- `hands.measure.audit-sample-hash-drawn` — **[GAP]** (#9353) scoring uses only a random, hash-drawn, fully
+  person-checked audit sample, split into the fit and report halves of the existing `hands.heldout.*` split.
+  Lines where readers disagree are for triage and training, never the test set; unanimous lines are included.
+  *Tests (to write):* `test_measure_audit_sample.py`.
+- `hands.measure.agreement-is-not-accuracy` — **[GAP]** (#9353) agreement between readers is calibrated against the
+  audit error of each hand, and the agreement-versus-error curve is reported; agreement alone is never reported as
+  accuracy. *Tests (to write):* `test_measure_agreement_curve.py`.
+- `hands.measure.blind-check-part-of-audit` — **[GAP]** (#9353) part of the audit is transcribed blind from the
+  image; the confirm queue hides which reader drafted a line and rotates the drafts; an illegible or uncertain mark
+  may be recorded as such; the transcription convention is written down. *Tests (to write):*
+  `test_measure_blind_check.py`.
+- `hands.measure.paired-same-lines` — **[GAP]** (#9353) readers are compared on the same lines, with intervals
+  clustered by page; many candidates are screened on the fit half, and one challenger is confirmed against the
+  incumbent on the sealed report half; exploring, reporting and promotion each have their own threshold.
+  *Tests (to write):* `test_measure_paired_stats.py`.
+- `hands.measure.no-train-on-scored-lines` — **[GAP]** (#9353) no line is both scored and trained on; duplicates and
+  adjacent crops are grouped so they fall on one side; cross-hand claims use held-out hands or manuscripts.
+  *Tests (to write):* `test_measure_leakage_groups.py`.
+- `hands.measure.substitution-defined` — **[GAP]** (#9353) the report gives character and word error rates and a
+  defined real-word-substitution count: plausible substitutions, names, dates, invented or omitted lines, and
+  confident readings of illegible text, each with its rule written beside it. *Tests (to write):*
+  `test_measure_substitution_measure.py`.
+- `hands.measure.same-evidence-same-decision` — **[GAP]** (#9353) the same recorded evidence gives the same decision;
+  cloud generations and GPU training are recorded, not assumed repeatable, and run-to-run instability is measured.
+  *Tests (to write):* `test_measure_determinism_record.py`.
+- `hands.measure.common-pages-only` — **[GAP]** (#9353) readers are ranked only on pages every candidate has read;
+  a coverage below the full set is refused rather than accepted at 80%, and the noise band comes from the winner's
+  pages only. *Tests (to write):* `test_evaluation_common_pages.py`.
+- `hands.measure.experiment-written-before-run` — **[GAP]** (#9353) each hypothesis and its decision rule is written
+  before its run; negative results are kept; the cost of each run is recorded. *Tests (to write):*
+  `test_measure_experiment_log.py`.
+- `hands.measure.publish-only-cleared-projects` — **[GAP]** (#9353) a model or dataset is published only from a
+  project cleared for it; read-any-hand stays a feature and not a publication by default; each release needs the
+  owner's approval. *Tests (to write):* `test_export_release_dry_run.py`.
+- `hands.measure.confirmed-lines-are-ours` — **[GAP]** (#9353) a line the owner has confirmed counts as the owner's
+  for training, whatever model drafted it. *Tests (to write):* `test_confirmed_lines_train.py`.
+- `hands.measure.project-places-per-project` — **[GAP]** (#9353) where a project's material may go (cloud, Hugging
+  Face, ACENET) is a per-project setting in the existing places and cloud permissions; remote training stages a
+  private package behind the existing egress gate. *Tests (to write):* `test_project_places.py`.
+- `hands.measure.release-dry-run-cleared-only` — **[GAP]** (#9353) the release dry run for a model and a dataset
+  runs on cleared projects only and writes what would be published, without publishing it. *Tests (to write):*
+  `test_export_release_dry_run.py`.
+- `hands.measure.searchable-pdf-in-scripts` — **[GAP]** (#9353, #9350) a script that writes a PDF writes a
+  searchable one. *Tests (to write):* `test_export_searchable_pdf.py`.
+
 ## What the person sees
 
 - **How far along teaching is** (`hands.path.app-shows-the-count-and-the-doors`,
@@ -1150,6 +1205,52 @@ Server. The committed table of the field's figures; the specialist, open and clo
 pages; the public protocol beside the whole page; the as-written headline and the normalisation rate; invented and
 dropped lines. The Stage 0 report then says where the field stands on these pages, which is what parts 1 and 2 of the
 claim are set against.
+
+#### Step 0.6 — The first slice: one Spanish project, about 300 person-checked lines, the audit sample and the blind check (#9353)
+- Behaviours: `hands.measure.first-slice-one-project`, `hands.measure.audit-sample-hash-drawn`, `hands.measure.blind-check-part-of-audit`
+- Tests: test_measure_first_slice.py, test_measure_audit_sample.py, test_measure_blind_check.py
+- Depends on: 0.5
+- Size: M
+- Files: new scripts under fichero-server/scripts/ for the slice (named by its Tests line)
+- Done when: the table for one Spanish project exists with the audit, the blind check and the convention written down.
+
+Server. The slice is measurement on one project only. The audit is drawn by hash, fully checked by a person, and part of
+it is transcribed blind from the image. Nothing is tuned or published by this step.
+
+#### Step 0.7 — Statistics, leakage and the measures the table reports (#9353)
+- Behaviours: `hands.measure.agreement-is-not-accuracy`, `hands.measure.paired-same-lines`, `hands.measure.no-train-on-scored-lines`, `hands.measure.substitution-defined`, `hands.measure.same-evidence-same-decision`
+- Tests: test_measure_agreement_curve.py, test_measure_paired_stats.py, test_measure_leakage_groups.py, test_measure_substitution_measure.py, test_measure_determinism_record.py
+- Depends on: 0.6
+- Size: M
+- Files: new scripts under fichero-server/scripts/ (named by its Tests line)
+- Done when: the table of Step 0.6 reports each of these measures with its interval.
+
+Server. The agreement-versus-error curve, paired intervals clustered by page, the leakage groups, the defined
+real-word-substitution count and the determinism record are the measures that the table in Step 0.6 reports.
+
+#### Step 0.8 — Pages every candidate reads, and the experiment written before its run (#9353)
+- Behaviours: `hands.measure.common-pages-only`, `hands.measure.experiment-written-before-run`
+- Tests: test_evaluation_common_pages.py, test_measure_experiment_log.py
+- Depends on: 0.7
+- Size: S
+- Files: `training/evaluation.py` (existing); new experiment-log script under fichero-server/scripts/
+- Done when: a comparison that includes a page one candidate did not read is refused, and the experiment log holds a run's hypothesis before its result.
+
+Server. `training/evaluation.py` refuses a coverage below every candidate's full page set and takes its noise band from
+the winner's pages only. The experiment log is written before each run and keeps the negative results. Owned by
+`compute/model-quality-loop.md`; this step builds the rule it cites.
+
+#### Step 0.9 — Who may publish, what a confirmed line is, where material may go, and the release dry run (#9353)
+- Behaviours: `hands.measure.publish-only-cleared-projects`, `hands.measure.confirmed-lines-are-ours`, `hands.measure.project-places-per-project`, `hands.measure.release-dry-run-cleared-only`, `hands.measure.searchable-pdf-in-scripts`
+- Tests: test_export_release_dry_run.py, test_confirmed_lines_train.py, test_project_places.py, test_export_searchable_pdf.py
+- Depends on: 0.8
+- Size: M
+- Files: new release and export scripts under fichero-server/scripts/ (named by its Tests line)
+- Done when: a release dry run on a cleared project writes what would be published, and refuses an uncleared one.
+
+Server and scripts. The owner's publishing, training-ownership and per-project place rules, and the release dry run
+on cleared projects only. The searchable PDF is #9350's requirement for any script that writes one; the
+owner's approval is still needed for each release.
 
 ### Stage 1 — Calibration, fitted and shown
 

@@ -141,6 +141,11 @@ at a time. A comparison runs both on the same held-out sample: at least 100 line
 step (the bake-off's floor), at least 50 checked items for a step scored by F1. The sample is drawn once by a hash of
 a salt and the item id (`training/held_out.py`) and is never trained on.
 
+**Correction (#9353): disagreement lines are not the test set.** A line where the readers disagree is triage and training
+material, never a scored item. The sample is drawn from the user's own pages and every item in it is checked by a person,
+unanimous lines included (`ai.choice.ab.sample-is-person-checked`); the rules for that sample are
+`source/read-any-hand.md` section P.
+
 **Token-cheap, in three tiers.**
 
 | Tier | What runs | Cost |
@@ -352,6 +357,16 @@ landed page: 0 duplicate calls on resume in the fault cases.
   200 pages a share of flagged reads or corrected lines more than 2 points worse than the old champion's last 200
   raises one offer to go back. Acceptance: planted counts 3 points worse raise the offer once; 1 point worse raises
   none.
+
+- `ai.choice.ab.sample-is-person-checked` — **[GAP]** (#9353) a comparison's sample is drawn by hash from the user's own
+  pages and every item is checked by a person, unanimous lines included; a line where the readers disagree is triage
+  and training material and is never a scored item. *Tests (to write):* test_ab_sample_person_checked.py.
+- `ai.choice.ab.evidence-then-confirmation` — **[GAP]** (#9353) a challenger is screened on the fit half of the sample
+  and confirmed against the champion on the sealed report half before any default changes; the screening and report
+  thresholds are distinct. *Tests (to write):* test_ab_confirmation_half.py.
+- `ai.choice.citations-on-each-choice` — **[GAP]** (#9353) each step and model choice records its literature claims and
+  the experiments that confirm them, shown as "why this step, why this model", cited through `bibliography/` and
+  `citations_extract.py`. *Tests (to write):* test_choice_citations.py.
 
 ### C. Where it runs
 
@@ -635,6 +650,16 @@ after the list and are not repeated here.
 - Tests: test_ab_offer_and_rollback.py (to write, in the engine's training unit tests)
 - Depends on: 2.2
 - Size: M
+
+#### Step 2.5 — A person-checked sample, evidence then confirmation, and the citations on each choice (#9353)
+- Behaviours: `ai.choice.ab.sample-is-person-checked`, `ai.choice.ab.evidence-then-confirmation`, `ai.choice.citations-on-each-choice`
+- Tests: test_ab_sample_person_checked.py, test_ab_confirmation_half.py, test_choice_citations.py
+- Files: the comparison sample and the choice card (named by its Tests line); the rule it uses is `training/evaluation.py` (existing)
+- Depends on: 2.4
+- Size: M
+- Done when: a disagreement line is refused as a scored item, a challenger's default change waits for the report half, and each choice shows its citations.
+
+Waits for `source/read-any-hand.md` Steps 0.6 and 0.7, which build the person-checked audit sample and the paired statistics.
 
 ### Stage 3 — The router
 

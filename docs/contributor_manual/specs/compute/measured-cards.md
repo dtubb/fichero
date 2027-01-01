@@ -165,6 +165,13 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
 - `cards.shown-in-models-and-source-settings` — **[GAP]** (#8342) the Models window shows the Measured here table and the
   script and language cards; Source settings names the card of a page's script. *Test (to write):*
   MeasuredCardsTests.swift (fichero/Tests/Unit/general/Views/ModelsWindow/).
+- `cards.evidence-class-is-recorded` — **[GAP]** (#9353) every row states its evidence class: measured, from a scored run
+  on a person-checked sample, or consensus, from the agreement of readers as `recipes/material_test.py` reports it. The
+  two classes are never ranked against each other in one figure, and a consensus row keeps its history as a measured
+  row does. *Tests (to write):* test_card_evidence_class.py.
+- `cards.confirmed-and-cited` — **[GAP]** (#9353) a figure on a card shows whether a person confirmed the lines it was
+  scored on, and the citations of the step or model it describes, taken from `bibliography/` and `citations_extract.py`.
+  *Tests (to write):* test_card_confirmation_and_citations.py.
 
 ## Build order
 
@@ -192,6 +199,14 @@ and a list for each; CLI and MCP are generated from them, so the three surfaces 
 - Tests: the generated-tool test for the card routes, a CLI test for the card commands (to write)
 - Depends on: 1.3
 - Size: S
+
+#### Step 1.5 — Evidence class on every row, confirmation and citations on a figure (#9353)
+- Behaviours: `cards.evidence-class-is-recorded`, `cards.confirmed-and-cited`
+- Tests: test_card_evidence_class.py, test_card_confirmation_and_citations.py (to write)
+- Files: the card's row writer in the engine's evaluation package (named by its Tests line)
+- Depends on: 1.1
+- Size: S
+- Done when: a consensus row and a measured row for the same key are both kept and never ranked together, and a figure shows its confirmation and citations.
 
 ### Stage 2 — The app shows them
 
