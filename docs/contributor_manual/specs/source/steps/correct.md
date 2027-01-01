@@ -31,6 +31,7 @@ Each line is one testable behaviour. A line that says "the shared rule" is defin
 - `step.correct.cancels-from-any-state` [PARTIAL] (#8505) — Stop works while running, paused, and paused at the cap, through `step.shared.cancellable-context`; a repeated start with the same request id does nothing (`step.shared.idempotent-start`). A workflow step stops through its child run, but `workflow stop` on a paused child returns `not_running`. Test: test_step_correct_contract_8508 (to write).
 - `step.correct.per-page-failures` [PARTIAL] (#8508) — the step returns `step.shared.step-result`: pages done and pages failed with the reason of each; one failed page never fails the others. A workflow step already reports "2 of 5 pages done; 3 failed" through `_did_no_page`. Test: test_step_correct_contract_8508 (to write).
 - `step.correct.progress-wording` [GAP] (#8507) — the doing-words come from the registry entry (`step.shared.registry`), a sentence naming what the step is doing now; the run never says "Running correct". Test: test_step_correct_contract_8508 (to write).
+- `step.correct.takes-the-guide` [GAP] (#9567) — each review pass takes the resolved guide's rules for review, one pass per group of sections that has rules, is asked about named lines and failed checks, and proposes without rewriting the page (`guides.steps.take-the-resolved-guide` in `reading/reading-guides.md`). Test: test_each_step_kind_sends_its_part_of_the_guide (to write).
 
 ## Tests
 

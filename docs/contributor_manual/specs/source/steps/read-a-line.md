@@ -31,6 +31,7 @@ Each line is one testable behaviour. A line that says "the shared rule" is defin
 - `step.read-a-line.cancels-from-any-state` [PARTIAL] (#8505) — Stop works while running, paused, and paused at the cap, through `step.shared.cancellable-context`; a repeated start with the same request id does nothing (`step.shared.idempotent-start`). A workflow step stops through its child run, but `workflow stop` on a paused child returns `not_running`. Test: test_step_read_a_line_contract_8508 (to write).
 - `step.read-a-line.per-page-failures` [PARTIAL] (#8508) — the step returns `step.shared.step-result`: pages done and pages failed with the reason of each; one failed page never fails the others. A workflow step already reports "2 of 5 pages done; 3 failed" through `_did_no_page`. Test: test_step_read_a_line_contract_8508 (to write).
 - `step.read-a-line.progress-wording` [GAP] (#8507) — the doing-words come from the registry entry (`step.shared.registry`), a sentence naming what the step is doing now; the run never says "Running read-a-line". Test: test_step_read_a_line_contract_8508 (to write).
+- `step.read-a-line.takes-the-guide` [GAP] (#9567) — the line prompt takes the resolved guide's rules for reading and, for a line attributed to a hand that has a guide, that hand's signs and up to four example lines (`guides.steps.take-the-resolved-guide`, `guides.hand.examples-by-reference` in `reading/reading-guides.md`). Test: test_each_step_kind_sends_its_part_of_the_guide (to write).
 
 ## Tests
 

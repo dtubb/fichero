@@ -188,6 +188,12 @@ instance of one abbreviation in a codex.
 
 ### Paleography guides
 
+Since 2027-01-01 `reading/reading-guides.md` (#9562) owns the guide itself: its schema with a citation on every rule,
+its layers (tradition, period, region, document type, hand, project), its versions, what a reading records of it, its
+test with and without, how it is researched, published and shared, and how the fifteen guides below, the review
+profiles and the reading presets become one store (#9565). The four `source.paleography.*` lines stay here with
+their ids; that spec cites them and says what it adds.
+
 A model reads an unfamiliar hand well only when it is told what that hand looks like. The directions a read or review
 prompt gives are reviewed data, one guide per writing tradition, in
 `fichero-server/src/fichero_server/resources/paleography/`: a YAML file the prompt reads and a short .md beside it for a

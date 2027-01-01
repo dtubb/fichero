@@ -1628,3 +1628,14 @@ None open. All were ruled or answered:
 Owner of provenance and the default reading (#8316, #8320, #8336, #8394): shared provenance, with the unknown-provenance ruling in `folders-attributes-prototypes-recipes.md`, "One owner and the rulings (#8407)". Scoring and evidence (#8298, #8317, #8330, #8342, #8387, #8301) are one scoring service for every view, owned by `reading/hallucination-trust.md`.
 
 Ruling (#8317 vs #8311): checked training material respects whole-page holdout and licences (Rulings 3 and 6 above); a score is shown only with the minimum evidence of Ruling 7, and below it the line says "not enough checked yet".
+
+## Family
+
+The milestone `read-any-hand` holds these specs; its index is this file.
+
+- `source/read-any-hand.md`
+- `source-model/hands.md`
+- `reading/reading-guides.md`
+- `compute/correct-measure-distil.md`
+- `roadmap/read-any-hand-flywheel.md`
+- `source/audio-and-video-sources.md`

@@ -92,6 +92,10 @@ may not, that is a question for the manager before the step goes on. The picture
 
 ### 3. What a found hand adds to the hand record
 
+A hand may also have a reading guide: its signs, letter forms and habits, each rule citing the checked lines it was
+seen on, with example lines by reference (`guides.hand.*` in `reading/reading-guides.md`, #9571). The guide is data
+beside the hand, found by the hand's id; this spec adds no field for it.
+
 A found hand is a `Hand` row whose maker is the engine, and a line's membership is a `HandAttribution` whose maker is
 the engine and whose certainty is the membership strength. Nothing is stored twice. The record gains:
 

@@ -763,6 +763,9 @@ prompts sit in preset files and at least twelve places hold a reading prompt, an
   `seed/reading-profiles/`; each profile gains a `read` context taken from the four hand presets beside its review
   lenses. The typescript, manuscript, HTR and paleography prompts become the page frame's material clause, filled from
   Set Up's answers. The line prompts of `line_reader`, `re_ask_lines` and `reasons` are built from the line frame.
+- **Amended 2027-01-01 (#9562):** the reading profiles of the line above are reading guides. `reading/reading-guides.md`
+  owns their schema, layers, versions and test, and the move of the presets, the review profiles and the palaeography
+  guides into one store (#9565); this section keeps the frames and the names.
 - **Removed:** `SHIPPED_KEY_ALIASES`, the `/presets/paleography` routes and their MCP tools, and the reader rows of
   `WORKFLOW_FOR_JOB` (re-pointed to the carriers). Retired display names go to `_DEPRECATED_PRESET_NAMES` and
   `preset_name_ledger.json`.

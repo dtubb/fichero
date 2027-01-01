@@ -26,7 +26,7 @@ model. A reading card names a chain of them for one kind of material and says ho
 |---|---|---|
 | Languages as Glottolog languoids, scripts as ISO 15924, signs without characters, several per source | `source/languages-scripts-signs.md`, `source/source-model.md`; the direction of #8276 | the key a card is found by |
 | The defaults table: the answers give a recipe's steps, review and cap, each with a why | `recipes/defaults.py`, `recipes/seed/defaults-by-answers.yaml` (`designer.defaults.table`) | a card fills that table's `model_kind` with a named chain; the table keeps the steps and the cap |
-| Reading guides per writing tradition, with cited sources | #8276; the review profiles of `recipes/seed/review-profiles/` are the first of them | a card names its guide; it does not hold a second copy |
+| Reading guides per writing tradition, period, document type and hand, with a citation on every rule, a version and a test | `reading/reading-guides.md` (#9562), from #8276; the review profiles of `recipes/seed/review-profiles/` are the first of them | a card names its guide by id and version; it does not hold a second copy. A card's figures are for a chain of models on a material; a guide's are for the guide against no guide on one chain |
 | The line finder's model and network height per script; the layout model per kind of document | `llm/kraken_script_defaults.py`, `llm/layout_defaults.py` | these become the card's line-finding and image-preparation settings, and leave code |
 | Reader prompt fragments | `llm/prompt_fragments.py` | a card names fragments by id and version |
 | The ranked list of model and place per step, the significance rule, the router | `ai/choosing-and-running-models.md` (#8278) | a card's chain is the first row of that list when the project has measured nothing |
@@ -45,7 +45,7 @@ by the card-making run (section 4) and never edited by hand.
 | Part | Field | What it holds |
 |---|---|---|
 | Authored | `key` | at least one of: a Glottolog languoid id, an ISO 15924 script code (private-use codes included), a sign-inventory id; and optionally a hand (print, typescript, handwriting), a period (two years) and a material. A card may list several languoids when the material mixes them |
-| Authored | `guide` | the id of the reading guide for the writing tradition (#8276), which carries its own cited sources |
+| Authored | `guide` | the id of the reading guide for the writing tradition (#8276; `reading/reading-guides.md`), which carries its own cited sources |
 | Authored | `conventions` | the transcription convention (diplomatic, expanded or normalised), the Unicode form (NFC or NFD), and how abbreviations, line breaks and unclear text are written |
 | Authored | `prompt` | the prompt fragments by id and version, built from the guide and the conventions |
 | Authored | `lines` | line-finding and image-preparation settings that suit the script: direction, columns, vertical text, the line finder's base model and network height |

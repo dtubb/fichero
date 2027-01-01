@@ -880,7 +880,8 @@ Fichero Server holds the proposals and the tags (`processing-model.md`, `recipes
 ### I. Recipes and steps cite their sources (#9409; with #9349 and #9394)
 
 Every recipe and every step says where its design comes from. The shipped recipes' cards and the share file carry the
-same list (`source/recipe-designer.md`, section 13).
+same list (`source/recipe-designer.md`, section 13). A reading step's sources include those of the reading guide it
+resolved, rule by rule (`reading/reading-guides.md`, #9562).
 
 - `recipes-window.sources.step-and-recipe-carry-sources` — **[GAP]** (#9409; Fichero Server) a step and a recipe carry a
   list of sources. A source is a project item (a paper), a knowledge-graph claim (quote and page), a measured run or
