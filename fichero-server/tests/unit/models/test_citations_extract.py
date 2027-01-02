@@ -317,6 +317,47 @@ def test_citations_extract_workflow_uses_selected_document(tmp_path, monkeypatch
     assert "1 resolved inline citations" in result["text"]
 
 
+def test_citations_extract_workflow_runs_every_selected_document(tmp_path, monkeypatch):
+    """recipe-tools.tools.summaries-and-names (#9375): each selected document is
+    processed, with per-document results."""
+    package_path = tmp_path / "Lib.fichero"
+    (package_path / "lance").mkdir(parents=True)
+    (package_path / "storage").mkdir()
+    db = db_manager.get_database(package_path)
+    for n, author in ((1, "Doe"), (2, "Roe")):
+        db.save(
+            Document(
+                id=f"doc-{n}",
+                name=f"Article{n}.txt",
+                doc_type=DocType.file,
+                page_content=(
+                    f"As shown by ({author} 2001).\n\n"
+                    f"Bibliography\n{author}, Jane. 2001. An Article. Journal."
+                ),
+            )
+        )
+
+    async def fake_parse(raw_text, index, llm_config, *, prompt=None):
+        return parse_bibliography_entry_regex(raw_text, index)
+
+    monkeypatch.setattr(cite_tool, "parse_bibliography_entry", fake_parse)
+
+    result = asyncio.run(
+        cite_tool.citations_extract(
+            inputs={},
+            state={"library_path": str(package_path), "selected_doc_ids": ["doc-1", "doc-2"]},
+            llm_config=LLMConfig(provider="openrouter", model="openai/gpt-4o-mini"),
+        )
+    )
+
+    names = [e["canonical_name"] for e in result["citations"]["entries"]]
+    assert names == ["Doe-2001", "Roe-2001"]
+    per_doc = result["citations"]["documents"]
+    assert [d["document_id"] for d in per_doc] == ["doc-1", "doc-2"]
+    assert [len(d["entries"]) for d in per_doc] == [1, 1]
+    assert "2 resolved inline citations" in result["text"]
+
+
 def test_client_citations_at_doc_filters_citation_entities():
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/api/claims":

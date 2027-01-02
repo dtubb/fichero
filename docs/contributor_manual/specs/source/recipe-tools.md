@@ -213,7 +213,8 @@ the tool's category.
 - `recipe-tools.tools.summaries-and-names` — **[OK]** (#4322) `key_people`, `summarize_folder`,
   `summarize_collection`, `interpret`, `citations_extract` and `book_index_extract` read text with a model and leave a
   summary, names, interpretations, citations or index topics; `kg_writer`, `kg_persist_finalize` and
-  `organize_same_documents` save or tidy what earlier tools made and call no model. *Tests:*
+  `organize_same_documents` save or tidy what earlier tools made and call no model. *Built:* `citations_extract` runs
+  every selected document and returns each one's entries and claims under `citations.documents` (#9375). *Tests:*
   `fichero-server/tests/unit/workflows/test_key_people.py`,
   `fichero-server/tests/unit/workflows/test_book_index_extract.py`,
   `fichero-server/tests/unit/models/test_citations_extract.py`,
