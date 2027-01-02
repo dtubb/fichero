@@ -795,6 +795,7 @@ def ensure_pinned(root: str, brief: str, base: str) -> str:
                 _git(repo, "worktree", "prune")
         if not dest.is_dir():
             pinned_dir.mkdir(parents=True, exist_ok=True)
+            _git(repo, "worktree", "prune")  # local.reliable.pruned-pin-is-a-row: a folder removed by hand stays registered and blocks its branch
             for args in (("branch", "-f", name, name[7:]), ("worktree", "add", "-q", str(dest), name)):
                 r = _git(repo, *args)
                 if r.returncode:

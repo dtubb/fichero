@@ -7304,7 +7304,7 @@ A pinned tree in use is kept:
   with one row naming the copy; it is never a traceback and never ends a tick. Serves rules 1 and 5. Test (to write):
   `fichero-builder/tests/test_landed_verb.py`, case
   `test_a_step_whose_pinned_copy_is_gone_is_pinned_again_or_blocked_with_a_row`: the step's pinned folder is removed
-  before its tick; today the tick raises `FileNotFoundError`. Done-check 2026-12-27: open defect or owed test: #8725 (tag unchanged; the review finding is reported, not yet reproduced here).
+  before its tick; today the tick raises `FileNotFoundError`. Built (#8725): `work.ensure_pinned` runs `git worktree prune` before it adds the copy, so a folder removed by hand (still registered in the engine repo) is pinned again from its recorded commit instead of raising `cannot force update the branch`; every step and train pins through it. The test above is written and was red without the prune.
 - `local.reliable.no-train-under-the-disk-floor` [GAP] (#6589; review rank 13; a train on 2026-12-06 at 11:52 ended
   `error` with no space left on the device, with 12 GiB free on the builder's volume) — no train starts while the volume
   that holds its candidate and pinned copies is under `[check].local_min_free_gb`: its steps wait, with one row per

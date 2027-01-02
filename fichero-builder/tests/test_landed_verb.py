@@ -4,6 +4,7 @@ engine repo cloned --no-checkout as in production, and a jail root under a fake 
 from __future__ import annotations
 
 import shlex
+import shutil
 import json
 import os
 import subprocess
@@ -1188,3 +1189,16 @@ def test_a_held_issue_the_landing_meant_to_close_raises_left_open(world):
     row = [r for r in journal.read() if r["event"] == "left-open"]
     assert row and 7 in row[0]["issues"], row
     assert not any(c.startswith("issue close 7") for c in world.gh_log.read_text().splitlines())
+
+
+def test_a_step_whose_pinned_copy_is_gone_is_pinned_again_or_blocked_with_a_row(world):
+    """local.reliable.pruned-pin-is-a-row (#8725): a pinned folder removed by hand leaves its worktree registered in the engine
+    repo; the next step is pinned again from the recorded commit, never a traceback."""
+    from fichero_builder import work
+    _g(world.seed, "push", "-q", str(world.origin), "lane:integration")
+    _g(world.engine, "fetch", "-q", "origin")
+    landed.pin(world.engine, world.sha, world.pinned_dir)
+    gone = world.pinned_dir / f"pinned-{world.sha[:7]}"
+    shutil.rmtree(gone)
+    again = work.ensure_pinned(str(world.tmp), f"(base {world.sha[:7]})", world.sha)
+    assert again == str(gone) and (gone / "g").exists() and _g(gone, "rev-parse", "HEAD") == world.sha
