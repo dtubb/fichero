@@ -392,7 +392,6 @@ Rules for every format
   `metadata["foreign"]`: the write-back half was true format-to-format and **false
   library-to-format**, which is how it passed every round trip — a round trip never puts a library in
   the middle. Not yet: (#8185, source model review 2026-12-19) pinned for PAGE XML's `custom` and hOCR's `x_wconf` and baseline only. ALTO keeps `TYPE` on a `ComposedBlock`, a word's `SUBS_TYPE`/`SUBS_CONTENT`, its following `HYP`, its `ALTERNATIVE` children, the declared `Styles` with `STYLEREFS`, and `WC` as the word's confidence (also stored on the imported reading; a value outside 0-1 is skipped), and the import puts a page's language on a document that states none (`formats/alto.py`), so a `TextBlock`'s unfamiliar attribute is lost, and `segment-metadata.md` lists six attributes PAGE and ALTO import drops (`source.metadata.import-keeps-what-the-file-said`). The general contract is `source.format.every-construct-is-classified`.
-  the middle.
   Built 2026-09-27 (found by the acceptance run of that date): the file's own element id (PAGE
   `@id`, ALTO `@ID`) is kept as `metadata.source_id` on every segment whose element has one
   (`fichero-server/tests/unit/api/test_library_keeps_what_the_file_said.py::test_every_segment_can_be_traced_to_the_element_it_came_from`).
@@ -479,7 +478,6 @@ Rules for every format
   trip; a writer that drops something and says so passes. So every future loss is a test change
   somebody has to write down, rather than a silent regression: **a loss discovered later is a bug, a
   loss declared in advance is a specification.** **Not built 2026-12-24 (#8185):** `page_export.py`'s `page_from_library` reads its rows and their readings from `page_segments` (`source.store.one-resolver`); this behaviour is unchanged.
-  loss declared in advance is a specification.**
   Built: the report is a record, not a log line. `LossReport`
   (`fichero-server/src/fichero_server/formats/harness.py`) holds the format and a list of losses,
   each with `what` (in the model's words), `count` (so one line's language and every line's are
