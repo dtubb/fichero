@@ -2,9 +2,14 @@
 
 A KeyboardInterrupt is a BaseException, not an Exception. A transaction that is left open by one would make the next
 file's import start inside it, so the rollback must run for every exit, not only for Exception.
+
+Guards `data.concurrency.transaction-always-ends` (data-layer.md): after an interrupt, a write from another thread gets the
+gate and commits.
 """
 
 from __future__ import annotations
+
+import threading
 
 import pytest
 
@@ -38,3 +43,31 @@ def test_the_next_transaction_works_after_an_interrupt(db):
     ids = {d.id for d in db.all(Document)}
     assert "after-9508" in ids
     assert "interrupted-9508-b" not in ids
+
+
+def test_a_write_from_another_thread_after_an_interrupt_gets_the_gate_and_commits(db):
+    """`data.concurrency.transaction-always-ends`: the interrupted transaction frees its gate, so a write on another
+    thread is not blocked by it."""
+    with pytest.raises(KeyboardInterrupt):
+        with db.transaction():
+            db.save(_doc("interrupted-9508-c"))
+            raise KeyboardInterrupt("forced")
+
+    errors: list[BaseException] = []
+
+    def write_from_another_thread() -> None:
+        try:
+            with db.transaction():
+                db.save(_doc("thread-after-9508"))
+        except BaseException as exc:  # reported by the assert below, not lost on the thread
+            errors.append(exc)
+
+    writer = threading.Thread(target=write_from_another_thread)
+    writer.start()
+    writer.join(timeout=30)
+    assert not writer.is_alive(), "a write from another thread waited on the gate the interrupt left held"
+    assert not errors, f"the write from another thread failed: {errors}"
+
+    ids = {d.id for d in db.all(Document)}
+    assert "thread-after-9508" in ids
+    assert "interrupted-9508-c" not in ids
