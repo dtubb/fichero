@@ -480,7 +480,7 @@ than the current phase. The spec is the backlog; an issue is for work that is ne
   `watchdog.velocity`) alert: a loop gap over 10 minutes in the last hour; apps-area green under 50% over the last 10 of its trains; first pass
   under 40% over the last 20 landings; zero-landing writer-hours over 30% of the last 24 h. *Tests:* `fichero-builder/tests/test_speed_row.py`
   (the fixture `tests/fixtures/journal-day.jsonl` gives 75 landed and 53 green of 68 trains for 2026-12-26; each rule fires once on rows that cross
-  its line; `::test_the_workers_shared_cost_rows_count_and_a_ticks_call_does_not_cut_the_tick_history`).
+  its line; `::test_the_workers_shared_cost_rows_count_and_a_ticks_call_does_not_cut_the_tick_history`). Built (#9315): the row also carries `cache`, the Swift and Python hit rates and median build seconds of that day's `ci` rows (`history.caches`); test `fichero-builder/tests/test_throughput.py::test_the_daily_row_carries_the_swift_and_python_cache_hit_rates`.
 - `local.throughput.a-train-row-says-why` [OK] (#7762) — every `train` row with `result` carries `cause`, one of
   `green`, `new-red`, `base-red` (the base could not answer), `flaky`, `infra`, `conflict`, `timeout`, `restart`, set
   where the result is made, so the report counts causes without reading `detail`. Test: owed, in the builder's train

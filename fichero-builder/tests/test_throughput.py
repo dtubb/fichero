@@ -56,6 +56,20 @@ def test_the_daily_row_carries_the_days_numbers(state):
     assert r["event"] == "throughput" and r["day"] == "2026-12-13" and r["landed"] == 36
 
 
+def test_the_daily_row_carries_the_swift_and_python_cache_hit_rates(tmp_path, monkeypatch):
+    """#9315: the day's throughput row (the midnight summary) names the Swift and Python cache hit rates of that day, and only that day."""
+    monkeypatch.setattr(journal, "STATE", tmp_path)
+    def ci(ts, state, **kw):
+        return {"ts": f"2026-12-13T{ts}", "event": "ci", "state": state, **kw}
+    rows = [ci("09:00:00", "hosted-swift", cache_hit=True, seconds=100.0), ci("10:00:00", "hosted-swift", cache_hit=False, seconds=600.0),
+            ci("11:00:00", "lock-venv", cache="hit", seconds=1.0), ci("12:00:00", "lock-venv", cache="miss", seconds=90.0),
+            {"ts": "2026-12-14T09:00:00", "event": "ci", "state": "lock-venv", "cache": "hit", "seconds": 1.0}]
+    (tmp_path / "journal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    r = throughput.daily_row("2026-12-13", tmp_path)
+    assert r["cache"] == {"swift": {"hit": 1, "miss": 1, "hit_rate": 0.5, "median_build_s": 600.0},
+                          "python": {"hit": 1, "miss": 1, "hit_rate": 0.5, "median_build_s": 90.0}}
+
+
 @pytest.mark.parametrize("result,detail,want", [
     ("green", "", "green"), ("red", "", "new-red"), ("red", "flaky on a rerun", "flaky"), ("unresolved", "", "base-red"),
     ("cancelled", "no whole-tests dir or tree path holds test_security_rung.py", "base-red"), ("cancelled", "", "infra"),

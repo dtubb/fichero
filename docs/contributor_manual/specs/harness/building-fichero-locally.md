@@ -1168,7 +1168,7 @@ performance review of 2026-11-21). The rebase already runs before the check. Spe
   and handoff (a handoff no longer drops the first generation's spend), `builder model-report` prints the mean turns, and the
   throughput window reports `usd_per_landing` and `usd_per_hour` from the sessions' in-window share. Not built: a review
   session's cost is not yet added to its step. Tests: `fichero-builder/tests/test_dry_run.py::test_a_step_with_a_handoff_keeps_what_the_first_generation_spent`,
-  `fichero-builder/tests/test_throughput.py::test_a_window_counts_the_in_window_share_of_work_that_straddles_its_edge`.
+  `fichero-builder/tests/test_throughput.py::test_a_window_counts_the_in_window_share_of_work_that_straddles_its_edge`. Built note (#9315): that file also holds `test_the_daily_row_carries_the_swift_and_python_cache_hit_rates`, which this bullet does not cover.
 - `local.small.step-kind-is-recorded` [GAP] (#6116) — every step has a kind, decided by rule from the files and tests its
   brief names and never by a model: `docs` (only docs and specs), `tests` (only test files), `lint` (a lint or warnings
   batch), `mechanical` (only data and generated files, or a rename), `feature` (anything else), and `design` (a spec to
