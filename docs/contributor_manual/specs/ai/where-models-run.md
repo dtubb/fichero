@@ -93,7 +93,7 @@ Ready row cover them all.
 | **OpenRouter** | row + key | `ChatOpenAI` at openrouter.ai (`llm/__init__.py:4639-4671`) | `network` | — | price list (gateway-keyed, `llm/usage.py:193-224`) | as cloud |
 | **Hugging Face inference** | row + key | `ChatOpenAI` at `router.huggingface.co/v1` (`llm/__init__.py:4197`): Inference Providers only | `network` | — | price list (often unpriced) | as cloud |
 | **Hugging Face Jobs** (train; read at scale) | the `huggingface` row's token (`training/hf_jobs.py:62-71`) | `HfJobsTarget` (`training/hf_jobs.py:83-140`) | `remote` lane rows, phases in `detail` (`training/job.py:84-105`, `remote_read/job.py:95-111`) | n/a | price per hour read before sending (`training/hf_jobs.py:115-121`); **not in the run account** | per-request `pages_may_leave` flag (`training/job.py:90-92`, `remote_read/job.py:99-101`) |
-| **Slurm / ACENET** | `hpc.clusters` setting, no app screen *(spec: `compute/remote-compute.md`)* | described only: Test returns `ok=True` without connecting (`api/routes/ai/hpc.py:254-285`); `remote_read/slurm.py` describes an array, sends nothing | none live | n/a | none | none |
+| **Slurm / ACENET** (read 2027-01-02; *spec: `compute/hpc-runner-acenet.md`*) | `hpc.clusters` setting; the engine makes and keeps the key (`api/routes/ai/hpc.py:436`); sign-in with the second factor opens one connection (`api/routes/ai/hpc.py:561`); a live check (`api/routes/ai/hpc.py:611`). The old Test still answers `ok=True` without connecting (`api/routes/ai/hpc.py:281`) | `SlurmReadTarget` and `SlurmTrainTarget` (`remote_read/slurm_target.py:223`, `remote_read/slurm_target.py:311`) send, submit one array, poll `sacct` and fetch, over a fake login shell in tests. **No run reaches them:** `cluster_target` refuses every cluster (`remote_read/job.py:147`) | `remote` lane rows, as Hugging Face Jobs, once a run reaches it | n/a | none (an allocation, not dollars) | the same `pages_may_leave` refusal as Hugging Face Jobs, checked before the target is built |
 
 ### 1.2 How a choice is made today
 
@@ -108,8 +108,16 @@ Ready row cover them all.
 - **Discovery** offers only MLX builds from the Hub and lists the rest for the person without
   handing them to the rules (`recipes/discovery.py:19-23,306-337`). A model this Mac cannot run
   (PyLaia, TrOCR, a 32B vision model) is never offered with a place where it could run.
+  *Read 2027-01-02, changed since:* a TrOCR model downloads and reads on this Mac
+  (`recipes/discovery.py:1249`, `llm/trocr_runtime.py:39`). A vision model too big for this Mac gets a card that runs
+  on Hugging Face Jobs (`recipes/discovery.py:1297`). PyLaia is still listed with no place
+  (`recipes/discovery.py:1268`; planned in `source/readers.md`, Stage 4). A TrOCR card has no remote place
+  (`recipes/where_it_runs.py:65`).
 - **The bake-off** prices a remote candidate but cannot score it: "a remote model target is not
   built in the evaluation job yet" (`recipes/bakeoff.py:101-102`).
+  *Read 2027-01-02, changed since:* a provider's vision model is scored when the project lets pages leave
+  (`recipes/bakeoff.py:117`). A reader that runs as a remote JOB (Hugging Face Jobs, a cluster) is still not scored:
+  the comparison reads on this Mac or at a provider (`training/evaluation.py:998`).
 - **Speed** is measured per model, from finished job rows (`recipes/routes.py:29-34`,
   `execution/jobs.py:1014`); a cloud model's speed is never measured (`recipes/routes.py:63`).
 - **Memory fit** has three rules: setup's (`card.memory_gb` against the Mac's memory less 2 GB,
@@ -547,6 +555,10 @@ to `ui/activity-pane.md`. `ai.where.ready-shows-the-pair` stays here: Ready show
   allocation) × measured pages per hour, under the same gate; built today only as separate routes
   (`remote_read/job.py:95-111`), and the cluster is described, not sent
   (`api/routes/ai/hpc.py:254-285`; `compute.job.live-submit`).
+  Built 2027-01-02 (read in the code): a recipe's read step sends a big run to Hugging Face Jobs itself
+  (`recipes/runner.py:886` `_send_at_scale`), for a Kraken reader or a Hub vision model. Not built: the offer by
+  volume with its price; a cluster as the place, because no run gets a cluster target (`remote_read/job.py:147`;
+  `compute.hpc.cluster-target-is-built-for-a-run` in `compute/hpc-runner-acenet.md`, Stage 0).
 - `ai.where.provider-batch-is-an-offer` — **[GAP]** (#5940; owner vision 2026-10-20; built after local is solid, ahead of ACENet; needs `ai.where.one-egress-gate` #5368 first) above a stated volume, a project's big read can go to a provider's own batch API (Anthropic Message Batches, Gemini batch, OpenAI batch) as ONE batch at the provider's batch price, offered beside the interactive call with both costs shown; the batch-only refusal (`_require_interactive_model`) becomes this offer. The batch passes the one egress gate; Activity shows one job with per-page progress as results come back, polled gently; each result lands as a pass through the same writer as an interactive read, a failed item is retried on its own, and the account shows the batch price. A batch the provider expires or cancels is said on the job; its finished items keep their passes and the rest go back as unread pages, offered again (batch or interactive), never silently dropped. OpenRouter is not offered until its own docs show a batch endpoint. Test (to write): a fake provider batch of 5 pages, 1 failing and 1 left when it expires: 3 passes land through the reading writer, the failed item is retried alone, the expired one is unread and said, the account shows the batch price.
 - `ai.where.batch-results-land-once` — **[GAP]** (#5945; Fable cloud review 2026-10-20, Fable cloud review 2026-10-20, adopted; needs `ai.where.runs-on-is-honoured` #5589; `ai.where.one-egress-gate` #5368 is built) A provider batch's results, keyed by page or line id, land as a pass exactly once; an expired or errored item is a failed shard, re-sent only on a person's press (as `compute.job.sparse-resubmit`). Test (to write): a fake batch returns one result twice and one expired item: one pass per id lands and the expired item waits for a press.
 - `ai.where.batch-stop-reaches-the-provider` — **[GAP]** (#5946; Fable cloud review 2026-10-20, Fable cloud review 2026-10-20, adopted; needs `ai.where.runs-on-is-honoured` #5589; `ai.where.one-egress-gate` #5368 is built) Stop cancels the provider's batch and books what was billed; the row never reads cancelled while the provider still works. Test (to write): a fake provider batch still running when Stop is pressed receives a cancel, and the row stays stopping until it confirms, with the billed amount booked.

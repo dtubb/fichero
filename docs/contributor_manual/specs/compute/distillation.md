@@ -364,6 +364,12 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   only if it beats the answer-only one beyond the noise band, and both cards record the result.
 - `distill.train.card-names-teacher` — **[GAP]** (#5337, #8125) a student's card names its teacher,
   set, base model and every licence. **Built** (#8125): each student example carries its teacher. **Not built**: the card.
+  Built since (read 2027-01-02): a trained reader's card carries its teacher, who taught it, the training set, the
+  held-out pages and the base (`training/job.py:400`, `training/job.py:416`); a vision LoRA's card carries the base's
+  licence (`training/job.py:471`). Not built: every licence on one card (the teacher's, the set's). The tag stays
+  until a test pins the whole card. *Test to add:* `test_student_card_names_teacher_set_base_licences_5337.py` in
+  fichero-server/tests/unit/training/.
+- `distill.train.pylaia-student-is-remote` — **[GAP]** (#9668; owner 2027-01-02) a PyLaia reader can be the student: trained on the teacher's lines on Hugging Face Jobs or on a cluster, never on this Mac, with its n-gram language model built from the same checked text, and brought home through the one gate like any student. The reader, the language model and the comparison with and without it are `source/readers.md`, Stage 4; the cluster is `compute/hpc-runner-acenet.md`, Stage 0. *Test to add:* `test_pylaia_student_through_the_gate_9668.py` in fichero-server/tests/unit/training/ (a PyLaia student from a fake remote run passes the same gate as a Kraken student, with the language model's card beside its own).
 - `distill.measure.against-people` — **[GAP]** (#5337) the student is measured on held-out
   checked pages beside the teacher and the people's corrections, per hand, page kind and sign,
   with speed and cost per page; the error rate is the one CER, called *agreement* where no person
@@ -712,6 +718,16 @@ the line finder trained (`compute/jobs-and-fine-tuning.md` Step 1.2, `compute.tu
 `training.propose.names-tagger`, `training.eval.names-precision-recall`); publishing
 (`compute/jobs-and-fine-tuning.md` Stage 2); the window's loop rows and run settings
 (`ui/models-and-compute-window.md` Step 5.2).
+
+#### Step 2.7 — a PyLaia reader and its language model as the student, trained off this Mac (#9668)
+- Behaviours: `distill.train.pylaia-student-is-remote`
+- Tests: test_pylaia_student_through_the_gate_9668.py (to write)
+- Depends on: 2.2
+- Size: S
+- Files: `training/job.py`, `training/landing.py`
+- Done when: a PyLaia student from a fake remote run passes the same gate as a Kraken student, with its language model's card beside its own.
+
+After `source/readers.md` Step 4.7 and `compute/hpc-runner-acenet.md` Stage 0.
 
 ### Stage 3 — Per-project places and the egress gate (#9353)
 

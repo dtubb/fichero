@@ -141,6 +141,26 @@ noise; and the person's corrections of the new model's output feed the next trai
   the evaluation job; per-character confusion, worst lines, error by hand or failure modes; a gold
   regression set; a bake-off run from a model's node or re-run when a model lands; Core ML conversion.
 
+### Read again 2027-01-02 (origin/integration f977a53340), for line readers and where they train (#9668)
+
+The list above is the first pass of 2026-10-10. What differs in the code today:
+
+- **The comparison's candidates** are a Kraken reader, a TrOCR reader, or a vision model
+  (`models/compute_requests.py:150`): on this Mac, or at a provider when the project lets pages leave
+  (`training/evaluation.py:998`). A reader that runs as a remote job is not a candidate. Each candidate reads the
+  checked lines it is given, not the page (`training/evaluation.py:398`, `training/evaluation.py:411`).
+- **A line reader trains in three places in code.** Hugging Face Jobs (`training/job.py`, the trainer
+  `training/hf_kraken_train.py`, PP-OCRv6 bases included, batch 8 on a T4 by measurement, `training/hf_jobs.py:40`).
+  This Mac (`training/local.py`, on the processor). A Slurm cluster, in tests only: no run gets a cluster target
+  (`remote_read/job.py:147`; `compute/hpc-runner-acenet.md`, Stage 0).
+- **The held-out score at landing** is taken for a reader trained remotely (`training/job.py:419`). A reader trained
+  on this Mac lands without one (`training/local.py:322`).
+- **Kraken's trainer arguments are written twice**: `training/hf_kraken_train.py:54` and `training/local.py:226`.
+- **Three functions count character errors.** The one scorer; a second in `training/one_trainer.py:26`, a module no
+  job calls; a third in the script `fichero-server/scripts/ab_kraken_cloud.py`, which compares readings against a
+  model's reading, not a checked one.
+- **No trainer for PyLaia and no n-gram language model** exist. Both are planned in `source/readers.md`, Stage 4.
+
 ## The design
 
 ### Screen 1 — Train a Model… (a folder's context menu, and Train… on a step's row in the Models and Cluster window: one sheet)
@@ -566,6 +586,12 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   8 GB Mac with a short ACENET wait picks ACENET; a long wait picks Hugging Face Jobs with its price; a 192 GB Mac picks itself).
 - `training.place.slurm` — **[GAP]** (#5642) ACENET or any Slurm cluster is a row with GPU hours against the
   allocation (`compute.hpc.plan-before-send`).
+  Built 2027-01-02 (read in the code): the training offers list each stored cluster as a place, with no start action
+  and no hours (`recipes/train_offers.py:172`); the engine side trains a Kraken reader on a cluster over a fake login
+  shell (`compute.hpc.training-is-a-place`). Not built: the row in the sheet, the GPU hours, and a run that reaches
+  the cluster (`compute/hpc-runner-acenet.md`, Stage 0). *Test to add:* `test_training_place_row_for_a_cluster_5642.py`
+  in fichero-server/tests/unit/training/.
+- `training.place.line-readers-train-off-this-mac` — **[GAP]** (#9668; owner 2027-01-02) fine-tuning for PyLaia, its language model and PP-OCRv6 is offered on Hugging Face Jobs and on a bound cluster. PyLaia and its language model are never offered on this Mac, and a start that names this Mac is refused in words. The behaviours and their steps are in `source/readers.md` (`readers.pylaia.is-fine-tuned-remotely`, `readers.ppocr.is-fine-tuned-remotely`, Stage 4) and `compute/hpc-runner-acenet.md` (`compute.hpc.fine-tune-a-line-reader`, Stage 0). *Test to add:* `test_pylaia_fine_tune_is_remote_9668.py` in fichero-server/tests/unit/training/.
 - `training.place.provider-fine-tune` — **[GAP]** (#5440) a provider's fine-tuning (OpenAI; Gemini on Vertex)
   is a row for text; which providers accept images is TO CONFIRM and the row says so; the result is a model
   id that stays at the provider and every call leaves the Mac, said on the row and the card.
@@ -936,6 +962,7 @@ the compare-readings route's own distances (`fichero-server/src/fichero_server/a
   screen, not in the fast tier. *Tests (to write):* `test_bakeoff_real_readers_e2e.py`;
   `CompareReadersUITests` in fichero/Tests/UI/mac/. This line takes over what `source.try.compare-in-setup-works`
   left open (the live failure never reproduced).
+- `training.ab.language-model-on-and-off` — **[GAP]** (#9668; owner 2027-01-02) a reader that can decode with a language model is compared with it and without it as two rows of the one comparison, on the same held-out checked lines, and the step takes the language model only when its row wins by more than the noise band. The comparison accepts a candidate that reads as a remote job (`readers.remote.comparison-scores-a-remote-reader`), because PyLaia reads nowhere else. No second scorer, no second comparison. *Test to add:* `test_pylaia_language_model_9668.py` in fichero-server/tests/unit/training/ (two rows for one reader, with and without; the choice follows the band).
 
 ## Test matrix
 

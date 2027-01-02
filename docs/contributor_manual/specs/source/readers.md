@@ -54,10 +54,12 @@ read, and put in order), not only of lines already drawn.
 | Apple Vision | `workflows/tools/vision_base.py` `apple_vision_ocr` | each line's picture, or a page | yes | yes, a line at a time (`read_with_vision`, provider `apple`) |
 | A vision-language model on this Mac (MLX, `mlx-vlm`) | `llm/line_reader.py` `read_lines`, the in-process MLX server | line pictures cut by `llm/line_cut.py` `crop_line`, 1 to 40 a request | yes | yes, asked by line, by region and by page (`requests_for`) |
 | A cloud vision-language model | the same reader, a remote provider | the same | yes, where pages may leave | yes, where pages may leave |
-| TrOCR (Hugging Face, safetensors only) | `llm/trocr_runtime.py` `read_lines` | a line's bounding box plus 6 px, 8 lines a batch | yes (`tests/unit/recipes/test_trocr_runs_here_5981.py`) | **no**: its pin has no family (`recipes/bakeoff.py` `_family`, `_reader_of`) |
-| A Kraken reader on Hugging Face, a reader Fichero trained | Kraken, as above | a line | yes | **no** for the same reason (their pins `kraken_hf`, `trained` have no family) |
+| TrOCR (Hugging Face, safetensors only) | `llm/trocr_runtime.py` `read_lines` | a line's bounding box plus 6 px, 8 lines a batch | yes (`tests/unit/recipes/test_trocr_runs_here_5981.py`) | yes since #6821, as its own kind (`recipes/bakeoff.py:76` `_reader_of`, `training/evaluation.py:411` `read_with_trocr`); was no on 2026-11-20 |
+| A Kraken reader on Hugging Face, a reader Fichero trained | Kraken, as above | a line | yes | yes since #6821, as Kraken readers; was no on 2026-11-20 |
 | A page-level OCR model (GLM-OCR, DeepSeek-OCR and the like) | not built | the whole page picture | no | no |
 | Tesseract | not bundled (`recipes/seed/cards.yaml`, `runs_here: false`) | a line | no | named, not scored |
+| PyLaia (Hugging Face) | not built: found and listed as unable to run (`recipes/discovery.py:1268` `PYLAIA_WHY`) | would be: a line's picture | no | no |
+| A reader off this Mac (Hugging Face Jobs; a cluster, once a run reaches one) | `remote_read/runner.py:208`: a Kraken reader or a vision model, nothing else (`remote_read/package.py:177`) | the PAGE: the job finds its own lines (`remote_read/runner.py:116`, `remote_read/runner.py:137`) | yes on Hugging Face Jobs (`recipes/runner.py:918`) | no: the comparison reads on this Mac or at a provider only |
 
 - **The catalogue** is `recipes/seed/cards.yaml`: three Kraken readers (McCATMuS, CATMuS Medieval, PP-OCRv6 medium),
   Apple Vision, one small historical vision model for medieval Latin, and two general MLX vision models. Kraken's
@@ -73,6 +75,26 @@ read, and put in order), not only of lines already drawn.
   (`workflows/tools/economy_htr.py` `trocr_transcribe_lines`).
 - **The line finder's measured defaults per script** exist as a table with a test and no caller
   (`llm/kraken_script_defaults.py`, `tests/unit/llm/test_kraken_script_defaults_6752.py`).
+
+### Read again 2027-01-02 (origin/integration f977a53340), for the line readers and their fine-tuning (#9668)
+
+- **How a kind is picked is written six times.** The read step asks whether the reader's id is a TrOCR id and else
+  calls Kraken (`workflows/tools/vision_base.py:4872`). The comparison has its own three-way choice
+  (`training/evaluation.py:1011`) and its own "is it on this Mac" (`training/evaluation.py:190`). The bake-off maps a
+  pin to a kind (`recipes/bakeoff.py:76`), the places list maps a card to a kind (`recipes/where_it_runs.py:28`), a
+  TrOCR id is answered from inside Kraken's own lookup (`llm/kraken_runtime.py:414`), and the remote runner has its
+  own table (`remote_read/runner.py:208`). A new kind is a new branch in each.
+- **A reader off this Mac reads pages, not lines.** The package carries page images and no lines
+  (`remote_read/package.py:165`). The job finds the lines itself and its text lands as a new pass of new lines. So a
+  remote reader cannot be scored on the lines a person checked.
+- **No reader decodes with a language model.** Kraken's and TrOCR's own decoding is used as it comes; nothing builds
+  or loads an n-gram model.
+- **Fine-tuning a line reader** is Kraken's trainer only, PP-OCRv6 bases included: on Hugging Face Jobs
+  (`training/hf_kraken_train.py`, `training/job.py`), on this Mac (`training/local.py`), and on a cluster in tests
+  only (`compute/hpc-runner-acenet.md`, Stage 0). The two places build `ketos`' arguments apart
+  (`training/hf_kraken_train.py:54`, `training/local.py:226`). A reader trained on this Mac is not scored on its
+  held-out pages when it lands; one trained on Hugging Face Jobs is (`training/job.py:419`).
+- **A step's `thinking_mode` never reaches the provider** (#9665; the line is in "The kinds of reader").
 
 ## Measured (2026-11-20, an M4 with 24 GB; the engine's own calls)
 
@@ -214,6 +236,23 @@ cut (`crop_line`) and instruction; the page requests send the page reduced to 1,
   by `llm/reasoning_policy.py` and `llm/vision_call.py`; tests `tests/unit/llm/test_reading_reasoning_8297.py` and
   `tests/unit/workflows/test_line_read_reports_partial_8297.py`. Not built: the policy's catalogue and learned facts are
   module state, not the runtime's holder.
+
+### Readers off this Mac, PyLaia and its language model (owner 2027-01-02, #9668; PLANNED, nothing here is built)
+
+A line reader reads LINES: the lines the project already has, each on its own outline, and it answers text for those
+lines. That holds on this Mac today. It must hold where a job runs too. PyLaia is the first reader that runs ONLY off
+this Mac. The order of work: the cluster first (`compute/hpc-runner-acenet.md`, Stage 0), then this file's Stage 4.
+
+- `readers.kinds.one-place-says-how-a-kind-reads` — **[GAP]** (#9668) one table says, for each kind of line reader: how its model is named, whether it is on this Mac, how it reads given lines here, and how it reads them where a job runs. The read step, the comparison, the bake-off, the places list and the remote package all ask that table, and no other module compares a reader's kind to a name. Today the kind is worked out in six places (the list under "Read again 2027-01-02"). *Test to add:* `test_one_reader_table_9668.py` in fichero-server/tests/unit/llm/ (Kraken and TrOCR read the same fixture lines through the table as they do today; the read step and the comparison call the table; a kind that lacks a column fails by name).
+- `readers.remote.reads-the-lines-it-is-given` — **[GAP]** (#9668) a reader that runs off this Mac reads the project's own lines. The package carries each page's lines (id, baseline, outline, and the frame they were measured on); the job reads those and answers text by line id; no line is found again; the text lands on the same lines as a reading, as a read on this Mac does. Today the job finds its own lines (`remote_read/runner.py:116`, `remote_read/runner.py:137`) and the package's stages are the read alone or lines then read (`remote_read/package.py:40`). *Test to add:* `test_remote_reads_given_lines_9668.py` in fichero-server/tests/unit/remote_read/ (a package made with the new stage holds the lines; a fake reader is called with exactly those ids; no line finder is loaded; the landed text is on the same line ids; a second landing changes nothing).
+- `readers.remote.comparison-scores-a-remote-reader` — **[GAP]** (#9668) the one comparison can take a candidate that reads off this Mac: the held-out checked lines go out as a given-lines package, the texts come home, and the one scorer scores them here beside the other rows, with the place and the cost on the row. Today a candidate reads on this Mac or at a provider (`training/evaluation.py:998`). *Test to add:* `test_comparison_scores_a_remote_reader_9668.py` in fichero-server/tests/unit/training/ (a fake target answers the held-out lines; the row has CER, WER, seconds and the place; pages that may not leave are refused before anything is sent).
+- `readers.pylaia.reads-remotely-only` — **[GAP]** (#5985, #9668) a PyLaia reader from the Hub reads the given lines on Hugging Face Jobs or on a cluster, and never on this Mac. PyLaia pins an old torch and an old Python, so the job brings its own environment: the job script's own Python and packages on Hugging Face Jobs, an image of its own on a cluster (compute nodes are offline). Each line is cut by its outline and scaled to the height the model was trained at, read from the model's own files. The card says where it runs; this Mac says why not. Weights come from the source at a pinned commit, safetensors or the files PyLaia itself names, never a re-hosted copy. Today the card is listed as unable to run anywhere (`recipes/discovery.py:1268`); the test that pins that wording changes with this line, by the manager's ruling. *Test to add:* `test_pylaia_reads_given_lines_remotely_9668.py` in fichero-server/tests/unit/remote_read/ (a PyLaia step is sendable to Hugging Face Jobs and to a cluster and refused for this Mac in words; the runner's PyLaia reader, with a fake `laia`, is given line pictures at the model's height and answers by line id).
+- `readers.pylaia.decodes-with-a-language-model` — **[GAP]** (#9668) a PyLaia reader can decode with an n-gram language model (KenLM). The model is built from the project's checked text only, at the character level, and never from a held-out page. It is built where the job runs (KenLM is not bundled) and kept in the project with a card of its own: the order, how many lines and characters it was built from, which pages, the tokens, the date. A step names the reader, the language model and its weight; with none named the reader decodes as it does alone. *Test to add:* `test_pylaia_language_model_9668.py` in fichero-server/tests/unit/training/ (the text exported for the model holds no line of a held-out page; the model's card has the five facts; a step with the model passes its files and weight to the decoder, and a step without passes none).
+- `readers.pylaia.language-model-is-compared-on-held-out-lines` — **[GAP]** (#9668) whether the language model helps is measured, never assumed: the same reader reads the same held-out checked lines twice, with the model and without, as two rows of the one comparison. The step uses the language model only when its row is better by more than the project's noise band; a tie keeps the reader alone, which is cheaper. *Test to add:* in `test_pylaia_language_model_9668.py` (two rows for one reader; a gain inside the band keeps "without"; a gain outside it sets the step to "with"; the held-out pages are the ones the reader's training kept apart).
+- `readers.pylaia.is-fine-tuned-remotely` — **[GAP]** (#9668) a PyLaia reader is fine-tuned from its Hub base on the project's checked lines, on Hugging Face Jobs or on a cluster, never on this Mac: the one training job with a card of its own, the set as line pictures with their text, the held-out pages kept home, the reader home with its score at landing, and its language model rebuilt from the same checked text. A start that names this Mac is refused in words. Today the training job knows two cards, Kraken and the vision LoRA (`training/job.py:48`). *Test to add:* `test_pylaia_fine_tune_is_remote_9668.py` in fichero-server/tests/unit/training/ (the card is refused for this Mac; on a fake Hub and on a fake login the set goes out as line pictures, the job's script is the PyLaia trainer with its own Python, and the reader lands with its held-out score).
+- `readers.ppocr.is-fine-tuned-remotely` — **[GAP]** (#9668) a fine-tune from a PP-OCRv6 base is offered on Hugging Face Jobs or on a cluster, with a batch that fits the GPU it gets. Built: the Kraken trainer fine-tunes a PP-OCRv6 base on Hugging Face Jobs at a measured batch for a T4 (`training/hf_jobs.py:40`), with one schedule (`compute.tune.kraken-schedule-is-fixed`). Not built: the same on a cluster (`compute/hpc-runner-acenet.md`, Stage 0), where the batch falls back to Kraken's own 16 whatever the GPU; and the owner's "never on this Mac": today the start on this Mac does not ask what kind of base it is given (`training/local.py:63`), which the owner is asked about below. *Test to add:* `test_ppocr_fine_tune_place_9668.py` in fichero-server/tests/unit/training/ (a PP-OCRv6 base on a cluster trains at the batch the cluster's GPU is known to hold; the ruling on this Mac, once given, as one case).
+- `readers.discovery.pylaia-and-trocr-are-sources` — **[PARTIAL]** (#6398) PyLaia and TrOCR models on the Hub are found as their own kinds, each with where it runs. Built: a TrOCR model is found, downloads and reads on this Mac (`recipes/discovery.py:1249`, `llm/trocr_runtime.py:39`; `fichero-server/tests/unit/recipes/test_trocr_runs_here_5981.py`); a PyLaia model is found by its library name or tag and listed (`recipes/discovery.py:1272`). Not built: PyLaia's card says where it runs (it says nowhere), reads the model's line height and tokens from its files, and says whether the repository ships a language model; the search does not ask for PyLaia by name. *Test to add:* `test_pylaia_is_a_discovery_source_6398.py` in fichero-server/tests/unit/recipes/ (a recorded PyLaia listing gives a card that runs on Hugging Face Jobs and the cluster, with its height, and "ships a language model" when the files say so).
+- `readers.kinds.thinking-mode-reaches-the-provider` — **[BROKEN]** (#9665) a step's `thinking_mode` (off, short, medium, long) is what the provider is asked for. Today it does two things only: it raises the output ceiling and adds a written preamble to the prompt (`workflows/tools/vision_base.py:4071`, `workflows/tools/vision_base.py:4240`; the same in `workflows/tools/llm_base.py:1357`). The provider's own switch is `reasoning_effort` (`llm/__init__.py:4775`), which `thinking_mode` never sets, so a step that asks for long thinking is sent with reasoning at its least (`readers.kinds.reading-asks-the-least-reasoning`). *Test to add:* `test_thinking_mode_reaches_the_provider_9665.py` in fichero-server/tests/unit/llm/ (medium sends the provider's medium effort where the model lists it; off sends the least; a model with no reasoning to switch gets the preamble only; the vision cache key differs between off and medium).
 
 ### The reader a script starts with
 
@@ -621,6 +660,65 @@ they are enough), the app's in Step 0.5.
 - Depends on: 3.1
 - Size: M
 
+### Stage 4 — Line readers off this Mac: given lines, PyLaia, its language model, fine-tuning (owner 2027-01-02, #9668; AFTER Stage 0 of `compute/hpc-runner-acenet.md`)
+
+Small steps, tests first, in this order. Steps 4.1 to 4.3 need no PyLaia. Every step runs against fakes; the real
+runs are one Hugging Face Job and one attended cluster run at the end of 4.5 and 4.7.
+
+#### Step 4.1 — The setting reaches the provider (#9665)
+- Behaviours: `readers.kinds.thinking-mode-reaches-the-provider`
+- Tests: test_thinking_mode_reaches_the_provider_9665.py (to write), fichero-server/tests/unit/llm/test_reading_reasoning_8297.py
+- Size: S
+- Files: `workflows/tools/vision_base.py`, `workflows/tools/llm_base.py`, `llm/reasoning_policy.py`
+- Done when: a step set to medium sends the provider's medium effort, off sends the least, and a model with no reasoning switch gets the written preamble only.
+
+#### Step 4.2 — One table of reader kinds, with no change in what is read (#9668)
+- Behaviours: `readers.kinds.one-place-says-how-a-kind-reads`
+- Tests: test_one_reader_table_9668.py (to write), fichero-server/tests/unit/recipes/test_trocr_runs_here_5981.py, fichero-server/tests/unit/recipes/test_bakeoff_contenders_5660.py
+- Size: M
+- Files: a new table module beside `llm/trocr_runtime.py`; its callers `workflows/tools/vision_base.py`, `training/evaluation.py`, `recipes/bakeoff.py`, `recipes/where_it_runs.py`, `llm/kraken_runtime.py` (`recognition_spec`)
+- Done when: Kraken and TrOCR read the same fixture lines as before, through the table, and no other module compares a reader's kind to a name.
+
+#### Step 4.3 — A reader off this Mac reads the given lines; the comparison takes a remote candidate (#9668)
+- Behaviours: `readers.remote.reads-the-lines-it-is-given`, `readers.remote.comparison-scores-a-remote-reader`
+- Tests: test_remote_reads_given_lines_9668.py (to write), test_comparison_scores_a_remote_reader_9668.py (to write), fichero-server/tests/unit/remote_read/test_read_at_scale_job.py
+- Depends on: 4.2
+- Size: M
+- Files: `remote_read/package.py`, `remote_read/runner.py`, `remote_read/job.py` (`land_shard`), `training/evaluation.py`, `models/compute_requests.py`
+- Done when: a package carries the project's lines, the job reads exactly those, the text lands on the same line ids, and the comparison shows a row for a candidate read as a remote job.
+
+#### Step 4.4 — PyLaia is found with where it runs (#6398)
+- Behaviours: `readers.discovery.pylaia-and-trocr-are-sources`
+- Tests: test_pylaia_is_a_discovery_source_6398.py (to write), fichero-server/tests/unit/recipes/test_pylaia_is_listed_as_unrunnable.py (its wording changes by ruling)
+- Depends on: 4.2
+- Size: S
+- Files: `recipes/discovery.py`, `recipes/where_it_runs.py`
+- Done when: a PyLaia model found on the Hub has a card that runs on Hugging Face Jobs and a bound cluster, with its line height and whether it ships a language model, and says why not on this Mac.
+
+#### Step 4.5 — PyLaia reads the given lines on Hugging Face Jobs and on the cluster (#5985, #9668)
+- Behaviours: `readers.pylaia.reads-remotely-only`
+- Tests: test_pylaia_reads_given_lines_remotely_9668.py (to write)
+- Depends on: 4.3, 4.4
+- Size: M
+- Files: `remote_read/runner.py` (a PyLaia reader), a job script with its own Python for Hugging Face Jobs, a second image recipe under `fichero-server/docker/` for the cluster, `remote_read/package.py`
+- Done when: a PyLaia step reads given lines through a fake `laia` in tests, then once for real on Hugging Face Jobs on public test pages; this Mac refuses it in words.
+
+#### Step 4.6 — The language model: built from checked text, on the step, compared with and without (#9668)
+- Behaviours: `readers.pylaia.decodes-with-a-language-model`, `readers.pylaia.language-model-is-compared-on-held-out-lines`
+- Tests: test_pylaia_language_model_9668.py (to write)
+- Depends on: 4.5
+- Size: M
+- Files: `training/line_pairs.py` (the text export, held-out pages left out), `remote_read/runner.py` (build and decode), `training/landing.py` (the language model's card), `training/evaluation.py` (two rows)
+- Done when: the exported text holds no held-out line, the model's card has its five facts, and the comparison's two rows decide whether the step uses it.
+
+#### Step 4.7 — Fine-tuning off this Mac: PyLaia and its language model, PP-OCRv6 (#9668)
+- Behaviours: `readers.pylaia.is-fine-tuned-remotely`, `readers.ppocr.is-fine-tuned-remotely`
+- Tests: test_pylaia_fine_tune_is_remote_9668.py (to write), test_ppocr_fine_tune_place_9668.py (to write), fichero-server/tests/unit/training/test_training_job.py
+- Depends on: 4.6
+- Size: M
+- Files: `training/job.py` (a PyLaia card), a PyLaia trainer script beside `training/hf_kraken_train.py`, `training/hf_jobs.py`, `remote_read/slurm_target.py`, `models/compute_requests.py`
+- Done when: a PyLaia fine-tune is refused for this Mac and lands from a fake Hub and a fake login with its held-out score; a PP-OCRv6 base on a cluster trains at a batch its GPU holds.
+
 ## Test matrix
 
 | Leg | This surface? | Pins | File |
@@ -648,6 +746,14 @@ they are enough), the app's in Step 0.5.
    the CATMuS convention ranks by `catmus-as-written`; the row always shows both.
 4. **Ruled** (manager 2026-11-30; the owner may change it): the recommendation: the winner and the runner-up only. **The whole page in the bake-off** costs a line-finder pass per page per finder (seconds each). Recommended: on by
    default for the winner and the runner-up only.
+
+5. **PP-OCRv6 on this Mac** (asked 2027-01-02, #9668). The issue says fine-tuning for PP-OCRv6 runs on Hugging Face
+   Jobs or ACENET, "never on this Mac". Training a Kraken reader on this Mac is built and takes a PP-OCRv6 base
+   (`training/local.py`). Recommended: PyLaia is refused on this Mac (it cannot run here at all); a PP-OCRv6 base stays
+   allowed here but is never the default place, as `compute.tune.local-mlx-shown-never-default` already rules.
+6. **Where the language model is built** (asked 2027-01-02, #9668). Recommended: in the same job that reads or
+   trains, from a text file the Mac exports, because KenLM is not bundled and the file is small; the Mac keeps the
+   model and its card.
 
 ## Open questions
 
