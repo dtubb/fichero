@@ -1636,6 +1636,7 @@ The milestone `read-any-hand` holds these specs; its index is this file.
 - `source/read-any-hand.md`
 - `source-model/hands.md`
 - `reading/reading-guides.md`
+- `recipes/agent-setup.md`
 - `compute/correct-measure-distil.md`
 - `roadmap/read-any-hand-flywheel.md`
 - `source/audio-and-video-sources.md`
