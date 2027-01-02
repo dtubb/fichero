@@ -2435,7 +2435,7 @@ def test_a_doc_beside_code_takes_the_area_of_that_code():
 
 
 def test_guards_not_ok_with_no_named_red_is_red():
-    """#8742: blind (too few guards) returns ok False with no results; that is red, never green."""
+    """local.train.guards-on-candidate, #8742: blind (too few guards) returns ok False with no results; that is red, never green."""
     blind = {"ok": False, "reason": "fewer than 3 guards to run (1): blind is not green", "results": []}
     ok, out = train.guards_against_base(blind, lambda names: {"results": []})
     assert not ok and "NOT RUN" in out and "blind is not green" in out
