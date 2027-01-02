@@ -1047,6 +1047,8 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 - Tests: fichero-server/tests/unit/training/test_vision_lora_trainer.py, fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py, test_names_model_card_for_publishing.py (not yet written)
 - Depends on: 8.4, 8.5
 - Size: M
+- Files: `fichero-server/src/fichero_server/training/extractor_lora_local.py`, `fichero-server/tests/unit/training/test_extractor_lora_set_and_landing.py`
+- Done when: the two behaviours above are met and their tests pass.
 
 Order: the MLX trainer as a job in the local lane with its memory read before it starts (`training.fit.by-memory-before-start`); the same chat lines as a Hugging Face Job; grounding before scoring; landing; the card.
 
