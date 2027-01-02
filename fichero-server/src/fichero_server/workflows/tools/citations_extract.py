@@ -334,13 +334,16 @@ _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)|\n")
 def sentence_around(text: str, start: int, end: int) -> str:
     """The sentence that holds text[start:end], one line of whitespace.
 
-    It runs from after the last sentence break (. ! ? or a line break) before `start`
-    to the first break after `end`. A `.` inside an abbreviation ends it early: a known limit.
+    One boundary rule at both ends: a sentence break is `.`, `!` or `?` followed by whitespace, or a line break.
+    It runs from the end of the last break before `start` to the first break after `end`.
+    A `.` inside an abbreviation ends it early: a known limit.
     """
-    cut = max(text.rfind(mark, 0, start) for mark in _SENTENCE_START_BREAK)
+    cut = 0
+    for match in _SENTENCE_END_RE.finditer(text, 0, start):
+        cut = match.end()
     stop_match = _SENTENCE_END_RE.search(text, end)
     stop = stop_match.end() if stop_match else len(text)
-    return " ".join(text[cut + 1 : stop].split())
+    return " ".join(text[cut:stop].split())
 
 
 def _page_label(doc: Document) -> str | None:

@@ -106,7 +106,7 @@ async def test_each_citation_link_keeps_its_citing_sentence_page_and_target(db, 
         parent_id=source.id,
         sequence=3,
         page_content=(
-            "Earlier work builds on this model [1]. The data come from a survey [2]. "
+            "The rate rose to 3.5 per cent [1]. The data come from a survey [2]. "
             "Results disagree with the older view [3].\n\n"
             "References\n"
             "[1] Doe, Jane. 1999. Alpha Work. Journal One.\n"
@@ -147,12 +147,12 @@ async def test_each_citation_link_keeps_its_citing_sentence_page_and_target(db, 
     by_title = {c.metadata["citation_entry"]["title"]: c for c in claims}
     assert set(by_title) == {"Alpha Work", "Beta Work", "Gamma Work"}
     expected = {
-        "Alpha Work": "Earlier work builds on this model [1].",
-        "Beta Work": "The data come from a survey [2].",
-        "Gamma Work": "Results disagree with the older view [3].",
+        "Alpha Work": ("The rate rose to 3.5 per cent [1].", "1999"),
+        "Beta Work": ("The data come from a survey [2].", "2000"),
+        "Gamma Work": ("Results disagree with the older view [3].", "2001"),
     }
-    for title, sentence in expected.items():
+    for title, (sentence, year) in expected.items():
         claim = by_title[title]
         assert claim.source_page_label == "3"
         assert claim.metadata["inline_citation"]["sentence"] == sentence
-        assert claim.metadata["citation_entry"]["year"] in {"1999", "2000", "2001"}
+        assert claim.metadata["citation_entry"]["year"] == year
