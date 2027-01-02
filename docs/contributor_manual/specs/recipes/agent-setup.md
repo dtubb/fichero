@@ -223,9 +223,12 @@ Each step has a reading line and an extraction line.
   (`tests/unit/recipes/test_find_statements_candidates_5637.py`,
   `tests/unit/workflows/test_quotation_is_checked_exactly.py`). Still needed:
   test_agent_builds_an_extraction_recipe_from_guides.
-- `agent-setup.recipe.reasoning-per-pass` [GAP] (#9639) — each pass of a recipe states its reasoning level (none, low,
-  medium, high), an agent can set it, the run records what was sent, and a model that takes none says so. Test (to
-  write): test_each_pass_sends_and_records_its_reasoning_level.
+- `agent-setup.recipe.reasoning-per-pass` [PARTIAL] (#9639) — each pass of a recipe states its reasoning level (none, low,
+  medium, high), an agent can set it, the run records what was sent, and a model that takes none says so. Built: a
+  read step's `reasoning` (set by the recipe PUT, checked by the recipe check) reaches the read node, is sent, and is kept
+  with the run's episode with a note when the model cannot do as asked
+  (`tests/unit/recipes/test_reasoning_per_pass_9639.py::test_each_pass_sends_and_records_its_reasoning_level`).
+  Still needed: the same for the review (correct) and the other model passes.
 
 ### 5. Measure, compare, keep
 
