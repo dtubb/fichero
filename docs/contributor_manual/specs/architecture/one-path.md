@@ -235,7 +235,7 @@ reset a test calls) stays with a one-line waiver; everything else goes with the 
   with the cases that name them.
   Test: gone; unchanged: `fichero/Tests/Unit/general/Models/KGFocusStateTests.swift`.
 - `one-path.app.integrations-service` [GAP] (#7174) — Goes: `Services/IntegrationsService.swift`,
-  `Services/IntegrationsServiceTypes.swift` and `Models/MCPServer.swift` (609 lines), with `IntegrationsServiceTypesTests`,
+  `fichero/fichero-core/Sources/FicheroCore/Actions/Integrations/` and `Models/MCPServer.swift` (609 lines), with `IntegrationsServiceTypesTests`,
   `MCPServerTests` and one case of the host-reconfiguration tests.
   Test: gone; unchanged: `fichero/Tests/Unit/general/Transport/ServiceHostReconfigurationTests.swift` (the other services).
 - `one-path.tests-only.app-small-models` [GAP] (#7174) — Goes, each with the test file named for it: `SegmentEditCommand`,
