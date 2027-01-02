@@ -120,6 +120,39 @@ struct ActivityLaunchAlertTests {
         #expect(alert.title == "2 runs were stopped when Fichero quit")
     }
 
+    @Test("a library whose jobs are running lists nothing stopped and gives no alert")
+    func runningJobsGiveNoAlert() async {
+        let library = project()
+        StoppedAtQuitMockURLProtocol.items = ""
+        defer { StoppedAtQuitMockURLProtocol.items = nil }
+        let alert = StoppedAtQuitAlert()
+        await alert.check(libraries: [library], remoteEngine: false)
+        #expect(!alert.isPresented)
+        #expect(alert.items.isEmpty)
+    }
+
+    @Test("a library with jobs stopped at quit gives the alert, listing only those")
+    func onlyTheStoppedJobsAreListed() async {
+        let library = project()
+        StoppedAtQuitMockURLProtocol.items = #"{"id":"r1","kind":"run-a-recipe","name":"Run the recipe: Letters","#
+            + #""subject":null,"started_at":null}"#
+        defer { StoppedAtQuitMockURLProtocol.items = nil }
+        let alert = StoppedAtQuitAlert()
+        await alert.check(libraries: [library], remoteEngine: false)
+        #expect(alert.isPresented)
+        #expect(alert.items.map(\.jobId) == ["r1"])
+    }
+
+    @Test("connected to a remote engine, nothing is asked and no alert shows, even if it reports stopped jobs")
+    func aRemoteEngineGetsNoAlert() async {
+        let library = project()
+        let alert = StoppedAtQuitAlert()
+        await alert.check(libraries: [library], remoteEngine: true)
+        #expect(!alert.isPresented)
+        #expect(alert.items.isEmpty)
+        #expect(StoppedAtQuitMockURLProtocol.seen.isEmpty, "no request reaches another machine's engine")
+    }
+
     @Test("with nothing stopped the alert never shows")
     func nothingStoppedShowsNothing() async {
         let alert = StoppedAtQuitAlert()

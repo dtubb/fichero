@@ -110,8 +110,11 @@ final class StoppedAtQuitAlert {
         libraryIds.map(\.uuidString) + [engineReady ? "ready" : "waiting"]
     }
 
-    /// Ask each newly opened project what the quit stopped; present when anything was.
-    func check(libraries: [LibraryManager.LibraryReference]) async {
+    /// Ask each newly opened project what the quit stopped; present when anything was. Only this app's own engine
+    /// stopped work at quit: with a remote engine nothing is asked (#9587), its jobs show in Activity as they are.
+    func check(libraries: [LibraryManager.LibraryReference],
+               remoteEngine: Bool = EngineConfig.requiresExternalBackendConnection) async {
+        guard !remoteEngine else { return }
         for library in libraries where !asked.contains(library.id) {
             asked.insert(library.id)
             do {
