@@ -159,3 +159,20 @@ def test_a_needs_spec_or_standing_issue_does_not_hold_its_wave():
     assert p["handout"] == [4] and {"number": 2, "reason": "needs-spec"} in p["waiting"]
     s = waves.simulate(issues, workers=10)
     assert s["never"] == [{"number": 2, "reason": "needs-spec"}]
+
+
+class _Milestones:
+    def __init__(self, ms):
+        self.ms = ms
+
+    def get(self, path, paginate=False):
+        return self.ms
+
+
+def test_build_order_comes_from_the_milestone_description_not_its_number():
+    from fichero_builder import waves
+    ms = [{"number": 264, "title": "transport", "description": "Build order: 6."},
+          {"number": 282, "title": "Builder", "description": "Spec x. Build order: 1"},
+          {"number": 10, "title": "unordered", "description": ""},
+          {"number": 324, "title": "remote", "description": "Build order: 2; after Builder"}]
+    assert waves.open_milestone_titles(_Milestones(ms)) == ["Builder", "remote", "transport", "unordered"]
