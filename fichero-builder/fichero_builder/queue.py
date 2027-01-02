@@ -6409,6 +6409,11 @@ def main(a) -> int:
             print(f"REFUSED: {a.lane} {twin} already has this brief; a continuation is `--continues {twin} --left TEXT`")
             journal.append("queue", lane=a.lane, step=a.step, state="add-refused", detail=f"the same brief as {twin}")
             return 1
+        held = next((s for x in load() if x["id"] == a.lane for s in x["steps"] if s["step"] == a.step), None)
+        if held and (Path(held["brief"]).read_text() if Path(held["brief"]).is_file() else None) != src.read_text():  # #8754: the kept brief is written only for a step that is new or has this brief
+            print(f"REFUSED: {a.lane} {a.step} already exists with another brief; its kept brief is unchanged")
+            journal.append("queue", lane=a.lane, step=a.step, state="add-refused", detail="the step exists with another brief")
+            return 1
         if src.resolve() != dest.resolve():
             kept.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(src, dest)
