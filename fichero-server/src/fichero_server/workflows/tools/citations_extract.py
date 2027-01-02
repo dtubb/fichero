@@ -354,10 +354,10 @@ def _page_records_for_document(db: Database, doc: Document) -> list[PageRecord]:
     return [PageRecord(doc_id=doc.id, text=doc.page_content or "", page_label=_page_label(doc))]
 
 
-def _resolve_source_document(inputs: dict[str, Any], state: State) -> Document | None:
+def _resolve_source_documents(inputs: dict[str, Any], state: State) -> list[Document]:
     library_path = state.get("library_path") or inputs.get("library_path")
     if not library_path:
-        return None
+        return []
     db = db_manager.get_database(library_path)
 
     raw_documents = inputs.get("documents") or state.get("documents") or []
@@ -366,12 +366,12 @@ def _resolve_source_document(inputs: dict[str, Any], state: State) -> Document |
         if isinstance(raw, dict) and isinstance(raw.get("id"), str):
             candidate_ids.append(raw["id"])
 
+    docs: list[Document] = []
     for doc_id in dict.fromkeys(candidate_ids):
         doc = db.get(Document, str(doc_id))
-        if doc is None:
-            continue
-        return doc
-    return None
+        if doc is not None:
+            docs.append(doc)
+    return docs
 
 
 async def extract_citations_for_document(
@@ -563,14 +563,29 @@ async def citations_extract(
     if not library_path:
         return {"citations": {}, "text": "", "error": "No library_path in workflow state"}
     db = db_manager.get_database(library_path)
-    source_doc = _resolve_source_document(inputs, state)
-    if source_doc is None:
+    source_docs = _resolve_source_documents(inputs, state)
+    if not source_docs:
         return {"citations": {}, "text": "", "error": "No source document selected"}
 
     prompt_override = str(inputs.get("prompt") or "").strip() or None
-    result = await extract_citations_for_document(
-        db, source_doc, llm_config, prompt=prompt_override
-    )
+    per_document: list[dict[str, Any]] = []
+    result: dict[str, Any] = {"entries": [], "inline_citations": [], "claims": []}
+    for source_doc in source_docs:
+        one = await extract_citations_for_document(
+            db, source_doc, llm_config, prompt=prompt_override
+        )
+        per_document.append(
+            {
+                "document_id": source_doc.id,
+                "name": source_doc.name,
+                "entries": one["entries"],
+                "claims": one["claims"],
+            }
+        )
+        for key, value in one.items():
+            if isinstance(value, list):
+                result.setdefault(key, []).extend(value)
+    result["documents"] = per_document
     if result.get("entity_ids") or result.get("claim_ids"):
         emit_workflow_kg_changes(
             str(db.path.parent),
@@ -588,6 +603,8 @@ async def citations_extract(
         f"{len(result['entries'])} bibliography entries",
         f"{len(result['claims'])} resolved inline citations",
     ]
+    if len(per_document) > 1:
+        lines.append(f"{len(per_document)} documents")
     return {
         "citations": result,
         "value": result,
