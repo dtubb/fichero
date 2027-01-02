@@ -32,12 +32,15 @@ def test_a_reconnect_after_the_second_of_four_writes_commits_none_of_them(db, mo
 
     names = [f"ends-whole-8055-{n}" for n in range(1, 5)]
     monkeypatch.setattr(db, "conn", Conn())
-    with db.transaction():
-        db.save(_doc(names[0]))
-        db.save(_doc(names[1]))
-        armed["on"] = True
-        db.save(_doc(names[2]))
-        db.save(_doc(names[3]))
+    # The invalidated write ends the transaction with an error that says it was rolled back; it is not retried on a
+    # fresh connection, which would commit the writes after it without the ones before it.
+    with pytest.raises(duckdb.FatalException, match="rolled back"):
+        with db.transaction():
+            db.save(_doc(names[0]))
+            db.save(_doc(names[1]))
+            armed["on"] = True
+            db.save(_doc(names[2]))
+            db.save(_doc(names[3]))
 
     ids = {d.id for d in db.all(Document)}
     committed = [n for n in names if n in ids]
