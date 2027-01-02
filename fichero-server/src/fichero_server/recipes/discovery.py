@@ -1198,6 +1198,8 @@ def _hf_card(model: dict[str, Any], what: str, how: str, wanted: frozenset[str],
     tags = [str(t) for t in model.get("tags") or []]
     words = _words(model)
     licence = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), "")
+    if licence == "other":  # the card's own licence name (`license_name:`), not the Hub's catch-all (#9401)
+        licence = next((t.split(":", 1)[1] for t in tags if t.startswith("license_name:")), licence)
     langs = _hub_tags(model) or languages
     scripts = frozenset(code for word, code in script_words().items() if word in words)
     material = _hub_material(words)

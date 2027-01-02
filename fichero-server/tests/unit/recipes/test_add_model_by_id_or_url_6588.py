@@ -122,3 +122,12 @@ def test_a_vision_model_added_by_address_is_a_remote_card_placed_on_hf_jobs_not_
     from fichero_server.recipes.where_it_runs import places_it_can_run
     places = {o["place"]: o for o in places_it_can_run(card, this_mac_gb=16, hf_ready=True, clusters=())}
     assert places["hf-jobs"]["can"] is True
+
+
+def test_a_card_licence_of_other_shows_the_licence_name_the_card_gives_and_is_not_open(store):
+    """#9401 item 3: `license: other` with `license_name: qwen-research` is shown as qwen-research, a non-open licence."""
+    listing = {"modelId": "acme/r", "tags": ["license:other", "license_name:qwen-research"]}
+    key = discovery.add_by_address("acme/r", fetch_model=lambda repo: listing, fetch_card=lambda repo: None)
+    row = discovery.cached_hub()[key]
+    assert row["licence"] == "qwen-research"
+    assert discovery.hub_cards(None, runnable_only=False)[0].open_licence is False
