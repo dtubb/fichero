@@ -523,6 +523,8 @@ steps it says so and waits for it; it does not file that work twice.
 - Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-ten-in-total`
 - Tests: test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
 - Size: S
+- Files: the builder's pilot project configuration and the pilot brief lint (both to write, in the builder's tree), test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
+- Done when: the lint passes a brief whose total cap is 10 USD and refuses another figure or no cap line; a tool outside the allowlist's three groups is refused.
 
 The builder's project configuration for the pilot (policy allowlist, 10 USD in total, the scriptable
 catalogues as the brief lists them), the brief written by hand in this spec's shape and approved by the owner, a new
