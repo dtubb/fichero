@@ -63,10 +63,11 @@ def test_a_red_guard_beside_a_not_run_guard_keeps_the_rung_red(tmp_path, monkeyp
 def test_the_retry_takes_only_a_fit_runner_and_none_fit_is_not_run(monkeypatch):
     """#8722: the one retry of a Swift run goes only to a runner the router's fit test passes; with none, it is NOT RUN.
     Behaviour: local.reliable.retry-only-on-a-fit-runner."""
+    import time
     from dataclasses import replace
     cfg = replace(check_tool.Config(), build_remote="imac:~/g", build_remotes=(), remotes=("imac:~/g", "m4:~/g"))
-    def down(host: str) -> dict:
-        return {"runner": f"{host}:~/g", "reachable": False, "detail": "down"}
+    def down(host: str) -> dict:  # a fresh row (refusal reads an unstamped row as no row): the runner is unreachable
+        return {"runner": f"{host}:~/g", "reachable": False, "detail": "down", "at": time.time()}
 
     monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"m4:~/g": down("m4"), "imac:~/g": down("imac")})
     assert check_tool.other_runner(cfg) == ""
