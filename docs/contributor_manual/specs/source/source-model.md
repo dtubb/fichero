@@ -1531,6 +1531,8 @@ that day). How to read it:
 - Behaviours: `source.extract.run-on-any-level`, `source.tool.run-on-selection`, `source.tool.scope-is-a-segment-selection`, `source.extract.outputs-attach-at-their-level`, `source.tool.picture-is-optional-and-separate`
 - Tests: fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py, fichero-server/tests/unit/workflows/test_a_tool_is_given_the_pages_reading.py
 - Lines in: `source-model.md`, `segments-and-geometry.md`
+- Files: `fichero-server/src/fichero_server/api/routes/search/core.py`, `fichero-server/src/fichero_server/db/embeddings.py`
+- Done when: a full-text and a vector hit name the segments their match sits on, and a segment has a text vector that names what it was made from
 - Size: M
 
 #### Step 1.8 — A page that failed, has no lines or was passed over says so (#5745, #5758, #5696, #6303)
@@ -1631,6 +1633,8 @@ that day). How to read it:
 - Behaviours: `source.reading.keeps-its-reasons`, `source.analysis.word-level-on-a-reading`
 - Tests: test_reading_reasons_4636.py (to write), test_word_level_analysis_4637.py (to write)
 - Lines in: `source-model.md`, `readings-and-apparatus.md`
+- Files: `fichero-server/src/fichero_server/models/`, `fichero-server/src/fichero_server/knowledge/spacy_svo.py`
+- Done when: a reading keeps a model's or a person's reasons and shows them in the Inspector, and word-level analysis is kept as stretches of a reading and exports as CoNLL-U
 - After: 4.3
 - Size: M
 
