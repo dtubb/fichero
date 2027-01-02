@@ -622,9 +622,9 @@ shows the origins and the terms again.
   *tests:* `test_research_draft_has_a_source_on_every_rule` in `fichero-server/tests/unit/recipes/test_guide_research_9570.py`. Fetching real identifiers is not built: `run` takes the fetch as a parameter.
 - `guides.research.a-person-reviews-each-rule` — **[OK]** (#9570, #9577) a draft becomes `reviewed` only when a person
   has accepted, edited or rejected each rule; the reviewer and the date are kept; an agent session is refused that
-  change. Acceptance: the status change made by an agent identity is refused with the reason. *Tests (to write):*
+  change. Acceptance: the status change made by an agent identity is refused with the reason.
   *Built:* `recipes/guide_research.py` (`review`); *tests:* `test_an_agent_cannot_mark_a_guide_reviewed` in `fichero-server/tests/unit/recipes/test_guide_research_9570.py`. No route or
-  app review window calls it yet (#9577).
+  review window calls it yet (#9577).
 - `guides.hand.rules-from-checked-lines` — **[GAP]** (#9571, #8599) from a hand's checked sample a step proposes habit
   rules (a sign and what it is, a letter form, how amounts are written), each citing the checked lines it was seen on;
   a person accepts, edits or rejects each; the hand's guide applies only to lines attributed to that hand.
