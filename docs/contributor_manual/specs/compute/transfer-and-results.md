@@ -106,8 +106,11 @@ sending to a private target does not.
 
 A work package is a folder with two things in it:
 
-- `job.json` — **[GAP]** (#5239) what to run (a workflow and its settings, or a training recipe), the version it
-  was made by, the models it needs by card id, and the identities of its inputs;
+- `job.json` — **[PARTIAL]** (#5239) what to run (a workflow and its settings, or a training recipe), the version it
+  was made by, the models it needs by card id, and the identities of its inputs; *Built:* the format version, the
+  step's reader and card, the model file by its package path and the input ids, pinned by
+  `fichero-server/tests/unit/remote_read/test_read_package.py::test_the_job_file_names_its_version_step_card_and_input_ids`.
+  *Not built:* a training recipe as the step; the package carries read steps only.
 - `objects/`: the inputs, each stored under its sha256.
 
 Beside them, `manifest.json` is an ordinary `SyncManifest` over those objects. There are no
@@ -299,10 +302,13 @@ All [GAP]: designed, not built.
   writes its result package back there; the repository is emptied of the job's objects after
   landing, as `compute.transfer.far-side-cleaned` says. *Test:* against a recorded Hub API: a
   second job over the same training set uploads nothing; the repository is private.
-- `compute.transfer.one-core` — **[GAP]** (#5239) every send and every fetch, on every carrier, goes through
+- `compute.transfer.one-core` — **[PARTIAL]** (#5239) every send and every fetch, on every carrier, goes through
   `diff_manifests`, `SyncCheckpoint` and `pending_objects`. No other code decides what to send.
   *Test:* a guardrail: no `rsync`, `scp` or `sftp put` call exists outside the SSH carrier, and
   the carrier's only entry points take a `SyncObject`.
+  *Built:* the no-copy-tool half: `fichero-server/tests/unit/workflows/test_transfer_one_core.py`
+  scans the server's source for calls naming `rsync`, `scp` or `sftp` and finds none; a planted call is found.
+  *Left:* the carrier half, until the SSH carrier (`compute.transfer.ssh-carrier`) exists.
 - `compute.transfer.only-what-is-missing` — **[GAP]** (#5239) before sending, the target is asked which object
   hashes it already holds; only the rest travel. *Test:* a second job over the same pages sends
   zero object bytes.
