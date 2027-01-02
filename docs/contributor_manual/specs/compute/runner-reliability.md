@@ -426,6 +426,7 @@ A run paused by a person, or by the engine's own stop, has no kind and no alert 
   artifacts, an embedding, `on_saved`, the MOVE source) leaves one failed row and no page, artifact, embedding or library copy; a MOVE source
   stays where it was, and the next file in the folder imports. *Test:*
   `fichero-server/tests/unit/importers/test_pdf_failure_does_not_poison_next_file_9508.py` (a fault on the second page; a fault after every page).
+- `runner.import.a-crashed-pdf-is-replaced` — **[PARTIAL]** (#9508) a PDF whose import is interrupted between page batches (a crash, not a handled failure) stays marked `pages_incomplete` until its last batch commits; the next import of the same source removes that row with its pages and its library copy. *Built:* the replacement and the copy removal. *Not tested here:* the dedup and unchanged-file skips that ignore a marked row. *Test:* `fichero-server/tests/unit/importers/test_pdf_stale_copy_9508.py`.
 - `runner.memory.hold-not-kill` — **[PARTIAL]** (#6075, #4987; `activity.throttle.hold-when-swapping`,
   `recipes-run.memory.hold-when-paging` own it) new heavy work is held while the Mac pages; a hold that outlasts its
   patience becomes a `memory` pause with the row saying so, never a killed engine. Built: the hold; a page of a run held

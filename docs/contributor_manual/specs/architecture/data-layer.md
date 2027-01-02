@@ -261,10 +261,10 @@ reconnect and the `ALTER`s at first use are idempotent and go through `alter_tab
   whatever fails inside it. Today a reconnect inside a transaction commits its tail without its head
   (`db/__init__.py:1969-1977`); read from the code, not reproduced. Guard: a test that invalidates the connection
   after the second of four writes and finds none of them. Step 1.8, #8055.
-- `data.concurrency.transaction-always-ends` [BROKEN] — however a transaction's body ends, including a cancel or
+- `data.concurrency.transaction-always-ends` [OK] — however a transaction's body ends, including a cancel or
   an interrupt, the transaction is rolled back and its gate released (`db/__init__.py:2339-2374` does neither on a
   `BaseException`; shown on a copy of the control flow). Guard: a test that raises `KeyboardInterrupt` in the body
-  and then writes from another thread. Step 1.8, #8055.
+  and then writes from another thread. Step 1.8, #8055. *Built (#9508):* `db/__init__.py:2378` catches `BaseException`, so an interrupt rolls the outermost transaction back and frees its gate. *Test:* `fichero-server/tests/unit/db/test_transaction_rolls_back_on_interrupt_9508.py`.
 - `data.concurrency.reads-do-not-wait-for-writers` [OK] — a committed read answers while a writer holds the gate
   (`db/__init__.py:3654-3727`, #4523, #6178). Tests:
   `fichero-server/tests/unit/api/test_health_answers_while_a_writer_holds_the_gate_6178.py`,

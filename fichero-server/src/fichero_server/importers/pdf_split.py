@@ -10,11 +10,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fichero_server.db.document_teardown import (
-    delete_document_artifacts,
-    descendant_document_ids,
-    remove_document_subtree,
-)
+from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
 from fichero_server.models import Document, Status
 
 if TYPE_CHECKING:
@@ -119,56 +115,43 @@ def _choose_pdf_page_records(
     return kreuzberg_records, None
 
 
-def _discard_pdf_pages(db: "Database", pages: list[Document]) -> bool:
-    """Remove page rows of a failed PDF, with their artifacts and embeddings (#9508).
-
-    Returns False when they could not all be removed; the ones left are then marked failed, so no page of a failed
-    file reads as done.
-    """
-    if not pages:
-        return True
-    try:
-        with db.transaction():
-            for page in pages:
-                delete_document_artifacts(db, page.id)
-                db.delete(page)
-    except Exception as exc:
-        logger.error(
-            "Could not remove %d pages of a failed PDF; marking them failed: %s",
-            len(pages),
-            exc,
-        )
-        for page in pages:
-            page.status = Status.failed
-            try:
-                db.save(page)
-            except Exception as save_exc:
-                logger.error("Could not mark page %s failed: %s", page.id, save_exc)
-        return False
-    return True
-
-
 def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
     """Remove a PDF whose import failed: its pages, everything hanging off them and off it, its row and its library copy (#9508).
 
-    If a page cannot be removed, the PDF row is kept and marked failed, so the pages that remain still have a parent.
+    The whole tree goes in one transaction, so a failure part-way leaves it as it was. Then the PDF row is kept and
+    marked failed, so its pages still have a parent and no page of a failed file reads as done.
     """
-    if not _discard_pdf_pages(db, db.query(Document, parent_id=doc.id)):
+    try:
+        with db.transaction():
+            remove_document_subtree(db, descendant_document_ids(db, doc.id))
+    except Exception as exc:
+        logger.error("Could not remove failed PDF %s; marking it failed: %s", doc.name, exc)
         doc.status = Status.failed
         try:
             db.save(doc)
-        except Exception as exc:
-            logger.error("Could not mark failed PDF %s: %s", doc.name, exc)
+        except Exception as save_exc:
+            logger.error("Could not mark failed PDF %s: %s", doc.name, save_exc)
         return
-    try:
-        remove_document_subtree(db, descendant_document_ids(db, doc.id))
-    except Exception as exc:
-        logger.error("Could not remove failed PDF %s: %s", doc.name, exc)
     if copy is not None:
         try:
             copy.unlink(missing_ok=True)
         except OSError as exc:
             logger.warning("Could not remove copy of failed PDF %s: %s", copy, exc)
+
+
+def _library_copy_of(db: "Database", doc: Document) -> Path | None:
+    """The library copy a COPY or MOVE import stored for ``doc``, when it lies under the library's package (#9508).
+
+    A link or a copy outside the package is not ours to delete; returns None for it.
+    """
+    if (doc.metadata or {}).get("ingest_mode") not in ("copy", "move") or not doc.path:
+        return None
+    root = Path(db.path).parent.resolve()
+    candidate = Path(doc.path)
+    if not candidate.is_absolute():
+        candidate = root / candidate
+    candidate = candidate.resolve()
+    return candidate if candidate.is_relative_to(root) else None
 
 
 def import_annotations_best_effort(db: "Database", doc: Document, content_path: Path, created_pages: list[Any] | None) -> None:
@@ -192,15 +175,23 @@ def save_pdf_parent(db: "Database", doc: Document, path: Path) -> None:
     A crash before `finish_pdf_pages` leaves the row marked: dedup does not count it, and the next import of the file
     first removes it with its pages.
     """
-    from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
-
     stale = db.execute_fetchall(
         "SELECT id FROM documents WHERE json_extract_string(metadata, '$.pages_incomplete') = 'true' "
         "AND json_extract_string(metadata, '$.source_path') = ?",
         [str(path)],
     )
+    copies: list[Path] = []
     for (doc_id,) in stale:
+        stale_doc = db.get_committed(Document, doc_id)
+        copy = _library_copy_of(db, stale_doc) if stale_doc is not None else None
         remove_document_subtree(db, descendant_document_ids(db, doc_id))
+        if copy is not None:
+            copies.append(copy)
+    for copy in copies:
+        try:
+            copy.unlink(missing_ok=True)
+        except OSError as exc:
+            logger.warning("Could not remove the copy of an interrupted import %s: %s", copy, exc)
     doc.metadata["pages_incomplete"] = True
     db.save(doc)
 

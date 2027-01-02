@@ -79,7 +79,6 @@ from fichero_server.importers.pdf_split import (  # noqa: E402
     _KreuzbergExtractionError,
     _KreuzbergUnavailableError,
     _choose_pdf_page_records,
-    _discard_pdf_pages,
     discard_failed_pdf,
     _kreuzberg_pdf_pages,
     _page_records_have_text,
@@ -832,9 +831,6 @@ def _create_pdf_page_children(
 
                     batch_pages.append(page_doc)
             pages.extend(batch_pages)
-    except Exception:
-        _discard_pdf_pages(db, pages)
-        raise
     finally:
         if pdf_doc is not None:
             pdf_doc.close()

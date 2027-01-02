@@ -12,25 +12,40 @@ if TYPE_CHECKING:
 
 
 def delete_document_artifacts(db: "Database", doc_id: str) -> list[dict[str, Any]]:
-    """Remove a document's artifacts, its annotations, its embedding, its edited pictures and the job rows it left.
+    """Remove a document's artifacts, its embedding and its edited pictures.
     Returns the artifact rows as they were, for an undo snapshot."""
     from fichero_server.db.storage import drop_edited_pictures
-    from fichero_server.execution import jobs
     from fichero_server.models import Artifact
-    from fichero_server.models.knowledge import Annotation
 
     snapshots: list[dict[str, Any]] = []
     for artifact in db.query(Artifact, document_id=doc_id):
         snapshots.append(artifact.model_dump(mode="json"))
         db.delete(artifact)
-    for annotation in db.query(Annotation, document_id=doc_id):
-        db.delete(annotation)
-    # The job rows a removed document left: its own, and its children's (parent_id) (#9508).
-    jobs._ensure(db)
-    db.execute("DELETE FROM jobs WHERE subject = ? OR parent_id = ?", [doc_id, doc_id])
     db.delete_embedding(doc_id)
     drop_edited_pictures(db.path.parent, doc_id)
     return snapshots
+
+
+def delete_document_annotations_and_jobs(db: "Database", doc_ids: list[str]) -> None:
+    """Remove the annotations of ``doc_ids`` and the job rows they subject, one batch for the whole list (#9508).
+
+    The job rows go through Activity's delete (``jobs.delete_jobs``): a finished row is marked cleared, so the tree and
+    Undo keep their record; a running row is skipped, as Activity skips it. A job is matched by its subject only.
+    """
+    from fichero_server.execution import jobs
+    from fichero_server.models.knowledge import Annotation
+
+    if not doc_ids:
+        return
+    for annotation in db.query_in(Annotation, "document_id", doc_ids):
+        db.delete(annotation)
+    jobs._ensure(db)
+    rows = db.execute_fetchall(
+        "SELECT id FROM jobs WHERE subject IN (SELECT unnest(?)) AND cleared_at IS NULL",
+        [list(doc_ids)],
+    )
+    if rows:
+        jobs.delete_jobs(db, [job_id for (job_id,) in rows])
 
 
 def descendant_document_ids(db: "Database", root_id: str) -> list[str]:
@@ -110,6 +125,7 @@ def remove_document_subtree(db: "Database", doc_ids: list[str]) -> tuple[list[di
     artifact_snapshots: list[dict[str, Any]] = []
     for doc_id in doc_ids:
         artifact_snapshots.extend(delete_document_artifacts(db, doc_id))
+    delete_document_annotations_and_jobs(db, doc_ids)
     claims_deleted, entities_pruned = cascade_delete_kg_rows(db, set(doc_ids))
     for doc_id in reversed(doc_ids):
         doc = db.get_committed(Document, doc_id)
