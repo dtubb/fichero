@@ -148,7 +148,28 @@ def test_a_day_counts_its_landings_escalations_and_usd_per_landing():
         {"ts": "2026-12-28T12:00:00", "event": "escalation", "key": "a", "seen": 1},
         {"ts": "2026-12-28T12:05:00", "event": "escalation", "key": "a", "seen": 2},
     ]
-    assert ef.daily_landings(rows) == {"2026-12-28": {"landings": 2, "escalations": 1, "usd": 3.0, "usd_per_landing": 1.5}}
+    assert ef.daily_landings(rows) == {"2026-12-28": {"landings": 2, "escalations": 1, "usd": 3.0, "usd_per_landing": 1.5,
+                                                      "by_role": {"manager": 3.0}, "by_role_per_landing": {"manager": 1.5}}}
+
+
+def test_the_daily_landing_lines_print_n_a_for_a_day_with_no_landing():
+    """#9268: one line per day with its landings, escalations, USD and USD per landing per role; a day with no landing prints n/a."""
+    rows = [
+        q("10:00:00", "1.1", "landed"),
+        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 3.0, "tokens": 1, "role": "manager"},
+        {"ts": "2026-12-29T11:00:00", "event": "cost", "task": "L", "usd": 2.0, "tokens": 1, "role": "reviewer"},
+    ]
+    assert ef.daily_landing_lines(rows) == [
+        "2026-12-28 landings 1, escalations 0, 3.0 USD, 3.0 USD per landing (manager 3.0)",
+        "2026-12-29 landings 0, escalations 0, 2.0 USD, n/a per landing (reviewer n/a)",
+    ]
+
+
+def test_a_day_with_no_landing_gives_no_cost_per_landing():
+    """#9268: a day that landed nothing has no USD per landing (None, shown as n/a) and never divides by zero."""
+    rows = [{"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 2.0, "tokens": 1, "role": "reviewer"}]
+    day = ef.daily_landings(rows)["2026-12-28"]
+    assert day["landings"] == 0 and day["usd_per_landing"] is None and day["by_role_per_landing"] == {"reviewer": None}
 
 
 def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():
