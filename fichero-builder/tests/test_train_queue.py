@@ -3049,6 +3049,47 @@ def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_al
     queue.train_when_due(t.fake.procs, None)
     assert calls == [] and alerts == [] and followed == ["rules-newer"], "followed once, no alert, no train"
 
+
+def test_a_lane_paused_in_the_boarding_window_does_not_board(world):
+    """#8756 (local.train.paused-lane-never-boards): the decision read the step unpaused; the lane is paused before the seats are
+    written. The board rechecks under the queue lock: no seat is taken, and no train is named."""
+    tmp, _clock = world
+    (tmp / "b1").write_text("brief 1")
+    queue.add("l1", "/w/l1", "1", str(tmp / "b1"), [1])
+    lanes = queue.load()
+    st = lanes[0]["steps"][0]
+    st.update(state="train", head="h1", train_since=1.0)
+    queue.save(lanes)
+    decided = [(lanes[0], st)]  # the decision, taken while the lane was not paused
+    fresh = queue.load()
+    fresh[0]["paused"] = True  # paused between the decision and the save
+    queue.save(fresh)
+    tid, spec = queue._board(decided, "")
+    assert spec == [] and tid == "", "a paused lane's step boards no train"
+    assert "train_id" not in queue.load()[0]["steps"][0], "no seat was written for the paused lane"
+
+
+def test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised(world, monkeypatch):
+    """#8720 (local.reliable.no-train-on-rules-the-code-cannot-read): the rules hold a key the running code does not know. With the
+    default [train] (infra_is_not_red off) no train boards, errors with rules-error and frees its steps: the gate holds them, one alert."""
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(max_steps=12, min_steps=1))  # infra_is_not_red is off (the default)
+    t.fake.procs.root = "/nonexistent-root"
+    monkeypatch.setattr(queue, "RULES_ALERT", [""])
+    monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
+    monkeypatch.setattr(queue, "rules_problem", lambda root: "ValueError: harness.toml [check]: unknown keys ['future_key']")
+    alerts, calls = [], []
+    monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a))
+    run = t.run_train
+    t.fake.procs.train_run = lambda spec, tid, **kw: (calls.append(tid), run(spec, tid, **kw))[1]
+    lanes = queue.load()
+    for x in lanes:
+        x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
+    queue.save(lanes)
+    queue.train_when_due(t.fake.procs, None)
+    queue.train_when_due(t.fake.procs, None)
+    assert calls == [], "no train boards while the rules do not load"
+    assert len(alerts) == 1 and "does not load" in alerts[0][2], "one alert, naming the rules"
+
 def test_a_lone_other_step_never_hijacks_the_slot_while_four_app_steps_wait(world):
     """#8354: after an app train, 1 `other` step waiting 30 s with 4 `app` steps waiting: the app batch boards, not the lone step."""
     tmp, clock = world
@@ -3089,3 +3130,15 @@ def test_the_older_other_and_app_tables_reach_the_builder_engine_and_app_engine_
     assert (ov("builder").min_steps, ov("builder").max_wait_min, ov("builder").testers) == (2, 5, ())
     assert (ov("engine").min_steps, ov("engine").max_wait_min, ov("engine").testers) == (1, 5, ("mac",))
     assert (ov("app+engine").max_steps, ov("app").max_steps, ov("docs").max_steps) == (4, 4, 8)
+
+
+def test_owed_counts_only_the_trains_own_candidate_row():
+    """#8748: owed whole-tests coverage is what the train's candidate ran. A green base row or a search row on another tree owes nothing."""
+    res = train.Result(id="t1", candidate="cand")
+    res.rungs = [
+        {"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "base", "on": "base"},
+        {"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "search", "on": "other"},
+    ]
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == ["pkg/tests"], "rows on other trees do not cover the owed dirs"
+    res.rungs.append({"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "train", "on": "cand"})
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == [], "the candidate's own green row covers them"
