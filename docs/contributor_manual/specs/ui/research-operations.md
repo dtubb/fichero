@@ -214,6 +214,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   (the ids of its search-log rows, register rows, documents, claims or note). A step of a kind out of order refuses,
   naming the step that must come first. *Test (to write):* test_research_step_kinds.py (extract before read refuses;
   compare with an open lead refuses; the six kinds round-trip through the contract).
+- `research.ops.step.kinds-wait-for-the-lead-rows` [PROPOSED] (answers the parked Step 1.1: `ResearchStep` has only `task_id` and `tool`, and the lead, milestone and outcome rows do not exist) — Step 1.1 builds only the step's kind, its lead or milestone, its driver and what it wrote, and the order refusals, on the rows `ui/research.md` Steps 3.2 and 3.3 build (`research.plan.leads-and-milestones`, `research.plan.search-log`, `research.plan.source-register`). It does not build those rows itself: a second copy of them in this step would be the two implementations that spec forbids. Until Step 3.2 has landed the step ends `BLOCKED: <lane/step or #issue>: the lead and milestone rows of ui/research.md Step 3.2`, is set aside and is taken up again; no person is asked. Acceptance: Step 1.1 lists those two steps under "Depends on". *Test:* none; a dependency line, read by the builder's step ordering.
 - `research.ops.step.nothing-runs-without-an-approved-brief` — **[GAP]** (#2072 → #6988) no lead exists and no step
   starts in a research folder whose brief is not approved; a step started against a milestone whose section changed
   after approval refuses until it is approved again. The refusal is in the engine, for every driver. *Test (to
@@ -531,7 +532,10 @@ pilot library. Configuration and a brief, in the builder's own tree; nothing in 
 #### Step 1.1 — A1: six step kinds on the lead's rows
 - Behaviours: `research.ops.step.six-kinds-in-order`
 - Tests: test_research_step_kinds.py, fichero/Tests/Unit/general/Models/ResearchModelsTests.swift
+- Depends on: `ui/research.md` Steps 3.2 and 3.3
 - Size: S
+- Files: `fichero-server/src/fichero_server/models/research.py`, the step-kinds test (to write), `fichero/Tests/Unit/general/Models/ResearchModelsTests.swift`
+- Done when: the three acceptance cases of `research.ops.step.six-kinds-in-order` pass (extract before read refuses, compare with an open lead refuses, the six kinds round-trip through the contract).
 
 Rides `ui/research.md` Steps 3.2 and 3.3 (leads, milestones, outcomes; the search log; the register and its duplicate
 refusal), which are the rest of A1.
