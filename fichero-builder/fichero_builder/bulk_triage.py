@@ -84,7 +84,7 @@ def classify(issues: list[dict], closed: list[dict], fixes: dict[int, str], resi
         n, labels = i["number"], set(i.get("labels") or ())
         dup = first.get(norm(i["title"]))
         tags = cites.get(n, [])
-        if held := [l for l in closure.HOLD_LABELS if l in labels]:
+        if held := [lbl for lbl in closure.HOLD_LABELS if lbl in labels]:
             d = ("keep", f"labelled {held[0]}: on the manager's or owner's test list")
         elif n in residue:
             d = ("residue", f"a landing named it and left it open ({fixes.get(n, 'no closing commit')[:10]}): retitle to what is left")
@@ -185,7 +185,7 @@ def judge(root, gh: str = "gh", batches: int = 1, ask=None, newest: bool = False
     model = (rules.get("models", {}).get("reviewer_fast") or {}).get("model") or "sonnet"
     ask = ask or (lambda prompt: ask_worker(root, prompt, model))
     p = json.loads(plan_path().read_text())
-    todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith(tuple(f"labelled {l}" for l in closure.HOLD_LABELS))]
+    todo = [d for d in p["decisions"] if not d.get("judged") and d["class"] in JUDGED and not d["evidence"].startswith(tuple(f"labelled {lbl}" for lbl in closure.HOLD_LABELS))]
     todo.sort(key=lambda d: d["issue"], reverse=newest)  # manager 2026-11-28: newest first, where fixed and duplicate are likelier
     costs = []
     by = {d["issue"]: k for k, d in enumerate(p["decisions"])}
