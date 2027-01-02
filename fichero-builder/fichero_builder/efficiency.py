@@ -148,20 +148,14 @@ def whole_days(rs: list[dict], back: str) -> list[dict]:
 
 
 def daily_landings(rs: list[dict]) -> dict:
-    """#9268: per day, the landings, USD and USD per landing are throughput.compute's (the one path; None when the day landed nothing);
-    the escalations are an item's first raise (`seen` 1; a repeat check-in is not counted); `by_role_per_landing` is each role's cost
-    rows' USD over all of the day's landings, that role's share of the cost of a landing."""
-    days = {d: {"landings": int(x["landed"]), "usd": x["usd"], "usd_per_landing": x["usd_per_landing"], "escalations": 0, "by_role": {}}
-            for d, x in throughput.compute(rs)["days"].items()}
-
-    def day(d: str) -> dict:
-        return days.setdefault(d, {"landings": 0, "usd": 0.0, "usd_per_landing": None, "escalations": 0, "by_role": {}})
-
+    """#9268: per day, the landings, USD, USD per landing and each role's USD are throughput.compute's (one rule: a cost row's USD by the
+    session time inside the day, so the roles sum to the day's USD; a row without `seconds` gives none). The escalations are an item's
+    first raise (`seen` 1). `by_role_per_landing` is a role's USD over all of the day's landings (n/a with no landing)."""
+    days = {d: {"landings": int(x["landed"]), "usd": x["usd"], "usd_per_landing": x["usd_per_landing"], "escalations": 0,
+                "by_role": x["usd_by_role"]} for d, x in throughput.compute(rs)["days"].items()}
     for r in rs:
         if r.get("event") == "escalation" and r.get("seen") == 1:
-            day(str(r.get("ts", ""))[:10])["escalations"] += 1
-    for d, roles in daily_by_role(rs).items():
-        day(d)["by_role"] = {role: u["usd"] for role, u in roles.items()}
+            days.setdefault(str(r.get("ts", ""))[:10], {"landings": 0, "usd": 0.0, "usd_per_landing": None, "escalations": 0, "by_role": {}})["escalations"] += 1
     for x in days.values():
         x["by_role_per_landing"] = {role: round(usd / x["landings"], 2) if x["landings"] else None for role, usd in x["by_role"].items()}
     return days
