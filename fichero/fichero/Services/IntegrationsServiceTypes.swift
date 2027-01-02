@@ -4,21 +4,30 @@ import OpenAPIRuntime
 
 // MARK: - Models
 
-struct AppIntegration: Codable, Identifiable, Hashable {
-    let name: String
-    let bundleId: String
-    let status: String
-    let version: String?
-    let path: String?
-    let error: String?
+public struct AppIntegration: Codable, Identifiable, Hashable {
+    public init(name: String, bundleId: String, status: String, version: String?, path: String?, error: String?) {
+        self.name = name
+        self.bundleId = bundleId
+        self.status = status
+        self.version = version
+        self.path = path
+        self.error = error
+    }
 
-    var id: String { name }
+    public let name: String
+    public let bundleId: String
+    public let status: String
+    public let version: String?
+    public let path: String?
+    public let error: String?
 
-    var isAvailable: Bool {
+    public var id: String { name }
+
+    public var isAvailable: Bool {
         status == "available"
     }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case name
         case bundleId = "bundle_id"
         case status
@@ -27,30 +36,54 @@ struct AppIntegration: Codable, Identifiable, Hashable {
         case error
     }
 
-    func hash(into hasher: inout Hasher) {
+    public func hash(into hasher: inout Hasher) {
         hasher.combine(name)
     }
 
-    static func == (lhs: AppIntegration, rhs: AppIntegration) -> Bool {
+    public static func == (lhs: AppIntegration, rhs: AppIntegration) -> Bool {
         lhs.name == rhs.name
     }
 }
 
-struct IntegrationItem: Codable, Identifiable {
-    let externalId: String
-    let name: String
-    let sourceApp: String
-    let itemType: String
-    let filePath: String?
-    let url: String?
-    let content: String?
-    let metadata: [String: String]
-    let createdAt: String?
-    let modifiedAt: String?
+public struct IntegrationItem: Codable, Identifiable {
+    public init(
+        externalId: String,
+        name: String,
+        sourceApp: String,
+        itemType: String,
+        filePath: String?,
+        url: String?,
+        content: String?,
+        metadata: [String: String],
+        createdAt: String?,
+        modifiedAt: String?
+    ) {
+        self.externalId = externalId
+        self.name = name
+        self.sourceApp = sourceApp
+        self.itemType = itemType
+        self.filePath = filePath
+        self.url = url
+        self.content = content
+        self.metadata = metadata
+        self.createdAt = createdAt
+        self.modifiedAt = modifiedAt
+    }
 
-    var id: String { externalId }
+    public let externalId: String
+    public let name: String
+    public let sourceApp: String
+    public let itemType: String
+    public let filePath: String?
+    public let url: String?
+    public let content: String?
+    public let metadata: [String: String]
+    public let createdAt: String?
+    public let modifiedAt: String?
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { externalId }
+
+    public enum CodingKeys: String, CodingKey {
         case externalId = "external_id"
         case name
         case sourceApp = "source_app"
@@ -64,55 +97,83 @@ struct IntegrationItem: Codable, Identifiable {
     }
 }
 
-struct ImportResult: Codable {
-    let success: Bool
-    let filePath: String?
-    let error: String?
+public struct ImportResult: Codable {
+    public init(success: Bool, filePath: String?, error: String?) {
+        self.success = success
+        self.filePath = filePath
+        self.error = error
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let success: Bool
+    public let filePath: String?
+    public let error: String?
+
+    public enum CodingKeys: String, CodingKey {
         case success
         case filePath = "file_path"
         case error
     }
 }
 
-struct ExportResult: Codable {
-    let success: Bool
-    let externalId: String?
-    let error: String?
+public struct ExportResult: Codable {
+    public init(success: Bool, externalId: String?, error: String?) {
+        self.success = success
+        self.externalId = externalId
+        self.error = error
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let success: Bool
+    public let externalId: String?
+    public let error: String?
+
+    public enum CodingKeys: String, CodingKey {
         case success
         case externalId = "external_id"
         case error
     }
 }
 
-struct DEVONthinkDatabase: Codable, Identifiable {
-    let name: String
-    let uuid: String?
-    let path: String?
+public struct DEVONthinkDatabase: Codable, Identifiable {
+    public init(name: String, uuid: String?, path: String?) {
+        self.name = name
+        self.uuid = uuid
+        self.path = path
+    }
 
-    var id: String { uuid ?? name }
+    public let name: String
+    public let uuid: String?
+    public let path: String?
+
+    public var id: String { uuid ?? name }
 }
 
-struct BookendsLibrary: Codable, Identifiable {
-    let name: String
-    let path: String?
+public struct BookendsLibrary: Codable, Identifiable {
+    public init(name: String, path: String?) {
+        self.name = name
+        self.path = path
+    }
 
-    var id: String { path ?? name }
+    public let name: String
+    public let path: String?
+
+    public var id: String { path ?? name }
 }
 
-struct TinderboxDocument: Codable, Identifiable {
-    let name: String
-    let path: String?
+public struct TinderboxDocument: Codable, Identifiable {
+    public init(name: String, path: String?) {
+        self.name = name
+        self.path = path
+    }
 
-    var id: String { path ?? name }
+    public let name: String
+    public let path: String?
+
+    public var id: String { path ?? name }
 }
 
 // MARK: - Errors
 
-enum IntegrationsError: LocalizedError {
+public enum IntegrationsError: LocalizedError {
     case invalidURL
     case serverError
     case appNotAvailable(String)
@@ -121,12 +182,12 @@ enum IntegrationsError: LocalizedError {
     case engineRefused(String)
 
     /// The error for an undocumented status: the engine's `detail` when it gave one, else `serverError`.
-    static func refused(_ payload: UndocumentedPayload) async -> IntegrationsError {
+    public static func refused(_ payload: UndocumentedPayload) async -> IntegrationsError {
         guard let words = await EngineErrorDetail.message(from: payload) else { return .serverError }
         return .engineRefused(words)
     }
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .engineRefused(let words):
             return words

@@ -2,17 +2,37 @@ import Foundation
 
 // MARK: - Request Models
 
-struct ScheduleConfigRequest: Codable {
-    let scheduleType: String
-    let cronExpression: String?
-    let intervalSeconds: Int?
-    let runAt: String?
-    let timezone: String
-    let startDate: String?
-    let endDate: String?
-    let maxRuns: Int?
+public struct ScheduleConfigRequest: Codable {
+    public init(
+        scheduleType: String,
+        cronExpression: String?,
+        intervalSeconds: Int?,
+        runAt: String?,
+        timezone: String,
+        startDate: String?,
+        endDate: String?,
+        maxRuns: Int?
+    ) {
+        self.scheduleType = scheduleType
+        self.cronExpression = cronExpression
+        self.intervalSeconds = intervalSeconds
+        self.runAt = runAt
+        self.timezone = timezone
+        self.startDate = startDate
+        self.endDate = endDate
+        self.maxRuns = maxRuns
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let scheduleType: String
+    public let cronExpression: String?
+    public let intervalSeconds: Int?
+    public let runAt: String?
+    public let timezone: String
+    public let startDate: String?
+    public let endDate: String?
+    public let maxRuns: Int?
+
+    public enum CodingKeys: String, CodingKey {
         case scheduleType = "schedule_type"
         case cronExpression = "cron_expression"
         case intervalSeconds = "interval_seconds"
@@ -24,16 +44,34 @@ struct ScheduleConfigRequest: Codable {
     }
 }
 
-struct CreateScheduleRequest: Codable {
-    let name: String
-    let workflowId: String
-    let config: ScheduleConfigRequest
-    let inputs: [String: String]
-    let useBatch: Bool
-    let batchItems: [[String: String]]
-    let maxConcurrent: Int
+public struct CreateScheduleRequest: Codable {
+    public init(
+        name: String,
+        workflowId: String,
+        config: ScheduleConfigRequest,
+        inputs: [String: String],
+        useBatch: Bool,
+        batchItems: [[String: String]],
+        maxConcurrent: Int
+    ) {
+        self.name = name
+        self.workflowId = workflowId
+        self.config = config
+        self.inputs = inputs
+        self.useBatch = useBatch
+        self.batchItems = batchItems
+        self.maxConcurrent = maxConcurrent
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let name: String
+    public let workflowId: String
+    public let config: ScheduleConfigRequest
+    public let inputs: [String: String]
+    public let useBatch: Bool
+    public let batchItems: [[String: String]]
+    public let maxConcurrent: Int
+
+    public enum CodingKeys: String, CodingKey {
         case name
         case workflowId = "workflow_id"
         case config
@@ -44,18 +82,40 @@ struct CreateScheduleRequest: Codable {
     }
 }
 
-struct TriggerConfigRequest: Codable {
-    let watchPath: String
-    let recursive: Bool
-    let events: [String]
-    let filterMode: String
-    let filterPattern: String?
-    let filterExtensions: [String]
-    let excludePatterns: [String]
-    let debounceSeconds: Double
-    let batchDelaySeconds: Double
+public struct TriggerConfigRequest: Codable {
+    public init(
+        watchPath: String,
+        recursive: Bool,
+        events: [String],
+        filterMode: String,
+        filterPattern: String?,
+        filterExtensions: [String],
+        excludePatterns: [String],
+        debounceSeconds: Double,
+        batchDelaySeconds: Double
+    ) {
+        self.watchPath = watchPath
+        self.recursive = recursive
+        self.events = events
+        self.filterMode = filterMode
+        self.filterPattern = filterPattern
+        self.filterExtensions = filterExtensions
+        self.excludePatterns = excludePatterns
+        self.debounceSeconds = debounceSeconds
+        self.batchDelaySeconds = batchDelaySeconds
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let watchPath: String
+    public let recursive: Bool
+    public let events: [String]
+    public let filterMode: String
+    public let filterPattern: String?
+    public let filterExtensions: [String]
+    public let excludePatterns: [String]
+    public let debounceSeconds: Double
+    public let batchDelaySeconds: Double
+
+    public enum CodingKeys: String, CodingKey {
         case watchPath = "watch_path"
         case recursive
         case events
@@ -68,15 +128,31 @@ struct TriggerConfigRequest: Codable {
     }
 }
 
-struct CreateTriggerRequest: Codable {
-    let name: String
-    let workflowId: String
-    let config: TriggerConfigRequest
-    let inputsTemplate: [String: String]
-    let useBatch: Bool
-    let maxConcurrent: Int
+public struct CreateTriggerRequest: Codable {
+    public init(
+        name: String,
+        workflowId: String,
+        config: TriggerConfigRequest,
+        inputsTemplate: [String: String],
+        useBatch: Bool,
+        maxConcurrent: Int
+    ) {
+        self.name = name
+        self.workflowId = workflowId
+        self.config = config
+        self.inputsTemplate = inputsTemplate
+        self.useBatch = useBatch
+        self.maxConcurrent = maxConcurrent
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let name: String
+    public let workflowId: String
+    public let config: TriggerConfigRequest
+    public let inputsTemplate: [String: String]
+    public let useBatch: Bool
+    public let maxConcurrent: Int
+
+    public enum CodingKeys: String, CodingKey {
         case name
         case workflowId = "workflow_id"
         case config
@@ -88,30 +164,72 @@ struct CreateTriggerRequest: Codable {
 
 // MARK: - Response Models
 
-struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
-    let scheduleId: String
-    let name: String
-    let workflowId: String
-    let scheduleType: String
-    let cronExpression: String?
-    let intervalSeconds: Int?
-    let runAt: String?
-    let timezone: String
-    let status: String
-    let inputs: [String: String]?
-    let useBatch: Bool
-    let batchItems: [[String: String]]?
-    let maxConcurrent: Int
-    let createdAt: String
-    let updatedAt: String
-    let lastRunAt: String?
-    let nextRunAt: String?
-    let runCount: Int
-    let errorMessage: String?
+public struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
+    public init(
+        scheduleId: String,
+        name: String,
+        workflowId: String,
+        scheduleType: String,
+        cronExpression: String?,
+        intervalSeconds: Int?,
+        runAt: String?,
+        timezone: String,
+        status: String,
+        inputs: [String: String]?,
+        useBatch: Bool,
+        batchItems: [[String: String]]?,
+        maxConcurrent: Int,
+        createdAt: String,
+        updatedAt: String,
+        lastRunAt: String?,
+        nextRunAt: String?,
+        runCount: Int,
+        errorMessage: String?
+    ) {
+        self.scheduleId = scheduleId
+        self.name = name
+        self.workflowId = workflowId
+        self.scheduleType = scheduleType
+        self.cronExpression = cronExpression
+        self.intervalSeconds = intervalSeconds
+        self.runAt = runAt
+        self.timezone = timezone
+        self.status = status
+        self.inputs = inputs
+        self.useBatch = useBatch
+        self.batchItems = batchItems
+        self.maxConcurrent = maxConcurrent
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastRunAt = lastRunAt
+        self.nextRunAt = nextRunAt
+        self.runCount = runCount
+        self.errorMessage = errorMessage
+    }
 
-    var id: String { scheduleId }
+    public let scheduleId: String
+    public let name: String
+    public let workflowId: String
+    public let scheduleType: String
+    public let cronExpression: String?
+    public let intervalSeconds: Int?
+    public let runAt: String?
+    public let timezone: String
+    public let status: String
+    public let inputs: [String: String]?
+    public let useBatch: Bool
+    public let batchItems: [[String: String]]?
+    public let maxConcurrent: Int
+    public let createdAt: String
+    public let updatedAt: String
+    public let lastRunAt: String?
+    public let nextRunAt: String?
+    public let runCount: Int
+    public let errorMessage: String?
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { scheduleId }
+
+    public enum CodingKeys: String, CodingKey {
         case scheduleId = "schedule_id"
         case name
         case workflowId = "workflow_id"
@@ -133,7 +251,7 @@ struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
         case errorMessage = "error_message"
     }
 
-    var statusIcon: String {
+    public var statusIcon: String {
         switch status {
         case "active": return "play.circle.fill"
         case "paused": return "pause.circle.fill"
@@ -143,7 +261,7 @@ struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
         }
     }
 
-    var statusColor: String {
+    public var statusColor: String {
         switch status {
         case "active": return "green"
         case "paused": return "yellow"
@@ -153,7 +271,7 @@ struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
         }
     }
 
-    var scheduleDescription: String {
+    public var scheduleDescription: String {
         switch scheduleType {
         case "cron":
             return cronExpression ?? "No expression"
@@ -176,18 +294,36 @@ struct ScheduleInfo: Codable, Identifiable, Equatable, Hashable {
     }
 }
 
-struct ScheduleRunInfo: Codable, Identifiable {
-    let runId: String
-    let scheduleId: String
-    let startedAt: String
-    let completedAt: String?
-    let status: String
-    let batchId: String?
-    let error: String?
+public struct ScheduleRunInfo: Codable, Identifiable {
+    public init(
+        runId: String,
+        scheduleId: String,
+        startedAt: String,
+        completedAt: String?,
+        status: String,
+        batchId: String?,
+        error: String?
+    ) {
+        self.runId = runId
+        self.scheduleId = scheduleId
+        self.startedAt = startedAt
+        self.completedAt = completedAt
+        self.status = status
+        self.batchId = batchId
+        self.error = error
+    }
 
-    var id: String { runId }
+    public let runId: String
+    public let scheduleId: String
+    public let startedAt: String
+    public let completedAt: String?
+    public let status: String
+    public let batchId: String?
+    public let error: String?
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { runId }
+
+    public enum CodingKeys: String, CodingKey {
         case runId = "run_id"
         case scheduleId = "schedule_id"
         case startedAt = "started_at"
@@ -198,32 +334,78 @@ struct ScheduleRunInfo: Codable, Identifiable {
     }
 }
 
-struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
-    let triggerId: String
-    let name: String
-    let workflowId: String
-    let watchPath: String
-    let recursive: Bool
-    let events: [String]
-    let filterMode: String
-    let filterPattern: String?
-    let filterExtensions: [String]
-    let excludePatterns: [String]
-    let debounceSeconds: Double
-    let batchDelaySeconds: Double
-    let inputsTemplate: [String: String]?
-    let status: String
-    let useBatch: Bool
-    let maxConcurrent: Int
-    let createdAt: String
-    let updatedAt: String
-    let lastTriggeredAt: String?
-    let triggerCount: Int
-    let errorMessage: String?
+public struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
+    public init(
+        triggerId: String,
+        name: String,
+        workflowId: String,
+        watchPath: String,
+        recursive: Bool,
+        events: [String],
+        filterMode: String,
+        filterPattern: String?,
+        filterExtensions: [String],
+        excludePatterns: [String],
+        debounceSeconds: Double,
+        batchDelaySeconds: Double,
+        inputsTemplate: [String: String]?,
+        status: String,
+        useBatch: Bool,
+        maxConcurrent: Int,
+        createdAt: String,
+        updatedAt: String,
+        lastTriggeredAt: String?,
+        triggerCount: Int,
+        errorMessage: String?
+    ) {
+        self.triggerId = triggerId
+        self.name = name
+        self.workflowId = workflowId
+        self.watchPath = watchPath
+        self.recursive = recursive
+        self.events = events
+        self.filterMode = filterMode
+        self.filterPattern = filterPattern
+        self.filterExtensions = filterExtensions
+        self.excludePatterns = excludePatterns
+        self.debounceSeconds = debounceSeconds
+        self.batchDelaySeconds = batchDelaySeconds
+        self.inputsTemplate = inputsTemplate
+        self.status = status
+        self.useBatch = useBatch
+        self.maxConcurrent = maxConcurrent
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.lastTriggeredAt = lastTriggeredAt
+        self.triggerCount = triggerCount
+        self.errorMessage = errorMessage
+    }
 
-    var id: String { triggerId }
+    public let triggerId: String
+    public let name: String
+    public let workflowId: String
+    public let watchPath: String
+    public let recursive: Bool
+    public let events: [String]
+    public let filterMode: String
+    public let filterPattern: String?
+    public let filterExtensions: [String]
+    public let excludePatterns: [String]
+    public let debounceSeconds: Double
+    public let batchDelaySeconds: Double
+    public let inputsTemplate: [String: String]?
+    public let status: String
+    public let useBatch: Bool
+    public let maxConcurrent: Int
+    public let createdAt: String
+    public let updatedAt: String
+    public let lastTriggeredAt: String?
+    public let triggerCount: Int
+    public let errorMessage: String?
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { triggerId }
+
+    public enum CodingKeys: String, CodingKey {
         case triggerId = "trigger_id"
         case name
         case workflowId = "workflow_id"
@@ -247,7 +429,7 @@ struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
         case errorMessage = "error_message"
     }
 
-    var statusIcon: String {
+    public var statusIcon: String {
         switch status {
         case "active": return "eye.fill"
         case "paused": return "pause.circle.fill"
@@ -256,7 +438,7 @@ struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
         }
     }
 
-    var statusColor: String {
+    public var statusColor: String {
         switch status {
         case "active": return "green"
         case "paused": return "yellow"
@@ -265,14 +447,14 @@ struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
         }
     }
 
-    var eventsDescription: String {
+    public var eventsDescription: String {
         if events.contains("any") {
             return "All events"
         }
         return events.joined(separator: ", ")
     }
 
-    var filterDescription: String {
+    public var filterDescription: String {
         switch filterMode {
         case "glob":
             return filterPattern ?? "*.*"
@@ -286,19 +468,39 @@ struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
     }
 }
 
-struct TriggerExecutionInfo: Codable, Identifiable {
-    let executionId: String
-    let triggerId: String
-    let triggeredAt: String
-    let filePaths: [String]
-    let batchId: String?
-    let status: String
-    let error: String?
-    let completedAt: String?
+public struct TriggerExecutionInfo: Codable, Identifiable {
+    public init(
+        executionId: String,
+        triggerId: String,
+        triggeredAt: String,
+        filePaths: [String],
+        batchId: String?,
+        status: String,
+        error: String?,
+        completedAt: String?
+    ) {
+        self.executionId = executionId
+        self.triggerId = triggerId
+        self.triggeredAt = triggeredAt
+        self.filePaths = filePaths
+        self.batchId = batchId
+        self.status = status
+        self.error = error
+        self.completedAt = completedAt
+    }
 
-    var id: String { executionId }
+    public let executionId: String
+    public let triggerId: String
+    public let triggeredAt: String
+    public let filePaths: [String]
+    public let batchId: String?
+    public let status: String
+    public let error: String?
+    public let completedAt: String?
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { executionId }
+
+    public enum CodingKeys: String, CodingKey {
         case executionId = "execution_id"
         case triggerId = "trigger_id"
         case triggeredAt = "triggered_at"
@@ -312,12 +514,12 @@ struct TriggerExecutionInfo: Codable, Identifiable {
 
 // MARK: - Errors
 
-enum AutomationServiceError: LocalizedError {
+public enum AutomationServiceError: LocalizedError {
     case invalidInput(String)
     case validationError(String)
     case unexpectedResponse
 
-    var errorDescription: String? {
+    public var errorDescription: String? {
         switch self {
         case .invalidInput(let message):
             return "Invalid input: \(message)"

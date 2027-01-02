@@ -2,58 +2,64 @@ import Foundation
 
 // MARK: - Supporting Types
 
-struct CategoryTools: Codable, Identifiable {
-    let category: String
-    let displayName: String
-    let tools: [ToolInfo]
+public struct CategoryTools: Codable, Identifiable {
+    public init(category: String, displayName: String, tools: [ToolInfo]) {
+        self.category = category
+        self.displayName = displayName
+        self.tools = tools
+    }
 
-    var id: String { category }
+    public let category: String
+    public let displayName: String
+    public let tools: [ToolInfo]
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { category }
+
+    public enum CodingKeys: String, CodingKey {
         case category, tools
         case displayName = "display_name"
     }
 }
 
-struct ToolInfo: Codable, Identifiable {
-    let name: String
-    let displayName: String
-    let description: String
-    let category: String
-    let icon: String
-    let color: String
-    let inputPorts: [PortInfo]
-    let outputPorts: [PortInfo]
-    let configSchema: [String: AnyCodableValue]
-    let configDefaults: [String: AnyCodableValue]  // Default config values for new nodes
-    let defaultOutputSchema: [String: AnyCodableValue]?  // Default structured output schema
-    let defaultPrompt: String?  // Default prompt for LLM tools (from backend)
-    let usesLLM: Bool
-    let supportsBatch: Bool
-    let supportsStreaming: Bool
-    let supportsStructuredOutput: Bool
-    let sortOrder: Int
-    let tested: Bool  // false = UNTESTED; only the HTR chain is tested today
+public struct ToolInfo: Codable, Identifiable {
+    public let name: String
+    public let displayName: String
+    public let description: String
+    public let category: String
+    public let icon: String
+    public let color: String
+    public let inputPorts: [PortInfo]
+    public let outputPorts: [PortInfo]
+    public let configSchema: [String: AnyCodableValue]
+    public let configDefaults: [String: AnyCodableValue]  // Default config values for new nodes
+    public let defaultOutputSchema: [String: AnyCodableValue]?  // Default structured output schema
+    public let defaultPrompt: String?  // Default prompt for LLM tools (from backend)
+    public let usesLLM: Bool
+    public let supportsBatch: Bool
+    public let supportsStreaming: Bool
+    public let supportsStructuredOutput: Bool
+    public let sortOrder: Int
+    public let tested: Bool  // false = UNTESTED; only the HTR chain is tested today
     /// A HARD requirement, not a preference (#4345): the tool parses the
     /// model's answer, so a recognition-only model (Apple Vision OCR returns
     /// page text and ignores the prompt) can never satisfy it. Preflight
     /// refuses such a node before the run starts.
-    let requiresGenerativeModel: Bool
+    public let requiresGenerativeModel: Bool
     /// How the tool consumes its batch (Python ToolDef.parallelism):
     /// "elementwise" | "reducing" | "batch". Mirrored for model sync (#4604
     /// gate 2026-08-19); optional so older engines decode.
-    let parallelism: String?
+    public let parallelism: String?
     /// What the tool writes and where it attaches (Python ToolDef.writes /
     /// anchors_at, #5596). Mirrored for model sync; optional so older engines decode.
-    let writes: [String]
-    let anchorsAt: String?
+    public let writes: [String]
+    public let anchorsAt: String?
     /// The kind of model the tool needs (Python `model_kind`): "none", "text", "vision" or "speech".
     /// Nil on an older engine; the app keeps no table of its own (`recipe-tools.card.kind-of-model`).
-    let modelKind: String?
+    public let modelKind: String?
 
-    var id: String { name }
+    public var id: String { name }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case name, description, category, icon, color, tested
         case displayName = "display_name"
         case inputPorts = "input_ports"
@@ -74,7 +80,7 @@ struct ToolInfo: Codable, Identifiable {
         case modelKind = "model_kind"
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         name = try container.decode(String.self, forKey: .name)
         displayName = try container.decode(String.self, forKey: .displayName)
@@ -104,7 +110,7 @@ struct ToolInfo: Codable, Identifiable {
     }
 
     /// Memberwise initializer for creating ToolInfo from code
-    init(
+    public init(
         name: String,
         displayName: String,
         description: String,
@@ -156,7 +162,7 @@ struct ToolInfo: Codable, Identifiable {
 }
 
 /// Codable wrapper for Any values in config schemas
-enum AnyCodableValue: Codable, Hashable {
+public enum AnyCodableValue: Codable, Hashable {
     case string(String)
     case int(Int)
     case double(Double)
@@ -165,7 +171,7 @@ enum AnyCodableValue: Codable, Hashable {
     case dictionary([String: AnyCodableValue])
     case null
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let string = try? container.decode(String.self) {
             self = .string(string)
@@ -189,7 +195,7 @@ enum AnyCodableValue: Codable, Hashable {
         }
     }
 
-    func encode(to encoder: Encoder) throws {
+    public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         switch self {
         case .string(let value):
@@ -210,23 +216,23 @@ enum AnyCodableValue: Codable, Hashable {
     }
 }
 
-struct PortInfo: Codable, Identifiable, Hashable {
-    let id: String
-    let name: String
-    let portType: String  // "input" or "output"
-    let dataType: String
-    let required: Bool
-    let description: String
-    let defaultValue: AnyCodableValue?  // Default value for optional inputs
+public struct PortInfo: Codable, Identifiable, Hashable {
+    public let id: String
+    public let name: String
+    public let portType: String  // "input" or "output"
+    public let dataType: String
+    public let required: Bool
+    public let description: String
+    public let defaultValue: AnyCodableValue?  // Default value for optional inputs
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case id, name, description, required
         case portType = "port_type"
         case dataType = "data_type"
         case defaultValue = "default"
     }
 
-    init(
+    public init(
         id: String,
         name: String,
         portType: String,
@@ -244,7 +250,7 @@ struct PortInfo: Codable, Identifiable, Hashable {
         self.defaultValue = defaultValue
     }
 
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
@@ -256,25 +262,32 @@ struct PortInfo: Codable, Identifiable, Hashable {
     }
 
     /// Whether this is an input port
-    var isInput: Bool { portType == "input" }
+    public var isInput: Bool { portType == "input" }
 
     /// Whether this is an output port
-    var isOutput: Bool { portType == "output" }
+    public var isOutput: Bool { portType == "output" }
 }
 
 /// How a workflow folder presents in the capability bar, as the engine
 /// describes it (`GET /api/workflows/folders`). Order and glyph are DATA —
 /// a folder the engine has not described still appears, after the known
 /// route and with a fallback glyph.
-struct WorkflowFolderInfo: Codable, Identifiable, Hashable {
-    var id: String { path }
-    let path: String
-    let displayName: String
-    let sortOrder: Int
-    let icon: String
+public struct WorkflowFolderInfo: Codable, Identifiable, Hashable {
+    public init(path: String, displayName: String, sortOrder: Int, icon: String) {
+        self.path = path
+        self.displayName = displayName
+        self.sortOrder = sortOrder
+        self.icon = icon
+    }
+
+    public var id: String { path }
+    public let path: String
+    public let displayName: String
+    public let sortOrder: Int
+    public let icon: String
 
     /// The bar groups by top-level folder name, so that is the key.
-    var familyKey: String {
+    public var familyKey: String {
         let trimmed = path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         return trimmed.split(separator: "/").first.map(String.init) ?? trimmed
     }

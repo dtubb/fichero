@@ -3,19 +3,19 @@ import Foundation
 // MARK: - Workflow Chain Models
 
 /// A workflow chain connects multiple workflows together
-struct WorkflowChain: Identifiable, Codable, Equatable, Hashable {
-    let id: String
-    var name: String
-    var description: String
-    var steps: [ChainStep]
-    var entryStep: String?
-    var initialInputs: [String: AnyCodableValue]
-    var createdAt: Date
-    var updatedAt: Date
-    var folderPath: String
-    var sortOrder: Int
+public struct WorkflowChain: Identifiable, Codable, Equatable, Hashable {
+    public let id: String
+    public var name: String
+    public var description: String
+    public var steps: [ChainStep]
+    public var entryStep: String?
+    public var initialInputs: [String: AnyCodableValue]
+    public var createdAt: Date
+    public var updatedAt: Date
+    public var folderPath: String
+    public var sortOrder: Int
 
-    init(
+    public init(
         id: String = UUID().uuidString,
         name: String,
         description: String = "",
@@ -39,7 +39,7 @@ struct WorkflowChain: Identifiable, Codable, Equatable, Hashable {
         self.sortOrder = sortOrder
     }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case id, name, description, steps
         case entryStep = "entry_step"
         case initialInputs = "initial_inputs"
@@ -51,23 +51,23 @@ struct WorkflowChain: Identifiable, Codable, Equatable, Hashable {
 }
 
 /// A single step in a workflow chain
-struct ChainStep: Identifiable, Codable, Equatable, Hashable {
-    let id: String
-    var workflowId: String
-    var name: String
-    var inputMappings: [OutputMapping]
-    var staticInputs: [String: AnyCodableValue]
-    var condition: ChainStepCondition?
-    var continueOnError: Bool
-    var timeoutSeconds: Int
+public struct ChainStep: Identifiable, Codable, Equatable, Hashable {
+    public let id: String
+    public var workflowId: String
+    public var name: String
+    public var inputMappings: [OutputMapping]
+    public var staticInputs: [String: AnyCodableValue]
+    public var condition: ChainStepCondition?
+    public var continueOnError: Bool
+    public var timeoutSeconds: Int
     /// Per-step model routing (workflow-bar chains, 2026-08-30): each step
     /// carries its OWN pin, so a chain can transcribe with the best model and
     /// count entities with something cheap. `nil` = the workflow resolves its
     /// own alias.
-    var providerOverride: String?
-    var modelOverride: String?
+    public var providerOverride: String?
+    public var modelOverride: String?
 
-    init(
+    public init(
         id: String = UUID().uuidString,
         workflowId: String,
         name: String = "",
@@ -91,7 +91,7 @@ struct ChainStep: Identifiable, Codable, Equatable, Hashable {
         self.modelOverride = modelOverride
     }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case id, name, condition
         case workflowId = "workflow_id"
         case inputMappings = "input_mappings"
@@ -104,18 +104,18 @@ struct ChainStep: Identifiable, Codable, Equatable, Hashable {
 }
 
 /// Maps output from one workflow to input of the next
-struct OutputMapping: Codable, Equatable, Hashable {
-    var sourcePath: String
-    var targetKey: String
-    var transform: String?
+public struct OutputMapping: Codable, Equatable, Hashable {
+    public var sourcePath: String
+    public var targetKey: String
+    public var transform: String?
 
-    init(sourcePath: String, targetKey: String, transform: String? = nil) {
+    public init(sourcePath: String, targetKey: String, transform: String? = nil) {
         self.sourcePath = sourcePath
         self.targetKey = targetKey
         self.transform = transform
     }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case sourcePath = "source_path"
         case targetKey = "target_key"
         case transform
@@ -123,18 +123,18 @@ struct OutputMapping: Codable, Equatable, Hashable {
 }
 
 /// Condition for executing a chain step
-struct ChainStepCondition: Codable, Equatable, Hashable {
-    var expression: String
-    var trueStep: String?
-    var falseStep: String?
+public struct ChainStepCondition: Codable, Equatable, Hashable {
+    public var expression: String
+    public var trueStep: String?
+    public var falseStep: String?
 
-    init(expression: String, trueStep: String? = nil, falseStep: String? = nil) {
+    public init(expression: String, trueStep: String? = nil, falseStep: String? = nil) {
         self.expression = expression
         self.trueStep = trueStep
         self.falseStep = falseStep
     }
 
-    enum CodingKeys: String, CodingKey {
+    public enum CodingKeys: String, CodingKey {
         case expression
         case trueStep = "true_step"
         case falseStep = "false_step"
@@ -144,7 +144,7 @@ struct ChainStepCondition: Codable, Equatable, Hashable {
 // MARK: - Chain Execution Models
 
 /// Status of a chain step execution
-enum ChainStepStatus: String, Codable {
+public enum ChainStepStatus: String, Codable {
     case pending
     case running
     case completed
@@ -154,18 +154,38 @@ enum ChainStepStatus: String, Codable {
 }
 
 /// Result of executing a single chain step
-struct ChainStepResult: Identifiable, Codable {
-    var id: String { stepId }
-    let stepId: String
-    let workflowId: String
-    let status: ChainStepStatus
-    let inputs: [String: AnyCodableValue]
-    let outputs: [String: AnyCodableValue]
-    let outputFiles: [String]
-    let error: String?
-    let durationMs: Double
+public struct ChainStepResult: Identifiable, Codable {
+    public init(
+        stepId: String,
+        workflowId: String,
+        status: ChainStepStatus,
+        inputs: [String: AnyCodableValue],
+        outputs: [String: AnyCodableValue],
+        outputFiles: [String],
+        error: String?,
+        durationMs: Double
+    ) {
+        self.stepId = stepId
+        self.workflowId = workflowId
+        self.status = status
+        self.inputs = inputs
+        self.outputs = outputs
+        self.outputFiles = outputFiles
+        self.error = error
+        self.durationMs = durationMs
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { stepId }
+    public let stepId: String
+    public let workflowId: String
+    public let status: ChainStepStatus
+    public let inputs: [String: AnyCodableValue]
+    public let outputs: [String: AnyCodableValue]
+    public let outputFiles: [String]
+    public let error: String?
+    public let durationMs: Double
+
+    public enum CodingKeys: String, CodingKey {
         case stepId = "step_id"
         case workflowId = "workflow_id"
         case status, inputs, outputs, error
@@ -175,17 +195,35 @@ struct ChainStepResult: Identifiable, Codable {
 }
 
 /// Result of executing a complete chain
-struct ChainExecutionResult: Identifiable, Codable {
-    var id: String { executionId }
-    let chainId: String
-    let executionId: String
-    let status: ChainStepStatus
-    let stepResults: [ChainStepResult]
-    let finalOutputs: [String: AnyCodableValue]
-    let finalFiles: [String]
-    let totalDurationMs: Double
+public struct ChainExecutionResult: Identifiable, Codable {
+    public init(
+        chainId: String,
+        executionId: String,
+        status: ChainStepStatus,
+        stepResults: [ChainStepResult],
+        finalOutputs: [String: AnyCodableValue],
+        finalFiles: [String],
+        totalDurationMs: Double
+    ) {
+        self.chainId = chainId
+        self.executionId = executionId
+        self.status = status
+        self.stepResults = stepResults
+        self.finalOutputs = finalOutputs
+        self.finalFiles = finalFiles
+        self.totalDurationMs = totalDurationMs
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public var id: String { executionId }
+    public let chainId: String
+    public let executionId: String
+    public let status: ChainStepStatus
+    public let stepResults: [ChainStepResult]
+    public let finalOutputs: [String: AnyCodableValue]
+    public let finalFiles: [String]
+    public let totalDurationMs: Double
+
+    public enum CodingKeys: String, CodingKey {
         case chainId = "chain_id"
         case executionId = "execution_id"
         case status
@@ -197,14 +235,22 @@ struct ChainExecutionResult: Identifiable, Codable {
 }
 
 /// Progress event for chain execution
-struct ChainProgressEvent: Codable {
-    let eventType: String
-    let stepId: String?
-    let message: String
-    let progress: Double
-    let timestamp: String
+public struct ChainProgressEvent: Codable {
+    public init(eventType: String, stepId: String?, message: String, progress: Double, timestamp: String) {
+        self.eventType = eventType
+        self.stepId = stepId
+        self.message = message
+        self.progress = progress
+        self.timestamp = timestamp
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let eventType: String
+    public let stepId: String?
+    public let message: String
+    public let progress: Double
+    public let timestamp: String
+
+    public enum CodingKeys: String, CodingKey {
         case eventType = "event_type"
         case stepId = "step_id"
         case message, progress, timestamp
@@ -212,17 +258,37 @@ struct ChainProgressEvent: Codable {
 }
 
 /// Response from chain execution status endpoint
-struct ChainExecutionStatusResponse: Codable {
-    let executionId: String
-    let chainId: String
-    let status: String
-    let stepResults: [ChainStepResult]
-    let finalOutputs: [String: AnyCodableValue]
-    let finalFiles: [String]
-    let totalDurationMs: Double
-    let events: [ChainProgressEvent]
+public struct ChainExecutionStatusResponse: Codable {
+    public init(
+        executionId: String,
+        chainId: String,
+        status: String,
+        stepResults: [ChainStepResult],
+        finalOutputs: [String: AnyCodableValue],
+        finalFiles: [String],
+        totalDurationMs: Double,
+        events: [ChainProgressEvent]
+    ) {
+        self.executionId = executionId
+        self.chainId = chainId
+        self.status = status
+        self.stepResults = stepResults
+        self.finalOutputs = finalOutputs
+        self.finalFiles = finalFiles
+        self.totalDurationMs = totalDurationMs
+        self.events = events
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let executionId: String
+    public let chainId: String
+    public let status: String
+    public let stepResults: [ChainStepResult]
+    public let finalOutputs: [String: AnyCodableValue]
+    public let finalFiles: [String]
+    public let totalDurationMs: Double
+    public let events: [ChainProgressEvent]
+
+    public enum CodingKeys: String, CodingKey {
         case executionId = "execution_id"
         case chainId = "chain_id"
         case status
@@ -237,14 +303,22 @@ struct ChainExecutionStatusResponse: Codable {
 // MARK: - API Request/Response Models
 
 /// Request to create a new chain
-struct CreateChainRequest: Codable {
-    let name: String
-    let description: String
-    let steps: [ChainStep]
-    let entryStep: String?
-    let initialInputs: [String: AnyCodableValue]
+public struct CreateChainRequest: Codable {
+    public init(name: String, description: String, steps: [ChainStep], entryStep: String?, initialInputs: [String: AnyCodableValue]) {
+        self.name = name
+        self.description = description
+        self.steps = steps
+        self.entryStep = entryStep
+        self.initialInputs = initialInputs
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let name: String
+    public let description: String
+    public let steps: [ChainStep]
+    public let entryStep: String?
+    public let initialInputs: [String: AnyCodableValue]
+
+    public enum CodingKeys: String, CodingKey {
         case name, description, steps
         case entryStep = "entry_step"
         case initialInputs = "initial_inputs"
@@ -252,24 +326,36 @@ struct CreateChainRequest: Codable {
 }
 
 /// Request to execute a chain
-struct ExecuteChainRequest: Codable {
-    let inputs: [String: AnyCodableValue]
-    let inputFiles: [String]
+public struct ExecuteChainRequest: Codable {
+    public init(inputs: [String: AnyCodableValue], inputFiles: [String]) {
+        self.inputs = inputs
+        self.inputFiles = inputFiles
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let inputs: [String: AnyCodableValue]
+    public let inputFiles: [String]
+
+    public enum CodingKeys: String, CodingKey {
         case inputs
         case inputFiles = "input_files"
     }
 }
 
 /// Response from execute chain endpoint
-struct ExecuteChainResponse: Codable {
-    let executionId: String
-    let chainId: String
-    let status: String
-    let message: String
+public struct ExecuteChainResponse: Codable {
+    public init(executionId: String, chainId: String, status: String, message: String) {
+        self.executionId = executionId
+        self.chainId = chainId
+        self.status = status
+        self.message = message
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let executionId: String
+    public let chainId: String
+    public let status: String
+    public let message: String
+
+    public enum CodingKeys: String, CodingKey {
         case executionId = "execution_id"
         case chainId = "chain_id"
         case status, message
@@ -277,9 +363,14 @@ struct ExecuteChainResponse: Codable {
 }
 
 /// Response from list chains endpoint
-struct ChainListResponse: Codable {
-    let chains: [WorkflowChain]
-    let total: Int
+public struct ChainListResponse: Codable {
+    public init(chains: [WorkflowChain], total: Int) {
+        self.chains = chains
+        self.total = total
+    }
+
+    public let chains: [WorkflowChain]
+    public let total: Int
 }
 
 // MARK: - Step-wise Chain Execution (workflow bar, 2026-08-30)
@@ -287,14 +378,22 @@ struct ChainListResponse: Codable {
 /// One chain step's pre-assigned workflow-run identity, from
 /// POST /chains/{id}/execute-steps. The thread id exists from the moment the
 /// chain is accepted, so a chip can open its step's live trace immediately.
-struct ChainStepThread: Codable, Equatable {
-    let stepId: String
-    let workflowId: String
-    let name: String
-    let threadId: String
-    let streamUrl: String
+public struct ChainStepThread: Codable, Equatable {
+    public init(stepId: String, workflowId: String, name: String, threadId: String, streamUrl: String) {
+        self.stepId = stepId
+        self.workflowId = workflowId
+        self.name = name
+        self.threadId = threadId
+        self.streamUrl = streamUrl
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let stepId: String
+    public let workflowId: String
+    public let name: String
+    public let threadId: String
+    public let streamUrl: String
+
+    public enum CodingKeys: String, CodingKey {
         case stepId = "step_id"
         case workflowId = "workflow_id"
         case name
@@ -305,13 +404,20 @@ struct ChainStepThread: Codable, Equatable {
 
 /// 202 body of POST /chains/{id}/execute-steps: the engine now owns the
 /// sequential run — order, per-step overrides, stop-on-failure.
-struct ChainStepsExecution: Codable, Equatable {
-    let executionId: String
-    let chainId: String
-    let status: String
-    let steps: [ChainStepThread]
+public struct ChainStepsExecution: Codable, Equatable {
+    public init(executionId: String, chainId: String, status: String, steps: [ChainStepThread]) {
+        self.executionId = executionId
+        self.chainId = chainId
+        self.status = status
+        self.steps = steps
+    }
 
-    enum CodingKeys: String, CodingKey {
+    public let executionId: String
+    public let chainId: String
+    public let status: String
+    public let steps: [ChainStepThread]
+
+    public enum CodingKeys: String, CodingKey {
         case executionId = "execution_id"
         case chainId = "chain_id"
         case status, steps
