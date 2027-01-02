@@ -36,6 +36,7 @@ class Machine:
     ssh: str = ""             # the ssh host its [check].remote / build_remotes entries name (a runner's is required)
     sys_min_free_gb: float = 15.0  # a runner's system data volume (/System/Volumes/Data) under this: no new work, one alert
     spare: bool = False       # land only: a check may run here when every runner slot is busy and its load is low
+    load_ceiling: float = 30.0  # land only: the 15-minute load over which the writers go down one (#9403, queue.follow_capacity)
 
 
 def declared(doc: dict) -> tuple[Machine, ...]:
@@ -52,7 +53,7 @@ def declared(doc: dict) -> tuple[Machine, ...]:
             raise ValueError(f"[machines].{name}: missing {', '.join(missing)}")
         if bad := [k for k in ("check_slots", "build_slots", "checks_beside_build") if type(e[k]) is not int or e[k] < 0]:
             raise ValueError(f"[machines].{name}: {', '.join(bad)} must be a whole number, 0 or more")
-        out.append(Machine(name=name, role=e["role"], ssh=e.get("ssh", ""), spare=bool(e.get("spare", False)), sys_min_free_gb=float(e.get("sys_min_free_gb", 15.0)), **{k: e[k] for k in REQUIRED}))
+        out.append(Machine(name=name, role=e["role"], ssh=e.get("ssh", ""), spare=bool(e.get("spare", False)), load_ceiling=float(e.get("load_ceiling", 30.0)), sys_min_free_gb=float(e.get("sys_min_free_gb", 15.0)), **{k: e[k] for k in REQUIRED}))
     if not out:
         return ()
     c = doc.get("check") or {}

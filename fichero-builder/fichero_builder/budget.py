@@ -40,11 +40,22 @@ SWAP_GROWTH_MB = 256  # swap over SWAP_MB_MAX that grew by more than this since 
 PRESSURE = {"1": "normal", "2": "warn", "4": "critical"}  # kern.memorystatus_vm_pressure_level (memory_pressure's text never says "warn")
 
 
+def _swap() -> tuple[float, float] | None:
+    """(used, total) MB of this Mac's swap from `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."); None when unread."""
+    m = re.search(r"total = ([\d.]+)([MG]).*?used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]))
+    return None if not m else tuple(float(m.group(i)) * (1024 if m.group(i + 1) == "G" else 1) for i in (3, 1))
+
+
 def swap_mb() -> float | None:
-    """This Mac's swap in use, in MB, from `sysctl -n vm.swapusage` ("total = 2048.00M  used = 1023.25M  free = ..."); None when
-    unread."""
-    m = re.search(r"used = ([\d.]+)([MG])", _out(["sysctl", "-n", "vm.swapusage"]))
-    return None if not m else float(m.group(1)) * (1024 if m.group(2) == "G" else 1)
+    """This Mac's swap in use, in MB; None when unread."""
+    u = _swap()
+    return None if u is None else u[0]
+
+
+def swap_pct() -> float | None:
+    """This Mac's swap in use as a percentage of its swap total; None when unread or the total is 0."""
+    u = _swap()
+    return round(100 * u[0] / u[1], 1) if u and u[1] else None
 
 
 RSS_DEFAULT_MB = 200  # one writer's memory when no `claude` process runs to measure
