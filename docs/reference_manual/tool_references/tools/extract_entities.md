@@ -47,6 +47,7 @@ Extract named entities (people, places, dates, organizations) from text
 | `chunk_size_chars` | integer | 0 | Chunk large input text above this character budget (0=auto). |
 | `deduplicate` | boolean | yes | Remove duplicates. |
 | `entity_types` | array | ["people", "organizations", "locations", "dates"] | Entity types. |
+| `guide` | string | — | Id of an extraction guide (reviewed, tested or shipped) whose rules for this step are added to the prompt. |
 | `include_context` | boolean | no | Show context. |
 | `match_mode` | string | prefer | Match mode. One of: prefer, strict, inform. |
 | `max_items` | integer | 10 | List max items. |

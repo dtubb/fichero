@@ -643,6 +643,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/examples.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/expert_read.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_answers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_overrides.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/guide_research.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/guides.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/hands.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/how.py
