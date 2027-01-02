@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import XCTest
 
 /// The library's tier selector (2026-08-22).

@@ -648,12 +648,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
 - `code-org.core.cluster-engine-client` [GAP] — The client glue and the small shared rules every other cluster
   names: `Services/APIClient*.swift`, `EngineConfig`, `ChangeStreamTransport`, `LibraryChangeStream`,
   `Models/ObservableDomainStore.swift`, the `*ServiceTypes.swift` wire bundles with no view type in them,
-  `Services/StorageResource/`, `ErrorService`, `PersonFacingError`, `Models/ErrorModel.swift`, `InFlightCoalescer`,
+  `Services/StorageResource/`, `ErrorService`, `PersonFacingError`, `ErrorModel.swift`, `InFlightCoalescer`,
   `ImageFetchGate`, `CoalescingSaveRunner`, `AnyCodable`, and the engine-lifetime policies (`EmbeddedEngineVersionCheck`,
   `TerminationDeadlinePolicy`, `UDSSocketProbe`, `SandboxEnvironment`); about 35 files, 19 same-name test files.
   The scan says the first try stops on three pairing files it names; they ride with this cluster (#1944; issue to
   file). Test (to write): the moved test files under fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/
   (`InFlightCoalescerTests.swift`, `PersonFacingErrorTests.swift`).
+  Built so far (#9272): `InFlightCoalescer`, `PersonFacingError`, `ErrorModel`, `ErrorService`, `CoalescingSaveRunner`, `LogExport`,
+  `PerfWorkload`, `LibraryLevel`, `MultiuserSwitchWords` and their nine suites are in the package under `EngineClient/`; `APIClient*.swift` and the rest wait.
 - `code-org.core.cluster-segments` [GAP] — The segment types and geometry: `Models/Segment*.swift`,
   `Models/Segments/`, `Models/ReadingOrder/`, `Models/Selection/`, `ReadFlag`, `FlaggedLines`, `BoundingBoxGeometry`,
   `PDFRegionGeometry`, `PreviewImageGeometry`, `PreviewMarqueeSelection`, `PageRegionSummary`, `CutMarks`,
