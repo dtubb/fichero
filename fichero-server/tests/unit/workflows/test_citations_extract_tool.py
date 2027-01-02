@@ -92,3 +92,67 @@ async def test_citations_extract_dedupes_numeric_and_footnote_hits(db, monkeypat
     assert len(result["claims"]) == 1
     claims = db.query(KnowledgeClaim, source_document_id=page.id)
     assert len(claims) == 1
+
+
+@pytest.mark.asyncio
+async def test_each_citation_link_keeps_its_citing_sentence_page_and_target(db, monkeypatch):
+    # #9390: a fixture article with three citation markers gives three links; each
+    # link carries the sentence that holds its marker, the page it sits on, and
+    # the resolved bibliography record of the work it names.
+    source = Document(name="Essay", doc_type=DocType.file)
+    page = Document(
+        name="Essay p3",
+        doc_type=DocType.page,
+        parent_id=source.id,
+        sequence=3,
+        page_content=(
+            "Earlier work builds on this model [1]. The data come from a survey [2]. "
+            "Results disagree with the older view [3].\n\n"
+            "References\n"
+            "[1] Doe, Jane. 1999. Alpha Work. Journal One.\n"
+            "[2] Roe, Sam. 2000. Beta Work. Journal Two.\n"
+            "[3] Poe, Ann. 2001. Gamma Work. Journal Three."
+        ),
+    )
+    db.save(source)
+    db.save(page)
+
+    titles = iter(["Alpha Work", "Beta Work", "Gamma Work"])
+    authors = iter([["Doe, Jane"], ["Roe, Sam"], ["Poe, Ann"]])
+    years = iter(["1999", "2000", "2001"])
+
+    class _Parsed:
+        def __init__(self):
+            self.authors = next(authors)
+            self.year = next(years)
+            self.title = next(titles)
+            self.journal_or_publisher = ""
+            self.doi = ""
+            self.url = ""
+
+    async def _fake_parse(*args, **kwargs):
+        return _Parsed()
+
+    monkeypatch.setattr(citations_module, "chat_structured_with_fallback", _fake_parse)
+
+    result = await citations_module.extract_citations_for_document(
+        db,
+        source,
+        LLMConfig(provider="openai", model="gpt-4o-mini"),
+    )
+
+    assert len(result["claims"]) == 3
+    claims = db.query(KnowledgeClaim, source_document_id=page.id)
+    assert len(claims) == 3
+    by_title = {c.metadata["citation_entry"]["title"]: c for c in claims}
+    assert set(by_title) == {"Alpha Work", "Beta Work", "Gamma Work"}
+    expected = {
+        "Alpha Work": "Earlier work builds on this model [1].",
+        "Beta Work": "The data come from a survey [2].",
+        "Gamma Work": "Results disagree with the older view [3].",
+    }
+    for title, sentence in expected.items():
+        claim = by_title[title]
+        assert claim.source_page_label == "3"
+        assert claim.metadata["inline_citation"]["sentence"] == sentence
+        assert claim.metadata["citation_entry"]["year"] in {"1999", "2000", "2001"}
