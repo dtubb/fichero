@@ -143,6 +143,6 @@ def test_a_new_view_or_app_file_without_a_ui_framework_or_view_type_goes_into_th
     why = _judge(_APP + "App/Engine.swift", "struct Engine {}\n")
     assert why and core in why and "imports no UI framework" in why, why
     assert _judge(_APP + "Views/Library/Row.swift", "import SwiftUI\nstruct Row {}\n") is None
-    assert _judge(_APP + "App/Boot.swift", "import AppKit\nstruct Boot {}\n") is None
+    assert _judge(_APP + "App/Boot.swift", "import SwiftUI\nstruct Boot {}\n") is None
     assert _judge(_APP + "Views/Library/Names.swift", "import Foundation\nstruct Names { let r: ThingRow }\n") is None
     assert _judge(_APP + "Views/Library/Row.swift", "import SwiftUI\nstruct Row {}\n", dirs={core + "Library"}) is None
