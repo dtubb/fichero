@@ -357,10 +357,13 @@ def _holder_still_running(profile_id: str, requester: str | None) -> str | None:
     return holder if holder in jobs.live_run_ids() else None
 
 
-def _claim_served(profile_id: str, requester: str | None) -> None:
-    """The requesting run holds the served model unless another live run already does."""
-    if requester is not None and _holder_still_running(profile_id, requester) is None:
-        _SERVED_HOLDER[profile_id] = requester
+def _claim_served(profile: LocalProviderProfile, requester: str | None) -> None:
+    """The requesting run holds the served model unless another live run already does. Its row says so (Activity, #9373)."""
+    from fichero_server.execution import jobs
+
+    if requester is not None and _holder_still_running(profile.id, requester) is None:
+        _SERVED_HOLDER[profile.id] = requester
+        jobs.note_call_reason(f"Holds the local model server ({profile.model_id})")
 
 
 async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager, requester: str | None) -> None:
@@ -369,6 +372,7 @@ async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager, 
     reason, and the server keeps running."""
     import time
 
+    from fichero_server.execution import jobs
     from fichero_server.llm import LocalModelUnavailableError
     from fichero_server.llm.local_inference import reads_in_flight
 
@@ -379,6 +383,8 @@ async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager, 
         holder = _holder_still_running(existing.profile.id, requester)
         if (not busy and holder is None) or time.monotonic() >= deadline:
             break
+        if holder is not None:
+            jobs.note_call_reason(f"Waiting for the local model server: {holder} holds {model}")
         await asyncio.sleep(_RELEASE_LOOK_AGAIN_SECONDS)
     if holder is not None:
         raise LocalModelUnavailableError(
@@ -403,7 +409,7 @@ async def manager_serving(model_id: str) -> LocalInferenceServiceManager:
     existing = _MANAGERS.get(profile.id)
     if existing is not None and existing.profile == profile:
         _stop_when_idle(existing)
-        _claim_served(profile.id, requester)
+        _claim_served(profile, requester)
         return existing
     if existing is not None:
         await _wait_for_reads_before_switch(existing, requester)
@@ -413,11 +419,11 @@ async def manager_serving(model_id: str) -> LocalInferenceServiceManager:
         current = _MANAGERS.get(profile.id)
         if current is not None and current is not existing and current.profile == profile:
             _stop_when_idle(current)
-            _claim_served(profile.id, requester)
+            _claim_served(profile, requester)
             return current
     manager = _new_manager(profile)
     _stop_when_idle(manager)
-    _claim_served(profile.id, requester)
+    _claim_served(profile, requester)
     return manager
 
 
