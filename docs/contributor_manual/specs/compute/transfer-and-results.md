@@ -106,8 +106,11 @@ sending to a private target does not.
 
 A work package is a folder with two things in it:
 
-- `job.json` — **[GAP]** (#5239) what to run (a workflow and its settings, or a training recipe), the version it
-  was made by, the models it needs by card id, and the identities of its inputs;
+- `job.json` — **[PARTIAL]** (#5239) what to run (a workflow and its settings, or a training recipe), the version it
+  was made by, the models it needs by card id, and the identities of its inputs; *Built:* the format version, the
+  step's reader and card, the model file by its package path and the input ids, pinned by
+  `fichero-server/tests/unit/remote_read/test_read_package.py::test_the_job_file_names_its_version_step_card_and_input_ids`.
+  *Not built:* a training recipe as the step; the package carries read steps only.
 - `objects/`: the inputs, each stored under its sha256.
 
 Beside them, `manifest.json` is an ordinary `SyncManifest` over those objects. There are no
