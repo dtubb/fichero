@@ -9,8 +9,6 @@ the route the app calls, undo through the audit trail.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 import fichero_server.api.main  # noqa: F401  (registers every action)
@@ -18,12 +16,13 @@ from fichero_server.api.routes.document.reading_orders import as_written_order
 from fichero_server.api.routes.document.segment_readings import document_text
 from fichero_server.models import Document, Segment, SegmentPass
 from fichero_server.models.reading_orders import ReadingOrderEntry
+from tests.corpus_layout import set_or_absent
 from tests.unit.api.test_page_text_follows_the_file import CHINESE, CLM, _import
 
-CHEROKEE = Path(
-    "/Users/danieltubb/Fichero Test Corpus/Cherokee and English - Cherokee Phoenix newspaper, 1828 "
-    "(ALTO 2, inch1200)/cherokee-phoenix_1828030601_0002.xml"
-)
+CHEROKEE = (
+    set_or_absent("Cherokee and English - Cherokee Phoenix newspaper, 1828 (ALTO 2, inch1200)")
+    / "cherokee-phoenix_1828030601_0002.xml"
+)  # the test corpus's set, by its original name (#9504)
 
 
 def _pass_id(db, doc_id: str) -> str:

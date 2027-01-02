@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _engine import CORPUS, IMAGE_SUFFIXES, LIBRARY, OUT, client, engine, load, save, wait_for_load  # noqa: E402
+from corpus_layout import find_set  # noqa: E402
 
 #: key -> (corpus subfolder, stems to take). One of each hard shape.
 SELECTION: dict[str, tuple[str, list[str]]] = {
@@ -67,7 +68,9 @@ STAGING = OUT / "staging"
 
 def stage(key: str) -> Path:
     folder, stems = SELECTION[key]
-    src = CORPUS / folder
+    src = find_set(folder, CORPUS)
+    if src is None:
+        raise SystemExit(f"{folder!r} is not in the test corpus at {CORPUS} (set FICHERO_TEST_CORPUS to its root)")
     dest = STAGING / key
     if dest.exists():
         shutil.rmtree(dest)

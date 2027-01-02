@@ -29,8 +29,11 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "fichero-server/tests"))
+import corpus_layout  # noqa: E402  (the corpus root and layout, shared with the tests: #9504)
+
 PYTHON = "/Users/danieltubb/code/fichero/.venv/bin/python"
-CORPUS = Path.home() / "Fichero Test Corpus"
+CORPUS = corpus_layout.root()  # $FICHERO_TEST_CORPUS, or ~/Fichero Test Corpus
 LIBRARY_ROOT = Path.home() / "Fichero Test Library"
 #: `ACCEPTANCE_LIBRARY` names a FRESH package for a re-run (a package NAME only, placed under
 #: LIBRARY_ROOT): create_library refuses an existing one, and an earlier run's library is

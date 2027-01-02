@@ -1223,7 +1223,7 @@ def _remote_run(name, argv, root, timeout_s, cfg: Config, extra: dict | None, cw
     host = (remote := remote or cfg.remote).partition(":")[0]
     try:
         rdir = _ship(root, cfg, remote)
-        py = lock_venv.python(_ssh, host, _gate_python(cfg, gate := rdir.rsplit('/', 1)[0]), gate, cfg.lock_venv and f"{rdir}/{cfg.lock_venv}")  # #7766
+        py = lock_venv.python_journaled(_ssh, host, _gate_python(cfg, gate := rdir.rsplit('/', 1)[0]), gate, cfg.lock_venv and f"{rdir}/{cfg.lock_venv}", name)  # #7766, #9315
     except OSError as e:
         return _remote_down(cfg, str(e), remote)
     sub = lambda x: str(x).replace(str(root), rdir)  # noqa: E731

@@ -11,7 +11,7 @@ import json
 import statistics
 from pathlib import Path
 
-from fichero_builder import throughput
+from fichero_builder import history, throughput
 
 TIERS = ("small", "frontier")
 STAMPS = {"queued": "queued", "sent": "sent", "done": "done", "checking": "first_check", "train": "boarded", "landed": "landed"}
@@ -113,19 +113,29 @@ def hourly(rs: list[dict], hours: float = 1.0, since: str = "") -> dict:
     n, c = len(landed), len(closed)
     lead = [_minutes(s["queued"], s["landed"]) for s in landed if s["queued"]]
     ph = phase_minutes(landed)
+    # #9315: the cache rows of the window: a hosted Swift build's cache_hit (its seconds are the build) and a remote lock venv's cache
+    cis = [r for r in rs if r.get("event") == "ci" and str(r.get("ts", "")) >= since]
+    swift = [{"cache": "hit" if r["cache_hit"] else "miss", "seconds": r.get("seconds")} for r in cis if r.get("state") == "hosted-swift" and r.get("cache_hit") is not None]
     return {"hours": hours, "landings_per_h": round(n / hours, 2), "closed_per_h": round(c / hours, 2), "landed": n, "closed": c,
             "usd_per_landing": {t: round(usd[t] / n, 2) for t in TIERS} if n else None, "tokens_per_landing": {t: round(tokens[t] / n) for t in TIERS} if n else None,
             "usd_per_closed": {t: round(usd[t] / c, 2) for t in TIERS} if c else None, "tokens_per_closed": {t: round(tokens[t] / c) for t in TIERS} if c else None,
             "median_queued_to_landed_min": round(statistics.median(lead), 1) if lead else None,
-            "busiest_wait": max(ph, key=ph.get) if any(ph.values()) else None}
+            "busiest_wait": max(ph, key=ph.get) if any(ph.values()) else None,
+            "cache": {"swift": history.cache_rates(swift), "python": history.cache_rates([r for r in cis if r.get("state") == "lock-venv"])}}
 
 
 def line(h: dict) -> str:
     def by(x):
         return "-" if x is None else "/".join(f"{x[t]:g}" for t in TIERS)
+
+    def cache(c):  # "0.5 (build 600 s)"; "-" with no rows
+        if c["hit_rate"] is None:
+            return "-"
+        return f"{c['hit_rate']:g} (build {c['median_build_s']:g} s)" if c["median_build_s"] is not None else f"{c['hit_rate']:g}"
     return (f"last {h['hours']:g}h: landings {h['landings_per_h']}/h, closed {h['closed_per_h']}/h; per landing {by(h['usd_per_landing'])} USD "
             f"and {by(h['tokens_per_landing'])} tokens (small/frontier); per closed {by(h['usd_per_closed'])} USD; median queued-to-landed "
-            f"{h['median_queued_to_landed_min']} min; busiest wait {h['busiest_wait'] or '-'}")
+            f"{h['median_queued_to_landed_min']} min; busiest wait {h['busiest_wait'] or '-'}; cache swift {cache(h['cache']['swift'])}, "
+            f"python {cache(h['cache']['python'])}")
 
 
 def measures(rs: list[dict], swap_pct: float | None = None) -> dict:

@@ -20,9 +20,10 @@ import pytest
 import fichero_server.api.main  # noqa: F401  (registers every action)
 from fichero_server.models import Document, SegmentPass
 from fichero_server.models.segments import Segment
+from tests.corpus_layout import set_or_absent
 
 FIXTURE = Path(__file__).resolve().parents[1] / "formats" / "fixtures" / "corpus" / "ajami_fulfulde_elit-wan-00130-001r.alto.xml"
-AJAMI = Path.home() / "Fichero Test Corpus" / "Fulfulde in Arabic script (Ajami) - West African manuscript (right-to-left)"
+AJAMI = set_or_absent("Fulfulde in Arabic script (Ajami) - West African manuscript (right-to-left)")  # by original name (#9504)
 
 
 def _jpeg() -> bytes:
