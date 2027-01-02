@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, lanes_file
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
 from fichero_builder.rules_feed import publish_rules, rules_doc
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
@@ -275,12 +275,12 @@ def requeue_lost_trains() -> list[str]:
     return sorted(lost)
 
 
-def _live_train_ids() -> set:
-    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume."""
+def _live_train_ids(published: bool = False) -> set:
+    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume; and, when `published` is True, the loop's last tick's (#8744: only a send-back in another process passes True)."""
     live = set(RESUME)
     if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
         live.add(FIRST_TID[0])
-    return (live | {x.get("tid", "") for x in (SECOND, HOSTED) if x.get("thread") and x["thread"].is_alive()}) - ABANDONED
+    return (live | {x.get("tid", "") for x in (SECOND, HOSTED) if x.get("thread") and x["thread"].is_alive()} | (queue_withdraw.published_live() if published else set())) - ABANDONED
 
 
 TRAIN_GRACE_S = 300  # #7726: the loop's own deadline is [train].max_run_min plus this, so the train's inner deadline normally ends it first
@@ -3340,7 +3340,7 @@ def prune_remote(lane: dict, common: str, ref: str, branch: str) -> None:
     if not _fully_on(common, ref, "FETCH_HEAD"):
         _cleanup_row(lane, "", f"{remote}/{branch}", "kept", f"{remote}/{branch} kept: it has commits not on {ref}")
         return
-    r = _cg(common, "push", "-q", remote, "--delete", branch)
+    r = _cg(common, "push", "-q", remote, f"--force-with-lease=refs/heads/{branch}:{_cg(common, 'rev-parse', 'FETCH_HEAD').stdout.strip()}", "--delete", branch)  # #8746: lease on the head the check read
     _cleanup_row(lane, "", f"{remote}/{branch}", "removed" if r.returncode == 0 else "kept",
                  f"{remote}/{branch} " + ("deleted: fully on " + ref if r.returncode == 0 else f"kept: {(r.stderr or r.stdout).strip()[-200:]}"))
 
@@ -3867,6 +3867,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
     if held_waiting and not base_tid and not beside and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
         tid, spec = _board(held_waiting[:1], base_tid)
+        if not spec:  # #8756: the probe's step was paused since it was picked
+            return None
         check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
         PROBE_TID[0] = tid
         return tid, spec, 1, len(held) - 1 + len(waiting), ""
@@ -3914,26 +3916,13 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     waiting = waiting[:size]
     left = n - len(waiting)  # the rest wait for the next train
     tid, spec = _board(waiting, base_tid, "-h" if hosted else "-2")
-    return tid, spec, size, left, area
+    return (tid, spec, size, left, area) if spec else None  # #8756: none still waits (a paused lane): no train
 
 
 def _board(waiting: list, base_tid: str, tag: str = "-2") -> tuple[str, list]:
-    """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
-    tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + (tag if base_tid else "")
-    spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"], "owed": list(s.get("owed") or [])} for x, s in waiting]  # the owed tests board with the step
-    with journal.Lock("queue"):
-        lanes = load()
-        for i, (x, s) in enumerate(waiting):
-            st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
-            st["train_id"], st["train_pos"] = tid, i
-            for k in ("train_due", "waits_for", "waits_why"):
-                st.pop(k, None)
-            if base_tid:
-                st["train_base"] = base_tid  # it lands only after every step of that train
-            else:
-                st.pop("train_base", None)
-        save(lanes)
-    return tid, spec
+    """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec); ("", []) when none still
+    waits: a lane paused since the decision does not board (#8756, train_seats.board)."""
+    return train_seats.board(waiting, base_tid, tag, _now, load, save, _waiting_for_train)
 
 
 def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
@@ -4070,7 +4059,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
         return
     if DRAIN[0]:  # new builder code on disk (a follow): no train starts on the old code, so the re-exec comes when the running one ends
         return
-    if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
+    if root_ := getattr(procs, "root", "") or "":  # #8720: the gate holds for every [train] setting, not only infra_is_not_red
         if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
             if RULES_ALERT[0] != why and not (FOLLOW_BEFORE_REFUSE[0] and rules_newer_follow(None, root_)):  # #9191: follow first (re-exec), no alert
                 RULES_ALERT[0] = why
@@ -4237,8 +4226,8 @@ def rules_problem(root) -> str:
 
 
 def _owed_short(st: dict, res: train.Result) -> list:
-    """The tests a step owes that the train's whole-tests rung did not run."""
-    ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
+    """The tests a step owes that the train's whole-tests rung did not run; only rows on the train's candidate count (#8748)."""
+    ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") and r.get("on", "") in ("", getattr(res, "candidate", "")) for d in r.get("dirs") or ()}
     return sorted(set(st.get("owed") or ()) - ran)
 
 
@@ -4431,7 +4420,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
-    _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607
+    _safe(queue_withdraw.publish_live, _live_train_ids(published=False)), _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607, #8744
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")
@@ -4666,7 +4655,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     writer. One `capacity` row per change, with its reason. The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with
     fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.free_mb: one sysctl; session_rss_mb: one ps) is read here, once `[loop].lanes_max` or `[queue].workers_max` is set, unless the caller passes it. #9403: with `[queue].workers_max` set (worker_count.pressure_why, .calm) it
     is also the cap when lanes_max is unset, the floor is 2, a runner unreachable, swap over 85% or the 15-minute load over the land machine's ceiling take one off, and one goes on only under half that ceiling; one such step per 10 minutes."""
-    if not (top := LANES_MAX[0] or worker_count.workers_max(root)):
+    if not (top := LANES_MAX[0] or worker_count.workers_max(root)) or not workers_n:  # #8753: workers = 0 starts nothing; the floor does not raise it
         WRITERS[0] = 0
         return 0
     free_mb, rss_mb = (budget.free_mb(), budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)

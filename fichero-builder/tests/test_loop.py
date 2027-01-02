@@ -4280,3 +4280,15 @@ def test_a_drain_holds_no_check_start_while_a_train_runs_9189(monkeypatch):
     assert queue.check_drain() is False and work.DRAINING[0]() is False, "a running train: checks start"
     monkeypatch.setattr(queue, "DRAIN", [False])
     assert queue.check_drain() is False
+
+
+def test_workers_zero_starts_no_lane_even_when_lanes_max_is_set(state, monkeypatch):  # #8753
+    """dev-workflows.queue.workers-zero-stops-starts: [queue].workers = 0 starts no lane. With [loop].lanes_max set the adaptive count
+    raised that 0 to its floor of 1, and a lane started."""
+    lane(state)
+    fake = Fake()
+    monkeypatch.setattr(queue, "LANES_MAX", [3])
+    cur = queue.follow_capacity(state, 0, slots=4, per_core=0.1, spent=0, swap_mb=0.0, pressure="normal", now=1000.0, free_mb=1e5, rss_mb=200.0)
+    assert cur == 0 and queue.WRITERS[0] == 0, "workers = 0 stays 0 whatever lanes_max says"
+    queue.tick(fake.procs, {}, workers_n=cur, push=False, out=lambda s: None)
+    assert fake.starts == [], "no lane starts while workers = 0"
