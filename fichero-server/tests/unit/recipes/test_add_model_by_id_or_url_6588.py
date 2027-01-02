@@ -106,3 +106,19 @@ def test_more_than_fifty_keys_are_refused(client, store):
     asked = {"scripts": "Latn", "languages": "es", "worth_only": "false"}
     assert client.get("/api/recipes/candidates", params={**asked, "keys": [f"acme/m{i}" for i in range(50)]}).status_code == 200
     assert client.get("/api/recipes/candidates", params={**asked, "keys": [f"acme/m{i}" for i in range(51)]}).status_code == 422
+
+
+def test_a_vision_model_added_by_address_is_a_remote_card_placed_on_hf_jobs_not_an_mlx_only_one(store, monkeypatch):
+    """#9401 item 1: a transformers VLM added by address runs on Hugging Face Jobs, as the searched ones do."""
+    monkeypatch.setattr(discovery, "remote_compute", lambda price=True: {
+        "available": True, "where": "Hugging Face Jobs", "flavor": "a10g-small", "price_per_hour_usd": None, "why": ""})
+    monkeypatch.setattr(discovery, "_catalogue_repo", lambda repo: False)
+    listing = {"modelId": "acme/vlm-reader", "pipeline_tag": "image-text-to-text",
+               "tags": ["safetensors", "license:other", "license_name:qwen-research"], "safetensors": {"total": 8_000_000_000}}
+    key = discovery.add_by_address("acme/vlm-reader", fetch_model=lambda repo: listing, fetch_card=lambda repo: None)
+    assert key == "remote:acme/vlm-reader"
+    card = discovery.hub_cards(None, runnable_only=False)[0]
+    assert card.runs_on == discovery.REMOTE_RUNS_ON and card.runs_here and card.id.startswith("remote:hf/")
+    from fichero_server.recipes.where_it_runs import places_it_can_run
+    places = {o["place"]: o for o in places_it_can_run(card, this_mac_gb=16, hf_ready=True, clusters=())}
+    assert places["hf-jobs"]["can"] is True

@@ -1729,7 +1729,13 @@ def add_by_address(address: str, *, fetch_model: Callable[[str], dict[str, Any] 
         if model is None:
             raise LookupError(f"{ident} was not found on Hugging Face")
         model = {**model, "modelId": ident}
-        card = _hf_card(model, "A model you added", "added by you by its Hugging Face id", frozenset())
+        what, wanted = "A model you added", frozenset()
+        if _is_adapter(model) or (_remote_vlm(model) and not _catalogue_repo(ident)):
+            # A transformers model or an adapter runs on Hugging Face Jobs, as the searched ones do (#9401), never as an MLX-only card.
+            remote = remote_compute(price=False)
+            card = (_adapter_card if _is_adapter(model) else _remote_card)(model, what, remote, wanted)
+        else:
+            card = _hf_card(model, what, "added by you by its Hugging Face id", wanted)
         text = fetch_card(ident)
         read = parse_card_text(text) if text else None
         from dataclasses import replace
