@@ -335,6 +335,25 @@ def _stop_served(reason: str) -> tuple[int, int]:
     return stopped, kept
 
 
+async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager) -> None:
+    """A switch stops the served model only after the calls still reading from it end (#9373: the 8B was stopped under
+    another run's read). Past `SERVED_RELEASE_WAIT_SECONDS` the switch is refused with the reason, and the server keeps
+    running."""
+    import time
+
+    from fichero_server.llm import LocalModelUnavailableError
+    from fichero_server.llm.local_inference import reads_in_flight
+
+    deadline = time.monotonic() + SERVED_RELEASE_WAIT_SECONDS
+    while (busy := reads_in_flight()) and time.monotonic() < deadline:
+        await asyncio.sleep(_RELEASE_LOOK_AGAIN_SECONDS)
+    if busy:
+        raise LocalModelUnavailableError(
+            f"{existing.profile.model_id} is still serving another run: {busy} call(s) still reading from it after "
+            f"{SERVED_RELEASE_WAIT_SECONDS:.0f} s, so the switch is refused and the model keeps running. Try again when "
+            "those runs end.")
+
+
 async def manager_serving(model_id: str) -> LocalInferenceServiceManager:
     """The manager whose server serves `model_id`, switching models if another is loaded (#5520).
 
@@ -348,6 +367,7 @@ async def manager_serving(model_id: str) -> LocalInferenceServiceManager:
         _stop_when_idle(existing)
         return existing
     if existing is not None:
+        await _wait_for_reads_before_switch(existing)
         await existing.stop()
         # Another caller may have switched while this one waited for the stop (#5534): use its
         # manager rather than start a second server on the same port.
