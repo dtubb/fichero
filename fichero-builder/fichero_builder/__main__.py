@@ -283,6 +283,7 @@ def main(argv=None) -> int:
     tp.add_argument("--state")
     mt = sub.add_parser("metrics", help="the one hourly line the owner reads: landings and closes per hour, tokens and USD per landing by tier, median queued-to-landed, busiest wait (plan.efficiency.hourly-line)")
     mt.add_argument("--hours", type=float, default=1.0), mt.add_argument("--json", action="store_true"), mt.add_argument("--state")
+    mt.add_argument("--by-role", action="store_true", help="also print each day's tokens, USD and sessions per role, with the cache and output split where the rows carry it (#9268)")
     hl = sub.add_parser("health", help="the hourly builder numbers beside their targets: landings, trains, outcomes, waits, backlog, builds, waste (local.health.hourly-numbers)")
     hl.add_argument("--hours", type=float, default=1.0), hl.add_argument("--json", action="store_true"), hl.add_argument("--state")
     hl.add_argument("--strict", action="store_true", help="exit 1 when any number is off target")
