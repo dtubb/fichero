@@ -775,6 +775,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   `fichero-builder/tests/test_lane_role.py::test_a_workers_command_starts_in_a_directory_it_made_with_tmpdir_and_pytest_basetemp_inside_it`,
   `fichero-builder/tests/test_adapters.py::test_the_workers_tmpdir_and_pytest_basetemp_reach_the_session_command_not_the_tmux_servers_environment`.
   Serves: reliable.
+- `local.queue.retry-starts-from-recorded-head` [PARTIAL] (#9314) — a start (a retry or a fresh session) whose tree was reset behind the step's recorded head (queue.json `head`) is moved to that head before the rebase: `work.restore_head` fetches the head from the engine's bundle when the tree lacks it, and resets only a clean tree that is an ancestor of the head; a dirty tree, or one neither behind nor ahead of the head, is left alone and the start refuses with the reason. Built: `fichero-builder/fichero_builder/work.py` (`restore_head`), `fichero-builder/fichero_builder/queue.py` (the start, before `do_rebase`). Not built yet: a DONE with an empty range quoting the last head, and parking a branch still empty after its retries. Tests: `fichero-builder/tests/test_work_verb.py::test_restore_head_puts_a_tree_reset_behind_the_steps_head_back_on_it`, `::test_restore_head_leaves_a_dirty_tree_and_a_tree_past_the_head_alone`, `fichero-builder/tests/test_lane_role.py::test_a_start_restores_the_steps_recorded_head_before_the_rebase`. Serves: reliable.
   Tests: test file fix 2026-12-24 (#8211): in `test_lane_role.py` the handoff fake's ended session reports its own turns
   and tokens, since `run.run` skips a reading equal to them; this bullet's tests are unchanged.
 - `local.queue.batch.one-step-many-parts` [OK] (#6589; owner 2026-11-24: one landing costs about 10 minutes of checks, a review and a rebase) — `[queue].batch_max`
@@ -5811,6 +5812,7 @@ scratch dirs in one morning. The journal is 46.6 MB and 83% of it is loop tick r
   `fichero-builder/tests/test_dry_run.py::test_a_lowered_cap_in_the_root_rules_parks_on_the_next_tick`,
   `fichero-builder/tests/test_dry_run.py::test_unreadable_rules_mid_run_alert_once_and_keep_the_last_figures`,
   `fichero-builder/tests/test_watcher.py::test_the_loop_publishes_the_owners_spend_and_models_for_the_jailed_run`. → #6851
+  **Built** (#9331): the tick reads `harness.toml` once per change of the file (`fichero-builder/fichero_builder/toml_cache.py`, read by `watcher.table`, `models.load` and `queue.reload_rules`/`load_cfg`), builds the rules once for every lane, and rewrites a lane's `rules.json` only when its content changed or the file is new. Tests `fichero-builder/tests/test_harness_toml_cache.py::test_three_ticks_over_an_unchanged_harness_toml_parse_and_write_nothing_after_the_first`, `::test_an_edit_to_harness_toml_is_picked_up_on_the_next_tick`.
 - `local.perf.day-cap-counts-live-sessions` [OK] — the day's spend is the finished sessions' rows plus the running
   cost of every live session, so the cap holds with any number of workers. **Built** 2026-11-21: each run rewrites
   `<state>/live/<name>.json` with its running cost every tick, zeroes it at a handoff and removes it at its end; the spend a

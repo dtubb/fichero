@@ -4,9 +4,10 @@ silent fallback. A role changes model only by someone editing the file. Imports 
 from __future__ import annotations
 
 import re
-import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+
+from fichero_builder import toml_cache
 
 ROLES = ("builder", "reviewer", "spec-writer", "helper", "researcher", "manager")  # manager: reads and answers the loop's alerts
 
@@ -41,8 +42,7 @@ def up_model(model: str, up: str) -> str:
 
 
 def load(root) -> dict:
-    f = Path(root) / "harness.toml"
-    return tomllib.loads(f.read_text()).get("models", {}) if f.is_file() else {}
+    return toml_cache.parse(Path(root) / "harness.toml").get("models", {})  # #9331: parsed once per change of the file
 
 
 def for_role(cfg: dict, role: str, spend=None) -> Model:

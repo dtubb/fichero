@@ -12,6 +12,8 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from fichero_builder import toml_cache
+
 
 KEYS = {"window", "handoff_at", "handoff_tokens", "session_usd", "day_usd", "silent_s", "prices", "metered", "week_usd"}
 ALWAYS_METERED = ("openrouter",)  # bills by use whatever the file says: a role on it never starts without a weekly figure
@@ -53,7 +55,7 @@ def load(root) -> Spend:
 def table(root) -> dict:
     """The raw [spend] table of `<root>/harness.toml` with this machine's own override merged over it."""
     f = Path(root) / "harness.toml"
-    t = tomllib.loads(f.read_text()).get("spend", {}) if f.is_file() else {}
+    t = toml_cache.parse(f).get("spend", {})  # #9331: parsed once per change of the file
     if (local := local_file(root)) is not None:  # this machine's own caps (manager 2026-11-02)
         t = {**t, **tomllib.loads(local.read_text()).get("spend", {})}
     return t

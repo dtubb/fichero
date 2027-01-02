@@ -248,3 +248,15 @@ def for_worker(text: str, lane_id: str, owner_paths: re.Pattern = OWNER_PATH, ca
         out = ruled
         notes.append("the lane's rulings")
     return out, notes
+
+
+def findings_note(lane_id: str, findings_dir: str) -> str:
+    """The section a brief carries so a worker writes its bugs as findings, never as issues (#9351, intake.finding.workers-write-only-findings):
+    the directory to write each finding to, and the schema the intake reader checks. The field names and severities come from intake."""
+    from fichero_builder import intake  # imported here: intake reads the files and labels that brief_tool does not need
+    fields = ", ".join(f"`{k}`" for k in intake.REQUIRED)
+    optional = ", ".join(f"`{k}`" for k in intake.OPTIONAL)
+    return (f"## Findings ({lane_id})\n"
+            f"Write each bug you find as one JSON file in `{findings_dir}`. Write a finding, never an issue: the builder intake files it.\n"
+            f"Required fields: {fields}. Optional fields: {optional}. `source` is an object with `lane` and `commit`. "
+            f"`severity` is one of {', '.join(intake.SEVERITIES)}.\n")

@@ -119,6 +119,33 @@ def ensure_worktree(a, new_branch: str) -> str:
     return "" if r.returncode == 0 else f"the worktree could not be made: {(r.stderr or r.stdout).strip()[-300:]}"
 
 
+def restore_head(a, head: str, bundle_of=None) -> str:
+    """#9314: a retry or a fresh session whose tree was reset behind the step's recorded head starts from that head, not from the base.
+    A tree whose HEAD is an ancestor of `head` is moved to it (`reset --hard`), fetching the head from `bundle_of()` (a (path, ref)
+    pair, called only when the tree lacks the object). A tree that already holds `head`, or a dirty one, is left as it is; a tree
+    neither behind nor ahead of `head` is named, not moved. '' or why."""
+    if not head or not Path(a.worktree).exists():
+        return ""
+    g, wt = shlex.quote(jail_git()), shlex.quote(str(a.worktree))
+    if as_worker(a, f"{g} -C {wt} cat-file -e {head}^{{commit}}").returncode and bundle_of:
+        bundle, ref = bundle_of()
+        r = as_worker(a, f"{g} -C {wt} fetch -q --no-tags {shlex.quote(str(bundle))} {shlex.quote('refs/heads/' + ref)}")
+        if r.returncode:
+            return f"the step's head {head[:9]} could not be fetched into the tree: {(r.stderr or r.stdout).strip()[-200:]}"
+    if as_worker(a, f"{g} -C {wt} merge-base --is-ancestor {head} HEAD").returncode == 0:
+        return ""  # the tree holds the head (and maybe commits past it)
+    cur = as_worker(a, f"{g} -C {wt} rev-parse --short HEAD").stdout.strip()
+    if as_worker(a, f"{g} -C {wt} merge-base --is-ancestor HEAD {head}").returncode:
+        return f"the tree is at {cur}, neither behind nor ahead of the step's head {head[:9]}: not moved"
+    if as_worker(a, f"{g} -C {wt} status --porcelain --untracked-files=no").stdout.strip():
+        return f"the tree is at {cur}, behind the step's head {head[:9]}, and has uncommitted changes: not moved"
+    r = as_worker(a, f"{g} -C {wt} reset -q --hard {head}")
+    if r.returncode:
+        return f"the step's head {head[:9]} could not be restored: {(r.stderr or r.stdout).strip()[-200:]}"
+    journal.append("rebase", lane=a.name, branch="", state="head-restored", detail=f"the tree was at {cur}, behind the step's head {head[:9]}: reset to it")
+    return ""
+
+
 def do_run(a, model: str) -> str:
     """`builder run` as the jail user; the end is read from the SHARED journal (the cost row, and the worker row's worktree)."""
     j = _jail(a)

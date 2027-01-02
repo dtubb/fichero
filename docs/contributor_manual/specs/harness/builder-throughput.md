@@ -820,9 +820,9 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 7.2 — empty branches after retries are parked, not relanded (#9314)
-- Behaviours: (inferred from the issue title, to be named when the step is built)
-- Tests: a test in `fichero-builder/tests/`, named by the step
-- Files: `fichero-builder/fichero_builder/`queue.py`
+- Behaviours: `local.queue.retry-starts-from-recorded-head` (built: a start restores the step's recorded head; see building-fichero-locally.md); the parking is not built yet
+- Tests: `fichero-builder/tests/test_work_verb.py::test_restore_head_puts_a_tree_reset_behind_the_steps_head_back_on_it`, `fichero-builder/tests/test_lane_role.py::test_a_start_restores_the_steps_recorded_head_before_the_rebase`
+- Files: `fichero-builder/fichero_builder/queue.py`, `fichero-builder/fichero_builder/work.py`
 - Done when: a branch that is still empty after its retries is parked with a reason, and no further retry starts
 - Size: M
 
