@@ -875,7 +875,7 @@ The presenter that matches the rule exists: `FailureAlertPrompt` (`Models/Failur
 a title, one message of why and what to do, fix buttons, a dismiss) shown by `.failureAlert($prompt)`
 (`Views/Shell/Alert/FailureAlert.swift:6,27`). It is mounted for sharing and pairing
 (`FicheroApp.swift:408`) and the credit pause only. Four other families present errors:
-`ErrorService.shared.reportError` (`Services/ErrorService.swift:33`, shown at
+`ErrorService.shared.reportError` (`fichero/fichero-core/Sources/FicheroCore/EngineClient/ErrorService.swift:33`, shown at
 `Views/Shell/ContentView/ContentView.swift:929`; four call sites; its Retry button only clears the
 alert); `ExportPresentation.showError` (`App/Menus/ExportPresentation.swift:50`, an `NSAlert`, 13
 calls) with `RunRefusalAlert.show`; `CloudRefusalAlert`; and about 25 `.alert(` modifiers each bound
@@ -1712,7 +1712,7 @@ The manager files these; each cites its spec line. file:line is under `fichero/f
 |---|---|---|---|
 | A1 | The six silent `catch` blocks in views show an alert | `Views/Components/NodeClassPicker.swift:177`, `Views/Library/Notes/NoteListView.swift:150`, `Views/Library/ViewModes/Graph/Ontology/Entity/EntityDetailView+Claims.swift:218`, `Views/Inspector/Knowledge/EntityDigestView.swift:188`, `Views/Library/LibraryOutlineModel.swift:63`, `Views/Workflow/Canvas/WorkflowDiagramPreview.swift:152` | `affordances.failure.no-silent-catch` |
 | A2 | Deleting a layout order that fails shows an alert (#7109) | `Views/Components/ReadingOrderPicker.swift:113-123`, `Views/Inspector/Source/Sections/InspectorMakingSection.swift:139-149` | `affordances.failure.delete-order-alerts` |
-| A3 | One failure presenter per window; the four other presenters route to it | `Views/Shell/Alert/FailureAlert.swift:6`, `Services/ErrorService.swift:33`, `App/Menus/ExportPresentation.swift:50`, `Models/DocumentStore.swift:104` | `affordances.failure.one-presenter` |
+| A3 | One failure presenter per window; the four other presenters route to it | `Views/Shell/Alert/FailureAlert.swift:6`, `fichero/fichero-core/Sources/FicheroCore/EngineClient/ErrorService.swift:33`, `App/Menus/ExportPresentation.swift:50`, `Models/DocumentStore.swift:104` | `affordances.failure.one-presenter` |
 | A4 | Delete, rename, move, duplicate and create failures that only log or `try?` show an alert | the lists Delete, Rename, Move, Create under "Failures that do not reach an alert" | `affordances.failure.alert-names-what-and-why` |
 | A5 | Segment-edit failures show an alert, not the self-dismissing strip | `Views/Preview/ImageViewer/Regions/Zoomable/ZoomableImagePreviewMac+SegmentEdits.swift:291,368`, `ZoomableImagePreviewMac+Regions.swift:323,354` | `affordances.failure.alert-names-what-and-why` |
 | A6 | Run, stop, retry, model and knowledge-graph failures show an alert | the lists Run, Models, Knowledge graph, Save | `affordances.failure.alert-names-what-and-why` |
