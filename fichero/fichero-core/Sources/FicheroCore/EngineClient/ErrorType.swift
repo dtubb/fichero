@@ -1,7 +1,7 @@
 import Foundation
 
 /// Represents different types of errors that can occur in the application
-public enum ErrorType: String, Codable {
+public enum ErrorType: String, Codable, Sendable {
     case network
     case validation
     case permission
