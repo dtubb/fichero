@@ -373,6 +373,19 @@ base run. No new store. Tests: owed, new cases in `fichero-builder/tests/test_tr
   same file (`local.loop.stop-starts-nothing`, `test_a_sigterm_mid_tick_sends_no_new_step_and_starts_no_check_and_exits_when_in_flight_ends`);
   it is not this bullet's test, which is still owed. #8738 added `test_a_restart_mid_review_starts_the_review_again_and_lands_once` there (`local.restart-resumes-the-night`); it is not this bullet's test either. #8703 updated two stale expectations in that file, `test_done_snapshots_the_lanes_head_into_a_land_tree_and_a_red_tells_its_pane_and_a_re_done_re_takes` (the landed head is refused as #8649 and 9ce7e5d0319 refuse it) and `test_a_bounced_piece_comes_back_alone_an_independent_later_piece_lands_and_a_dependent_one_waits_naming_it` (piece 3 is checked from piece 1's tip); neither changes a round count. #8496 added two land-tree tests to the same file
   (`dev-workflows.run.loop-external-land-writable`); they change no round count either. #8484 added two tell tests there (`local.queue.tell-names-its-step`), likewise no round count. #8565 added three tests there for `local.no-commit-is-never-landed` (a step whose work is already on origin), none of them this bullet's test, which is still owed. (#9175 added review-round tests to the same test file; they change nothing this bullet states.)
+- `local.rework.sent-back-step-waits-for-a-new-head` [GAP] (#6626; 2026-12-08: base-reds-now/github-ci-reds was sent back by
+  three trains at one head, each red at `check_requirements_matches_pyproject`, about 20 minutes each) — a step a train
+  sent back keeps the train's finding, with the head it was sent back at. It boards a train again only at a new head or
+  after the manager's retry; the cheap rungs' green at the same head never re-boards it, and the journal row that holds
+  it names the head and the finding. Test: owed, in `fichero-builder/tests/test_train_queue.py` (a step sent back at
+  head H with a guard red is not offered to the next train while its head is H; at a new head it is; after the
+  manager's retry at H it is).
+- `local.rework.lane-check-runs-the-guard-a-train-found` [GAP] (#6626) — the cheap rungs run
+  `check_requirements_matches_pyproject` on every step, against the current land branch, and every guard named in the
+  step's last train finding, so the lane check sees a red that a train would find. A guard that cannot run fails the
+  rung, never skips. Test: owed, in `fichero-builder/tests/test_build_check.py` (a last train finding naming a guard:
+  the lane check runs it, and a red stops the step before boarding).
+
 
 ### Phase 4. Take out what does not pay
 
