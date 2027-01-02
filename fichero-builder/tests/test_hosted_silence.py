@@ -55,7 +55,7 @@ def test_a_hosted_lane_whose_silence_cannot_be_read_alerts_once_and_is_not_kille
 def test_a_hosted_silent_run_kills_a_real_child_whose_command_line_holds_its_feed(state, monkeypatch, tmp_path):
     monkeypatch.setattr(hosted_silence, "idle_s", lambda lane: 3600.0)
     feed = str(tmp_path / "feed-x")
-    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(600)", "--feed", feed])
+    child = subprocess.Popen([sys.executable, "-c", "import signal; signal.pause()", "--feed", feed])
     shim = tmp_path / "sudo"  # drops `-n -u <user>` and runs the command as this user, as sudo would
     shim.write_text('#!/bin/sh\nshift 3\nexec "$@"\n')
     shim.chmod(0o755)
