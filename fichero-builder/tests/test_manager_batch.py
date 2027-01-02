@@ -16,14 +16,14 @@ def test_the_turn_limit_is_one_turn_for_a_tool_free_batch():
 
 def test_an_escalation_ask_is_sent_with_the_handoff_in_front(tmp_path, monkeypatch):
     seen = []
-    monkeypatch.setattr(handoff, "gather", lambda root: "## Standing rulings\n- wb-9266: the handoff is by script.\n")
+    monkeypatch.setattr(handoff, "gather", lambda: "## Priorities (open steps)\n- wave-1 0.9: queued\n")
 
     def fake_ask(root, prompt, model):
         seen.append(prompt)
         return "send-back: fix it"
 
     answer_session.ask_role(fake_ask, tmp_path, "QUESTION: is the step green?", types.SimpleNamespace(model="the-model"))
-    assert seen and seen[0].startswith("## Standing rulings\n- wb-9266: the handoff is by script.\n")
+    assert seen and seen[0].startswith("## Priorities (open steps)\n- wave-1 0.9: queued\n")
     assert seen[0].endswith("QUESTION: is the step green?")
 
 
