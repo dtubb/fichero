@@ -327,7 +327,6 @@ def resolve_inline_citation(
     return None
 
 
-_SENTENCE_START_BREAK = ".!?\n"
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)|\n")
 
 

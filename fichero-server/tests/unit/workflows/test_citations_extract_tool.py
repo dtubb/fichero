@@ -96,6 +96,7 @@ async def test_citations_extract_dedupes_numeric_and_footnote_hits(db, monkeypat
 
 @pytest.mark.asyncio
 async def test_each_citation_link_keeps_its_citing_sentence_page_and_target(db, monkeypatch):
+    """Behaviour: cite.graph.in-text-citation-keeps-its-sentence."""
     # #9390: a fixture article with three citation markers gives three links; each
     # link carries the sentence that holds its marker, the page it sits on, and
     # the resolved bibliography record of the work it names.
