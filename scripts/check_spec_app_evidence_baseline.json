@@ -55,7 +55,6 @@
   "docs/contributor_manual/specs/source/segment-editor.md::source.compare.readers-answer",
   "docs/contributor_manual/specs/source/segment-editor.md::source.editor.segment-focus",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.convert.only-the-running-engine",
-  "docs/contributor_manual/specs/source/segments-and-geometry.md::source.segment.citable",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.statement.old-segment-field-left-alone",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.store.conversion-changes-nothing-seen",
   "docs/contributor_manual/specs/source/segments-and-geometry.md::source.store.never-converted-by-a-migration",

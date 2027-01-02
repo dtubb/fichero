@@ -660,7 +660,6 @@ skipped. What did not hold is the lines below. `→ #N` names the issue that tra
   from source, median of 5 runs after one discarded cold run, 1-minute load about 11): exporting the
   densest test-corpus page (4,525 segments, a reading on every word) as ALTO took 4.73 s (max
   5.04 s), about 1 ms a segment, before #6804.
-  **Built:** (#6804; `fichero-server/tests/unit/core/test_page_built_once_in_few_queries_6804.py`) a page's readings, reading choices and editorial facts are read once for the page: the database reads of a 3-line and a 40-line page are equal in PAGE XML, ALTO and TEI. **Not built:** the page built once for several formats; a time measured against the 100 ms target.
 - `source.format.names-in-every-tei` — **[PARTIAL]** (#5603, → #6805) every name and date the
   record holds on the page is written inline in TEI with its entity, what found it and how sure.
   Today only a mention anchored to a line is written (2 of the 21 mentions the free name-finder

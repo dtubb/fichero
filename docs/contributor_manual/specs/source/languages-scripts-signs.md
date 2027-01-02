@@ -467,7 +467,7 @@ Direction
   (`tests/unit/llm/test_direction_cascade.py::TestStoredTextIsNeverReordered`, both tests), and a
   right-to-left line read from PAGE XML is not reordered on the way in
   (`tests/unit/formats/test_pagexml_read.py`). Bidi is a DISPLAY rule, and the test that matters is
-  the one asserting the engine does nothing. Not yet: (#8185, source model review 2026-12-19) the storage half is pinned (the engine reorders nothing); the display half, a mixed-direction line drawn by the bidirectional rules on every surface, is tested nowhere and is `source.dir.reader-lays-out` [PARTIAL].
+  the one asserting the engine does nothing. Left to the display half (#8185, source model review 2026-12-19): the storage half is pinned (the engine reorders nothing); the display half, a mixed-direction line drawn by the bidirectional rules on every surface, is tested nowhere and is `source.dir.reader-lays-out` [PARTIAL].
 - `source.dir.order-follows-the-resolved-direction` — **[GAP]** (#8185, #4938, #5087; source model review 2026-12-19) where text is composed
   from geometry (a line from its words, a region from its lines, a page with no stated reading order), the order
   comes from the segment's resolved direction and its lines' succession through the cascade: words right to left in

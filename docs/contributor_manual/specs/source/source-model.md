@@ -1621,6 +1621,19 @@ that day). How to read it:
 - Lines in: `readings-and-apparatus.md`
 - Size: S
 
+#### Step 4.4 — A search hit names its segments; a segment's vectors (#5597, #5547)
+- Behaviours: `source.search.hit-names-its-segments`, `source.vector.made-from-readings-and-pictures`
+- Tests: fichero-server/tests/unit/search/test_search_reads_the_record.py, test_segment_vectors_5547.py (to write)
+- Lines in: `source-model.md`, `segments-and-geometry.md`
+- Size: M
+
+#### Step 4.5 — A reading keeps its reasons; word-level analysis on a reading (#4636, #5547, #4637)
+- Behaviours: `source.reading.keeps-its-reasons`, `source.analysis.word-level-on-a-reading`
+- Tests: test_reading_reasons_4636.py (to write), test_word_level_analysis_4637.py (to write)
+- Lines in: `source-model.md`, `readings-and-apparatus.md`
+- After: 4.3
+- Size: M
+
 ### Stage 5 — Language, script and direction (slice 9)
 
 #### Step 5.1 — One language resolver: the cascade walks the parent segments; unknown stops its own fact (#4938, #5517, #8185)
