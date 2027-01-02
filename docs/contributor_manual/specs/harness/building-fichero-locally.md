@@ -788,6 +788,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   has, a brief that names several issues, and a milestone's `--enqueue` make steps as before. The fix brief and the review read the whole
   batch, because they read the one brief file and the step's `issues`. Acceptance: test
   `fichero-builder/tests/test_queue_batch.py::test_a_one_issue_brief_joins_the_next_unstarted_step_as_a_part` and its neighbours there. Done-check 2026-12-27: open defect or owed test: #8754 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built #8754: `fichero-builder/tests/test_queue_verb.py::test_add_refuses_a_step_id_that_exists_with_another_brief_and_keeps_its_kept_brief` (a second add of a step id with another brief is refused before the kept brief is written). Tag unchanged until it lands.
 - `local.queue.batch.parts-left` [OK] (#6589) — a batch's worker ends with `PART <n> left: <why>` lines for the parts it did not do. The
   step's `step` row carries them; the step lands with only the parts done in its `issues`, and the loop queues `<step>-left` as the lane's
   next step with a brief of only the parts left, the owner's part text as written; the worker's reasons are never in a brief (it is inlined with the owner's allowlist) and are in the `queued` row's detail. A part number the brief does not have blocks the step with the question.
@@ -7154,6 +7155,7 @@ No unbounded wait:
   `fichero-builder/tests/test_dry_run.py`, case
   `test_a_feed_run_gone_silent_with_a_moved_branch_ends_its_step_within_two_ticks`: today the first two have no test,
   the third raises nothing and the fourth writes one alert row and waits. Done-check 2026-12-27: open defect or owed test: #8721 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built #8721: `fichero-builder/tests/test_hosted_silence.py` judges a hosted lane's silence on its host's own session file, never its local tmux: quiet past the bound alerts naming the host and the run is killed; recent output neither alerts nor kills; an unreadable silence alerts once and kills nothing. The kill of a real child is tested there too. Tag unchanged until it lands.
 
 A cancel says why, and boards again only when it can run:
 
@@ -7423,6 +7425,7 @@ A rules edit, a restart:
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_a_check_edit_with_a_train_and_a_chain_running_re_execs_within_the_drain_limit`: a train that never ends, a fake
   clock past the limit; today the loop never re-execs. Done-check 2026-12-27: open defect or owed test: #8719 (tag unchanged; the review finding is reported, not yet reproduced here).
+  Built #8719 (the train case): `fichero-builder/tests/test_loop_survives.py::test_a_drain_past_its_bound_with_a_train_running_re_execs_and_the_train_is_cut`; past `DRAIN_MAX_S` a running train no longer holds the re-exec, and it is cut first. The chain case above is unchanged. Tag unchanged until it lands.
 - `local.reliable.stuck-run-restarts-at-once` [OK] (#7315; 2026-12-06 three trains held their steps 40-75 min for nothing) — a
   Swift run never holds a train waiting for nothing. The run's ssh carries a keepalive, so a runner that stops answering
   ends it in under a minute: the runner is marked down and the same `swift_tests` call goes to the next build runner. A

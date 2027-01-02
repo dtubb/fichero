@@ -909,6 +909,20 @@ def test_add_refuses_a_repeated_brief_by_name_and_a_continuation_appends_the_lan
     assert cli.main(["queue", "add", "--lane", "m7", "--worktree", "/w", "--step", "c", "--brief", str(state / "b1.2"), *st]) == 0, "another text is taken"
 
 
+def test_add_refuses_a_step_id_that_exists_with_another_brief_and_keeps_its_kept_brief(state, capsys):
+    """#8754: a second add of a step id the lane already has, with another brief, is refused; the kept brief is not overwritten."""
+    st = ["--state", str(state / "s")]
+    brief = state / "loose.txt"
+    brief.write_text("Do the thing.\n")
+    assert cli.main(["queue", "add", "--lane", "m7", "--worktree", "/w", "--step", "a", "--brief", str(brief), *st]) == 0
+    kept = Path(queue.load()[0]["steps"][0]["brief"])
+    brief.write_text("Do another thing.\n")
+    capsys.readouterr()
+    assert cli.main(["queue", "add", "--lane", "m7", "--worktree", "/w", "--step", "a", "--brief", str(brief), *st]) == 1
+    assert "REFUSED" in capsys.readouterr().out
+    assert kept.read_text() == "Do the thing.\n" and [s["step"] for s in queue.load()[0]["steps"]] == ["a"]
+
+
 def test_a_day_cap_park_the_raised_cap_clears_blocks_nothing_and_any_other_park_still_does():
     """2026-11-28 08:29: canvas-organize's session parked at the 300 cap at 07:53 while its step was in a train; the cap went to 800
     at 08:20, and the train's send-back then blocked it "parked (a cap or a provider refusal)"."""

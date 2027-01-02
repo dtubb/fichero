@@ -178,6 +178,7 @@ and a new file for the rollback. Serves: reliable.
   pinned `[check]` with a key only the landed code knows: one `followed` row, a re-exec, no `lane-error`, no blocked
   step, the slot count unchanged; a key no code knows still refuses). *Tests:* `fichero-builder/tests/test_follow_landed.py`, `fichero-builder/tests/test_loop_survives.py`.
   Built (#9191): the train-boarding path (`rules_problem`: `[check]`, `[train]` and `[ci]` loaded together) follows once on ANY refusal, not only a `newer_code_knows` one, since a `[ci]` value newer than the code names no keys; when the follow finds nothing new it alerts as today. Test: `fichero-builder/tests/test_train_queue.py::test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_alert`. The test file's #8354 additions (the lone-step tests) leave this test as it is.
+  Built (#8719, 2027-01-02): `fichero-builder/tests/test_loop_survives.py` gained `test_a_drain_past_its_bound_with_a_train_running_re_execs_and_the_train_is_cut`; the case above and its neighbours are unchanged.
   Built note (2026-12-29, #8700): the loop case runs on a tmp root with no milestones.txt, so it stubs `roadmap.order_tick`.
   Built note (2026-12-30, #8747): the same test file also holds the cancelled-second-train case (`local.train.speculative-cancel-is-no-result`); it changes nothing here.
   Built note (#8720): the rules gate in `tick` runs for every `[train]` setting, not only `infra_is_not_red`; this test's rules-problem case keeps its meaning.
