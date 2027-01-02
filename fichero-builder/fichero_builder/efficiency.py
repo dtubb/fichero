@@ -142,6 +142,23 @@ def daily_lines(rs: list[dict]) -> list[str]:
     return out
 
 
+def daily_landings(rs: list[dict]) -> dict:
+    """#9268: per day (the local date of the row), the steps that landed, the escalations raised (a key's first raise, `seen` 1; a repeat
+    check-in is not counted), the cost rows' USD and the USD per landing (None when the day landed nothing)."""
+    days: dict = {}
+    for s in steps(rs):
+        if s["landed"]:
+            days.setdefault(s["landed"][:10], {"landings": 0, "escalations": 0, "usd": 0.0})["landings"] += 1
+    for r in rs:
+        if r.get("event") == "escalation" and r.get("seen") == 1:
+            days.setdefault(str(r.get("ts", ""))[:10], {"landings": 0, "escalations": 0, "usd": 0.0})["escalations"] += 1
+    for day, roles in daily_by_role(rs).items():
+        days.setdefault(day, {"landings": 0, "escalations": 0, "usd": 0.0})["usd"] = round(sum(u["usd"] for u in roles.values()), 4)
+    for d in days.values():
+        d["usd_per_landing"] = round(d["usd"] / d["landings"], 2) if d["landings"] else None
+    return days
+
+
 def line(h: dict) -> str:
     def by(x):
         return "-" if x is None else "/".join(f"{x[t]:g}" for t in TIERS)
