@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import auto_rule, brief_tool, escalations, journal, models, queue, waiting
+from fichero_builder import auto_rule, brief_tool, escalations, handoff, journal, models, queue, waiting
 
 CAP = 12000  # characters of one file in the session's prompt
 DIFF_CAP = 20000  # characters of the step's diff in the session's prompt
@@ -163,7 +163,6 @@ def _ask_http(models_json: Path, model, prompt: str) -> str:
 def ask_role(ask, root, prompt: str, m) -> str:
     """The role's reply: the default `_ask` gets the whole Model, a caller's own `ask` the model name. The batch's prompt opens with
     the script-written handoff (#9266)."""
-    from fichero_builder import handoff  # local: handoff imports this module
     return ask(root, f"{handoff.gather()}\n{prompt}", m if ask is _ask else m.model)
 
 
