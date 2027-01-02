@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CreateScheduleRequest: Codable {
+public struct CreateScheduleRequest: Codable, Sendable {
     public init(
         name: String,
         workflowId: String,

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ToolInfo: Codable, Identifiable {
+public struct ToolInfo: Codable, Identifiable, Sendable {
     public let name: String
     public let displayName: String
     public let description: String

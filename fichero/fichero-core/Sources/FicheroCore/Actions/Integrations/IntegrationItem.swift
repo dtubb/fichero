@@ -1,6 +1,6 @@
 import Foundation
 
-public struct IntegrationItem: Codable, Identifiable {
+public struct IntegrationItem: Codable, Identifiable, Sendable {
     public init(
         externalId: String,
         name: String,

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct TinderboxDocument: Codable, Identifiable {
+public struct TinderboxDocument: Codable, Identifiable, Sendable {
     public init(name: String, path: String?) {
         self.name = name
         self.path = path

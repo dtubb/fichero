@@ -1,7 +1,7 @@
 import Foundation
 
 /// Codable wrapper for Any values in config schemas
-public enum AnyCodableValue: Codable, Hashable {
+public enum AnyCodableValue: Codable, Hashable, Sendable {
     case string(String)
     case int(Int)
     case double(Double)

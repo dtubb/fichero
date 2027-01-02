@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CategoryTools: Codable, Identifiable {
+public struct CategoryTools: Codable, Identifiable, Sendable {
     public init(category: String, displayName: String, tools: [ToolInfo]) {
         self.category = category
         self.displayName = displayName

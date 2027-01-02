@@ -1,6 +1,6 @@
 import Foundation
 
-public struct TriggerConfigRequest: Codable {
+public struct TriggerConfigRequest: Codable, Sendable {
     public init(
         watchPath: String,
         recursive: Bool,

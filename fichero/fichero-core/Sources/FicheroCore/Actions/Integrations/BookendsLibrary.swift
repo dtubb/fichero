@@ -1,6 +1,6 @@
 import Foundation
 
-public struct BookendsLibrary: Codable, Identifiable {
+public struct BookendsLibrary: Codable, Identifiable, Sendable {
     public init(name: String, path: String?) {
         self.name = name
         self.path = path

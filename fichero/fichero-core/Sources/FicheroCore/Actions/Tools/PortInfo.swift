@@ -1,6 +1,6 @@
 import Foundation
 
-public struct PortInfo: Codable, Identifiable, Hashable {
+public struct PortInfo: Codable, Identifiable, Hashable, Sendable {
     public let id: String
     public let name: String
     public let portType: String  // "input" or "output"

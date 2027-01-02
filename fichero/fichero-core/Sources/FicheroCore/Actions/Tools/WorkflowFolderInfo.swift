@@ -4,7 +4,7 @@ import Foundation
 /// describes it (`GET /api/workflows/folders`). Order and glyph are DATA —
 /// a folder the engine has not described still appears, after the known
 /// route and with a fallback glyph.
-public struct WorkflowFolderInfo: Codable, Identifiable, Hashable {
+public struct WorkflowFolderInfo: Codable, Identifiable, Hashable, Sendable {
     public init(path: String, displayName: String, sortOrder: Int, icon: String) {
         self.path = path
         self.displayName = displayName

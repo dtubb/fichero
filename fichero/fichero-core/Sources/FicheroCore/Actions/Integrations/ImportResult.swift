@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ImportResult: Codable {
+public struct ImportResult: Codable, Sendable {
     public init(success: Bool, filePath: String?, error: String?) {
         self.success = success
         self.filePath = filePath

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ScheduleConfigRequest: Codable {
+public struct ScheduleConfigRequest: Codable, Sendable {
     public init(
         scheduleType: String,
         cronExpression: String?,

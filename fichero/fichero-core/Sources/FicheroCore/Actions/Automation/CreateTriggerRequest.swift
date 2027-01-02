@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CreateTriggerRequest: Codable {
+public struct CreateTriggerRequest: Codable, Sendable {
     public init(
         name: String,
         workflowId: String,

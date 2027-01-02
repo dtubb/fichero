@@ -1,6 +1,6 @@
 import Foundation
 
-public struct AppIntegration: Codable, Identifiable, Hashable {
+public struct AppIntegration: Codable, Identifiable, Hashable, Sendable {
     public init(name: String, bundleId: String, status: String, version: String?, path: String?, error: String?) {
         self.name = name
         self.bundleId = bundleId

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct DEVONthinkDatabase: Codable, Identifiable {
+public struct DEVONthinkDatabase: Codable, Identifiable, Sendable {
     public init(name: String, uuid: String?, path: String?) {
         self.name = name
         self.uuid = uuid

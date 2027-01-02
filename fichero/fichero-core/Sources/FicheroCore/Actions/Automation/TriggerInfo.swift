@@ -1,6 +1,6 @@
 import Foundation
 
-public struct TriggerInfo: Codable, Identifiable, Equatable, Hashable {
+public struct TriggerInfo: Codable, Identifiable, Equatable, Hashable, Sendable {
     public init(
         triggerId: String,
         name: String,

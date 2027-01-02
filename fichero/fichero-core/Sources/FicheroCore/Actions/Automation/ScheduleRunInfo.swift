@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ScheduleRunInfo: Codable, Identifiable {
+public struct ScheduleRunInfo: Codable, Identifiable, Sendable {
     public init(
         runId: String,
         scheduleId: String,

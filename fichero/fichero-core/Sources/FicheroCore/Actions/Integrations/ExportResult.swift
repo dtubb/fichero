@@ -1,6 +1,6 @@
 import Foundation
 
-public struct ExportResult: Codable {
+public struct ExportResult: Codable, Sendable {
     public init(success: Bool, externalId: String?, error: String?) {
         self.success = success
         self.externalId = externalId
