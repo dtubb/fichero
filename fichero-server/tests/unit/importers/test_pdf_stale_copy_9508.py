@@ -39,3 +39,33 @@ def test_a_replaced_incomplete_pdf_import_removes_its_library_copy(db, tmp_path)
 
     assert db.get_committed(Document, "stale-9508") is None, "the interrupted row was not replaced"
     assert not copy.exists(), "the interrupted import's library copy was left on disk"
+
+
+def test_an_interrupted_row_never_removes_a_file_outside_the_library_copies(db, tmp_path):
+    """Only a copy under the library's files/ goes with an interrupted row; another file in the package stays (#9508)."""
+    source = tmp_path / "book.pdf"
+    source.write_bytes(b"%PDF-1.4 stand-in")
+    stray = db.path.parent / "stray-9508.txt"
+    stray.write_bytes(b"not a copy")
+
+    stale = Document(
+        id="stale-9508-b",
+        name="book.pdf",
+        doc_type=DocType.file,
+        file_type=FileType.pdf,
+        path="stray-9508.txt",
+        metadata={"ingest_mode": "copy", "pages_incomplete": True, "source_path": str(source)},
+    )
+    db.save(stale)
+
+    fresh = Document(
+        id="fresh-9508-b",
+        name="book.pdf",
+        doc_type=DocType.file,
+        file_type=FileType.pdf,
+        metadata={"ingest_mode": "copy", "source_path": str(source)},
+    )
+    save_pdf_parent(db, fresh, source)
+
+    assert db.get_committed(Document, "stale-9508-b") is None, "the interrupted row was not replaced"
+    assert stray.read_bytes() == b"not a copy", "a file outside the library's files/ was removed with the row"
