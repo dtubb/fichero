@@ -502,10 +502,24 @@ nothing from the knowledge graph.
 → #7017
 
 #### Step 1.2 — Forms: variants as proposals a person accepts; unsure words make no term
-- Behaviours: `terms.forms.variants-are-proposals`, `terms.forms.only-trusted-readings-make-a-term`
-- Tests: test_term_variants_are_proposals.py, test_unsure_words_make_no_term.py
+- Behaviours: `terms.forms.variants-are-proposals`
+- Tests: test_term_variants_are_proposals.py
+- Files: the term forms' proposal module (to write), test_term_variants_are_proposals.py
+- Done when: a spelling variant is written as a proposal and joins a term only when a person accepts it.
 - Depends on: 1.1
 - Size: M
+
+Split from its first form (answers the parked Step 1.2, whose diff went over the bound of 40 files and 2500 changed
+lines): the second behaviour is Step 1.2b. One issue, #7018; the loop takes 1.2b as the rest of it
+(`local.diff-bound-splits-the-step`), not filed twice. → #7018
+
+#### Step 1.2b — Unsure words make no term
+- Behaviours: `terms.forms.only-trusted-readings-make-a-term`
+- Tests: test_unsure_words_make_no_term.py
+- Files: the term builder's reading filter (to write), test_unsure_words_make_no_term.py
+- Done when: a word read only from an unsure reading makes no term.
+- Depends on: 1.2
+- Size: S
 
 → #7018
 
