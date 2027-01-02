@@ -30,6 +30,12 @@ class _FakeDB:
     def get(self, *_args, **_kwargs):
         return None
 
+    def query(self, *_args, **_kwargs):
+        return []  # no earlier pages or rows to replace (#9508)
+
+    def execute_fetchall(self, *_args, **_kwargs):
+        return []  # no earlier PDF left incomplete (#9508)
+
     def embed(self, *_args, **_kwargs):
         return False
 

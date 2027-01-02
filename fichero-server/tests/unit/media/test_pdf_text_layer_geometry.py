@@ -200,6 +200,8 @@ class TestGeometryIsPersistedAtIngest:
             def get(self, *_args, **_kwargs):
                 return None
 
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def query(self, *_args, **_kwargs):
                 return []
 
@@ -263,6 +265,8 @@ class TestGeometryIsPersistedAtIngest:
             def get(self, *_args, **_kwargs):
                 return None
 
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def query(self, *_args, **_kwargs):
                 return []
 

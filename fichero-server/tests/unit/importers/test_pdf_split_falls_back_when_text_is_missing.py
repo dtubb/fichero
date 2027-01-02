@@ -149,6 +149,8 @@ def test_a_pdf_imports_its_pages_text_labels_and_word_boxes_without_pymupdf(tmp_
         def get(self, *_args, **_kwargs):
             return None
 
+        def execute_fetchall(self, *_args, **_kwargs):
+            return []  # no earlier PDF left incomplete (#9508)
         def query(self, *_args, **_kwargs):
             return []
 
