@@ -394,7 +394,7 @@ def test_a_runner_with_under_one_gib_of_tmp_gives_no_slot_and_the_probe_prints_f
 
 
 def _row_of(load, cores=8, ram=8.0, up=True):
-    return {"reachable": up, "load": load, "cores": cores, "free_ram_gb": ram, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    return {"reachable": up, "load": load, "cores": cores, "free_ram_gb": ram, "free_gb": 1000, "swap_mb": 0, "ts": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
 
 def test_build_hosts_and_fallback_runners_go_idlest_first_and_a_down_or_short_of_memory_one_goes_last(monkeypatch):
