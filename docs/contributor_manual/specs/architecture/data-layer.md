@@ -258,7 +258,7 @@ reconnect and the `ALTER`s at first use are idempotent and go through `alter_tab
   read to the end inside it (`db/__init__.py:1935-1995`). Test:
   `fichero-server/tests/unit/db/test_shared_connection_lock.py`.
 - `data.concurrency.transaction-is-all-or-nothing` [BROKEN] — a unit of work commits whole or not at all,
-  whatever fails inside it. Today a reconnect inside a transaction commits its tail without its head
+  whatever fails inside it. Built (#8055): a connection invalidated after the transaction has begun is not reopened; `_reconnect_after_invalidated` raises, the transaction rolls back and no write is committed (`db/__init__.py:1600-1615`). Test: `fichero-server/tests/unit/db/test_transaction_ends_whole.py`. Status stays [BROKEN] until the rest of the bullet is proven. Was: a reconnect inside a transaction commits its tail without its head
   (`db/__init__.py:1969-1977`); read from the code, not reproduced. Guard: a test that invalidates the connection
   after the second of four writes and finds none of them. Step 1.8, #8055.
 - `data.concurrency.transaction-always-ends` [OK] — however a transaction's body ends, including a cancel or
