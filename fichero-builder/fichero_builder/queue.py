@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, lanes_file
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
 from fichero_builder.rules_feed import publish_rules, rules_doc
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
@@ -3867,6 +3867,8 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     # carrying an app step runs Swift): the oldest app step boards alone as a probe, on a timer or when nothing else can board
     if held_waiting and not base_tid and not beside and (why := check_tool.swift_probe_train_due(TRAIN[0].swift_probe_min, len(waiting), len(held_waiting))):
         tid, spec = _board(held_waiting[:1], base_tid)
+        if not spec:  # #8756: the probe's step was paused since it was picked
+            return None
         check_tool.swift_probe_train_boarded(tid, spec[0]["key"], why)
         PROBE_TID[0] = tid
         return tid, spec, 1, len(held) - 1 + len(waiting), ""
@@ -3914,26 +3916,13 @@ def _pick_train(base_tid: str, procs: Procs | None = None, hosted: bool = False,
     waiting = waiting[:size]
     left = n - len(waiting)  # the rest wait for the next train
     tid, spec = _board(waiting, base_tid, "-h" if hosted else "-2")
-    return tid, spec, size, left, area
+    return (tid, spec, size, left, area) if spec else None  # #8756: none still waits (a paused lane): no train
 
 
 def _board(waiting: list, base_tid: str, tag: str = "-2") -> tuple[str, list]:
-    """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec)."""
-    tid = "train-" + time.strftime("%Y%m%d-%H%M%S", time.localtime(_now())) + (tag if base_tid else "")
-    spec = [{"key": f"{x['id']}/{s['step']}", "head": s["head"], "owed": list(s.get("owed") or [])} for x, s in waiting]  # the owed tests board with the step
-    with journal.Lock("queue"):
-        lanes = load()
-        for i, (x, s) in enumerate(waiting):
-            st = next(y for z in lanes if z["id"] == x["id"] for y in z["steps"] if y["step"] == s["step"])
-            st["train_id"], st["train_pos"] = tid, i
-            for k in ("train_due", "waits_for", "waits_why"):
-                st.pop(k, None)
-            if base_tid:
-                st["train_base"] = base_tid  # it lands only after every step of that train
-            else:
-                st.pop("train_base", None)
-        save(lanes)
-    return tid, spec
+    """A new train id; the steps `waiting` take its seats (`train_id`, `train_pos`). (tid, the train's spec); ("", []) when none still
+    waits: a lane paused since the decision does not board (#8756, train_seats.board)."""
+    return train_seats.board(waiting, base_tid, tag, _now, load, save, _waiting_for_train)
 
 
 def front_step(kind: str, culprit: dict, text: str, name: str = "") -> str:
