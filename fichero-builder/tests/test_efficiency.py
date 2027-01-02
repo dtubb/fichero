@@ -139,6 +139,18 @@ def test_the_metrics_verb_prints_the_daily_role_lines_with_by_role(tmp_path):
     assert out.returncode == 0 and "2026-12-28 manager: 1 sessions, 9 tokens, 1.0 USD" in out.stdout, out.stderr[-300:]
 
 
+def test_a_day_counts_its_landings_escalations_and_usd_per_landing():
+    """#9268: per day, the steps that landed, the escalations raised (an item's first raise, seen == 1; a repeat is not counted), the
+    cost rows' USD and the USD per landing."""
+    rows = [
+        q("09:00:00", "1.1", "sent"), q("10:00:00", "1.1", "landed"), q("10:30:00", "1.2", "landed"),
+        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 3.0, "tokens": 1, "role": "manager"},
+        {"ts": "2026-12-28T12:00:00", "event": "escalation", "key": "a", "seen": 1},
+        {"ts": "2026-12-28T12:05:00", "event": "escalation", "key": "a", "seen": 2},
+    ]
+    assert ef.daily_landings(rows) == {"2026-12-28": {"landings": 2, "escalations": 1, "usd": 3.0, "usd_per_landing": 1.5}}
+
+
 def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():
     """#9268: the split parts are summed per day and role; a row without them gives no split keys (the totals above stay as they are)."""
     rows = [
