@@ -58,20 +58,28 @@ issue that builds it.
 | 2 Find or research guides | none (review instructions only: `recipes_get_review_instructions`) | none | Research a Guide (#9570), one guide schema (#9564), extraction and review guides (#9591) |
 | 3 The yardstick | `recipes_choose_samples`, `segments_set_ground_truth` and its two siblings (a person only) | `pages_read_checked`; marking is the person's, in the app | yardstick record; questions |
 | 4 Build the recipe | `recipes_assemble`, `recipes_check`, `recipes_use_readers_for_step`, `recipes_use_candidate_for_step`, `check_start_run`, `check_record_verdict` | `recipes_assemble` with the statements step; the same check tools | guides in the steps (#9567, #9591); reasoning level per pass; one review with findings (#9594) |
-| 5 Measure and compare | `recipes_try_stage`, `recipes_start_bakeoff`, `evaluation_start`, `evaluation_status`, `segments_compare_readings`, `workflow_execution_compare_runs` | none | extraction scores through the evaluation job; whole-recipe comparison; the bar |
+| 5 Measure and compare | `recipes_try_stage`, `recipes_start_bakeoff`, `evaluation_start`, `evaluation_status`, `segments_compare_readings`, `workflow_execution_compare_runs` | `recipes_try_stage` (names, on a copy of the samples) | extraction scores through the evaluation job; whole-recipe comparison; the bar |
 | 6 A cheaper recipe | `recipes_stage_try_price`, `recipes_model_candidates`, `recipes_routes_for_volume`, `recipes_change_cloud_cap` | the same | budget tiers |
-| 7 Run the project and gather training sets | `recipes_start_project`, `recipes_run_status`, `recipes_run_summary`, `segments_doubtful_lines`, `reading_at_scale_start`, `training_preview_set` | `recipes_start_project`, the claim curation queues | checked lines to sets with origin and terms (#9596) |
+| 7 Run the project and gather training sets | `recipes_start_project`, `recipes_run_status`, `recipes_run_summary`, `segments_doubtful_lines`, `reading_at_scale_start`, `training_preview_set` | `recipes_start_project`, `claim_curation_get_unreviewed_queue`, `claim_curation_transition` | checked lines to sets with origin and terms (#9596) |
 | 8 Train and offer | `training_start_vision_lora`, `training_start_kraken`, `training_start_gathering_reasons`, `training_start_reasons_ab`, `training_job_status`, `training_take_trained_model_offer` | none on HF Jobs (a local extractor trainer exists) | extraction student on HF Jobs; gaps #9392, #9401, #8439, #9623 |
 | 9 Report and ask | `recipes_run_summary`, `activity` tools | the same | one setup report; questions |
 
 ## The yardstick
 
-A few pages (the owner's figure: 3 to 5), spread across the material, that a person checks: for reading, the lines;
-for extraction, the names and statements on those pages, each statement tied to its line and its quoted words. The set
-is frozen when checked (page ids and a hash of the checked text). No page in it is ever a training line, an example in
-a guide or a source of a rule (`guides.test.key-is-a-persons`). An agent session cannot check it: the ground-truth
-actions refuse a model (`tests/unit/api/test_ground_truth_is_a_reading.py::test_a_model_may_not_mark`). An agent may
-prepare a draft for the person to correct; the score then says "key from a machine draft".
+Pages that a person checks: for reading, the lines; for extraction, the names and statements on them, each statement
+tied to its line and its quoted words. It starts at 3 to 5 pages (the owner's figure), drawn by hash and spread across
+the material (`ai.choice.ab.sample-is-person-checked`): the agent asks for the draw and does not pick pages. Its
+checked text is frozen (page ids and a hash). No page in it is ever a training line, an example in a guide or a source
+of a rule (`guides.test.key-is-a-persons` refuses the pages a hand's guide learnt from; this spec widens that to every
+yardstick page). An agent session cannot check it: the ground-truth actions refuse a model
+(`tests/unit/api/test_ground_truth_is_a_reading.py::test_a_model_may_not_mark`). An agent may prepare a draft for the
+person to correct; the score then says "key from a machine draft".
+
+**A few pages are not enough to decide everything.** The floors already in force apply: a comparison needs 100 lines on
+2 pages, or 50 checked items for a names or statements step (`ai.choice.ab.champion-and-challenger`, `MIN_LINES` in
+`recipes/bakeoff.py`), and a trained model is adopted only against at least 15 held-out pages (`NOISE_MIN_PAGES` in
+`training/evaluation.py`). Under a floor the answer is "not measured", never a verdict, and the agent asks the person
+to check more pages, saying how many and why. The yardstick grows to meet the floor it needs.
 
 ## The bar
 
@@ -89,13 +97,14 @@ is wide, and the answer says how wide.
 ## Measure, compare, keep
 
 A variant is a recipe that differs from the current one in what it names: a guide or its version, a step's model, its
-reasoning level, a pass added or removed, a check. The loop: run the variant on the yardstick, score it, compare it
-with the champion by `ai.choice.ab.significance-rule`, keep the winner with one sentence saying why (the figures, the
+reasoning level, a pass added or removed, a check. The loop: run the variant on the yardstick, score it, screen it on
+the fit half of the checked pages, confirm a screened winner once on the sealed report half
+(`ai.choice.ab.evidence-then-confirmation`), compare by `ai.choice.ab.significance-rule`, keep the winner with one sentence saying why (the figures, the
 cost, the run), and record the loser too. Recorded answers are reused, so scoring again costs nothing
-(`ai.choice.ab.replay-costs-nothing`). The loop stops at the first of: the bar is met, no variant left to try, the
-cap, or the person's Stop (`agent.loop.caps`). Because choosing many variants against a few pages overfits them, the
-report says how many variants were tried against the yardstick and, when more than ten, asks the person to check two
-new pages and scores the winner on those once.
+(`ai.choice.ab.replay-costs-nothing`). One challenger is open at a time
+(`ai.choice.ab.champion-and-challenger`); variants and tiers are tried one after another. The loop stops at the first of: the bar is met, no variant left to try, the
+cap, or the person's Stop (`agent.loop.caps`). The report says how many variants were screened, and which figures
+come from the report half.
 
 ## Budget tiers
 
@@ -158,7 +167,7 @@ job shows it beats the step's current one past the noise band.
 | Sums checks on an expert read; exact quotation anchoring | `recipes/expert_read.py`, `tests/unit/workflows/test_quotation_is_checked_exactly.py` | built |
 | HF Jobs: reading at scale, Kraken and vision LoRA training, reasons A/B | `remote_read/`, `training/` | built, with the gaps of #8439, #9392, #9401 |
 | Guides | `resources/paleography/`, `recipes/seed/review-profiles/` | not one store; no research step (#9570) |
-| An agent's writes recorded as the agent's | audit log | recorded as the owner's with multi-user off (#9482) |
+| An agent's writes recorded as the agent's | `fichero-mcp/src/fichero_mcp/server.py` | agent account or client tag under multi-user; recorded as the owner's with multi-user off (#9482) |
 
 ## Behaviours
 
@@ -170,11 +179,10 @@ Each step has a reading line and an extraction line.
   script, period, document types and discipline, only what it was given; it marks each answer it inferred from the
   pages as inferred, for the person to confirm. Built: the save and the read
   (`fichero-mcp/tests/test_save_project_setup_sends_only_what_is_given.py`,
-  `tests/unit/recipes/test_save_setup_assembles_5747.py`). Not built: the inferred mark. Test (to write, under
-  `tests/unit`): test_inferred_answers_are_marked.
+  `tests/unit/recipes/test_save_setup_assembles_5747.py`). Not built: the inferred mark. Still needed: test_inferred_answers_are_marked.
 - `agent-setup.project.extraction-facts` [PARTIAL] (#9640) — the same save holds the kinds of names and statements
   wanted, as data a person can change, never a closed list. Built: the names and statements questions
-  (`src/fichero_server/recipes/stages.py`). Test (to write): test_extraction_kinds_are_saved_and_open.
+  (`src/fichero_server/recipes/stages.py`). Still needed: test_extraction_kinds_are_saved_and_open.
 - `agent-setup.project.status` [GAP] (#9640) — one read, and one MCP tool, answers for reading and for extraction each
   of the nine steps: done, ready, waiting on you, or blocked, with what is missing in words. Acceptance: on a new
   project step 1 is ready and steps 2 to 9 name what they wait for. Test (to write):
@@ -196,24 +204,24 @@ Each step has a reading line and an extraction line.
 - `agent-setup.yardstick.reading` [PARTIAL] (#9641) — the agent proposes 3 to 5 pages and asks the person to check
   them; only a person's marks count; the checked set is frozen with a hash and left out of every training set and
   example. Built: sample choice and a person-only ground-truth mark
-  (`tests/unit/recipes/test_setup_samples_5668.py`, `tests/unit/api/test_ground_truth_is_a_reading.py`). Test (to
-  write): test_yardstick_pages_are_frozen_and_never_trained_on.
+  (`tests/unit/recipes/test_setup_samples_5668.py`, `tests/unit/api/test_ground_truth_is_a_reading.py`). Still needed: test_yardstick_pages_are_frozen_and_never_trained_on.
 - `agent-setup.yardstick.extraction` [PARTIAL] (#9641) — the same pages, with their names and statements checked and
   the page marked checked for each (`kg.teach.page-is-marked-by-a-person`); a page not marked gives precision only.
-  Built: the mark and the statements set (`tests/unit/knowledge/test_statements_set_and_scorer.py`). Test (to
-  write): test_extraction_yardstick_says_what_is_left_to_check.
+  Built: the mark and the statements set (`tests/unit/knowledge/test_statements_set_and_scorer.py`). Not proven: that
+  an agent session is refused the page mark and the curation of a yardstick statement. Still needed:
+  test_extraction_yardstick_says_what_is_left_to_check, test_an_agent_cannot_mark_a_page_checked_or_curate_the_yardstick.
 
 ### 4. Build the recipe
 
 - `agent-setup.recipe.reading` [PARTIAL] (#9567, #9594) — the recipe is a whole-page read, a staged review, code
   checks and a verdict on each flagged line, each step taking its guide. Built: assembly by rule and the sums checks
   (`tests/unit/recipes/test_assemble_by_rule.py`, `tests/unit/recipes/test_expert_read_checks_9538.py`). Not built:
-  the guide in each step, one review with findings. Test (to write): test_agent_builds_a_reading_recipe_from_guides.
+  the guide in each step, one review with findings. Still needed: test_agent_builds_a_reading_recipe_from_guides.
 - `agent-setup.recipe.extraction` [PARTIAL] (#9591, #8358) — the recipe is extract with the guide, a staged review
   with reasons, and code checks: each statement tied to its line and quoted words, each date with calendar and
   precision, identity as candidate matches only. Built: the statements step and exact quotation anchoring
   (`tests/unit/recipes/test_find_statements_candidates_5637.py`,
-  `tests/unit/workflows/test_quotation_is_checked_exactly.py`). Test (to write):
+  `tests/unit/workflows/test_quotation_is_checked_exactly.py`). Still needed:
   test_agent_builds_an_extraction_recipe_from_guides.
 - `agent-setup.recipe.reasoning-per-pass` [GAP] (#9639) — each pass of a recipe states its reasoning level (none, low,
   medium, high), an agent can set it, the run records what was sent, and a model that takes none says so. Test (to
@@ -227,38 +235,39 @@ Each step has a reading line and an extraction line.
 - `agent-setup.measure.reading` [PARTIAL] (#9644) — a variant of the whole recipe (not only its reader) is run on the
   yardstick and compared with the champion; the verdict, the reason and both results are stored. Built: readers
   compared by one CER and an evaluation job (`tests/unit/recipes/test_bakeoff_readers.py`,
-  `tests/unit/training/test_evaluation_job.py`). Test (to write):
+  `tests/unit/training/test_evaluation_job.py`). Still needed:
   test_two_recipe_variants_are_compared_with_a_verdict_and_why.
 - `agent-setup.measure.extraction` [PARTIAL] (#9643, #9644) — the evaluation job scores names and statements on the
   yardstick: right, missed, not on the page, tied to its line; variants are compared as for reading. Built: the
-  scorers (`tests/unit/knowledge/test_statement_scorer.py`). Test (to write):
+  scorers (`tests/unit/knowledge/test_statement_scorer.py`). Still needed:
   test_evaluation_scores_statements_on_the_yardstick.
-- `agent-setup.measure.overfit-said` [GAP] (#9644) — the result says how many variants were tried against the
-  yardstick and, past ten, asks for two new checked pages for the winner. Test (to write):
-  test_many_variants_ask_for_fresh_pages.
+- `agent-setup.measure.confirmed-on-report-half` [GAP] (#9644, #9353) — a variant screened on the fit half becomes the
+  champion only when confirmed on the report half; the result says how many variants were screened. Test (to write):
+  test_a_winner_is_confirmed_on_pages_it_was_not_screened_on.
 
 ### 6. The cheaper recipe
 
 - `agent-setup.budget.reading` [GAP] (#9645) — variants are grouped into the three tiers with cost per 100 pages and
   their scores; the cheapest that meets the bar is recommended, or the closest with what it misses. Test (to write):
   test_cheapest_variant_that_meets_the_bar_is_recommended.
-- `agent-setup.budget.extraction` [GAP] (#9645) — the same table for extraction. Test: the same, with a statements
-  key.
+- `agent-setup.budget.extraction` [PARTIAL] (#9645) — the same table for extraction. Built: a cheapest-as-good rule
+  for names (`tests/unit/knowledge/test_names_cheapest_as_good.py`). Still needed:
+  test_cheapest_extraction_variant_that_meets_the_bar.
 
 ### 7. Run the project, flag, gather training sets
 
 - `agent-setup.run.reading` [PARTIAL] (#9646) — after the person's yes to the cost, the recipe runs on the project;
   flagged lines are one list for the person; their checked lines enter the training set. Built: the run, the summary,
   reading at scale (`tests/unit/recipes/test_what_to_check_after_a_run.py`,
-  `tests/unit/remote_read/test_read_at_scale_job.py`). Not built: flags from every check in one list. Test (to
-  write): test_flagged_lines_from_every_check_are_one_list.
+  `tests/unit/remote_read/test_read_at_scale_job.py`). Not built: flags from every check in one list. Still needed: test_flagged_lines_from_every_check_are_one_list.
 - `agent-setup.run.extraction` [PARTIAL] (#9646, #8365) — every extraction run ends in the review queue
-  (`kg.review.review-trail-and-precision`), failed checks first. Test (to write):
+  (`kg.review.review-trail-and-precision`), failed checks first. Still needed:
   test_failed_extraction_checks_head_the_review_queue.
 - `agent-setup.sets.reading` [GAP] (#9596) — the set is built from checked lines with origin and terms; the yardstick
   is never in it. Rules: `guides.capture.sets-per-step-with-origin`. Test (to write):
-  test_yardstick_pages_are_frozen_and_never_trained_on.
-- `agent-setup.sets.extraction` [GAP] (#9596) — the same for entities and statements. Test: the same, with claims.
+  test_a_training_set_never_holds_a_yardstick_page.
+- `agent-setup.sets.extraction` [GAP] (#9596) — the same for entities and statements. Test (to write):
+  test_a_statements_set_never_holds_a_yardstick_page.
 
 ### 8. Train a regular reader and a thinking model
 
@@ -266,7 +275,7 @@ Each step has a reading line and an extraction line.
   small thinking model on HF Jobs, follows them, evaluates each on the yardstick and is offered what wins. Built: the
   starts and the adoption rule (`tests/unit/training/test_vision_lora_trainer.py`,
   `tests/unit/training/test_adopt_past_the_noise_band_5700.py`). Not built: evaluating and running a trained model off
-  this Mac. Test (to write): test_agent_trains_and_is_offered_a_reader.
+  this Mac. Still needed: test_agent_trains_and_is_offered_a_reader.
 - `agent-setup.train.extraction` [GAP] (#9647) — a small extraction model is distilled from the checked statements on
   HF Jobs, scored against the step's current model on the yardstick and offered only if better. Test (to write):
   test_extraction_student_trains_on_hf_and_is_offered.
@@ -287,8 +296,10 @@ Each step has a reading line and an extraction line.
 - `agent-setup.agent.inside` [GAP] (#9648) — Fichero's project agent takes the same steps by the same actions, under
   the project's grant and caps (`agent.workspace.per-project-grant`, `agent.loop.runs-the-plan`); it has no action
   the outside agent lacks. Test (to write): test_project_agent_runs_setup_steps_under_grant.
-- `agent-setup.agent.is-named` [GAP] (#9482) — every change either agent makes is recorded as that agent's, never the
-  owner's (`runs.model.maker-is-never-assumed`). Test (to write): test_agent_changes_are_recorded_as_the_agents.
+- `agent-setup.agent.is-named` [PARTIAL] (#9482) — every change either agent makes is recorded as that agent's, never
+  the owner's (`runs.model.maker-is-never-assumed`). Built: an MCP write uses the agent account under multi-user, and
+  tags the client when the owner's credential acts (`fichero-mcp/tests/test_mutating_client_attribution.py`). Not
+  built: a single-user library and the project agent. Still needed: test_agent_changes_are_recorded_as_the_agents.
 
 ### In the app
 
@@ -307,7 +318,7 @@ Each step has a reading line and an extraction line.
   terms and does not refuse; a trained model is private to its project until released (`agent-setup.sets.reading`,
   `agent-setup.train.reading`).
 
-## Test matrix (paste from `../TEST-TEMPLATE.md`, tick the legs this surface touches)
+## Test matrix (paste from `../../TEST-TEMPLATE.md`, tick the legs this surface touches)
 
 | Leg | This surface? | Pins | File |
 |-----|---------------|------|------|
@@ -321,7 +332,7 @@ Each step has a reading line and an extraction line.
 | iPad | n | | |
 | Load (#4634) | y | the status read stays bounded on a large project | `fichero-server/tests/perf` (to write) |
 
-## Documentation matrix (paste from `../DOC-TEMPLATE.md`, tick the audiences this reaches)
+## Documentation matrix (paste from `../../DOC-TEMPLATE.md`, tick the audiences this reaches)
 
 | Audience | Doc leg | This feature? | Lives in |
 |----------|---------|---------------|----------|
@@ -359,8 +370,8 @@ For the owner:
 
 1. **The proposed bar** (2%, 0.95 and 0.85). Are these the right starting figures? The research runs should set them:
    the acceptance run is to reach what was reached by hand.
-2. **Yardstick size.** 3 to 5 pages is cheap to check and wide as a measure. Should Fichero ask for more when two
-   variants come out too close?
+2. **Yardstick size.** The floors mean 3 to 5 pages settle a reading comparison only when the pages are dense, and
+   never adopt a trained model (15 pages). Is asking the person to check more, step by step, acceptable?
 3. **A question the agent relays.** When a person answers in their own agent's chat, may the agent record it as
    theirs? As written, no: they answer in the app or the command line.
 
@@ -371,17 +382,17 @@ For the owner:
 - Done when: test_an_agent_cannot_answer_its_own_question
 
 #### Step 1.2 — Each pass states its reasoning level (#9639)
-- Files: `fichero-server/src/fichero_server/recipes/recipe.py`, `fichero-server/src/fichero_server/workflows/tools/vision_base.py`
+- Files: `fichero-server/src/fichero_server/recipes/recipe.py`, `fichero-server/src/fichero_server/workflows/tools/vision_base.py` (which today sends `reasoning_effort="disabled"` on one path), and the extraction and review tools beside it
 - Done when: test_each_pass_sends_and_records_its_reasoning_level
 
 #### Step 2.1 — One setup status and report read (#9640)
 - Files: a new setup-status module and route under `fichero-server/src/fichero_server/recipes/`
 - After: Step 1.1
-- Done when: test_setup_status_names_each_step_and_what_is_missing, test_setup_report_is_built_from_records
+- Done when: test_setup_status_names_each_step_and_what_is_missing, test_setup_report_is_built_from_records (a part not built yet reads "not done"), test_inferred_answers_are_marked, test_extraction_kinds_are_saved_and_open
 
 #### Step 2.2 — The yardstick: chosen, checked by a person, frozen, never trained on (#9641)
 - Files: `fichero-server/src/fichero_server/recipes/samples.py`, `fichero-server/src/fichero_server/training/held_out.py`
-- Done when: test_yardstick_pages_are_frozen_and_never_trained_on, test_extraction_yardstick_says_what_is_left_to_check
+- Done when: test_yardstick_pages_are_frozen_and_never_trained_on, test_extraction_yardstick_says_what_is_left_to_check, test_an_agent_cannot_mark_a_page_checked_or_curate_the_yardstick
 
 #### Step 2.3 — The bar, and met or not met (#9642)
 - Files: a new bar module under `fichero-server/src/fichero_server/recipes/`
@@ -395,13 +406,13 @@ For the owner:
 
 #### Step 3.2 — Compare two whole-recipe variants and keep why (#9644)
 - Files: `fichero-server/src/fichero_server/recipes/bakeoff.py`, `fichero-server/src/fichero_server/training/gate.py`
-- After: Step 2.3, Step 3.1
-- Done when: test_two_recipe_variants_are_compared_with_a_verdict_and_why, test_many_variants_ask_for_fresh_pages
+- After: Step 2.3, Step 3.1, #8278, #9353 (the paired interval, the measures other than CER, the replay and the fit and report halves are theirs; this step does not build them). Each stored result holds its cost, booked or estimated
+- Done when: test_two_recipe_variants_are_compared_with_a_verdict_and_why, test_a_winner_is_confirmed_on_pages_it_was_not_screened_on
 
 #### Step 3.3 — Budget tiers and the cheapest variant that meets the bar (#9645)
 - Files: a new tiers module under `fichero-server/src/fichero_server/recipes/`
 - After: Step 3.2
-- Done when: test_cheapest_variant_that_meets_the_bar_is_recommended
+- Done when: test_cheapest_variant_that_meets_the_bar_is_recommended, test_cheapest_extraction_variant_that_meets_the_bar
 
 #### Step 3.4 — Flags from every check in one list, extraction failures first in review (#9646)
 - Files: `fichero-server/src/fichero_server/recipes/what_to_check.py`, `fichero-server/src/fichero_server/knowledge/`
@@ -414,20 +425,20 @@ For the owner:
 
 #### Step 4.2 — The project agent runs the setup steps under its grant (#9648)
 - Files: `fichero-server/src/fichero_server/actions/chat_tools.py` and the agent loop of `ui/research-agent.md`
-- After: Step 2.1
+- After: Step 2.1, Step 2.3, Step 3.3, and the grant and loop of the project agent (`agent.workspace.per-project-grant`, `agent.loop.runs-the-plan`), not yet built
 - Done when: test_project_agent_runs_setup_steps_under_grant
 
 #### Step 4.3 — The MCP setup page and the end-to-end scripted run (#9649)
-- Files: the MCP page under `docs/contributor_manual/`, a new end-to-end test under `fichero-mcp/tests/`
-- After: Step 3.3, Step 3.4, #9570, #9591
-- Done when: test_agent_sets_up_a_project_end_to_end
+- Files: `fichero-mcp/README.md`, a new end-to-end test under `fichero-mcp/tests/`
+- After: Step 1.1, Step 1.2, Step 3.3, Step 3.4, Step 4.1, #9570, #9591, #9567, #9594, #9596, #9482, #9392, #9401
+- Done when: test_agent_sets_up_a_project_end_to_end, test_an_agent_researches_a_reading_guide_by_mcp, test_an_agent_researches_an_extraction_guide_by_mcp, test_agent_builds_a_reading_recipe_from_guides, test_agent_builds_an_extraction_recipe_from_guides, test_agent_trains_and_is_offered_a_reader, test_agent_changes_are_recorded_as_the_agents
 
 #### Step 5.1 — App: the nine steps and the questions (#9650)
-- Files: the Set Up views under `fichero/fichero/Views/`
+- Files: `fichero/fichero/Views/Onboarding/`
 - After: Step 2.1
 - Done when: AgentSetupProgressTests
 
 #### Step 5.2 — App: the bar and the variants by tier (#9651)
-- Files: the Recipes window views under `fichero/fichero/Views/`
+- Files: `fichero/fichero/Views/RecipesWindow/`
 - After: Step 3.3
 - Done when: AgentSetupVariantsTests
