@@ -69,6 +69,7 @@ remote host can't redirect a hermetic test).
   Remote KG panes are their own behaviour, `transport.remote-kg-pane-through-pinned-transport`.
 - `transport.same-registry` [PARTIAL] (#8957) Owner ruling 2026-12-30 (#8957): parity is checked on the engine side only and the app shows what the engine reports; no app-side test. — the engine's action registry is the same over UDS, HTTPS and the in-process ASGI app.
   Pinned: `fichero-server/tests/integration/test_transport_round_trips.py::test_registry_is_identical_across_uds_https_and_in_memory`.
+  Built: engine-only by the owner ruling; `ed9fb73588` pins that the app holds no registry-parity check, so no Swift test is owed (#8957).
 - `transport.event-delivery` [PARTIAL] — a `claim.updated` change-stream event reaches the **Swift**
   client over each transport; the engine round-trip proves the engine, not the Swift client's
   stream. **Corrected citation (2026-09-18): the tracking issue is #4511** ("no Swift test executes
