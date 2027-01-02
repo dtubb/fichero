@@ -12,6 +12,7 @@ from fichero_builder import journal
 
 NOTE = re.compile(r"^NOTE #(\d+):[ \t]*(\S.*)$", re.M)
 MAX_NOTES, MAX_CHARS = 10, 1500
+PREFIX = "Builder worker note (step "  # every posted note starts with this: the brief tells a later reader these are a worker's words, not the owner's
 PRIVATE = re.compile(r"(?<![\w.:/-])(?:/(?:Users|Volumes|home|private|tmp|var|root|opt|etc)/|~/)\S*"  # a path outside the repo, home or temp
                      r"|\b(?:ghp|gho|ghs|github_pat|sk|xox[bap])[-_][A-Za-z0-9_-]{16,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY")  # a token or key
 EMPTY = re.compile(r"(?:done|finished|complete[d]?|landed|fixed|ok|all|and|is|the|step|issue|it)?(?:\W+(?:done|finished|completed?|landed|fixed|ok|all|and|is|the|step|issue|it))*\W*", re.I)
@@ -57,7 +58,7 @@ def post(lane: dict, s: dict, row: dict | None, comment: Callable[[int, str], st
         if why := _why_not(n, text, s):
             say("dropped", why)
             continue
-        body = f"Builder worker note (step {lane['id']}/{s['step']}, {str(row.get('sha'))[:7]}): {text}"
+        body = f"{PREFIX}{lane['id']}/{s['step']}, {str(row.get('sha'))[:7]}): {text}"
         if len(text) > MAX_CHARS:
             body = body[:len(body) - len(text) + MAX_CHARS - 1] + "…"
         if err := comment(n, body):
@@ -68,14 +69,7 @@ def post(lane: dict, s: dict, row: dict | None, comment: Callable[[int, str], st
 
 
 def post_row(lane: dict, s: dict, row: dict | None, gh: str = "gh") -> dict | None:
-    """`post` through `gh issue comment`; returns the row, so the queue reads it in one expression."""
-    from fichero_builder import steps
-
-    def comment(n: int, body: str) -> str:
-        try:
-            steps._gh(gh, "issue", "comment", str(n), "--body", body)
-        except steps.Refused as e:
-            return str(e)[-200:]
-        return ""
-    post(lane, s, row, comment)
+    """`post` through `gh issue comment` (queue._gh_quiet: a gh that fails or is missing is a `failed` row, never a raise); returns the row."""
+    from fichero_builder import queue
+    post(lane, s, row, lambda n, body: queue._gh_quiet(gh, ["issue", "comment", str(n), "--body", body]))
     return row
