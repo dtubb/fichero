@@ -364,6 +364,7 @@ merged (2026-10-25): the merged ids are listed under "Merged ids" at the end of 
   check does not refuse other trailer lines), and changes at least one file. Evidence (manager's throughput review 2026-11-24): 24 refusals for
   trailer text or an empty commit, each after a full ladder. Test: `fichero-builder/tests/test_ready_trailers.py`. Built: (#8560) its
   runs pass `FICHERO_PYTHON_BIN` as the builder does, since the ready check's spec-touched and diff-bound rungs need Python 3.11+. (#8622) A test pins that `Part of`, two `Behaviour:` lines and one `Written-By` pass it, so the other trailer lines the review checklist allows are not refused.
+  **An empty commit is dropped, not asked about** (manager ruling 2026-12-14 (b), importer-spec s2c, #5650: a close-note commit with no file change was the only red): the worker removes it with `git rebase --onto <commit>^ <commit> HEAD`, changing no code or test, and moves its one useful fact into the body of the nearest commit that does change a file (reworded in the same rebase, one `Written-By` trailer last). A missing `HANDOFF.md` is no reason to wait. Test: `fichero-builder/tests/test_ready_trailers.py`.
 - `pipeline.ready-requirements-fix` [OK] (#6589; 2026-12-13: a base-reds round spent three fix rounds hand-editing two `ultralytics` lines) —
   `fichero-server/pyproject.toml` is the single source of truth for `fichero-server/requirements.txt`.
   `scripts/check_requirements_matches_pyproject.py --fix` rewrites the requirement lines of `requirements.txt` to the
