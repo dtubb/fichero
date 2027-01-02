@@ -1538,8 +1538,9 @@ turn green meanwhile ride the next one, so the batch grows with the load and an 
   ran none of `test_no_model_work_in_gets.py` and the step waited ~70 h). A train row's `landed` lists only the steps that land; a step held
   for owed tests is under the row's `owed_not_run` (key -> the tests not run). A rerun of the failing cases that executes no test ends the train
   `unresolved` by tooling (the rerun's row carries `unresolved_by_tooling`, no step is sent back), and a red of a one-step train goes to that step
-  with no search (2026-12-11 17:12: a one-step train came back unresolved when pytest said "no tests ran" on the rerun). Tests:
-  `fichero-builder/tests/test_train_queue.py::test_a_boarded_steps_owed_tests_ride_in_the_train_spec`, `::test_a_train_row_lists_landed_only_the_steps_that_land_and_a_held_step_under_its_own_key`,
+  with no search (2026-12-11 17:12: a one-step train came back unresolved when pytest said "no tests ran" on the rerun). A step's owed dirs
+  count as run only from rows on the train's candidate; a base or search row on another tree covers none of them (#8748). Tests:
+  `fichero-builder/tests/test_train_queue.py::test_owed_counts_only_the_trains_own_candidate_row`, `fichero-builder/tests/test_train_queue.py::test_a_boarded_steps_owed_tests_ride_in_the_train_spec`, `::test_a_train_row_lists_landed_only_the_steps_that_land_and_a_held_step_under_its_own_key`,
   `fichero-builder/tests/test_train.py::test_the_trains_whole_selection_holds_what_its_steps_owe_beside_what_the_diff_maps_to`, `::test_a_one_step_train_that_is_red_sends_that_step_back_with_no_search`, `::test_a_rerun_that_ran_no_test_is_unresolved_by_tooling_with_its_own_row_and_sends_nothing_back`. A whole-tests rung that ran no case is NOT RUN (held, never green): a candidate whose diff is under no
   `[check.whole_tests]` prefix, a run with no pytest row and a run whose output says no test ran. A step sent back as
   owed-not-run waits `[train].max_wait_min` before it boards again, and the second time raises one alert instead of boarding every minute
