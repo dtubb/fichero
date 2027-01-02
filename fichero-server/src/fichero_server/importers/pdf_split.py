@@ -115,6 +115,15 @@ def _choose_pdf_page_records(
     return kreuzberg_records, None
 
 
+def _descendant_ids_or_none(db: "Database", root_id: str) -> list[str]:
+    """The descendants of ``root_id`` for the error path, where a failed read must not replace the original error (#9508)."""
+    try:
+        return descendant_document_ids(db, root_id)
+    except Exception as exc:
+        logger.error("Could not list the pages of a failed PDF: %s", exc)
+        return []
+
+
 def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None:
     """Remove a PDF whose import failed: its pages, everything hanging off them and off it, its row and its library copy (#9508).
 
@@ -126,6 +135,16 @@ def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None
             remove_document_subtree(db, descendant_document_ids(db, doc.id))
     except Exception as exc:
         logger.error("Could not remove failed PDF %s; marking it failed: %s", doc.name, exc)
+        # The rollback keeps the pages the earlier batches committed; none of them may read as done under a failed file.
+        for doc_id in _descendant_ids_or_none(db, doc.id):
+            page = db.get_committed(Document, doc_id)
+            if page is None or page.id == doc.id:
+                continue
+            page.status = Status.failed
+            try:
+                db.save(page)
+            except Exception as save_exc:
+                logger.error("Could not mark page %s failed: %s", page.id, save_exc)
         doc.status = Status.failed
         try:
             db.save(doc)
