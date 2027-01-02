@@ -113,15 +113,12 @@ def hourly(rs: list[dict], hours: float = 1.0, since: str = "") -> dict:
     n, c = len(landed), len(closed)
     lead = [_minutes(s["queued"], s["landed"]) for s in landed if s["queued"]]
     ph = phase_minutes(landed)
-    # #9315: the cache rows of the window: a hosted Swift build's cache_hit (its seconds are the build) and a remote lock venv's cache
-    cis = [r for r in rs if r.get("event") == "ci" and str(r.get("ts", "")) >= since]
-    swift = [{"cache": "hit" if r["cache_hit"] else "miss", "seconds": r.get("seconds")} for r in cis if r.get("state") == "hosted-swift" and r.get("cache_hit") is not None]
     return {"hours": hours, "landings_per_h": round(n / hours, 2), "closed_per_h": round(c / hours, 2), "landed": n, "closed": c,
             "usd_per_landing": {t: round(usd[t] / n, 2) for t in TIERS} if n else None, "tokens_per_landing": {t: round(tokens[t] / n) for t in TIERS} if n else None,
             "usd_per_closed": {t: round(usd[t] / c, 2) for t in TIERS} if c else None, "tokens_per_closed": {t: round(tokens[t] / c) for t in TIERS} if c else None,
             "median_queued_to_landed_min": round(statistics.median(lead), 1) if lead else None,
             "busiest_wait": max(ph, key=ph.get) if any(ph.values()) else None,
-            "cache": {"swift": history.cache_rates(swift), "python": history.cache_rates([r for r in cis if r.get("state") == "lock-venv"])}}
+            "cache": history.caches(rs, since)}
 
 
 def line(h: dict) -> str:

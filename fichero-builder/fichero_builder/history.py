@@ -191,6 +191,14 @@ def cache_rates(rows: list[dict]) -> dict:
             "median_build_s": statistics.median(builds) if builds else None}
 
 
+def caches(rs: list[dict], since: str = "", until: str = "") -> dict:
+    """#9315: the Swift and Python cache rates of the `ci` rows in [since, until) (until "" = no end): a hosted Swift build's `cache_hit`
+    (its `seconds` are the build) and a remote lock venv's `cache`."""
+    cis = [r for r in rs if r.get("event") == "ci" and since <= str(r.get("ts", "")) and (not until or str(r.get("ts", "")) < until)]
+    swift = [{"cache": "hit" if r["cache_hit"] else "miss", "seconds": r.get("seconds")} for r in cis if r.get("state") == "hosted-swift" and r.get("cache_hit") is not None]
+    return {"swift": cache_rates(swift), "python": cache_rates([r for r in cis if r.get("state") == "lock-venv"])}
+
+
 def github_panel(today: str, allowance: float = 0.0) -> dict:
     """#9193 the console's GitHub panel for the day `today` (YYYY-MM-DD), from the indexed journal's `ci` and `alert` rows: jobs acquired and
     "not acquired" alerts per hour, the median queue wait (`queued_s` of the `job` rows), each hosted Swift build marked cold or warm
