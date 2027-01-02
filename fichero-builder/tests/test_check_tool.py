@@ -72,3 +72,29 @@ def test_the_retry_takes_only_a_fit_runner_and_none_fit_is_not_run(monkeypatch):
     assert check_tool.other_runner(cfg) == ""
     monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"m4:~/g": down("m4")})
     assert check_tool.other_runner(cfg) == "imac:~/g"
+
+
+def _fit_row(host, gui):
+    """A fresh row that passes every runner_unfit test; `gui` is the console reading the Swift retry reads."""
+    import time
+    return {"runner": f"{host}:~/g", "reachable": True, "load": 1, "cores": 8, "free_ram_gb": 64, "free_gb": 1000,
+            "swap_mb": 0, "at": time.time(), "gui": gui}
+
+
+def test_a_swift_retry_with_one_routed_host_never_goes_to_a_runner_with_no_gui_session(monkeypatch):
+    """#8722 (local.reliable.retry-only-on-a-fit-runner): the router kept one host, that host is NOT RUN, and the other host has
+    no GUI session: the Swift retry (a GUI run) goes nowhere."""
+    from dataclasses import replace
+    cfg = replace(check_tool.Config(), build_remote="imac:~/g", build_remotes=("imac:~/g",), remotes=("imac:~/g", "m4:~/g"))
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _fit_row("imac", True), "m4:~/g": _fit_row("m4", False)})
+    assert check_tool.other_runner(cfg, skip={"imac:~/g"}, gui=True) == ""
+
+
+def test_a_swift_retry_takes_the_other_routed_host_only_when_its_console_is_unlocked(monkeypatch):
+    """#8722: with both hosts routed, the Swift retry takes the other one only when its row says its console is unlocked."""
+    from dataclasses import replace
+    cfg = replace(check_tool.Config(), build_remote="imac:~/g", build_remotes=("imac:~/g", "m4:~/g"), remotes=("imac:~/g", "m4:~/g"))
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _fit_row("imac", True), "m4:~/g": _fit_row("m4", False)})
+    assert check_tool.other_runner(cfg, gui=True) == ""
+    monkeypatch.setattr(check_tool, "_runner_rows", lambda: {"imac:~/g": _fit_row("imac", True), "m4:~/g": _fit_row("m4", True)})
+    assert check_tool.other_runner(cfg, gui=True) == "m4:~/g"
