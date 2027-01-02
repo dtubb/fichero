@@ -21,7 +21,8 @@ async def test_two_load_requests_for_different_models_never_load_at_once(mac, mo
     async def slow_start(self) -> None:
         starting.append(self)
         most_at_once.append(len(starting))
-        await asyncio.sleep(0.05)
+        for _ in range(20):  # let the other request run while this start is in progress
+            await asyncio.sleep(0)  # poll: ok - zero-delay yield to the loop, no wall-clock wait
         self.running, self.pid = True, 4343
         starting.remove(self)
 
