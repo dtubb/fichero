@@ -126,7 +126,7 @@ def _pending(a: dict, text: str) -> None:
         fh.write(f"- {a['id']} ({a['lane']} {a['step']}): {a['what']} [no ruling covers it: {text[:200]}]\n")
 
 
-TURN_LIMIT = 1  # #9266: a tool-free manager batch answers in its first turn; its claude call is given --max-turns this (bulk_triage.ask_model)
+TURN_LIMIT = 1  # #9266: a manager batch answers in its first turn; its claude call is given --max-turns this and no tools (bulk_triage.ask_model)
 
 
 def _ask(root, prompt: str, model) -> str:

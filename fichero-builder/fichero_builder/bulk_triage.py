@@ -315,7 +315,8 @@ def plan(root, gh: str = "gh", only: set[int] | None = None) -> dict:
 
 def ask_model(root, prompt: str, model: str, max_turns: int | None = None) -> str:
     """The second model: `claude -p` as the jailed worker (its own shell reads its token file; the manager never sees the token).
-    `max_turns` (#9266) caps the session's turns when given."""
+    `max_turns` (#9266) caps the session's turns when given, and then turns every tool off (`--tools ''`), so a tool call cannot end the
+    session on the limit with no answer."""
     from fichero_builder import jail, start_tool
     j = jail.load(root)
     if j is None or not j.user:
@@ -324,8 +325,9 @@ def ask_model(root, prompt: str, model: str, max_turns: int | None = None) -> st
     f.write_text(prompt)
     f.chmod(0o644)
     claude, token = worker_claude(j.workroot), start_tool.token_file(j.workroot)
+    limit = f" --max-turns {int(max_turns)} --tools ''" if max_turns else ""
     sh = (f'export CLAUDE_CODE_OAUTH_TOKEN="$(cat {shlex.quote(str(token))})"; ' if token else "") + \
-         f"exec {shlex.quote(claude)} -p --model {shlex.quote(model)}{f' --max-turns {int(max_turns)}' if max_turns else ''} < {shlex.quote(str(f))}"
+         f"exec {shlex.quote(claude)} -p --model {shlex.quote(model)}{limit} < {shlex.quote(str(f))}"
     r = subprocess.run(j.argv(["/bin/sh", "-c", sh], cwd="/tmp"), capture_output=True, text=True, timeout=300)
     if r.returncode != 0:
         raise RuntimeError(f"the review model failed: {(r.stderr or r.stdout).strip()[-200:]}")
