@@ -524,9 +524,23 @@ lines): the second behaviour is Step 1.2b. One issue, #7018; the loop takes 1.2b
 → #7018
 
 #### Step 1.3 — The attestation sheet in the Reader, with when and where in four states
-- Behaviours: `terms.sheet.one-view-for-a-term-or-a-name`, `terms.sheet.when-and-where-in-four-states`, `terms.reader.tracked-terms-layer`, `explore.corpus.word-use-over-time`, `explore.corpus.ocr-quality-is-shown`
-- Tests: AttestationSheetTests.swift, test_when_and_where_four_states.py, TrackedTermsLayerTests.swift
+- Behaviours: `terms.sheet.one-view-for-a-term-or-a-name`, `terms.sheet.when-and-where-in-four-states`
+- Tests: AttestationSheetTests.swift, test_when_and_where_four_states.py
+- Files: AttestationSheetTests.swift, test_when_and_where_four_states.py, the attestation sheet's view and its payload (to write)
+- Done when: one sheet opens for a term or a name, and its when and where show in four states.
 - Depends on: 1.2
+- Size: M
+
+Split from its first form (answers the parked Step 1.3, whose diff went over the bound of 40 files and 2500 changed
+lines): the tracked-terms layer and the two `explore.corpus.` behaviours are Step 1.3b. One issue, #7019; the loop takes
+1.3b as the rest of it (`local.diff-bound-splits-the-step`), not filed twice. → #7019
+
+#### Step 1.3b — The tracked-terms layer, word use over time, and the OCR quality
+- Behaviours: `terms.reader.tracked-terms-layer`, `explore.corpus.word-use-over-time`, `explore.corpus.ocr-quality-is-shown`
+- Tests: TrackedTermsLayerTests.swift
+- Files: TrackedTermsLayerTests.swift, the tracked-terms layer and the corpus word-use view (to write)
+- Done when: the Reader shows the tracked-terms layer, a word's use over time is drawn, and the OCR quality is shown beside it.
+- Depends on: 1.3
 - Size: M
 
 → #7019
