@@ -3130,3 +3130,15 @@ def test_the_older_other_and_app_tables_reach_the_builder_engine_and_app_engine_
     assert (ov("builder").min_steps, ov("builder").max_wait_min, ov("builder").testers) == (2, 5, ())
     assert (ov("engine").min_steps, ov("engine").max_wait_min, ov("engine").testers) == (1, 5, ("mac",))
     assert (ov("app+engine").max_steps, ov("app").max_steps, ov("docs").max_steps) == (4, 4, 8)
+
+
+def test_owed_counts_only_the_trains_own_candidate_row():
+    """#8748: owed whole-tests coverage is what the train's candidate ran. A green base row or a search row on another tree owes nothing."""
+    res = train.Result(id="t1", candidate="cand")
+    res.rungs = [
+        {"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "base", "on": "base"},
+        {"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "search", "on": "other"},
+    ]
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == ["pkg/tests"], "rows on other trees do not cover the owed dirs"
+    res.rungs.append({"name": "whole-tests", "ok": True, "dirs": ["pkg/tests"], "phase": "train", "on": "cand"})
+    assert queue._owed_short({"owed": ["pkg/tests"]}, res) == [], "the candidate's own green row covers them"
