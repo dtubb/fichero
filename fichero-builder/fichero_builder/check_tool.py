@@ -737,6 +737,9 @@ GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: 
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
+GUI_MISS = "the GUI host launched but gave no answer of a screen"  # the reason text of one miss (local.reliable.one-gui-miss-keeps-the-runner)
+
+
 def _gui_proof(lines: list, user: str, console: str) -> tuple:
     """(gui, why) from the probe's `gui-launch <rc> <answer>` line: True only when the host launched and answered a screen count;
     False with the reason when it did not; None ("unknown") when there is no launch line."""
@@ -748,7 +751,9 @@ def _gui_proof(lines: list, user: str, console: str) -> tuple:
     if rc:
         return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
     if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
-        return False, f"the GUI host launched {where} but gave no answer of a screen: {said[:200] or 'no answer in 10 s'}"
+        if not said.split()[:1] or said.split()[0].startswith("/"):  # the launch line holds only the echoed source path: no answer, not a path
+            said = ""
+        return False, f"{GUI_MISS} {where}: {said[:200] or 'no answer in 10 s'}"
     if said.split()[1:3] == ["tree", "denied"]:  # the host answered but the OS would not let it read a tracked source under the gate tree (best effort: read as osascript, not as the test host)
         return False, f"the GUI host {where} cannot read its build tree: {said.partition('tree denied')[2].strip()[:200]}: Operation not permitted"
     return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
@@ -816,10 +821,15 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
         row["reaped_shortcut_runners"] = killed
     row["load_suspect"] = load_suspect(row, Config().runner_max_load if max_load is None else max_load)
     if cached:
-        return {**row, "gui": proof["gui"], "gui_why": proof.get("gui_why", ""), "gui_at": proof["gui_at"]}
+        return {**row, "gui": proof["gui"], "gui_why": proof.get("gui_why", ""), "gui_at": proof["gui_at"],
+                **({"gui_misses": last["gui_misses"]} if last and last.get("gui_misses") and last.get("gui_at") == proof["gui_at"] else {})}
     console, user = (vals[6], vals[7]) if len(vals) > 7 and not vals[6].startswith("gui-launch") else ("", "")
     gui, why = _gui_proof(text.splitlines(), user, console)
     row.update(gui=gui, gui_why=why, gui_at=now)
+    if gui is False and why.startswith(GUI_MISS) and (last or {}).get("gui") is True and not (last or {}).get("gui_misses"):
+        # one miss after a proof keeps the runner (the proof's own time stays, so the next probe launches again); a second in a row drops it
+        row.update(gui=True, gui_why=f"{(last or {}).get('gui_why', '')}; one miss: {why}", gui_at=last["gui_at"], gui_misses=1)
+        return row
     if gui is not None:
         GUI_PROOFS[host] = {"gui": gui, "gui_why": why, "gui_at": now}
     if gui is False:  # #6589: a failed GUI proof is the runner's alert; it holds back the UI tests only, never the Swift unit tests
