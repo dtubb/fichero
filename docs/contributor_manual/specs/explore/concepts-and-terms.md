@@ -659,6 +659,9 @@ Engine only. → #7024
 - Tests: test_concept_spread.py, ConceptReaderLayerTests.swift
 - Depends on: 3.4, 2.2
 - Size: M
+- Files: test_concept_spread.py, ConceptReaderLayerTests.swift, and the code they exercise (to write)
+- Done when: a concept's spread is the rate over marked passages against passages read, rereading with a concept is a reader layer, and the concept is shown as the person's wherever it appears.
+- Unlanded dependencies: Steps 3.2, 3.4 and 2.2 are not in the tree until they land. The worker ends `BLOCKED: <lane/step>: Step 3.4 has not landed` (a dependency, set aside and taken up again when it lands), never `WAITING`, and does not build the earlier step's code inside this one.
 
 → #7028
 
