@@ -15,7 +15,7 @@ def _doc(doc_id: str) -> Document:
     return Document(id=doc_id, name=doc_id, doc_type=DocType.file)
 
 
-def test_an_interrupt_inside_a_transaction_rolls_its_writes_back(db):
+def test_a_keyboard_interrupt_in_the_body_rolls_back_and_releases_the_gate(db):
     with pytest.raises(KeyboardInterrupt):
         with db.transaction():
             db.save(_doc("interrupted-9508"))
