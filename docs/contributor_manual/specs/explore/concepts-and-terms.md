@@ -685,6 +685,9 @@ Needs `compute/correct-measure-distil.md` Step 3.1.
 - Tests: test_citation_bundle.py, test_footnote_form.py, test_citation_rerun_is_identical.py
 - Depends on: 2.1
 - Size: M
+- Files: test_citation_bundle.py, test_footnote_form.py, test_citation_rerun_is_identical.py, and the code they exercise (to write)
+- Done when: a citation bundle carries the query, the counts and the passages, its footnote carries the range and the checked share, and a re-run gives the identical table.
+- Earlier reds: a red that names only commits before this step (a handoff commit with no issue in its subject, a root `HANDOFF.md`, a Swift guard the step did not touch) is not this step's to fix. The worker ends `BLOCKED: <lane/step>: the earlier step's red has not been fixed` and is not `WAITING`; the bound is the same as Step 2.1's (`local.diff-bound-is-the-steps-own-range`). A red the step's own commits cause is fixed in the step.
 
 Waits for the saved-view record (#5063). → #7030
 
