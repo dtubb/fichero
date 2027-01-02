@@ -590,6 +590,8 @@ Needs `compute/correct-measure-distil.md` Steps 1.1 and 2.1.
 - Tests: test_count_has_four_parts.py, test_range_from_calibrated_readings.py, test_no_fit_gives_no_range.py, test_count_accepted_vs_proposed.py
 - Depends on: 1.2
 - Size: M
+- Files: the engine's count function (to write), test_count_has_four_parts.py, test_range_from_calibrated_readings.py, test_no_fit_gives_no_range.py, test_count_accepted_vs_proposed.py
+- Done when: one count function returns the four parts together, builds its range from measured doubt only, gives no range where there is no fit, and keeps accepted and proposed apart.
 - Diff bound: the step's own commits count, from the lane's previous DONE head, not the land-branch range across earlier unlanded steps of the lane (`local.diff-bound-is-the-steps-own-range`, harness/building-fichero-locally.md). If only the land-branch range is over, the worker ends `BLOCKED: <lane/step>: the earlier step has not landed`, never `WAITING`.
 
 → #7022
