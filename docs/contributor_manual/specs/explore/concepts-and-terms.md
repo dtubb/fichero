@@ -603,7 +603,7 @@ Needs `compute/correct-measure-distil.md` Steps 1.1 and 2.1.
 - Size: M
 - Files: DenominatorStripTests.swift, test_rate_payload_requires_strip.py, test_marks_narrow_the_range.py, test_vocabulary_updates_incrementally.py, and the code they exercise (to write)
 - Done when: every count carries its denominator strip, checking 20 lines narrows the range, and the vocabulary is kept up to date as pages are read.
-- Diff bound: the step's own commits count, from the lane's previous DONE head, not the land-branch range across earlier unlanded steps of the lane (`local.diff-bound-is-the-steps-own-range`, harness/building-fichero-locally.md). If only the land-branch range is over, the worker ends `BLOCKED: <lane/step>: the earlier step has not landed`, never `WAITING`.
+- Diff bound: as Step 2.1's (`local.diff-bound-is-the-steps-own-range`): only this step's own commits count; an unlanded earlier step ends the turn `BLOCKED`, never `WAITING`.
 
 → #7023
 
