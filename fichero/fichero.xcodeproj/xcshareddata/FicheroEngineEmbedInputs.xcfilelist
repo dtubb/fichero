@@ -643,6 +643,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/recipes/examples.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/expert_read.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_answers.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/folder_overrides.py
+$(SRCROOT)/../fichero-server/src/fichero_server/recipes/guides.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/hands.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/how.py
 $(SRCROOT)/../fichero-server/src/fichero_server/recipes/htr_united.py
@@ -811,6 +812,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/resources/fonts/OFL-NotoSansSyri
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/fonts/OFL-NotoSansSyriacEastern.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/fonts/OFL-NotoSansSyriacWestern.txt
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/fonts/PROVENANCE.md
+$(SRCROOT)/../fichero-server/src/fichero_server/resources/guides/ledger.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/language_tables/en.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/language_tables/es.json
 $(SRCROOT)/../fichero-server/src/fichero_server/resources/model_prices.json
