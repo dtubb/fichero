@@ -367,6 +367,21 @@ IDLE_PER_CORE = 0.25  # local.runners.spread-by-load: a runner under this load p
 
 
 FIT_WAIT_S, FIT_POLL_S = 1800.0, 30.0  # #8487: how long a train rung that every runner refuses waits for one to fit, and how often it looks
+def retry_runner(cfg, skip=frozenset(), gui: bool = False) -> str:
+    """#8722 (local.reliable.retry-only-on-a-fit-runner): the runner for one retry, "" when none. A candidate is taken only when
+    check_tool.refusal (the one fit predicate: marked down, runner_unfit, and for `gui` an unlocked console) does not refuse it; a
+    runner with no row yet is not refused. Candidates: the build runners, the check runners, build_remote. Skipped runners are out."""
+    from . import check_tool
+    hosts, rows, now = check_tool._build_hosts(cfg), check_tool._runner_rows(), time.time()
+    ok = {h for h in (*cfg.build_remotes, *cfg.night_build_remotes, *check_tool._runners(cfg), cfg.build_remote)
+          if h not in skip and not check_tool.refusal(cfg, h, rows, now, gui, need_row=False)}
+    if len(hosts) > 1:  # [check].build_remotes: the first runner of the list that is not build_remote (a routed one may be second)
+        return next((h for h in hosts if h != cfg.build_remote and h in ok), "")
+    if cfg.build_remotes or cfg.night_build_remotes:  # 2026-12-07: a listed runner retries where it is, never on a check runner the list left out
+        return cfg.build_remote if cfg.build_remote in ok else ""
+    return next((r for r in check_tool._runners(cfg) if r != cfg.build_remote and r in ok), cfg.build_remote if not skip and cfg.build_remote in ok else "")
+
+
 _sleep = time.sleep
 
 

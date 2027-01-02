@@ -1450,7 +1450,7 @@ def real_runners(repo, branch: str, pinned: str, tid: str, deadline: float | Non
             if name == "build" and (b0 := (r.get("results") or [{}])[0]) and "incremental" in b0:  # the row says how long the build took and whether it reused the kept products
                 facts.last = {**facts.last, "build_s": b0.get("build_s"), "incremental": b0["incremental"]}
             if name == "swift-tests" and r.get("not_run") and not r.get("ok") and scfg.build_remote \
-                    and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today())):
+                    and (other := check_tool.other_runner(scfg, check_tool.swift_faulted_today(), gui=True)):
                 # train-20261126-192626: once more elsewhere, never on a runner that faulted today; then the hosted run decides (#8552)
                 journal.append("train", id=tid, state="swift-not-run-retry", runner=other, detail=(r.get("stdout_tail") or "")[:200])
                 r, ran_on = check_tool.swift_tests(tree, replace(cfg, build_remote=other, build_remotes=(other,), night_build_remotes=()), sel or (), left()), other
