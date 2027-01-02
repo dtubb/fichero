@@ -179,21 +179,29 @@ def _judge_swift_name(path: str, tree: Tree) -> str | None:
 
 
 def _judge_swift_closed_once_moved(path: str, tree: Tree) -> str | None:
-    """`code-org.core.closed-once-moved`: new logic in Models/ or Services/ goes into the package, per batch (not whole-tree)."""
+    """`code-org.core.closed-once-moved` (#9316: also Views/ and App/), per batch (not whole-tree): new logic in Models/, Services/,
+    Views/ or App/ that imports no UI framework and names no view type goes into the package, or into the engine when it is domain logic.
+    The packaged-folder check is Models/ and Services/ only: a view file that imports a UI framework is still a view."""
     if tree.on_disk:
         return None
     rel = path[len(APP):]
     parts = rel.split("/")
-    if len(parts) < 2 or parts[0] not in ("Models", "Services") or UI_HALF.search(parts[-1]):
+    if not parts or parts[0] not in ("Models", "Services", "Views", "App") or UI_HALF.search(parts[-1]):
         return None
-    if len(parts) > 2 and tree.has_dir(CORE_SOURCES + parts[1]):
-        return f"{CORE_SOURCES}{parts[1]}/: the feature has a folder in the package; only the UI half (Type+SwiftUI.swift) stays in {parts[0]}/"
+    if parts[0] in ("Models", "Services"):
+        if len(parts) < 2:
+            return None
+        if len(parts) > 2 and tree.has_dir(CORE_SOURCES + parts[1]):
+            return f"{CORE_SOURCES}{parts[1]}/: the feature has a folder in the package; only the UI half (Type+SwiftUI.swift) stays in {parts[0]}/"
     if "layer" not in tree._facts:
         tree._facts["layer"] = check_swift_layer_direction.scan(tree.repo / "fichero" / "fichero")
     upward, ui, _ = tree._facts["layer"]
     if rel in ui or rel in check_swift_layer_direction.upward_files(upward):
         return None
-    return f"{CORE_SOURCES}<Feature>/: a new file that imports no UI framework and names no type of Views/ or App/ goes into the package"
+    if parts[0] in ("Views", "App") and any(t.is_view for t in tree.facts(path).types):  # a view type: a view, whatever it imports
+        return None
+    return (f"{CORE_SOURCES}<Feature>/ (or the engine, when it is domain logic): a new file that imports no UI framework and names "
+            "no type of Views/ or App/ goes into the package")
 
 
 def _judge_swift_test(path: str, tree: Tree) -> str | None:

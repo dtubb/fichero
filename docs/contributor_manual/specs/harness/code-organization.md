@@ -165,7 +165,8 @@ section J is fixed by its guard on the day the guard lands (Step 6.1), not by ei
   module moves once, straight to its feature folder there, and is never first filed under `Models/<Feature>/`.
 - `code-org.folders.swift-view-local-state` [OK] — A view's own `@Observable` state (a `*State`, `*Model` or `Focused*`
   type used by one feature) sits BESIDE its views in `Views/<Feature>/`; `Models/<Feature>/` holds shared state, read by
-  two or more features (ruled by the owner 2026-11-14). Today 38 observable types sit under `Views/`; the guard names the
+  two or more features (ruled by the owner 2026-11-14). A view's own state is view code: a pure-logic file (no UI import,
+  no view type) does not belong under `Views/` or `App/`, it goes to FicheroCore or the engine (`code-org.core.closed-once-moved`, #9316). Today 38 observable types sit under `Views/`; the guard names the
   ones a second feature reads (#1944). Built: `check_folder_organization` reports an `@Observable`/`ObservableObject` type
   under `Views/<Feature>/` that another `Views/<Other>/` or `App/` reads, with "→ Models/<Feature>/ (read by two features)";
   today's 18 are baselined (`KNOWN_SHARED_STATE`), new ones fail, `--list` names them.
@@ -592,14 +593,15 @@ A move is a move: no behaviour changes in the batch that moves a file.
   with one changed line.
   Built: rules 6 and 7 of `check_swift_core_boundary`, with their `--self-test`. Tagged [PARTIAL], not [OK], only because `scripts/check_spec_app_evidence.py` wants a Swift test for a line that names the app; the guard is pytest-proved (Step 0.3).
 - `code-org.core.closed-once-moved` [PARTIAL] — New logic does not land in the target where the package is its home.
-  Per batch, an added Swift file under `fichero/fichero/Models/` or `fichero/fichero/Services/` that imports no UI
-  framework and names no type of the target is red, with the package folder it belongs in; and once a feature folder
+  Per batch, an added Swift file under `fichero/fichero/Models/`, `Services/`, `Views/` or `App/` that imports no UI
+  framework, and declares no view type or names none of the target, is red, with the package folder it belongs in (for
+  `Views/` and `App/` the engine too, when it is domain logic; #9316); and once a feature folder
   exists under `Sources/FicheroCore/`, an added file for that feature under `Models/` or `Services/` is red whatever it
   imports unless it is the UI half of a split (`Type+SwiftUI.swift` shape, `code-org.core.models-services-import-no-ui`).
   The two ratchets of `Models` and `Services` (355 and 220 loose files) fall with each move and never rise (#1944;
   issue to file). Test (to write): the placement guard's own pytest gains the two cases;
   `check_file_placement --self-test`.
-  Built: `check_file_placement --since` judges both cases (a new `Models/` or `Services/` file that imports no UI framework and names no Views/App type; a new file for a feature that has a folder in the package, unless it is `Type+SwiftUI.swift`), with the self-test and pytest cases (#7514); the two ratchets of 355 and 220 files are held by the folder guard. Tagged [PARTIAL] for the same reason as `code-org.core.move-is-only-a-move`.
+  Built: `check_file_placement --since` judges both cases (a new `Models/` or `Services/` file that imports no UI framework and names no Views/App type; a new file for a feature that has a folder in the package, unless it is `Type+SwiftUI.swift`), with the self-test and pytest cases (#7514); the two ratchets of 355 and 220 files are held by the folder guard. #9316: the same refusal for an added file under `Views/` or `App/` (a view type, or a UI import, keeps it in the app; the packaged-folder case stays `Models/` and `Services/` only), with fixture cases in `fichero-server/tests/unit/scripts/test_check_file_placement.py::test_a_new_view_or_app_file_without_a_ui_framework_or_view_type_goes_into_the_package`. Tagged [PARTIAL] for the same reason as `code-org.core.move-is-only-a-move`.
 - `code-org.core.no-upward-names` [PARTIAL] — A file under `Models/` or `Services/` names no type declared under `Views/`
   or `App/`. Today 58 files name 74 view-declared types and 22 name an app-declared one (`LaunchProfile` is one); most
   of those types are not views at all (`ActivityDetails`, `WorkflowStatus`, `SidebarDestination`, `WorkflowBarPolicy`),
