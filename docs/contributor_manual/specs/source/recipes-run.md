@@ -949,7 +949,8 @@ the owner's library. The one-heavy-model memory rule (section 7) stays for a Mac
   and processes come in only by `recipes-run.speed.processes-only-if-threads-short`. Test (to write): the three tests the
   issue names: test_batched_equals_serial_7335 (3 fixture pages) and test_kraken_pages_at_once_7335 (one model load counted
   for a 3-page run), which need Kraken, and test_sizing_scales_with_the_machine_7335 (the batch shrinks under the memory
-  signal, a fake machine, no Kraken).
+  signal, a fake machine, no Kraken). A worker whose venv lacks `kraken` is a worker-venv fault, not a design question: it ends
+  WAITING and the step is requeued once `local.worker.venv-has-the-bundled-runtimes` passes.
 - `recipes-run.speed.same-as-serial` — **[GAP]** (#7335, #7329, #7336) a batched, threaded or flowing run gives the same results as
   the serial path on the fixture pages: the segments, the readings and their order identical. It is the first of the three conditions
   of the landing rule below and is checked by every speed step before its speed is. Baseline: the serial path is the reference; no
