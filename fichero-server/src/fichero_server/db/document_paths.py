@@ -27,3 +27,26 @@ def package_file(package: Path | str, stored: str) -> Path:
     document and rendition paths."""
     candidate = Path(stored)
     return candidate if candidate.is_absolute() else Path(package) / candidate
+
+
+def owned_original(path_value: object, root: Path) -> Path | None:
+    """The copied-in file ``path_value`` names, or None when it is linked, outside the library or not a file. The one
+    resolver for "the library's own copy of a document" (Empty Trash and a replaced incomplete PDF both use it)."""
+    if not path_value:
+        return None
+    candidate = Path(str(path_value)).expanduser()
+    if candidate.is_absolute():
+        text = str(candidate)
+        if "/files/" not in text:
+            return None  # a linked original: the user's own file
+        candidate = root / "files" / text.split("/files/", 1)[1]
+    else:
+        candidate = root / candidate
+    files_root = (root / "files").resolve()
+    try:
+        resolved = candidate.resolve()
+    except OSError:
+        return None
+    if not resolved.is_relative_to(files_root) or not resolved.is_file():
+        return None
+    return resolved

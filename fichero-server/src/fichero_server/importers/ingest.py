@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import ctypes
 import hashlib
 import json
@@ -73,15 +74,18 @@ from fichero_server.models import Artifact, Document, DocType, FileType, Status 
 if TYPE_CHECKING:
     from fichero_server.db import Database
 
+# The PDF split and failed-import cleanup live in pdf_split.py; ingest.py re-exports them for its callers.
+from fichero_server.importers.pdf_split import (  # noqa: E402
+    _KreuzbergExtractionError,
+    _KreuzbergUnavailableError,
+    _choose_pdf_page_records,
+    discard_failed_pdf,
+    _kreuzberg_pdf_pages,
+    _page_records_have_text,
+    finish_pdf_pages, save_pdf_parent,
+)
+
 logger = logging.getLogger(__name__)
-
-
-class _KreuzbergUnavailableError(RuntimeError):
-    """Kreuzberg is not installed for PDF page extraction."""
-
-
-class _KreuzbergExtractionError(RuntimeError):
-    """Kreuzberg failed while extracting PDF pages."""
 
 
 # File types that support text extraction via loaders
@@ -315,8 +319,9 @@ def ingest_file(
     package_path: Path | None = None,
     original_filename: str | None = None,
     known_checksum: str | None = None,
+    on_saved: "Callable[[list[Document]], None] | None" = None,
 ) -> Document:
-    """Ingest a single file.
+    """Ingest a single file. `on_saved` runs inside the import, before a MOVE source is deleted (#9508).
 
     Args:
         path: Path to file
@@ -515,108 +520,100 @@ def ingest_file(
             doc.metadata["no_text_reason"] = reason
 
     if save:
-        db.save(doc)
-        if text_extraction_failed:
-            logger.warning(
-                "Saved document with failed text extraction: %s", path.name
-            )
-        else:
-            logger.info("Ingested: %s (%s)", path.name, mode.value)
-
-        # Persist any structured outputs Kreuzberg surfaced alongside the
-        # primary text (tables, slide text, image descriptions, transcripts).
-        # (#885)
-        _save_pending_artifacts(doc, db)
-
-        # PDFs are containers of pages. Create a child Document for each page
-        # so workflows (transcribe, extract, etc.) can fan out per-page and
-        # each page is searchable on its own.
-        # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
-        if file_type == FileType.pdf:
-            created_pages = _create_pdf_page_children(
-                doc, content_path, db, auto_embed=auto_embed
-            )
-            # The PDF's own annotation layer survives import (bbox step 3,
-            # 2026-08-25): highlights/notes made in Preview/Acrobat land as
-            # Annotation rows on their page children, with node-frame
-            # anchors. Best-effort — a torn /Annots never fails the ingest
-            # that carries the pages.
-            try:
-                from fichero_server.importers.pdf_annotations import (
-                    import_pdf_annotations,
-                )
-                pages_by_index = {
-                    index: page for index, page in enumerate(created_pages or [])
-                    if not isinstance(page, dict)
-                }
-                import_pdf_annotations(
-                    db, doc, str(content_path),
-                    page_children_by_index=pages_by_index,
-                )
-            except Exception as annot_exc:
+        # A PDF is a container of pages and runs outside its file's transaction (#9508): a failure from the parent
+        # save to the end, the caller's on_saved included, removes its rows, pages and library copy. The MOVE source
+        # goes only after every step has succeeded.
+        try:
+            save_pdf_parent(db, doc, path) if file_type == FileType.pdf else db.save(doc)
+            if text_extraction_failed:
                 logger.warning(
-                    "PDF annotation-layer import failed for %s: %s",
-                    content_path, annot_exc,
+                    "Saved document with failed text extraction: %s", path.name
                 )
-            def _page_text(page: object) -> str:
-                if isinstance(page, dict):
-                    return (page.get("content") or "").strip()
-                return (getattr(page, "page_content", None) or "").strip()
+            else:
+                logger.info("Ingested: %s (%s)", path.name, mode.value)
 
-            if any(_page_text(page) for page in created_pages or []):
-                # Pages are the ONE home for text (Daniel's ruling,
-                # 2026-08-23): the container used to keep a full concatenated
-                # duplicate — which the editor loaded whole (the 1s beachball
-                # on big documents) and search indexed twice. The reader
-                # composes its transcript from pages; a PDF whose page
-                # extraction produced nothing keeps its own text below.
-                doc.page_content = None
-                doc.metadata["transcript_source"] = "pages"
-                db.save(doc)
+            # Persist any structured outputs Kreuzberg surfaced alongside the
+            # primary text (tables, slide text, image descriptions, transcripts).
+            # (#885)
+            _save_pending_artifacts(doc, db)
 
-        # Create embedding for search — AFTER the container decision above, so
-        # a PDF whose text now lives on its pages never leaves a stale
-        # container vector behind (the pages embedded themselves).
-        if auto_embed and doc.page_content:
-            outcome = db.embed(doc)
-            if not outcome and outcome.is_infrastructure_failure:
-                logger.error("Embedding is not working: %s was imported unsearchable (%s)", path.name, outcome.error)
+            # PDFs are containers of pages. Create a child Document for each page
+            # so workflows (transcribe, extract, etc.) can fan out per-page and
+            # each page is searchable on its own.
+            # A PDF whose text extraction failed (a scan with no text layer) is still a container of pages (#8268).
+            if file_type == FileType.pdf:
+                created_pages = _create_pdf_page_children(
+                    doc, content_path, db, auto_embed=auto_embed
+                )
+                finish_pdf_pages(db, doc, content_path, created_pages)
+                def _page_text(page: object) -> str:
+                    if isinstance(page, dict):
+                        return (page.get("content") or "").strip()
+                    return (getattr(page, "page_content", None) or "").strip()
 
-        _touch_ancestor_documents(db, doc.parent_id)
+                if any(_page_text(page) for page in created_pages or []):
+                    # Pages are the ONE home for text (Daniel's ruling,
+                    # 2026-08-23): the container used to keep a full concatenated
+                    # duplicate — which the editor loaded whole (the 1s beachball
+                    # on big documents) and search indexed twice. The reader
+                    # composes its transcript from pages; a PDF whose page
+                    # extraction produced nothing keeps its own text below.
+                    doc.page_content = None
+                    doc.metadata["transcript_source"] = "pages"
+                    db.save(doc)
 
-        # MOVE becomes destructive only after every database write for this
-        # file commits. If extraction, page creation, embedding, or commit
-        # fails, the source remains available for a safe retry (#4203).
-        # A new project's Set Up holds the move until Start (#6245): the copy is kept and the source stays put.
-        if mode == IngestMode.MOVE and package_path is not None and "source_path" in doc.metadata:
-            from fichero_server.recipes.project import holds_moves
+            # Create embedding for search — AFTER the container decision above, so
+            # a PDF whose text now lives on its pages never leaves a stale
+            # container vector behind (the pages embedded themselves).
+            if auto_embed and doc.page_content:
+                outcome = db.embed(doc)
+                if not outcome and outcome.is_infrastructure_failure:
+                    logger.error("Embedding is not working: %s was imported unsearchable (%s)", path.name, outcome.error)
 
-            if holds_moves(Path(package_path)):
-                doc.metadata["move_pending"] = True
-                db.save(doc)
-                mode = IngestMode.COPY
-        if mode == IngestMode.MOVE:
-            def delete_original() -> None:
-                try:
-                    path.unlink()
-                    logger.info("Moved file (original deleted): %s", path)
-                except Exception as exc:
-                    logger.warning("Failed to delete original file after move: %s", exc)
-                    doc.status = Status.failed
-                    doc.metadata["ingest_error"] = (
-                        f"Stored copy committed, but the source could not be deleted: {exc}"
-                    )
+            _touch_ancestor_documents(db, doc.parent_id)
+
+            # MOVE becomes destructive only after every database write for this
+            # file commits. If extraction, page creation, embedding, or commit
+            # fails, the source remains available for a safe retry (#4203).
+            # A new project's Set Up holds the move until Start (#6245): the copy is kept and the source stays put.
+            if on_saved is not None:
+                on_saved([doc])
+
+            if mode == IngestMode.MOVE and package_path is not None and "source_path" in doc.metadata:
+                from fichero_server.recipes.project import holds_moves
+
+                if holds_moves(Path(package_path)):
+                    doc.metadata["move_pending"] = True
+                    db.save(doc)
+                    mode = IngestMode.COPY
+            if mode == IngestMode.MOVE:
+                def delete_original() -> None:
                     try:
-                        db.save(doc)
-                    except Exception as save_exc:  # pragma: no cover - last-resort log
-                        logger.error(
-                            "Could not persist move cleanup failure for %s: %s",
-                            path,
-                            save_exc,
+                        path.unlink()
+                        logger.info("Moved file (original deleted): %s", path)
+                    except Exception as exc:
+                        logger.warning("Failed to delete original file after move: %s", exc)
+                        doc.status = Status.failed
+                        doc.metadata["ingest_error"] = (
+                            f"Stored copy committed, but the source could not be deleted: {exc}"
                         )
+                        try:
+                            db.save(doc)
+                        except Exception as save_exc:  # pragma: no cover - last-resort log
+                            logger.error(
+                                "Could not persist move cleanup failure for %s: %s",
+                                path,
+                                save_exc,
+                            )
 
-            db.add_after_commit_hook(delete_original)
+                db.add_after_commit_hook(delete_original)
 
+        except BaseException:
+            if file_type == FileType.pdf:
+                discard_failed_pdf(
+                    db, doc, content_path if mode in (IngestMode.COPY, IngestMode.MOVE) else None
+                )
+            raise
     return doc
 
 
@@ -662,94 +659,6 @@ def _load_companion_json(path: Path) -> dict[str, Any] | None:
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         logger.warning("Failed to parse companion metadata %s: %s", sidecar, exc)
     return None
-
-
-def _kreuzberg_pdf_pages(path: Path) -> list[dict[str, Any]]:
-    """Extract per-page records from a PDF via Kreuzberg.
-
-    Returns a list of page dicts (``page_number``, ``content``, ``is_blank``,
-    …). Missing Kreuzberg and extractor failures raise distinct internal
-    errors so callers can surface the real reason instead of collapsing them
-    into "no pages" (#3135).
-    """
-    # GATE FIRST (2026-08-09 freeze root): kreuzberg's sync FFI holds the
-    # GIL, so a hanging pdfium bind freezes the WHOLE engine — health goes
-    # dark and the watchdog SIGKILLs it. The gate probed PDF extraction in a
-    # throwaway subprocess; if that failed, do not gamble the process.
-    from fichero_server.loaders.kreuzberg_cache import (
-        KreuzbergSubprocessError,
-        extract_pdf_pages_subprocess,
-        kreuzberg_pdf_usable,
-    )
-
-    if not kreuzberg_pdf_usable(logger=logger):
-        raise _KreuzbergUnavailableError(
-            "pdfium probe failed — kreuzberg disabled for PDFs this run"
-        )
-    # OUT OF PROCESS (2026-08-10): the in-process extract_file_sync
-    # deadlocked the whole engine — its sync FFI holds the GIL while worker
-    # callbacks lazily import C extensions (charset_normalizer one
-    # faulthandler dump, uuid_utils the next). The child pays for any hang
-    # with its own life at the timeout; the engine never stops serving.
-    try:
-        return extract_pdf_pages_subprocess(path)
-    except KreuzbergSubprocessError as exc:
-        raise _KreuzbergExtractionError(str(exc)) from exc
-
-
-def _page_records_have_text(records: list[dict[str, Any]]) -> int:
-    """How many of these page records carry non-empty text."""
-    return sum(1 for record in records if (record.get("content") or "").strip())
-
-
-def _choose_pdf_page_records(
-    kreuzberg_records: list[dict[str, Any]],
-    pdfium_records: list[dict[str, Any]],
-    kreuzberg_reason: str = "returned no pages",
-) -> tuple[list[dict[str, Any]], str | None]:
-    """Pick the usable split, and say when the first extractor failed (#4555).
-
-    "No pages" is not the only way Kreuzberg fails. The shipped app extracts
-    its bundled pdfium to ``Data/tmp/kreuzberg-pdfium/`` and dlopens it, which
-    Gatekeeper blocks; extraction then returns the right NUMBER of page records
-    with EMPTY content. The old gate was ``not page_records``, false in that
-    case, so the pdfium fallback never ran: every page was stamped
-    ``is_blank: true``, the PDF had no searchable text, and per-page
-    transcription had nothing to work from.
-
-    The distinction that must be preserved is a genuine SCAN, which also has no
-    text layer and for which ``is_blank: true`` is the correct answer. The two
-    are told apart by asking pdfium. Text where Kreuzberg found none means
-    Kreuzberg failed; no text from either means the page really is imagery and
-    NOTHING should be reported as broken — a warning on every scan trains
-    everyone to ignore the warning that matters.
-
-    Returns ``(records, reason)`` where a non-nil ``reason`` is the loud line
-    the caller must log.
-    """
-    kreuzberg_text = _page_records_have_text(kreuzberg_records)
-    pdfium_text = _page_records_have_text(pdfium_records)
-
-    if not kreuzberg_records:
-        if pdfium_records:
-            return pdfium_records, f"Kreuzberg {kreuzberg_reason}"
-        return [], None
-
-    if kreuzberg_text > 0:
-        return kreuzberg_records, None
-
-    # Kreuzberg returned pages but no text on any of them.
-    if pdfium_text > 0:
-        return pdfium_records, (
-            f"Kreuzberg returned {len(kreuzberg_records)} page(s) with NO text "
-            f"on any of them; pdfium recovered text on {pdfium_text}/"
-            f"{len(pdfium_records)} page(s)"
-        )
-
-    # Both agree: no text layer. That is a fact about the pages, not a defect.
-    # Keep Kreuzberg's records — they may carry per-page artifacts pdfium never
-    # produced.
-    return kreuzberg_records, None
 
 
 def _create_pdf_page_children(
@@ -853,6 +762,7 @@ def _create_pdf_page_children(
             pdf_doc.close()
         return []
 
+    # `pages` holds only pages whose batch committed: a batch that fails rolls back on its own.
     pages: list[Document] = []
     # #4395: count embedding OUTCOMES BY REASON, not just successes. One
     # warning per document is thousands of unread lines on a real import;
@@ -860,61 +770,67 @@ def _create_pdf_page_children(
     # working?" without anyone reading code.
     embed_counts: dict[str, int] = {"embedded": 0}
     try:
-        for page_index, page_dict in enumerate(page_records):
-            page_number = page_dict.get("page_number") or (len(pages) + 1)
-            page_label = (
-                _page_label_for(pdf_doc, page_index)
-                if pdf_doc is not None
-                else None
-            )
-            content = page_dict.get("content") or ""
-            page_doc = Document(
-                parent_id=parent_doc.id,
-                doc_type=DocType.page,
-                file_type=None,  # a page is not a file in itself
-                name=f"{parent_doc.name} - Page {page_number}",
-                sequence=page_number,
-                page_label=page_label,
-                status=Status.completed,
-                page_content=content if content else None,
-                metadata={
-                    "pdf_parent_id": parent_doc.id,
-                    "pdf_parent_name": parent_doc.name,
-                    "pdf_path": str(path),  # so frontend can render page thumbnail locally
-                    "page_number": page_number,
-                    "is_blank": bool(page_dict.get("is_blank")),
-                    "text_extracted": bool(content),
-                    "text_length": len(content),
-                },
-            )
-            db.save(page_doc)
-
-            # Persist per-page structured outputs (tables, image OCR /
-            # descriptions) as artifacts on the page Document. (#885)
-            _save_pdf_page_artifacts(page_doc, page_dict, db)
-
-            # Capture the page's existing text-layer geometry (#4418). Free:
-            # the rectangles are already in the file and we are already
-            # holding the page open.
-            _save_pdf_text_layer_geometry(page_doc, pdf_doc, page_index, db)
-
-            if auto_embed and page_doc.page_content:
-                try:
-                    if db.embed(page_doc):
-                        embed_counts["embedded"] += 1
-                    else:
-                        outcome = getattr(db, "last_embed_outcome", None)
-                        reason = getattr(outcome, "reason", None) or "unknown"
-                        embed_counts[reason] = embed_counts.get(reason, 0) + 1
-                except Exception as exc:
-                    logger.debug("Embedding failed for page %s: %s", page_number, exc)
-                    embed_counts["embedding_failed"] = (
-                        embed_counts.get("embedding_failed", 0) + 1
+        for batch_start in range(0, len(page_records), _PDF_PAGE_BATCH):
+            batch_pages: list[Document] = []
+            # One committed transaction per batch (#9508): a fault inside it rolls back only this batch.
+            with db.transaction():
+                for page_index in range(batch_start, min(batch_start + _PDF_PAGE_BATCH, len(page_records))):
+                    page_dict = page_records[page_index]
+                    page_number = page_dict.get("page_number") or (page_index + 1)
+                    page_label = (
+                        _page_label_for(pdf_doc, page_index)
+                        if pdf_doc is not None
+                        else None
                     )
+                    content = page_dict.get("content") or ""
+                    page_doc = Document(
+                        parent_id=parent_doc.id,
+                        doc_type=DocType.page,
+                        file_type=None,  # a page is not a file in itself
+                        name=f"{parent_doc.name} - Page {page_number}",
+                        sequence=page_number,
+                        page_label=page_label,
+                        status=Status.completed,
+                        page_content=content if content else None,
+                        metadata={
+                            "pdf_parent_id": parent_doc.id,
+                            "pdf_parent_name": parent_doc.name,
+                            "pdf_path": str(path),  # so frontend can render page thumbnail locally
+                            "page_number": page_number,
+                            "is_blank": bool(page_dict.get("is_blank")),
+                            "text_extracted": bool(content),
+                            "text_length": len(content),
+                        },
+                    )
+                    db.save(page_doc)
 
-            _touch_ancestor_documents(db, page_doc.parent_id)
+                    # Persist per-page structured outputs (tables, image OCR /
+                    # descriptions) as artifacts on the page Document. (#885)
+                    _save_pdf_page_artifacts(page_doc, page_dict, db)
 
-            pages.append(page_doc)
+                    # Capture the page's existing text-layer geometry (#4418). Free:
+                    # the rectangles are already in the file and we are already
+                    # holding the page open.
+                    _save_pdf_text_layer_geometry(page_doc, pdf_doc, page_index, db)
+
+                    if auto_embed and page_doc.page_content:
+                        try:
+                            if db.embed(page_doc):
+                                embed_counts["embedded"] += 1
+                            else:
+                                outcome = getattr(db, "last_embed_outcome", None)
+                                reason = getattr(outcome, "reason", None) or "unknown"
+                                embed_counts[reason] = embed_counts.get(reason, 0) + 1
+                        except Exception as exc:
+                            logger.debug("Embedding failed for page %s: %s", page_number, exc)
+                            embed_counts["embedding_failed"] = (
+                                embed_counts.get("embedding_failed", 0) + 1
+                            )
+
+                    _touch_ancestor_documents(db, page_doc.parent_id)
+
+                    batch_pages.append(page_doc)
+            pages.extend(batch_pages)
     finally:
         if pdf_doc is not None:
             pdf_doc.close()
@@ -1452,6 +1368,10 @@ def _run_async(coro: Coroutine[Any, Any, Any]) -> Any:
 
 
 _INGEST_BATCH_SIZE = 100
+# Pages a PDF's children are written in, one committed transaction per batch (#9508): one transaction for a whole
+# book held every page's rows in the project's DuckDB memory share at once.
+# ponytail: a fixed page count; upgrade path is sizing each batch by its bytes.
+_PDF_PAGE_BATCH = 50
 
 
 def ensure_folder_document(db: "Database", folder: Path, parent_id: str | None) -> tuple[Document, bool]:
@@ -1764,7 +1684,9 @@ def ingest_folder(
                 _raise_if_changed_while_read(file_path, before)
                 pending_links.append((doc, source_key, checksum))
             else:
-                with db.transaction():
+                # A PDF runs outside the file's transaction: its page batches commit on their own (#9508). Nested
+                # inside one, they would all wait for the outer commit and the memory would be held the same way.
+                with contextlib.nullcontext() if file_type == FileType.pdf else db.transaction():
                     doc = ingest_file(
                         file_path,
                         mode=mode,
@@ -1778,11 +1700,16 @@ def ingest_folder(
                         # The skip test's hash is the file's one read; the file's size and date
                         # before and after stand for "unchanged while read" (#6832).
                         known_checksum=checksum,
+                        on_saved=on_saved,
                     )
                     if mode == IngestMode.LINK:
-                        _raise_if_changed_while_read(file_path, before)
-                    if on_saved is not None:
-                        on_saved([doc])
+                        try:
+                            _raise_if_changed_while_read(file_path, before)
+                        except BaseException:
+                            # A LINK PDF has no library copy; its pages and row go, as in ingest_file's own guard (#9508).
+                            if file_type == FileType.pdf:
+                                discard_failed_pdf(db, doc, None)
+                            raise
 
                 # Same retain-light rule as the batch path above.
                 documents.append(_retained_copy(doc))

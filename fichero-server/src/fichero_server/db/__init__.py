@@ -1603,6 +1603,9 @@ class Database(DatabaseEmbeddingMixin):
         if self.__dict__.get("_closed_for_good"):
             logger.warning("DuckDB connection for %s was closed for good: refusing to reopen it (#6238)", self.path)
             raise duckdb.ConnectionException(f"Connection already closed: the library {self.path} was closed")
+        # A begun transaction's writes sit on the old connection; a reopen would commit only the later ones (#8055).
+        if getattr(self._tx_state, "started", False):
+            raise duckdb.FatalException(f"DuckDB connection for {self.path} invalidated inside a transaction: rolled back (#8055)")
         logger.warning("DuckDB connection for %s: reopening it", self.path)
         try:
             self.conn.close()
@@ -1619,12 +1622,9 @@ class Database(DatabaseEmbeddingMixin):
                 # meets the same error and says so. The rebuild runs again at the next open.
                 logger.error("indexes not rebuilt on reconnect to %s (#5644): %s", self.path, exc)
         self.duck = self.conn
-        # The dedicated READ cursor was minted from the CLOSED connection. A
-        # stale cursor does not always raise — it can silently keep serving
-        # the old connection's snapshot, so committed reads (listings, the
-        # delete cascade's descendant walk) answered from a dead world while
-        # gated reads saw the live one (manifest-drop repro, 2026-08-20).
-        # Drop it; the next committed read mints one from the fresh conn.
+        # The dedicated READ cursor was minted from the CLOSED connection; it can silently serve that
+        # connection's old snapshot. Drop it: the next committed read mints one from the fresh connection
+        # (manifest-drop repro, 2026-08-20).
         with self._read_lock:
             self._read_conn = None
         # Table/index setup may not have run on the fresh connection in this
@@ -2076,7 +2076,7 @@ class Database(DatabaseEmbeddingMixin):
                        json_extract_string(metadata, '$.source_path'), path),
                    TRY_CAST(json_extract_string(metadata, '$.file_size') AS BIGINT)
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.file_size') IS NOT NULL
             """
         if root_id is None:
@@ -2098,7 +2098,7 @@ class Database(DatabaseEmbeddingMixin):
                    TRY_CAST(json_extract_string(metadata, '$.file_size') AS BIGINT),
                    json_extract_string(metadata, '$.source_mtime')
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.file_size') IS NOT NULL
               AND json_extract_string(metadata, '$.source_mtime') IS NOT NULL
             """
@@ -2128,7 +2128,7 @@ class Database(DatabaseEmbeddingMixin):
                        json_extract_string(metadata, '$.source_path'), path),
                    json_extract_string(metadata, '$.checksum')
             FROM documents
-            WHERE status != 'failed'
+            WHERE status != 'failed' AND json_extract_string(metadata, '$.pages_incomplete') IS DISTINCT FROM 'true'
               AND json_extract_string(metadata, '$.checksum') IS NOT NULL
             """
         if root_id is None:
@@ -2375,7 +2375,7 @@ class Database(DatabaseEmbeddingMixin):
                     with self._lock, self._volume_guard():
                         self.conn.execute("COMMIT")
                     hooks = list(getattr(self._tx_state, "after_commit_hooks", []))
-        except Exception:
+        except BaseException:
             started = bool(getattr(self._tx_state, "started", False))
             if not outermost:
                 self._tx_state.rollback_only = True

@@ -1,5 +1,6 @@
 """Unit tests for file ingestion module."""
 import logging
+import contextlib
 import pytest
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -1008,6 +1009,7 @@ class TestIngestFolder:
             db,
             package_path,
             known_checksum=None,  # 2026-08-09: checksum-reuse plumbing
+            on_saved=None,  # #9508: the caller passes it into ingest_file
         ):
             return Document(
                 name=file_path.name,
@@ -1831,11 +1833,19 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
             def get(self, *_args, **_kwargs):
                 return None
+
 
             def embed(self, *_args, **_kwargs):
                 pass
@@ -1908,6 +1918,13 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -1953,6 +1970,13 @@ class TestTextExtraction:
         saved_docs: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -2310,6 +2334,13 @@ class TestParentTextLivesOnPages:
         saved: list = []
 
         class FakeDB:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc): saved.append(doc)
             def get(self, *_a, **_k): return None
             def embed(self, *_a, **_k): return True

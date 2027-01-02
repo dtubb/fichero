@@ -276,6 +276,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/db/app_backup.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/busy_evidence.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/dataset_query.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/document_paths.py
+$(SRCROOT)/../fichero-server/src/fichero_server/db/document_teardown.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/document_tree.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embed_process.py
 $(SRCROOT)/../fichero-server/src/fichero_server/db/embedding_choice.py
@@ -378,6 +379,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/importers/manifest_renditions.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/merge_proposals.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/nlp_draft.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/pdf_annotations.py
+$(SRCROOT)/../fichero-server/src/fichero_server/importers/pdf_split.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/project_merge.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/relink.py
 $(SRCROOT)/../fichero-server/src/fichero_server/importers/rendition_sidecar.py

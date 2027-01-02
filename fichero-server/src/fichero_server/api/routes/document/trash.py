@@ -159,13 +159,11 @@ def trashed_items(db: Any) -> tuple[list[Document], dict[str, int], dict[str, Do
 
 def deleted_with(db: Any, root: Document) -> list[str]:
     """The root and every descendant deleted with it (not one trashed on its own earlier)."""
-    from fichero_server.api.routes.document.documents import (
-        _descendant_document_ids,
-        _get_document_row,
-    )
+    from fichero_server.api.routes.document.documents import _get_document_row
+    from fichero_server.db.document_teardown import descendant_document_ids
 
     ids = []
-    for doc_id in _descendant_document_ids(db, root.id, include_deleted=True):
+    for doc_id in descendant_document_ids(db, root.id):
         doc = _get_document_row(db, doc_id, include_deleted=True)
         if doc is None or doc.deleted_at is None:
             continue
