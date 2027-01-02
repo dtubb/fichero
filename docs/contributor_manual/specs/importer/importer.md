@@ -294,6 +294,7 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   *Not built:* a drop target for it, and a Swift test of the menu item (written without a Swift test run);
   undo gives the record its old file back and leaves the pages made from the new one
   (`test_undo_of_a_replace_gives_back_the_first_file`).
+  *Checked (#9374):* all 8 tests of `test_attach_file_to_a_record.py` pass on the base, so the API, command line and MCP halves are built; the bullet stays [PARTIAL] for the drop target.
 - `importer.remote-folder-from-the-mac-app` — **[GAP]** (#4579) the Mac app connected to an engine on another
   machine sends a dropped folder through that route and shows its progress. Test (to write): a drop of a folder on a
   remote connection makes one folder request, not a request per file
