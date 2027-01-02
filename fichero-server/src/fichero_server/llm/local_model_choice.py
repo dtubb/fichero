@@ -191,7 +191,7 @@ class LocalModelRefused(RuntimeError):
 
     def __init__(self, message: str, *, kind: str) -> None:
         super().__init__(message)
-        #: "unknown", "not-installed" or "cannot-run".
+        #: "unknown", "not-installed", "cannot-run" or "off" (the per-machine switch is off, #9385).
         self.kind = kind
 
 
@@ -205,11 +205,23 @@ def _installed_alternatives(capability: str, store: Any, exclude: str | None) ->
     return out
 
 
+def local_models_enabled() -> bool:
+    """The per-machine switch `local_models_enabled` in the engine's app settings: on unless it is stored as off (#9385).
+    Unset is on, so a machine that never chose keeps the local models it had."""
+    from fichero_server.db.app import get_app_db
+
+    setting = get_app_db().get_setting("local_models_enabled")
+    return setting is None or str(setting).strip().lower() not in {"0", "false", "no", "off"}
+
+
 def local_model_problem(name: str | None, capability: str = "text", *, store: Any = None) -> LocalModelRefused | None:
     """Why this Mac's local model server cannot serve `name` for `capability`, or None if it can.
 
     The same answer before Start (the plan) and before the server switches (a run): a model not in
     the catalogue, not installed, or whose own card says it cannot run on this Mac's memory."""
+    if not local_models_enabled():
+        return LocalModelRefused("Local models are turned off on this Mac (Settings › AI). Use a cloud model, or turn local "
+                                 "models back on in Settings › AI.", kind="off")
     store = store or _store()
     model_id = store.canonical_id(name)
     if model_id is None:
