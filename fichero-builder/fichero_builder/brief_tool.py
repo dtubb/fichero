@@ -32,12 +32,14 @@ def _api(path: str, gh: str) -> object:
     return [x for page in data for x in (page if isinstance(page, list) else [page])] if isinstance(data, list) else data
 
 
-def fetch_issue(number: int, *, repo: str = "", gh: str = "gh") -> dict:
+def fetch_issue(number: int, *, repo: str = "", gh: str = "gh", cwd: str | None = None) -> dict:
     """Issue + comments from the REST API (`gh issue view` has no authorAssociation), in the shape build() reads."""
     if not repo:
         r = subprocess.run([gh, "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
-                           capture_output=True, text=True, timeout=60)
+                           capture_output=True, text=True, timeout=60, cwd=cwd)
         repo = r.stdout.strip()
+        if not repo:  # never ask the API for repos//issues/N: name the real cause
+            raise RuntimeError(f"gh could not tell the repository from {cwd or 'the current directory'}: {r.stderr.strip()}")
     iss = _api(f"repos/{repo}/issues/{number}", gh)
     iss = iss[0] if isinstance(iss, list) else iss
     comments = _api(f"repos/{repo}/issues/{number}/comments", gh)
