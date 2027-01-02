@@ -242,9 +242,13 @@ Each step has a reading line and an extraction line.
 
 ### 5. Measure, compare, keep
 
-- `agent-setup.measure.bar` [GAP] (#9642) — the bar of a project is stored per kind, proposed by Fichero and changed
+- `agent-setup.measure.bar` [PARTIAL] (#9642) — the bar of a project is stored per kind, proposed by Fichero and changed
   only by a person; every measurement on the yardstick answers met or not met per part, with counts, or not
-  measured. Test (to write): test_a_result_says_met_or_not_against_the_bar.
+  measured. Built: `recipes/bar.py` (`current`, `store`, `judge`; the bar in `recipe/bar.json`; a part under the floor of
+  `MIN_LINES` or `MIN_ITEMS` items on 2 pages reads "not measured" and says how many more; under 15 pages the note says
+  the figure is wide; `tests/unit/recipes/test_bar_9642.py::test_a_result_says_met_or_not_against_the_bar`). Not built: a
+  route or tool that changes the bar (it must refuse a run or an agent) or reads a verdict.
+
 - `agent-setup.measure.reading` [PARTIAL] (#9644) — a variant of the whole recipe (not only its reader) is run on the
   yardstick and compared with the champion; the verdict, the reason and both results are stored. Built: readers
   compared by one CER and an evaluation job (`tests/unit/recipes/test_bakeoff_readers.py`,
