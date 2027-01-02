@@ -3053,14 +3053,15 @@ def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_al
 def test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised(world, monkeypatch):
     """#8720 (local.reliable.no-train-on-rules-the-code-cannot-read): the rules hold a key the running code does not know. With the
     default [train] (infra_is_not_red off) no train boards, errors with rules-error and frees its steps: the gate holds them, one alert."""
-    t = Trained(*world, ["1", "2"])  # the default Cfg: infra_is_not_red is off
+    t = Trained(*world, ["1", "2"], cfg=train.Cfg(max_steps=12, min_steps=1))  # infra_is_not_red is off (the default)
     t.fake.procs.root = "/nonexistent-root"
     monkeypatch.setattr(queue, "RULES_ALERT", [""])
     monkeypatch.setattr(queue, "FOLLOW_BEFORE_REFUSE", [False])
     monkeypatch.setattr(queue, "rules_problem", lambda root: "ValueError: harness.toml [check]: unknown keys ['future_key']")
     alerts, calls = [], []
     monkeypatch.setattr(queue, "alert", lambda *a, **k: alerts.append(a))
-    t.fake.procs.train_run = lambda spec, tid, **kw: calls.append(tid)
+    run = t.run_train
+    t.fake.procs.train_run = lambda spec, tid, **kw: (calls.append(tid), run(spec, tid, **kw))[1]
     lanes = queue.load()
     for x in lanes:
         x["steps"][0].update(state="train", head="h" + x["steps"][0]["step"], train_since=1.0)
