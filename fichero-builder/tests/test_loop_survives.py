@@ -353,7 +353,7 @@ def test_a_drain_past_its_bound_with_a_train_running_re_execs_and_the_train_is_c
         assert not queue.restart_due(("old",), state, {}), "under the bound the running train holds the re-exec"
         queue.DRAIN_SINCE[0] = time.time() - queue.DRAIN_MAX_S - 1
         assert queue.restart_due(("old",), state, {}), "past the bound the re-exec does not wait for the train"
-        queue.cut_train_for_reexec()
+        queue.reexec_wait.cut_train(queue.DRAIN_SINCE[0], queue.DRAIN_MAX_S, queue.train_running())
         assert train.INTERRUPT.is_set(), "the running train is cut: it ends interrupted"
     finally:
         stop.set()
