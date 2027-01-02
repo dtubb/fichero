@@ -46,7 +46,6 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fichero_server.recipes.assemble import Answers, Card, Measurement
-from fichero_server.recipes.where_it_runs import _adapter_base, _gguf_only, _is_adapter, _runs_on_mlx
 from fichero_server.recipes.names import TAG_ALIASES as _TAG_ALIASES, hub_tags as _hub_tags
 from fichero_server.llm.local_model_facts import GIB, gib
 
@@ -1199,8 +1198,6 @@ def _hf_card(model: dict[str, Any], what: str, how: str, wanted: frozenset[str],
     tags = [str(t) for t in model.get("tags") or []]
     words = _words(model)
     licence = next((t.split(":", 1)[1] for t in tags if t.startswith("license:")), "")
-    if licence == "other":  # the card's own licence name (`license_name:`), not the Hub's catch-all (#9401)
-        licence = next((t.split(":", 1)[1] for t in tags if t.startswith("license_name:")), licence)
     langs = _hub_tags(model) or languages
     scripts = frozenset(code for word, code in script_words().items() if word in words)
     material = _hub_material(words)
@@ -1346,6 +1343,19 @@ def _remote_card(model: dict[str, Any], what: str, remote: dict[str, Any], wante
                    cannot_run_because="" if remote["available"] else remote["why"])
 
 
+def _is_adapter(model: dict[str, Any]) -> bool:
+    """A PEFT/LoRA adapter (`library_name: peft`, or the tag): weights that are only a difference to a base model."""
+    return model.get("library_name") == "peft" or "peft" in (model.get("tags") or [])
+
+
+def _adapter_base(model: dict[str, Any]) -> str | None:
+    """The base model an adapter's listing names (`base_model:adapter:<repo>`, else `base_model:<repo>`), or None."""
+    tags = [str(t) for t in model.get("tags") or [] if str(t).startswith("base_model:")]
+    named = [t.split(":", 2)[2] for t in tags if t.startswith("base_model:adapter:")] or [
+        t.split(":", 1)[1] for t in tags if t.count(":") == 1]
+    return next(iter(named), None) if _is_adapter(model) else None
+
+
 def _adapter_card(model: dict[str, Any], what: str, remote: dict[str, Any], wanted: frozenset[str]) -> Card:
     """An adapter's card (`source.onboard.model-search-adapters-name-their-base`, #5977): "adapter: needs <base>", offered for
     remote compute only, which loads the base and puts the adapter on it. One with no base named, or with no safetensors
@@ -1376,6 +1386,16 @@ def _catalogue_repo(repo: str) -> bool:
         return get_mlx_model_store().canonical_id(repo) is not None
     except Exception:  # noqa: BLE001 -- no model store (a bare tool run): not known
         return False
+
+
+def _runs_on_mlx(model: dict[str, Any]) -> bool:
+    tags = set(model.get("tags") or [])
+    return model.get("library_name") == "mlx" or "mlx" in tags
+
+
+def _gguf_only(model: dict[str, Any]) -> bool:
+    tags = set(model.get("tags") or [])
+    return ("gguf" in tags or model.get("library_name") == "gguf") and not _runs_on_mlx(model)
 
 
 async def search_hugging_face(languages: frozenset[str],
@@ -1709,13 +1729,7 @@ def add_by_address(address: str, *, fetch_model: Callable[[str], dict[str, Any] 
         if model is None:
             raise LookupError(f"{ident} was not found on Hugging Face")
         model = {**model, "modelId": ident}
-        what, wanted = "A model you added", frozenset()
-        if _is_adapter(model) or (_remote_vlm(model) and not _catalogue_repo(ident)):
-            # A transformers model or an adapter runs on Hugging Face Jobs, as the searched ones do (#9401), never as an MLX-only card.
-            remote = remote_compute(price=False)
-            card = (_adapter_card if _is_adapter(model) else _remote_card)(model, what, remote, wanted)
-        else:
-            card = _hf_card(model, what, "added by you by its Hugging Face id", wanted)
+        card = _hf_card(model, "A model you added", "added by you by its Hugging Face id", frozenset())
         text = fetch_card(ident)
         read = parse_card_text(text) if text else None
         from dataclasses import replace
