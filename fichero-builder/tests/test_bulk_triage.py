@@ -355,4 +355,4 @@ def test_a_turn_limit_is_passed_to_the_claude_call(tmp_path, monkeypatch):
     (tmp_path / "bin" / "claude").write_text("")
     monkeypatch.setattr(bt.subprocess, "run", lambda argv, **k: seen.update(argv=argv) or bt.subprocess.CompletedProcess(argv, 0, "AGREE", ""))
     bt.ask_model(tmp_path, "the prompt", "sonnet", max_turns=1)
-    assert "--max-turns 1 " in seen["argv"][-1]
+    assert "--max-turns 1 --tools '' " in seen["argv"][-1], "a turn limit comes with every tool off"
