@@ -114,9 +114,16 @@ def test_tokens_and_usd_per_day_per_role():
         {"ts": "2026-12-29T09:00:00", "event": "cost", "task": "M", "model": "claude-opus-5-5", "usd": 2.0, "tokens": 7, "role": "reviewer"},
     ]
     assert ef.daily_by_role(rows) == {
-        "2026-12-28": {"manager": {"tokens": 140, "usd": 2.0, "sessions": 2}, "-": {"tokens": 10, "usd": 0.25, "sessions": 1}},
-        "2026-12-29": {"reviewer": {"tokens": 7, "usd": 2.0, "sessions": 1}},
+        "2026-12-28": {"manager": {"tokens": 140, "sessions": 2}, "-": {"tokens": 10, "sessions": 1}},
+        "2026-12-29": {"reviewer": {"tokens": 7, "sessions": 1}},
     }
+
+
+def test_the_daily_role_rollup_carries_no_usd_so_usd_has_one_path():
+    """#9268: USD per day and role is throughput.compute's usd_by_role alone (daily_landings); the token rollup does not carry it."""
+    rows = [{"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "usd": 1.5, "tokens": 100, "role": "manager", "seconds": 60}]
+    assert all("usd" not in u for roles in ef.daily_by_role(rows).values() for u in roles.values())
+    assert ef.daily_lines(rows) == ["2026-12-28 manager: 1 sessions, 100 tokens"]
 
 
 def test_the_daily_role_lines_print_the_split_only_when_a_row_has_it():
@@ -127,8 +134,8 @@ def test_the_daily_role_lines_print_the_split_only_when_a_row_has_it():
         {"ts": "2026-12-28T12:00:00", "event": "cost", "task": "N", "usd": 0.25, "tokens": 10},
     ]
     assert ef.daily_lines(rows) == [
-        "2026-12-28 -: 1 sessions, 10 tokens, 0.25 USD",
-        "2026-12-28 manager: 1 sessions, 965 tokens, 1.0 USD (input 10, cache-write 50, cache-read 900, output 5)",
+        "2026-12-28 -: 1 sessions, 10 tokens",
+        "2026-12-28 manager: 1 sessions, 965 tokens (input 10, cache-write 50, cache-read 900, output 5)",
     ]
 
 
@@ -136,7 +143,7 @@ def test_the_metrics_verb_prints_the_daily_role_lines_with_by_role(tmp_path):
     (tmp_path / "journal.jsonl").write_text(json.dumps({"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "usd": 1.0, "tokens": 9, "role": "manager"}) + "\n")
     out = subprocess.run([sys.executable, "-m", "fichero_builder", "metrics", "--hours", "100000", "--by-role", "--state", str(tmp_path)],
                          capture_output=True, text=True, cwd=pathlib.Path(__file__).resolve().parents[1])
-    assert out.returncode == 0 and "2026-12-28 manager: 1 sessions, 9 tokens, 1.0 USD" in out.stdout, out.stderr[-300:]
+    assert out.returncode == 0 and "2026-12-28 manager: 1 sessions, 9 tokens\n" in out.stdout, out.stderr[-300:]
 
 
 def _cost(ts, usd, role, day="2026-12-28"):
@@ -201,5 +208,5 @@ def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():
         {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "M", "usd": 0.5, "tokens": 40, "role": "manager",
          "input": 5, "cache_write": 0, "cache_read": 30, "output": 5},
     ]
-    assert ef.daily_by_role(rows) == {"2026-12-28": {"manager": {"tokens": 1005, "usd": 1.5, "sessions": 2,
+    assert ef.daily_by_role(rows) == {"2026-12-28": {"manager": {"tokens": 1005, "sessions": 2,
                                                                   "input": 15, "cache_write": 50, "cache_read": 930, "output": 10}}}

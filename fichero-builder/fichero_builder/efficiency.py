@@ -123,10 +123,10 @@ def hourly(rs: list[dict], hours: float = 1.0, since: str = "") -> dict:
 
 def daily_by_role(rs: list[dict]) -> dict:
     """#9268: a session's `cost` rows summed per day (the row's local date) and per role (the row's `role`; a row with none is `-`,
-    not filled in): tokens, USD and the number of sessions. The rows carry one total of tokens, so the cache and output split is not here yet."""
+    not filled in): tokens and the number of sessions. USD per day and role is throughput.compute's alone (daily_landings), so it has one path."""
     out: dict = {}
     for (day, role), u in throughput.cost_totals(rs, lambda r: (str(r.get("ts", ""))[:10], r.get("role") or "-")).items():
-        out.setdefault(day, {})[role] = u
+        out.setdefault(day, {})[role] = {k: v for k, v in u.items() if k != "usd"}
     return out
 
 
@@ -138,7 +138,7 @@ def daily_lines(rs: list[dict]) -> list[str]:
         for role in sorted(roles):
             u = roles[role]
             parts = ", ".join(f"{p.replace('_', '-')} {u[p]}" for p in throughput.SPLIT if p in u)
-            out.append(f"{day} {role}: {u['sessions']} sessions, {u['tokens']} tokens, {u['usd']} USD" + (f" ({parts})" if parts else ""))
+            out.append(f"{day} {role}: {u['sessions']} sessions, {u['tokens']} tokens" + (f" ({parts})" if parts else ""))
     return out
 
 
