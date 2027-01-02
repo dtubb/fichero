@@ -35,6 +35,7 @@ import tomllib
 from dataclasses import dataclass, field, fields, replace
 from pathlib import Path
 
+from fichero_builder.gui_proof import gui_proof as _gui_proof, keep_one_miss
 from fichero_builder import actions, budget, client, daily_lock, daily_window, git_locks, train_slots, guard_driver, guard_not_run, hosted_compile, hung_test, journal, lock_venv, swift_reach, lock_wait, machines as machines_, perf_rung, push_gate, runner_prep, runner_wait, spec_tool, steps, stuck_why, swift_core_timing, pytest_slots, xcode_baseline
 
 
@@ -737,28 +738,6 @@ GUI_UNKNOWN_ALERT_S = 1800  # a runner whose GUI probe could not run this long: 
 TMP_MIN_FREE_GB = 1.0  # the runner's own /tmp (pytest writes there); the gate dir's floor is [check].remote_min_free_gb
 
 
-GUI_MISS = "the GUI host launched but gave no answer of a screen"  # the reason text of one miss (local.reliable.one-gui-miss-keeps-the-runner)
-
-
-def _gui_proof(lines: list, user: str, console: str) -> tuple:
-    """(gui, why) from the probe's `gui-launch <rc> <answer>` line: True only when the host launched and answered a screen count;
-    False with the reason when it did not; None ("unknown") when there is no launch line."""
-    line = next((ln.split(None, 2) for ln in lines if ln.startswith("gui-launch")), None)
-    if line is None or len(line) < 2 or not line[1].isdigit():
-        return None, "unknown: the GUI launch probe did not run"
-    rc, said = int(line[1]), (line[2] if len(line) > 2 else "").strip()
-    where = f"as {user or '?'} (console {console or '?'})"
-    if rc:
-        return False, f"the GUI host did not launch {where}: rc {rc}: {said[:200] or 'no message'}"
-    if not said.split()[:1] or not said.split()[0].isdigit() or int(said.split()[0]) < 1:
-        if not said.split()[:1] or said.split()[0].startswith("/"):  # the launch line holds only the echoed source path: no answer, not a path
-            said = ""
-        return False, f"{GUI_MISS} {where}: {said[:200] or 'no answer in 10 s'}"
-    if said.split()[1:3] == ["tree", "denied"]:  # the host answered but the OS would not let it read a tracked source under the gate tree (best effort: read as osascript, not as the test host)
-        return False, f"the GUI host {where} cannot read its build tree: {said.partition('tree denied')[2].strip()[:200]}: Operation not permitted"
-    return True, f"launched a GUI host {where}: {said.split()[0]} screen(s)"
-
-
 GUI_PROOFS: dict = {}  # ssh target (user@host) -> its newest GUI proof {gui, gui_why, gui_at}: one launch answers for every gate dir of that account
 
 
@@ -821,15 +800,12 @@ def probe_runner(remote: str, last: dict | None = None, max_load: float | None =
         row["reaped_shortcut_runners"] = killed
     row["load_suspect"] = load_suspect(row, Config().runner_max_load if max_load is None else max_load)
     if cached:
-        return {**row, "gui": proof["gui"], "gui_why": proof.get("gui_why", ""), "gui_at": proof["gui_at"],
-                **({"gui_misses": last["gui_misses"]} if last and last.get("gui_misses") and last.get("gui_at") == proof["gui_at"] else {})}
+        return {**row, "gui": proof["gui"], "gui_why": proof.get("gui_why", ""), "gui_at": proof["gui_at"]}
     console, user = (vals[6], vals[7]) if len(vals) > 7 and not vals[6].startswith("gui-launch") else ("", "")
     gui, why = _gui_proof(text.splitlines(), user, console)
     row.update(gui=gui, gui_why=why, gui_at=now)
-    if gui is False and why.startswith(GUI_MISS) and (last or {}).get("gui") is True and not (last or {}).get("gui_misses"):
-        # one miss after a proof keeps the runner (the proof's own time stays, so the next probe launches again); a second in a row drops it
-        row.update(gui=True, gui_why=f"{(last or {}).get('gui_why', '')}; one miss: {why}", gui_at=last["gui_at"], gui_misses=1)
-        return row
+    if kept := keep_one_miss(gui, why, last):  # one miss after a proof keeps the runner; a second in a row drops it
+        return {**row, **kept}
     if gui is not None:
         GUI_PROOFS[host] = {"gui": gui, "gui_why": why, "gui_at": now}
     if gui is False:  # #6589: a failed GUI proof is the runner's alert; it holds back the UI tests only, never the Swift unit tests
