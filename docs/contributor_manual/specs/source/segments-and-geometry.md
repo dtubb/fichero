@@ -1001,7 +1001,7 @@ Passes, orders, links
   given one silently (`::TestAsWrittenArrivesWithThePage`) — which is the honest half: a missing
   order is left missing rather than back-filled with a guess at what somebody meant. **Not built 2026-12-24 (#8185):** `reading_orders.py`'s docstring no longer names the deleted route key (`source.store.one-resolver`); this behaviour is unchanged.
   Built (slice 10): `as-written` is PAGE order, never creation order or uuid order. It is seeded by
-  `api/routes/document/segment_readings.py::_segment_order_key`: a converted box's `metadata.box_index` or
+  `api/routes/document/segment_readings.py::segment_order_key`: a converted box's `metadata.box_index` or
   an imported segment's `metadata.file_position` first, then top, left, id (ruled 2026-09-26: a line
   drawn last but placed second was written second;
   `fichero-server/tests/unit/api/test_reading_orders.py::TestSeveralOrdersOverOnePage::test_a_line_drawn_last_but_placed_second_reads_second`,
