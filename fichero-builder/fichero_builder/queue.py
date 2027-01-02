@@ -4932,7 +4932,18 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
     chain_runs = reexec_wait.holds(chains, DRAIN_SINCE[0]) if followed else not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")  # #8091
-    return code_mark(root) != mark and not chain_runs and not any(daily_lock.holds(t) for t in builds) and (not train_running() or check_tool.runner_waiting())
+    return code_mark(root) != mark and not chain_runs and not any(daily_lock.holds(t) for t in builds) and (not train_running() or check_tool.runner_waiting() or drain_expired())
+
+
+def drain_expired(now: float | None = None) -> bool:
+    """#8719 local.reliable.drain-is-bounded: the drain has lasted DRAIN_MAX_S, so a running train no longer holds the re-exec."""
+    return bool(DRAIN_SINCE[0]) and (time.time() if now is None else now) - DRAIN_SINCE[0] >= DRAIN_MAX_S
+
+
+def cut_train_for_reexec() -> None:
+    """#8719: a re-exec past the drain's bound ends the running train `interrupted` (`train.INTERRUPT`); its record resumes after the restart."""
+    if drain_expired() and train_running():
+        train.INTERRUPT.set()
 
 
 def train_running() -> bool:
@@ -5072,6 +5083,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             journal.append("loop", state="restarted", detail="loop restarted for new code" + (f"; cut checks: {', '.join(cut)}" if cut else ""),
                            pid=os.getpid(), argv=sys.argv[1:], **({"cut": cut} if cut else {}),
                            **({"drain_s": round(time.time() - DRAIN_SINCE[0])} if DRAIN_SINCE[0] else {}))
+            cut_train_for_reexec()  # #8719: past the drain's bound the train is cut, not waited for
             reexec()
             mark = code_mark(root)  # a test's reexec returns
         procs.sleep(tick_s)

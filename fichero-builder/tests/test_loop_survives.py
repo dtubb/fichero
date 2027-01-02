@@ -337,6 +337,30 @@ def test_a_drain_past_the_limit_raises_one_alert_naming_what_is_alive_and_a_seco
         pool.shutdown(wait=False, cancel_futures=True)
 
 
+def test_a_drain_past_its_bound_with_a_train_running_re_execs_and_the_train_is_cut(state, monkeypatch):
+    """#8719 local.reliable.drain-is-bounded: a `[check]` edit with a train running re-execs once the drain is past DRAIN_MAX_S,
+    and the running train is cut (INTERRUPT: it ends `interrupted`, and its record resumes after the restart)."""
+    import threading
+    import time
+    from fichero_builder import train
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait)
+    t.start()
+    monkeypatch.setattr(queue, "TRAIN_THREAD", [t])
+    monkeypatch.setattr(train, "INTERRUPT", threading.Event())
+    try:
+        queue.DRAIN_SINCE[0] = time.time() - queue.DRAIN_MAX_S + 60
+        assert not queue.restart_due(("old",), state, {}), "under the bound the running train holds the re-exec"
+        queue.DRAIN_SINCE[0] = time.time() - queue.DRAIN_MAX_S - 1
+        assert queue.restart_due(("old",), state, {}), "past the bound the re-exec does not wait for the train"
+        queue.cut_train_for_reexec()
+        assert train.INTERRUPT.is_set(), "the running train is cut: it ends interrupted"
+    finally:
+        stop.set()
+        t.join()
+        queue.DRAIN_SINCE[0] = 0.0
+
+
 def test_no_second_train_starts_during_a_drain_while_one_runs_and_the_re_exec_is_due_after_it_ends(state, monkeypatch):
     import threading
     stop = threading.Event()
