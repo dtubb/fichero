@@ -276,3 +276,18 @@ def test_park_and_send_back_work_on_a_step_whose_train_ended(world):  # #8607
         queue.RESUME.clear()
         assert withdraw(action) == ""
         queue.save([])
+
+
+def test_a_send_back_from_another_process_sees_the_loops_live_train(world):  # #8744
+    from fichero_builder import check_tool
+    _ended(world)
+
+    def withdraw():
+        lanes = queue.load()
+        return queue_withdraw.withdraw(lanes, lanes[0], lanes[0]["steps"][0], "send-back", "the fix")
+    queue.RESUME["t-red"] = {}  # the loop runs t-red in its own process
+    queue_withdraw.publish_live(queue._live_train_ids(published=False))  # its tick writes what it runs
+    queue.RESUME.clear()  # the CLI process holds no train thread of its own
+    assert "has boarded t-red" in withdraw(), "the loop's live train still decides"
+    check_tool._state_json_write(queue_withdraw.LIVE_FILE, {"ids": ["t-red"], "at": 0})  # the loop stopped writing long ago
+    assert withdraw() == "", "a loop that stopped writing names no live train"
