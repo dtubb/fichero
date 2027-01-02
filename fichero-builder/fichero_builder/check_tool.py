@@ -3979,12 +3979,16 @@ def contract_types(repo, base: str, head: str, changed: list[str]) -> set | None
 def other_runner(cfg: Config, skip: frozenset | set = frozenset()) -> str:
     """Another build runner than [check].build_remote, for one retry (a `[check].remote` entry); the same one when there is no other.
     `skip` (swift_faulted_today): runners left out; "" when every other runner is skipped (local.train.swift-down-holds-app-steps)."""
-    hosts = _build_hosts(cfg)
+    hosts, rows, now = _build_hosts(cfg), _runner_rows(), time.time()
+    # #8722 (local.reliable.retry-only-on-a-fit-runner): a retry goes only to a runner the one fit predicate (`refusal`) passes; a row-less one is not refused
+    def fits(h: str) -> bool:
+        return h not in skip and not refusal(cfg, h, rows, now, need_row=False)
+
     if len(hosts) > 1:  # [check].build_remotes: the first runner of the list that is not build_remote (a routed one may be second)
-        return next((h for h in hosts if h != cfg.build_remote and h not in skip), "")
+        return next((h for h in hosts if h != cfg.build_remote and fits(h)), "")
     if cfg.build_remotes or cfg.night_build_remotes:  # 2026-12-07: a listed runner retries where it is, never on a check runner the list left out
-        return "" if cfg.build_remote in skip else cfg.build_remote
-    return next((r for r in _runners(cfg) if r != cfg.build_remote and r not in skip), "" if skip else cfg.build_remote)
+        return cfg.build_remote if fits(cfg.build_remote) else ""
+    return next((r for r in _runners(cfg) if r != cfg.build_remote and fits(r)), "" if skip or not fits(cfg.build_remote) else cfg.build_remote)
 
 
 def swift_faulted_today() -> set:
