@@ -8,6 +8,7 @@ Inherits from vision_base.py - only defines transcribe-specific config and promp
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ from fichero_server.workflows.tools.vision_base import (
     normalize_vision_language,
     process_vision,
 )
-from fichero_server.llm import LLMConfig
+from fichero_server.llm import LLMConfig, reasoning_policy
 from fichero_server.llm.language_policy import (
     LEVEL_PROJECT,
     UNKNOWN,
@@ -504,6 +505,9 @@ async def transcribe(
             supports_apple_vision=True,
         )
 
+    if inputs.get("reasoning"):  # the level the recipe step states; the run's episode keeps what was asked and sent (#9639)
+        llm_config = dataclasses.replace(llm_config, reasoning_effort=reasoning_policy.effort_for_level(inputs["reasoning"]))
+
     # Process with shared logic - pass all inherited config
     read = dict(
         files=files,
@@ -521,7 +525,6 @@ async def transcribe(
         lines_read_by=lines_read_by,
         read_granularity=inputs.get("read_granularity") or None,
         prompt_fragments=inputs.get("prompt_fragments") or None,
-        reasoning=inputs.get("reasoning") or None,
         read_all_lines=bool(inputs.get("read_all_lines")),
         # Apple Vision needs a concrete recognition locale and has no "unknown"
         # — it keeps its historical en-US fallback. That is an OCR hint, not a

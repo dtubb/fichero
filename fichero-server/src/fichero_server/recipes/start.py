@@ -745,19 +745,16 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
             entry.update(reading, **({"hf_reader": str(pin["hf"])} if pin.get("hf") and job == "read-a-line" and step.get("place") == HF_JOBS_PLACE and reading["provider_override"] != "kraken" else {}))  # a Hub vision repo
             measured = step.get("granularity")
             if job == "read-a-line" and measured not in ("lines", "region", "page") and _override(pin) is not None and _uses_cloud(step):
-                # A cloud reader on Kraken's lines is asked ONE call a page, the page's line crops in reading order, unless the
-                # bake-off measured it another way (`source.recipe.cloud-reads-lines-per-page`, #4951, #5955).
+                # A cloud reader on Kraken's lines is asked ONE call a page, in reading order, unless the bake-off measured it another way (`source.recipe.cloud-reads-lines-per-page`, #4951, #5955).
                 measured = "page"
-            if job == "read-a-line" and measured in ("lines", "region", "page"):
-                # How the bake-off measured this reader is how it reads (#5722).
+            if job == "read-a-line" and measured in ("lines", "region", "page"):  # how the bake-off measured it is how it reads (#5722)
                 entry["tool_config"] = {"transcribe": {"read_granularity": measured}}
             if job == "read-a-line" and step.get("prompt_fragments"):
                 # The fragments the step names ride to the read node (`image.enhance.reader-prompt-fragment`).
                 entry.setdefault("tool_config", {}).setdefault("transcribe", {})["prompt_fragments"] = list(step["prompt_fragments"])
                 entry["prompt_fragments"] = [dict(zip(("id", "version"), (n.partition("@")[0], int(n.partition("@")[2] or 0))))
                                              for n in step["prompt_fragments"]]  # ids and versions the run record keeps
-            if step.get("reasoning") and job in ("read-a-line", "read-a-page"):
-                # The level the step states rides to the read node, which sends it and records it (#9639).
+            if step.get("reasoning") and job in ("read-a-line", "read-a-page"):  # sent and recorded by the read node (#9639)
                 entry.setdefault("tool_config", {}).setdefault("transcribe", {})["reasoning"] = step["reasoning"]
             if step.get("readers"):
                 # One reader per kind of page (#5578). A kind whose reader cannot run here, or would send pages

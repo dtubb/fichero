@@ -3243,7 +3243,7 @@ person adds, never required; and every step says plainly what it does wherever a
   the refusals that key on a missing `read-a-page` step are: (a) `bakeoff.use_this`,
   `fichero-server/src/fichero_server/recipes/bakeoff.py:619` — "this project's recipe has no read-a-page
   step to set a reader for" when a page reader is chosen from a comparison; (b) `start.use_candidate`,
-  `fichero-server/src/fichero_server/recipes/start.py:1289`, with `discovery.does_the_step`,
+  `fichero-server/src/fichero_server/recipes/start.py:1389`, with `discovery.does_the_step`,
   `fichero-server/src/fichero_server/recipes/discovery.py:2250` — a page reader on this Mac "does not do
   the step" `read-a-line`, and with no `read-a-page` step in the recipe there is nowhere to put it. Under
   this rule either press on a lines-only recipe **adds the Read the whole page step** (the add-on below,
