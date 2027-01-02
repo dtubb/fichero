@@ -1842,6 +1842,9 @@ class TestTextExtraction:
             def get(self, *_args, **_kwargs):
                 return None
 
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages of this file to replace (#9508)
+
             def embed(self, *_args, **_kwargs):
                 pass
 
