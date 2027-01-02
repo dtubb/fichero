@@ -702,7 +702,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                 break
             spent_now = watcher.cost_of(state, spend, model)
             journal.append("cost", task=name, model=model, provider=provider, usd=round(spent_now, 4),
-                           tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
+                           tokens=state.get("tokens", 0), **session.split_of(state), turns=state.get("turns", 0), seconds=int(now - started), end="handoff",
                            generation=gen, **label, **reading_of(first_commit))
             if state.get("file"):
                 retired.add(state["file"])
@@ -725,7 +725,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
             continue
     if state.get("file") not in retired:  # #8415: a session's own tokens are recorded once
         journal.append("cost", task=name, model=model, provider=provider, usd=round(watcher.cost_of(state, spend, model), 4),
-                       tokens=state.get("tokens", 0), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
+                       tokens=state.get("tokens", 0), **session.split_of(state), turns=state.get("turns", 0), seconds=int(procs.now() - started), end=end,
                        generation=gen, **label, **reading_of(first_commit))
     _live(name, None)
     out(f"{name}: {end}")
