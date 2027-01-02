@@ -63,6 +63,19 @@ def test_the_hourly_line_matches_the_journal():
     assert "landings 1.0/h, closed 2.0/h" in ef.line(h)
 
 
+def test_the_hourly_line_counts_the_swift_and_python_cache_hit_rates():
+    """#9315: the hourly line names the Swift (hosted-swift cache_hit) and Python (lock-venv cache) hit rates and the median build seconds."""
+    def ci(ts, state, **kw):
+        return {"ts": f"2026-12-28T{ts}", "event": "ci", "state": state, **kw}
+    rs = ROWS + [ci("11:05:00", "hosted-swift", cache_hit=True, seconds=100.0), ci("11:06:00", "hosted-swift", cache_hit=False, seconds=600.0),
+                 ci("11:07:00", "lock-venv", cache="hit", seconds=1.0), ci("11:08:00", "lock-venv", cache="miss", seconds=90.0)]
+    h = ef.hourly(rs, 1.0, "2026-12-28T11:00:00")
+    assert h["cache"] == {"swift": {"hit": 1, "miss": 1, "hit_rate": 0.5, "median_build_s": 600.0},
+                          "python": {"hit": 1, "miss": 1, "hit_rate": 0.5, "median_build_s": 90.0}}
+    assert "cache swift 0.5 (build 600 s), python 0.5 (build 90 s)" in ef.line(h)
+    assert ef.hourly(rs, 1.0, "2026-12-28T12:00:00")["cache"]["swift"]["hit_rate"] is None
+
+
 def test_the_metrics_verb_prints_the_line_from_a_state_dir(tmp_path):
     (tmp_path / "journal.jsonl").write_text("".join(json.dumps(r) + "\n" for r in ROWS))
     out = subprocess.run([sys.executable, "-m", "fichero_builder", "metrics", "--hours", "100000", "--state", str(tmp_path)],
