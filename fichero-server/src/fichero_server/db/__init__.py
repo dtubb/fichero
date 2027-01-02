@@ -1603,13 +1603,9 @@ class Database(DatabaseEmbeddingMixin):
         if self.__dict__.get("_closed_for_good"):
             logger.warning("DuckDB connection for %s was closed for good: refusing to reopen it (#6238)", self.path)
             raise duckdb.ConnectionException(f"Connection already closed: the library {self.path} was closed")
-        # A transaction that has begun holds writes on the old connection. Reopening would commit the writes after
-        # this point without the ones before it (#8055), so the error ends the transaction and it rolls back.
+        # A begun transaction's writes sit on the old connection; a reopen would commit only the later ones (#8055).
         if getattr(self._tx_state, "started", False):
-            raise duckdb.FatalException(
-                f"DuckDB connection for {self.path} was invalidated inside a transaction: the transaction is rolled back, "
-                "not retried on a fresh connection (#8055)"
-            )
+            raise duckdb.FatalException(f"DuckDB connection for {self.path} invalidated inside a transaction: rolled back (#8055)")
         logger.warning("DuckDB connection for %s: reopening it", self.path)
         try:
             self.conn.close()
@@ -1626,12 +1622,9 @@ class Database(DatabaseEmbeddingMixin):
                 # meets the same error and says so. The rebuild runs again at the next open.
                 logger.error("indexes not rebuilt on reconnect to %s (#5644): %s", self.path, exc)
         self.duck = self.conn
-        # The dedicated READ cursor was minted from the CLOSED connection. A
-        # stale cursor does not always raise — it can silently keep serving
-        # the old connection's snapshot, so committed reads (listings, the
-        # delete cascade's descendant walk) answered from a dead world while
-        # gated reads saw the live one (manifest-drop repro, 2026-08-20).
-        # Drop it; the next committed read mints one from the fresh conn.
+        # The dedicated READ cursor was minted from the CLOSED connection; it can silently serve that
+        # connection's old snapshot. Drop it: the next committed read mints one from the fresh connection
+        # (manifest-drop repro, 2026-08-20).
         with self._read_lock:
             self._read_conn = None
         # Table/index setup may not have run on the fresh connection in this
