@@ -521,7 +521,7 @@ shows the origins and the terms again.
   rule with none is refused with the rule named; a rule resting only on a source marked not read, or stated only by a
   model, is `unverified` and a shipped guide does not send it. Acceptance: a guide with one uncited rule fails to
   load; a shipped guide with an unverified rule renders without that rule and says so.
-  *Built:* `recipes/guides.py` (`unverified_rules`, `rules_sent`); *tests:* `test_guide_schema`. The `stated` citation of section 1 is not built yet (#9590).
+  *Built:* `recipes/guides.py` (`unverified_rules`, `rules_sent`); *tests:* `test_guide_schema` in `fichero-server/tests/unit/recipes/test_guide_schema.py`. The `stated` citation of section 1 is not built yet (#9590).
 - `guides.data.versions-never-edited` — **[OK]** (#9564) the content of a shipped id and version never changes: a
   guard compares a ledger of hashes and fails on a changed guide with an unchanged version, and on a ledger entry
   whose guide is gone. Acceptance: the guard fails on a planted edit and passes on the tree; its self-test plants the
