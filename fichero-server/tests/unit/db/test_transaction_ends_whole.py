@@ -7,6 +7,7 @@ must not be committed without the writes before it: the transaction is all or no
 from __future__ import annotations
 
 import duckdb
+import pytest
 from fichero_server.models import Document, DocType
 
 
