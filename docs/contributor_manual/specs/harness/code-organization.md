@@ -669,12 +669,14 @@ A move is a move: no behaviour changes in the batch that moves a file.
   `PairedHostEndpoints`, `MultiuserMigration`, `BackendHost`; about 47 files, 19 same-name test files, 138 tests
   (#1944; issue to file). Test (to write): the moved test files under
   fichero/fichero-core/Tests/FicheroCoreTests/Pairing/ (`HostChoicesTests.swift`, `FirewallCheckTests.swift`).
-- `code-org.core.cluster-actions` [GAP] — Actions, automation, chains and chat: `Services/Action*.swift`,
+- `code-org.core.cluster-actions` [PARTIAL] — Actions, automation, chains and chat: `Services/Action*.swift`,
   `Models/Action*.swift`, `Services/Automation*.swift`, `Services/Chain*.swift`, `Models/Chain*.swift`,
   `Services/Batch*.swift`, `Models/BatchStore.swift`, the workflow wire types with no view type in them,
   `ChatService*`, `ConversationService`, `IntegrationsService*`, `ModelService*`, `SavedSearchService*`; about 44
   files, 13 same-name test files (#1944; issue to file). Test (to write): the moved test files under
   fichero/fichero-core/Tests/FicheroCoreTests/Actions/ (`ChainLoadRetryTests.swift`).
+  Built (#9274): `AutomationServiceTypes`, `IntegrationsServiceTypes`, `WorkflowToolTypes`, `WorkflowChain` and `ChainLoadRetry`
+  with their five same-name suites are in `Sources/FicheroCore/Actions/` and `Tests/FicheroCoreTests/Actions/`; the rest of the cluster is open.
 - `code-org.core.cluster-activity` [GAP] — Activity and runs, the part with no view type in it today:
   `Services/Activity*.swift`, `Services/Activity/`, `Models/Activity/`, `ActivityErrorLedger`, `ActivityLogFilter`,
   `ActivityOneBar`, `Run`, `RunHistoryStore`, `RunFailurePrompt`, `Trace`, `Event`, `ToolCall`, the cloud cap and

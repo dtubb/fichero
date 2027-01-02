@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HOSTED = "fichero/Tests/Unit"
 HOSTLESS = ("fichero/fichero-core/Tests", "fichero/fichero-api-client/Tests")
 FLOOR = 4000  # 0.5 x the tests counted on the day the guard was written (about 9,400)
-BASELINE_PER_MILLE = 33  # 333 of 10,064 tests, measured by --generate after the engine-client rules moved into FicheroCore
+BASELINE_PER_MILLE = 40  # 412 of 10,079 tests, measured by --generate after the action, automation and chain types moved into FicheroCore
 
 _TEST = re.compile(r"^[ \t]*(?:@Test\b|(?:@\w+[ \t]+)*(?:public[ \t]+)?func[ \t]+test\w*)", re.MULTILINE)
 
