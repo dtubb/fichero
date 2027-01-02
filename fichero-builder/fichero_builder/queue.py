@@ -4226,8 +4226,8 @@ def rules_problem(root) -> str:
 
 
 def _owed_short(st: dict, res: train.Result) -> list:
-    """The tests a step owes that the train's whole-tests rung did not run."""
-    ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") for d in r.get("dirs") or ()}
+    """The tests a step owes that the train's whole-tests rung did not run; only rows on the train's candidate count (#8748)."""
+    ran = {d for r in res.rungs if r.get("name") == "whole-tests" and r.get("ok") and r.get("on", "") in ("", getattr(res, "candidate", "")) for d in r.get("dirs") or ()}
     return sorted(set(st.get("owed") or ()) - ran)
 
 
