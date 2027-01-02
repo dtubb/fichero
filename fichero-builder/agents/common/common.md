@@ -16,6 +16,15 @@ up; when it cites a heading, read that heading before touching the area.
 - A design question is not yours to settle. If an acceptance line would change, a protected file would need editing, or
   the spec contradicts the code, write `WAITING: <kind>: <one line>` on its own line and stop; the kind is `dependency` (work that has not landed: set aside, no alert), `tool` (a tool or environment failure: retried once), `brief` or `owner` (a person is asked).
 
+## Notes on the issue
+
+You have no GitHub login. The builder posts each line `NOTE #N: <text>` of your output as a comment on issue #N (one of your step's
+issues; at most 10 per issue; 1,500 characters each). The why of a piece of code goes in a code comment or the commit message: it
+travels with the code. A NOTE is for what has no place in the code: a blocker, a spec line that is wrong, another failing file, a
+choice you made where the spec is silent, what is left when the step stops, or that the idea itself has a problem (say why).
+Say what you found, decided or left, with file:line or a commit. No chit-chat, no restating the issue, no "done" (the land comment
+says it), no secret, no absolute path outside the repo: such a note is dropped.
+
 ## Finding code and docs
 
 - Code: jcodemunch. `search_symbols` to locate, `get_file_outline` before opening a file, `get_symbol_source` to read one

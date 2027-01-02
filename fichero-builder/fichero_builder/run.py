@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from fichero_builder import brief_tool, cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher
+from fichero_builder import brief_tool, cli_worker, client, codemap, journal, milestone, models, session, try_run, watcher, worker_notes
 
 HERE = Path(__file__).resolve().parent
 START = client.scripts_dir() / "harness_start.py"
@@ -499,7 +499,7 @@ def run(root, worktree, brief, *, name: str, model: str = "sonnet", kind: str = 
                        usd=round(max(cost - mark["usd"], 0.0) + mark["c_usd"], 4), seconds=int(procs.now() - mark["at"]),
                        turns=max(state.get("turns", 0) - mark["turns"], 0) + mark["c_turns"],
                        **({"tokens_first": mark["c_first"]} if mark["c_first"] is not None and not mark["n"] else {"tokens_first": first_commit["tokens_before_first_commit"] + mark["c_tokens"]} if first_commit and not mark["n"] else {}),
-                       **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **more)
+                       **({"left": [{"part": int(n), "why": w[:300]} for n, w in PART_LEFT.findall(state.get("last_text", ""))]} if PART_LEFT.search(state.get("last_text", "")) else {}), **worker_notes.rows(state.get("last_text", "")), **more)
         out(f"{name}: step {seq} {'done at ' + sha[:9] if moved else 'ended with no commit'}")
         outstanding, base, unsaid, nudged, ended_ticks, running_nudged = False, sha, 0, False, 0, False
         stall.update(head="", nudged=None, edits=0)
