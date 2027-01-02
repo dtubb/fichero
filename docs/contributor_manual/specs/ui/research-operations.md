@@ -300,6 +300,7 @@ decisions is held out and never trained on (`record.check.one-in-ten-held-out`, 
   total for the pilot, and the builder's project configuration for the pilot carries the same figure, so the cap holds
   on whichever side counts first. *Test (to write):* test_pilot_brief_caps.py (the pilot brief's lint refuses other
   figures until the person changes the ruling in the brief).
+- `research.ops.caps.pilot-step-builds-the-checkable-part` [PROPOSED] (answers the parked Step 0.1: the step is builder configuration and an owner-approved brief, and none of it is in the tree) — the issue's old id `research.ops.caps.the-pilot-is-five-and-twenty` (5 USD a run, 20 in total) is the line `research.ops.caps.the-pilot-is-ten-in-total` above: the owner's ruling 1.4 of 2026-11-21 is 10 USD in total, so 10 is the figure and no 5 or 20 is built. Step 0.1 builds what a test can reach: the pilot's policy allowlist and the 10 USD cap as the builder's project configuration, and a lint of a brief's cap line against that figure. The brief itself, and the new pilot library, are the owner's to write and approve outside the repo; the step does not write or approve them, and its acceptance does not wait on them. A lint given no brief fails, never passes. Acceptance: the lint passes a brief whose total cap is 10 USD, refuses another figure and refuses a brief with no cap line; the allowlist test is `research.ops.driver.the-pilot-is-driven-by-the-builder`'s. *Test (to write):* test_pilot_brief_caps.py, in the builder's tests.
 - `research.ops.cloud.the-library-decides` — **[PARTIAL]** (#5368 → #6993) every model call a research step makes
   passes the one egress gate under its library, so a library that is local only reads and extracts with local models
   or parks the step with the reason. *Built:* the gate, obeyed by stored jobs (`llm/egress.py`,
@@ -522,10 +523,14 @@ steps it says so and waits for it; it does not file that work twice.
 - Behaviours: `research.ops.driver.the-pilot-is-driven-by-the-builder`, `research.ops.caps.the-pilot-is-ten-in-total`
 - Tests: test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
 - Size: S
+- Files: the builder's pilot project configuration and the pilot brief lint (both to write, in the builder's tree), test_pilot_policy_allowlist.py, test_pilot_brief_caps.py
+- Done when: the lint passes a brief whose total cap is 10 USD and refuses another figure or no cap line; a tool outside the allowlist's three groups is refused.
 
 The builder's project configuration for the pilot (policy allowlist, 10 USD in total, the scriptable
 catalogues as the brief lists them), the brief written by hand in this spec's shape and approved by the owner, a new
 pilot library. Configuration and a brief, in the builder's own tree; nothing in the app or the engine.
+
+The step builds the configuration and the brief lint only (`research.ops.caps.pilot-step-builds-the-checkable-part`); the brief and the library are the owner's.
 
 ### Stage 1 — A: found, staged, stoppable
 
