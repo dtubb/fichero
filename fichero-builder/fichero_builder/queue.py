@@ -41,7 +41,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
+from fichero_builder import attempts, hosted_silence, kept_brief, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
+from fichero_builder.kept_brief import repeated_brief  # the spec and the tests name queue.repeated_brief
 from fichero_builder.rules_feed import publish_rules, rules_doc
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
@@ -1873,20 +1874,6 @@ def _park(lane: dict, s: dict, why: str, row: bool = True) -> None:
     for k in ("blocked_at", "settling"):
         s.pop(k, None)
     row and journal.append("queue", lane=lane["id"], step=s["step"], state="parked", detail=why[-300:])
-
-
-def repeated_brief(lane_id: str, step: str, text: str) -> str:
-    """local.queue.add-refuses-a-repeated-brief: the step of the lane (landed or not, not `step` itself) whose kept brief has this
-    text, '' when none; whitespace at the ends does not count."""
-    want = text.strip()
-    lane = next((x for x in load() if x["id"] == lane_id), None)
-    for s in (lane or {}).get("steps", []):
-        try:
-            if s["step"] != step and Path(s.get("brief", "")).read_text().strip() == want:
-                return s["step"]
-        except OSError:
-            continue
-    return ""
 
 
 def continuation(lane_id: str, step: str, left: str) -> str:
@@ -4932,7 +4919,7 @@ def restart_due(mark: tuple, root, chains, builds=(), followed: bool = False) ->
     read the landed rules with older code (2026-11-25 21:2x-21:39, alerts 1938-1948: every check refused "unknown rules" while
     nine busy lanes kept the quiet tick from coming)."""
     chain_runs = reexec_wait.holds(chains, DRAIN_SINCE[0]) if followed else not drain_grace_over() and any(not f.done() for k, f in (chains or {}).items() if k != "pool")  # #8091
-    return code_mark(root) != mark and not chain_runs and not any(daily_lock.holds(t) for t in builds) and (not train_running() or check_tool.runner_waiting())
+    return code_mark(root) != mark and not chain_runs and not any(daily_lock.holds(t) for t in builds) and (not train_running() or check_tool.runner_waiting() or reexec_wait.drain_expired(DRAIN_SINCE[0], DRAIN_MAX_S))  # #8719: past the bound a train does not hold it
 
 
 def train_running() -> bool:
@@ -5072,6 +5059,7 @@ def run(procs: Procs, *, workers_n: int, push: bool, lanes_n: int = 1, tick_s: f
             journal.append("loop", state="restarted", detail="loop restarted for new code" + (f"; cut checks: {', '.join(cut)}" if cut else ""),
                            pid=os.getpid(), argv=sys.argv[1:], **({"cut": cut} if cut else {}),
                            **({"drain_s": round(time.time() - DRAIN_SINCE[0])} if DRAIN_SINCE[0] else {}))
+            reexec_wait.cut_train(DRAIN_SINCE[0], DRAIN_MAX_S, train_running())  # #8719: past the drain's bound the train is cut, not waited for
             reexec()
             mark = code_mark(root)  # a test's reexec returns
         procs.sleep(tick_s)
@@ -5622,8 +5610,10 @@ def silent_run(j, lane: dict, silent_s: float) -> str:
     """local.run.silent-run-restarts: '' unless the lane's `builder run` lives and has said nothing for `silent_s`: its log
     (`run-<lane>.log` in the workroot) not written to, and no window of the lane with output (tmux `window_activity`) in that
     time. Both quiet: a worker busy in its pane is never ended, however little the run logs. Seams: `run_alive`, `tmux_as_worker`."""
-    if j is None or not j.user or lane.get("host") or not run_alive(j, lane.get("feed", "")):
+    if j is None or not j.user or not run_alive(j, lane.get("feed", "")):
         return ""
+    if lane.get("host"):  # #8721: a hosted session is judged on its host, never by the local tmux
+        return hosted_silence.verdict(lane, silent_s)
     now = _now()
     try:
         log_idle = now - (Path(j.workroot) / f"run-{lane['id']}.log").stat().st_mtime
@@ -6408,6 +6398,8 @@ def main(a) -> int:
         if (twin := repeated_brief(a.lane, a.step, src.read_text())) and twin != continues:
             print(f"REFUSED: {a.lane} {twin} already has this brief; a continuation is `--continues {twin} --left TEXT`")
             journal.append("queue", lane=a.lane, step=a.step, state="add-refused", detail=f"the same brief as {twin}")
+            return 1
+        if kept_brief.refused_with_other_brief(a.lane, a.step, src.read_text()):  # #8754: the kept brief is written only for a new step or this same text
             return 1
         if src.resolve() != dest.resolve():
             kept.mkdir(parents=True, exist_ok=True)

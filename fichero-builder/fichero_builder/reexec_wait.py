@@ -37,3 +37,15 @@ def holds(chains, since: float, now: float | None = None) -> bool:
     if not running or now - since >= WAIT_S:
         return False
     return bool(past_guards(running))
+
+
+def drain_expired(since: float, bound: float, now: float | None = None) -> bool:
+    """#8719 local.reliable.drain-is-bounded: the drain has lasted `bound` seconds, so a running train no longer holds the re-exec."""
+    return bool(since) and (time.time() if now is None else now) - since >= bound
+
+
+def cut_train(since: float, bound: float, running: bool) -> None:
+    """#8719: a re-exec past the drain's bound ends the running train `interrupted` (train.INTERRUPT); its record resumes after the restart."""
+    from fichero_builder import train
+    if running and drain_expired(since, bound):
+        train.INTERRUPT.set()
