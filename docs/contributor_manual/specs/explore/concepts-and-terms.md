@@ -562,9 +562,23 @@ Needs `compute/correct-measure-distil.md` Steps 1.1 and 2.1.
 ### Stage 3 — The historian's concepts
 
 #### Step 3.1 — The concept record: owned, versioned, never written by a model
-- Behaviours: `concepts.record.owned-by-the-person`, `concepts.record.versions-are-kept`, `concepts.never-proposed-by-a-model`, `hermeneutic.layer.only-a-person-writes`, `hermeneutic.concept.is-the-framework-record`
+- Behaviours: `concepts.record.owned-by-the-person`, `concepts.record.versions-are-kept`, `concepts.never-proposed-by-a-model`
 - Tests: test_concept_record.py, test_concept_versions.py, test_model_cannot_write_a_concept.py
+- Files: the concept record's engine module and its three tests (to write), test_concept_record.py, test_concept_versions.py, test_model_cannot_write_a_concept.py
+- Done when: a concept is written only by a person, each edit keeps the earlier version, and a model's write is refused.
 - Size: M
+
+Engine only. → #7024. Split from its first form (answers the parked Step 3.1, which went over the diff bound of 40 files
+and 2500 changed lines): the two `hermeneutic.` behaviours are Step 3.1b. The step stays one issue, #7024, and Step 3.1b
+is taken by the loop as the rest of it (`local.diff-bound-splits-the-step`), not filed twice.
+
+#### Step 3.1b — The hermeneutic layer is only a person's, and the concept is its framework record
+- Behaviours: `hermeneutic.layer.only-a-person-writes`, `hermeneutic.concept.is-the-framework-record`
+- Tests: test_hermeneutic_layer_person_only.py, test_concept_is_the_framework_record.py
+- Files: the hermeneutic layer's write gate and the framework record's module (to write), test_hermeneutic_layer_person_only.py, test_concept_is_the_framework_record.py
+- Done when: a write into the hermeneutic layer by a model account is refused, and a concept is read back as the framework record, not from a new store.
+- Depends on: 3.1
+- Size: S
 
 Engine only. → #7024
 
