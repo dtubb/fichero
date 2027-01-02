@@ -616,3 +616,19 @@ def test_with_slots_from_runners_off_a_train_starts_with_zero_free_slots(tmp_pat
         with work.ladder_slot("busy-check", ["a"], 1, sleep=no_sleep):
             held = (work.check_tool.SLOT[0], set(work.check_tool.HELD))
             assert work.in_train_slot("t1", 1, lambda: (dict(work.SLOT_WAITING), work.check_tool.SLOT[0], set(work.check_tool.HELD))) == ({}, *held), "the train neither waits nor holds a slot"
+
+
+def test_a_launch_line_holding_only_the_path_is_no_answer_and_one_miss_after_a_proof_keeps_the_runner(monkeypatch):
+    """local.reliable.one-gui-miss-keeps-the-runner (#8723): an empty answer, then the echoed path; one miss after a proof keeps the runner."""
+    import time
+    monkeypatch.setattr(check_tool, "GUI_PROOFS", {})
+    gui, why = check_tool._gui_proof(["gui-launch 0 /x/y.swift"], "u", "u")
+    assert gui is False and "no answer in 10 s" in why and "/x/y.swift" not in why, "the path is not the reason"
+    out = {"text": RES + b"other owner 0 1\ngui-launch 0 /x/y.swift\n"}
+    _fake_ssh(monkeypatch, out)
+    proof = {"runner": "m4:~/g", "gui": True, "gui_why": "launched a GUI host", "gui_at": time.time() - check_tool.GUI_PROOF_S - 1}
+    first = _probe("m4:~/g", last=proof)
+    assert first["gui"] is True and first["gui_misses"] == 1 and "no answer in 10 s" in first["gui_why"], "one miss keeps the runner"
+    assert check_tool.GUI_PROOFS == {}, "a miss is no proof"
+    second = _probe("m4:~/g", last={**first, "gui_at": proof["gui_at"]})
+    assert second["gui"] is False and "no answer in 10 s" in second["gui_why"], "a second miss in a row drops it"

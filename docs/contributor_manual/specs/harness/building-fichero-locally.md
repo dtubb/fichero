@@ -7261,7 +7261,7 @@ Runner health is one answer:
   covers only the case where the router kept no host. Serves rule 4. Test (to write):
   `fichero-builder/tests/test_train.py`, case `test_the_swift_retry_never_goes_to_a_runner_the_router_dropped`: the
   router keeps one host, that host is NOT RUN, the other has no GUI session; today the retry runs there. Done-check 2026-12-27: open defect or owed test: #8722 (tag unchanged; the review finding is reported, not yet reproduced here).
-- `local.reliable.one-gui-miss-keeps-the-runner` [BROKEN] (#6589; test review A6; one runner's row read no answer of a
+- `local.reliable.one-gui-miss-keeps-the-runner` [OK] (#6589; test review A6; one runner's row read no answer of a
   screen at load 3.2, and with the other machine already dropped the route said no build runner fits) — a GUI proof that
   gave no answer in its 10 s is read as that: a launch line holding only the source path says no answer in 10 s, not a
   path. One such miss after a true proof keeps the runner; a second miss in a row drops it. Today `_gui_proof`
@@ -7269,7 +7269,7 @@ Runner health is one answer:
   minutes. Serves rule 4. Test (to write):
   `fichero-builder/tests/test_route.py`, case
   `test_a_launch_line_holding_only_the_path_is_no_answer_and_one_miss_after_a_proof_keeps_the_runner`: an empty answer
-  followed by the path; today the runner is dropped and the reason is the path. Done-check 2026-12-27: open defect or owed test: #8723 (tag unchanged; the review finding is reported, not yet reproduced here).
+  followed by the path; today the runner is dropped and the reason is the path. Built: `_gui_proof` reads a launch line holding only the path as `no answer in 10 s`; `probe_runner` keeps a runner whose last row held a proof through one miss (`gui_misses` 1) and drops it on the second in a row. Test `fichero-builder/tests/test_route.py::test_a_launch_line_holding_only_the_path_is_no_answer_and_one_miss_after_a_proof_keeps_the_runner` (#8723).
 - `local.reliable.probe-is-routed` [PARTIAL] (#6589; review rank 13; base probes of 2,257 s and 1,144 s ended on a runner
   that could not read its build tree) — the base probe (`swift_probe`, `check_tool.py:3455`) is routed as the train's
   Swift rung is: it goes only to a runner the one answer says fits, and with none it writes its row at once and takes no
