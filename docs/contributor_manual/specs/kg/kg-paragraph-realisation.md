@@ -539,6 +539,15 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   short name exists. `referring_expression` is removed. Tests in
   `fichero-server/tests/unit/knowledge/test_paragraph_names.py`: `test_a_short_name_is_always_a_recorded_name`,
   `test_the_last_word_rule_is_gone`.
+- `kg.para.name-once-replaces-old-pins` — **[PARTIAL]** (#6843) a test in
+  `fichero-server/tests/unit/knowledge/test_readable_representation.py` that pins the stored subject
+  printed in full in every sentence of one page, or a short name taken from the last word of the
+  canonical name, asserts a behaviour `kg.para.name-once` and `kg.para.short-name-is-attested` remove.
+  The change that builds those lines rewrites such a test in the same commit so that it asserts the
+  new form (the full name in the first sentence, then an attested short name or a dropped subject);
+  it does not delete it, and a test that asserts anything else (claim ids, order, merging, places,
+  dates) is not touched. The commit names each rewritten test. Test (to write): one case per
+  rewritten test, named in that commit, each failing before the code change.
 - `kg.para.recentre-by-frame` — **[PARTIAL]** (#4837, → #6844) a statement whose object is the
   page name is said with the page name as subject only when: the verb, folded, has a frame in
   the language's table; what stands before the name in the object is nothing or one of the
