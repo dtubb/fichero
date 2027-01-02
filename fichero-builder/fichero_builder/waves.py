@@ -410,9 +410,15 @@ TEST_TO_SPEC = "TEST TO SPEC: write the test from the words of the issue first, 
 
 
 def open_milestone_titles(client) -> list[str]:
-    """The open milestones in build order: the lowest number (the one opened first) first."""
+    """The open milestones in build order: the `Build order: N` in each description (the Project's order, owner 12-27), lowest first;
+    a milestone without one comes after those that have one, by number (the one opened first) first."""
     ms = client.get("milestones?state=open&per_page=100", paginate=True)
-    return [m["title"] for m in sorted(ms, key=lambda m: m["number"])]
+    return [m["title"] for m in sorted(ms, key=_build_order_key)]
+
+
+def _build_order_key(m: dict) -> tuple:
+    found = re.search(r"Build order: (\d+)", m.get("description") or "")
+    return (0, int(found.group(1)), m["number"]) if found else (1, 0, m["number"])
 
 
 def _feed_rounds(client) -> list[tuple[str, list[dict]]]:
