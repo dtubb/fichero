@@ -26,6 +26,18 @@ struct RunNameDateViewsTests {
         #expect(detail.contains(RunNameDate.text(made)))
     }
 
+    @Test("runs.name.no-raw-ids: a line's Readings row and its versions never show the stored maker kind")
+    func noRawMakerKind() {
+        let imported = InspectorText.Reading(id: "i", kind: "transcription", content: "x", maker: "external_import",
+                                             author: nil, guideline: nil, pairId: nil, pairRole: nil)
+        let detail = InspectorTextSection.detail(imported, counts: false, counting: [:])
+        let caption = ReaderLineVersions.caption(imported)
+        #expect(detail.hasPrefix("Import"))
+        #expect(caption.contains("Import"))
+        #expect(!detail.contains("External_Import") && !detail.contains("external_import"))
+        #expect(!caption.contains("external_import"))
+    }
+
     @Test("runs.name.dates-are-absolute: the Artifacts list row and the panel share the artifact's one date text")
     func artifactRowAndPanel() {
         let artifact = Artifact(id: "a", documentId: "d", sourceArtifactId: nil, version: 1, artifactType: "transcript",

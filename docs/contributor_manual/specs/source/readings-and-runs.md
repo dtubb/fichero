@@ -189,7 +189,10 @@ ranking rule is shown beside each reading, which the transcription tools above d
   internal pass name as a name. Today a line's Readings row says "External_Import", Other Readings says "file-import",
   History shows a pass's raw name ("regions") and the Pass menu shows a full provider and model path. Acceptance: for a
   page with an import, two model readings and a person's reading, no row of any view in D contains one of those
-  strings.
+  strings. Built: (#9543, part) a line's Readings row and a line's versions name a reading with no model or author by
+  its maker's kind in words (`RunNameMaker.words` in `fichero/fichero-core/Sources/FicheroCore/Segments/RunNameMaker.swift`),
+  never the stored kind. Not built: Other Readings, History and the Pass menu. Tests:
+  `fichero/fichero-core/Tests/FicheroCoreTests/RunNameMakerTests.swift`, `fichero/Tests/Unit/general/Models/RunNameDateViewsTests.swift`.
 - `runs.name.dates-are-absolute` — **[OK]** (#9545) every view that lists a reading, pass, artifact, order or run
   shows the date and time it was made, through one formatter: day, month and time, and the year when it is not the
   current year. A relative time ("2 hours ago") is not used in these views. Today the Artifacts tab, a line's Readings
