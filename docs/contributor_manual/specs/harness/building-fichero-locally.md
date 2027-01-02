@@ -6766,6 +6766,15 @@ Boarding and proof:
   declares its build trees, and the train has the first call on one. About 30 of 69 train failures were one step's own
   Swift defect. Test: owed, in the builder's check tests (a Swift step with a compile error does not board; a proof
   and a train do not share a build tree). Serves: reliable.
+  Rules (velocity brief v4-swift-proof-before-boarding; key `[check].swift_proof`, off in the committed harness.toml: off
+  is today's SKIP_RUNGS, and a test says so): this line adds the Swift rung (build, then the Swift tests, judged against
+  the base by the one function the train calls) to the proof runner and the proven mark of
+  `local.check.owed-rungs-proven-before-boarding` (brief 4b, Step 14.6); it builds no second runner and no second mark.
+  Ruled from the specs (2027-01-02, spec-answers): a worker that finds the proof runner, the proven mark or the
+  `[check].swift_proof` key absent on its base does not build them here and does not ask a person. The runner is a
+  dependency that has not landed, so it ends with `BLOCKED: <brief 4b / Step 14.6>: the proof runner and the proven mark
+  are not on the base` and is set aside until 4b lands. The journal's note that 4b landed is not evidence; the code on
+  the base is (a proof runner, a proven mark, `test_proof.py`).
 - `local.train.red-is-proven-off-the-lane` [GAP] (#6589) — a red candidate ends its train: the lane is released at
   once, and each step of the train is proven alone on runner slots by the proof run of
   `local.check.owed-rungs-proven-before-boarding`. A step whose proof is red goes back with the output; a step named in
