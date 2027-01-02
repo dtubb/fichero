@@ -418,8 +418,8 @@ Tests for `distill.reasoning.*` and `distill.set.keeps-reasons`:
   and `training.model.neural-engine` in `training-and-evaluation.md`.
 - `distill.drift.measured` — **[GAP]** (#5338) a student is measured on a checked sample
   of a new collection before it is trusted there.
-- `distill.licence.teacher-terms` — **[GAP]** (#5337) a teacher whose terms forbid training
-  on its outputs is refused as a source of training labels, with the reason shown.
+- `distill.licence.teacher-terms` — **[PARTIAL]** (#5337) a teacher whose terms forbid training
+  on its outputs is refused as a source of training labels, with the reason shown. *Built: a person-recorded verdict per teacher (`training/teacher_terms.py`); a teacher recorded as not allowed is refused at both Kraken starts with the reason, before anything is queued. Pinned by `fichero-server/tests/unit/training/test_teacher_terms.py`. Not built: a route or screen to record a verdict; an unknown teacher blocking until one is recorded; the Hugging Face and other training starts.*
 - `distill.licence.inherits-strictest` — **[GAP]** (#5240) a student's card carries the most restrictive
   of its base, set and teacher licences (extends `compute.tune.licence-carries` with the teacher).
   That a set holds people-checked work by default, and counts any unchecked teacher output, is
