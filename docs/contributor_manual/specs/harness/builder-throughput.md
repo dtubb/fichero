@@ -848,10 +848,11 @@ issue's title and its line in #9318; a behaviour marked "inferred" is named by t
 - Size: M
 
 #### Step 7.4 — worker notes carry what one worker learned to the next (#9248)
-- Behaviours: (inferred from the issue title, to be named when the step is built)
-- Tests: `fichero-builder/tests/`, named by the step
-- Files: `fichero-builder/fichero_builder/``
+- Behaviours: a worker's `NOTE #N: <text>` line is posted as a comment on issue #N (one of the step's issues, at most 10 per issue per step, 1,500 characters each, no secret or absolute path outside the repo, not "done" and not the brief's words), one `worker-note` journal row per note; the next brief carries the issue's later comments
+- Tests: `fichero-builder/tests/test_worker_notes.py`, `fichero-builder/tests/test_worker_notes.py::test_notes_on_a_step_row_are_posted_on_the_steps_issue_and_not_on_another`
+- Files: `fichero-builder/fichero_builder/worker_notes.py`, `fichero-builder/agents/common/common.md`
 - Done when: a note a worker writes is read by the next worker of the same area
+- Built: #9248 (the queue posts the notes; the common prompt names the NOTE line)
 - Size: M
 
 #### Step 7.5 — a warm, shared build cache (#9315)
