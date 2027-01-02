@@ -4655,7 +4655,7 @@ def follow_capacity(root, workers_n: int, slots: int = 0, per_core: float | None
     writer. One `capacity` row per change, with its reason. The pile (steps waiting for a check, a train or their landing) against what the trains land per hour (landing_rate): over 2 h of it the writers go down one and none goes up, under 1 h they may go up; one such change per PACE_HOLD_S; with
     fewer than PACE_TRAINS trains in the journal this rule does not move them. The free memory (budget.free_mb: one sysctl; session_rss_mb: one ps) is read here, once `[loop].lanes_max` or `[queue].workers_max` is set, unless the caller passes it. #9403: with `[queue].workers_max` set (worker_count.pressure_why, .calm) it
     is also the cap when lanes_max is unset, the floor is 2, a runner unreachable, swap over 85% or the 15-minute load over the land machine's ceiling take one off, and one goes on only under half that ceiling; one such step per 10 minutes."""
-    if not (top := LANES_MAX[0] or worker_count.workers_max(root)):
+    if not (top := LANES_MAX[0] or worker_count.workers_max(root)) or not workers_n:  # #8753: workers = 0 starts nothing; the floor does not raise it
         WRITERS[0] = 0
         return 0
     free_mb, rss_mb = (budget.free_mb(), budget.session_rss_mb()) if free_mb is None else (free_mb, rss_mb)
