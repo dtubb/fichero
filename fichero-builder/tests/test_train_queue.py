@@ -3050,6 +3050,25 @@ def test_a_rules_problem_follows_the_landed_code_first_and_boards_no_train_or_al
     assert calls == [] and alerts == [] and followed == ["rules-newer"], "followed once, no alert, no train"
 
 
+def test_a_lane_paused_in_the_boarding_window_does_not_board(world):
+    """#8756 (local.train.paused-lane-never-boards): the decision read the step unpaused; the lane is paused before the seats are
+    written. The board rechecks under the queue lock: no seat is taken, and no train is named."""
+    tmp, _clock = world
+    (tmp / "b1").write_text("brief 1")
+    queue.add("l1", "/w/l1", "1", str(tmp / "b1"), [1])
+    lanes = queue.load()
+    st = lanes[0]["steps"][0]
+    st.update(state="train", head="h1", train_since=1.0)
+    queue.save(lanes)
+    decided = [(lanes[0], st)]  # the decision, taken while the lane was not paused
+    fresh = queue.load()
+    fresh[0]["paused"] = True  # paused between the decision and the save
+    queue.save(fresh)
+    tid, spec = queue._board(decided, "")
+    assert spec == [] and tid == "", "a paused lane's step boards no train"
+    assert "train_id" not in queue.load()[0]["steps"][0], "no seat was written for the paused lane"
+
+
 def test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised(world, monkeypatch):
     """#8720 (local.reliable.no-train-on-rules-the-code-cannot-read): the rules hold a key the running code does not know. With the
     default [train] (infra_is_not_red off) no train boards, errors with rules-error and frees its steps: the gate holds them, one alert."""
