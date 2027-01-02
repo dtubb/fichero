@@ -41,7 +41,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Optional
 
-from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
+from fichero_builder import attempts, tick_lock, queue_tell, queue_stop, lane_yield, done_range, loop_stop, waiting, lane_priority, stale, brief_tool, budget, burn, check_tool, ci, cli_worker, pinned_check, client, codemap, daily_lock, daily_window, hosted_track, jail, journal, land_tool, lone, models, nightly, reexec_wait, remote_lane, rules_carry, safety, tip_watch, train, train_areas, train_files, try_run, watchdog, watcher, work, worker_cli, worker_notes, queue_after, queue_withdraw, area_trains, train_size, runner_wait, runner_prep, pieces, net_outage, roadmap, train_rebase, worker_count, waves, worker_reap, toml_cache, train_seats, lanes_file
 from fichero_builder.rules_feed import publish_rules, rules_doc
 from fichero_builder.queue_approvals import CARRYABLE, BASE_REF, carry_approvals, carry_in_lane, blob_at, guard_data_for, test_fingerprint, content_approvals, _approved  # noqa: F401  (#9194: moved; re-exported)
 from fichero_builder.queue_diffs import patch_id, diff_sections, file_patch_ids, same_refused_diffs, refused_files, named_files, whole_names  # noqa: F401 (re-exported, #9194)
@@ -1409,7 +1409,7 @@ def tick_lane(lane: dict, procs: Procs, handles: dict, workers_n: int, push: boo
         move(s, "sent", f"message {lane['seq']}")
         return True
     if s["state"] == "sent":
-        row = waiting.note_session(s, procs.row(lane))  # #8491: the writer's session id, for a resume
+        row = worker_notes.post_row(lane, s, waiting.note_session(s, procs.row(lane)))  # #8491: the writer's session id, for a resume; #9248: its NOTE lines go on their issues
         if row is None and SILENT_MIN[0] > 0 and _now() - s.get("entered_at", _now()) >= SILENT_MIN[0] * 60 \
                 and (why := procs.silent_run(lane, SILENT_MIN[0] * 60)):
             # local.run.silent-run-restarts (2026-12-06 uds-path-fits: "sent (message 1)" for 2 h, its run's log one shell-init line)
