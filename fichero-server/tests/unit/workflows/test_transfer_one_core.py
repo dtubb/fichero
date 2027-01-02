@@ -5,6 +5,8 @@ invoked by the server's code, so every send and fetch goes through the one sync 
 import ast
 from pathlib import Path
 
+from _scan_files import scan_rglob
+
 SRC = Path(__file__).resolve().parents[3] / "src" / "fichero_server"
 COPY_TOOLS = {"rsync", "scp", "sftp"}
 
@@ -25,7 +27,7 @@ def test_server_code_calls_no_copy_tool():
 def external_copy_calls(root: Path) -> list[tuple[Path, int, str]]:
     """Every call under `root` with a copy tool's name among its arguments: (file, line, tool name)."""
     found = []
-    for path in sorted(root.rglob("*.py")):
+    for path in sorted(scan_rglob(root, "*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), filename=str(path))):
             if not isinstance(node, ast.Call):
                 continue
