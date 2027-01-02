@@ -1050,6 +1050,8 @@ Order: the writers; the job kind beside `train-on-this-mac` with the gentle call
 
 Order: the MLX trainer as a job in the local lane with its memory read before it starts (`training.fit.by-memory-before-start`); the same chat lines as a Hugging Face Job; grounding before scoring; landing; the card.
 
+Where the step starts: the names side of its dependencies is in the code, under `fichero-server/src/fichero_server/` (the package directory is `fichero_server`, not `src/`): `knowledge/names_scorer.py` (`score_names`) and `training/extractor_lora_local.py` (`start`, `write_mlx_lines`, `ground_answer`, `train`, `run`), with the names set and the "names checked" mark of Steps 8.2 to 8.4 behind them. The step therefore does not wait on them. It extends that file and adds no second one, working through the items the behaviour's *Not built* list names, in this order: the memory read, the Hugging Face Job from the same chat lines, the merge and conversion, the offer by the tagger's held-out gap, then the card. The statements prompt waits for Step 8.5's mark on a page; until it lands the step teaches the names prompt only, and its *Built* note says so. Its tests extend `test_extractor_lora_set_and_landing.py`; `test_vision_lora_trainer.py` is the trainer it shares lines with, and is run, not changed.
+
 ## Test matrix (legs this surface touches)
 
 | Leg | Covers | Where |
