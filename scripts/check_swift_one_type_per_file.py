@@ -407,7 +407,6 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Models/WorkflowStore.swift": 1,
     "Models/WorkflowSuggestionPolicy.swift": 1,
     "Models/WorkflowSupportTypes.swift": 2,
-    "Models/WorkflowToolTypes.swift": 2,
     "Models/WorkflowTypes.swift": 2,
     "Models/WorkingPassChoice.swift": 1,
     "Services/APIClient+Types.swift": 1,

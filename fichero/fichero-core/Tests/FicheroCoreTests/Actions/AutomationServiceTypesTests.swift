@@ -1,4 +1,4 @@
-@testable import Fichero
+import FicheroCore
 import XCTest
 
 /// Tests for the Automation (Schedules + Triggers) DTO surface.
