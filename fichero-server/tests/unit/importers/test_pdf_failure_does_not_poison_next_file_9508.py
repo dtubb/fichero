@@ -184,8 +184,16 @@ def test_a_failure_after_the_pages_leaves_one_failed_row_and_the_source(db, tmp_
     orphan_annotations = [a for a in db.query(Annotation) if a.document_id in page_ids]
     assert orphan_annotations == [], "an annotation of a removed page is still in the library"
     marks = ", ".join("?" * len(page_ids))
-    orphan_jobs = db.execute_fetchall(f"SELECT id FROM jobs WHERE subject IN ({marks})", sorted(page_ids))
-    assert orphan_jobs == [], "a job of a removed page is still in the library"
+    # Activity's delete marks a removed page's job rows cleared and keeps them for the record (#9508, the review's
+    # cleared_at requirement). Each page had one job; none may be deleted, none may be left uncleared or live.
+    job_rows = db.execute_fetchall(
+        f"SELECT id, state, cleared_at FROM jobs WHERE subject IN ({marks})", sorted(page_ids)
+    )
+    assert len(job_rows) == len(page_ids), "a job row of a removed page was deleted, not kept as cleared"
+    live = [row for row in job_rows if row[2] is None]
+    assert live == [], "a job row of a removed page is still live, not marked cleared"
+    unfinished = [row for row in job_rows if row[1] not in ("done", "failed", "cancelled")]
+    assert unfinished == [], "a cleared job row of a removed page is not in a finished state"
 
 
 def test_a_page_that_cannot_be_removed_keeps_its_artifacts(db, tmp_path, monkeypatch):
