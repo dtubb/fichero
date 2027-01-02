@@ -534,6 +534,8 @@ pilot library. Configuration and a brief, in the builder's own tree; nothing in 
 - Tests: test_research_step_kinds.py, fichero/Tests/Unit/general/Models/ResearchModelsTests.swift
 - Depends on: `ui/research.md` Steps 3.2 and 3.3
 - Size: S
+- Files: `fichero-server/src/fichero/models/research.py`, `fichero-server/tests/unit/research/test_research_step_kinds.py`, `fichero/Tests/Unit/general/Models/ResearchModelsTests.swift`
+- Done when: the three acceptance cases of `research.ops.step.six-kinds-in-order` pass (extract before read refuses, compare with an open lead refuses, the six kinds round-trip through the contract).
 
 Rides `ui/research.md` Steps 3.2 and 3.3 (leads, milestones, outcomes; the search log; the register and its duplicate
 refusal), which are the rest of A1.
