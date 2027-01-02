@@ -469,9 +469,10 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   Was: the "Today" sentence describes the code before #6841.
   Built, and not the written form: in a joined sentence whose statements' places differ, each object is followed by
   its place and then its date in brackets ("un testamento en Quito (en 1741)"), not by both inside the brackets, and
-  each object's clause holds its own `date` and `place`. The acceptance's bracket form has no ruling to change it;
-  until there is one this line stays [PARTIAL]. This test passed on the base, so no commit of #6841 built the
-  clause form. Test:
+  each object's clause holds its own `date` and `place`. This is the form `kg.para.date-leads-the-sentence` and
+  `kg.para.place-stated-once` already state. The acceptance's bracket form has no ruling to change it, so the
+  line stays [PARTIAL] until the manager or owner rules on it. This test passed on the base, so no commit of
+  #6841 built the clause form. Test:
   `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_each_joined_object_keeps_its_date_and_place`.
 
 ### G. Words
