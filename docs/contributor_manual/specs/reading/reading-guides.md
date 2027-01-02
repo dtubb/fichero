@@ -609,19 +609,22 @@ shows the origins and the terms again.
 
 ### F. Research
 
-- `guides.research.draft-from-sources-only` — **[GAP]** (#9570) Research a Guide writes a draft in the schema in which
+- `guides.research.draft-from-sources-only` — **[OK]** (#9570) Research a Guide writes a draft in the schema in which
   every rule carries a source, a locator and the passage it rests on; it shows its cost before it starts and keeps its
   record (queries, sources read, model, cost) with the guide. Acceptance: a stub model's draft with one unsourced rule
-  is returned with that rule refused. *Tests (to write):* `test_research_draft_has_a_source_on_every_rule`,
-  `test_research_shows_its_cost_first` in the engine's recipes unit tests.
-- `guides.research.sources-checked-by-code` — **[GAP]** (#9570) a check that calls no model confirms each source's
+  is returned with that rule refused. *Built:* `recipes/guide_research.py` (`quote`, `run`; `kind` is a parameter, so
+  it makes reading, extraction and review guides); *tests:* `test_research_draft_has_a_source_on_every_rule`,
+  `test_research_shows_its_cost_first` in `fichero-server/tests/unit/recipes/test_guide_research_9570.py`.
+- `guides.research.sources-checked-by-code` — **[OK]** (#9570) a check that calls no model confirms each source's
   identifier resolves and each quoted passage is found in the text obtained; a source that could not be read is marked
   not read; the draft lists what was looked for and not found. Acceptance: a planted false quotation is caught and its
-  rule marked unverified. *Tests (to write):* `test_research_draft_has_a_source_on_every_rule`.
-- `guides.research.a-person-reviews-each-rule` — **[GAP]** (#9570, #9577) a draft becomes `reviewed` only when a person
+  rule marked unverified. *Built:* `recipes/guide_research.py` (`run`: the fetch is injected; `passage_found` on the citation);
+  *tests:* `test_research_draft_has_a_source_on_every_rule` in `fichero-server/tests/unit/recipes/test_guide_research_9570.py`. Fetching real identifiers is not built: `run` takes the fetch as a parameter.
+- `guides.research.a-person-reviews-each-rule` — **[OK]** (#9570, #9577) a draft becomes `reviewed` only when a person
   has accepted, edited or rejected each rule; the reviewer and the date are kept; an agent session is refused that
   change. Acceptance: the status change made by an agent identity is refused with the reason. *Tests (to write):*
-  `test_an_agent_cannot_mark_a_guide_reviewed`.
+  *Built:* `recipes/guide_research.py` (`review`); *tests:* `test_an_agent_cannot_mark_a_guide_reviewed` in `fichero-server/tests/unit/recipes/test_guide_research_9570.py`. No route or
+  app review window calls it yet (#9577).
 - `guides.hand.rules-from-checked-lines` — **[GAP]** (#9571, #8599) from a hand's checked sample a step proposes habit
   rules (a sign and what it is, a letter form, how amounts are written), each citing the checked lines it was seen on;
   a person accepts, edits or rejects each; the hand's guide applies only to lines attributed to that hand.
