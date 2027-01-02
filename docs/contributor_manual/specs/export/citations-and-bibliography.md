@@ -366,7 +366,7 @@ edited in the same step. Tests go in the same directories as above.
   three numbered markers, each in its own sentence, gives three links whose sentences are those three sentences, with
   their page and their resolved bibliography record. A decimal before a marker does not cut the sentence short. *Built:*
   `fichero-server/tests/unit/workflows/test_citations_extract_tool.py::test_each_citation_link_keeps_its_citing_sentence_page_and_target`
-  (the three-marker fixture with a decimal; purpose and the app's grouping are not built, see #9390).
+  (the three-marker fixture with a decimal; purpose and the Citations grouping are not built, see #9390).
 - `cite.graph.is-queryable` — **[GAP]** (#9384; Fichero Server) the graph rows answer three queries by the links
   family (`cite.export.citations-between-documents-are-links`): cites (works a work cites), cited-by (works citing
   it) and co-citation (works cited together with it, with the count). Each row carries the page anchors. *Test (to
