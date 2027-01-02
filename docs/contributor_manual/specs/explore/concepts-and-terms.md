@@ -545,11 +545,21 @@ lines): the tracked-terms layer and the two `explore.corpus.` behaviours are Ste
 
 → #7019
 
-#### Step 1.4 — Company, and a shift in use shown as counts
-- Behaviours: `terms.sheet.company-is-collocation-with-settings`, `terms.sheet.shift-in-use-never-in-meaning`
-- Tests: test_collocation_settings_and_counts.py, test_shift_is_shown_as_counts.py
-- Depends on: 1.3
+#### Step 1.4 — Company, with its settings
+- Behaviours: `terms.sheet.company-is-collocation-with-settings`
+- Tests: test_collocation_settings_and_counts.py
+- Depends on: 1.3b
 - Size: M
+
+Split from its first form (answers the parked Step 1.4, whose diff went over the bound of 40 files and 2500 changed
+lines): the shift in use is Step 1.4b. One issue, #7020; the loop takes 1.4b as the rest of it
+(`local.diff-bound-splits-the-step`), not filed twice. → #7020
+
+#### Step 1.4b — A shift in use shown as counts
+- Behaviours: `terms.sheet.shift-in-use-never-in-meaning`
+- Tests: test_shift_is_shown_as_counts.py
+- Depends on: 1.4
+- Size: S
 
 → #7020
 
