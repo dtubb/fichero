@@ -520,8 +520,7 @@ Fichero is this one job: the bake-off at setup, a model scored when it lands
   by `GET /api/evaluation/runs/{id}`; MCP `fichero_evaluation_start` and `fichero_evaluation_status`.
   Each candidate reads the checked pass's own lines on each held-out page (a Kraken reader on the
   lines' baselines and outlines; a vision model on each line's picture, one line a call). Tested in
-  `fichero-server/tests/unit/training/test_evaluation_job.py` through the routes, Kraken faked at its seam. Not built: a child row per model and per page (the
-  scores by model and page are in the job's result), a remote model target (only this Mac's models; a
+  `fichero-server/tests/unit/training/test_evaluation_job.py` through the routes, Kraken faked at its seam. Built: a child row per model (`evaluate-model`) and a grandchild per page (`evaluate-page`, failed with its reason when the page was not read), shown under the job in Activity (`test_the_job_has_a_child_row_per_model_and_a_grandchild_per_page`). Not built: a remote model target (only this Mac's models; a
   remote provider is refused in words), the vision reading tested against a faked model, and the
   model node's Test action (#5439).* an evaluation job reads a project's held-out pages with each
   candidate model and scores them. It is one job, with a row per model and per page, on the lanes

@@ -422,7 +422,7 @@ stated scripts and languages for the recipe, the finder, the stage comparison an
   `ranked_by`); the per-policy figures are kept (`training.eval.policies-named`).
   Built: `evaluation.ranking_policy` ranks by `lenient` when the checked text holds letters and no capital and no
   punctuation mark, else by `layout-insensitive`; `ranked_by` and the trained-reader gate use it
-  (`fichero-server/tests/unit/training/test_evaluation_job.py::test_checked_text_without_case_or_punctuation_ranks_without_them`).
+  (`fichero-server/tests/unit/training/test_evaluation_job.py::test_checked_text_without_case_or_punctuation_ranks_without_them`; the job's own model and page rows are `distill.eval.job`).
 - `readers.bakeoff.batch-does-not-change-the-answer` — **[OK]** (#6752 → #6825) a reader's text for a line is the same
   at any batch size, or the bake-off and the run use the same one and say which. Measured through the engine: PP-OCRv6
   on one page, 63.7% at batch 1 and 67.2% at batch 8 (padding to the widest line changes the reading). The engine's

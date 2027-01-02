@@ -315,3 +315,23 @@ def test_the_row_names_the_batch_and_where_the_line_shapes_came_from(client, db,
     for row in status["result"]["models"]:
         assert row["batch_size"] == 8
         assert row["line_shapes"] == {"imported": 2}
+
+
+def test_the_job_has_a_child_row_per_model_and_a_grandchild_per_page(client, db, tmp_path, project, readers):
+    """distill.eval.job: "one job, with a row per model and per page, on the lanes (`activity.jobs-are-a-tree`)".
+    WHY: Activity shows a long evaluation as its models and pages, and a page that failed shows its reason
+    where it happened, not only in the job's result."""
+    _base_installed(tmp_path)
+    trained = _trained(client, tmp_path, project, held_out=[d.id for d in project["held"]])
+    readers.trained_path = kraken_runtime.recognition_model_path(trained)
+
+    job_id, _ = _run(client, db, candidates=[{"model": trained}])
+
+    tree = client.get(f"/api/activity/jobs/{job_id}")
+    assert tree.status_code == 200, tree.text
+    models = [c for c in tree.json()["children"] if c["kind"] == "evaluate-model"]
+    assert sorted(m["display_name"] for m in models) == sorted([trained, BASE])
+    for model in models:
+        assert model["state"] == "done"
+        pages = [c for c in model["children"] if c["kind"] == "evaluate-page"]
+        assert len(pages) == 2 and {p["state"] for p in pages} == {"done"}
