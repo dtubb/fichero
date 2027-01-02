@@ -54,11 +54,6 @@ def python_status(ssh, host: str, py: str, gate: str, lock: str) -> tuple[str, s
     return out[-1], out[-2].removeprefix("LOCKVENV=")
 
 
-def python(ssh, host: str, py: str, gate: str, lock: str) -> str:
-    """The venv python for `lock` on `host` (built there if new); see python_status."""
-    return python_status(ssh, host, py, gate, lock)[0]
-
-
 def python_journaled(ssh, host: str, py: str, gate: str, lock: str, train: str) -> str:
     """python_status, and one `lock-venv` ci row per sync (cache hit or miss, the wall time it took): the Python hit rate the metrics count (#9315)."""
     t0 = time.monotonic()

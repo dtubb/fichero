@@ -40,7 +40,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
 import corpus_layout  # noqa: E402  (the grouped corpus layout: a set is found by its original name: #9504)
 
-IMAGES ={".jpg", ".jpeg", ".png", ".tif", ".tiff"}
+IMAGES = {".jpg", ".jpeg", ".png", ".tif", ".tiff"}
 
 # folder-name prefix -> (languages, scripts, direction, material, classes). Read off the corpus README's rows (language, script,
 # direction) and the set names; an entry is a CLAIM about the set that the XML's own language tags then check. Codes are
