@@ -146,17 +146,39 @@ def daily_landings(rs: list[dict]) -> dict:
     """#9268: per day (the local date of the row), the steps that landed, the escalations raised (a key's first raise, `seen` 1; a repeat
     check-in is not counted), the cost rows' USD and the USD per landing (None when the day landed nothing)."""
     days: dict = {}
+
+    def day(d: str) -> dict:
+        return days.setdefault(d, {"landings": 0, "escalations": 0, "usd": 0.0, "by_role": {}})
+
     for s in steps(rs):
         if s["landed"]:
-            days.setdefault(s["landed"][:10], {"landings": 0, "escalations": 0, "usd": 0.0})["landings"] += 1
+            day(s["landed"][:10])["landings"] += 1
     for r in rs:
         if r.get("event") == "escalation" and r.get("seen") == 1:
-            days.setdefault(str(r.get("ts", ""))[:10], {"landings": 0, "escalations": 0, "usd": 0.0})["escalations"] += 1
-    for day, roles in daily_by_role(rs).items():
-        days.setdefault(day, {"landings": 0, "escalations": 0, "usd": 0.0})["usd"] = round(sum(u["usd"] for u in roles.values()), 4)
-    for d in days.values():
-        d["usd_per_landing"] = round(d["usd"] / d["landings"], 2) if d["landings"] else None
+            day(str(r.get("ts", ""))[:10])["escalations"] += 1
+    for d, roles in daily_by_role(rs).items():
+        x = day(d)
+        x["usd"] = round(sum(u["usd"] for u in roles.values()), 4)
+        x["by_role"] = {role: u["usd"] for role, u in roles.items()}
+    for x in days.values():
+        per = (lambda usd: round(usd / x["landings"], 2)) if x["landings"] else (lambda usd: None)
+        x["usd_per_landing"] = per(x["usd"])
+        x["by_role_per_landing"] = {role: per(usd) for role, usd in x["by_role"].items()}
     return days
+
+
+def daily_landing_lines(rs: list[dict]) -> list[str]:
+    """#9268: one line per day: its landings, escalations, USD, and USD per landing with each role's in brackets; n/a where the day
+    landed nothing."""
+    def money(x):
+        return "n/a" if x is None else str(x)
+    out = []
+    for d, x in sorted(daily_landings(rs).items()):
+        roles = ", ".join(f"{role} {money(v)}" for role, v in sorted(x["by_role_per_landing"].items()))
+        per = "n/a" if x["usd_per_landing"] is None else f"{x['usd_per_landing']} USD"
+        out.append(f"{d} landings {x['landings']}, escalations {x['escalations']}, {x['usd']} USD, {per} per landing"
+                   + (f" ({roles})" if roles else ""))
+    return out
 
 
 def line(h: dict) -> str:
@@ -209,6 +231,6 @@ def main(a) -> int:
         print(json.dumps({**h, "by_role": daily_by_role(rs)} if a.by_role else h, sort_keys=True))
         return 0
     print(line(h))
-    for text in daily_lines(rs) if a.by_role else ():  # #9268: the per-day per-role lines follow the hourly line, which is unchanged
+    for text in (daily_lines(rs) + daily_landing_lines(rs)) if a.by_role else ():  # #9268: the per-day lines follow the hourly line, which is unchanged
         print(text)
     return 0
