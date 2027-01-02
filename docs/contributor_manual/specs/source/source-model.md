@@ -1531,8 +1531,6 @@ that day). How to read it:
 - Behaviours: `source.extract.run-on-any-level`, `source.tool.run-on-selection`, `source.tool.scope-is-a-segment-selection`, `source.extract.outputs-attach-at-their-level`, `source.tool.picture-is-optional-and-separate`
 - Tests: fichero-server/tests/unit/workflows/test_run_on_any_level_5604.py, fichero-server/tests/unit/workflows/test_a_tool_is_given_the_pages_reading.py
 - Lines in: `source-model.md`, `segments-and-geometry.md`
-- Files: `fichero-server/src/fichero_server/api/routes/search/core.py`, `fichero-server/src/fichero_server/db/embeddings.py`
-- Done when: a full-text and a vector hit name the segments their match sits on, and a segment has a text vector that names what it was made from
 - Size: M
 
 #### Step 1.8 — A page that failed, has no lines or was passed over says so (#5745, #5758, #5696, #6303)
@@ -1627,6 +1625,8 @@ that day). How to read it:
 - Behaviours: `source.search.hit-names-its-segments`, `source.vector.made-from-readings-and-pictures`
 - Tests: fichero-server/tests/unit/search/test_search_reads_the_record.py, test_segment_vectors_5547.py (to write)
 - Lines in: `source-model.md`, `segments-and-geometry.md`
+- Files: `fichero-server/src/fichero_server/api/routes/search/core.py`, `fichero-server/src/fichero_server/db/embeddings.py`
+- Done when: a full-text and a vector hit name the segments their match sits on, and a segment has a text vector that names what it was made from
 - Size: M
 
 #### Step 4.5 — A reading keeps its reasons; word-level analysis on a reading (#4636, #5547, #4637)
