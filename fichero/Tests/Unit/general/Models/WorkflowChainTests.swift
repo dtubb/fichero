@@ -1,4 +1,4 @@
-import FicheroCore
+@testable import Fichero
 import XCTest
 
 /// Tests for WorkflowChain Codable surface — multi-workflow execution

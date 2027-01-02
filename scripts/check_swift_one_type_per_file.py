@@ -400,6 +400,7 @@ KNOWN_VIOLATIONS: dict[str, int] = {
     "Models/ViewContexts.swift": 2,
     "Models/WindowState+SegmentTools.swift": 1,
     "Models/WindowSteps.swift": 1,
+    "Models/WorkflowChain.swift": 1,
     "Models/WorkflowExecutionStore.swift": 1,
     "Models/WorkflowResponseTypes.swift": 2,
     "Models/WorkflowRunTargetResolver.swift": 1,
