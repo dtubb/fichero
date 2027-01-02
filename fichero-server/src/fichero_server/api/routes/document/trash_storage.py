@@ -23,28 +23,6 @@ class TrashStoragePlan:
     note_ids: list[str] = field(default_factory=list)
 
 
-def _owned_original(path_value: object, root: Path) -> Path | None:
-    """The copied-in file ``path_value`` names, or None when it is linked, outside the library or not a file."""
-    if not path_value:
-        return None
-    candidate = Path(str(path_value)).expanduser()
-    if candidate.is_absolute():
-        text = str(candidate)
-        if "/files/" not in text:
-            return None  # a linked original: the user's own file
-        candidate = root / "files" / text.split("/files/", 1)[1]
-    else:
-        candidate = root / candidate
-    files_root = (root / "files").resolve()
-    try:
-        resolved = candidate.resolve()
-    except OSError:
-        return None
-    if not resolved.is_relative_to(files_root) or not resolved.is_file():
-        return None
-    return resolved
-
-
 def _derived_images(doc_id: str, root: Path) -> list[Path]:
     """The thumbnail and display images made for a document: named by its id, under the library's own thumbnail folder."""
     folder = root / "storage" / "thumbnails" / doc_id[:2].lower()
@@ -65,10 +43,10 @@ def plan_trash_storage(db: Any) -> TrashStoragePlan:
         return plan
     live: set[Path] = set()
     mine: set[Path] = set()
-    from fichero_server.db.document_paths import id_path_deleted  # noqa: PLC0415
+    from fichero_server.db.document_paths import id_path_deleted, owned_original  # noqa: PLC0415
 
     for doc_id, path_value, deleted_at in id_path_deleted(db):
-        owned = _owned_original(path_value, root)
+        owned = owned_original(path_value, root)
         if owned is None:
             continue
         (mine if deleted_at is not None and doc_id in trashed else live).add(owned)

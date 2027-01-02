@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from fichero_server.db.document_paths import owned_original
 from fichero_server.db.document_teardown import descendant_document_ids, remove_document_subtree
 from fichero_server.models import Document, Status
 
@@ -158,21 +159,6 @@ def discard_failed_pdf(db: "Database", doc: Document, copy: Path | None) -> None
             logger.warning("Could not remove copy of failed PDF %s: %s", copy, exc)
 
 
-def _library_copy_of(db: "Database", doc: Document) -> Path | None:
-    """The library copy a COPY or MOVE import stored for ``doc``, when it lies under the library's package (#9508).
-
-    A link or a copy outside the package is not ours to delete; returns None for it.
-    """
-    if (doc.metadata or {}).get("ingest_mode") not in ("copy", "move") or not doc.path:
-        return None
-    root = Path(db.path).parent.resolve()
-    candidate = Path(doc.path)
-    if not candidate.is_absolute():
-        candidate = root / candidate
-    candidate = candidate.resolve()
-    return candidate if candidate.is_relative_to(root) else None
-
-
 def import_annotations_best_effort(db: "Database", doc: Document, content_path: Path, created_pages: list[Any] | None) -> None:
     """The PDF's own annotation layer survives import (bbox step 3, 2026-08-25): highlights and notes made in Preview or
     Acrobat land as Annotation rows on their page children, with node-frame anchors. Best-effort: a torn /Annots never
@@ -202,7 +188,10 @@ def save_pdf_parent(db: "Database", doc: Document, path: Path) -> None:
     copies: list[Path] = []
     for (doc_id,) in stale:
         stale_doc = db.get_committed(Document, doc_id)
-        copy = _library_copy_of(db, stale_doc) if stale_doc is not None else None
+        copy = None
+        if stale_doc is not None and (stale_doc.metadata or {}).get("ingest_mode") in ("copy", "move"):
+            # A link or a file outside the library's files/ is the user's own: never removed (#9508).
+            copy = owned_original(stale_doc.path, Path(db.path).parent)
         remove_document_subtree(db, descendant_document_ids(db, doc_id))
         if copy is not None:
             copies.append(copy)
