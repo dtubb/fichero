@@ -1139,6 +1139,8 @@ def guards_against_base(cand: dict, run_base: Callable[[list[str]], dict]) -> tu
     if reds_on() and (passed := [f"guard:{x['name']}" for x in cand.get("results") or [] if x.get("ok") and not x.get("skipped")]):
         if gone := sorted(set(passed) & set(reds_entries())):  # local.reds.listed-cases-still-run: it ran and passed
             reds_clear(gone, "the guard passed on a train's candidate")
+    if not cand.get("ok") and not reds:  # blind (too few guards) or a rung that did not run: no named red is not green
+        return False, f"RED: guards rung not ok with no named red (NOT RUN): {cand.get('reason') or 'no reason given'}"
     if cand.get("ok") or not reds:
         return True, f"guards: {sum(1 for x in cand.get('results') or [] if not x.get('skipped'))} run on the candidate, green"
     listed = {n for n in reds if f"guard:{n}" in reds_entries()} if reds_on() else set()  # local.reds.only-new-reds-fail-a-train
