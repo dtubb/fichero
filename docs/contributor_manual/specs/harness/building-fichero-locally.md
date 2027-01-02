@@ -7471,7 +7471,7 @@ A rules edit, a restart:
   on 2026-12-02, and one step rode 6 of them) — when the rules name a key the running code does not know, no train
   boards at all until the loop has followed the landed code and re-exec'd: one row and one alert, and the steps keep
   their place. Serves rules 1 and 3. Test:
-  `fichero-builder/tests/test_train_queue.py::test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised`. Built (#8720): the rules gate in `tick` runs for every `[train]` setting, not only `infra_is_not_red`; test `fichero-builder/tests/test_train_queue.py::test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised`.
+  `fichero-builder/tests/test_train_queue.py::test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised`. Built (#8720): the rules gate in `tick` runs for every `[train]` setting, not only `infra_is_not_red`.
 - `local.reliable.runner-side-is-reaped` [GAP] (#6589; test review F1 and F2; 15 `train-lost` rows this week, and the
   kill test covers a local child only) — a rung's remote command dies with the rung. A remote rung past its limit runs
   the runner-side kill for its train id and the runner's heavy lock is released; a loop start that finds a train record
