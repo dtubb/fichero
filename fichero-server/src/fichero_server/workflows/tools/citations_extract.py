@@ -327,6 +327,24 @@ def resolve_inline_citation(
     return None
 
 
+_SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)|\n")
+
+
+def sentence_around(text: str, start: int, end: int) -> str:
+    """The sentence that holds text[start:end], one line of whitespace.
+
+    One boundary rule at both ends: a sentence break is `.`, `!` or `?` followed by whitespace, or a line break.
+    It runs from the end of the last break before `start` to the first break after `end`.
+    A `.` inside an abbreviation ends it early: a known limit.
+    """
+    cut = 0
+    for match in _SENTENCE_END_RE.finditer(text, 0, start):
+        cut = match.end()
+    stop_match = _SENTENCE_END_RE.search(text, end)
+    stop = stop_match.end() if stop_match else len(text)
+    return " ".join(text[cut:stop].split())
+
+
 def _page_label(doc: Document) -> str | None:
     metadata = doc.metadata if isinstance(doc.metadata, dict) else {}
     label = metadata.get("page_label") or metadata.get("printed_page_label")
@@ -404,6 +422,7 @@ async def extract_citations_for_document(
     written_entity_ids: list[str] = []
     written_claim_ids: list[str] = []
     seen_claim_keys: set[tuple[str, str]] = set()
+    page_texts = {page.doc_id: page.text for page in body_pages}
     for inline in inline_citations:
         entry = resolve_inline_citation(inline, entries)
         if entry is None:
@@ -447,6 +466,11 @@ async def extract_citations_for_document(
                     "author_key": inline.author_key,
                     "year": inline.year,
                     "number": inline.number,
+                    "sentence": sentence_around(
+                        page_texts[inline.page_doc_id],
+                        inline.char_start,
+                        inline.char_end,
+                    ),
                 },
                 "writer": "citations_extract",
             },
