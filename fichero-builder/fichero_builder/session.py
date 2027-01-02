@@ -9,7 +9,13 @@ from pathlib import Path
 
 EMPTY = {"cost_usd": 0.0, "tokens": 0, "tool_calls": Counter(), "idle": False, "last_text": "", "rate_limited": False,
          "model": "", "turns": 0, "prompts": 0, "started": False, "error": "", "transient": False,
-         "cache_read": 0, "cache_write": 0, "fresh": 0, "cache_hit": 0.0, "proxy_calls": 0, "context": 0}
+         "cache_read": 0, "cache_write": 0, "fresh": 0, "output": 0, "cache_hit": 0.0, "proxy_calls": 0, "context": 0}
+
+
+def split_of(s: dict) -> dict:
+    """#9268: a session's token split, as the cost row carries it: input (fresh), cache-write, cache-read and output."""
+    return {"input": int(s.get("fresh") or 0), "cache_write": int(s.get("cache_write") or 0),
+            "cache_read": int(s.get("cache_read") or 0), "output": int(s.get("output") or 0)}
 
 
 def cache_hit(s: dict) -> float:
@@ -58,7 +64,8 @@ def parse_session(path: Path) -> dict:
                     "input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")),
                 "cache_read": u.get("cacheRead") or u.get("cache_read_input_tokens") or details.get("cached_tokens") or 0,
                 "cache_write": u.get("cacheWrite") or u.get("cache_creation_input_tokens") or 0,
-                "fresh": u.get("input") or u.get("input_tokens") or u.get("prompt_tokens") or 0}
+                "fresh": u.get("input") or u.get("input_tokens") or u.get("prompt_tokens") or 0,
+                "output": u.get("output") or u.get("output_tokens") or u.get("completion_tokens") or 0}
             out["context"] = (u.get("input") or u.get("input_tokens") or 0) + (u.get("cacheRead") or u.get("cache_read_input_tokens") or 0) + (
                 u.get("cacheWrite") or u.get("cache_creation_input_tokens") or 0)  # the latest turn's prompt: what the window holds now
             out["model"] = m.get("model") or out["model"]
@@ -89,7 +96,7 @@ def parse_session(path: Path) -> dict:
             if isinstance(m["content"], str) or any(c.get("type") == "text" for c in content) and not any(
                     c.get("type") == "tool_result" for c in content):
                 out["prompts"] += 1
-    for k in ("cost_usd", "tokens", "cache_read", "cache_write", "fresh"):
+    for k in ("cost_usd", "tokens", "cache_read", "cache_write", "fresh", "output"):
         out[k] = sum(x[k] for x in usage.values())
     out["cache_hit"] = cache_hit(out)
     return out

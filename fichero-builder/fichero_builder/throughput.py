@@ -23,6 +23,9 @@ NUMBERS = ("landed", "trains", "steps_per_train", "green_pct", "wait50", "wait90
 HEAD = "day        landed trains steps green% wait50 wait90 check50 check90 train50 train90 sends checks lead50 stalls restarts cut drain faults capped $/land $/hour"
 
 
+SPLIT = ("input", "cache_write", "cache_read", "output")  # the token split a cost row may carry (session.split_of)
+
+
 def cost_totals(rows: list[dict], key) -> dict:
     """#9268: the sessions, tokens and USD of the `cost` rows, summed per `key(row)`; a row whose key is None is left out. One helper
     under both the provider figures (cli_worker.provider_usage) and the per-day per-role figures (efficiency.daily_by_role)."""
@@ -35,6 +38,9 @@ def cost_totals(rows: list[dict], key) -> dict:
         u["sessions"] += 1
         u["tokens"] += int(r.get("tokens") or 0)
         u["usd"] = round(u["usd"] + float(r.get("usd") or 0), 4)
+        for part in SPLIT:  # #9268: a row that carries the split adds each part; one that does not adds none
+            if part in r:
+                u[part] = u.get(part, 0) + int(r[part] or 0)
     return out
 
 
