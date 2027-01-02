@@ -19,7 +19,9 @@ public final class InFlightCoalescer<Value: Sendable> {
 
     /// How many loads were absorbed by an existing in-flight task — the
     /// direct measure of the #4572 duplication this removes.
-    private(set) var coalescedCount = 0
+    public private(set) var coalescedCount = 0
+
+    public init() {}
 
     public func run(_ key: String, operation: @escaping @MainActor () async throws -> Value) async throws -> Value {
         if let existing = inFlight[key] {

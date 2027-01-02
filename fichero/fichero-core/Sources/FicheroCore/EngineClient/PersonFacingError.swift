@@ -5,7 +5,7 @@ import Foundation
 /// `scripts/check_swift_transport.py` fails a Swift file that does it, and each new site uses this.
 public enum PersonFacingError {
     public struct Context: Equatable {
-        public init(fix: String?, accountsOff: Bool = false) {
+        public init(fix: String? = nil, accountsOff: Bool = false) {
             self.fix = fix
             self.accountsOff = accountsOff
         }

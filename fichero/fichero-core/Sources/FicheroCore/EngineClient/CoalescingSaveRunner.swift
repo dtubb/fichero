@@ -28,7 +28,9 @@ import Observation
 @Observable
 public final class CoalescingSaveRunner {
     /// True while a run (including coalesced re-runs) is in flight. Drives UI.
-    private(set) var isSaving = false
+    public private(set) var isSaving = false
+
+    public init() {}
 
     @ObservationIgnored private var active: Task<Void, Never>?
     @ObservationIgnored private var pending = false
