@@ -191,8 +191,10 @@ def start(db: Any, request: _TrainRequest, *, started_by: str,
         lora_recipe.load(lora_recipe.resolve(Path(db.path).parent, request.recipe_file))  # a bad recipe: refused here
     target = (target_factory or _target_for(place))()  # no token (or key): refused here, by name
     target.check_token()  # a token that can't run Jobs: refused here, in words (#5526)
+    from fichero_server.training import teacher_terms
     from fichero_server.training.kraken_set import refuse_an_empty_set
 
+    teacher_terms.refuse_if_forbidden(db, request.teacher)  # recorded terms forbid it (#5337)
     refuse_an_empty_set(db, request)  # nothing to train on: refused here, with the preview's reason (#5699)
     flavor = (request.flavor or target.cheapest(LORA_FLAVORS)) if place == TARGET else ""  # a cluster: one GPU a job
     price = target.price_per_hour(flavor)
