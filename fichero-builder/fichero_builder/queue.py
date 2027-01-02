@@ -275,8 +275,8 @@ def requeue_lost_trains() -> list[str]:
     return sorted(lost)
 
 
-def _live_train_ids(published: bool = True) -> set:
-    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume; and, unless `published` is False, the loop's last tick's (#8744)."""
+def _live_train_ids(published: bool = False) -> set:
+    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume; and, when `published` is True, the loop's last tick's (#8744: only a send-back in another process passes True)."""
     live = set(RESUME)
     if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
         live.add(FIRST_TID[0])

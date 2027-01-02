@@ -291,3 +291,10 @@ def test_a_send_back_from_another_process_sees_the_loops_live_train(world):  # #
     assert "has boarded t-red" in withdraw(), "the loop's live train still decides"
     check_tool._state_json_write(queue_withdraw.LIVE_FILE, {"ids": ["t-red"], "at": 0})  # the loop stopped writing long ago
     assert withdraw() == "", "a loop that stopped writing names no live train"
+
+
+def test_a_train_that_ended_after_its_tick_published_it_is_not_live_inside_the_loop(world):  # #8744
+    queue.RESUME["t-red"] = {}
+    queue_withdraw.publish_live(queue._live_train_ids(published=False))  # the tick wrote t-red as live
+    queue.RESUME.clear()  # the train ended after that publish; the file is still fresh
+    assert "t-red" not in queue._live_train_ids(), "the loop reads its own threads, not its published file"
