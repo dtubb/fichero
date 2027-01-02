@@ -335,21 +335,58 @@ def _stop_served(reason: str) -> tuple[int, int]:
     return stopped, kept
 
 
-async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager) -> None:
-    """A switch stops the served model only after the calls still reading from it end (#9373: the 8B was stopped under
-    another run's read). Past `SERVED_RELEASE_WAIT_SECONDS` the switch is refused with the reason, and the server keeps
-    running."""
+#: The run that loaded each served model (keyed by profile id). While that run is live, another run's switch to a different
+#: model waits for it, so a run keeps its model until it ends (#9373).
+_SERVED_HOLDER: dict[str, str] = {}
+
+
+def _requesting_run() -> str | None:
+    from fichero_server.workflows.node_context import get_current_node
+
+    node = get_current_node()
+    return (node.run_id or None) if node else None
+
+
+def _holder_still_running(profile_id: str, requester: str | None) -> str | None:
+    """The other run that holds the served model, while it is still live; None when nobody else holds it."""
+    from fichero_server.execution import jobs
+
+    holder = _SERVED_HOLDER.get(profile_id)
+    if holder is None or holder == requester:
+        return None
+    return holder if holder in jobs.live_run_ids() else None
+
+
+def _claim_served(profile_id: str, requester: str | None) -> None:
+    """The requesting run holds the served model unless another live run already does."""
+    if requester is not None and _holder_still_running(profile_id, requester) is None:
+        _SERVED_HOLDER[profile_id] = requester
+
+
+async def _wait_for_reads_before_switch(existing: LocalInferenceServiceManager, requester: str | None) -> None:
+    """A switch stops the served model only after the calls still reading from it end, and after the run holding it ends
+    (#9373: the 8B was stopped under another run's read). Past `SERVED_RELEASE_WAIT_SECONDS` the switch is refused with the
+    reason, and the server keeps running."""
     import time
 
     from fichero_server.llm import LocalModelUnavailableError
     from fichero_server.llm.local_inference import reads_in_flight
 
+    model = existing.profile.model_id
     deadline = time.monotonic() + SERVED_RELEASE_WAIT_SECONDS
-    while (busy := reads_in_flight()) and time.monotonic() < deadline:
+    while True:
+        busy = reads_in_flight()
+        holder = _holder_still_running(existing.profile.id, requester)
+        if (not busy and holder is None) or time.monotonic() >= deadline:
+            break
         await asyncio.sleep(_RELEASE_LOOK_AGAIN_SECONDS)
+    if holder is not None:
+        raise LocalModelUnavailableError(
+            f"{model} is held by run {holder}, which is still running: the switch to another local model is refused "
+            f"and {model} keeps running. Try again when that run ends.")
     if busy:
         raise LocalModelUnavailableError(
-            f"{existing.profile.model_id} is still serving another run: {busy} call(s) still reading from it after "
+            f"{model} is still serving another run: {busy} call(s) still reading from it after "
             f"{SERVED_RELEASE_WAIT_SECONDS:.0f} s, so the switch is refused and the model keeps running. Try again when "
             "those runs end.")
 
@@ -362,21 +399,25 @@ async def manager_serving(model_id: str) -> LocalInferenceServiceManager:
     demand. The caller has already checked this Mac can serve it (`local_model_problem`), so a
     refusal never costs the running server."""
     profile = _configured_omlx_profile(model_id)
+    requester = _requesting_run()
     existing = _MANAGERS.get(profile.id)
     if existing is not None and existing.profile == profile:
         _stop_when_idle(existing)
+        _claim_served(profile.id, requester)
         return existing
     if existing is not None:
-        await _wait_for_reads_before_switch(existing)
+        await _wait_for_reads_before_switch(existing, requester)
         await existing.stop()
         # Another caller may have switched while this one waited for the stop (#5534): use its
         # manager rather than start a second server on the same port.
         current = _MANAGERS.get(profile.id)
         if current is not None and current is not existing and current.profile == profile:
             _stop_when_idle(current)
+            _claim_served(profile.id, requester)
             return current
     manager = _new_manager(profile)
     _stop_when_idle(manager)
+    _claim_served(profile.id, requester)
     return manager
 
 
