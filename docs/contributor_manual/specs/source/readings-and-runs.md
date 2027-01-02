@@ -190,11 +190,15 @@ ranking rule is shown beside each reading, which the transcription tools above d
   History shows a pass's raw name ("regions") and the Pass menu shows a full provider and model path. Acceptance: for a
   page with an import, two model readings and a person's reading, no row of any view in D contains one of those
   strings.
-- `runs.name.dates-are-absolute` — **[BROKEN]** (#9545) every view that lists a reading, pass, artifact, order or run
+- `runs.name.dates-are-absolute` — **[OK]** (#9545) every view that lists a reading, pass, artifact, order or run
   shows the date and time it was made, through one formatter: day, month and time, and the year when it is not the
   current year. A relative time ("2 hours ago") is not used in these views. Today the Artifacts tab, a line's Readings
   row, a line's versions and the page's run history use relative times. Acceptance: a date from today, from earlier
-  this year and from last year each format as specified, and each view's row builder returns that text.
+  this year and from last year each format as specified, and each view's row builder returns that text. Was: the "Today" sentence above is the state before this was built.
+  Built: (#9543) `RunNameDate.text` in `fichero/fichero-core/Sources/FicheroCore/Segments/RunNameDate.swift` is the one formatter (one cached
+  `DateFormatter` per template); the Artifacts list and panel (`Artifact.createdText`), a line's Readings row, a line's versions, the
+  run history and the scope menu's `provenanceTime` call it. Not changed: the document's Modified row and Kept Exports, which are not
+  lists of readings. Tests: `fichero/fichero-core/Tests/FicheroCoreTests/RunNameDateTests.swift`, `fichero/Tests/Unit/general/Models/RunNameDateViewsTests.swift`.
 - `runs.name.one-renderer-in-the-app` — **[GAP]** (#9546) the app has one pure builder for these names, and the app's
   eleven places in "What exists today" call it; the first build reads the fields the app already holds, and it reads the
   engine's typed field once `runs.name.engine-gives-the-parts` lands. Acceptance: every view's row model returns the

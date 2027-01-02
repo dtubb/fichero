@@ -1,11 +1,11 @@
 import FicheroAPIClient
+import FicheroCore
 import SwiftUI
 
 // MARK: - WorkflowProvenancePanel (#1434, #2434)
 
 /// Shows which workflow runs touched this document, backed by
-/// `GET /api/documents/{id}/workflow-runs`. Lists name, relative timestamp,
-/// and derived status; newest run first.
+/// `GET /api/documents/{id}/workflow-runs`: name, date and status, newest first.
 struct WorkflowProvenancePanel: View {
     let documentId: String
 
@@ -79,7 +79,7 @@ struct WorkflowProvenancePanel: View {
                             .lineLimit(1)
                     }
                     if let started = run.startedAt, !started.isEmpty {
-                        Text(relativeDate(started))
+                        Text(Self.dateText(started))
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.tertiary)
                     }
@@ -112,14 +112,12 @@ struct WorkflowProvenancePanel: View {
         .accessibilityLabel(unavailable ?? "View this run's trace")
     }
 
-    private func relativeDate(_ iso: String) -> String {
+    static func dateText(_ iso: String) -> String {
         // Use the canonical lenient parser: a bare .withFractionalSeconds formatter
         // REJECTS whole-second engine timestamps, which would render the raw ISO
-        // string instead of a relative date (sibling of the sortNewestFirst bug, #4016).
+        // string instead of a date (sibling of the sortNewestFirst bug, #4016).
         guard let date = parseEngineDate(iso) else { return iso }
-        let rel = RelativeDateTimeFormatter()
-        rel.unitsStyle = .abbreviated
-        return rel.localizedString(for: date, relativeTo: Date())
+        return RunNameDate.text(date)
     }
 
     private func load() async {

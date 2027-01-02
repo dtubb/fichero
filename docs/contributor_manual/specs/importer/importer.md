@@ -436,7 +436,8 @@ the other deleted; that is built and closed (Steps 1.1 to 1.5 of the earlier sta
   one item for the import's queue, and Continue is one statement however
   many pages it holds. *Built:* one item named "Processing imported pages, N pages" and one UPDATE
   (`fichero-server/tests/unit/execution/test_continue_is_one_statement.py`); the app's alert shows the one-item list as
-  one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`).
+  one line (`fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`). *Note (#9587):* that test file gained cases for
+  the alert with a remote engine; the one-item list is unchanged.
 
 ### Linked and copied originals
 

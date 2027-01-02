@@ -305,6 +305,12 @@ Undo covers Delete and Archive (in session; the engine's two actions are undoabl
   `fichero-server/tests/unit/jobs/test_relaunch_resumes_only_running_work_6584.py`,
   `fichero-server/tests/unit/workflows/test_quit_paused_runs_resume_5357.py` (inverted: they stay paused),
   `fichero/Tests/Unit/general/Models/ActivityLaunchAlertTests.swift`.
+  *Changed 2027-01-01 (#9587, ruled by the owner):* the alert is for work THIS app's own engine stopped at quit. When the app is
+  connected to a remote engine it asks no library and shows no alert, whatever that engine's jobs are (running, paused or
+  stopped); the remote library's jobs show their live state (running, paused, stopped) in the normal Activity display, read from
+  that library's activity, and a connect never offers to pause, continue or delete another machine's work. With the own engine,
+  a library whose jobs are running gets no alert, and one with jobs stopped at quit gets the alert listing only those.
+  *Tests:* `ActivityLaunchAlertTests` (`runningJobsGiveNoAlert`, `onlyTheStoppedJobsAreListed`, `aRemoteEngineGetsNoAlert`).
 - `activity.run.failed-is-never-requeued-by-itself` — **[OK]** (#6584, decision 15) a row that ended `failed` or `stopped` is run
   again ONLY by a person's Restart (the row's, the alert's, Read Again): not by the open (above), not by automatic work (the open's
   derivative recovery skips a document whose derivative failed, built in `jobs`/`derivatives` 2026-11-13; a recipe's automatic
