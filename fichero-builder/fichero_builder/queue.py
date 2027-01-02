@@ -275,12 +275,12 @@ def requeue_lost_trains() -> list[str]:
     return sorted(lost)
 
 
-def _live_train_ids() -> set:
-    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume."""
+def _live_train_ids(published: bool = True) -> set:
+    """The ids of the trains this process runs (a thread alive), and of those a restart cut off that `train_when_due` will resume; and, unless `published` is False, the loop's last tick's (#8744)."""
     live = set(RESUME)
     if TRAIN_THREAD[0] is not None and TRAIN_THREAD[0].is_alive():
         live.add(FIRST_TID[0])
-    return (live | {x.get("tid", "") for x in (SECOND, HOSTED) if x.get("thread") and x["thread"].is_alive()}) - ABANDONED
+    return (live | {x.get("tid", "") for x in (SECOND, HOSTED) if x.get("thread") and x["thread"].is_alive()} | (queue_withdraw.published_live() if published else set())) - ABANDONED
 
 
 TRAIN_GRACE_S = 300  # #7726: the loop's own deadline is [train].max_run_min plus this, so the train's inner deadline normally ends it first
@@ -4420,7 +4420,7 @@ def _tick(procs: Procs, handles: dict, *, workers_n: int, push: bool, out=print,
     _safe(train_overdue)
     if getattr(procs, "root", "") and train.reds_on():
         _safe(reds_tick, procs.root)
-    _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607
+    _safe(queue_withdraw.publish_live, _live_train_ids(published=False)), _safe(requeue_stranded_trains), _safe(queue_withdraw.release_ended_boardings)  # #8607, #8744
     early = _safe(train_when_due, procs, chains)  # #8557: a due train starts before the serial lane sweep (5-6 min with slow lanes)
     _safe(procs.reap_orphans, [x for x in load() if _ours(x)], set(handles))
     _mark("lanes")

@@ -1,7 +1,25 @@
 """local.queue.waiting-step-can-go-back: the manager sends back or parks a train step that has not boarded a train."""
 from __future__ import annotations
 
+import time
+
 from fichero_builder import journal
+
+LIVE_FILE = "live-trains.json"  # #8744: the loop's live train ids, written each tick
+LIVE_TTL_S = 1200  # ponytail: two queue.TICK_MAX_S; a loop silent that long is gone, so its trains are not live
+
+
+def publish_live(ids: set) -> None:
+    """#8744: the loop writes the trains it runs each tick: a send-back runs in its own process, where no train thread is alive."""
+    from fichero_builder import check_tool
+    check_tool._state_json_write(LIVE_FILE, {"ids": sorted(ids), "at": time.time()})
+
+
+def published_live() -> set:
+    """The ids the loop wrote in its last tick, while that tick is fresh; none from a loop that stopped writing."""
+    from fichero_builder import check_tool
+    rec = check_tool._state_json_read(LIVE_FILE, {})
+    return set(rec.get("ids", [])) if rec and time.time() - rec.get("at", 0) < LIVE_TTL_S else set()
 
 
 def withdraw(lanes: list, lane: dict, s: dict, action: str, why: str) -> str:
