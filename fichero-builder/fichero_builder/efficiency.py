@@ -130,6 +130,18 @@ def daily_by_role(rs: list[dict]) -> dict:
     return out
 
 
+def daily_lines(rs: list[dict]) -> list[str]:
+    """#9268: the per-day per-role rollup as text, one line per day and role (days and roles in order). The split parts are named only
+    for a row that carries them (throughput.SPLIT)."""
+    out = []
+    for day, roles in sorted(daily_by_role(rs).items()):
+        for role in sorted(roles):
+            u = roles[role]
+            parts = ", ".join(f"{p.replace('_', '-')} {u[p]}" for p in throughput.SPLIT if p in u)
+            out.append(f"{day} {role}: {u['sessions']} sessions, {u['tokens']} tokens, {u['usd']} USD" + (f" ({parts})" if parts else ""))
+    return out
+
+
 def line(h: dict) -> str:
     def by(x):
         return "-" if x is None else "/".join(f"{x[t]:g}" for t in TIERS)
@@ -176,5 +188,10 @@ def main(a) -> int:
     back = (now - dt.timedelta(hours=a.hours, days=2)).isoformat(timespec="seconds")  # a step queued before the window still lands in it
     rs = throughput.rows(back, (now + dt.timedelta(days=1)).isoformat(timespec="seconds"))
     h = hourly(rs, a.hours, since)
-    print(json.dumps(h, sort_keys=True) if a.json else line(h))
+    if a.json:
+        print(json.dumps({**h, "by_role": daily_by_role(rs)} if a.by_role else h, sort_keys=True))
+        return 0
+    print(line(h))
+    for text in daily_lines(rs) if a.by_role else ():  # #9268: the per-day per-role lines follow the hourly line, which is unchanged
+        print(text)
     return 0
