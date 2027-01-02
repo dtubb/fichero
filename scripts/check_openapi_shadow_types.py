@@ -96,10 +96,6 @@ KNOWN_VIOLATIONS: dict[str, str] = {
     "Services/ActionsService.swift::CreateActionRequest": "§6b baseline — struct shadows Components.Schemas.CreateActionRequest",
     "Services/AnnotationService.swift::AnnotationKind": "§6b baseline — enum shadows Components.Schemas.AnnotationKind",
     "Services/AnnotationService.swift::AnnotationListResponse": "§6b baseline — struct shadows Components.Schemas.AnnotationListResponse",
-    "Services/AutomationServiceTypes.swift::CreateScheduleRequest": "§6b baseline — struct shadows Components.Schemas.CreateScheduleRequest",
-    "Services/AutomationServiceTypes.swift::CreateTriggerRequest": "§6b baseline — struct shadows Components.Schemas.CreateTriggerRequest",
-    "Services/AutomationServiceTypes.swift::ScheduleConfigRequest": "§6b baseline — struct shadows Components.Schemas.ScheduleConfigRequest",
-    "Services/AutomationServiceTypes.swift::TriggerConfigRequest": "§6b baseline — struct shadows Components.Schemas.TriggerConfigRequest",
     "Services/BatchTypes.swift::CreateBatchRequest": "§6b baseline — struct shadows Components.Schemas.CreateBatchRequest",
     "Services/ChatServiceTypes.swift::ConversationSummary": "§6b baseline — struct shadows Components.Schemas.ConversationSummary",
     "Services/ChatServiceTypes.swift::ExtractTextResponse": "§6b baseline — struct shadows Components.Schemas.ExtractTextResponse",
@@ -112,7 +108,6 @@ KNOWN_VIOLATIONS: dict[str, str] = {
     # split reported the old entry stale AND the same type as a new violation.
     # Path-keyed guardrails must be updated in the commit that moves the file.
     "Services/ImportService+Conversions.swift::IngestTaskStatus": "§6b baseline — struct shadows Components.Schemas.IngestTaskStatus",
-    "Services/IntegrationsServiceTypes.swift::IntegrationItem": "§6b baseline — struct shadows Components.Schemas.IntegrationItem",
     "Services/MCPServiceWireModels.swift::CreateMCPServerRequest": "§6b baseline — struct shadows Components.Schemas.CreateMCPServerRequest",
     "Services/MCPServiceWireModels.swift::MCPServerResponse": "§6b baseline — struct shadows Components.Schemas.MCPServerResponse",
     "Services/MCPServiceWireModels.swift::MCPToolInfo": "§6b baseline — struct shadows Components.Schemas.MCPToolInfo",

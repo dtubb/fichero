@@ -35,6 +35,9 @@ def _api(path: str, gh: str) -> object:
 def fetch_issue(number: int, *, repo: str = "", gh: str = "gh", cwd: str | None = None) -> dict:
     """Issue + comments from the REST API (`gh issue view` has no authorAssociation), in the shape build() reads."""
     if not repo:
+        # Every caller runs inside some checkout of this repo, but not always with it as the cwd (the loop's cwd is
+        # its state folder): read the repository from the given folder, else from this module's own checkout.
+        cwd = cwd or str(Path(__file__).resolve().parents[2])
         r = subprocess.run([gh, "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
                            capture_output=True, text=True, timeout=60, cwd=cwd)
         repo = r.stdout.strip()

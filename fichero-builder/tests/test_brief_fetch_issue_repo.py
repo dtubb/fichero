@@ -37,3 +37,11 @@ def test_the_repository_is_read_in_the_given_folder(tmp_path):
     calls = (tmp_path / "calls.log").read_text().splitlines()
     assert calls[0].startswith(str(work.resolve())) or calls[0].startswith(str(work))
     assert any("repos/owner/name/issues/1" in c for c in calls)
+
+
+def test_with_no_folder_given_the_module_checkout_is_used(tmp_path, monkeypatch):
+    gh = _fake_gh(tmp_path, "owner/name")
+    monkeypatch.chdir(tmp_path)  # a cwd that is not a repository, like the loop's state folder
+    brief_tool.fetch_issue(1, gh=gh)
+    first = (tmp_path / "calls.log").read_text().splitlines()[0]
+    assert first.startswith(str(Path(brief_tool.__file__).resolve().parents[2]))
