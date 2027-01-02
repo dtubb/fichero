@@ -211,6 +211,7 @@ Each of these is two live paths doing one job. The first stage keeps one and del
   `fichero-server/tests/unit/recipes/test_add_model_by_id_or_url_6588.py::test_the_candidates_list_answers_only_the_card_of_a_named_bookmark_key`,
   `fichero/Tests/Unit/general/Views/ModelsWindow/ModelsWindowAddByAddressSpliceTests.swift` (written; the Swift
   tests were not built or run).
+  Also pinned (#9401): a model added by address is placed on Hugging Face Jobs and shows the card's licence name, in the same file.
   Done-check 2026-12-27 (read at `371103e10b`, rechecked in the code at `1d6d2067a6`): all eight are built; five are tested (`UsersStoreSpliceTests` for the four users mutators, `ModelsWindowAddByAddressSpliceTests`, `test_add_model_by_id_or_url_6588.py`). No test asserts `KnownLibraryRegistryStore.remove`, `.noteOpenedLibrary` or `KeptExportStore.preview` change one row. Step 6.9 (#8809); Test (to write): `a new `KnownLibraryRegistryStoreSpliceTests` file under `fichero/Tests/Unit/general/Models/`, `testRemoveDropsOneEntryWithNoRefresh`.
 - `observable.store-mutator-updates-in-place` — **[PARTIAL]** (#7261) every non-private method of a store, other
   than its load, reload and refresh family, updates the item it changed in place: it never calls its own reload and

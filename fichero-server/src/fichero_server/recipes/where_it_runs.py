@@ -84,3 +84,26 @@ def places_it_can_run(card: Card, *, this_mac_gb: float | None, hf_ready: bool,
                 _option(HF_JOBS, HF_NAME, False, why=mlx_only),
                 *[_option(CLUSTER, c, False, why=mlx_only) for c in clusters]]
     return [_option(THIS_MAC, "this Mac", True, needs=size)]
+
+
+def _is_adapter(model: dict[str, Any]) -> bool:
+    """A PEFT/LoRA adapter (`library_name: peft`, or the tag): weights that are only a difference to a base model."""
+    return model.get("library_name") == "peft" or "peft" in (model.get("tags") or [])
+
+
+def _adapter_base(model: dict[str, Any]) -> str | None:
+    """The base model an adapter's listing names (`base_model:adapter:<repo>`, else `base_model:<repo>`), or None."""
+    tags = [str(t) for t in model.get("tags") or [] if str(t).startswith("base_model:")]
+    named = [t.split(":", 2)[2] for t in tags if t.startswith("base_model:adapter:")] or [
+        t.split(":", 1)[1] for t in tags if t.count(":") == 1]
+    return next(iter(named), None) if _is_adapter(model) else None
+
+
+def _runs_on_mlx(model: dict[str, Any]) -> bool:
+    tags = set(model.get("tags") or [])
+    return model.get("library_name") == "mlx" or "mlx" in tags
+
+
+def _gguf_only(model: dict[str, Any]) -> bool:
+    tags = set(model.get("tags") or [])
+    return ("gguf" in tags or model.get("library_name") == "gguf") and not _runs_on_mlx(model)
