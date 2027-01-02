@@ -3,18 +3,23 @@ import Foundation
 /// The one place an engine refusal becomes a sentence a person reads (`sharing.undocumented-never-reaches-the-person`).
 /// No generated-client `.undocumented(statusCode:payload)` value and no `"\(response)"` interpolation is ever shown:
 /// `scripts/check_swift_transport.py` fails a Swift file that does it, and each new site uses this.
-enum PersonFacingError {
-    struct Context: Equatable {
+public enum PersonFacingError {
+    public struct Context: Equatable {
+        public init(fix: String? = nil, accountsOff: Bool = false) {
+            self.fix = fix
+            self.accountsOff = accountsOff
+        }
+
         /// What the person can do about a 404 here, appended to "That isn't available on this Mac right now."
-        var fix: String?
+        public var fix: String?
         /// The surface is gated by Multi-user (Create Account, invitations): a 404 there means accounts are off.
-        var accountsOff = false
+        public var accountsOff: Bool = false
     }
 
-    static let accountsOffSentence = "Accounts are off. Turn on accounts first."
+    public static let accountsOffSentence = "Accounts are off. Turn on accounts first."
 
     /// `detail` is the engine's own words when the body was the framework's `{"detail": "..."}`.
-    static func message(for status: Int, detail: String? = nil, context: Context = Context()) -> String {
+    public static func message(for status: Int, detail: String? = nil, context: Context = Context()) -> String {
         let said = (detail ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if said.lowercased().contains("multi-user auth is disabled") || (context.accountsOff && [404, 409].contains(status)) {
             return accountsOffSentence
@@ -37,11 +42,11 @@ enum PersonFacingError {
     /// The same for a generated response enum, without printing it: the status is read from the case itself (`.undocumented`
     /// carries it; the documented refusals are named for theirs). The body is not read here (it streams), so the engine's
     /// own `detail` is the caller's to pass to `message(for:detail:context:)` when it has it.
-    static func message(forResponse response: Any, context: Context = Context()) -> String {
+    public static func message(forResponse response: Any, context: Context = Context()) -> String {
         message(for: status(of: response) ?? 0, context: context)
     }
 
-    static func status(of response: Any) -> Int? {
+    public static func status(of response: Any) -> Int? {
         // The case's name is only looked up here (a case with no payload has no Mirror children); it is never shown.
         let label = String(describing: response).prefix { $0 != "(" }
         if label == "undocumented" {

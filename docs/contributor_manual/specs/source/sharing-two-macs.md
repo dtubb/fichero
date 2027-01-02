@@ -303,7 +303,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.tailnet-down-says-so` | **[PARTIAL]** | `fichero/fichero/Services/PairingFailure.swift::tailnetNameNotFound`; `fichero-server/src/fichero_server/security/sharing_report.py::address_rows` (no row when Tailscale down) | #5049 |
 | `sharing.multiuser-always-on` | **[GAP]** | `fichero-server/src/fichero_server/security/multiuser.py::multiuser_enabled` (still default off); `fichero-server/src/fichero_server/api/routes/auth/pairing.py::set_multiuser` | #3284 |
 | `sharing.multiuser-off-says-so` | **[PARTIAL]** | `fichero/fichero/Services/AccountsOnSequence.swift::AccountsOnSequence`; `fichero/fichero/Views/Settings/Sharing/TurnOnAccountsSheet.swift` | #5049, #6565 |
-| `sharing.undocumented-never-reaches-the-person` | **[PARTIAL]** | `fichero/fichero/Services/PersonFacingError.swift::PersonFacingError.message`; `scripts/check_swift_transport.py` (rule 5) | #5049 |
+| `sharing.undocumented-never-reaches-the-person` | **[PARTIAL]** | `fichero/fichero-core/Sources/FicheroCore/EngineClient/PersonFacingError.swift::PersonFacingError.message`; `scripts/check_swift_transport.py` (rule 5) | #5049 |
 | `sharing.multiuser-404-is-a-409-in-the-engine` | **[PARTIAL]** | `fichero-server/src/fichero_server/security/multiuser.py::MultiuserOff`; `fichero-server/src/fichero_server/api/routes/auth/accounts.py::_multiuser_disabled` | #5049 |
 | `sharing.multiuser-needs-sharing-for-anyone-else` | **[PARTIAL]** | `fichero/fichero/Services/AccountsOnSequence.swift::anyoneElseNote` | #5049 |
 | `sharing.setup-stage-is-offered-without-jobs` | **[OK]** | `fichero-server/src/fichero_server/recipes/stages.py::offered` | #5049 |
@@ -333,7 +333,7 @@ allows Fichero and Fichero Server (not the cause), and the engine made the Air's
 | `sharing.token-saves-on-every-build` | **[OK]** | `fichero/fichero-api-client/Sources/FicheroAPIClient/AuthTokenMiddleware.swift::remoteTokenKeychainQuery`; ::remoteTokenLivesInDataProtectionKeychain | #5049 |
 | `sharing.failed-save-spends-nothing` | **[OK]** | `fichero/fichero/Services/RemoteClientPairingFlow+Exchange.swift::storeTokenOrRevoke`; `fichero/fichero/Services/RemoteClientPairing.swift::RemoteClientPairingError.tokenNotSaved` | #5049 |
 | `sharing.multiuser-switch-needs-no-library` | **[OK]** | `fichero-server/src/fichero_server/api/auth.py::app_action_context`; `fichero-server/src/fichero_server/api/routes/auth/pairing.py` (PUT /api/pair/multiuser) | #5751 |
-| `sharing.multiuser-switch-says-the-refusal` | **[PARTIAL]** | `fichero/fichero/Services/MultiuserSwitchWords.swift::sentence`; `fichero/fichero/Models/MultiuserSwitch.swift::put` | #6299 |
+| `sharing.multiuser-switch-says-the-refusal` | **[PARTIAL]** | `fichero/fichero-core/Sources/FicheroCore/EngineClient/MultiuserSwitchWords.swift::sentence`; `fichero/fichero/Models/MultiuserSwitch.swift::put` | #6299 |
 | `sharing.people-pane-off-state` | **[OK]** | `fichero/fichero/Services/PeoplePaneOffState.swift::words`; `fichero/fichero/Views/Settings/Sharing/UsersContent+Layout.swift` | #5917 |
 | `sharing.ios-settings-surface` | **[PARTIAL]** | `fichero/fichero/Views/Connect/IOSConnectionMenu.swift::body` (People NavigationLink) | #5049 |
 | `sharing.cli-mints-a-link` | **[OK]** | `fichero-cli/src/fichero_cli/pairing.py::invite_link`; `fichero-cli/src/fichero_cli/__main__.py` (devices invite) | #5751 |
@@ -1306,7 +1306,9 @@ Owner ruling 2026-11-08, P1. The engine side is `transport/multiuser-always-on.m
 
 #### Step 0.4 — the switch's words retire with it; 404 becomes 409 only in the regen that retires it (#6299, #5917, #NEW-8)
 - Behaviours: `sharing.multiuser-switch-says-the-refusal`, `sharing.multiuser-404-is-a-409-in-the-engine`, `sharing.people-tab-names-the-multiuser-switch`, `sharing.two-toggles-wording`
-- Tests: fichero/Tests/Unit/general/Sharing/MultiuserSwitchWordsTests.swift, fichero/Tests/Unit/general/Sharing/SharingTogglesTests.swift, fichero-server/tests/integration/test_device_pairing_e2e.py
+- Tests: fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/MultiuserSwitchWordsTests.swift, fichero/Tests/Unit/general/Sharing/SharingTogglesTests.swift, fichero-server/tests/integration/test_device_pairing_e2e.py
+- Files: fichero/fichero-core/Sources/FicheroCore/EngineClient/MultiuserSwitchWords.swift, fichero/fichero/Models/MultiuserSwitch.swift
+- Done when: the Tests listed above pass.
 - Size: S
 
 #### Step 0.5 — removing a device removes the devices it paired, ends its streams at once, and every account change is audited (#5351, #5913, #5765, #NEW-9)
@@ -1356,8 +1358,10 @@ Mac and phone run one pairing sequence; every failure is a sentence from one tab
 
 #### Step 2.1 — the failure table: every step's sentence, the versions named, a forgotten device told so (#3335, #5910, #NEW-14)
 - Behaviours: `sharing.failure-names-the-step`, `sharing.version-mismatch-says-which-side`, `sharing.token-expired-or-rotated`, `sharing.undocumented-never-reaches-the-person`, `sharing.pair-code-refusals-in-words`
-- Tests: fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift, fichero-cli/tests/test_cli_pair_words_match_the_spec.py, fichero/Tests/Unit/general/Sharing/PersonFacingErrorTests.swift, fichero-server/tests/unit/transport/test_person_bound_invite_5910.py
+- Tests: fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift, fichero-cli/tests/test_cli_pair_words_match_the_spec.py, fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/PersonFacingErrorTests.swift, fichero-server/tests/unit/transport/test_person_bound_invite_5910.py
 - Depends on: 0.4
+- Files: fichero/fichero-core/Sources/FicheroCore/EngineClient/PersonFacingError.swift
+- Done when: the Tests listed above pass.
 - Size: M
 
 #### Step 2.2 — the link carries every address and the client tries each in turn, 5 seconds each, within the QR's size (#4224, #NEW-15)

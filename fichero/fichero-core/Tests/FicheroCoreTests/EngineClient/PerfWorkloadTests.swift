@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-@testable import Fichero
+import FicheroCore
 
 @Suite("Perf workload selection")
 struct PerfWorkloadTests {

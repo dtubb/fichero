@@ -4,11 +4,11 @@ import Foundation
 /// the engine's own `detail` where it has one, never "Unexpected response" and never a bare status. The 2026-10-31 400
 /// ("Missing X-Fichero-Library-Path header") reached the person as "Unexpected response"; the 409 password gap and the
 /// 403 are the designed refusals (#5908) and read as the next step.
-enum MultiuserSwitchWords {
-    static let passwordFirst = "Choose a password for your account first, then turn Multi-user on."
-    static let ownerOnly = "Sign in as the owner to change Multi-user."
+public enum MultiuserSwitchWords {
+    public static let passwordFirst = "Choose a password for your account first, then turn Multi-user on."
+    public static let ownerOnly = "Sign in as the owner to change Multi-user."
 
-    static func sentence(status: Int, detail: String?) -> String {
+    public static func sentence(status: Int, detail: String?) -> String {
         let trimmed = detail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         switch status {
         case 409 where trimmed.lowercased().contains("password"):
