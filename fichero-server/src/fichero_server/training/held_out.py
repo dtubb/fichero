@@ -10,7 +10,9 @@ correction on the page reads the kept draw. Two rules come before the hash:
   project's recipe names as `{"trained": id}`; trained on is the card's `training_set.trained_on`. A card with no
   such list (landed before the list was written) counts every page outside its `held_out` list as trained on.
 
-`is_held_out` answers from the kept draws only: a page no person's reading has landed on is not held out.
+`is_held_out` answers from the kept draws, and from the yardstick: a page frozen into the yardstick is always held out
+(`agent-setup.yardstick.reading`), so no set builder that asks `is_held_out` trains on it. A page no person's reading has
+landed on, and that is not in the yardstick, is not held out.
 
 ponytail: one JSON file read and rewritten per first correction of a page, with no lock of its own; a table in the
 library when a project's draws outgrow a file.
@@ -26,6 +28,7 @@ from typing import Any
 #: One page in this many is held out.
 SHARE = 10
 FILE = "held-out.json"
+YARDSTICK_FILE = "yardstick.json"
 
 
 def _path(db: Any) -> Path:
@@ -102,8 +105,46 @@ def drawn(db: Any) -> dict[str, bool]:
 
 
 def is_held_out(db: Any, page_id: str) -> bool:
-    """Whether the page was drawn held out. A page not drawn is not held out."""
-    return ((_read(db) or {}).get("pages") or {}).get(page_id) is True
+    """Whether the page was drawn held out or is frozen in the yardstick. Any other page is not held out."""
+    return ((_read(db) or {}).get("pages") or {}).get(page_id) is True or page_id in yardstick_ids(db)
+
+
+def _ids_sha(ids: list[str]) -> str:
+    return hashlib.sha256("\n".join(ids).encode("utf-8")).hexdigest()
+
+
+def yardstick_ids(db: Any) -> list[str]:
+    """The frozen yardstick's page ids, sorted; empty before the freeze. A file whose ids no longer match its hash
+    raises: the yardstick is never quietly read as something else."""
+    path = _path(db).with_name(YARDSTICK_FILE)
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return []
+    stamp = (stat.st_mtime_ns, stat.st_size)
+    kept = _KEPT.get(str(path))
+    if kept is None or kept[0] != stamp:
+        kept = _KEPT[str(path)] = (stamp, json.loads(path.read_text(encoding="utf-8")))
+    ids = kept[1].get("ids") or []
+    if kept[1].get("sha256") != _ids_sha(ids):
+        raise ValueError(f"The yardstick file {path.name} does not match its hash; it was changed by hand.")
+    return list(ids)
+
+
+def freeze_yardstick(db: Any, ids: list[str]) -> dict[str, Any]:
+    """Freeze the yardstick's page ids with a hash. It may grow to meet a floor; a page already frozen is never taken
+    out (ValueError), so a set built against it stays built against it."""
+    from fichero_server.core.atomic_json import write_json_atomic
+
+    frozen = yardstick_ids(db)
+    fresh = sorted(set(ids))
+    if missing := sorted(set(frozen) - set(fresh)):
+        raise ValueError(f"The yardstick is frozen; it cannot lose {', '.join(missing)}.")
+    record = {"ids": fresh, "sha256": _ids_sha(fresh)}
+    path = _path(db).with_name(YARDSTICK_FILE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(path, record)
+    return record
 
 
 def _held_on(card: dict[str, Any]) -> set[str]:

@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from copy import deepcopy
 from datetime import datetime
-from fichero_server.knowledge._common import stated_confidence
+from fichero_server.knowledge._common import is_trivial_claim, stated_confidence
 from fichero_server.core.timeutil import utc_now
 from typing import Any, Literal
 
@@ -18,8 +18,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from fichero_server.api.auth import action_context
 from fichero_server.api.main import whole_library_reader_only, get_library_database, get_library_database_for_write
+from fichero_server.api.routes.claim.yardstick_guard import person_only_on_the_yardstick
 from fichero_server.db import Database
-from fichero_server.knowledge._common import is_trivial_claim
 from fichero_server.models.knowledge import (
     ClaimCurationState,
     ClaimMergeAudit,
@@ -1437,7 +1437,7 @@ def _action_transition_claim(
     request = ClaimTransitionRequest(
         to_state=params.to_state, reason=params.reason, reviewed_by=params.reviewed_by
     )
-    response = transition_claim_impl(db, params.claim_id, request)
+    response = transition_claim_impl(db, person_only_on_the_yardstick(db, ctx, [params.claim_id])[0], request)
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=[params.claim_id],
@@ -1458,7 +1458,7 @@ def _action_transition_claim(
 def _action_batch_transition(
     db: Database, params: BatchClaimTransitionRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response, transitioned_ids = batch_transition_claims_impl(db, params)
+    response, transitioned_ids = batch_transition_claims_impl(db, params.model_copy(update={"claim_ids": person_only_on_the_yardstick(db, ctx, params.claim_ids)}))
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=transitioned_ids,
@@ -1478,7 +1478,7 @@ def _action_batch_transition(
 def _action_batch_curation(
     db: Database, params: BatchClaimCurationRequest, ctx: ActionContext
 ) -> tuple[dict, ChangeSpec]:
-    response, updated_ids = batch_set_claim_curation_state_impl(db, params)
+    response, updated_ids = batch_set_claim_curation_state_impl(db, params.model_copy(update={"claim_ids": person_only_on_the_yardstick(db, ctx, params.claim_ids)}))
     spec = ChangeSpec(
         domains=["claim"],
         target_ids=updated_ids,

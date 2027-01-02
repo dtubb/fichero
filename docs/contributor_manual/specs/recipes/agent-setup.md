@@ -204,12 +204,22 @@ Each step has a reading line and an extraction line.
 - `agent-setup.yardstick.reading` [PARTIAL] (#9641) — the agent proposes 3 to 5 pages and asks the person to check
   them; only a person's marks count; the checked set is frozen with a hash and left out of every training set and
   example. Built: sample choice and a person-only ground-truth mark
-  (`tests/unit/recipes/test_setup_samples_5668.py`, `tests/unit/api/test_ground_truth_is_a_reading.py`). Still needed: test_yardstick_pages_are_frozen_and_never_trained_on.
+  (`tests/unit/recipes/test_setup_samples_5668.py`, `tests/unit/api/test_ground_truth_is_a_reading.py`); the freeze
+  (`training/held_out.py` `freeze_yardstick`, `yardstick.json` with the ids and their SHA-256; it may grow, never lose
+  a page; a changed file raises) and `is_held_out` answering true for a frozen page, the one gate every set builder asks
+  (`tests/unit/recipes/test_yardstick_9641.py::test_yardstick_pages_are_frozen_and_never_trained_on`). The guide
+  test's example refusal is `guides.test.key-is-a-persons` (#9569, a gap): it reads `yardstick_ids`.
 - `agent-setup.yardstick.extraction` [PARTIAL] (#9641) — the same pages, with their names and statements checked and
   the page marked checked for each (`kg.teach.page-is-marked-by-a-person`); a page not marked gives precision only.
-  Built: the mark and the statements set (`tests/unit/knowledge/test_statements_set_and_scorer.py`). Not proven: that
-  an agent session is refused the page mark and the curation of a yardstick statement. Still needed:
-  test_extraction_yardstick_says_what_is_left_to_check, test_an_agent_cannot_mark_a_page_checked_or_curate_the_yardstick.
+  Built: the mark and the statements set (`tests/unit/knowledge/test_statements_set_and_scorer.py`);
+  `recipes/samples.py` `yardstick_status` (names and statements per page, what is left to check, "key from a machine
+  draft" for an unmarked page, "not measured" and how many more pages under the floor of `MIN_ITEMS` items on
+  `MIN_PAGES` pages; `tests/unit/recipes/test_yardstick_9641.py::test_extraction_yardstick_says_what_is_left_to_check`);
+  `page.mark_checked` and `page.restore_checked` refuse a run or an agent, and
+  `claim.transition`, `claim.batch_transition` and `claim.batch_curation` refuse one on a claim of a yardstick page
+  (`tests/unit/recipes/test_yardstick_9641.py::test_an_agent_cannot_mark_a_page_checked_or_curate_the_yardstick`).
+  Not built: a route or tool that freezes the yardstick or reads `yardstick_status`; `page.unmark_checked`
+  (in `actions/`, which may not import the provenance rule from `api/`) still accepts an agent.
 
 ### 4. Build the recipe
 

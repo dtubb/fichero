@@ -162,6 +162,52 @@ def choose(db: Any, ids: list[str]) -> dict[str, Any]:
     return chosen(db)
 
 
+#: The floor for checked names or statements, in items (`ai.choice.ab.champion-and-challenger`); lines and pages use
+#: `bakeoff.MIN_LINES` and `training.evaluation.NOISE_MIN_PAGES`.
+MIN_ITEMS = 50
+
+
+def yardstick_status(db: Any) -> dict[str, Any]:
+    """What the frozen yardstick holds for extraction and what is left for a person to check (`agent-setup.yardstick.
+    extraction`): per page, its names and statements and whether a person marked it checked for each. A page not
+    marked gives precision only and its key reads "from a machine draft". Under a floor the answer is "not measured"
+    and says how many more pages to check."""
+    from fichero_server.export_service import record_mentions
+    from fichero_server.knowledge.page_checked import WORKS, checked_state
+    from fichero_server.knowledge.statements_scorer import statements_set
+    from fichero_server.models import Document
+    from fichero_server.recipes.bakeoff import MIN_PAGES
+    from fichero_server.training.evaluation import NOISE_MIN_PAGES
+    from fichero_server.training.held_out import yardstick_ids
+
+    ids = yardstick_ids(db)
+    docs = {i: db.get(Document, i) for i in ids}
+    names = {i: 0 for i in ids}
+    for m in record_mentions(db, ids):
+        names[m["document_id"]] += m["curation_state"] != "rejected"
+    claims = statements_set(db)[0]
+    pages, left = [], []
+    for i, doc in docs.items():
+        checked = {w: checked_state(db, doc, w)["checked"] for w in WORKS}
+        unchecked = [w for w in WORKS if not checked[w]]
+        pages.append({"id": i, "name": doc.name, "names": names[i], "statements": len(claims.get(i, [])),
+                      "checked": checked, "key": "from a machine draft" if unchecked else "checked by a person",
+                      "measures": "precision only" if unchecked else "precision and recall"})
+        left += [f"{doc.name}: check the {w}" for w in unchecked]
+    out: dict[str, Any] = {"frozen": bool(ids), "pages": pages, "left_to_check": left}
+    for work in WORKS:
+        items = sum(p[work] for p in pages if p["checked"][work])
+        checked_pages = sum(p["checked"][work] for p in pages)
+        more = max(1, MIN_PAGES - checked_pages)
+        measured = items >= MIN_ITEMS and checked_pages >= MIN_PAGES
+        out[work] = {"items": items, "checked_pages": checked_pages, "measured": measured,
+                     "sentence": None if measured else
+                     f"Not measured: {items} checked {work} on {checked_pages} pages; needs {MIN_ITEMS} on at least "
+                     f"{MIN_PAGES}. Ask the person to check {more} more page{'s' if more != 1 else ''} "
+                     f"(a trained model is adopted only against {NOISE_MIN_PAGES} held-out pages)."}
+    return out
+
+
 # --- trying a stage ---------------------------------------------------------------------------------------------
 
 

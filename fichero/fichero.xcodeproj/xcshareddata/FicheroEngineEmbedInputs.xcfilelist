@@ -74,6 +74,7 @@ $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/curation.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/links.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/requests.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/subject_refusal.py
+$(SRCROOT)/../fichero-server/src/fichero_server/api/routes/claim/yardstick_guard.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/__init__.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/annotations.py
 $(SRCROOT)/../fichero-server/src/fichero_server/api/routes/document/artifacts.py

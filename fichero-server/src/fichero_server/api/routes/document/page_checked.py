@@ -44,6 +44,9 @@ class PageRestoreMarkParams(PageMarkParams):
         if after else None)
 def _action_mark(db: Database, params: PageMarkParams, ctx: ActionContext):
     """Every name (or statement) on this page is confirmed or placed, and what is left is not one."""
+    from fichero_server.api.routes.document.content_representations import assert_a_person
+
+    assert_a_person(ctx, "a page mark")  # `agent-setup.yardstick.extraction`: only a person checks a page
     document = marked_page(db, params.document_id)
     previous = stored_mark(document, params.work)
     put_mark(db, document, params.work, new_mark(db, document, ctx.actor or None))
@@ -61,6 +64,9 @@ def _recorded_before(db: Database, params: PageRestoreMarkParams, previous: dict
 
 @action("page.restore_checked", PageRestoreMarkParams, domains=["document"], undoable=False)
 def _action_restore(db: Database, params: PageRestoreMarkParams, ctx: ActionContext):
+    from fichero_server.api.routes.document.content_representations import assert_a_person
+
+    assert_a_person(ctx, "a page mark")
     document = marked_page(db, params.document_id)
     wanted = params.previous.model_dump() if params.previous else None
     if not _recorded_before(db, params, wanted):

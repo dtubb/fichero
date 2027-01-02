@@ -964,7 +964,7 @@ class ReadingChooseParams(BaseModel):
     expected_counting_id: str | None = None
 
 
-def _assert_a_person(ctx: ActionContext, what: str) -> None:
+def assert_a_person(ctx: ActionContext, what: str) -> None:
     """`source.reading.chosen-is-worked-out`: a machine produces candidates,
     it does not decide which one the record is."""
     kind = provenance_kind_from_ctx(ctx)
@@ -1021,7 +1021,7 @@ def choose_reading(
     `reading.unchoose` where there was not -- so undo restores the state the
     historian was actually in, not merely "no choice".
     """
-    _assert_a_person(ctx, "a reading")
+    assert_a_person(ctx, "a reading")
     assert_known_reading_kind(db, params.kind)
     # A choice under an older kind (`normalized_text`) is a choice of the kind it is: its reading says
     # the level (`source.reading.normalized-text-is-a-level`).
@@ -1112,7 +1112,7 @@ def unchoose_reading(
     ctx: ActionContext,
 ) -> tuple[dict, ChangeSpec]:
     """Withdraw a choice, putting the segment back to "worked out"."""
-    _assert_a_person(ctx, "a reading")
+    assert_a_person(ctx, "a reading")
     segment = _live_segment(db, params.segment_id)
     # An older kind (`normalized_text`) withdraws the choices at its level only; a choice stored under
     # it reads as the kind it is, so it is filtered here rather than in the query.
@@ -1181,7 +1181,7 @@ def mark_reading_ground_truth(
     One reading per segment, kind and level is marked: a mark clears the others at that kind and level. The mark
     records who and when on the reading; the text and who made the reading are not touched.
     """
-    _assert_a_person(ctx, "ground truth")
+    assert_a_person(ctx, "ground truth")
     assert_not_provisional(params.reading_id, what="reading_id")
     segment = _live_segment(db, params.segment_id)
     reading = db.get(ContentRepresentation, params.reading_id)
@@ -1283,7 +1283,7 @@ def _review_readings_waiting(db: Database, document_id: str, kind: str) -> list[
 def choose_many_readings(db: Database, params: ReadingChooseManyParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     """Accept all N: choose, for every line of the page whose counting reading is a review's, that reading (`reading.choose` per
     line, so each keeps its own rules), as ONE action with ONE undo. Refused in words when no line is waiting."""
-    _assert_a_person(ctx, "a reading")
+    assert_a_person(ctx, "a reading")
     waiting = _review_readings_waiting(db, params.document_id, params.kind)
     if not waiting:
         raise ActionRefused("No line on this page has a review's reading waiting to be confirmed.")
@@ -1311,7 +1311,7 @@ def choose_many_readings(db: Database, params: ReadingChooseManyParams, ctx: Act
 )
 def restore_readings(db: Database, params: ReadingRestoreParams, ctx: ActionContext) -> tuple[dict, ChangeSpec]:
     """The undo of Accept all: each line goes back to the choice it had (`reading.choose`), or to none (`reading.unchoose`)."""
-    _assert_a_person(ctx, "a reading")
+    assert_a_person(ctx, "a reading")
     ids: list[str] = []
     for item in params.items:
         if item.representation_id:
@@ -1364,7 +1364,7 @@ def choose_working_pass(
     Slice 6 already writes these rows as a side effect of a page's first edit;
     this is the same record, chosen deliberately.
     """
-    _assert_a_person(ctx, "a working pass")
+    assert_a_person(ctx, "a working pass")
     assert_not_provisional(params.pass_id, what="pass_id")
     pass_row = db.get(SegmentPass, params.pass_id)
     if pass_row is None:
@@ -1441,7 +1441,7 @@ def clear_working_pass(
     """Retire one choice of working pass (#5156): the undo of a page's FIRST choice, which has no
     earlier choice to restore. The row is stamped superseded, never deleted; the page's working pass is
     then whatever the project's rule picks."""
-    _assert_a_person(ctx, "a working pass")
+    assert_a_person(ctx, "a working pass")
     choice = db.get(SegmentPassChoice, params.choice_id)
     if choice is None or choice.document_id != params.document_id:
         raise LookupError(f"Working-pass choice not found on document {params.document_id}: {params.choice_id}")
