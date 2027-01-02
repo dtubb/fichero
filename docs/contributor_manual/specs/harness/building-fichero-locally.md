@@ -787,7 +787,7 @@ the same day (#6851, #6852) and are not repeated here. Spec-change: manager 2026
   urgent hang or crash). The loop marks a step `sent` in the queue file, under the queue lock, before it reads the step's brief, and `queue add` joins only a step it finds `queued` under that same lock, so a join is either in the brief the worker gets or a new step. A step that is not `queued`, or has a resume brief, a round, a head or no issues, is never changed; an issue the step already
   has, a brief that names several issues, and a milestone's `--enqueue` make steps as before. The fix brief and the review read the whole
   batch, because they read the one brief file and the step's `issues`. Acceptance: test
-  `fichero-builder/tests/test_queue_batch.py::test_a_one_issue_brief_joins_the_next_unstarted_step_as_a_part` and its neighbours there. Done-check 2026-12-27: open defect or owed test: #8754 (tag unchanged; the review finding is reported, not yet reproduced here).
+  `fichero-builder/tests/test_queue_batch.py::test_a_one_issue_brief_joins_the_next_unstarted_step_as_a_part` and its neighbours there. Built #8754: `fichero-builder/tests/test_queue_verb.py::test_add_refuses_a_step_id_that_exists_with_another_brief_and_keeps_its_kept_brief` (a second add of a step id with another brief is refused before the kept brief is written). Tag unchanged until it lands.
 - `local.queue.batch.parts-left` [OK] (#6589) — a batch's worker ends with `PART <n> left: <why>` lines for the parts it did not do. The
   step's `step` row carries them; the step lands with only the parts done in its `issues`, and the loop queues `<step>-left` as the lane's
   next step with a brief of only the parts left, the owner's part text as written; the worker's reasons are never in a brief (it is inlined with the owner's allowlist) and are in the `queued` row's detail. A part number the brief does not have blocks the step with the question.
@@ -7411,7 +7411,7 @@ A rules edit, a restart:
   (`queue.py:1439-1449`); the alert is the only outcome, and two tests pin that. Serves rule 2. Test (to write):
   `fichero-builder/tests/test_loop_survives.py`, case
   `test_a_check_edit_with_a_train_and_a_chain_running_re_execs_within_the_drain_limit`: a train that never ends, a fake
-  clock past the limit; today the loop never re-execs. Done-check 2026-12-27: open defect or owed test: #8719 (tag unchanged; the review finding is reported, not yet reproduced here).
+  clock past the limit; today the loop never re-execs. Built #8719 (the train case): `fichero-builder/tests/test_loop_survives.py::test_a_drain_past_its_bound_with_a_train_running_re_execs_and_the_train_is_cut`; past `DRAIN_MAX_S` a running train no longer holds the re-exec, and it is cut first. The chain case above is unchanged. Tag unchanged until it lands.
 - `local.reliable.stuck-run-restarts-at-once` [OK] (#7315; 2026-12-06 three trains held their steps 40-75 min for nothing) — a
   Swift run never holds a train waiting for nothing. The run's ssh carries a keepalive, so a runner that stops answering
   ends it in under a minute: the runner is marked down and the same `swift_tests` call goes to the next build runner. A
