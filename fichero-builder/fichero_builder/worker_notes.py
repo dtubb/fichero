@@ -4,7 +4,6 @@ those lines on its step row (`rows`); the queue posts each as a comment on issue
 issue per step, at most MAX_CHARS long, public-safe (no secret, no absolute path outside the repo) and says something (not "done", not the brief's own words)."""
 from __future__ import annotations
 
-import hashlib
 import re
 from pathlib import Path
 from typing import Callable
@@ -50,7 +49,7 @@ def post(lane: dict, s: dict, row: dict | None, comment: Callable[[int, str], st
     """Posts the row's notes through `comment(issue, body)` (returns '' or why it failed), once each: `s['notes_seen']` keeps the ones done."""
     seen = s.setdefault("notes_seen", [])
     for n, text in (row or {}).get("notes") or []:
-        key = hashlib.sha1(f"{row.get('sha')}{n}{text}".encode()).hexdigest()[:12]
+        key = f"{row.get('sha')}#{n}:{text}"
         if key in seen:
             continue
         seen.append(key)
