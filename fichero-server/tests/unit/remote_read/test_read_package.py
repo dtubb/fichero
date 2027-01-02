@@ -70,6 +70,20 @@ def test_the_same_request_makes_the_same_package(db, tmp_path, archive):
         assert (tmp_path / "a" / part).read_bytes() == (tmp_path / "b" / part).read_bytes()
 
 
+def test_the_job_file_names_its_version_step_card_and_input_ids(db, tmp_path, archive):
+    """WHY (`job.json` in `compute/transfer-and-results.md`, #5239): the job says what to run, the version it was
+    made by, the model card it needs, and the identity of each input; the input ids are unique."""
+    folder, step = archive
+    build_read_package(db, job_id="job-1", scope_ids=[folder.id], step=step, out_dir=tmp_path / "pkg", shard_size=2)
+    job = json.loads((tmp_path / "pkg" / "job.json").read_text())
+    assert job["format"] == "fichero-read-package-v1"
+    assert job["step"]["reader"] == "kraken" and job["step"]["card"] == "kraken-trained-abc"
+    assert job["step"]["model_file"] == "models/student.safetensors"
+    assert job["stage"] and isinstance(job["stage"], list)
+    ids = [s["id"] for s in job["sources"]]
+    assert all(isinstance(i, str) and i for i in ids) and len(set(ids)) == len(ids)
+
+
 def test_a_step_that_cannot_be_sent_is_refused(db, tmp_path, archive):
     folder, _ = archive
     with pytest.raises(NotSendable, match="weights"):
