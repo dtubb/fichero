@@ -1603,6 +1603,13 @@ class Database(DatabaseEmbeddingMixin):
         if self.__dict__.get("_closed_for_good"):
             logger.warning("DuckDB connection for %s was closed for good: refusing to reopen it (#6238)", self.path)
             raise duckdb.ConnectionException(f"Connection already closed: the library {self.path} was closed")
+        # A transaction that has begun holds writes on the old connection. Reopening would commit the writes after
+        # this point without the ones before it (#8055), so the error ends the transaction and it rolls back.
+        if getattr(self._tx_state, "started", False):
+            raise duckdb.FatalException(
+                f"DuckDB connection for {self.path} was invalidated inside a transaction: the transaction is rolled back, "
+                "not retried on a fresh connection (#8055)"
+            )
         logger.warning("DuckDB connection for %s: reopening it", self.path)
         try:
             self.conn.close()
