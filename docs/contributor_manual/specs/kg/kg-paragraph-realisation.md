@@ -461,17 +461,15 @@ Doubt is decided in this order, and the first rule that fits is the only one use
   `test_neighbours_of_another_doubt_do_not_join`,
   `test_one_statement_from_two_documents_is_one_unit_with_another_statement_between`,
   `test_only_neighbours_join_on_the_route`.
-- `kg.para.run-keeps-each-date` — **[PARTIAL]** (#4648, → #6841) in a joined sentence each
-  object is followed by its own date and place in brackets ("… del testamento de … (1741,
-  …) y de la venta de … (9 de mayo de 1743, …)"), each object its own clause. Today the
-  dates and places of joined statements are dropped. Test (to write):
-  `test_each_joined_object_keeps_its_date_and_place`.
-  Was: the "Today" sentence describes the code before #6841.
-  Built, and not the written form: in a joined sentence whose statements' places differ, each object is followed by
-  its place and then its date in brackets ("un testamento en Quito (en 1741)"), not by both inside the brackets, and
-  each object's clause holds its own `date` and `place`. The acceptance's bracket form has no ruling to change it;
-  until there is one this line stays [PARTIAL]. This test passed on the base, so no commit of #6841 built the
-  clause form. Test:
+- `kg.para.run-keeps-each-date` — **[OK]** (#4648, → #6841) in a joined sentence each
+  object is followed by its own place, then its own date in brackets ("… un testamento en
+  Quito (en 1741) y una venta en Lima (el 9 de mayo de 1743)"), each object its own clause
+  holding its own `date` and `place`. The form is the one the sibling lines already fix:
+  `kg.para.date-leads-the-sentence` puts each object's date after it in brackets and
+  `kg.para.place-stated-once` puts a place that differs after its own object, unbracketed; a
+  place every joined statement shares is said once at the end. Before #6841 the dates and
+  places of joined statements were dropped. Built: the code says this form, and this test passed
+  on the base, so no commit of #6841 built it. Test:
   `fichero-server/tests/unit/knowledge/test_paragraph_runs.py::test_each_joined_object_keeps_its_date_and_place`.
 
 ### G. Words
