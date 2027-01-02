@@ -162,7 +162,7 @@ def ask_role(ask, root, prompt: str, m) -> str:
     """The role's reply: the default `_ask` gets the whole Model, a caller's own `ask` the model name. The batch's prompt opens with
     the script-written handoff (#9266, manager_batch)."""
     from fichero_builder import handoff, manager_batch  # local: handoff imports this module
-    return ask(root, manager_batch.with_handoff(handoff.gather(root), prompt), m if ask is _ask else m.model)
+    return ask(root, manager_batch.with_handoff(handoff.gather(), prompt), m if ask is _ask else m.model)
 
 
 def _open(a: dict) -> bool:
