@@ -1836,14 +1836,16 @@ class TestTextExtraction:
             @contextlib.contextmanager
             def transaction(self):
                 yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
             def get(self, *_args, **_kwargs):
                 return None
 
-            def query(self, *_args, **_kwargs):
-                return []  # no earlier pages of this file to replace (#9508)
 
             def embed(self, *_args, **_kwargs):
                 pass
@@ -1919,6 +1921,10 @@ class TestTextExtraction:
             @contextlib.contextmanager
             def transaction(self):
                 yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -1967,6 +1973,10 @@ class TestTextExtraction:
             @contextlib.contextmanager
             def transaction(self):
                 yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc):
                 saved_docs.append(doc)
 
@@ -2327,6 +2337,10 @@ class TestParentTextLivesOnPages:
             @contextlib.contextmanager
             def transaction(self):
                 yield  # a clean exit commits; an exception through it rolls back (#9508)
+            def query(self, *_args, **_kwargs):
+                return []  # no earlier pages or rows to replace (#9508)
+            def execute_fetchall(self, *_args, **_kwargs):
+                return []  # no earlier PDF left incomplete (#9508)
             def save(self, doc): saved.append(doc)
             def get(self, *_a, **_k): return None
             def embed(self, *_a, **_k): return True
