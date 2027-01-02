@@ -114,6 +114,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
     session that overlaps it (local.report.window-carries-open-work); every count is of the rows inside."""
     D = collections.defaultdict
     train_min, spent, session_min = D(list), D(float), D(float)
+    spent_role = D(float)  # #9268: the same USD as `spent`, kept per (day, role) so role shares sum to the day's usd
     landed, trains, sends, checks, per = D(int), D(list), D(int), D(int), D(list)
     done, first_done, wait, lead, alerts, stalls, faults = {}, {}, D(list), D(list), {}, D(int), D(int)
     check_open, check_dur, restarts, cut, drain, drain_from = {}, D(list), D(int), D(int), D(float), ""
@@ -136,6 +137,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             session_min[sh[0]] += sh[1]
             lane_min[(sh[0], r.get("task"))] += sh[1]
             spent[sh[0]] += float(r.get("usd") or 0) * sh[1] * 60 / r["seconds"]
+            spent_role[(sh[0], r.get("role") or "-")] += float(r.get("usd") or 0) * sh[1] * 60 / r["seconds"]
         if e == "activity" and r.get("kind") == "check":  # a check's start or end is read at any time, for its share of the window
             key = r.get("key") or k
             if r.get("state") == "start":
@@ -228,6 +230,7 @@ def compute(rs: list[dict], since: str = "", until: str = "") -> dict:
             "zero_landing_session_h": round(sum(m for (d, lane), m in lane_min.items() if d in days and lane not in landed_lanes[d]) / 60, 1),
             "session_h": round(sum(session_min[d] for d in days) / 60, 1), "usd": round(sum(spent[d] for d in days), 2),
             "usd_per_landing": round(sum(spent[d] for d in days) / land, 2) if land else None,
+            "usd_by_role": {role: round(v, 4) for (d, role), v in sorted(spent_role.items()) if d in days},
             "usd_per_hour": round(sum(spent[d] for d in days) / max(1, n_days) / 24, 2),
             "_trains": len(t), "_landed_trains": sum(x[2] for x in t), "_landings": land,
         }

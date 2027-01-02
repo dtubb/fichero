@@ -161,9 +161,24 @@ def test_a_day_counts_its_landings_escalations_and_usd_per_landing():
 def test_the_daily_landing_lines_print_n_a_for_a_day_with_no_landing():
     """#9268: one line per day; a day with no landing prints n/a and never divides by zero."""
     rows = [q("10:00:00", "1.1", "landed"), _cost("11:00:00", 3.0, "manager"), _cost("11:00:00", 2.0, "reviewer", "2026-12-29")]
-    lines = ef.daily_landing_lines(rows)
-    assert lines[0].startswith("2026-12-28 landings 1, escalations 0, ") and "(manager 3.0)" in lines[0]
-    assert lines[1].startswith("2026-12-29 landings 0, escalations 0, ") and "n/a per landing (reviewer n/a)" in lines[1]
+    assert ef.daily_landing_lines(rows) == [
+        "2026-12-28 landings 1, escalations 0, 3.0 USD, 3.0 USD per landing (manager 3.0)",
+        "2026-12-29 landings 0, escalations 0, 2.0 USD, n/a per landing (reviewer n/a)",
+    ]
+
+
+def test_role_shares_sum_to_the_days_usd_for_a_session_spanning_midnight():
+    """#9268: one rule for the day's USD and the role shares (throughput.compute's), so the printed figures add up."""
+    rows = [{"ts": "2026-12-29T00:30:00", "event": "cost", "task": "L", "usd": 4.0, "tokens": 1, "role": "manager", "seconds": 3600},
+            _cost("12:00:00", 1.0, "reviewer", "2026-12-29")]
+    for x in ef.daily_landings(rows).values():
+        assert abs(sum(x["by_role"].values()) - x["usd"]) < 0.01, x
+
+
+def test_a_cost_row_without_seconds_gives_no_usd_to_the_day_or_its_role():
+    rows = [{"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 5.0, "tokens": 1, "role": "manager"}, _cost("12:00:00", 2.0, "reviewer")]
+    x = ef.daily_landings(rows)["2026-12-28"]
+    assert x["usd"] == 2.0 and x["by_role"] == {"reviewer": 2.0}
 
 
 def test_a_day_with_no_landing_gives_no_cost_per_landing():
