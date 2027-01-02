@@ -11,7 +11,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from fichero_builder import journal, train_areas
+from fichero_builder import history, journal, train_areas
 
 HOLD = ("WAITING", "silent-session", "parked: blocked", "fix rounds spent", "pinned", "red-on-base", "slow-step",
         "the brief asks", "the worktree has no comm", "NOT READY")
@@ -325,4 +325,4 @@ def daily_row(day: str, state: Path | None = None) -> dict:
     """The loop's one `throughput` row for a finished local day (written by queue at local midnight)."""
     nxt = (dt.date.fromisoformat(day) + dt.timedelta(days=1)).isoformat()
     c = window(day, nxt, state)
-    return journal.append("throughput", day=day, **c["window"], results=c["results"], causes=c["causes"])
+    return journal.append("throughput", day=day, **c["window"], results=c["results"], causes=c["causes"], cache=history.caches(rows(day, nxt, state), day, nxt))  # #9315
