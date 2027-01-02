@@ -131,3 +131,18 @@ def test_new_logic_in_models_or_services_goes_into_the_package():
     assert why and core + "Library/" in why, why
     assert _judge(_APP + "Models/Library/Thing+SwiftUI.swift", "import SwiftUI\nextension Thing {}\n", dirs=packaged) is None
     assert _judge(_APP + "Models/Other/Ui.swift", "import SwiftUI\nstruct Ui {}\n", dirs=packaged) is None
+
+
+def test_a_new_view_or_app_file_without_a_ui_framework_or_view_type_goes_into_the_package():
+    """code-org.core.closed-once-moved (#9316): the same refusal for Views/ and App/. A file with no UI import and no view type is
+    pure logic and is refused; one that imports a UI framework, or names a view type, stays. The packaged-folder rule stays Models/
+    and Services/ only: a view file that imports SwiftUI is still a view when its feature has a package folder."""
+    core = "fichero/fichero-core/Sources/FicheroCore/"
+    why = _judge(_APP + "Views/Library/PureLogic.swift", "struct PureLogic {}\n")
+    assert why and core in why and "imports no UI framework" in why, why
+    why = _judge(_APP + "App/Engine.swift", "struct Engine {}\n")
+    assert why and core in why and "imports no UI framework" in why, why
+    assert _judge(_APP + "Views/Library/Row.swift", "import SwiftUI\nstruct Row {}\n") is None
+    assert _judge(_APP + "App/Boot.swift", "import SwiftUI\nstruct Boot {}\n") is None
+    assert _judge(_APP + "Views/Library/Names.swift", "import Foundation\nstruct Names { let r: ThingRow }\n") is None
+    assert _judge(_APP + "Views/Library/Row.swift", "import SwiftUI\nstruct Row {}\n", dirs={core + "Library"}) is None
