@@ -103,7 +103,7 @@ struct InspectorTextSection: View {
 
     /// Who made it, who wrote it down, the guideline, and -- for the one that counts -- why.
     static func detail(_ reading: InspectorText.Reading, counts: Bool, counting: [String: InspectorText.Counting]) -> String {
-        var parts = [reading.whoRead ?? reading.maker.capitalized]
+        var parts = [reading.whoRead ?? RunNameMaker.words(kind: reading.maker)]
         if let step = reading.producerStep { parts.append(step) }
         if let author = reading.author { parts.append(author) }
         if let created = reading.createdAt {

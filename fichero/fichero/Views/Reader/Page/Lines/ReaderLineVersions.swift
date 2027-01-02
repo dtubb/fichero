@@ -40,7 +40,7 @@ struct ReaderLineVersions: View {
         let what = ([reading.kind] + [reading.level].compactMap { $0 })
             .map { $0.replacingOccurrences(of: "_", with: " ") }
             .joined(separator: ", ")
-        let who = reading.whoRead ?? reading.author ?? reading.maker
+        let who = reading.whoRead ?? reading.author ?? RunNameMaker.words(kind: reading.maker)
         let when = reading.createdAt.map { RunNameDate.text($0) }
         return ([what.prefix(1).uppercased() + what.dropFirst(), who] + [when].compactMap { $0 }).joined(separator: " · ")
     }
