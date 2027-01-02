@@ -15,7 +15,12 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 GUIDES_DIR = Path(__file__).resolve().parent.parent / "resources" / "guides"
-SECTIONS = ("abbreviations", "letter_forms", "orthography", "formulas", "numerals_and_money", "layout", "transcription", "pitfalls")
+KIND_SECTIONS = {
+    "reading": ("abbreviations", "letter_forms", "orthography", "formulas", "numerals_and_money", "layout", "transcription", "pitfalls"),
+    "extraction": ("kinds", "names_and_titles", "dates_and_calendars", "money_and_measures", "never_inferred", "pitfalls"),
+    "review": ("look_for", "may_not_change", "pitfalls"),
+}
+SECTIONS = tuple(dict.fromkeys(s for names in KIND_SECTIONS.values() for s in names))
 
 _Id = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]*$")]
 _Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -59,6 +64,7 @@ class Literature(_Strict):
     source: _Id
     locator: _Text  # page, plate or section
     passage: str | None = None
+    passage_found: bool | None = None  # set by the research check: the passage was (not) found in the text obtained
 
 
 class Observed(_Strict):
@@ -77,14 +83,38 @@ Citation = Annotated[Literature | Observed | Measured, Field(discriminator="kind
 class Rule(_Strict):
     id: _Id
     text: _Text
-    steps: Annotated[list[Literal["read", "review", "expand", "modernise"]], Field(min_length=1)]
+    steps: Annotated[list[Literal["read", "review", "expand", "modernise", "extract-entities", "extract-objects", "extract-statements"]], Field(min_length=1)]
     citations: Annotated[list[Citation], Field(min_length=1)]
+
+
+class Research(_Strict):
+    """What a research run kept with its draft: queries, each source's fate, model, cost, what was not found."""
+
+    queries: list[_Text] = []
+    sources_read: list[dict[str, Any]] = []  # per source: id, identifier, resolved, read
+    model: _Text
+    estimate_usd: Annotated[float, Field(ge=0)]
+    cost_usd: Annotated[float, Field(ge=0)]
+    not_found: list[_Text] = []
+    refused: list[dict[str, str]] = []  # rules the check refused: id, reason
+
+
+class Review(_Strict):
+    """A person's review, rule by rule; the reviewer is a role, never a personal name."""
+
+    reviewer: _Text
+    date: _Text
+    decisions: dict[str, Literal["accepted", "edited", "rejected"]]
 
 
 class Guide(_Strict):
     id: _Id
     version: Annotated[int, Field(ge=1)]
     title: _Text
+    kind: Literal["reading", "extraction", "review"] = "reading"  # ponytail: guides written before kinds existed are readings
+    made: Literal["curated", "researched", "live"] | None = None
+    research: Research | None = None
+    review: Review | None = None
     status: Literal["draft", "researched", "reviewed", "tested", "shipped", "retired"]
     layer: Literal["tradition", "period", "region", "document-type", "hand", "project"]
     suits: Suits
@@ -97,6 +127,13 @@ class Guide(_Strict):
     layout: list[Rule] = []
     transcription: list[Rule] = []
     pitfalls: list[Rule] = []
+    kinds: list[Rule] = []
+    names_and_titles: list[Rule] = []
+    dates_and_calendars: list[Rule] = []
+    money_and_measures: list[Rule] = []
+    never_inferred: list[Rule] = []
+    look_for: list[Rule] = []
+    may_not_change: list[Rule] = []
 
     @model_validator(mode="after")
     def _references_and_unique_ids(self) -> Guide:
@@ -105,6 +142,8 @@ class Guide(_Strict):
             raise ValueError("sources: two sources share an id")
         seen: set[str] = set()
         for section in SECTIONS:
+            if section not in KIND_SECTIONS[self.kind] and getattr(self, section):
+                raise ValueError(f"{section}: a {self.kind} guide has no such section")
             for rule in getattr(self, section):
                 if rule.id in seen:
                     raise ValueError(f"{section}: rule {rule.id}: id used twice in the guide")
@@ -157,9 +196,10 @@ def rules(guide: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def unverified_rules(guide: dict[str, Any]) -> list[dict[str, Any]]:
-    """Rules whose every citation is a source nobody read."""
+    """Rules whose every citation is a source nobody read, or a passage the research check did not find."""
     unread = {s["id"] for s in guide["sources"] if s["read"] == "not-read"}
-    return [r for r in rules(guide) if all(c["kind"] == "literature" and c["source"] in unread for c in r["citations"])]
+    return [r for r in rules(guide)
+            if all(c["kind"] == "literature" and (c["source"] in unread or c.get("passage_found") is False) for c in r["citations"])]
 
 
 def rules_sent(guide: dict[str, Any]) -> list[dict[str, Any]]:
@@ -168,3 +208,46 @@ def rules_sent(guide: dict[str, Any]) -> list[dict[str, Any]]:
         return rules(guide)
     skip = {r["id"] for r in unverified_rules(guide)}
     return [r for r in rules(guide) if r["id"] not in skip]
+
+
+SENDABLE = ("reviewed", "tested", "shipped")
+
+
+def _fits(guide: dict[str, Any], languoids: set[str], scripts: set[str], year: int | None, document_kind: str | None) -> bool:
+    s = guide["suits"]
+    return ((not s.get("languoids") or bool(languoids & set(s["languoids"])))
+            and (not s.get("scripts") or bool(scripts & set(s["scripts"])))
+            and (not s.get("years") or (year is not None and s["years"][0] <= year <= s["years"][1]))
+            and (not s.get("document_kinds") or document_kind in s["document_kinds"]))
+
+
+def choose(available: list[dict[str, Any]], kind: str, *, languoids: tuple[str, ...] = (), scripts: tuple[str, ...] = (),
+           year: int | None = None, document_kind: str | None = None) -> dict[str, Any] | None:
+    """The one guide of this kind that fits the material, or None (the step then says it has no guide).
+
+    Only a reviewed, tested or shipped guide is chosen: a researched draft waits for a person. Among those that fit,
+    the one whose `suits` names most keys, then the higher version, then the id.
+    """
+    fitting = [g for g in available if g["kind"] == kind and g["status"] in SENDABLE
+               and _fits(g, set(languoids), set(scripts), year, document_kind)]
+    fitting.sort(key=lambda g: (-sum(bool(v) for v in g["suits"].values()), -g["version"], g["id"]))
+    return fitting[0] if fitting else None
+
+
+def prompt_block(guide: dict[str, Any], step: str) -> str:
+    """The rules of the guide that apply to this step, one line each; '' when none does."""
+    lines = [f"- {r['text']}" for r in rules_sent(guide) if step in r["steps"]]
+    return ("Rules of the guide \u201c" + guide["title"] + "\u201d:\n" + "\n".join(lines)) if lines else ""
+
+
+def find(guide_id: str, kind: str, directory: Path | None = None) -> dict[str, Any]:
+    """The newest reviewed, tested or shipped version of a guide of this kind; raises GuideError naming what is wrong."""
+    found = [g for g in load_all(directory or GUIDES_DIR) if g["id"] == guide_id]
+    if not found:
+        raise GuideError(f"guide {guide_id}: there is no such guide")
+    best = max(found, key=lambda g: g["version"])
+    if best["kind"] != kind:
+        raise GuideError(f"guide {guide_id}: it is a {best['kind']} guide, not {kind}")
+    if best["status"] not in SENDABLE:
+        raise GuideError(f"guide {guide_id}: it is {best['status']}; a person must review it before a step sends it")
+    return best

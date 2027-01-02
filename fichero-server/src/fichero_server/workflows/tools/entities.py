@@ -86,6 +86,10 @@ ENTITIES_CONFIG = {
         "default": True,
         "description": "Remove duplicates",
     },
+    "guide": {
+        "type": "string",
+        "description": "Id of an extraction guide (reviewed, tested or shipped) whose rules for this step are added to the prompt",
+    },
 }
 
 # Input ports for entities
@@ -133,8 +137,8 @@ TYPE_DESCRIPTIONS = {
 }
 
 
-def _build_extraction_prompt(entity_types: list[str], include_context: bool) -> str:
-    """Build the entity extraction prompt."""
+def _build_extraction_prompt(entity_types: list[str], include_context: bool, guide_id: str | None = None) -> str:
+    """Build the entity extraction prompt; `guide_id` names an extraction guide whose rules for this step are added."""
     types_text = "\n".join(
         [f"- {t}: {TYPE_DESCRIPTIONS.get(t, t)}" for t in entity_types]
     )
@@ -146,8 +150,12 @@ For each entity, include a brief context snippet showing where it appears.
 Format: {"entity": "name", "context": "...surrounding text..."}
 """
 
-    return f"""Extract named entities from the following text.
+    from fichero_server.recipes import guides
 
+    block = guides.prompt_block(guides.find(guide_id, "extraction"), "extract-entities") if guide_id else ""
+    rules = f"\n{block}\n" if block else ""
+    return f"""Extract named entities from the following text.
+{rules}
 Entity types to extract:
 {types_text}
 
@@ -171,7 +179,7 @@ def build_entities_prompt(config: dict) -> str:
         "entity_types", ["people", "organizations", "locations", "dates"]
     )
     include_context = config.get("include_context", False)
-    return _build_extraction_prompt(entity_types, include_context)
+    return _build_extraction_prompt(entity_types, include_context, config.get("guide"))
 
 
 # =============================================================================
@@ -258,7 +266,7 @@ async def extract_entities(
 
     # Build prompt
     prompt = inputs.get("prompt") or _build_extraction_prompt(
-        entity_types, include_context
+        entity_types, include_context, inputs.get("guide")
     )
 
     # Process with shared logic - use json output format
