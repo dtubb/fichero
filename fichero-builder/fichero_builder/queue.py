@@ -3340,7 +3340,7 @@ def prune_remote(lane: dict, common: str, ref: str, branch: str) -> None:
     if not _fully_on(common, ref, "FETCH_HEAD"):
         _cleanup_row(lane, "", f"{remote}/{branch}", "kept", f"{remote}/{branch} kept: it has commits not on {ref}")
         return
-    r = _cg(common, "push", "-q", remote, "--delete", branch)
+    r = _cg(common, "push", "-q", remote, f"--force-with-lease=refs/heads/{branch}:{_cg(common, 'rev-parse', 'FETCH_HEAD').stdout.strip()}", "--delete", branch)  # #8746: lease on the head the check read
     _cleanup_row(lane, "", f"{remote}/{branch}", "removed" if r.returncode == 0 else "kept",
                  f"{remote}/{branch} " + ("deleted: fully on " + ref if r.returncode == 0 else f"kept: {(r.stderr or r.stdout).strip()[-200:]}"))
 
