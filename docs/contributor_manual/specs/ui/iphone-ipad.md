@@ -158,7 +158,7 @@ paged container with a small indicator, where a zoomed picture keeps its own pan
   Photos) into a queue kept on the device, shows the queue and its count, and uploads when the Mac is next reachable (the
   connected edge calls `resumePendingUploads`; `fichero/Tests/Unit/general/Models/MobileCaptureQueueTests.swift` and its
   siblings). It promises nothing else offline: no project of its own, no reading, no search. Owed: the same capture can
-  be imported twice (#5884); capture is not offered before the first pairing. Built note (#9291): the relaunch case in
+  be imported twice (#5884); capture is not offered before the first pairing. *Built:* (#9291) the relaunch case in
   `MobileCaptureQueueTests.swift` cites `transport.ios-outbox-never-drops`.
 - `ios.offline.says-what-it-is` — **[GAP]** (#6754; its own issue → #6868) a phone opened with no connection says "Not connected to <Mac>" and
   that captures will wait, in place of an empty project. A paired device has no reference of its own
