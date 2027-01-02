@@ -4,7 +4,7 @@ import Foundation
 /// runs by itself when `FICHERO_PERF_WORKLOAD` names it, so no XCUITest runner competes for the GUI during an xctrace recording.
 /// Test hook only: it answers nil unless the app was launched with `--uitesting`, and `harness.toml [perf.workloads]` declares the
 /// same ids. This type selects and names the scenario and its steps; the steps themselves are performed by the view layer's hook.
-enum PerfWorkload: String, CaseIterable {
+public enum PerfWorkload: String, CaseIterable {
     case launch = "w6"
     case sidebar = "w7"
     case canvasReader = "w8"
@@ -12,7 +12,7 @@ enum PerfWorkload: String, CaseIterable {
     case activity = "w10"
 
     /// The interval or phase names the scenario produces, the ones `InteractionProfile` and `LaunchProfile` already log.
-    var phases: [String] {
+    public var phases: [String] {
         switch self {
         case .launch: ["launch-to-engine-ready"]
         case .sidebar: ["sidebar click", "sidebar expand"]
@@ -23,7 +23,7 @@ enum PerfWorkload: String, CaseIterable {
     }
 
     /// How many times each scripted action repeats (the spec's fixed counts).
-    var repeats: Int {
+    public var repeats: Int {
         switch self {
         case .launch: 1
         case .sidebar: 5 + 3 // five rows clicked, three folders expanded
@@ -33,7 +33,7 @@ enum PerfWorkload: String, CaseIterable {
         }
     }
 
-    static func selected(
+    public static func selected(
         arguments: [String] = ProcessInfo.processInfo.arguments,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> PerfWorkload? {

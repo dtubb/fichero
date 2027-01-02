@@ -370,8 +370,7 @@ def scan(swift_dir: Path = SWIFT_DIR) -> dict[str, str]:
 
             # A response enum printed into a string a person may read (`sharing.undocumented-never-reaches-the-person`).
             if (
-                rel != "Services/PersonFacingError.swift"
-                and _RESPONSE_INTERPOLATION_RE.search(line)
+                _RESPONSE_INTERPOLATION_RE.search(line)
                 and not _LOG_LINE_RE.search(line)
             ):
                 found[_key(rel, line)] = (

@@ -303,7 +303,6 @@ def test_flags_a_response_interpolated_into_a_string(tmp_path: Path) -> None:
     assert len(scan(tmp_path)) == 2
 
 
-def test_allows_a_response_in_a_log_line_and_in_person_facing_error(tmp_path: Path) -> None:
+def test_allows_a_response_in_a_log_line(tmp_path: Path) -> None:
     _write(tmp_path, "Models/S.swift", 'logger.error("bad answer \\(response)")\n')
-    _write(tmp_path, "Services/PersonFacingError.swift", 'let label = "\\(response)"\n')
     assert not scan(tmp_path)

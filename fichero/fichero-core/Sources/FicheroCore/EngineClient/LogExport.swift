@@ -3,10 +3,10 @@ import OSLog
 
 /// The app's own log lines as one text file a person can share (#6124): this process's entries for the app's subsystem.
 /// Values logged as private show as <private> outside a debugger; secrets are never logged.
-enum LogExport {
-    static let subsystem = "app.fichero.fichero"
+public enum LogExport {
+    public static let subsystem = "app.fichero.fichero"
 
-    static func write(since seconds: TimeInterval = 3600) throws -> URL {
+    public static func write(since seconds: TimeInterval = 3600) throws -> URL {
         let store = try OSLogStore(scope: .currentProcessIdentifier)
         let start = store.position(date: Date().addingTimeInterval(-seconds))
         let lines = try store.getEntries(at: start)
