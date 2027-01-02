@@ -4070,7 +4070,7 @@ def train_when_due(procs: Procs, chains: dict | None) -> bool | None:
         return
     if DRAIN[0]:  # new builder code on disk (a follow): no train starts on the old code, so the re-exec comes when the running one ends
         return
-    if TRAIN[0].infra_is_not_red and (root_ := getattr(procs, "root", "") or ""):
+    if root_ := getattr(procs, "root", "") or "":  # #8720: the gate holds for every [train] setting, not only infra_is_not_red
         if why := rules_problem(root_):  # no train, no row per attempt: one alert until the file loads
             if RULES_ALERT[0] != why and not (FOLLOW_BEFORE_REFUSE[0] and rules_newer_follow(None, root_)):  # #9191: follow first (re-exec), no alert
                 RULES_ALERT[0] = why

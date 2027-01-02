@@ -7466,14 +7466,13 @@ A rules edit, a restart:
   `fichero-builder/tests/test_builder_restart.py`, case
   `test_every_key_of_the_committed_rules_is_listed_as_per_tick_or_restart`: today no list covers the tables read once,
   and the test would name them.
-- `local.reliable.no-train-on-rules-the-code-cannot-read` [BROKEN] (#6589; test review E3; 12 trains ended `rules-error`
+- `local.reliable.no-train-on-rules-the-code-cannot-read` [OK] (#6589; test review E3; 12 trains ended `rules-error`
   on 2026-12-02, and one step rode 6 of them) — when the rules name a key the running code does not know, no train
   boards at all until the loop has followed the landed code and re-exec'd: one row and one alert, and the steps keep
-  their place. Today each train boards, errors and frees its steps (`queue.py:3742-3752`). Serves rules 1 and 3. Test
-  (to write):
-  `fichero-builder/tests/test_train_queue.py`, case
-  `test_no_train_boards_while_the_rules_hold_a_key_this_code_does_not_know`: an unknown `[train]` key with steps due
-  over three turns; today a train starts and ends `rules-error` on each. Done-check 2026-12-27: open defect or owed test: #8720 (tag unchanged; the review finding is reported, not yet reproduced here).
+  their place. Built (#8720): the rules gate in `tick` runs for every `[train]` setting, not only `infra_is_not_red`,
+  so a train does not board while `rules_problem` reports the rules. Test:
+  `fichero-builder/tests/test_train_queue.py::test_no_train_boards_while_the_rules_cannot_be_read_and_one_alert_is_raised`.
+  Serves rules 1 and 3. Done-check 2026-12-27: #8720 (built here).
 - `local.reliable.runner-side-is-reaped` [GAP] (#6589; test review F1 and F2; 15 `train-lost` rows this week, and the
   kill test covers a local child only) — a rung's remote command dies with the rung. A remote rung past its limit runs
   the runner-side kill for its train id and the runner's heavy lock is released; a loop start that finds a train record
