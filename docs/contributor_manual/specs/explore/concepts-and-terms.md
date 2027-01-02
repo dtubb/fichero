@@ -548,6 +548,8 @@ lines): the tracked-terms layer and the two `explore.corpus.` behaviours are Ste
 #### Step 1.4 — Company, with its settings
 - Behaviours: `terms.sheet.company-is-collocation-with-settings`
 - Tests: test_collocation_settings_and_counts.py
+- Files: test_collocation_settings_and_counts.py, the company view and its settings (to write)
+- Done when: the sheet shows the words and names found within a set distance as a term's company, and the settings can be changed.
 - Depends on: 1.3b
 - Size: M
 
@@ -558,6 +560,8 @@ lines): the shift in use is Step 1.4b. One issue, #7020; the loop takes 1.4b as 
 #### Step 1.4b — A shift in use shown as counts
 - Behaviours: `terms.sheet.shift-in-use-never-in-meaning`
 - Tests: test_shift_is_shown_as_counts.py
+- Files: test_shift_is_shown_as_counts.py, the shift-in-use view (to write)
+- Done when: a change in a term's company is shown as counts, never as a change of meaning.
 - Depends on: 1.4
 - Size: S
 
