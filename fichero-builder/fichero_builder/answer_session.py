@@ -126,14 +126,16 @@ def _pending(a: dict, text: str) -> None:
         fh.write(f"- {a['id']} ({a['lane']} {a['step']}): {a['what']} [no ruling covers it: {text[:200]}]\n")
 
 
+TURN_LIMIT = 1  # #9266: a tool-free manager batch answers in its first turn; its claude call is given --max-turns this (bulk_triage.ask_model)
+
+
 def _ask(root, prompt: str, model) -> str:
     """One tool-free prompt on a role's Model, by its provider (local.models.headless-dispatch-by-provider): claude-code runs
     `claude -p`; any other provider is asked over OpenAI-compatible HTTP at the endpoint and key its entry in
     `[models].pi_agent_dir`/models.json gives."""
     from fichero_builder import bulk_triage
     if model.provider == "claude-code":
-        from fichero_builder import manager_batch  # #9266: a batch is one turn
-        return bulk_triage.ask_model(root, prompt, model.model, max_turns=manager_batch.TURN_LIMIT)
+        return bulk_triage.ask_model(root, prompt, model.model, max_turns=TURN_LIMIT)
     agent_dir = models.load(root).get("pi_agent_dir")
     if not agent_dir:
         raise RuntimeError(f"[models] uses {model.provider!r} and harness.toml [models].pi_agent_dir names no agent dir")
@@ -160,9 +162,9 @@ def _ask_http(models_json: Path, model, prompt: str) -> str:
 
 def ask_role(ask, root, prompt: str, m) -> str:
     """The role's reply: the default `_ask` gets the whole Model, a caller's own `ask` the model name. The batch's prompt opens with
-    the script-written handoff (#9266, manager_batch)."""
-    from fichero_builder import handoff, manager_batch  # local: handoff imports this module
-    return ask(root, manager_batch.with_handoff(handoff.gather(), prompt), m if ask is _ask else m.model)
+    the script-written handoff (#9266)."""
+    from fichero_builder import handoff  # local: handoff imports this module
+    return ask(root, f"{handoff.gather()}\n{prompt}", m if ask is _ask else m.model)
 
 
 def _open(a: dict) -> bool:
