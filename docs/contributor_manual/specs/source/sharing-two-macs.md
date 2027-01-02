@@ -1307,6 +1307,8 @@ Owner ruling 2026-11-08, P1. The engine side is `transport/multiuser-always-on.m
 #### Step 0.4 — the switch's words retire with it; 404 becomes 409 only in the regen that retires it (#6299, #5917, #NEW-8)
 - Behaviours: `sharing.multiuser-switch-says-the-refusal`, `sharing.multiuser-404-is-a-409-in-the-engine`, `sharing.people-tab-names-the-multiuser-switch`, `sharing.two-toggles-wording`
 - Tests: fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/MultiuserSwitchWordsTests.swift, fichero/Tests/Unit/general/Sharing/SharingTogglesTests.swift, fichero-server/tests/integration/test_device_pairing_e2e.py
+- Files: fichero/fichero-core/Sources/FicheroCore/EngineClient/MultiuserSwitchWords.swift, fichero/fichero/Models/MultiuserSwitch.swift
+- Done when: the Tests listed above pass.
 - Size: S
 
 #### Step 0.5 — removing a device removes the devices it paired, ends its streams at once, and every account change is audited (#5351, #5913, #5765, #NEW-9)
@@ -1358,6 +1360,8 @@ Mac and phone run one pairing sequence; every failure is a sentence from one tab
 - Behaviours: `sharing.failure-names-the-step`, `sharing.version-mismatch-says-which-side`, `sharing.token-expired-or-rotated`, `sharing.undocumented-never-reaches-the-person`, `sharing.pair-code-refusals-in-words`
 - Tests: fichero/Tests/Unit/general/Sharing/PairingFailureWordsTests.swift, fichero-cli/tests/test_cli_pair_words_match_the_spec.py, fichero/fichero-core/Tests/FicheroCoreTests/EngineClient/PersonFacingErrorTests.swift, fichero-server/tests/unit/transport/test_person_bound_invite_5910.py
 - Depends on: 0.4
+- Files: fichero/fichero-core/Sources/FicheroCore/EngineClient/PersonFacingError.swift
+- Done when: the Tests listed above pass.
 - Size: M
 
 #### Step 2.2 — the link carries every address and the client tries each in turn, 5 seconds each, within the QR's size (#4224, #NEW-15)
