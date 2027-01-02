@@ -42,6 +42,8 @@ LEAST = "least"
 EFFORT_ORDER = ("minimal", "low", "medium", "high", "xhigh", "max")
 #: Efforts a step may ask for by name; such a step is left as it asked.
 ASKED_EFFORTS = frozenset({"low", "medium", "high"})
+#: The levels a recipe pass may state (`agent-setup.recipe.reasoning-per-pass`); "none" asks for the least the model allows.
+PASS_LEVELS = ("none", "low", "medium", "high")
 #: Output tokens added to a reading call's ceiling when the model must reason. Measured 2026-12-20: gemini-4-hydrogen at
 #: its lowest effort spent 150-270 reasoning tokens on a five-word answer, and all 224 of a one-line ceiling (192 + 32).
 REQUIRED_HEADROOM = 4096
@@ -173,17 +175,41 @@ def request_body(config: Any) -> dict[str, Any] | None:
     A named effort is sent as asked. ``least`` (a reading call) and ``disabled`` (a retry that wants the answer channel)
     get the least the model allows. Unset or ``off`` sends nothing, as before: the provider's default stands."""
     effort = str(getattr(config, "reasoning_effort", "") or "").strip().lower()
-    if effort in ASKED_EFFORTS:
-        return {"effort": effort}
-    if effort not in (LEAST, "disabled"):
+    if effort not in ASKED_EFFORTS and effort not in (LEAST, "disabled"):
         return None
     facts = reasoning_of(config)
-    if facts.mode == NONE:
-        return None
+    if facts.mode == NONE and _is_openrouter(config):
+        return None  # the catalogue lists no reasoning for the model: nothing to send, and the record says so (`sent_record`)
+    if effort in ASKED_EFFORTS:
+        return {"effort": effort}
     if facts.mode == REQUIRED:
         least = facts.least_effort()
         return {"effort": least, "exclude": True} if least else None
     return {"enabled": False}
+
+
+def effort_for_level(level: str) -> str:
+    """The `LLMConfig.reasoning_effort` a pass's stated level is sent as: ``none`` is ``disabled`` (off where the model allows
+    it, else its lowest effort); the others are sent as named."""
+    if level not in PASS_LEVELS:
+        raise ValueError(f"reasoning level {level!r} is not one of {', '.join(PASS_LEVELS)}")
+    return "disabled" if level == "none" else level
+
+
+def sent_record(config: Any) -> dict[str, Any]:
+    """What a run keeps of the reasoning it asked for: the level asked (``none`` for off), the request body sent for it, and a
+    sentence when the model could not do as asked (it takes no reasoning setting, or cannot answer without reasoning)."""
+    effort = str(getattr(config, "reasoning_effort", "") or "").strip().lower()
+    asked = "none" if effort == "disabled" else (effort or None)
+    body = request_body(config)
+    note = None
+    if asked is not None and _is_openrouter(config):
+        facts = reasoning_of(config)
+        if facts.mode == NONE:
+            note = "this model takes no reasoning setting; none was sent"
+        elif asked == "none" and facts.mode == REQUIRED:
+            note = f"this model cannot answer without reasoning; its lowest effort, {(body or {}).get('effort')}, was sent"
+    return {"asked": asked, "sent": body, "note": note}
 
 
 def cache_identity(config: Any) -> str:

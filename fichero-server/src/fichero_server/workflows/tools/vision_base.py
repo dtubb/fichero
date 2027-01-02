@@ -96,7 +96,7 @@ except ImportError:
     pass
 
 # Import from llm_base - the parent layer
-from fichero_server.llm import cloud_pages  # noqa: E402
+from fichero_server.llm import cloud_pages, reasoning_policy  # noqa: E402
 from fichero_server.llm.failure import kind_of  # noqa: E402
 from fichero_server.workflows.tools.page_source import page_direction, page_finder_kw, page_reading_source, with_source_note  # noqa: E402,F401
 from fichero_server.workflows.tools.llm_base import (  # noqa: E402
@@ -3923,6 +3923,7 @@ async def process_vision(
     read_granularity: str | None = None,  # how the model is asked per call, as a bake-off measured it (#5722)
     read_all_lines: bool = False,  # a redo reads every line again; else only the lines this reader has not read
     prompt_fragments: list[str] | None = None,  # `llm/prompt_fragments.py` ids the step sends (#6199)
+    reasoning: str | None = None,  # the level the recipe step states: none, low, medium or high (#9639)
 ) -> dict[str, Any]:
     """Process images with vision AI.
 
@@ -4048,6 +4049,9 @@ async def process_vision(
             else llm_config.temperature,
             max_tokens=max_tokens if max_tokens is not None else llm_config.max_tokens,
         )
+
+    if reasoning:
+        effective_config = dataclasses.replace(effective_config, reasoning_effort=reasoning_policy.effort_for_level(reasoning))
 
     # A return_boxes reply carries the page's text TWICE — once as `text`,
     # again across one box per line — wrapped in JSON scaffolding. On any
@@ -5668,6 +5672,7 @@ async def process_vision(
                     "provider": _reader_label(vision_mode, effective_config, kraken_recognition_model, lines_read_by)[0],
                     "model": _reader_label(vision_mode, effective_config, kraken_recognition_model, lines_read_by)[1],
                     "temperature": getattr(effective_config, "temperature", None),
+                    "reasoning": reasoning_policy.sent_record(effective_config),
                     "use_case": tool_config.artifact_type,
                 }
                 if per_page_texts and requested_page_index is None:

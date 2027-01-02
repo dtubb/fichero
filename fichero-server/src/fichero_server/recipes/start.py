@@ -756,6 +756,9 @@ def plan_start(recipe: dict | None, *, stays_local: bool, only: set[str] | None 
                 entry.setdefault("tool_config", {}).setdefault("transcribe", {})["prompt_fragments"] = list(step["prompt_fragments"])
                 entry["prompt_fragments"] = [dict(zip(("id", "version"), (n.partition("@")[0], int(n.partition("@")[2] or 0))))
                                              for n in step["prompt_fragments"]]  # ids and versions the run record keeps
+            if step.get("reasoning") and job in ("read-a-line", "read-a-page"):
+                # The level the step states rides to the read node, which sends it and records it (#9639).
+                entry.setdefault("tool_config", {}).setdefault("transcribe", {})["reasoning"] = step["reasoning"]
             if step.get("readers"):
                 # One reader per kind of page (#5578). A kind whose reader cannot run here, or would send pages
                 # off a Mac that keeps them, is read by the step's own reader.

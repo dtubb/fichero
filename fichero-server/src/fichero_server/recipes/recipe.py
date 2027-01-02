@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from fichero_server.llm.reasoning_policy import PASS_LEVELS
 from fichero_server.recipes.jobs import get_job, starts_with, unmet_inputs
 
 #: The newest recipe schema this Fichero reads. A newer one is refused, not guessed at.
@@ -157,6 +158,8 @@ def check_recipe(recipe: dict[str, Any], folder: Path | None = None) -> list[str
         if runs_on is not None and runs_on not in PLACES and not str(runs_on).startswith("cloud:"):
             out.append(f"{label}: runs_on {runs_on!r} is not a kind of place "
                        "(this-mac, cloud: <provider>, cluster, gpu-service)")
+        if "reasoning" in step and step["reasoning"] not in PASS_LEVELS:
+            out.append(f"{label}: its reasoning level {step['reasoning']!r} is not one of none, low, medium or high")
         if step.get("prompt"):
             _check_prompt(label, folder, step["prompt"], out)
 

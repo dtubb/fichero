@@ -114,6 +114,13 @@ TRANSCRIBE_CONFIG = {
                         "ignore-furniture@1, read-over-stamps@1. The run keeps their ids and versions."),
         "x-group": "advanced",
     },
+    "reasoning": {
+        "type": "string",
+        "enum": ["none", "low", "medium", "high"],
+        "description": ("How much the model reasons before it answers, as the recipe's step states it. Unset: the least the "
+                        "model allows. The run records what was asked and what was sent."),
+        "x-group": "advanced",
+    },
     "read_all_lines": {
         "type": "boolean",
         "default": False,
@@ -514,6 +521,7 @@ async def transcribe(
         lines_read_by=lines_read_by,
         read_granularity=inputs.get("read_granularity") or None,
         prompt_fragments=inputs.get("prompt_fragments") or None,
+        reasoning=inputs.get("reasoning") or None,
         read_all_lines=bool(inputs.get("read_all_lines")),
         # Apple Vision needs a concrete recognition locale and has no "unknown"
         # — it keeps its historical en-US fallback. That is an OCR hint, not a
