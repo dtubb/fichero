@@ -586,6 +586,11 @@ async def citations_extract(
             if isinstance(value, list):
                 result.setdefault(key, []).extend(value)
     result["documents"] = per_document
+    for key in ("entity_ids", "claim_ids", "document_ids"):
+        if key in result:
+            result[key] = list(dict.fromkeys(result[key]))
+    if "document_ids" in result:
+        result["document_ids"].sort()
     if result.get("entity_ids") or result.get("claim_ids"):
         emit_workflow_kg_changes(
             str(db.path.parent),

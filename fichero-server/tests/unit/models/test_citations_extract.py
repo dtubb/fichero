@@ -318,7 +318,8 @@ def test_citations_extract_workflow_uses_selected_document(tmp_path, monkeypatch
 
 
 def test_citations_extract_workflow_runs_every_selected_document(tmp_path, monkeypatch):
-    """#9375: each selected document is processed, with per-document results."""
+    """recipe-tools.tools.summaries-and-names (#9375): each selected document is
+    processed, with per-document results."""
     package_path = tmp_path / "Lib.fichero"
     (package_path / "lance").mkdir(parents=True)
     (package_path / "storage").mkdir()
