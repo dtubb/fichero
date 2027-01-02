@@ -7260,7 +7260,7 @@ Runner health is one answer:
   routed host, `other_runner` (`check_tool.py:3199-3205`) falls back to the raw `[check].remote` list, and the test
   covers only the case where the router kept no host. Serves rule 4. Test (to write):
   `fichero-builder/tests/test_train.py`, case `test_the_swift_retry_never_goes_to_a_runner_the_router_dropped`: the
-  router keeps one host, that host is NOT RUN, the other has no GUI session; today the retry runs there. Done-check 2026-12-27: open defect or owed test: #8722 (tag unchanged; the review finding is reported, not yet reproduced here).
+  router keeps one host, that host is NOT RUN, the other has no GUI session; today the retry runs there. Done-check 2026-12-27: open defect or owed test: #8722 (tag unchanged; the review finding is reported, not yet reproduced here). Built 2027-01-02 (#8722): `other_runner` (`fichero-builder/fichero_builder/check_tool.py`) takes its candidates only through `refusal`, the router's one fit predicate, with rows that have no reading not refused; with exactly one routed host the raw `[check].remote` fallback is filtered the same way, and none fit returns "" (NOT RUN). Test: `fichero-builder/tests/test_check_tool.py::test_the_retry_takes_only_a_fit_runner_and_none_fit_is_not_run`.
 - `local.reliable.one-gui-miss-keeps-the-runner` [OK] (#6589; test review A6; one runner's row read no answer of a
   screen at load 3.2, and with the other machine already dropped the route said no build runner fits) — a GUI proof that
   gave no answer in its 10 s is read as that: a launch line holding only the source path says no answer in 10 s, not a
