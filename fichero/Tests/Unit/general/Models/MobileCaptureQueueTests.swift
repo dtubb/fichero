@@ -253,6 +253,9 @@ final class MobileCaptureQueueTests: XCTestCase {
         XCTAssertEqual(store.items.first?.uploadState, .failed)
     }
 
+    // Proves the queue half of transport.ios-outbox-never-drops (#3281, #7685): an item that was uploading when the app
+    // ended reloads as failed and needs an explicit retry, and the queue is persisted. Not proved here: that the
+    // outbox posts the file's bytes to import-batch, or that a capture in flight survives termination.
     // swiftlint:disable:next function_body_length
     func testPersistedUploadingItemsReloadAsFailedAndRequireExplicitRetry() async throws {
         markDevicePairedWithLibrary()
