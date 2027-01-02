@@ -870,6 +870,11 @@ def _measured_so_far(db: Any, job_id: str) -> dict[str, Any]:
     return json.loads((jobs.read_job(db, job_id) or {}).get("detail") or "{}").get("measured_so_far") or {}
 
 
+def _row(db: Any, row_id: str, kind: str, parent: str, state: str, name: str, reason: str | None = None) -> None:
+    """A model's row under the evaluation, or a page's row under its model's (`activity.jobs-are-a-tree`)."""
+    jobs._record(db, row_id, kind=kind, subject=row_id, parent_id=parent, state=state, reason=reason, name=name)
+
+
 def _keep_measured(db: Any, job_id: str, key: str, per_page: list[dict[str, Any]], seconds: float,
                    peak_bytes: int = 0) -> None:
     """Keep a candidate's scored pages on the job as they are measured (#5524): a job that stops for
@@ -997,10 +1002,13 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
         peak = int((so_far.get(key) or {}).get("peak_bytes") or 0)
         on_this_mac_reader = c.reader in ("kraken", "trocr") or c.provider in LOCAL_PROVIDERS
         done = {p["document_id"] for p in per_page}
+        model_row = f"{job_id}:{key}"
+        _row(db, model_row, "evaluate-model", job_id, "running", c.model)
         for page in pages:
             if page["document_id"] in done:
                 continue
             if _cancelled(db, job_id):
+                _row(db, model_row, "evaluate-model", job_id, "cancelled", c.model)
                 return {"stopped": True, "models": models}
             if progress:
                 progress(f"Reading {page['name']} with {c.model} (model {i} of {len(queue)})"
@@ -1054,7 +1062,10 @@ def evaluate(db: Any, job_id: str, request: EvaluationRunRequest, planned: dict[
             if pairs and judged_page.get("read"):
                 judged_page["calibration_pairs"] = pairs  # kept in the job for a resume; not written on the card
             per_page.append(judged_page)
+            _row(db, f"{model_row}:{page['document_id']}", "evaluate-page", model_row,
+                 "done" if judged_page.get("read") else "failed", page["name"], judged_page.get("why"))
             _keep_measured(db, job_id, key, per_page, seconds, peak)
+        _row(db, model_row, "evaluate-model", job_id, "done", c.model)
         models.append({"model": c.model, "reader": c.reader, "granularity": asked,
                        "lines_per_request": c.lines_per_request,
                        "batch_size": kraken_runtime.reader_batch_size() if c.reader == "kraken" else None,
@@ -1261,6 +1272,9 @@ def request_cancel(db: Any, job_id: str) -> str:
 
 
 def register_job_kinds() -> None:
+    for kind, name in (("evaluate-model", "Model"), ("evaluate-page", "Page")):
+        if kind not in jobs.KINDS:
+            jobs.register_kind(kind, None, model=None, name=name, names=lambda db, subject, detail: detail.get("name"))
     if KIND not in jobs.KINDS or jobs.KINDS[KIND].run is None:
         jobs.register_kind(KIND, lambda db, subject: run(db, subject), model=None,
                            name="Evaluate models on held-out pages", cancel=request_cancel, says_per_item=True)
