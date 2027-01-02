@@ -575,6 +575,8 @@ Engine before app; each step ships alone and is 25 files or fewer. Stage 1 can s
 Waits for `kg.one.mention-is-the-link` (`kg/kg-entities-and-statements.md` Step 1.5; this sentence said Step 1.3, where
 the line was before that spec's build order was renumbered; corrected 2026-12-15, #7819). → #7001
 
+- `people.record.step-1-1-rests-on-the-built-mention-record` [PROPOSED] (answers the parked Step 1.1: it waited on `kg.one.mention-is-the-link`, read as still a `[GAP]`) — that line is `[PARTIAL]`, not a gap: the mention record, `source_document_ids` synced from it and a claim's `entity_ids` from the mentions in its span are built (`knowledge/mentions.py`). What is not built there (the done-check's page count from mentions, and `source_document_ids` being purely derived) is not read by a person's record, so Step 1.1 does not wait for it. Step 1.1 builds a person as the set of its mentions on that record, and an unnamed person as a record with mentions and no name. It adds no second link record. Acceptance: a person's mention set is read from the mention rows and from nothing else; an unnamed person survives a reload. Tests: test_person_is_its_mentions.py, test_unnamed_person_is_a_record.py.
+
 #### Step 1.2 — Kinds of thing and of event, as one small list
 - Behaviours: `ontology.kinds.small-closed-set`, `ontology.events.kinds-are-the-sections`, `ontology.model-proposes-no-kind`, `ontology.kinds.beyond-people`, `ontology.kinds.an-entity-has-a-set-of-kinds`
 - Tests: test_ontology_kinds.py, test_no_model_writes_a_kind.py, test_ontology_kinds_beyond_people.py, test_entity_kind_is_a_set.py
