@@ -119,6 +119,26 @@ def test_tokens_and_usd_per_day_per_role():
     }
 
 
+def test_the_daily_role_lines_print_the_split_only_when_a_row_has_it():
+    """#9268: `daily_lines` prints one line per day and role; the cache and output split is shown only where the rows carry it."""
+    rows = [
+        {"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "usd": 1.0, "tokens": 965, "role": "manager",
+         "input": 10, "cache_write": 50, "cache_read": 900, "output": 5},
+        {"ts": "2026-12-28T12:00:00", "event": "cost", "task": "N", "usd": 0.25, "tokens": 10},
+    ]
+    assert ef.daily_lines(rows) == [
+        "2026-12-28 -: 1 sessions, 10 tokens, 0.25 USD",
+        "2026-12-28 manager: 1 sessions, 965 tokens, 1.0 USD (input 10, cache-write 50, cache-read 900, output 5)",
+    ]
+
+
+def test_the_metrics_verb_prints_the_daily_role_lines_with_by_role(tmp_path):
+    (tmp_path / "journal.jsonl").write_text(json.dumps({"ts": "2026-12-28T10:00:00", "event": "cost", "task": "L", "usd": 1.0, "tokens": 9, "role": "manager"}) + "\n")
+    out = subprocess.run([sys.executable, "-m", "fichero_builder", "metrics", "--hours", "100000", "--by-role", "--state", str(tmp_path)],
+                         capture_output=True, text=True, cwd=pathlib.Path(__file__).resolve().parents[1])
+    assert out.returncode == 0 and "2026-12-28 manager: 1 sessions, 9 tokens, 1.0 USD" in out.stdout, out.stderr[-300:]
+
+
 def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():
     """#9268: the split parts are summed per day and role; a row without them gives no split keys (the totals above stay as they are)."""
     rows = [
