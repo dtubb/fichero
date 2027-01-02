@@ -14,14 +14,14 @@ import Foundation
 /// The first caller's task is shared; when it finishes — success or error —
 /// the slot clears, so a FAILED load does not poison later retries.
 @MainActor
-final class InFlightCoalescer<Value: Sendable> {
+public final class InFlightCoalescer<Value: Sendable> {
     private var inFlight: [String: Task<Value, Error>] = [:]
 
     /// How many loads were absorbed by an existing in-flight task — the
     /// direct measure of the #4572 duplication this removes.
     private(set) var coalescedCount = 0
 
-    func run(_ key: String, operation: @escaping @MainActor () async throws -> Value) async throws -> Value {
+    public func run(_ key: String, operation: @escaping @MainActor () async throws -> Value) async throws -> Value {
         if let existing = inFlight[key] {
             coalescedCount += 1
             return try await existing.value
