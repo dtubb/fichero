@@ -139,37 +139,43 @@ def test_the_metrics_verb_prints_the_daily_role_lines_with_by_role(tmp_path):
     assert out.returncode == 0 and "2026-12-28 manager: 1 sessions, 9 tokens, 1.0 USD" in out.stdout, out.stderr[-300:]
 
 
+def _cost(ts, usd, role, day="2026-12-28"):
+    return {"ts": f"{day}T{ts}", "event": "cost", "task": "L", "usd": usd, "tokens": 1, "role": role, "seconds": 60}
+
+
 def test_a_day_counts_its_landings_escalations_and_usd_per_landing():
-    """#9268: per day, the steps that landed, the escalations raised (an item's first raise, seen == 1; a repeat is not counted), the
-    cost rows' USD and the USD per landing."""
+    """#9268: per day, the landings and USD per landing are throughput.compute's (one path); the escalations are an item's first raise
+    (seen == 1; a repeat is not counted)."""
+    from fichero_builder import throughput
     rows = [
-        q("09:00:00", "1.1", "sent"), q("10:00:00", "1.1", "landed"), q("10:30:00", "1.2", "landed"),
-        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 3.0, "tokens": 1, "role": "manager"},
+        q("09:00:00", "1.1", "sent"), q("10:00:00", "1.1", "landed"), q("10:30:00", "1.2", "landed"), _cost("11:00:00", 3.0, "manager"),
         {"ts": "2026-12-28T12:00:00", "event": "escalation", "key": "a", "seen": 1},
         {"ts": "2026-12-28T12:05:00", "event": "escalation", "key": "a", "seen": 2},
     ]
-    assert ef.daily_landings(rows) == {"2026-12-28": {"landings": 2, "escalations": 1, "usd": 3.0, "usd_per_landing": 1.5,
-                                                      "by_role": {"manager": 3.0}, "by_role_per_landing": {"manager": 1.5}}}
+    day = ef.daily_landings(rows)["2026-12-28"]
+    same = throughput.compute(rows)["days"]["2026-12-28"]
+    assert (day["landings"], day["usd"], day["usd_per_landing"]) == (2, same["usd"], same["usd_per_landing"]) and day["escalations"] == 1
+    assert day["by_role_per_landing"] == {"manager": 1.5}
 
 
 def test_the_daily_landing_lines_print_n_a_for_a_day_with_no_landing():
-    """#9268: one line per day with its landings, escalations, USD and USD per landing per role; a day with no landing prints n/a."""
-    rows = [
-        q("10:00:00", "1.1", "landed"),
-        {"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 3.0, "tokens": 1, "role": "manager"},
-        {"ts": "2026-12-29T11:00:00", "event": "cost", "task": "L", "usd": 2.0, "tokens": 1, "role": "reviewer"},
-    ]
-    assert ef.daily_landing_lines(rows) == [
-        "2026-12-28 landings 1, escalations 0, 3.0 USD, 3.0 USD per landing (manager 3.0)",
-        "2026-12-29 landings 0, escalations 0, 2.0 USD, n/a per landing (reviewer n/a)",
-    ]
+    """#9268: one line per day; a day with no landing prints n/a and never divides by zero."""
+    rows = [q("10:00:00", "1.1", "landed"), _cost("11:00:00", 3.0, "manager"), _cost("11:00:00", 2.0, "reviewer", "2026-12-29")]
+    lines = ef.daily_landing_lines(rows)
+    assert lines[0].startswith("2026-12-28 landings 1, escalations 0, ") and "(manager 3.0)" in lines[0]
+    assert lines[1].startswith("2026-12-29 landings 0, escalations 0, ") and "n/a per landing (reviewer n/a)" in lines[1]
 
 
 def test_a_day_with_no_landing_gives_no_cost_per_landing():
-    """#9268: a day that landed nothing has no USD per landing (None, shown as n/a) and never divides by zero."""
-    rows = [{"ts": "2026-12-28T11:00:00", "event": "cost", "task": "L", "usd": 2.0, "tokens": 1, "role": "reviewer"}]
-    day = ef.daily_landings(rows)["2026-12-28"]
+    """#9268: a day that landed nothing has no USD per landing (None, shown as n/a)."""
+    day = ef.daily_landings([_cost("11:00:00", 2.0, "reviewer")])["2026-12-28"]
     assert day["landings"] == 0 and day["usd_per_landing"] is None and day["by_role_per_landing"] == {"reviewer": None}
+
+
+def test_the_first_day_of_the_read_is_left_out_as_a_partial_day():
+    """#9268: rows start mid-day at `back`; that day's lines would count part of a day as a whole one, so by_role leaves it out."""
+    rows = [_cost("11:00:00", 2.0, "manager", "2026-12-27"), _cost("11:00:00", 3.0, "manager")]
+    assert list(ef.whole_days(rows, "2026-12-27T08:00:00")) == [rows[1]]
 
 
 def test_a_cost_row_with_the_split_sums_each_part_per_day_and_role():

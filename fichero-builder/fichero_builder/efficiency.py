@@ -142,28 +142,28 @@ def daily_lines(rs: list[dict]) -> list[str]:
     return out
 
 
+def whole_days(rs: list[dict], back: str) -> list[dict]:
+    """#9268: the rows after the day `back` falls in. The read starts mid-day at `back`, so that day is partial and is left out."""
+    return [r for r in rs if str(r.get("ts", ""))[:10] > back[:10]]
+
+
 def daily_landings(rs: list[dict]) -> dict:
-    """#9268: per day (the local date of the row), the steps that landed, the escalations raised (a key's first raise, `seen` 1; a repeat
-    check-in is not counted), the cost rows' USD and the USD per landing (None when the day landed nothing)."""
-    days: dict = {}
+    """#9268: per day, the landings, USD and USD per landing are throughput.compute's (the one path; None when the day landed nothing);
+    the escalations are an item's first raise (`seen` 1; a repeat check-in is not counted); `by_role_per_landing` is each role's cost
+    rows' USD over all of the day's landings, that role's share of the cost of a landing."""
+    days = {d: {"landings": int(x["landed"]), "usd": x["usd"], "usd_per_landing": x["usd_per_landing"], "escalations": 0, "by_role": {}}
+            for d, x in throughput.compute(rs)["days"].items()}
 
     def day(d: str) -> dict:
-        return days.setdefault(d, {"landings": 0, "escalations": 0, "usd": 0.0, "by_role": {}})
+        return days.setdefault(d, {"landings": 0, "usd": 0.0, "usd_per_landing": None, "escalations": 0, "by_role": {}})
 
-    for s in steps(rs):
-        if s["landed"]:
-            day(s["landed"][:10])["landings"] += 1
     for r in rs:
         if r.get("event") == "escalation" and r.get("seen") == 1:
             day(str(r.get("ts", ""))[:10])["escalations"] += 1
     for d, roles in daily_by_role(rs).items():
-        x = day(d)
-        x["usd"] = round(sum(u["usd"] for u in roles.values()), 4)
-        x["by_role"] = {role: u["usd"] for role, u in roles.items()}
+        day(d)["by_role"] = {role: u["usd"] for role, u in roles.items()}
     for x in days.values():
-        per = (lambda usd: round(usd / x["landings"], 2)) if x["landings"] else (lambda usd: None)
-        x["usd_per_landing"] = per(x["usd"])
-        x["by_role_per_landing"] = {role: per(usd) for role, usd in x["by_role"].items()}
+        x["by_role_per_landing"] = {role: round(usd / x["landings"], 2) if x["landings"] else None for role, usd in x["by_role"].items()}
     return days
 
 
@@ -227,10 +227,11 @@ def main(a) -> int:
     back = (now - dt.timedelta(hours=a.hours, days=2)).isoformat(timespec="seconds")  # a step queued before the window still lands in it
     rs = throughput.rows(back, (now + dt.timedelta(days=1)).isoformat(timespec="seconds"))
     h = hourly(rs, a.hours, since)
+    days = whole_days(rs, back)  # #9268: the by-role figures are of whole days only
     if a.json:
-        print(json.dumps({**h, "by_role": daily_by_role(rs)} if a.by_role else h, sort_keys=True))
+        print(json.dumps({**h, "by_role": daily_by_role(days), "by_day": daily_landings(days)} if a.by_role else h, sort_keys=True))
         return 0
     print(line(h))
-    for text in (daily_lines(rs) + daily_landing_lines(rs)) if a.by_role else ():  # #9268: the per-day lines follow the hourly line, which is unchanged
+    for text in (daily_lines(days) + daily_landing_lines(days)) if a.by_role else ():  # #9268: the per-day lines follow the hourly line, which is unchanged
         print(text)
     return 0
